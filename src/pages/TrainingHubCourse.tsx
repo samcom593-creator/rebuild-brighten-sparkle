@@ -15,6 +15,7 @@ import {
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import type { WorkflowRpc } from "@/integrations/supabase/workflow-rpcs";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CourseQuiz } from "@/components/course/CourseQuiz";
 import { TrainingWorkspaceNav } from "@/components/training/TrainingWorkspaceNav";
-import { OnboardingQuestion } from "@/hooks/useOnboardingCourse";
+import { MAX_QUIZ_ATTEMPTS, type OnboardingQuestion } from "@/hooks/useOnboardingCourse";
 import { cn } from "@/lib/utils";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 import {
@@ -78,8 +79,9 @@ export default function TrainingHubCourse() {
     window.scrollTo(0, 0);
   }, [activeItemId]);
 
-  const { data: progressRows } = useQuery({
-    queryKey: ["hub-course-progress-detail", courseId, user?.id],
+  const progressKey = ["hub-course-progress-detail", courseId, user?.id];
+  const progress = useQuery({
+    queryKey: progressKey,
     queryFn: async () => {
       // Scope to this user explicitly — the admin SELECT policy is OR'ed with
       // select_own, so an unfiltered read would compute an admin's progress
@@ -90,10 +92,13 @@ export default function TrainingHubCourse() {
         .eq("course_id", courseId!)
         .eq("user_id", user!.id);
       if (error) throw error;
-      return (rows ?? []) as ProgressRow[];
+      if (!rows) throw new Error("Missing course progress response");
+      return rows;
     },
     enabled: !!user?.id && !!courseId,
   });
+  const { data: progressRows } = progress;
+  const progressKnown = progress.isSuccess && Boolean(user?.id && courseId);
 
   const doneIds = useMemo(
     () =>
@@ -118,49 +123,36 @@ export default function TrainingHubCourse() {
       score?: number;
       passed?: boolean;
     }) => {
-      if (!user?.id || !courseId) throw new Error("Not signed in");
-      // Keep-best, never downgrade. A passed quiz is a completion receipt: an
-      // agent re-opening it to review the questions and scoring low on a
-      // practice run must not revoke their own certificate.
-      const { data: prev } = await supabase
-        .from("hub_course_progress")
-        .select("score, passed, completed_at, attempts")
-        .eq("user_id", user.id)
-        .eq("course_id", courseId)
-        .eq("item_id", payload.item.id)
-        .maybeSingle();
-
-      const isQuiz = payload.item.kind === "quiz";
-      const { error } = await supabase.from("hub_course_progress").upsert(
-        {
-          user_id: user.id,
-          course_id: courseId,
-          item_id: payload.item.id,
-          kind: payload.item.kind,
-          score: isQuiz ? Math.max(prev?.score ?? 0, payload.score ?? 0) : null,
-          passed: isQuiz ? Boolean(prev?.passed || payload.passed) : null,
-          // Attempts must live in the row, not in component state: the hub quiz
-          // previously counted tries in useState, so a page refresh handed the
-          // agent a fresh set. Only a quiz that has not been passed increments.
-          attempts: isQuiz && !prev?.passed
-            ? (prev?.attempts ?? 0) + 1
-            : (prev?.attempts ?? 0),
-          // Preserve the original completion date once earned.
-          completed_at: prev?.completed_at ?? new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id,course_id,item_id" },
-      );
+      if (!user?.id || !courseId || queryClient.getQueryState(progressKey)?.status !== "success") {
+        throw new Error("Course progress is unavailable");
+      }
+      await queryClient.cancelQueries({ queryKey: progressKey, exact: true });
+      const rpc = supabase.rpc.bind(supabase) as unknown as WorkflowRpc;
+      const { data: saved, error } = await rpc("save_hub_course_progress", {
+        p_course_id: courseId,
+        p_item_id: payload.item.id,
+        p_kind: payload.item.kind,
+        p_score: payload.score,
+        p_passed: payload.passed,
+      });
       if (error) throw error;
+      if (saved?.item_id !== payload.item.id || saved.kind !== payload.item.kind) {
+        throw new Error("Missing course progress confirmation");
+      }
+      return saved;
     },
     onError: () => {
       toast.error("Progress didn't save", {
-        description: "Check your connection and try again — this wasn't recorded.",
+        description: "The save could not be confirmed. Check your progress and try again.",
       });
+      void queryClient.invalidateQueries({ queryKey: progressKey, exact: true });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["hub-course-progress-detail", courseId] });
-      queryClient.invalidateQueries({ queryKey: ["hub-course-progress"] });
+    onSuccess: (saved) => {
+      queryClient.setQueryData<ProgressRow[]>(progressKey, (previous) => [
+        ...(previous ?? []).filter((row) => row.item_id !== saved.item_id),
+        saved,
+      ]);
+      void queryClient.invalidateQueries({ queryKey: ["hub-course-progress"] });
     },
   });
 
@@ -209,6 +201,21 @@ export default function TrainingHubCourse() {
 
   const course = resource.course;
 
+  const progressNotice = !progressKnown && (
+    <GlassCard className="flex flex-wrap items-center gap-3 p-4" role="status">
+      <p className="text-sm text-muted-foreground">
+        {progress.isFetching
+          ? "Loading your course progress…"
+          : "Your course progress is unavailable. Reload it before saving."}
+      </p>
+      {!progress.isFetching && user?.id && (
+        <Button variant="outline" size="sm" onClick={() => void progress.refetch()}>
+          Reload progress
+        </Button>
+      )}
+    </GlassCard>
+  );
+
   /* ── Item player view ── */
   if (activeItem) {
     const prev = activeIndex > 0 ? items[activeIndex - 1] : null;
@@ -237,6 +244,7 @@ export default function TrainingHubCourse() {
         <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">
           {activeItem.title}
         </h1>
+        {progressNotice}
 
         {activeItem.kind === "lesson" ? (
           <>
@@ -269,7 +277,7 @@ export default function TrainingHubCourse() {
               </p>
             )}
             <div className="flex flex-wrap items-center gap-3">
-              {isDone ? (
+              {progressKnown && isDone ? (
                 <span className="inline-flex items-center gap-2 text-sm font-bold text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
                   Lesson complete
@@ -277,7 +285,7 @@ export default function TrainingHubCourse() {
               ) : (
                 <Button
                   onClick={() => markItem.mutate({ item: activeItem })}
-                  disabled={markItem.isPending}
+                  disabled={!progressKnown || markItem.isPending}
                   className="gap-2"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -286,17 +294,20 @@ export default function TrainingHubCourse() {
               )}
             </div>
           </>
-        ) : (
-          <HubQuiz
-            key={activeItem.id}
-            item={activeItem}
-            savedAttempts={
-              (progressRows ?? []).find((p) => p.item_id === activeItem.id)?.attempts ?? 0
-            }
-            onResult={(score, passed) =>
-              markItem.mutateAsync({ item: activeItem, score, passed })
-            }
-          />
+        ) : progressRows && (
+          <fieldset disabled={!progressKnown} className="min-w-0">
+            <HubQuiz
+              key={activeItem.id}
+              item={activeItem}
+              savedAttempts={
+                progressRows.find((p) => p.item_id === activeItem.id)?.attempts ?? 0
+              }
+              previouslyPassed={isDone}
+              onResult={(score, passed) =>
+                markItem.mutateAsync({ item: activeItem, score, passed })
+              }
+            />
+          </fieldset>
         )}
 
         <div className="flex items-center justify-between border-t border-border/60 pt-4">
@@ -369,14 +380,17 @@ export default function TrainingHubCourse() {
         )}
       </div>
 
-      <div className="flex items-center gap-4">
-        <Progress value={pct} className="h-2 flex-1" />
-        <span className="text-sm font-semibold tabular-nums text-muted-foreground">
-          {pct}% complete
-        </span>
-      </div>
+      {progressNotice}
+      {progressKnown && (
+        <div className="flex items-center gap-4">
+          <Progress value={pct} className="h-2 flex-1" />
+          <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+            {pct}% complete
+          </span>
+        </div>
+      )}
 
-      {allDone ? (
+      {progressKnown && (allDone ? (
         <Certificate courseTitle={resource.title} instructor={course.instructor} />
       ) : (
         firstIncomplete && (
@@ -385,7 +399,7 @@ export default function TrainingHubCourse() {
             {doneIds.size === 0 ? "Start course" : "Continue"}
           </Button>
         )
-      )}
+      ))}
 
       {course.learn.length > 0 && (
         <GlassCard className="p-5">
@@ -414,7 +428,7 @@ export default function TrainingHubCourse() {
             <div className="space-y-2">
               {mod.items.map((it) => {
                 const globalIdx = items.findIndex((x) => x.id === it.id);
-                const done = doneIds.has(it.id);
+                const done = progressKnown && doneIds.has(it.id);
                 return (
                   <button
                     key={it.id}
@@ -464,16 +478,17 @@ export default function TrainingHubCourse() {
 function HubQuiz({
   item,
   savedAttempts,
+  previouslyPassed,
   onResult,
 }: {
   item: HubCourseItem;
   /** Tries already recorded in hub_course_progress for this item. */
   savedAttempts: number;
+  previouslyPassed: boolean;
   onResult: (score: number, passed: boolean) => Promise<unknown>;
 }) {
-  // Seeded from the persisted count, so reloading the page no longer resets
-  // the retake budget. The DB trigger is the real cap either way.
-  const [attempts, setAttempts] = useState(savedAttempts);
+  // Keep the result visible when the final attempt is saved in this session.
+  const [exhaustedAtOpen] = useState(() => !previouslyPassed && savedAttempts >= MAX_QUIZ_ATTEMPTS);
   const questions: OnboardingQuestion[] = useMemo(
     () =>
       (item.questions ?? []).map((q, idx) => ({
@@ -495,18 +510,17 @@ function HubQuiz({
       </GlassCard>
     );
   }
+  if (exhaustedAtOpen) {
+    return <GlassCard className="p-6 text-sm">You've used all {MAX_QUIZ_ATTEMPTS} attempts for this quiz.</GlassCard>;
+  }
 
   return (
     <CourseQuiz
       questions={questions}
       passThreshold={Math.round((item.pass ?? 0.8) * 100)}
-      attempts={attempts}
+      attempts={savedAttempts}
       onSubmit={async (_answers, score, passed) => {
-        // CourseQuiz paints the pass screen before awaiting this, so a
-        // rejected write would otherwise read as a saved completion — the
-        // same fake-success class as the 465 InsuraCloud sync rows. Swallow
-        // the rejection here (markItem's onError raises the toast) so it
-        // can't surface as an unhandled rejection.
+        // CourseQuiz keeps the answers available when the write fails.
         try {
           await onResult(score, passed);
           return true;
@@ -514,7 +528,7 @@ function HubQuiz({
           return false;
         }
       }}
-      onRetry={() => setAttempts((a) => a + 1)}
+      onRetry={() => undefined}
     />
   );
 }

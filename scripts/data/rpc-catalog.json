@@ -12059,6 +12059,24 @@
         "raw": "p_agent_id uuid, p_npn text, p_first text, p_last text, p_email text, p_state text"
       }
     ],
+    "save_hub_course_progress": [
+      {
+        "all": [
+          "p_course_id",
+          "p_item_id",
+          "p_kind",
+          "p_passed",
+          "p_score"
+        ],
+        "required": [
+          "p_course_id",
+          "p_item_id",
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_course_id text, p_item_id text, p_kind text, p_score integer DEFAULT NULL::integer, p_passed boolean DEFAULT NULL::boolean"
+      }
+    ],
     "save_my_agency_branding": [
       {
         "all": [

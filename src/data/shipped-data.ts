@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The Training Library shows when course progress is unavailable and pauses saves until it loads. Quiz saves preserve the best score, an earned pass, and the recorded attempt count across tabs.",
+    detail: "The course player uses a single database upsert under the existing per-user policy and quiz attempt cap. A confirmed save returns the recorded progress to the player.",
+    commit: "mp-gap-c1",
+  },
+  {
+    ts: "2026-11-28",
     label: "Hiring Pipeline includes applicants assigned directly to a manager. Failed team lookups show a retry instead of an empty board.",
     commit: "mp-gap-b4",
   },

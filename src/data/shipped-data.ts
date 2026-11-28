@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Commissions verifies the carrier, policy number and agent identity before showing a portal verdict.",
+    detail: "MP-GAP-A3. Each carrier has its own read date and refresh status. Ambiguous policy matches, unverified agent identities, and stale or failed feeds remain unresolved.",
+    commit: "mp-gap-a3",
+  },
+  {
+    ts: "2026-11-28",
     label: "Ethos export rows with conflicting NPNs or ambiguous agent matches go to identity review.",
     detail: "MP-GAP-A2. One of 89 current Ethos rows pointed to an agent with a different NPN. The importer now checks canonical identity before linking or creating a record and retains unresolved export rows for owner review.",
     commit: "mp-gap-a2",

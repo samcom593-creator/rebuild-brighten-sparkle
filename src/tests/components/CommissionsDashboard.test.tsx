@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ auth: { user: { id: "agent-user" }, isAdmin: f
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 import { CommissionsDashboard } from "@/components/finances/CommissionsDashboard";
 
-const lanesZero = Object.fromEntries(["in_force", "pending", "awaiting_feed", "not_in_feed", "lost", "no_feed"].map((l) => [l, { n: 0, ap: 0, est: null }]));
+const lanesZero = Object.fromEntries(["in_force", "pending", "awaiting_feed", "unresolved", "not_in_feed", "lost", "no_feed"].map((l) => [l, { n: 0, ap: 0, est: null }]));
 
 function payload(over: Record<string, unknown> = {}) {
   return {
@@ -25,7 +25,10 @@ function payload(over: Record<string, unknown> = {}) {
       { row_key: "d2", posted_date: "2026-10-03", client_name: "Client Two", carrier: "Chubb", product: "Accident", policy_number: "P2", annual_premium: 500, est: 425, deal_status: "active", origin: "agentlink", lane: "in_force", book_carrier: "Chubb", status_bucket: "active", status_raw: "Active", status_changed_on: "2026-10-10", issued_on: "2026-10-09", lost_on: null, close_reason: null },
     ],
     chargebacks: [], chargeback_open_total: 0, ethos: null,
-    book: { last_run_at: "2026-11-24T00:17:29Z", last_read_on: "2026-11-23", carriers: ["Chubb", "Ethos"] },
+    book: { feeds: [
+      { carrier: "Combined", last_read_on: "2026-11-27", state: "fresh" },
+      { carrier: "Ethos", last_read_on: "2026-11-23", state: "failed" },
+    ] },
     sources: { commission_ledger_rows: 3, paid_feed: false },
     ...over,
   };
@@ -61,7 +64,8 @@ describe("CommissionsDashboard", () => {
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(screen.getByText("Client One")).toBeInTheDocument();
-    expect(screen.getByText("Policy statuses come from Chubb and Ethos, last read 4 days ago. That is stale; statuses may have moved since.")).toBeInTheDocument();
+    expect(screen.getByText("Combined portal. Last successful read Nov 27.")).toBeInTheDocument();
+    expect(screen.getByText("Ethos portal refresh failed. Last successful read Nov 23.")).toBeInTheDocument();
     expect(screen.getByText(/nothing here is money received/)).toBeInTheDocument();
     expect(screen.getByText(/3 rows for this record/)).toBeInTheDocument();
   });

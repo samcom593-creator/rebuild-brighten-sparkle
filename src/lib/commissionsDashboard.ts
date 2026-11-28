@@ -17,15 +17,16 @@
  * Kept free of React and Supabase so the parser, filters, CSV and wording are unit tested.
  */
 
-export type Lane = "in_force" | "pending" | "awaiting_feed" | "not_in_feed" | "lost" | "no_feed";
+export type Lane = "in_force" | "pending" | "awaiting_feed" | "unresolved" | "not_in_feed" | "lost" | "no_feed";
 
-export const LANES: Lane[] = ["in_force", "pending", "awaiting_feed", "not_in_feed", "lost", "no_feed"];
+export const LANES: Lane[] = ["in_force", "pending", "awaiting_feed", "unresolved", "not_in_feed", "lost", "no_feed"];
 
 export const LANE_META: Record<Lane, { label: string; hint: string; tone: "success" | "info" | "muted" | "warning" | "danger" }> = {
   in_force: { label: "In force", hint: "The carrier portal shows this policy active.", tone: "success" },
   pending: { label: "Pending with carrier", hint: "The carrier portal shows it started or pending, or at risk.", tone: "info" },
   awaiting_feed: { label: "Awaiting carrier feed", hint: "Posted after the portal was last read, or inside the last 14 days. Not a verdict yet.", tone: "muted" },
-  not_in_feed: { label: "Not found in portal", hint: "The carrier has a feed, the portal was read after this deal, and it is not there. Check the policy number.", tone: "warning" },
+  unresolved: { label: "Carrier status unresolved", hint: "A current policy status requires a fresh feed and a verified match to this agent.", tone: "warning" },
+  not_in_feed: { label: "Not found in portal", hint: "This carrier's current feed was read after the deal was posted and returned no matching policy number.", tone: "warning" },
   lost: { label: "Lapsed or not taken", hint: "The carrier portal, or the deal record, says this policy is lapsed, cancelled, declined, withdrawn or not taken.", tone: "danger" },
   no_feed: { label: "No carrier feed", hint: "This carrier is not read from a portal yet, so the status is only what was posted.", tone: "muted" },
 };
@@ -56,6 +57,7 @@ export interface DashboardDeal {
   issued_on: string | null;
   lost_on: string | null;
   close_reason: string | null;
+  unresolved_reason: string | null;
 }
 
 export interface MonthRow {
@@ -89,6 +91,12 @@ export interface EthosFacts {
   persistency_m13: number | null;
   outstanding_chargeback: number | null;
   on_advanced_pay: boolean | null;
+}
+
+export interface CarrierFeed {
+  carrier: string;
+  last_read_on: string | null;
+  state: "unknown" | "failed" | "stale" | "fresh";
 }
 
 export interface DashboardKpis {
@@ -125,7 +133,7 @@ export interface CommissionsDashboardData {
   chargebacks: Chargeback[];
   chargeback_open_total: number;
   ethos: EthosFacts | null;
-  book: { last_run_at: string | null; last_read_on: string | null; carriers: string[] };
+  book: { feeds: CarrierFeed[] };
   sources: { commission_ledger_rows: number; paid_feed: boolean };
 }
 
@@ -159,7 +167,7 @@ function str(v: unknown): string | null {
 }
 
 function laneOf(v: unknown): Lane {
-  return typeof v === "string" && (LANES as string[]).includes(v) ? (v as Lane) : "no_feed";
+  return typeof v === "string" && (LANES as string[]).includes(v) ? (v as Lane) : "unresolved";
 }
 
 function parseLaneFigures(v: unknown, field: string): LaneFigures {
@@ -179,6 +187,8 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
   }
   const a = value.agent;
   const k = value.kpis;
+  const feeds = value.book.feeds;
+  if (!Array.isArray(feeds)) throw new Error("Carrier feed freshness was not returned.");
   const lanesIn = k.lanes as Record<string, unknown>;
   const lanes = Object.fromEntries(LANES.map((l) => [l, parseLaneFigures(lanesIn[l] ?? { n: 0, ap: 0, est: null }, l)])) as Record<Lane, LaneFigures>;
   const rateOnFile = a.rate_on_file === true;
@@ -216,6 +226,7 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
         policy_number: str(d.policy_number), annual_premium: num(d.annual_premium), est: num(d.est), deal_status: str(d.deal_status), origin: str(d.origin),
         lane: laneOf(d.lane), book_carrier: str(d.book_carrier), status_bucket: str(d.status_bucket), status_raw: str(d.status_raw),
         status_changed_on: str(d.status_changed_on), issued_on: str(d.issued_on), lost_on: str(d.lost_on), close_reason: str(d.close_reason),
+        unresolved_reason: str(d.unresolved_reason),
       };
     }),
     chargebacks: value.chargebacks.map((c) => {
@@ -233,8 +244,17 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
       outstanding_chargeback: num(value.ethos.outstanding_chargeback), on_advanced_pay: typeof value.ethos.on_advanced_pay === "boolean" ? value.ethos.on_advanced_pay : null,
     } : null,
     book: {
-      last_run_at: str(value.book.last_run_at), last_read_on: str(value.book.last_read_on),
-      carriers: Array.isArray(value.book.carriers) ? value.book.carriers.filter((x): x is string => typeof x === "string") : [],
+      feeds: feeds.map((feed) => {
+        if (!isRecord(feed) || typeof feed.carrier !== "string"
+          || (feed.state !== "unknown" && feed.state !== "failed" && feed.state !== "stale" && feed.state !== "fresh")) {
+          throw new Error("The commissions dashboard returned an invalid carrier feed status.");
+        }
+        const lastRead = str(feed.last_read_on);
+        if ((feed.state === "fresh" || feed.state === "stale") && !lastRead) {
+          throw new Error("The commissions dashboard returned a carrier feed without its read date.");
+        }
+        return { carrier: feed.carrier, last_read_on: lastRead, state: feed.state };
+      }),
     },
     sources: {
       commission_ledger_rows: num(value.sources.commission_ledger_rows) ?? 0,
@@ -284,15 +304,26 @@ export function rateSentence(agent: Pick<CommissionsDashboardData["agent"], "rat
   return `Contract rate ${agent.rate_pct}%${source}. Estimates are annual premium times this rate, before carrier payment, adjustments or chargebacks.`;
 }
 
-/** How fresh the carrier portal read is, in words that say when it is too old to trust. */
-export function bookFreshnessSentence(lastReadOn: string | null, today: string, carriers: string[]): string {
-  if (!lastReadOn || !today) return "The carrier portal has not been read yet, so every policy status is only what was posted.";
-  // Clamped at 0: a book read stamped after "today" (clock skew between the portal run and Phoenix midnight) is "today", never "-1 days ago".
-  const days = Math.max(0, Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${lastReadOn.slice(0, 10)}T12:00:00Z`)) / 86_400_000));
-  const names = carriers.length ? carriers.join(" and ") : "the carrier portals";
-  const when = days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
-  const stale = days >= 3 ? " That is stale; statuses may have moved since." : "";
-  return `Policy statuses come from ${names}, last read ${when}.${stale}`;
+export function bookFreshnessSentence(feed: CarrierFeed): string {
+  const date = shortDate(feed.last_read_on);
+  const read = date ? `Last successful read ${date}.` : "Awaiting the first successful read.";
+  if (feed.state === "failed") return `${feed.carrier} portal refresh failed. ${read}`;
+  if (feed.state === "stale") return `${feed.carrier} portal data is stale. ${read}`;
+  return `${feed.carrier} portal. ${read}`;
+}
+
+const PORTAL_REASON_LABELS = new Map([
+  ["feed_unknown", "Awaiting the carrier's first successful refresh."],
+  ["feed_failed", "The carrier's latest refresh failed."],
+  ["feed_stale", "The carrier feed is stale."],
+  ["missing_policy", "The deal needs a policy number."],
+  ["identity_unverified", "The carrier policy could not be verified for this agent."],
+  ["policy_not_observed", "The policy was last seen before the latest carrier refresh."],
+  ["status_unknown", "The carrier has not provided a recognized status."],
+]);
+
+export function unresolvedPolicySentence(reason: string | null): string {
+  return PORTAL_REASON_LABELS.get(reason ?? "") ?? "Awaiting verified carrier information.";
 }
 
 export interface DealFilter {
@@ -332,10 +363,11 @@ function csvCell(v: string | number | null | undefined): string {
 }
 
 export function dealsCsv(deals: readonly DashboardDeal[], rateOnFile: boolean): string {
-  const head = ["posted_date", "client", "carrier", "product", "policy_number", "annual_premium", "estimated_commission", "status", "carrier_status", "issued_on", "lost_on"];
+  const head = ["posted_date", "client", "carrier", "product", "policy_number", "annual_premium", "estimated_commission", "status", "carrier_status", "issued_on", "lost_on", "carrier_verification"];
   const lines = deals.map((d) => [
     d.posted_date, d.client_name, d.carrier, d.product, d.policy_number, d.annual_premium,
     rateOnFile ? d.est : "", LANE_META[d.lane].label, d.status_raw ?? d.status_bucket, d.issued_on, d.lost_on,
+    d.lane === "unresolved" ? unresolvedPolicySentence(d.unresolved_reason) : "",
   ].map(csvCell).join(","));
   return [head.join(","), ...lines].join("\n");
 }

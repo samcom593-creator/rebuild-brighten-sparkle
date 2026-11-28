@@ -15,7 +15,7 @@ import {
   type DashboardDeal,
 } from "@/lib/commissionsDashboard";
 
-const lanesZero = Object.fromEntries(["in_force", "pending", "awaiting_feed", "not_in_feed", "lost", "no_feed"].map((l) => [l, { n: 0, ap: 0, est: null }]));
+const lanesZero = Object.fromEntries(["in_force", "pending", "awaiting_feed", "unresolved", "not_in_feed", "lost", "no_feed"].map((l) => [l, { n: 0, ap: 0, est: null }]));
 
 function payload(over: Record<string, unknown> = {}) {
   return {
@@ -36,7 +36,10 @@ function payload(over: Record<string, unknown> = {}) {
     chargebacks: [{ carrier: "Ethos", policy_number: "P9", amount: 120, original_amount: 300, chargeback_on: "2026-11-01", reason: "lapse", status: "open" }],
     chargeback_open_total: 120,
     ethos: { snapshot_on: "2026-11-23", issued_annual_premium: 17970.84, inforce_issued_premium: 15681.84, persistency_m4: 0.9, persistency_m7: null, persistency_m13: null, outstanding_chargeback: 258.3, on_advanced_pay: true },
-    book: { last_run_at: "2026-11-24T00:17:29Z", last_read_on: "2026-11-23", carriers: ["Chubb", "Ethos"] },
+    book: { feeds: [
+      { carrier: "Combined", last_read_on: "2026-11-27", state: "fresh" },
+      { carrier: "Ethos", last_read_on: "2026-11-23", state: "failed" },
+    ] },
     sources: { commission_ledger_rows: 10, paid_feed: false },
     ...over,
   };
@@ -65,12 +68,14 @@ describe("commissionsDashboard: parsing is strict", () => {
     expect(() => parseCommissionsDashboard({ ok: true })).toThrow();
     expect(() => parseCommissionsDashboard(payload({ kpis: { lanes: {} } }))).toThrow(/not a number/);
     expect(() => parseCommissionsDashboard(payload({ deals: [{ posted_date: "2026-11-01" }] }))).toThrow(/without a key/);
+    expect(() => parseCommissionsDashboard(payload({ book: { last_read_on: "2026-11-23" } }))).toThrow(/freshness was not returned/);
+    expect(() => parseCommissionsDashboard(payload({ book: { feeds: [{ carrier: "Ethos", state: "fresh" }] } }))).toThrow(/without its read date/);
   });
 
-  it("maps an unknown lane to no_feed rather than inventing a status", () => {
+  it("keeps an unknown lane unresolved", () => {
     const p = parseCommissionsDashboard(payload({ deals: [{ row_key: "x", lane: "weird" }] }));
     if (!p.ok) throw new Error("expected ok");
-    expect(p.deals[0].lane).toBe("no_feed");
+    expect(p.deals[0].lane).toBe("unresolved");
   });
 });
 
@@ -84,9 +89,10 @@ describe("commissionsDashboard: wording never dresses a missing rate as a figure
   });
 
   it("says how stale the carrier portal read is", () => {
-    expect(bookFreshnessSentence("2026-11-23", "2026-11-27", ["Chubb", "Ethos"])).toBe("Policy statuses come from Chubb and Ethos, last read 4 days ago. That is stale; statuses may have moved since.");
-    expect(bookFreshnessSentence("2026-11-27", "2026-11-27", ["Ethos"])).toBe("Policy statuses come from Ethos, last read today.");
-    expect(bookFreshnessSentence(null, "2026-11-27", [])).toContain("has not been read yet");
+    expect(bookFreshnessSentence({ carrier: "Chubb", last_read_on: "2026-11-23", state: "stale" })).toBe("Chubb portal data is stale. Last successful read Nov 23.");
+    expect(bookFreshnessSentence({ carrier: "Ethos", last_read_on: "2026-11-27", state: "fresh" })).toBe("Ethos portal. Last successful read Nov 27.");
+    expect(bookFreshnessSentence({ carrier: "Ethos", last_read_on: null, state: "failed" })).toContain("refresh failed");
+    expect(bookFreshnessSentence({ carrier: "Ethos", last_read_on: null, state: "unknown" })).toContain("Awaiting the first successful read");
   });
 
   it("states that nothing is money received while no paid feed exists, and names the retired ledger", () => {

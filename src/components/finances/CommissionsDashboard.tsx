@@ -22,7 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import {
   EMPTY_DEAL_FILTER, LANE_META, bookFreshnessSentence, dealsCsv, estText, filterDeals, laneStrip, money, monthLabel, monthShort,
-  paidFeedSentence, parseCommissionsDashboard, rateSentence, shortDate, sumAp, sumEst,
+  paidFeedSentence, parseCommissionsDashboard, rateSentence, shortDate, sumAp, sumEst, unresolvedPolicySentence,
   type CommissionsDashboardData, type DealFilter, type Lane,
 } from "@/lib/commissionsDashboard";
 
@@ -39,7 +39,7 @@ const TONE_CLASSES: Record<(typeof LANE_META)[Lane]["tone"], string> = {
 // Theme tokens, same as the Finances management chart, so the bars follow light/dark and the Brand Bible palette.
 const CHART_SERIES: Array<{ key: "est_in_force" | "est_pending" | "est_lost" | "est_unknown"; name: string; fill: string }> = [
   { key: "est_in_force", name: "In force", fill: "hsl(var(--success))" },
-  { key: "est_pending", name: "Pending or awaiting feed", fill: "hsl(var(--info))" },
+  { key: "est_pending", name: "Pending with carrier", fill: "hsl(var(--info))" },
   { key: "est_unknown", name: "No portal verdict", fill: "hsl(var(--muted-foreground))" },
   { key: "est_lost", name: "Lapsed or not taken", fill: "hsl(var(--destructive))" },
 ];
@@ -209,6 +209,9 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <LaneBadge lane={d.lane} />
+                        {d.lane === "unresolved" && (
+                          <span className="text-xs text-muted-foreground">{unresolvedPolicySentence(d.unresolved_reason)}</span>
+                        )}
                         {(d.status_raw || d.issued_on || d.lost_on) && (
                           <span className="text-xs text-muted-foreground">
                             {d.status_raw}{d.issued_on ? ` · issued ${shortDate(d.issued_on)}` : ""}{d.lost_on ? ` · lost ${shortDate(d.lost_on)}` : ""}{d.close_reason ? ` · ${d.close_reason}` : ""}
@@ -260,7 +263,8 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
       </div>
 
       <footer className="space-y-1 text-xs text-muted-foreground">
-        <p>{bookFreshnessSentence(data.book.last_read_on, data.today, data.book.carriers)}</p>
+        {data.book.feeds.map((feed) => <p key={feed.carrier}>{bookFreshnessSentence(feed)}</p>)}
+        {data.book.feeds.length === 0 && <p>No carrier feeds are configured.</p>}
         <p>{paidFeedSentence(data.sources)}</p>
         {onViewPolicies && <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={onViewPolicies}>Open the policy book for every carrier record</Button>}
       </footer>

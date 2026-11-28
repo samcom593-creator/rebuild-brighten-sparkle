@@ -692,7 +692,7 @@ export default function ProducerProfile() {
         }
       />
       <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label="Producer profile sections">
-        <Button variant="ghost" className="rounded-none border-b-2 border-primary">Personal info</Button>
+        <span aria-current="page" className="inline-flex h-10 shrink-0 items-center border-b-2 border-primary px-4 text-sm font-medium">Personal info</span>
         {isAdmin && <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/contracting/carriers">Carriers</Link></Button>}
         {isAdmin && <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/contracting/documents">Writing numbers</Link></Button>}
         <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/settings/security">Background</Link></Button>

@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The profile navigation identifies Personal info as the current page without an inactive button.",
+    commit: "mp-gap-walkthrough-profile",
+  },
+  {
+    ts: "2026-11-28",
     label: "The owner dashboard keeps working when the operations, platform activity, or unclaimed applicant feed returns an invalid snapshot. Each panel offers its own retry.",
     commit: "mp-gap-walkthrough-operations",
   },

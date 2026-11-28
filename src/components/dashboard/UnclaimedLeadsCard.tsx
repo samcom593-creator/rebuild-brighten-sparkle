@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
+import { QueryState } from "@/components/ui/query-state";
 import { AnimatedCounter } from "@/components/ui/animated-counter";
 import { supabase } from "@/integrations/supabase/client";
 import { AlertOctagon, ArrowRight, Clock, Users } from "lucide-react";
@@ -34,12 +35,18 @@ interface Summary {
  * Click-through goes to /dashboard/leads where claims can be made.
  */
 export function UnclaimedLeadsCard() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["landing_unclaimed_summary"],
-    queryFn: async (): Promise<Summary | null> => {
+    queryFn: async (): Promise<Summary> => {
       const { data, error } = await supabase.rpc("landing_unclaimed_summary");
       if (error) throw error;
-      return data as unknown as Summary;
+      const summary = data as unknown as Partial<Summary> | null;
+      if (!summary || !Array.isArray(summary.sample) || typeof summary.total !== "number"
+        || typeof summary.urgent_72h !== "number" || typeof summary.newest_first !== "number"
+        || typeof summary.oldest_age_days !== "number") {
+        throw new Error("The unclaimed applicant feed returned an invalid summary.");
+      }
+      return summary as Summary;
     },
     staleTime: 60_000,
     refetchInterval: 300_000,
@@ -52,6 +59,8 @@ export function UnclaimedLeadsCard() {
       </Card>
     );
   }
+
+  if (isError) return <QueryState status="error" label="unclaimed applicants" error={error} onRetry={() => void refetch()} />;
 
   if (!data || data.total === 0) {
     return null;

@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The owner dashboard keeps working when the operations, platform activity, or unclaimed applicant feed returns an invalid snapshot. Each panel offers its own retry.",
+    commit: "mp-gap-walkthrough-operations",
+  },
+  {
+    ts: "2026-11-28",
     label: "The recruiting follow-up queue searches every waiting recruit and shows matching page ranges and full counts by status.",
     commit: "mp-gap-walkthrough-recruiting-queue",
   },

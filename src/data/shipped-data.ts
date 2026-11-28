@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Social Media Center searches all unanswered messages by account and keyword, shows the full open count, and puts the oldest messages first.",
+    commit: "mp-gap-d1",
+  },
+  {
+    ts: "2026-11-28",
     label: "Commissions shows policy history and recorded losses alongside separate net production totals.",
     detail: "MP-GAP-A5. The production view excluded 18 posted native deals totaling $26,448.00. The policy history restores them and uses verified records to show the loss reason. Net production keeps its existing source.",
     commit: "mp-gap-a5",

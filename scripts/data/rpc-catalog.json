@@ -13065,6 +13065,24 @@
         "raw": "p_id bigint, p_status text, p_note text DEFAULT NULL::text"
       }
     ],
+    "social_inbound_page": [
+      {
+        "all": [
+          "p_account",
+          "p_keyword",
+          "p_oldest_first",
+          "p_page"
+        ],
+        "required": [
+          "p_account",
+          "p_keyword",
+          "p_oldest_first",
+          "p_page"
+        ],
+        "unnamed": false,
+        "raw": "p_account text, p_keyword text, p_oldest_first boolean, p_page integer"
+      }
+    ],
     "social_lead_csv": [
       {
         "all": [

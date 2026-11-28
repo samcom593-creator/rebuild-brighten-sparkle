@@ -975,6 +975,7 @@
   "social_draft_review": "jsonb",
   "social_draft_review_set_status": "text",
   "social_draft_set_status": "jsonb",
+  "social_inbound_page": "jsonb",
   "social_lead_csv": "text",
   "social_source_of": "text",
   "sold_call_set_status": "sold_call_work",

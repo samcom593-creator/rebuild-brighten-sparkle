@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The agency earnings card shows a retryable error when its figures are unavailable, and the rest of the dashboard stays open.",
+    commit: "mp-gap-walkthrough-agency-earnings",
+  },
+  {
+    ts: "2026-11-28",
     label: "The profile navigation identifies Personal info as the current page without an inactive button.",
     commit: "mp-gap-walkthrough-profile",
   },

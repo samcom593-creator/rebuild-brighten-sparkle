@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Referral history distinguishes an unlinked account from an empty or unavailable history. Manual referral submission requires a linked agent profile and a confirmed save.",
+    commit: "mp-gap-walkthrough-referrals",
+  },
+  {
+    ts: "2026-11-28",
     label: "The producer overview and licensing walkthrough both have selectable English captions in the video player.",
     commit: "mp-gap-d4",
   },

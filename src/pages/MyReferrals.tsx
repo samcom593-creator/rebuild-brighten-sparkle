@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Users, Plus, DollarSign, Trophy, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { QueryState } from "@/components/ui/query-state";
+import { useReferralAgent } from "@/hooks/useReferralAgent";
 import { useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,27 +50,15 @@ export default function MyReferrals() {
   usePageTitle("My referrals · Galaxy");
   const { user } = useAuth();
 
-  const { data: myAgentId } = useQuery({
-    queryKey: ["my-agent-id", user?.id],
-    enabled: !!user?.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("agents")
-        .select("id")
-        .eq("user_id", user!.id)
-        .maybeSingle();
-      if (error) throw error;
-      return data?.id as string | undefined;
-    },
-  });
-
-  const { data, isLoading } = useQuery({
+  const agent = useReferralAgent(user?.id);
+  const myAgentId = agent.isSuccess ? agent.data : null;
+  const referrals = useQuery({
     queryKey: ["my-referrals", myAgentId],
     enabled: !!myAgentId,
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_agent_referrals" as any).select("referral_id,referrer_agent_id,referred_name,referred_email,referred_phone,status,created_at,bonus_owed_cents,bonus_paid_cents,lifecycle")
+        .from("v_agent_referrals").select("referral_id,referrer_agent_id,referred_name,referred_email,referred_phone,status,created_at,bonus_owed_cents,bonus_paid_cents,lifecycle")
         .eq("referrer_agent_id", myAgentId)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -78,13 +68,13 @@ export default function MyReferrals() {
 
   // PL-093: pull this agent's earnings rollup so we can show pending bonus
   // up top before they scroll through individual referrals.
-  const { data: earnings } = useQuery({
+  const earningsQuery = useQuery({
     queryKey: ["my-referral-earnings", myAgentId],
     enabled: !!myAgentId,
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_referral_earnings_pending" as any).select("agent_id,total_referrals,open_count,won_count,bonus_owed_cents,bonus_paid_cents,bonus_pending_cents")
+        .from("v_referral_earnings_pending").select("agent_id,total_referrals,open_count,won_count,bonus_owed_cents,bonus_paid_cents,bonus_pending_cents")
         .eq("agent_id", myAgentId)
         .maybeSingle();
       if (error) throw error;
@@ -92,7 +82,10 @@ export default function MyReferrals() {
     },
   });
 
-  if (isLoading) return <PageLoadingSkeleton />;
+  if (agent.isLoading || referrals.isLoading) return <PageLoadingSkeleton />;
+
+  const data = referrals.isSuccess ? referrals.data : undefined;
+  const earnings = earningsQuery.isSuccess ? earningsQuery.data : undefined;
 
   return (
     <div className="p-4 sm:p-6 max-w-4xl mx-auto space-y-5">
@@ -101,13 +94,22 @@ export default function MyReferrals() {
         eyebrow="Referrals"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="My Referrals"
-        subtitle={`${data?.length ?? 0} referral${(data?.length ?? 0) === 1 ? "" : "s"} sent across your career.`}
+        subtitle={data && `${data.length} referral${data.length === 1 ? "" : "s"} sent`}
         actions={
-          <Button asChild size="sm">
+          myAgentId ? <Button asChild size="sm">
             <Link to="/dashboard/referrals/new"><Plus className="h-4 w-4 mr-1" /> Submit referral</Link>
-          </Button>
+          </Button> : undefined
         }
       />
+
+      {agent.isError ? (
+        <QueryState status="error" label="your agent account" error={agent.error} onRetry={() => void agent.refetch()} />
+      ) : !myAgentId ? (
+        <QueryState status="empty" title="An agent profile is required" body="Referral history becomes available after an agent profile is linked to this account." />
+      ) : null}
+      {referrals.isError && <QueryState status="error" label="your referral history" error={referrals.error} onRetry={() => void referrals.refetch()} />}
+      {earningsQuery.isLoading && <QueryState status="loading" label="referral earnings" compact />}
+      {earningsQuery.isError && <QueryState status="error" label="referral earnings" error={earningsQuery.error} onRetry={() => void earningsQuery.refetch()} />}
 
       {/* PL-093: earnings summary tiles — pending bonus visible above the fold */}
       {earnings && earnings.total_referrals > 0 && (
@@ -203,9 +205,6 @@ export default function MyReferrals() {
         <Card>
           <CardContent className="text-center py-12 text-sm text-muted-foreground">
             You haven't sent any referrals yet.
-            <div className="mt-3">
-              <Button asChild size="sm"><Link to="/dashboard/referrals/new">Submit your first</Link></Button>
-            </div>
           </CardContent>
         </Card>
       )}

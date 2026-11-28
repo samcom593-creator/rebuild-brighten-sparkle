@@ -99,3 +99,13 @@ it("handles an unexpected scoreboard payload as a feed error", async () => {
   expect(screen.queryByText("$0")).not.toBeInTheDocument();
   client.clear();
 }, 10000);
+
+it("shows an unlinked account when the scoreboard has no compensation section", async () => {
+  vi.mocked(supabase.rpc as unknown as SbRpcFnForMock).mockImplementation(((name: string) => Promise.resolve({
+    data: name === "scoped_production_scoreboard" ? { has_producer_profile: false, by_agent: [] } : null, error: null,
+  })) as never);
+  const client = mount();
+  expect(await screen.findByText(/Your login is not linked to a producer profile/)).toBeInTheDocument();
+  expect(screen.queryByText("$0")).not.toBeInTheDocument();
+  client.clear();
+});

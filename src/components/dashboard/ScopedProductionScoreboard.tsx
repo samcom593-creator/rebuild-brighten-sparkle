@@ -551,7 +551,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
   // above the caller's own level. Showing a control the server would refuse is
   // a worse failure than hiding one it would allow, so `is_self` is excluded
   // here as well rather than relying on the round trip to say no.
-  const unknownLevels = data?.comp.unknown_levels_in_scope ?? 0;
+  const unknownLevels = data?.has_producer_profile ? data.comp.unknown_levels_in_scope : 0;
 
   // Group the who-sold rows by hierarchy so Sam can collapse/expand each sub-agency (Sam 2026-09-24:
   // "separate Vantage, Apex, and whoever has a hierarchy — OB, Judy — make it collapsible"). Vantage is

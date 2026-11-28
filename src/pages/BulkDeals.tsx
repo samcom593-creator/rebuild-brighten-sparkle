@@ -232,9 +232,7 @@ export default function BulkDeals() {
 
         const { error } = await supabase.from("deals").insert(row);
         if (error) {
-          // The guard's second rule (existing coverage on the same carrier + DOB
-          // needs manager review through Post a Deal) can only be judged by the
-          // database; its message is surfaced here verbatim.
+          // Keep the database's validation reason on the row that failed.
           out.push({ index: r.index, ok: false, client: r.client, err: error.message });
         } else {
           out.push({ index: r.index, ok: true, client: r.client });

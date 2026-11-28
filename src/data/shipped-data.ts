@@ -12,6 +12,11 @@ export interface ShippedItem {
 
 export const SHIPPED: ShippedItem[] = [
   {
+    ts: "2026-11-28",
+    label: "Add a Deal shows possible coverage overlaps on the posted receipt. Assigned reviewers can document the outcome in Coverage review.",
+    commit: "mp-gap-b1",
+  },
+  {
     ts: "2026-11-27",
     label:
       "Every person who holds Sam's Ethos contract is now on My Team. Sam: 'make sure all ethos agents there.' Measured first: the Ethos hierarchy export lists 89 people under Sam; only 25 of them showed on My Team. 41 had no agent record at all (so nothing on My Team, Team recovery or the Commissions picker could reach them), 4 were hidden by the roster's hide switch although they were never let go, and the rest are people Sam let go or who are banned. Now: 39 producers with no seat got an agent record built from the export (name, NPN, Ethos comp level, nearest active upline as manager, phone and email shown on the roster), 2 export rows were tied to existing records that had the same phone under a different spelling, and the 4 hidden-but-not-fired people (Isaac Assaba, Samuel Brown, Kolade Ayedun, Jordan Mcclendon) are back on the roster. 69 of the 89 are on My Team; the 20 off it are 15 terminated (incl. KJ Vaughn), 1 deactivated and 4 banned, exactly Sam's 24 Nov rule. None of the 39 got a new-hire email, Discord or Telegram post, or a Next Step nudge, and they never will from this import. The hourly roster sync and every future hierarchy import now do the same linking and creating, so an Ethos agent cannot go missing from My Team again.",

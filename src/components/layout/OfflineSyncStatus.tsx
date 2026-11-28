@@ -10,7 +10,7 @@ import { useBrand } from "@/hooks/useBrand";
 import { supabase } from "@/integrations/supabase/client";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
 import { announcePostedDealReceipt } from "@/lib/dealCelebrations";
-import { readCoverageHold } from "@/lib/dealCoverageReview";
+import { COVERAGE_REVIEW_QUERY_KEY, readCoverageHold } from "@/lib/dealCoverageReview";
 import {
   IN_PROGRESS_RETRY_MS,
   flushQueue,
@@ -90,6 +90,7 @@ export function OfflineSyncStatus() {
       refreshEntries();
       if (outcome.sent > 0) {
         invalidateOperationalTruth(queryClient);
+        void queryClient.invalidateQueries({ queryKey: [COVERAGE_REVIEW_QUERY_KEY, user.id] });
         toast.success(`${outcome.sent} queued ${outcome.sent === 1 ? "deal" : "deals"} synced to ${brand.shortName}.`);
       }
     } finally {

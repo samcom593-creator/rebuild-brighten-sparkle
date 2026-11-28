@@ -23,11 +23,17 @@
 - Banned phrases: "want me to", "should I", "say go"
 - Tie tactical work back to business impact or personal benefit
 
-### Execution vs Analysis (2026-05-14; superseded 2026-10-28)
-**Current rule (Sam, 2026-10-28): everything runs on Claude. Do not use Codex.** Claude does both the
-analysis and the implementation, in separate sessions: analysis is read-only and ends in a written
-decision (see `docs/prompt-pack/platform-redesign/12-ANALYSIS-SESSIONS.md`); implementation starts from
-that decision. The Codex split below is kept for history only.
+### Execution vs Analysis (2026-05-14; superseded 2026-10-28; superseded again 2026-11-27)
+**Current rule (Sam, 2026-11-27): Codex is a full execution engine in this repo whenever Claude is
+quota-limited or Sam routes work to it.** Codex implements, verifies, commits explicit paths, opens
+PRs, and merges them once the `verify` check is green. It follows every rule in this file and every
+repo guard (`.husky/`, `scripts/check-*.mjs`) exactly as Claude does. Claude remains the routing and
+final-judgment layer when it is available. The 2026-10-28 "do not use Codex" rule is retired; the
+2026-05-14 split below is history only.
+
+*(2026-10-28, retired)* Everything runs on Claude. Claude does both the analysis and the implementation,
+in separate sessions: analysis is read-only and ends in a written decision (see
+`docs/prompt-pack/platform-redesign/12-ANALYSIS-SESSIONS.md`); implementation starts from that decision.
 
 Claude is the **execution engine**. Codex owns deep analysis. *(superseded, see above)*
 
@@ -81,4 +87,4 @@ Before any large analysis task, Claude pauses and drafts a copy-paste analysis p
 
 ---
 
-**Last Updated:** 2026-10-28 (Execution vs Analysis: everything runs on Claude)
+**Last Updated:** 2026-11-27 (Execution vs Analysis: Codex is a full execution engine when routed)

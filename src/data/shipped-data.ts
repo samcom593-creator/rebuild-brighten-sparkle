@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Commissions shows recorded chargebacks, dated outstanding debt and recoveries as separate figures.",
+    detail: "MP-GAP-A4. The former open total included $15,440.76 in recorded transactions. The last verified debt observation was $258.30. The debt figure now uses explicit carrier balances.",
+    commit: "mp-gap-a4",
+  },
+  {
+    ts: "2026-11-28",
     label: "Commissions verifies the carrier, policy number and agent identity before showing a portal verdict.",
     detail: "MP-GAP-A3. Each carrier has its own read date and refresh status. Ambiguous policy matches, unverified agent identities, and stale or failed feeds remain unresolved.",
     commit: "mp-gap-a3",

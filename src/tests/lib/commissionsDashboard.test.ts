@@ -33,8 +33,12 @@ function payload(over: Record<string, unknown> = {}) {
       { row_key: "d1", posted_date: "2026-11-25", client_name: "Client One", carrier: "Ethos", product: "Life", policy_number: "P1", annual_premium: 1000, est: 850, deal_status: "submitted", origin: "apex_native", lane: "awaiting_feed", book_carrier: null, status_bucket: null, status_raw: null, status_changed_on: null, issued_on: null, lost_on: null, close_reason: null },
       { row_key: "d2", posted_date: "2026-10-03", client_name: "Client Two", carrier: "Chubb", product: "Accident", policy_number: "P2", annual_premium: 500, est: 425, deal_status: "active", origin: "agentlink", lane: "in_force", book_carrier: "Chubb", status_bucket: "active", status_raw: "Active", status_changed_on: "2026-10-10", issued_on: "2026-10-09", lost_on: null, close_reason: null },
     ],
-    chargebacks: [{ carrier: "Ethos", policy_number: "P9", amount: 120, original_amount: 300, chargeback_on: "2026-11-01", reason: "lapse", status: "open" }],
-    chargeback_open_total: 120,
+    chargebacks: [{ id: "Ethos:debt_outstanding:9", carrier: "Ethos", source: "debt_outstanding", policy_number: "P9", amount: 120, original_amount: 300, chargeback_on: "2026-11-01", reason: "lapse", status: "open" }],
+    chargeback_summary: {
+      recorded: { count: 0, amount: 0 },
+      outstanding: [{ carrier: "Ethos", observed_on: "2026-11-23", amount: 120, current: false }],
+      recoveries: null,
+    },
     ethos: { snapshot_on: "2026-11-23", issued_annual_premium: 17970.84, inforce_issued_premium: 15681.84, persistency_m4: 0.9, persistency_m7: null, persistency_m13: null, outstanding_chargeback: 258.3, on_advanced_pay: true },
     book: { feeds: [
       { carrier: "Combined", last_read_on: "2026-11-27", state: "fresh" },
@@ -56,6 +60,8 @@ describe("commissionsDashboard: parsing is strict", () => {
     expect(p.deals[0].lane).toBe("awaiting_feed");
     expect(p.months[0].est_lost).toBeNull();
     expect(p.ethos?.outstanding_chargeback).toBe(258.3);
+    expect(p.chargeback_summary.outstanding[0]).toMatchObject({ amount: 120, current: false });
+    expect(p.chargeback_summary.recoveries).toBeNull();
   });
 
   it("passes the no-record answer through as ok:false instead of an empty book", () => {
@@ -70,6 +76,7 @@ describe("commissionsDashboard: parsing is strict", () => {
     expect(() => parseCommissionsDashboard(payload({ deals: [{ posted_date: "2026-11-01" }] }))).toThrow(/without a key/);
     expect(() => parseCommissionsDashboard(payload({ book: { last_read_on: "2026-11-23" } }))).toThrow(/freshness was not returned/);
     expect(() => parseCommissionsDashboard(payload({ book: { feeds: [{ carrier: "Ethos", state: "fresh" }] } }))).toThrow(/without its read date/);
+    expect(() => parseCommissionsDashboard(payload({ chargeback_summary: undefined }))).toThrow(/Separate chargeback/);
   });
 
   it("keeps an unknown lane unresolved", () => {

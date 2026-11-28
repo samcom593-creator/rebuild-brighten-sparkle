@@ -24,7 +24,12 @@ function payload(over: Record<string, unknown> = {}) {
       { row_key: "d1", posted_date: "2026-11-25", client_name: "Client One", carrier: "Ethos", product: "Life", policy_number: "P1", annual_premium: 1000, est: 850, deal_status: "submitted", origin: "apex_native", lane: "awaiting_feed", book_carrier: null, status_bucket: null, status_raw: null, status_changed_on: null, issued_on: null, lost_on: null, close_reason: null },
       { row_key: "d2", posted_date: "2026-10-03", client_name: "Client Two", carrier: "Chubb", product: "Accident", policy_number: "P2", annual_premium: 500, est: 425, deal_status: "active", origin: "agentlink", lane: "in_force", book_carrier: "Chubb", status_bucket: "active", status_raw: "Active", status_changed_on: "2026-10-10", issued_on: "2026-10-09", lost_on: null, close_reason: null },
     ],
-    chargebacks: [], chargeback_open_total: 0, ethos: null,
+    chargebacks: [], ethos: null,
+    chargeback_summary: {
+      recorded: { count: 2, amount: 100 },
+      outstanding: [{ carrier: "Ethos", observed_on: "2026-11-23", amount: 20, current: false }],
+      recoveries: null,
+    },
     book: { feeds: [
       { carrier: "Combined", last_read_on: "2026-11-27", state: "fresh" },
       { carrier: "Ethos", last_read_on: "2026-11-23", state: "failed" },
@@ -66,6 +71,10 @@ describe("CommissionsDashboard", () => {
     expect(screen.getByText("Client One")).toBeInTheDocument();
     expect(screen.getByText("Combined portal. Last successful read Nov 27.")).toBeInTheDocument();
     expect(screen.getByText("Ethos portal refresh failed. Last successful read Nov 23.")).toBeInTheDocument();
+    expect(screen.getByText("$100.00 across 2 transactions")).toBeInTheDocument();
+    expect(screen.getByText("Ethos · $20.00")).toBeInTheDocument();
+    expect(screen.getByText(/Current balance unavailable/)).toBeInTheDocument();
+    expect(screen.getByText("Recovery amounts unavailable")).toBeInTheDocument();
     expect(screen.getByText(/nothing here is money received/)).toBeInTheDocument();
     expect(screen.getByText(/3 rows for this record/)).toBeInTheDocument();
   });

@@ -45,6 +45,12 @@ const CHART_SERIES: Array<{ key: "est_in_force" | "est_pending" | "est_lost" | "
 ];
 const AP_FILL = "hsl(var(--primary))";
 
+const CHARGEBACK_SOURCE_LABELS = {
+  comp_ledger: "Recorded chargeback",
+  debt_outstanding: "Debt balance",
+  debt_recovery: "Recovery",
+};
+
 interface AgentOption { id: string; display_name: string | null }
 
 function downloadCsv(filename: string, body: string) {
@@ -232,14 +238,45 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Carrier chargebacks">
-          <p className="text-sm font-bold text-muted-foreground">Carrier-recorded chargebacks</p>
-          <p className="galaxy-stat mt-3 text-3xl font-black tabular-nums text-rose-700 dark:text-rose-300">{data.chargebacks.length ? money(data.chargeback_open_total, 2) : "None recorded"}</p>
-          <p className="mt-2 text-sm text-muted-foreground">{data.chargebacks.length ? `${data.chargebacks.length.toLocaleString()} ${data.chargebacks.length === 1 ? "entry" : "entries"} on the carrier portals; the figure is what is still open.` : "The carrier portals list no chargebacks for this record."}</p>
+          <h3 className="text-sm font-bold text-foreground">Carrier chargebacks</h3>
+          <dl className="mt-3 space-y-3 text-sm">
+            <div>
+              <dt className="text-muted-foreground">Recorded chargebacks</dt>
+              <dd className="font-semibold tabular-nums">
+                {data.chargeback_summary.recorded.count
+                  ? `${money(data.chargeback_summary.recorded.amount, 2)} across ${data.chargeback_summary.recorded.count.toLocaleString()} transactions`
+                  : "None recorded in the available ledger"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Outstanding debt</dt>
+              {data.chargeback_summary.outstanding.length === 0 && <dd>No verified balance was reported for this record.</dd>}
+              {data.chargeback_summary.outstanding.map((balance) => (
+                <dd key={balance.carrier}>
+                  <span className="font-semibold tabular-nums">
+                    {balance.carrier} · {balance.amount === null ? "Amount unverified" : money(balance.amount, 2)}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {balance.current ? "Carrier balance" : "Last reported balance"} as of {shortDate(balance.observed_on)}.
+                    {!balance.current && " Current balance unavailable."}
+                  </span>
+                </dd>
+              ))}
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Recoveries</dt>
+              <dd className="font-semibold tabular-nums">
+                {data.chargeback_summary.recoveries
+                  ? money(data.chargeback_summary.recoveries.amount, 2)
+                  : "Recovery amounts unavailable"}
+              </dd>
+            </div>
+          </dl>
           {data.chargebacks.length > 0 && (
             <ul className="mt-3 divide-y divide-border text-sm">
               {data.chargebacks.map((c) => (
-                <li key={`${c.carrier ?? ""}:${c.policy_number ?? ""}:${c.chargeback_on ?? ""}:${c.amount ?? ""}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span>{[c.carrier, c.policy_number].filter(Boolean).join(" · ")}{c.reason ? ` · ${c.reason}` : ""}</span>
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span>{[CHARGEBACK_SOURCE_LABELS[c.source], c.carrier, c.policy_number, c.reason].filter(Boolean).join(" · ")}</span>
                   <span className="tabular-nums">{c.amount === null ? "Amount not given" : money(c.amount, 2)}{c.status ? ` · ${c.status}` : ""}{c.chargeback_on ? ` · ${shortDate(c.chargeback_on)}` : ""}</span>
                 </li>
               ))}
@@ -253,7 +290,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
               <div><dt className="text-muted-foreground">Issued annual premium</dt><dd className="text-xl font-bold tabular-nums">{data.ethos.issued_annual_premium === null ? "Not given" : money(data.ethos.issued_annual_premium)}</dd></div>
               <div><dt className="text-muted-foreground">In force</dt><dd className="text-xl font-bold tabular-nums">{data.ethos.inforce_issued_premium === null ? "Not given" : money(data.ethos.inforce_issued_premium)}</dd></div>
               <div><dt className="text-muted-foreground">Persistency (4 / 7 / 13 mo)</dt><dd className="font-semibold tabular-nums">{[data.ethos.persistency_m4, data.ethos.persistency_m7, data.ethos.persistency_m13].map((p) => p === null ? "n/a" : `${Math.round(p * 100)}%`).join(" / ")}</dd></div>
-              <div><dt className="text-muted-foreground">Outstanding chargeback</dt><dd className="font-semibold tabular-nums">{data.ethos.outstanding_chargeback === null ? "Not given" : money(data.ethos.outstanding_chargeback, 2)}</dd></div>
+              <div><dt className="text-muted-foreground">Outstanding debt in portal snapshot</dt><dd className="font-semibold tabular-nums">{data.ethos.outstanding_chargeback === null ? "Not given" : money(data.ethos.outstanding_chargeback, 2)}</dd></div>
               <div className="col-span-2 text-xs text-muted-foreground">Snapshot {data.ethos.snapshot_on ? shortDate(data.ethos.snapshot_on) : "date not given"}{data.ethos.on_advanced_pay === null ? "" : data.ethos.on_advanced_pay ? " · on advanced pay" : " · as-earned"}. Portal totals can include a downline.</div>
             </dl>
           ) : (

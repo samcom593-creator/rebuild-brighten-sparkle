@@ -73,13 +73,26 @@ export interface MonthRow {
 }
 
 export interface Chargeback {
+  id: string;
   carrier: string | null;
+  source: "comp_ledger" | "debt_outstanding" | "debt_recovery";
   policy_number: string | null;
   amount: number | null;
   original_amount: number | null;
   chargeback_on: string | null;
   reason: string | null;
   status: string | null;
+}
+
+interface ChargebackFigures {
+  count: number;
+  amount: number;
+}
+
+interface ChargebackSummary {
+  recorded: ChargebackFigures;
+  outstanding: Array<{ carrier: string; observed_on: string; amount: number | null; current: boolean }>;
+  recoveries: ChargebackFigures | null;
 }
 
 export interface EthosFacts {
@@ -131,7 +144,7 @@ export interface CommissionsDashboardData {
   months: MonthRow[];
   deals: DashboardDeal[];
   chargebacks: Chargeback[];
-  chargeback_open_total: number;
+  chargeback_summary: ChargebackSummary;
   ethos: EthosFacts | null;
   book: { feeds: CarrierFeed[] };
   sources: { commission_ledger_rows: number; paid_feed: boolean };
@@ -175,6 +188,11 @@ function parseLaneFigures(v: unknown, field: string): LaneFigures {
   return { n: needNumber(v.n, `${field} count`), ap: needNumber(v.ap, `${field} premium`), est: num(v.est) };
 }
 
+function parseChargebackFigures(value: unknown, field: string): ChargebackFigures {
+  if (!isRecord(value)) throw new Error(`The commissions dashboard returned no ${field} figures.`);
+  return { count: needNumber(value.count, `${field} count`), amount: needNumber(value.amount, `${field} amount`) };
+}
+
 /** Throws on any shape the page does not understand: a wrong read must never render as an empty or zero book. */
 export function parseCommissionsDashboard(value: unknown): CommissionsDashboardPayload {
   if (!isRecord(value)) throw new Error("The commissions dashboard returned nothing this page understands.");
@@ -189,6 +207,10 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
   const k = value.kpis;
   const feeds = value.book.feeds;
   if (!Array.isArray(feeds)) throw new Error("Carrier feed freshness was not returned.");
+  const summary = value.chargeback_summary;
+  if (!isRecord(summary) || !Array.isArray(summary.outstanding)) {
+    throw new Error("Separate chargeback figures were not returned.");
+  }
   const lanesIn = k.lanes as Record<string, unknown>;
   const lanes = Object.fromEntries(LANES.map((l) => [l, parseLaneFigures(lanesIn[l] ?? { n: 0, ap: 0, est: null }, l)])) as Record<Lane, LaneFigures>;
   const rateOnFile = a.rate_on_file === true;
@@ -229,14 +251,29 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
         unresolved_reason: str(d.unresolved_reason),
       };
     }),
-    chargebacks: value.chargebacks.map((c) => {
-      const r = isRecord(c) ? c : {};
+    chargebacks: value.chargebacks.map((r) => {
+      if (!isRecord(r) || typeof r.id !== "string"
+        || (r.source !== "comp_ledger" && r.source !== "debt_outstanding" && r.source !== "debt_recovery")) {
+        throw new Error("The commissions dashboard returned a chargeback without a source or key.");
+      }
       return {
-        carrier: str(r.carrier), policy_number: str(r.policy_number), amount: num(r.amount), original_amount: num(r.original_amount),
+        id: r.id, carrier: str(r.carrier), source: r.source, policy_number: str(r.policy_number),
+        amount: num(r.amount), original_amount: num(r.original_amount),
         chargeback_on: str(r.chargeback_on), reason: str(r.reason), status: str(r.status),
       };
     }),
-    chargeback_open_total: num(value.chargeback_open_total) ?? 0,
+    chargeback_summary: {
+      recorded: parseChargebackFigures(summary.recorded, "recorded chargeback"),
+      outstanding: summary.outstanding.map((balance) => {
+        if (!isRecord(balance) || typeof balance.carrier !== "string"
+          || typeof balance.observed_on !== "string" || typeof balance.current !== "boolean") {
+          throw new Error("The commissions dashboard returned an invalid debt balance.");
+        }
+        const amount = balance.amount === null ? null : needNumber(balance.amount, "debt balance");
+        return { carrier: balance.carrier, observed_on: balance.observed_on, amount, current: balance.current && amount !== null };
+      }),
+      recoveries: summary.recoveries === null ? null : parseChargebackFigures(summary.recoveries, "recovery"),
+    },
     ethos: isRecord(value.ethos) ? {
       snapshot_on: str(value.ethos.snapshot_on), issued_annual_premium: num(value.ethos.issued_annual_premium),
       inforce_issued_premium: num(value.ethos.inforce_issued_premium), persistency_m4: num(value.ethos.persistency_m4),

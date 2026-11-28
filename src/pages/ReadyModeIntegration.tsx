@@ -9,17 +9,17 @@
 //
 // Recording playback uses the authorized private copy selected by the internal call ID.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
-  Phone, RefreshCw, Settings, PlayCircle, CheckCircle2, XCircle,
+  Phone, RefreshCw, Settings, CheckCircle2, XCircle,
   AlertCircle, Activity, Clock, Loader2,
   ShieldAlert, Copy, Users, Webhook,
 } from "lucide-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
-import { looseSupabase } from "@/lib/looseSupabase";
+import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -107,6 +107,23 @@ interface StrikeStanding {
   standing: string;
 }
 
+const RECENT_CALL_LIMIT = 200;
+
+type FeedState = "loading" | "error" | "unavailable" | "ready";
+type FeedQuery = { isPending: boolean; isError: boolean; data: unknown; refetch: () => unknown };
+
+function feedState(query: FeedQuery): FeedState {
+  if (query.isPending) return "loading";
+  if (query.isError) return "error";
+  return query.data == null ? "unavailable" : "ready";
+}
+
+const FEED_LABEL: Record<Exclude<FeedState, "ready">, string> = {
+  loading: "Loading",
+  error: "Read failed",
+  unavailable: "Unavailable",
+};
+
 const SETTING_KEYS = [
   "readymode_api_base_url",
   "readymode_api_key",
@@ -121,6 +138,8 @@ export default function ReadyModeIntegration() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const settingsDirty = Object.keys(editValues).length > 0;
+  useEffect(() => blockDeploymentRefreshWhile(() => settingsDirty || busy), [settingsDirty, busy]);
 
   const settings = useQuery({
     queryKey: ["readymode-settings"],
@@ -130,7 +149,8 @@ export default function ReadyModeIntegration() {
         .select("key, value, updated_at")
         .in("key", SETTING_KEYS);
       if (error) throw error;
-      return (data ?? []) as Setting[];
+      if (!data) throw new Error("ReadyMode settings response is missing");
+      return data as Setting[];
     },
   });
 
@@ -139,10 +159,24 @@ export default function ReadyModeIntegration() {
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_readymode_today" as any).select("id, agent_id, agent_name, campaign_name, lead_phone, lead_first_name, lead_last_name, disposition, duration_seconds, recording_url, call_started_at, matched_application_id")
-        .limit(200);
+        .from("v_readymode_today").select("id, agent_id, agent_name, campaign_name, lead_phone, lead_first_name, lead_last_name, disposition, duration_seconds, recording_url, call_started_at, matched_application_id")
+        .order("call_started_at", { ascending: false })
+        .limit(RECENT_CALL_LIMIT);
       if (error) throw error;
-      return (data ?? []) as unknown as CallRow[];
+      if (!data) throw new Error("ReadyMode callrow response is missing");
+      return data as unknown as CallRow[];
+    },
+  });
+
+  const dailyTotal = useQuery({
+    queryKey: ["readymode-today-total"],
+    refetchInterval: 300_000,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("v_readymode_today")
+        .select("id", { count: "exact", head: true });
+      if (error || typeof count !== "number") throw error ?? new Error("ReadyMode daily total is missing");
+      return count;
     },
   });
 
@@ -151,10 +185,11 @@ export default function ReadyModeIntegration() {
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_readymode_agent_today" as any).select("agent_id, agent_name, calls_today, connects, voicemails, no_answers, hours_called")
+        .from("v_readymode_agent_today").select("agent_id, agent_name, calls_today, connects, voicemails, no_answers, hours_called")
         .order("calls_today", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as unknown as AgentRow[];
+      if (!data) throw new Error("ReadyMode agentrow response is missing");
+      return data as unknown as AgentRow[];
     },
   });
 
@@ -162,14 +197,15 @@ export default function ReadyModeIntegration() {
     queryKey: ["readymode-unmapped-agent-calls-24h"],
     refetchInterval: 300_000,
     queryFn: async () => {
-      const { data, error } = await looseSupabase
-        .from<{ agent_raw: string | null }>("readymode_dialer_calls")
-        .select("agent_raw")
+      const { data, count, error } = await supabase
+        .from("readymode_dialer_calls")
+        .select("agent_raw", { count: "exact" })
         .is("agent_id", null)
         .gte("call_started_at", new Date(Date.now() - 24 * 60 * 60_000).toISOString())
-        .limit(2000);
-      if (error) throw error;
-      return data ?? [];
+        .order("call_started_at", { ascending: false })
+        .limit(RECENT_CALL_LIMIT);
+      if (error || typeof count !== "number" || !data) throw error ?? new Error("ReadyMode agent mapping response is missing");
+      return { rows: data, count };
     },
   });
 
@@ -178,11 +214,12 @@ export default function ReadyModeIntegration() {
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("readymode_sync_log" as any).select("id, started_at, finished_at, status, pulled_count, inserted_count, matched_count, error_message")
+        .from("readymode_sync_log").select("id, started_at, finished_at, status, pulled_count, inserted_count, matched_count, error_message")
         .order("started_at", { ascending: false })
         .limit(10);
       if (error) throw error;
-      return (data ?? []) as unknown as SyncLog[];
+      if (!data) throw new Error("ReadyMode synclog response is missing");
+      return data as unknown as SyncLog[];
     },
   });
 
@@ -191,7 +228,7 @@ export default function ReadyModeIntegration() {
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_readymode_ingest_health" as any).select("current_mode, webhook_enabled, ingest_24h, ingest_total, last_ingest_at, status")
+        .from("v_readymode_ingest_health").select("current_mode, webhook_enabled, ingest_24h, ingest_total, last_ingest_at, status")
         .maybeSingle();
       if (error) throw error;
       return (data ?? null) as unknown as IngestHealth | null;
@@ -203,9 +240,10 @@ export default function ReadyModeIntegration() {
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_dormant_dialer_seats" as any).select("agent_id, agent_name, email, status, is_inactive, is_deactivated, calls_last_30d, last_call_at");
+        .from("v_dormant_dialer_seats").select("agent_id, agent_name, email, status, is_inactive, is_deactivated, calls_last_30d, last_call_at");
       if (error) throw error;
-      return (data ?? []) as unknown as DormantSeat[];
+      if (!data) throw new Error("ReadyMode dormantseat response is missing");
+      return data as unknown as DormantSeat[];
     },
   });
 
@@ -214,10 +252,11 @@ export default function ReadyModeIntegration() {
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_strike_summary" as any)
+        .from("v_strike_summary")
         .select("agent_id, agent_name, active_count, active_warnings, active_minor, active_major, active_terminal, standing");
       if (error) throw error;
-      return (data ?? []) as unknown as StrikeStanding[];
+      if (!data) throw new Error("ReadyMode strikestanding response is missing");
+      return data as unknown as StrikeStanding[];
     },
   });
 
@@ -234,40 +273,43 @@ export default function ReadyModeIntegration() {
   const hasCredentials = hasApiCredentials || hasBrowserLoginSync;
 
   const webhookSecret = settingsByKey.readymode_webhook_secret?.value ?? "";
-  const supabaseUrl = (import.meta as any).env?.VITE_SUPABASE_URL ?? "https://xrzweoneiieddzxogewk.supabase.co";
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? "https://xrzweoneiieddzxogewk.supabase.co";
   const webhookUrl = webhookSecret
     ? `${supabaseUrl}/functions/v1/readymode-ingest?secret=${webhookSecret}`
     : "";
 
   const strikesByAgentId = useMemo(() => {
     const m: Record<string, StrikeStanding> = {};
-    for (const s of strikeStandings.data ?? []) if (s.agent_id) m[s.agent_id] = s;
+    if (strikeStandings.isSuccess) {
+      for (const s of strikeStandings.data) if (s.agent_id) m[s.agent_id] = s;
+    }
     return m;
-  }, [strikeStandings.data]);
+  }, [strikeStandings.data, strikeStandings.isSuccess]);
 
-  const terminatedDormants = (dormantSeats.data ?? []).filter((s) => s.status === "terminated" || s.is_deactivated);
-  const inactiveDormants = (dormantSeats.data ?? []).filter((s) => !s.is_deactivated && s.is_inactive);
-  const activeDormants = (dormantSeats.data ?? []).filter((s) => !s.is_inactive && !s.is_deactivated && s.calls_last_30d === 0);
-  const unmappedCalls = unmappedAgentCalls.data ?? [];
-  const unmappedNames = Array.from(new Set(unmappedCalls.map((call) => call.agent_raw).filter(Boolean))) as string[];
-  const cancellationText = useMemo(() => {
-    if (terminatedDormants.length === 0) return "";
-    const lines = terminatedDormants.map((s, i) => `${i + 1}. ${s.agent_name} — ${s.email ?? "(no email)"}`).join("\n");
-    return `Hey — please remove these ${terminatedDormants.length} dialer licenses from my Galaxy Financial subscription effective immediately. All are terminated agents who shouldn't have access:\n\n${lines}\n\nConfirm seat count drops to ${(dormantSeats.data ?? []).length - terminatedDormants.length} on the next billing cycle. Thanks.`;
-  }, [terminatedDormants, dormantSeats.data]);
+  const seats = dormantSeats.isSuccess ? dormantSeats.data : [];
+  const terminatedDormants = seats.filter((s) => s.status === "terminated" || s.is_deactivated);
+  const inactiveDormants = seats.filter((s) => !s.is_deactivated && s.is_inactive);
+  const activeDormants = seats.filter((s) => !s.is_inactive && !s.is_deactivated && s.calls_last_30d === 0);
+  const mapping = unmappedAgentCalls.isSuccess ? unmappedAgentCalls.data : null;
+  const unmappedNames = [...new Set(mapping?.rows.flatMap(({ agent_raw }) => agent_raw ? [agent_raw] : []) ?? [])];
+  const cancellationText = terminatedDormants.length ? [
+    `Please remove these ${terminatedDormants.length} dialer licenses from my Galaxy Financial subscription effective immediately. These agents have been terminated.`,
+    ...terminatedDormants.map((s, i) => `${i + 1}. ${s.agent_name} (${s.email ?? "no email"})`),
+    "Please confirm the updated seat count on the next billing cycle.",
+  ].join("\n") : "";
 
-  function copyCancellationText() {
-    if (!cancellationText) { toast.info("Nothing to copy"); return; }
-    navigator.clipboard.writeText(cancellationText);
-    toast.success("Cancellation text copied — paste to your ReadyMode rep");
-  }
-  function copyWebhookUrl() {
-    if (!webhookUrl) { toast.info("Webhook secret not set yet"); return; }
-    navigator.clipboard.writeText(webhookUrl);
-    toast.success("Webhook URL copied — paste into ReadyMode Admin → Integrations → Webhooks");
+  async function copyText(value: string, confirmation: string) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(confirmation);
+    } catch {
+      toast.error("Copy failed");
+    }
   }
 
   async function saveSettings() {
+    if (!settings.isSuccess) return;
     setBusy(true);
     try {
       const updates = Object.entries(editValues).map(([key, value]) => ({
@@ -281,8 +323,8 @@ export default function ReadyModeIntegration() {
       toast.success(`Saved ${updates.length} setting(s)`);
       setEditValues({});
       qc.invalidateQueries({ queryKey: ["readymode-settings"] });
-    } catch (e: any) {
-      toast.error(`Save failed: ${e?.message ?? e}`);
+    } catch (e: unknown) {
+      toast.error(`Save failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally { setBusy(false); }
   }
 
@@ -296,15 +338,26 @@ export default function ReadyModeIntegration() {
       else if (d?.ok) toast.success(`Synced ${d.pulled ?? 0} calls via ${d.source ?? "ReadyMode"} · ${d.inserted ?? 0} upserted · ${d.matched ?? 0} matched`);
       else toast.error(`Sync failed: ${d?.error ?? "unknown"}`);
       qc.invalidateQueries({ queryKey: ["readymode-today"] });
+      qc.invalidateQueries({ queryKey: ["readymode-today-total"] });
+      qc.invalidateQueries({ queryKey: ["readymode-unmapped-agent-calls-24h"] });
+      qc.invalidateQueries({ queryKey: ["readymode-ingest-health"] });
       qc.invalidateQueries({ queryKey: ["readymode-agents-today"] });
       qc.invalidateQueries({ queryKey: ["readymode-sync-log"] });
-    } catch (e: any) {
-      toast.error(`Sync failed: ${e?.message ?? e}`);
+    } catch (e: unknown) {
+      toast.error(`Sync failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally { setBusy(false); }
   }
 
-  const lastSync = syncLogs.data?.find((l) => l.status === "ok");
-  const lastError = syncLogs.data?.find((l) => l.status === "error");
+  const lastSync = syncLogs.isSuccess ? syncLogs.data.find((l) => l.status === "ok") : undefined;
+  const lastError = syncLogs.isSuccess ? syncLogs.data.find((l) => l.status === "error") : undefined;
+  const syncMethod = authMode === "browser_login" ? "manager login" : "API";
+  const syncRecency = lastSync?.finished_at
+    ? `Last successful sync ${formatDistanceToNow(parseISO(lastSync.finished_at), { addSuffix: true })}.`
+    : syncLogs.isSuccess ? "No successful sync is recorded in the recent log." : "Sync history is unavailable.";
+  const subtitle = !settings.isSuccess ? "ReadyMode settings are unavailable."
+    : hasCredentials && syncEnabled
+      ? `Sync enabled via ${syncMethod}. ${syncRecency}`
+      : "ReadyMode sync is off or missing connection settings.";
 
   return (
     <div className="page-enter px-4 sm:px-6 pb-24 space-y-5">
@@ -312,12 +365,10 @@ export default function ReadyModeIntegration() {
         eyebrow="Integration · Dialer"
         eyebrowIcon={<Phone className="h-3 w-3" />}
         title="ReadyMode Sync"
-        subtitle={hasCredentials && syncEnabled
-          ? <>Live · pulling ReadyMode call logs by {authMode === "browser_login" ? "manager login" : "API"} every 5 minutes. Last successful sync {lastSync?.finished_at ? formatDistanceToNow(parseISO(lastSync.finished_at), { addSuffix: true }) : "—"}</>
-          : <>Awaiting ReadyMode sync wiring. Base URL/auth mode must be set and <span className="font-mono">readymode_sync_enabled=true</span>.</>}
+        subtitle={subtitle}
         accent="cyan"
         actions={
-          <Button onClick={syncNow} disabled={busy} variant="outline" size="sm">
+          <Button onClick={syncNow} disabled={busy || !settings.isSuccess} variant="outline" size="sm">
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <RefreshCw className="h-4 w-4 mr-1.5" />}
             Sync now
           </Button>
@@ -326,44 +377,22 @@ export default function ReadyModeIntegration() {
 
       {/* Connection status */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <StatusTile
-          label="Credentials"
-          status={hasCredentials && syncEnabled ? "ok" : "missing"}
-          okText={authMode === "browser_login" ? "LOGIN" : "API"}
-          errText={!syncEnabled ? "SYNC OFF" : "MISSING"}
-        />
-        <StatusTile
-          label="Webhook"
-          status={ingestHealth.data?.webhook_enabled ? "ok" : "missing"}
-          okText="LIVE"
-          errText="OFF"
-        />
-        <StatusTile
-          label="Ingests 24h"
-          status={(ingestHealth.data?.ingest_24h ?? 0) > 0 ? "ok" : "missing"}
-          okText={`${ingestHealth.data?.ingest_24h ?? 0}`}
-          errText="0"
-        />
-        <StatusTile
-          label="Calls today"
-          status={(calls.data?.length ?? 0) > 0 ? "ok" : "missing"}
-          okText={`${calls.data?.length ?? 0}`}
-          errText="0"
-        />
-        <StatusTile
-          label="Agent mapped"
-          status={unmappedCalls.length === 0 ? "ok" : "missing"}
-          okText="ALL"
-          errText={`${unmappedCalls.length} unmapped`}
-        />
-        <StatusTile
-          label="Cancel"
-          status={terminatedDormants.length === 0 ? "ok" : "missing"}
-          okText="0 dormant"
-          errText={`${terminatedDormants.length} to cancel`}
-        />
+        <StatusTile label="Credentials" feed={settings} healthy={hasCredentials && syncEnabled}
+          value={hasCredentials && syncEnabled ? authMode === "browser_login" ? "Login" : "API" : syncEnabled ? "Missing" : "Sync off"} />
+        <StatusTile label="Webhook" feed={ingestHealth} healthy={ingestHealth.data?.webhook_enabled === true}
+          value={ingestHealth.data?.webhook_enabled ? "Live" : "Off"} />
+        <StatusTile label="Ingests 24h" feed={ingestHealth} healthy={(ingestHealth.data?.ingest_24h ?? 0) > 0}
+          value={String(ingestHealth.data?.ingest_24h ?? 0)} />
+        <StatusTile label="Calls today" feed={dailyTotal} healthy={(dailyTotal.data ?? 0) > 0}
+          value={String(dailyTotal.data ?? 0)} />
+        <StatusTile label="Agent mapping, 24h" feed={unmappedAgentCalls} healthy={mapping?.count === 0}
+          value={`${mapping?.count ?? 0} unmapped`} />
+        <StatusTile label="Seats to cancel" feed={dormantSeats} healthy={terminatedDormants.length === 0}
+          value={String(terminatedDormants.length)} />
       </div>
 
+      <FeedNotice label="Agent mapping" feed={unmappedAgentCalls} />
+      <FeedNotice label="Sync history" feed={syncLogs} />
       {lastError && (
         <GlassCard className="p-4 border-l-4 border-rose-500">
           <div className="flex items-start gap-3">
@@ -377,30 +406,32 @@ export default function ReadyModeIntegration() {
         </GlassCard>
       )}
 
-      {unmappedCalls.length > 0 && (
+      {mapping && mapping.count > 0 && (
         <GlassCard className="p-4 border-l-4 border-amber-500">
           <div className="flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-amber-500 shrink-0" />
             <div className="text-sm">
-              <p className="font-semibold text-amber-600 dark:text-amber-400">{unmappedCalls.length} calls belong to unknown dialer users</p>
-              <p className="mt-1 text-muted-foreground">{unmappedNames.join(", ")}. These names do not uniquely match an active agent profile, so their activity is intentionally not credited to the wrong person.</p>
+              <p className="font-semibold text-amber-600 dark:text-amber-400">{mapping.count} calls were not matched to agents</p>
+              <p className="mt-1 text-muted-foreground">{unmappedNames.length ? `Names on recent calls: ${unmappedNames.join(", ")}.` : "Recent unmatched calls have no dialer user name."}</p>
             </div>
           </div>
         </GlassCard>
       )}
 
-      <Tabs defaultValue={terminatedDormants.length > 0 ? "seats" : "settings"}>
+      <Tabs defaultValue="settings">
         <TabsList>
           <TabsTrigger value="settings"><Settings className="h-3.5 w-3.5 mr-1.5" /> Settings</TabsTrigger>
           <TabsTrigger value="seats"><Users className="h-3.5 w-3.5 mr-1.5" /> Seats {terminatedDormants.length > 0 && <Badge variant="outline" className="ml-1 bg-rose-500/10 text-rose-500 border-rose-500/40">{terminatedDormants.length} cancel</Badge>}</TabsTrigger>
-          <TabsTrigger value="calls"><Phone className="h-3.5 w-3.5 mr-1.5" /> Today's calls <Badge variant="outline" className="ml-1">{calls.data?.length ?? 0}</Badge></TabsTrigger>
-          <TabsTrigger value="agents"><Activity className="h-3.5 w-3.5 mr-1.5" /> Per-agent <Badge variant="outline" className="ml-1">{agents.data?.length ?? 0}</Badge></TabsTrigger>
+          <TabsTrigger value="calls"><Phone className="h-3.5 w-3.5 mr-1.5" /> Today's calls <Badge variant="outline" className="ml-1">{dailyTotal.isSuccess ? dailyTotal.data : "Unknown"}</Badge></TabsTrigger>
+          <TabsTrigger value="agents"><Activity className="h-3.5 w-3.5 mr-1.5" /> Per-agent <Badge variant="outline" className="ml-1">{agents.isSuccess ? agents.data.length : "Unknown"}</Badge></TabsTrigger>
           <TabsTrigger value="logs"><Clock className="h-3.5 w-3.5 mr-1.5" /> Sync log</TabsTrigger>
         </TabsList>
 
         {/* SEATS — dormant cancellation roster + active dialer leaderboard */}
         <TabsContent value="seats" className="mt-4 space-y-3">
-          <GlassCard className="p-5 border-l-4 border-rose-500/60">
+          <FeedNotice label="Dialer seat roster" feed={dormantSeats} />
+          <FeedNotice label="Strike standings" feed={strikeStandings} />
+          {dormantSeats.isSuccess && <GlassCard className="p-5 border-l-4 border-rose-500/60">
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="min-w-0">
                 <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">
@@ -410,7 +441,7 @@ export default function ReadyModeIntegration() {
                   Terminated/deactivated agents who still have <span className="font-mono">has_dialer_login=true</span>. Each one = ~$139/mo wasted at ReadyMode retail. Tap copy → text your account rep.
                 </p>
               </div>
-              <Button onClick={copyCancellationText} disabled={!cancellationText} size="sm">
+              <Button onClick={() => void copyText(cancellationText, "Cancellation text copied")} disabled={!cancellationText} size="sm">
                 <Copy className="h-3.5 w-3.5 mr-1.5" />
                 Copy cancellation text
               </Button>
@@ -420,7 +451,7 @@ export default function ReadyModeIntegration() {
               <EmptyState
                 icon={<CheckCircle2 className="h-7 w-7 text-emerald-500" />}
                 title="No terminated agents on the dialer subscription"
-                description="Roster is clean."
+                description="The loaded seat roster has no terminated agents."
               />
             ) : (
               <div className="mt-4 space-y-2">
@@ -447,7 +478,7 @@ export default function ReadyModeIntegration() {
                 })}
               </div>
             )}
-          </GlassCard>
+          </GlassCard>}
 
           {inactiveDormants.length > 0 && (
             <GlassCard className="p-5 border-l-4 border-amber-500/60">
@@ -510,6 +541,8 @@ export default function ReadyModeIntegration() {
 
         {/* SETTINGS */}
         <TabsContent value="settings" className="mt-4 space-y-3">
+          <FeedNotice label="ReadyMode settings" feed={settings} />
+          <FeedNotice label="Webhook ingest health" feed={ingestHealth} />
           {/* Setup steps — exact path for Sam to wire creds */}
           <GlassCard className="p-5 mb-3">
             <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-3">
@@ -554,15 +587,15 @@ export default function ReadyModeIntegration() {
                   Paste once into <span className="font-mono">ReadyMode Admin → Integrations → Webhooks</span>. Trigger: "on disposition." Every call lands in our DB within 60s of being dispositioned.
                 </p>
               </div>
-              <Button onClick={copyWebhookUrl} disabled={!webhookUrl} size="sm" variant="outline">
+              <Button onClick={() => void copyText(webhookUrl, "Webhook URL copied")} disabled={!settings.isSuccess || !webhookUrl} size="sm" variant="outline">
                 <Copy className="h-3.5 w-3.5 mr-1.5" />
                 Copy URL
               </Button>
             </div>
             <div className="mt-3 p-2.5 rounded bg-background/60 border border-border/40 font-mono text-[12px] break-all">
-              {webhookUrl || <span className="text-muted-foreground">Webhook secret not generated yet — apply <span className="bg-muted px-1 rounded">~/business-ops/readymode-bot/sql/02-bot-state.sql</span> via bot-sql first.</span>}
+              {settings.isSuccess ? webhookUrl || "No webhook secret is on file." : "Webhook URL unavailable."}
             </div>
-            {ingestHealth.data && (
+            {ingestHealth.isSuccess && ingestHealth.data && (
               <p className="text-xs text-muted-foreground mt-3 pt-3 border-t border-border/40">
                 Bot mode: <span className="font-mono">{ingestHealth.data.current_mode}</span> · status: <span className="font-mono">{ingestHealth.data.status}</span> · ingests 24h: <span className="font-mono">{ingestHealth.data.ingest_24h}</span> · total: <span className="font-mono">{ingestHealth.data.ingest_total}</span>
                 {ingestHealth.data.last_ingest_at && <> · last: {formatDistanceToNow(parseISO(ingestHealth.data.last_ingest_at), { addSuffix: true })}</>}
@@ -570,14 +603,15 @@ export default function ReadyModeIntegration() {
             )}
           </GlassCard>
 
-          <GlassCard className="p-5 space-y-3">
+          {settings.isSuccess && <GlassCard data-deployment-form="readymode-settings" aria-busy={busy} className="p-5 space-y-3">
             {SETTING_KEYS.map((k) => {
               const current = settingsByKey[k]?.value ?? "";
-              const isSecret = k.includes("key");
+              const isSecret = k.includes("key") || k.includes("secret");
               return (
                 <div key={k}>
                   <Label className="text-xs uppercase tracking-wider text-muted-foreground">{k}</Label>
                   <Input
+                    name={k}
                     type={isSecret ? "password" : "text"}
                     value={editValues[k] ?? current}
                     onChange={(e) => setEditValues((p) => ({ ...p, [k]: e.target.value }))}
@@ -602,58 +636,66 @@ export default function ReadyModeIntegration() {
             <p className="text-xs text-muted-foreground pt-2 border-t border-border/40">
               The edge function at <span className="font-mono"> supabase/functions/readymode-sync</span> uses ReadyMode's authenticated call-log JSON endpoint for this account, with API-key mode kept as a future fallback.
             </p>
-          </GlassCard>
+          </GlassCard>}
         </TabsContent>
 
         {/* TODAY'S CALLS */}
         <TabsContent value="calls" className="mt-4 space-y-2">
-          {calls.isLoading ? (
-            <SkelList />
-          ) : (calls.data ?? []).length === 0 ? (
+          <FeedNotice label="Daily call total" feed={dailyTotal} />
+          {calls.isPending ? <SkelList /> : !calls.isSuccess ? <FeedNotice label="Recent calls" feed={calls} />
+          : calls.data.length === 0 ? (
             <EmptyState
               icon={<Phone className="h-7 w-7" />}
               title="No calls synced today"
               description="Once credentials are in place and sync_enabled='true', calls land here as they happen."
               actions={<Button onClick={syncNow} disabled={busy}><RefreshCw className="h-4 w-4 mr-1.5" /> Sync now</Button>}
             />
-          ) : (calls.data ?? []).map((c, i) => (
-            <motion.div
-              key={c.id}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i * 0.01, 0.2) }}
-            >
-              <GlassCard className="p-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-semibold truncate">
-                      {[c.lead_first_name, c.lead_last_name].filter(Boolean).join(" ") || c.lead_phone || "(unknown)"}
-                    </p>
-                    {c.disposition && <Badge variant="outline" className="text-[11px]">{c.disposition}</Badge>}
-                    {c.matched_application_id && <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border-emerald-500/40">App linked</Badge>}
-                  </div>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {c.agent_name ?? "(unassigned)"} · {c.campaign_name ?? "—"} · {c.lead_phone ?? "—"}
-                  </p>
-                  <p className="text-[12px] text-muted-foreground">
-                    {c.call_started_at ? format(parseISO(c.call_started_at), "h:mm a") : "—"}
-                    {c.duration_seconds != null && <> · {Math.floor(c.duration_seconds / 60)}m {c.duration_seconds % 60}s</>}
-                  </p>
-                </div>
-                <div className="w-full sm:w-72 sm:shrink-0">
-                  <CallAudioPlayer callId={c.id} compact />
-                </div>
-              </GlassCard>
-            </motion.div>
-          ))}
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Showing {calls.data.length} recent calls{dailyTotal.isSuccess ? ` of ${dailyTotal.data} today` : ""}
+              </p>
+              {calls.data.map((c, i) => (
+                <motion.div
+                  key={c.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(i * 0.01, 0.2) }}
+                >
+                  <GlassCard className="p-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-semibold truncate">
+                          {[c.lead_first_name, c.lead_last_name].filter(Boolean).join(" ") || c.lead_phone || "(unknown)"}
+                        </p>
+                        {c.disposition && <Badge variant="outline" className="text-[11px]">{c.disposition}</Badge>}
+                        {c.matched_application_id && <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border-emerald-500/40">App linked</Badge>}
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {c.agent_name ?? "(unassigned)"} · {c.campaign_name ?? "—"} · {c.lead_phone ?? "—"}
+                      </p>
+                      <p className="text-[12px] text-muted-foreground">
+                        {c.call_started_at ? format(parseISO(c.call_started_at), "h:mm a") : "—"}
+                        {c.duration_seconds != null && <> · {Math.floor(c.duration_seconds / 60)}m {c.duration_seconds % 60}s</>}
+                      </p>
+                    </div>
+                    <div className="w-full sm:w-72 sm:shrink-0">
+                      <CallAudioPlayer callId={c.id} compact />
+                    </div>
+                  </GlassCard>
+                </motion.div>
+              ))}
+            </>
+          )}
         </TabsContent>
 
         {/* PER-AGENT */}
         <TabsContent value="agents" className="mt-4 space-y-2">
-          {agents.isLoading ? <SkelList /> :
-            (agents.data ?? []).length === 0 ? (
+          <FeedNotice label="Strike standings" feed={strikeStandings} />
+          {agents.isPending ? <SkelList /> : !agents.isSuccess ? <FeedNotice label="Per-agent activity" feed={agents} /> :
+            agents.data.length === 0 ? (
               <EmptyState icon={<Activity className="h-7 w-7" />} title="No dialer activity today" />
-            ) : (agents.data ?? []).map((a, i) => {
+            ) : agents.data.map((a, i) => {
               const strike = a.agent_id ? strikesByAgentId[a.agent_id] : undefined;
               return (
                 <motion.div key={a.agent_id ?? a.agent_name} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.01, 0.2) }}>
@@ -685,10 +727,10 @@ export default function ReadyModeIntegration() {
 
         {/* LOGS */}
         <TabsContent value="logs" className="mt-4 space-y-2">
-          {syncLogs.isLoading ? <SkelList /> :
-            (syncLogs.data ?? []).length === 0 ? (
+          {syncLogs.isPending ? <SkelList /> : !syncLogs.isSuccess ? <FeedNotice label="Sync log" feed={syncLogs} /> :
+            syncLogs.data.length === 0 ? (
               <EmptyState icon={<Clock className="h-7 w-7" />} title="No sync runs yet" />
-            ) : (syncLogs.data ?? []).map((l) => (
+            ) : syncLogs.data.map((l) => (
               <GlassCard key={l.id} className="p-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0">
@@ -721,19 +763,31 @@ function SkelList() {
   return <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => /* stable-key-allow:skeleton */ <Skeleton key={i} className="h-14 w-full" />)}</div>;
 }
 
-function StatusTile({ label, status, okText, errText }: {
-  label: string; status: "ok" | "missing"; okText: string; errText: string;
+function StatusTile({ label, feed, healthy, value }: {
+  label: string; feed: FeedQuery; healthy: boolean; value: string;
 }) {
-  const isOk = status === "ok";
+  const state = feedState(feed);
+  const ok = state === "ready" && healthy;
+  const tone = ok ? "text-emerald-500 dark:text-emerald-400"
+    : state === "error" || state === "ready" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground";
   return (
     <GlassCard className="p-4 flex items-center justify-between">
       <div>
         <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">{label}</p>
-        <p className={`text-xl font-bold mt-1 ${isOk ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400"}`}>
-          {isOk ? okText : errText}
-        </p>
+        <p className={`text-xl font-bold mt-1 ${tone}`}>{state === "ready" ? value : FEED_LABEL[state]}</p>
       </div>
-      {isOk ? <CheckCircle2 className="h-7 w-7 text-emerald-500 opacity-70" /> : <AlertCircle className="h-7 w-7 text-rose-500 opacity-70" />}
+      {ok ? <CheckCircle2 className="h-7 w-7 text-emerald-500 opacity-70" /> : <AlertCircle className={`h-7 w-7 opacity-70 ${tone}`} />}
     </GlassCard>
+  );
+}
+
+function FeedNotice({ label, feed }: { label: string; feed: FeedQuery }) {
+  const state = feedState(feed);
+  if (state === "ready") return null;
+  return (
+    <div role="status" className="flex items-center gap-2 p-2 text-sm text-muted-foreground">
+      <span>{label} · {FEED_LABEL[state]}</span>
+      {state !== "loading" && <Button size="sm" variant="ghost" aria-label={`Retry ${label.toLowerCase()}`} onClick={() => void feed.refetch()}>Retry</Button>}
+    </div>
   );
 }

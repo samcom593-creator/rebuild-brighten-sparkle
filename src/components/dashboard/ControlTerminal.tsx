@@ -1,3 +1,4 @@
+import { parseHealthReport, summarizeHealth } from "../../../supabase/functions/_shared/system-health-report";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -127,11 +128,14 @@ export function ControlTerminal() {
       }
 
       if (planned.executionType === "health_check") {
-        const { error } = await supabase.functions.invoke("system-health-check");
+        const { data, error } = await supabase.functions.invoke("system-health-check");
         if (error) throw error;
-        const result = { ...planned, executedAction: "Ran system health check", result: "System check completed successfully." };
+        const summary = summarizeHealth(parseHealthReport(data));
+        const result = { ...planned, executedAction: "Ran system health check", result: `System health: ${summary.status.replace("-", " ")}. ${summary.failed.length} failed, ${summary.warnings.length} need attention.` };
         setHistory((prev) => [result, ...prev].slice(0, 12));
-        toast.success("System health check complete");
+        if (summary.failed.length) toast.error("System health checks failed");
+        else if (summary.warnings.length) toast.warning("System health needs attention");
+        else toast.success("System health check complete");
         setCommand("");
         return;
       }

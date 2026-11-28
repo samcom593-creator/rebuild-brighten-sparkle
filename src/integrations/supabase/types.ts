@@ -126157,6 +126157,30 @@ export type Database = {
         }
         Relationships: []
       }
+      system_health_restart_requests: {
+        Row: {
+          detail: string | null
+          job_name: string
+          requested_at: string
+          scheduled_at: string
+          state: string
+        }
+        Insert: {
+          detail?: string | null
+          job_name: string
+          requested_at?: string
+          scheduled_at: string
+          state?: string
+        }
+        Update: {
+          detail?: string | null
+          job_name?: string
+          requested_at?: string
+          scheduled_at?: string
+          state?: string
+        }
+        Relationships: []
+      }
       system_settings: {
         Row: {
           created_at: string

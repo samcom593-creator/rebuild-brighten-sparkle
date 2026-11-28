@@ -4,24 +4,29 @@ import { Resend } from "https://esm.sh/resend@2.0.0";
 import { gateResend } from "../_shared/resend-gate.ts";
 import { RECRUIT_REPLY_TO } from "../_shared/reply-to.ts";
 import { restartMarker, slotVerdict } from "../_shared/cron-schedule.ts";
+import { parseHealthReport, summarizeHealth, type HealthResult } from "../_shared/system-health-report.ts";
+import { requestHealthRestart, restartState } from "../_shared/system-health-restart.ts";
+import { requireSendAuth } from "../_shared/require-send-auth.ts";
+import { safeEqual } from "../_shared/send-floor.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-interface HealthResult {
-  service: string;
-  status: "healthy" | "degraded" | "down";
-  responseTime: number;
-  message: string;
-  autoFixed?: boolean;
-  requiresAction?: boolean;
-  actionRequired?: string;
-}
-
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  const botToken = Deno.env.get("APEX_BOT_TOKEN") ?? "";
+  const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!botToken || !bearer || !safeEqual(bearer, botToken)) {
+    const auth = await requireSendAuth(req);
+    if (!auth.ok) {
+      return new Response(JSON.stringify({ error: auth.error }), {
+        status: auth.status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+  }
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -29,8 +34,6 @@ serve(async (req) => {
   );
 
   const results: HealthResult[] = [];
-  const criticalIssues: string[] = [];
-  const autoFixed: string[] = [];
 
   // ─── CHECK 1: Database connectivity ───
   try {
@@ -45,14 +48,14 @@ serve(async (req) => {
       message: ms > 2000 ? `Slow response: ${ms}ms` : `${ms}ms`,
     });
   } catch (err) {
-    results.push({ service: "Database", status: "down", responseTime: 0, message: String(err), requiresAction: true, actionRequired: "Check database for outages" });
-    criticalIssues.push("Database is down");
+    results.push({ service: "Database", status: "failed", responseTime: 0, message: String(err), requiresAction: true, actionRequired: "Check database for outages" });
+
   }
 
   // ─── CHECK 2: Email delivery (Resend) ───
   try {
     const start = Date.now();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("notification_log")
       .select("created_at, status")
       .eq("status", "sent")
@@ -60,36 +63,40 @@ serve(async (req) => {
       .limit(1)
       .maybeSingle();
     const ms = Date.now() - start;
-    const lastEmailHours = data ? (Date.now() - new Date(data.created_at).getTime()) / 3600000 : 999;
+    if (error) throw error;
+    const lastEmailHours = data ? (Date.now() - new Date(data.created_at).getTime()) / 3600000 : null;
 
-    if (lastEmailHours > 25) {
+    if (lastEmailHours === null) {
+      results.push({ service: "Email (Resend)", status: "unknown", responseTime: ms, message: "No sent email receipt is on file" });
+    } else if (lastEmailHours > 25) {
       results.push({ service: "Email (Resend)", status: "degraded", responseTime: ms, message: `No emails sent in ${Math.round(lastEmailHours)}hrs`, requiresAction: true, actionRequired: "Check RESEND_API_KEY secret" });
-      criticalIssues.push("No emails sent in 25+ hours");
+
     } else {
       results.push({ service: "Email (Resend)", status: "healthy", responseTime: ms, message: `Last sent ${Math.round(lastEmailHours)}hrs ago` });
     }
   } catch (err) {
-    results.push({ service: "Email (Resend)", status: "down", responseTime: 0, message: String(err), requiresAction: true });
+    results.push({ service: "Email (Resend)", status: "unknown", responseTime: 0, message: String(err), requiresAction: true });
   }
 
   // ─── CHECK 3: SMS Gateway ───
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("notification_log")
       .select("created_at")
       .or("channel.eq.sms,channel.eq.sms-auto,notification_type.ilike.%sms%")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    const lastSMSHours = data ? (Date.now() - new Date(data.created_at).getTime()) / 3600000 : 999;
+    if (error) throw error;
+    const lastSMSHours = data ? (Date.now() - new Date(data.created_at).getTime()) / 3600000 : null;
     results.push({
       service: "SMS Gateway",
-      status: lastSMSHours > 48 ? "degraded" : "healthy",
+      status: lastSMSHours === null ? "unknown" : lastSMSHours > 48 ? "degraded" : "healthy",
       responseTime: 0,
-      message: lastSMSHours > 48 ? `No SMS in ${Math.round(lastSMSHours)}hrs` : `Last sent ${Math.round(lastSMSHours)}hrs ago`,
+      message: lastSMSHours === null ? "No SMS activity is on file" : lastSMSHours > 48 ? `No SMS in ${Math.round(lastSMSHours)}hrs` : `Last sent ${Math.round(lastSMSHours)}hrs ago`,
     });
   } catch (err) {
-    results.push({ service: "SMS Gateway", status: "degraded", responseTime: 0, message: String(err) });
+    results.push({ service: "SMS Gateway", status: "unknown", responseTime: 0, message: String(err) });
   }
 
   // ─── CHECK 4: retired (MP-ONBOARD-ANCHOR-PKG1, 2026-11-12) ───
@@ -106,50 +113,30 @@ serve(async (req) => {
   // ─── CHECK 5: Agent production logging ───
   try {
     const yesterday = new Date(Date.now() - 86400000).toISOString().split("T")[0];
-    const { data: activeAgents } = await supabase.from("agents").select("id").eq("is_deactivated", false).eq("onboarding_stage", "evaluated");
-    const { data: todayLogs } = await supabase.from("daily_production").select("agent_id").eq("production_date", yesterday).gt("aop", 0);
-    const loggedIds = new Set(todayLogs?.map(r => r.agent_id));
-    const notLogged = activeAgents?.filter(a => !loggedIds.has(a.id)) || [];
-    const pct = activeAgents?.length ? Math.round((loggedIds.size / activeAgents.length) * 100) : 0;
+    const { data: activeAgents, error: agentsError } = await supabase.from("agents").select("id").eq("is_deactivated", false).eq("onboarding_stage", "evaluated");
+    const { data: todayLogs, error: productionError } = await supabase.from("daily_production").select("agent_id").eq("production_date", yesterday).gt("aop", 0);
+    if (agentsError || productionError) throw agentsError ?? productionError;
+    if (!activeAgents || !todayLogs) throw new Error("Production data unavailable");
+    const loggedIds = new Set(todayLogs.map((row) => row.agent_id));
+    const notLogged = activeAgents.filter((agent) => !loggedIds.has(agent.id));
+    const logged = activeAgents.length - notLogged.length;
+    const pct = activeAgents.length ? Math.round((logged / activeAgents.length) * 100) : null;
 
     results.push({
       service: "Production Logging",
-      status: pct < 50 ? "degraded" : "healthy",
+      status: pct === null ? "unknown" : pct < 50 ? "degraded" : "healthy",
       responseTime: 0,
-      message: `${loggedIds.size}/${activeAgents?.length || 0} agents logged yesterday (${pct}%)`,
-      requiresAction: pct < 50,
-      actionRequired: pct < 50 ? `${notLogged.length} agents haven't logged numbers` : undefined,
+      message: pct === null ? "No evaluated active agents to measure" : `${logged}/${activeAgents.length} agents logged yesterday (${pct}%)`,
+      requiresAction: pct !== null && pct < 50,
+      actionRequired: pct !== null && pct < 50 ? `${notLogged.length} agents haven't logged numbers` : undefined,
     });
   } catch (err) {
-    results.push({ service: "Production Logging", status: "degraded", responseTime: 0, message: String(err) });
+    results.push({ service: "Production Logging", status: "unknown", responseTime: 0, message: String(err) });
   }
 
-  // ─── CHECK 6: Cron jobs running (re-fire a missed scheduled slot) ───
-  // PL-WIB-HEALTH-NO-FIRE (2026-10-21): this used to POST an automation whenever
-  // its last automation_runs row was >26h old, without asking whether its cron
-  // was on. All four crons it watched were active=false, so this check WAS
-  // their schedule. It re-ran the licensing drip Sam turned off on 10-14 (127
-  // sweeps since May) and the legacy send-numbers-reminder retired on 08-25 for
-  // numbers-reminder (84 runs, a second reminder on the same day). It now fires
-  // only an automation whose cron is on. A disabled cron is a decision, not an
-  // outage, and a cron state it cannot read never fires anything. The legacy
-  // "Numbers Reminder" entry is gone: numbers-reminder owns that job and does
-  // not write automation_runs, so watching it here could only re-fire the
-  // retired sender.
-  // PL-WIB-HEALTH-SLOT (same day): a fixed 26h bar on a cron that IS on still
-  // added runs the schedule leaves out. The digest is '0 13 * * 1-6', so
-  // Saturday 13:00 + 26h fired a Sunday digest to every manager each week. It
-  // now re-fires only when the cron's last scheduled slot is 2h old with no run
-  // (_shared/cron-schedule.ts), and at most once per slot: the marker it writes
-  // to auto_fixed is read back before firing, so a function that never logs a
-  // run cannot make it fire every 15 minutes.
+  // Re-fire only enabled jobs with a missed slot. The insert claims the
+  // slot before dispatch, so overlapping checks cannot issue two requests.
   try {
-    // WP4 (2026-11-10): "Licensing Sequences" is gone from this list. Its cron
-    // (apex-licensing-sequences) posted to send-bulk-unlicensed-outreach while
-    // this entry re-fired send-licensing-sequence, so the check named one
-    // endpoint and could fire another; the drip is off by Sam's 10-14 decision
-    // and WP4 deleted the cron. Recruit sequences are graded by
-    // public.v_recruit_sequence_health (apex-doctor #45) instead.
     const cronChecks = [
       { name: "Manager Daily Digest", endpoint: "manager-daily-digest", jobname: "apex-manager-daily-digest" },
       { name: "Daily Churn Check", endpoint: "check-churn-risk", jobname: "apex-daily-churn-check" },
@@ -165,7 +152,7 @@ serve(async (req) => {
       if (cronErr || !Array.isArray(cronRows)) {
         results.push({
           service: `Cron: ${check.name}`,
-          status: "degraded",
+          status: "unknown",
           responseTime: 0,
           message: `Could not read cron state (${cronErr?.message ?? "no rows"}); not auto-fired`,
         });
@@ -175,7 +162,7 @@ serve(async (req) => {
       if (cron?.active !== true) {
         results.push({
           service: `Cron: ${check.name}`,
-          status: "healthy",
+          status: cron ? "healthy" : "unknown",
           responseTime: 0,
           message: `Schedule off (${check.jobname} ${cron ? "disabled" : "not scheduled"}); not auto-fired`,
         });
@@ -191,7 +178,7 @@ serve(async (req) => {
       if (runErr) {
         results.push({
           service: `Cron: ${check.name}`,
-          status: "degraded",
+          status: "unknown",
           responseTime: 0,
           message: `Could not read automation_runs (${runErr.message}); not auto-fired`,
         });
@@ -207,108 +194,144 @@ serve(async (req) => {
       if (verdict.kind === "ungraded") {
         results.push({
           service: `Cron: ${check.name}`,
-          status: "degraded",
+          status: "unknown",
           responseTime: 0,
           message: `${verdict.reason}; ${lastRan}; not auto-fired`,
         });
         continue;
       }
 
-      let restarted = false;
-      let alreadyRestarted = false;
-      let markerErr: string | null = null;
-      if (verdict.fire) {
-        const marker = restartMarker(check.name, verdict.slot);
-        const { data: prior, error: priorErr } = await supabase
+      const service = `Cron: ${check.name}`;
+      const slot = verdict.slot?.toISOString();
+      if (!slot) continue;
+
+      const requests = () => supabase.from("system_health_restart_requests");
+      const findRequest = () => requests().select("requested_at, state, detail")
+        .eq("job_name", check.jobname).eq("scheduled_at", slot).maybeSingle();
+      let { data: request, error: requestError } = await findRequest();
+      if (requestError) {
+        results.push({ service, status: "unknown", responseTime: 0, message: "Restart receipt is unavailable" });
+        continue;
+      }
+      if (!request && !verdict.fire) {
+        results.push({
+          service, responseTime: 0,
+          status: verdict.kind === "in_grace" ? "unknown" : data?.status === "success" ? "healthy" : "failed",
+          message: `${lastRan} (${verdict.reason})`,
+        });
+        continue;
+      }
+
+      if (!request && verdict.fire) {
+        // Prior deployments recorded dispatch in auto_fixed. Honor the
+        // existing once-per-slot receipt without trusting it as recovery.
+        const { data: previous, error: previousError } = await supabase
           .from("system_health_logs")
-          .select("id")
-          .gte("checked_at", verdict.slot.toISOString())
-          .contains("auto_fixed", [marker])
-          .limit(1);
-        if (priorErr || !Array.isArray(prior)) {
-          markerErr = priorErr?.message ?? "no rows";
-        } else if (prior.length > 0) {
-          alreadyRestarted = true;
+          .select("checked_at")
+          .gte("checked_at", slot)
+          .contains("auto_fixed", [restartMarker(check.name, verdict.slot)])
+          .order("checked_at", { ascending: true }).limit(1).maybeSingle();
+        if (previousError) {
+          results.push({ service, status: "unknown", responseTime: 0, message: "Prior restart receipt is unavailable" });
+          continue;
+        }
+
+        const claimed = await requests().insert({
+          job_name: check.jobname, scheduled_at: slot,
+          ...(previous ? { requested_at: previous.checked_at } : {}),
+        }).select("requested_at, state, detail").single();
+        if (claimed.error?.code === "23505") {
+          ({ data: request, error: requestError } = await findRequest());
         } else {
-          try {
-            const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/${check.endpoint}`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+          ({ data: request, error: requestError } = claimed);
+          if (request && !requestError && !previous) {
+            const failure = await requestHealthRestart(() => fetch(
+              `${Deno.env.get("SUPABASE_URL")}/functions/v1/${check.endpoint}`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+                },
+                body: "{}",
+                signal: AbortSignal.timeout(60_000),
               },
-              body: "{}",
-            });
-            await res.body?.cancel();
-            restarted = true;
-            autoFixed.push(marker);
-          } catch (restartErr) {
-            console.error(`Auto-restart failed for ${check.endpoint}:`, restartErr);
+            ));
+            if (failure) request = { ...request, state: "failed", detail: failure };
           }
         }
       }
 
-      const missed = verdict.fire;
-      const down = missed && !restarted && !alreadyRestarted && !markerErr;
+      if (requestError || !request) {
+        results.push({ service, status: "unknown", responseTime: 0, message: "Could not claim or read the restart request" });
+        continue;
+      }
+
+      // Re-read the job result after dispatch. A successful HTTP response
+      // alone cannot confirm the job ran.
+      const { data: followUp, error: followUpError } = request.state === "restart-requested"
+        ? await supabase.from("automation_runs").select("ran_at, status").eq("automation_name", check.name)
+          .gte("ran_at", request.requested_at).order("ran_at", { ascending: false }).limit(1).maybeSingle()
+        : { data: null, error: null };
+      const outcome = restartState(request, followUpError ? null : followUp, new Date());
+      if (!followUpError && outcome.status !== "restart-requested" && request.state !== "recovered") {
+        const { error: recordError } = await requests().update({ state: outcome.status, detail: outcome.message })
+          .eq("job_name", check.jobname).eq("scheduled_at", slot).eq("state", "restart-requested");
+        if (recordError) console.error("Could not record health restart outcome:", recordError);
+      }
       results.push({
-        service: `Cron: ${check.name}`,
-        status: down ? "down" : missed ? "degraded" : data?.status === "error" ? "degraded" : "healthy",
-        responseTime: 0,
-        message: !missed
-          ? `${lastRan[0].toUpperCase()}${lastRan.slice(1)} (${verdict.reason})`
-          : restarted
-            ? `Missed ${verdict.slot.toISOString()} slot (${lastRan}) — auto-restarted`
-            : alreadyRestarted
-              ? `Missed ${verdict.slot.toISOString()} slot (${lastRan}); already re-fired once for it, no run logged since`
-              : markerErr
-                ? `Missed ${verdict.slot.toISOString()} slot (${lastRan}); could not read prior restarts (${markerErr}), not auto-fired`
-                : `Missed ${verdict.slot.toISOString()} slot (${lastRan}); restart failed`,
-        autoFixed: restarted,
-        requiresAction: down,
-        actionRequired: down ? "Check cron schedule" : undefined,
+        service, status: followUpError ? "unknown" : outcome.status, responseTime: 0,
+        message: followUpError ? "Could not verify the restarted job" : outcome.message,
+        requiresAction: !followUpError && outcome.status === "failed",
+        actionRequired: "Check the cron schedule and recent runs",
       });
-      if (down) criticalIssues.push(`Cron job not running: ${check.name}`);
     }
   } catch (err) {
-    results.push({ service: "Cron Jobs", status: "degraded", responseTime: 0, message: String(err) });
+    results.push({ service: "Cron Jobs", status: "unknown", responseTime: 0, message: String(err) });
   }
 
   // ─── CHECK 7: Storage buckets accessible ───
   try {
-    const { data: buckets } = await supabase.storage.listBuckets();
+    const { data: buckets, error } = await supabase.storage.listBuckets();
+    if (error || !buckets) throw error ?? new Error("Storage bucket list missing");
     const requiredBuckets = ["avatars", "content-library"];
     for (const bucketName of requiredBuckets) {
       const exists = buckets?.find(b => b.name === bucketName);
       if (!exists) {
-        await supabase.storage.createBucket(bucketName, { public: true });
-        autoFixed.push(`Created missing storage bucket: ${bucketName}`);
-        results.push({ service: `Storage: ${bucketName}`, status: "healthy", responseTime: 0, message: "Auto-created missing bucket", autoFixed: true });
+        const { error: createError } = await supabase.storage.createBucket(bucketName, { public: true });
+        const { data: confirmed, error: readError } = await supabase.storage.getBucket(bucketName);
+        const status = readError || confirmed?.name !== bucketName ? "failed" : createError ? "healthy" : "recovered";
+        results.push({
+          service: `Storage: ${bucketName}`, status, responseTime: 0,
+          message: status === "failed" ? "Could not confirm storage bucket exists"
+            : status === "recovered" ? "Created and verified the missing bucket" : "Accessible",
+        });
       } else {
         results.push({ service: `Storage: ${bucketName}`, status: "healthy", responseTime: 0, message: "Accessible" });
       }
     }
   } catch (err) {
-    results.push({ service: "Storage Buckets", status: "down", responseTime: 0, message: String(err), requiresAction: true });
-    criticalIssues.push("Storage buckets inaccessible");
+    results.push({ service: "Storage Buckets", status: "failed", responseTime: 0, message: String(err), requiresAction: true });
+
   }
 
   // ─── CHECK 8: Broken agent records ───
   try {
     const cutoff48h = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
-    const { data: orphanAgents } = await supabase
+    const { count: orphanCount, error } = await supabase
       .from("agents")
-      .select("id")
+      .select("id", { count: "exact", head: true })
       .is("profile_id", null)
       .is("user_id", null)
       .eq("is_deactivated", false)
       .lt("created_at", cutoff48h);
-    if (orphanAgents && orphanAgents.length > 0) {
-      results.push({ service: "Agent Data Integrity", status: "degraded", responseTime: 0, message: `${orphanAgents.length} agents with no profile linked (>48h old)`, requiresAction: true, actionRequired: "Review agents table for orphaned records" });
+    if (error || orphanCount === null) throw error ?? new Error("Agent integrity count missing");
+    if (orphanCount > 0) {
+      results.push({ service: "Agent Data Integrity", status: "degraded", responseTime: 0, message: `${orphanCount} agents with no profile linked (>48h old)`, requiresAction: true, actionRequired: "Review agents table for orphaned records" });
     } else {
       results.push({ service: "Agent Data Integrity", status: "healthy", responseTime: 0, message: "All active agents have linked profiles" });
     }
   } catch (err) {
-    results.push({ service: "Agent Data Integrity", status: "degraded", responseTime: 0, message: String(err) });
+    results.push({ service: "Agent Data Integrity", status: "unknown", responseTime: 0, message: String(err) });
   }
 
   // ─── CHECK 9: Authentication ───
@@ -319,22 +342,32 @@ serve(async (req) => {
     if (error) throw error;
     results.push({ service: "Authentication", status: ms > 3000 ? "degraded" : "healthy", responseTime: ms, message: `${ms}ms` });
   } catch (err) {
-    results.push({ service: "Authentication", status: "down", responseTime: 0, message: String(err), requiresAction: true });
-    criticalIssues.push("Authentication service is down");
+    results.push({ service: "Authentication", status: "failed", responseTime: 0, message: String(err), requiresAction: true });
+
   }
 
   // ─── CHECK 10: Realtime ───
-  results.push({ service: "Realtime Subscriptions", status: "healthy", responseTime: 0, message: "Monitored via client" });
+  results.push({ service: "Realtime Subscriptions", status: "unknown", responseTime: 0, message: "No server-side realtime probe is configured" });
 
-  // ─── SAVE RESULTS ───
-  await supabase.from("system_health_logs").insert({
-    checked_at: new Date().toISOString(),
-    results,
+  const report = parseHealthReport({ version: 1, checkedAt: new Date().toISOString(), results });
+  const summary = summarizeHealth(report);
+  const criticalIssues = summary.failed.map((row) => `${row.service} failed its system check`);
+  const autoFixed = summary.recovered.map((row) => `${row.service}: ${row.message}`);
+  const { error: logError } = await supabase.from("system_health_logs").insert({
+    checked_at: report.checkedAt,
+    results: report.results,
     critical_count: criticalIssues.length,
-    warning_count: results.filter(r => r.status === "degraded").length,
+    warning_count: summary.warnings.length,
     auto_fixed: autoFixed,
-    overall_status: criticalIssues.length > 0 ? "critical" : results.some(r => r.status === "degraded") ? "degraded" : "healthy",
+    overall_status: summary.status === "failed" ? "critical"
+      : summary.status === "healthy" || summary.status === "recovered" ? "healthy" : "degraded",
   });
+  if (logError) {
+    console.error("System health log write failed:", logError);
+    return new Response(JSON.stringify({ error: "System health report could not be recorded" }), {
+      status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   // ─── ALERT SAM IF CRITICAL ───
   if (criticalIssues.length > 0) {
@@ -378,12 +411,7 @@ serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({
-    overall: criticalIssues.length > 0 ? "critical" : results.some(r => r.status === "degraded") ? "degraded" : "healthy",
-    critical: criticalIssues.length,
-    warnings: results.filter(r => r.status === "degraded").length,
-    autoFixed,
-    results,
-    checkedAt: new Date().toISOString(),
-  }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(report), {
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 });

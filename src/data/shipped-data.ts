@@ -13,6 +13,42 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Deployment refresh waits while forms are edited or a save is running. Supported draft fields can be recovered in the same tab, including Planner block edits.",
+    detail: "Service-worker updates, version checks, and stale-chunk recovery share the same refresh gate. Drafts are scoped to the signed-in account and the browser tab.",
+    commit: "mp-gap-c6",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The Planner waits for a save receipt before changing the schedule. Pick a timezone for both Google Calendar and calendar file exports.",
+    detail: "Completion, removal, rescheduling, scan import, and recurring actions require a confirmed result. Creating a recurring block and its first occurrence is one transaction.",
+    commit: "mp-gap-c5",
+  },
+  {
+    ts: "2026-11-28",
+    label: "ReadyMode shows the full daily call count and identifies each feed that is unavailable or failed to load.",
+    detail: "The call list still shows the most recent 200. Daily and unmapped totals come from exact counts, and roster read errors no longer report an empty cancellation list.",
+    commit: "mp-gap-c4",
+  },
+  {
+    ts: "2026-11-28",
+    label: "System Health shows failed checks, unknown readings, pending restarts, and confirmed recoveries. Only a recorded successful run can confirm a cron recovery.",
+    detail: "The dashboard and checker share one validated report. Each scheduled slot can be claimed once, and an HTTP refusal records a failed restart.",
+    commit: "mp-gap-c3",
+  },
+  {
+    ts: "2026-11-28",
+    label: "My Team and Bring back show when someone previously sold Ethos and which contracts have current verification, with the evidence source and date.",
+    detail: "A historical sale, a production snapshot, or a partner ID can appear as evidence. An active Ethos carrier entry requires a dated hierarchy record or explicit contracting review.",
+    commit: "mp-gap-c2",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The Training Library shows when course progress is unavailable and pauses saves until it loads. Quiz saves preserve the best score, an earned pass, and the recorded attempt count across tabs.",
+    detail: "The course player uses a single database upsert under the existing per-user policy and quiz attempt cap. A confirmed save returns the recorded progress to the player.",
+    commit: "mp-gap-c1",
+  },
+  {
+    ts: "2026-11-28",
     label: "Hiring Pipeline includes applicants assigned directly to a manager. Failed team lookups show a retry instead of an empty board.",
     commit: "mp-gap-b4",
   },

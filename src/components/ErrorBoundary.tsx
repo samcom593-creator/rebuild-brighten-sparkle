@@ -98,7 +98,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="max-w-md w-full text-center space-y-4" role="status" aria-live="polite">
               <RefreshCw className="mx-auto h-8 w-8 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
               <h1 className="text-xl font-semibold text-foreground">Loading the latest version</h1>
-              <p className="text-muted-foreground">The app was just updated. This page reloads on its own in a moment.</p>
+              <p className="text-muted-foreground">The app will reload when any active save finishes.</p>
               <button
                 type="button"
                 onClick={() => window.location.reload()}

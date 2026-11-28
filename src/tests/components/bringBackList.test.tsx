@@ -56,7 +56,7 @@ const row = (o: Record<string, unknown>) => ({
   ethos_requested: false, ethos_requested_on: null, ...o,
 });
 const ROWS = [
-  row({ person_key: "e1", source: "ethos_person", agent_id: null, full_name: "Eve Ethos", standing: "no_account", can_restore: false, ethos_back: true, ethos_source: "ethos_hierarchy", ethos_issued: 17970.84, ethos_inforce: 15681.84, carriers: [{ carrier: "Ethos", status: "active", source: "ethos_hierarchy", as_of: "2026-11-19", active: true }], carriers_active: 1, home_state: null, comp_level: "L4" }),
+  row({ person_key: "e1", source: "ethos_person", agent_id: null, full_name: "Eve Ethos", standing: "no_account", can_restore: false, ethos_back: true, ethos_source: "ethos_hierarchy", ethos_since: "2026-11-19", ethos_issued: 17970.84, ethos_inforce: 15681.84, carriers: [{ carrier: "Ethos", status: "active", source: "ethos_hierarchy", as_of: "2026-11-19", active: true }], carriers_active: 1, home_state: null, comp_level: "L4" }),
   row({ person_key: "h1", agent_id: "h1", full_name: "Hal Hidden", standing: "hidden", deals: 11, lifetime_ap: 22000, last_deal: "2026-06-20", last_active_on: "2026-06-20", carriers: [{ carrier: "Aflac", status: "active", source: "agentlink", as_of: null, active: true }], carriers_active: 1 }),
   row({ person_key: "i1", agent_id: "i1", full_name: "Ina Inactive", standing: "inactive", home_state: "TX", last_active_on: "2026-01-13", deals: 2, lifetime_ap: 3000, last_deal: "2026-01-13" }),
   row({ person_key: "l1", agent_id: "l1", full_name: "Lou Letgo", standing: "let_go", fired: true, can_restore: false, let_go_reason: "no_show", ethos_back: true, ethos_source: "review_mark", carriers_active: 1 }),
@@ -89,7 +89,7 @@ describe("Bring back", () => {
     expect(names("Marked inactive")).toEqual(["Ina Inactive"]);
     expect(screen.queryByText("Lou Letgo")).toBeNull();
     expect(screen.getByText(/3 people/)).toBeInTheDocument();
-    expect(screen.getByText("Ethos back, $18.0K issued, $15.7K in force")).toBeInTheDocument();
+    expect(screen.getByText(/Ethos contract verified · Ethos hierarchy export · Nov 19.* · \$18\.0K issued, \$15\.7K in force/)).toBeInTheDocument();
     expect(screen.getByText("Contracts: Aflac")).toBeInTheDocument();
     expect(screen.getByText("Sold $22.0K here, last deal 160 days ago")).toBeInTheDocument();
     expect(screen.getByText(/Comp L4/)).toBeInTheDocument();

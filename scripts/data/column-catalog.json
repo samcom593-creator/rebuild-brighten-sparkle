@@ -7654,6 +7654,13 @@
       "results",
       "warning_count"
     ],
+    "system_health_restart_requests": [
+      "detail",
+      "job_name",
+      "requested_at",
+      "scheduled_at",
+      "state"
+    ],
     "system_settings": [
       "created_at",
       "key",

@@ -99,7 +99,7 @@ describe("person drawer", () => {
       <TeamPersonDrawer open onOpenChange={vi.fn()} row={rosterRow({ agent_id: "a1" })} onOpenContracting={vi.fn()} profile={profile} profileState="ready" />
     </MemoryRouter></QueryClientProvider>);
     expect(screen.getByRole("heading", { name: "Contracts and details" })).toBeInTheDocument();
-    expect(screen.getByText(/Back, on the Ethos hierarchy export \(Nov 19/)).toBeInTheDocument();
+    expect(screen.getByText(/Ethos hierarchy export · Nov 19/)).toBeInTheDocument();
     expect(screen.getByText(/Issued \$18\.0K, in force \$15\.7K/)).toBeInTheDocument();
     expect(screen.getByText("Prudential")).toBeInTheDocument();
     expect(screen.getByText(/· submitted/)).toBeInTheDocument();
@@ -112,13 +112,13 @@ describe("person drawer", () => {
     expect(screen.getByText("12345678")).toBeInTheDocument();
   });
 
-  it("a licensed person with nothing on file reads 'Nothing on file says it is back', never 'no Ethos'", () => {
+  it("shows an unverified contract when there is no evidence", () => {
     fb = fakeBackend([agent({ id: "a1" })]);
     backend.current = fb;
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><MemoryRouter>
       <TeamPersonDrawer open onOpenChange={vi.fn()} row={rosterRow({ agent_id: "a1" })} onOpenContracting={vi.fn()} profile={teamProfile({ agent_id: "a1" })} profileState="ready" />
     </MemoryRouter></QueryClientProvider>);
-    expect(screen.getByText("Nothing on file says it is back or requested")).toBeInTheDocument();
+    expect(screen.getByText("Ethos contract unverified")).toBeInTheDocument();
     expect(screen.getByText("None on file")).toBeInTheDocument();
     expect(screen.getByText("Nothing sold yet")).toBeInTheDocument();
   });
@@ -129,7 +129,8 @@ describe("person drawer", () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><MemoryRouter>
       <TeamPersonDrawer open onOpenChange={vi.fn()} row={rosterRow({ agent_id: "a1" })} onOpenContracting={vi.fn()} profile={teamProfile({ agent_id: "a1", ethos_requested: true, ethos_requested_on: "2026-10-12" })} profileState="ready" />
     </MemoryRouter></QueryClientProvider>);
-    expect(screen.getByText("Requested Oct 12, not back yet")).toBeInTheDocument();
+    expect(screen.getByText("Ethos requested, verification pending")).toBeInTheDocument();
+    expect(screen.getByText(/Requested Oct 12/)).toBeInTheDocument();
   });
 
   it("a failed profile read says so in the card instead of showing blank facts", () => {

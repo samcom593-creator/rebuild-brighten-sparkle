@@ -6,6 +6,8 @@ import { installRippleOrigin, installRevealObserver } from "./lib/gameFx";
 import { bootAnalytics } from "./lib/analyticsBoot";
 import { captureAttribution } from "./lib/attribution";
 import { installChunkRecovery } from "./lib/chunkRecovery";
+import { installDeploymentDrafts } from "./lib/deploymentDrafts";
+import { requestDeploymentRefresh } from "./lib/deploymentRefresh";
 import { initDemoMode } from "./lib/demoMode";
 
 // FIRST thing on boot, before React mounts and before the router can swallow
@@ -18,6 +20,7 @@ captureAttribution();
 // swallow ?demo=1 on a client-side navigation — same reason captureAttribution
 // runs here rather than inside React.
 initDemoMode();
+installDeploymentDrafts();
 installChunkRecovery();
 
 initWebVitals();
@@ -82,7 +85,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController || reloading) return;
     reloading = true;
-    window.location.reload();
+    requestDeploymentRefresh({ reload: () => window.location.reload() });
   });
 
   // Check for a new shell after install, when the tab becomes visible, and
@@ -118,18 +121,24 @@ if (typeof window !== "undefined") {
         if (served === __BUILD_ID__) return;
         const guard = `apex-healed:${served}`;
         if (localStorage.getItem(guard)) return; // already tried for this build
-        localStorage.setItem(guard, String(Date.now()));
-        const tasks: Promise<unknown>[] = [];
-        if ("serviceWorker" in navigator) {
-          tasks.push(
-            navigator.serviceWorker.getRegistrations()
-              .then((regs) => Promise.allSettled(regs.map((r) => r.unregister()))),
-          );
-        }
-        if ("caches" in window) {
-          tasks.push(caches.keys().then((keys) => Promise.allSettled(keys.map((k) => caches.delete(k)))));
-        }
-        Promise.allSettled(tasks).then(() => window.location.reload());
+        requestDeploymentRefresh({
+          priority: 2,
+          prepare: async () => {
+            const tasks: Promise<unknown>[] = [];
+            if ("serviceWorker" in navigator) {
+              tasks.push(navigator.serviceWorker.getRegistrations()
+                .then((regs) => Promise.allSettled(regs.map((r) => r.unregister()))));
+            }
+            if ("caches" in window) {
+              tasks.push(caches.keys().then((keys) => Promise.allSettled(keys.map((key) => caches.delete(key)))));
+            }
+            await Promise.allSettled(tasks);
+          },
+          reload: () => {
+            localStorage.setItem(guard, String(Date.now()));
+            window.location.reload();
+          },
+        });
       })
       /* empty-catch-allow:version-probe-optional — offline or blocked probe must never break boot */
       .catch(() => {});

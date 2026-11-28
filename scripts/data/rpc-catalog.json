@@ -12059,6 +12059,24 @@
         "raw": "p_agent_id uuid, p_npn text, p_first text, p_last text, p_email text, p_state text"
       }
     ],
+    "save_hub_course_progress": [
+      {
+        "all": [
+          "p_course_id",
+          "p_item_id",
+          "p_kind",
+          "p_passed",
+          "p_score"
+        ],
+        "required": [
+          "p_course_id",
+          "p_item_id",
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_course_id text, p_item_id text, p_kind text, p_score integer DEFAULT NULL::integer, p_passed boolean DEFAULT NULL::boolean"
+      }
+    ],
     "save_my_agency_branding": [
       {
         "all": [
@@ -12140,6 +12158,34 @@
         ],
         "unnamed": false,
         "raw": "p_session_id text, p_email text DEFAULT NULL::text, p_phone text DEFAULT NULL::text, p_first_name text DEFAULT NULL::text, p_last_name text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_state text DEFAULT NULL::text, p_step_completed integer DEFAULT NULL::integer, p_form_data jsonb DEFAULT '{}'::jsonb, p_user_agent text DEFAULT NULL::text"
+      }
+    ],
+    "save_planner_recurring_block": [
+      {
+        "all": [
+          "p_block_date",
+          "p_category",
+          "p_end_hour",
+          "p_id",
+          "p_notes",
+          "p_occurrence_id",
+          "p_recurrence",
+          "p_start_hour",
+          "p_title"
+        ],
+        "required": [
+          "p_block_date",
+          "p_category",
+          "p_end_hour",
+          "p_id",
+          "p_notes",
+          "p_occurrence_id",
+          "p_recurrence",
+          "p_start_hour",
+          "p_title"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_occurrence_id uuid, p_block_date date, p_title text, p_start_hour integer, p_end_hour integer, p_category text, p_notes text, p_recurrence text"
       }
     ],
     "schedule_auto_populate_tick": [

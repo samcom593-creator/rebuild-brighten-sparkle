@@ -13,12 +13,7 @@
  */
 import { usdOrNull } from "@/lib/teamRoster";
 
-/**
- * Where "Ethos back" was read from, strongest first: the Ethos hierarchy export, the Ethos portal pull, an Ethos
- * partner id on the MGN contracting sheet, Ethos business they have sold (you cannot sell on a contract you lack),
- * or a hand mark in the contracting review. One database function (fn_agent_ethos_evidence) answers for every
- * My Team read, after 2026-11-27 measured 50 "back" under the first three sources alone against 86 across all of them.
- */
+/** Evidence selected by the shared contracting lookup. */
 export type EthosSource = "ethos_hierarchy" | "ethos_portal" | "mgn_partner_id" | "sold_ethos" | "review_mark";
 
 export interface TeamProfileCarrier {
@@ -53,9 +48,10 @@ export interface TeamProfile {
   discord_joined: boolean;
   slack_joined: boolean;
   npn: string | null;
+  /** A dated source verifies the current contract. */
   ethos_back: boolean;
   ethos_source: EthosSource | null;
-  /** The export, pull or mark date the Ethos fact was read from. */
+  /** Verification date for current contracts or observation date for historical evidence. */
   ethos_since: string | null;
   ethos_issued: number;
   ethos_inforce: number;
@@ -78,6 +74,39 @@ const bool = (v: unknown): boolean => v === true;
 const numOf = (v: unknown): number => { const n = Number(v ?? 0); return Number.isFinite(n) ? n : 0; };
 const ETHOS_SOURCES: ReadonlySet<string> = new Set(["ethos_hierarchy", "ethos_portal", "mgn_partner_id", "sold_ethos", "review_mark"]);
 
+export function parseEthosEvidence(row: Record<string, unknown>) {
+  const source = str(row.ethos_source);
+  const date = str(row.ethos_since);
+  const verified = bool(row.ethos_back)
+    && (source === "ethos_hierarchy" || source === "review_mark")
+    && Boolean(date && /^\d{4}-\d{2}-\d{2}$/.test(date));
+  return {
+    ethos_back: verified,
+    ethos_source: source && ETHOS_SOURCES.has(source) ? source as EthosSource : null,
+    ethos_since: date,
+    ethos_requested: bool(row.ethos_requested) || verified,
+    ethos_requested_on: str(row.ethos_requested_on),
+  };
+}
+
+export function parseProfileCarriers(rows: unknown, activeCount: unknown, ethosVerified: boolean) {
+  const carriers = Array.isArray(rows) ? rows.flatMap((raw): TeamProfileCarrier[] => {
+    if (!raw || typeof raw !== "object") return [];
+    const row = raw as Record<string, unknown>;
+    const carrier = str(row.carrier);
+    return carrier ? [{
+      carrier, status: str(row.status) ?? "unknown", source: str(row.source) ?? "unknown",
+      as_of: str(row.as_of), active: bool(row.active),
+    }] : [];
+  }) : [];
+  const visible = ethosVerified ? carriers : carriers.filter((row) => !/ethos/i.test(row.carrier));
+  const removedActive = carriers.filter((row) => row.active).length - visible.filter((row) => row.active).length;
+  return {
+    carriers: visible,
+    carriers_active: Math.max(0, Math.round(numOf(activeCount)) - removedActive),
+  };
+}
+
 /**
  * The RPC rows keyed by agent id. A read that is not a list, or a row without an agent id, throws: a failed or
  * garbled read is shown as "did not load", never as a roster where nobody has a state, a contract or a login.
@@ -90,7 +119,7 @@ export function parseTeamProfiles(data: unknown): TeamProfiles {
     const r = raw as Record<string, unknown>;
     const agentId = str(r.agent_id);
     if (!agentId) throw new Error("A profile facts row had no agent id.");
-    const source = str(r.ethos_source);
+    const ethos = parseEthosEvidence(r);
     out[agentId] = {
       agent_id: agentId,
       home_state: str(r.home_state)?.toUpperCase() ?? null,
@@ -103,27 +132,17 @@ export function parseTeamProfiles(data: unknown): TeamProfiles {
       discord_joined: bool(r.discord_joined),
       slack_joined: bool(r.slack_joined),
       npn: str(r.npn),
-      ethos_back: bool(r.ethos_back),
-      ethos_source: source && ETHOS_SOURCES.has(source) ? (source as EthosSource) : null,
-      ethos_since: str(r.ethos_since),
+      ...ethos,
       ethos_issued: numOf(r.ethos_issued),
       ethos_inforce: numOf(r.ethos_inforce),
       ethos_chargeback: numOf(r.ethos_chargeback),
-      carriers: Array.isArray(r.carriers) ? r.carriers.flatMap((c): TeamProfileCarrier[] => {
-        if (!c || typeof c !== "object") return [];
-        const x = c as Record<string, unknown>;
-        const carrier = str(x.carrier);
-        return carrier ? [{ carrier, status: str(x.status) ?? "unknown", source: str(x.source) ?? "unknown", as_of: str(x.as_of), active: bool(x.active) }] : [];
-      }) : [],
-      carriers_active: Math.max(0, Math.round(numOf(r.carriers_active))),
+      ...parseProfileCarriers(r.carriers, r.carriers_active, ethos.ethos_back),
       sold_carriers: Array.isArray(r.sold_carriers) ? r.sold_carriers.flatMap((c): TeamProfileSold[] => {
         if (!c || typeof c !== "object") return [];
         const x = c as Record<string, unknown>;
         const carrier = str(x.carrier);
         return carrier ? [{ carrier, deals: Math.max(0, Math.round(numOf(x.deals))), alp: numOf(x.alp), last_posted: str(x.last_posted) }] : [];
       }) : [],
-      ethos_requested: bool(r.ethos_requested) || bool(r.ethos_back),
-      ethos_requested_on: str(r.ethos_requested_on),
       ethos_partner_id: str(r.ethos_partner_id),
     };
   }
@@ -134,11 +153,11 @@ export function parseTeamProfiles(data: unknown): TeamProfiles {
 
 /** Where the Ethos fact was read from, for the card: "on the Ethos hierarchy export of Nov 19". */
 export const ETHOS_SOURCE_WORDS: Record<EthosSource, string> = {
-  ethos_hierarchy: "on the Ethos hierarchy export",
-  ethos_portal: "on the Ethos portal",
-  mgn_partner_id: "Ethos partner id on the MGN contracting sheet",
-  sold_ethos: "has sold Ethos business",
-  review_mark: "marked received in the contracting review",
+  ethos_hierarchy: "Ethos hierarchy export",
+  ethos_portal: "Ethos portal production snapshot",
+  mgn_partner_id: "MGN contracting records",
+  sold_ethos: "Recorded Ethos sales",
+  review_mark: "Contracting review",
 };
 
 /** "Nov 19" or "Nov 19, 2025" for a YYYY-MM-DD; "" when unreadable. */
@@ -152,18 +171,33 @@ export function shortDay(dateKey: string | null | undefined, todayKey?: string):
 
 export interface ProfileWord { text: string; tone: "good" | "warn" | null }
 
-/**
- * The Ethos contract on one row. Back is the fact Sam asked for first. Requested but not back (an approval or a
- * sheet row, nothing from Ethos yet) is its own amber state, never dressed as either. A licensed person with
- * nothing on file at all is the other amber one; someone still getting licensed cannot have it yet, so their row
- * says nothing. null while the facts have not loaded.
- */
-export function ethosWords(profile: TeamProfile | null | undefined, licenseStatus: string | null | undefined): ProfileWord | null {
+interface EthosEvidence {
+  ethos_back: boolean;
+  ethos_source: string | null;
+  ethos_since: string | null;
+  ethos_requested: boolean;
+  ethos_requested_on: string | null;
+}
+
+export function ethosWords(profile: EthosEvidence | null | undefined, licenseStatus?: string | null): ProfileWord | null {
   if (!profile) return null;
-  if (profile.ethos_back) return { text: "Ethos back", tone: "good" };
-  if (profile.ethos_requested) return { text: "Ethos requested, not back yet", tone: "warn" };
-  if (licenseStatus === "licensed") return { text: "No Ethos on file", tone: "warn" };
+  if (profile.ethos_back) return { text: "Ethos contract verified", tone: "good" };
+  if (profile.ethos_source === "sold_ethos") return { text: "Previously sold Ethos", tone: "warn" };
+  if (profile.ethos_source === "mgn_partner_id") return { text: "Ethos partner ID on file", tone: "warn" };
+  if (profile.ethos_source === "ethos_portal") return { text: "Ethos production on file", tone: "warn" };
+  if (profile.ethos_requested) return { text: "Ethos requested, verification pending", tone: "warn" };
+  if (licenseStatus === "licensed") return { text: "Ethos contract unverified", tone: "warn" };
   return null;
+}
+
+export function ethosEvidenceDetail(profile: EthosEvidence): string {
+  const source = profile.ethos_source;
+  const date = shortDay(profile.ethos_since);
+  if (source && ETHOS_SOURCES.has(source)) {
+    return [ETHOS_SOURCE_WORDS[source as EthosSource], date].filter(Boolean).join(" · ");
+  }
+  const requestedOn = shortDay(profile.ethos_requested_on);
+  return requestedOn ? `Requested ${requestedOn}` : "";
 }
 
 /** The names of the active carrier contracts, A to Z, Ethos first because it is the one Sam reads for. */

@@ -476,8 +476,8 @@ describe("profile facts: the Ethos, carrier and sign-in lists, and the state and
     expect(parseTeamFilters(get({ state: "Wisconsin", ethos: "maybe" }))).toEqual({ state: null, ethos: null });
     expect(hasTeamFilters({ state: null, ethos: null })).toBe(false);
     expect(hasTeamFilters({ state: "WI", ethos: null })).toBe(true);
-    expect(teamFilterWords({ state: "WI", ethos: "none" })).toBe("in Wisconsin with no Ethos on file");
-    expect(teamFilterWords({ state: null, ethos: "back" })).toBe("with Ethos back");
+    expect(teamFilterWords({ state: "WI", ethos: "none" })).toBe("in Wisconsin with unverified Ethos contracts");
+    expect(teamFilterWords({ state: null, ethos: "back" })).toBe("with verified Ethos contracts");
     expect(teamFilterWords({ state: null, ethos: null })).toBeNull();
   });
 

@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Recruiting Pipeline hires through account creation and moves agents through the onboarding workflow. Clear stage override returns a row to its recorded stage.",
+    commit: "mp-gap-b2",
+  },
+  {
+    ts: "2026-11-28",
     label: "Add a Deal shows possible coverage overlaps on the posted receipt. Assigned reviewers can document the outcome in Coverage review.",
     commit: "mp-gap-b1",
   },

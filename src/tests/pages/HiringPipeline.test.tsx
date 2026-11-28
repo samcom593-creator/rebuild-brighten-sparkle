@@ -1,33 +1,20 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import HiringPipeline from "@/pages/HiringPipeline";
 
-const state = vi.hoisted(() => {
-  const fields = { is: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis() };
-  return {
-    manager: "00000000-0000-4000-8000-000000000001",
-    rpc: vi.fn(),
-    fields,
-    result: { data: [] as Array<{ id: string; first_name: string; last_name: string; created_at: string }>, error: null },
-    from: vi.fn(),
-  };
-});
-
+const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: state.manager }, isAdmin: false, isManager: true }),
+  useAuth: () => ({ user: { id: "00000000-0000-4000-8000-000000000001" }, isAdmin: false, isManager: true }),
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() };
-  return {
-    supabase: {
-      from: state.from,
-      rpc: state.rpc,
-      channel: vi.fn(() => channel),
-      removeChannel: vi.fn(),
-    },
-  };
+  return { supabase: { rpc, channel: vi.fn(() => channel), removeChannel: vi.fn() } };
 });
+
+const empty = { stages: {}, total: 0, counts: { total: 0, stalled: 0, uncalled: 0, thisWeek: 0 } };
+const migration = readFileSync("supabase/migrations/20261128160110_operational_list_pages.sql", "utf8");
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -35,50 +22,36 @@ function mount() {
 }
 
 describe("Hiring Pipeline manager scope", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    state.rpc.mockReset();
-    state.result = { data: [], error: null };
-    state.from.mockImplementation(() => ({
-      select: () => ({
-        ...state.fields,
-        then: (resolve: (value: unknown) => unknown) => Promise.resolve(state.result).then(resolve),
-      }),
-    }));
-  });
+  beforeEach(() => rpc.mockReset());
 
-  it("loads directly assigned applicants even when the manager has no downline", async () => {
-    state.rpc.mockResolvedValue({ data: [], error: null });
-    state.result.data = [{
-      id: "00000000-0000-4000-8000-000000000003", first_name: "Direct", last_name: "Applicant",
-      created_at: "2026-11-27T12:00:00Z",
-    }];
+  it("renders directly assigned applicants even when the manager has no downline", async () => {
+    rpc.mockResolvedValue({ data: {
+      stages: { new: { offset: 0, total: 1, rows: [{
+        id: "00000000-0000-4000-8000-000000000003", first_name: "Direct", last_name: "Applicant",
+        created_at: "2026-11-27T12:00:00Z", stage: "new",
+      }] } },
+      total: 1, counts: { ...empty.counts, total: 1 },
+    }, error: null });
     mount();
     expect((await screen.findAllByText("Direct Applicant")).length).toBeGreaterThan(0);
-    expect(state.fields.eq).toHaveBeenCalledWith("hiring_manager_user_id", state.manager);
-    expect(state.fields.or).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("hiring_pipeline_page", { p_search: "", p_state: "", p_filters: [], p_pages: {} });
   });
 
-  it("includes direct ownership alongside all existing attribution paths", async () => {
-    const agent = "00000000-0000-4000-8000-000000000002";
-    state.rpc.mockResolvedValue({ data: [{ agent_id: agent }], error: null });
-    mount();
-    await waitFor(() => expect(state.fields.or).toHaveBeenCalledWith(
-      `hiring_manager_user_id.eq.${state.manager},assigned_agent_id.in.(${agent}),referral_manager_id.in.(${agent}),recruiter_id.in.(${agent})`,
-    ));
+  it("includes direct ownership alongside all existing attribution paths in the invoker RPC", () => {
+    expect(migration).toContain("select coalesce(array_agg(agent_id), '{}'::uuid[]) into downline_ids from public.my_downline_agent_ids()");
+    expect(migration).toContain("a.hiring_manager_user_id = viewer or a.assigned_agent_id = any(downline_ids)");
+    expect(migration).toContain("or a.referral_manager_id = any(downline_ids) or a.recruiter_id = any(downline_ids)");
+    expect(migration).toMatch(/function public\.hiring_pipeline_page\([\s\S]*?language plpgsql stable security invoker/);
   });
 
-  it("shows the failed team read and retries it before querying applications", async () => {
-    state.rpc.mockResolvedValueOnce({ data: null, error: { message: "Scope unavailable" } });
-    state.rpc.mockResolvedValueOnce({ data: [], error: null });
+  it("shows the failed team read and retries before rendering an empty board", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "Could not load your team scope." } });
+    rpc.mockResolvedValueOnce({ data: empty, error: null });
     mount();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your team scope. Scope unavailable");
-    expect(screen.queryByText("No active applications in your scope")).not.toBeInTheDocument();
-    expect(state.fields.eq).not.toHaveBeenCalled();
-    expect(state.fields.or).not.toHaveBeenCalled();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load your team scope.");
+    expect(screen.queryByText("No active applicants in your scope.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("No active applications in your scope")).toBeInTheDocument();
-    expect(state.rpc).toHaveBeenCalledTimes(2);
-    expect(state.fields.eq).toHaveBeenCalledWith("hiring_manager_user_id", state.manager);
+    expect(await screen.findByText("No active applicants in your scope.")).toBeInTheDocument();
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
   });
 });

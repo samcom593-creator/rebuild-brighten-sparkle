@@ -32,16 +32,11 @@ const db = vi.hoisted(() => ({
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => {
-      const b: Record<string, unknown> = {};
-      b.select = () => b;
-      b.limit = () => {
-        db.reads += 1;
-        return Promise.resolve(db.error ? { data: null, error: db.error } : { data: db.rows, error: null });
-      };
-      return b;
-    },
     rpc: (fn: string, args?: unknown) => {
+      if (fn === "recruiting_pipeline_page") {
+        db.reads += 1;
+        return Promise.resolve(db.error ? { data: null, error: db.error } : { data: pipelinePage(args), error: null });
+      }
       db.rpcArgs.push({ fn, args });
       return Promise.resolve({ data: db.rpcError ? null : "Confirmed", error: db.rpcError });
     },
@@ -52,7 +47,7 @@ vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), p
 vi.mock("@/hooks/useSoundEffects", () => ({ playSoundEffect: vi.fn(), useSoundEffects: () => ({ playSound: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/useAuth", () => {
-  const auth = () => ({ user: { id: "operator" }, isAdmin: !db.vaOnly, isManager: false, isVaManager: false, isRecruiter: false, isVa: db.vaOnly });
+  const auth = () => ({ user: { id: "operator" }, isAdmin: !db.vaOnly, isManager: false, isVaManager: false, isRecruiter: false, isVa: db.vaOnly, hasRole: () => false });
   return { useAuth: auth, useOptionalAuth: auth };
 });
 vi.mock("@/lib/hireToOnboarding", () => ({ promoteApplicationToAgent: db.promote }));
@@ -77,6 +72,29 @@ interface Person {
   next_action_display: string | null; notes: string | null;
   license_status: string | null; raw_status: string | null; intent_level: string | null;
   can_hire?: boolean; can_edit?: boolean; pipeline_stage_override?: string | null;
+}
+
+function pipelinePage(raw: unknown) {
+  const args = raw as { p_search: string; p_stage: string; p_type: string; p_monday: string; p_active: string; p_intent: string; p_page: number };
+  const all = db.rows as Person[];
+  const contracting = (person: Person) => ["Contract Sent", "Contracting In Progress"].includes(person.stage);
+  const monday = (value: string) => all.filter((person) => person.person_type === "applicant" && person.monday_status === value).length;
+  const matches = all.filter((person) => {
+    const inactive = person.stage === "Inactive/No Longer With Us";
+    return (args.p_active !== "open" || !inactive) && (args.p_active !== "inactive" || inactive)
+      && (!args.p_stage || (args.p_stage === "contracting" ? contracting(person) : person.stage === args.p_stage))
+      && (!args.p_type || person.person_type === args.p_type)
+      && (!args.p_monday || person.monday_status === args.p_monday)
+      && (!args.p_intent || person.intent_level === args.p_intent)
+      && person.name.toLowerCase().includes(args.p_search.toLowerCase());
+  });
+  const offset = args.p_page * 50;
+  return { offset, rows: matches.slice(offset, offset + 50), total: matches.length, counts: {
+    total: all.length, expected: monday("expected"), confirmed: monday("confirmed"),
+    showed: monday("showed"), noshow: monday("no_show"), contracting: all.filter(contracting).length,
+    onboarding: all.filter((person) => person.stage === "Onboarding").length,
+    active: all.filter((person) => person.stage === "Active Agent").length,
+  } };
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -178,6 +196,7 @@ describe("Recruiting Pipeline", () => {
     expect(expected).toHaveTextContent(/Expected Monday\s*2\s*Prospects due to start/);
     fireEvent.click(expected);
     expect(tile("Expected Monday")).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(peopleListed()).toHaveLength(2));
     const listed = peopleListed();
     expect(listed).toHaveLength(2);
     expect(listed.some((t) => t.includes("Ana Ruiz"))).toBe(true);
@@ -197,6 +216,7 @@ describe("Recruiting Pipeline", () => {
     expect(chip).toHaveTextContent(/Contracting\s*2$/);
     fireEvent.click(chip);
     expect(screen.getByRole("button", { name: /^Contracting/ })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(peopleListed()).toHaveLength(2));
     const listed = peopleListed();
     expect(listed).toHaveLength(2);
     expect(listed.some((t) => t.includes("Fay Quinn"))).toBe(true);
@@ -212,10 +232,24 @@ describe("Recruiting Pipeline", () => {
       const control = screen.getByRole("button", { name: new RegExp(`^${name}`) });
       expect(control).toHaveTextContent(new RegExp(`${name}\\s*${count}`));
       fireEvent.click(control);
-      if (count === 0) expect(screen.getByText("No one matches these filters.")).toBeInTheDocument();
-      else expect(peopleListed()).toHaveLength(count);
+      if (count === 0) expect(await screen.findByText("No one matches these filters.")).toBeInTheDocument();
+      else await waitFor(() => expect(peopleListed()).toHaveLength(count));
       expect(scopeLine()).toHaveTextContent(`${count} of 9 people`);
     }
+  });
+
+  it("pages across the full count and searches for a person beyond the old cutoff", async () => {
+    db.rows = Array.from({ length: 2_004 }, (_, i) => person({
+      name: i === 2_003 ? "Rare Prospect" : `Fixture Prospect ${i + 1}`,
+      person_type: "applicant", stage: "New Lead",
+    }));
+    renderPage();
+    expect(await screen.findByText("Showing 1–50 of 2,004 matching people")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Showing 51–100 of 2,004 matching people")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search the pipeline" }), { target: { value: "Rare Prospect" } });
+    expect(await screen.findByText("Rare Prospect")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1–1 of 1 matching people")).toBeInTheDocument();
   });
 
   it("shows dashes, a reason and Retry when the load fails, never zeros", async () => {
@@ -323,7 +357,7 @@ describe("Recruiting Pipeline", () => {
     fireEvent.click(screen.getByRole("button", { name: "Prospects" }));
     expect(screen.getByRole("button", { name: "Clear all" }).className).toMatch(/\bh-11\b/);
     expect(screen.getByRole("button", { name: "Remove Prospects filter" }).className).toMatch(/\bh-11\b/);
-    expect(screen.getByRole("button", { name: /^Intent: Hot/ }).className).toMatch(/\bh-11\b/);
+    expect((await screen.findByRole("button", { name: /^Intent: Hot/ })).className).toMatch(/\bh-11\b/);
     expect(screen.getByRole("button", { name: "Update Ana Ruiz" }).className).toMatch(/\bh-11\b/);
     expect(screen.getByRole("combobox", { name: "Stage for Ana Ruiz" }).className).toMatch(/\bh-11\b/);
     // Nothing on the page is set below 13px.

@@ -1,10 +1,12 @@
 import { personInitials } from "@/lib/personInitials";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, CalendarCheck, ChevronDown, ClipboardList, Instagram, MessageSquare, Phone, RefreshCw, Route, Search, SlidersHorizontal, UserCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { errorMessage } from "@/lib/queryState";
+import { useListSearch } from "@/hooks/useListSearch";
+import { PageRange } from "@/components/ui/page-range";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { playSoundEffect } from "@/hooks/useSoundEffects";
 import { Button } from "@/components/ui/button";
@@ -68,17 +70,14 @@ const STAGES = [
 ] as const;
 const LIFECYCLE_STAGES: ReadonlySet<string> = new Set(["Onboarding", "Ready for Training", "Active Agent"]);
 const MANUAL_STAGES = STAGES.filter(stage => !LIFECYCLE_STAGES.has(stage));
-const INACTIVE_STAGE = "Inactive/No Longer With Us";
 
 // Two stages are "in contracting". One filter value opens both, so the Contracting
 // number and the list behind it share one definition instead of counting two stages
 // and filtering one.
 const CONTRACTING_FILTER = "contracting";
-const CONTRACTING_STAGES: readonly string[] = ["Contract Sent", "Contracting In Progress"];
 const STAGE_FILTER_LABELS: Record<string, string> = { [CONTRACTING_FILTER]: "Contracting (sent or in progress)" };
 const stageFilterLabel = (filter: string) => STAGE_FILTER_LABELS[filter] ?? filter;
-const stageMatches = (stage: string, filter: string) =>
-  filter === CONTRACTING_FILTER ? CONTRACTING_STAGES.includes(stage) : stage === filter;
+const PAGE_SIZE = 50;
 
 interface Row {
   id: string; person_key: string; person_type: string; name: string;
@@ -151,22 +150,6 @@ interface Filters {
   intent: string;
 }
 
-/** One predicate for the list AND for every number above it. */
-function matchesFilters(r: Row, f: Filters): boolean {
-  if (f.active === "open" && r.stage === INACTIVE_STAGE) return false;
-  if (f.active === "inactive" && r.stage !== INACTIVE_STAGE) return false;
-  if (f.stage && !stageMatches(r.stage, f.stage)) return false;
-  if (f.type && r.person_type !== f.type) return false;
-  if (f.monday && r.monday_status !== f.monday) return false;
-  if (f.intent && r.intent_level !== f.intent) return false;
-  const q = f.search.trim().toLowerCase();
-  if (q) {
-    const hay = `${r.name} ${r.phone ?? ""} ${r.email ?? ""} ${r.instagram ?? ""} ${r.lead_source ?? ""}`.toLowerCase();
-    if (!hay.includes(q)) return false;
-  }
-  return true;
-}
-
 // Every number on this page is a list. A pick is the filter state the number's button
 // sets; the number is counted with that same state, so a tile can never say 1 while
 // the list under it shows 3. Monday numbers are prospects only, so their pick says so.
@@ -182,7 +165,7 @@ const LISTS: Record<ListKey, ListPick> = {
   contracting: { monday: "", stage: CONTRACTING_FILTER, type: "" },
   active: { monday: "", stage: "Active Agent", type: "" },
 };
-const LIST_KEYS = Object.keys(LISTS) as ListKey[];
+interface PipelinePage { offset: number; total: number; rows: Row[]; counts: Record<ListKey | "total", number> }
 const listFilters = (pick: ListPick): Filters => ({ search: "", intent: "", active: "all", ...pick });
 
 /**
@@ -256,6 +239,7 @@ export default function RecruitingPipeline() {
   const qc = useQueryClient();
   const { user, isAdmin, isManager, isVaManager, isRecruiter } = useAuth();
   const canEditPipeline = isAdmin || isManager || isVaManager || isRecruiter;
+  const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<string>("");
@@ -265,21 +249,24 @@ export default function RecruitingPipeline() {
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
 
-  const { data: rows = [], isLoading, isError, error, refetch } = useQuery<Row[]>({
-    queryKey: ["recruiting-pipeline", user?.id, isAdmin, isManager, isVaManager, isRecruiter],
-    enabled: Boolean(user),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("v_recruiting_pipeline" as never)
-        .select("*")
-        .limit(2000);
+  const searchTerm = useListSearch(search);
+  const viewer = JSON.stringify([user?.id, isAdmin, isManager, isVaManager, isRecruiter]);
+  const { data: result, isLoading, isPlaceholderData, isError, error, refetch } = useQuery({
+    queryKey: ["recruiting-pipeline", viewer, searchTerm, stageFilter, typeFilter, mondayFilter, activeFilter, intentFilter, page],
+    enabled: Boolean(user?.id) && searchTerm === search.trim(),
+    placeholderData: (previous, query) => query?.queryKey[1] === viewer ? previous : undefined,
+    queryFn: async (): Promise<PipelinePage> => {
+      const { data, error } = await supabase.rpc("recruiting_pipeline_page" as never, {
+        p_search: searchTerm, p_stage: stageFilter, p_type: typeFilter, p_monday: mondayFilter,
+        p_active: activeFilter, p_intent: intentFilter, p_page: page,
+      } as never);
       if (error) throw error;
-      if (!Array.isArray(data)) throw new Error("The pipeline returned no result set.");
-      return data as unknown as Row[];
+      if (!Array.isArray((data as unknown as PipelinePage | null)?.rows)) throw new Error("The pipeline returned no page.");
+      return data as unknown as PipelinePage;
     },
   });
-  // Loading and a failed read both show a dash, never a zero; only the failed read says why.
-  const unknown = !user || isLoading || isError;
+  const loading = !user?.id || isLoading || isPlaceholderData || searchTerm !== search.trim();
+  const counts = isError ? undefined : result?.counts;
   const failReason = isError ? (error as { message?: unknown } | null)?.message : null;
   const failText = typeof failReason === "string" && failReason ? failReason : null;
 
@@ -327,48 +314,18 @@ export default function RecruitingPipeline() {
     setNoteFor(null);
   };
 
-  const counts = useMemo(() => {
-    const out = {} as Record<ListKey, number>;
-    for (const key of LIST_KEYS) out[key] = rows.filter((r) => matchesFilters(r, listFilters(LISTS[key]))).length;
-    return out;
-  }, [rows]);
-
   const current: Filters = { search, stage: stageFilter, type: typeFilter, monday: mondayFilter, active: activeFilter, intent: intentFilter };
   const openList = (key: ListKey) => {
     const want = listFilters(LISTS[key]);
     setSearch(want.search); setStageFilter(want.stage); setTypeFilter(want.type);
-    setMondayFilter(want.monday); setActiveFilter(want.active); setIntentFilter(want.intent);
+    setMondayFilter(want.monday); setActiveFilter(want.active); setIntentFilter(want.intent); setPage(0);
   };
   const listOn = (key: ListKey) => {
     const want = listFilters(LISTS[key]);
     return (Object.keys(want) as Array<keyof Filters>).every((f) => current[f] === want[f]);
   };
-
-  // Relevance rank: who needs action now + active agents first, inactive last.
-  const rank = (r: Row): number => {
-    const byStage: Record<string, number> = {
-      "Expected Monday": 0, "Confirmed": 0, "Showed": 1, "No Show": 1,
-      "Contract Sent": 2, "Contracting In Progress": 2,
-      "Onboarding": 3, "Ready for Training": 3,
-      "Interested": 4, "Call Scheduled": 4,
-      "Active Agent": 5, "Contacted": 6, "New Lead": 7,
-      [INACTIVE_STAGE]: 99,
-    };
-    return byStage[r.stage] ?? 8;
-  };
-
-  const filtered = useMemo(() => {
-    const f: Filters = { search, stage: stageFilter, type: typeFilter, monday: mondayFilter, active: activeFilter, intent: intentFilter };
-    return rows.filter((r) => matchesFilters(r, f)).sort((a, b) => {
-      const dr = rank(a) - rank(b);
-      if (dr !== 0) return dr;
-      const at = a.last_contact ? Date.parse(a.last_contact) : 0;
-      const bt = b.last_contact ? Date.parse(b.last_contact) : 0;
-      return bt - at; // most recently touched first within a rank
-    });
-  }, [rows, search, stageFilter, typeFilter, mondayFilter, activeFilter, intentFilter]);
-
-  const clearFilters = () => { setSearch(""); setStageFilter(""); setTypeFilter(""); setMondayFilter(""); setActiveFilter("open"); setIntentFilter(""); };
+  const updateFilter = (setter: (value: string) => void) => (value: string) => { setter(value); setPage(0); };
+  const clearFilters = () => { setSearch(""); setStageFilter(""); setTypeFilter(""); setMondayFilter(""); setActiveFilter("open"); setIntentFilter(""); setPage(0); };
   const filterCount = [stageFilter, typeFilter, mondayFilter, intentFilter, activeFilter !== "open" ? activeFilter : ""].filter(Boolean).length;
   const now = Date.now();
 
@@ -388,17 +345,17 @@ export default function RecruitingPipeline() {
           <span className="text-destructive">The pipeline did not load, so the numbers are hidden rather than shown as 0.</span>
         ) : null}
         tiles={[
-          { label: "Expected Monday", value: unknown ? null : counts.expected, hint: "Prospects due to start", onSelect: () => openList("expected"), active: listOn("expected"), emphasis: true, tone: "gold", icon: <CalendarCheck /> },
-          { label: "Showed", value: unknown ? null : counts.showed, hint: "Prospects who came", onSelect: () => openList("showed"), active: listOn("showed"), tone: "good", icon: <UserCheck /> },
-          { label: "Onboarding", value: unknown ? null : counts.onboarding, hint: "Getting set up", onSelect: () => openList("onboarding"), active: listOn("onboarding"), tone: "royal", icon: <ClipboardList /> },
-          { label: "Active agents", value: unknown ? null : counts.active, hint: "Writing business", onSelect: () => openList("active"), active: listOn("active"), tone: "good", icon: <BadgeCheck /> },
+          { label: "Expected Monday", value: counts?.expected ?? null, hint: "Prospects due to start", onSelect: () => openList("expected"), active: listOn("expected"), emphasis: true, tone: "gold", icon: <CalendarCheck /> },
+          { label: "Showed", value: counts?.showed ?? null, hint: "Prospects who came", onSelect: () => openList("showed"), active: listOn("showed"), tone: "good", icon: <UserCheck /> },
+          { label: "Onboarding", value: counts?.onboarding ?? null, hint: "Getting set up", onSelect: () => openList("onboarding"), active: listOn("onboarding"), tone: "royal", icon: <ClipboardList /> },
+          { label: "Active agents", value: counts?.active ?? null, hint: "Writing business", onSelect: () => openList("active"), active: listOn("active"), tone: "good", icon: <BadgeCheck /> },
         ]}
       />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Also:</span>
-        <CountChip label="Confirmed" tone={mondayTone("confirmed")} count={unknown ? null : counts.confirmed} active={listOn("confirmed")} onPick={() => openList("confirmed")} />
-        <CountChip label="No shows" tone={mondayTone("no_show")} count={unknown ? null : counts.noshow} active={listOn("noshow")} onPick={() => openList("noshow")} />
-        <CountChip label="Contracting" tone={pipelineStageTone("Contract Sent")} count={unknown ? null : counts.contracting} active={listOn("contracting")} onPick={() => openList("contracting")} />
+        <CountChip label="Confirmed" tone={mondayTone("confirmed")} count={counts?.confirmed ?? null} active={listOn("confirmed")} onPick={() => openList("confirmed")} />
+        <CountChip label="No shows" tone={mondayTone("no_show")} count={counts?.noshow ?? null} active={listOn("noshow")} onPick={() => openList("noshow")} />
+        <CountChip label="Contracting" tone={pipelineStageTone("Contract Sent")} count={counts?.contracting ?? null} active={listOn("contracting")} onPick={() => openList("contracting")} />
       </div>
 
       <div className="flex gap-2">
@@ -408,7 +365,7 @@ export default function RecruitingPipeline() {
             placeholder="Search name, phone, email or Instagram"
             aria-label="Search the pipeline"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => updateFilter(setSearch)(e.target.value)}
             className="h-12 border-border bg-card pl-11 text-base"
           />
         </div>
@@ -424,7 +381,7 @@ export default function RecruitingPipeline() {
               <select
                 aria-label="Filter by stage"
                 value={stageFilter}
-                onChange={(e) => setStageFilter(e.target.value)}
+                onChange={(e) => updateFilter(setStageFilter)(e.target.value)}
                 className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]"
               >
                 <option value="">All stages</option>
@@ -436,52 +393,52 @@ export default function RecruitingPipeline() {
                 ))}
               </select>
             </label>
-            <Segmented legend="Who" value={typeFilter} onChange={setTypeFilter}
+            <Segmented legend="Who" value={typeFilter} onChange={updateFilter(setTypeFilter)}
               options={[{ value: "", label: "Everyone" }, { value: "applicant", label: "Prospects" }, { value: "agent", label: "Agents" }]} />
-            <Segmented legend="Monday" value={mondayFilter} onChange={setMondayFilter}
+            <Segmented legend="Monday" value={mondayFilter} onChange={updateFilter(setMondayFilter)}
               options={[{ value: "", label: "Any" }, { value: "expected", label: "Expected" }, { value: "confirmed", label: "Confirmed" }, { value: "showed", label: "Showed" }, { value: "no_show", label: "No show" }]} />
-            <Segmented legend="Intent" value={intentFilter} onChange={setIntentFilter}
+            <Segmented legend="Intent" value={intentFilter} onChange={updateFilter(setIntentFilter)}
               options={[{ value: "", label: "Any" }, { value: "hot", label: "Hot" }, { value: "warm", label: "Warm" }, { value: "cold", label: "Cold" }]} />
-            <Segmented legend="Show" value={activeFilter} onChange={setActiveFilter}
+            <Segmented legend="Show" value={activeFilter} onChange={updateFilter(setActiveFilter)}
               options={[{ value: "open", label: "Open only" }, { value: "all", label: "Include inactive" }, { value: "inactive", label: "Inactive only" }]} />
           </PopoverContent>
         </Popover>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>
-          {isError ? "People did not load" : isLoading ? "Loading people…" : (
-            <>
-              <span className="font-medium text-foreground">{filtered.length.toLocaleString()}</span> of {rows.length.toLocaleString()} people
-            </>
-          )}
-        </span>
-        {stageFilter && <FilterChip label={`Stage: ${stageFilterLabel(stageFilter)}`} onRemove={() => setStageFilter("")} />}
-        {typeFilter && <FilterChip label={WHO_LABELS[typeFilter] ?? typeFilter} onRemove={() => setTypeFilter("")} />}
-        {mondayFilter && <FilterChip label={`Monday: ${MONDAY_LABELS[mondayFilter] ?? mondayFilter}`} onRemove={() => setMondayFilter("")} />}
-        {intentFilter && <FilterChip label={`Intent: ${intentLabel(intentFilter)}`} onRemove={() => setIntentFilter("")} />}
-        {activeFilter !== "open" && <FilterChip label={SHOW_LABELS[activeFilter] ?? activeFilter} onRemove={() => setActiveFilter("open")} />}
+        {loading ? <span>Loading people…</span> : isError ? <span>People did not load</span> : counts && result && (
+          <span>{result.total.toLocaleString()} of {counts.total.toLocaleString()} people</span>
+        )}
+        {stageFilter && <FilterChip label={`Stage: ${stageFilterLabel(stageFilter)}`} onRemove={() => updateFilter(setStageFilter)("")} />}
+        {typeFilter && <FilterChip label={WHO_LABELS[typeFilter] ?? typeFilter} onRemove={() => updateFilter(setTypeFilter)("")} />}
+        {mondayFilter && <FilterChip label={`Monday: ${MONDAY_LABELS[mondayFilter] ?? mondayFilter}`} onRemove={() => updateFilter(setMondayFilter)("")} />}
+        {intentFilter && <FilterChip label={`Intent: ${intentLabel(intentFilter)}`} onRemove={() => updateFilter(setIntentFilter)("")} />}
+        {activeFilter !== "open" && <FilterChip label={SHOW_LABELS[activeFilter] ?? activeFilter} onRemove={() => updateFilter(setActiveFilter)("open")} />}
         {(filterCount > 0 || search) && (
           <Button variant="ghost" className="h-11" onClick={clearFilters}>Clear all</Button>
         )}
       </div>
 
       {/* People */}
+      {result && !loading && !isError && (
+        <PageRange offset={result.offset} shown={result.rows.length} total={result.total} label="matching people"
+          onPrevious={() => setPage(result.offset / PAGE_SIZE - 1)} onNext={() => setPage(result.offset / PAGE_SIZE + 1)} />
+      )}
       <section aria-label="People" className="overflow-hidden rounded-xl border border-border bg-card">
-        {isError ? (
+        {loading ? (
+          <div className="p-10 text-center text-base text-muted-foreground" role="status">Loading people…</div>
+        ) : isError ? (
           <div role="alert" className="p-10 text-center">
             <p className="text-base text-destructive">The pipeline did not load{failText ? `: ${failText}` : ""}.</p>
             <Button variant="outline" className="mt-4 h-11" onClick={() => void refetch()}>
               <RefreshCw className="h-4 w-4" /> Retry
             </Button>
           </div>
-        ) : isLoading ? (
-          <div className="p-10 text-center text-base text-muted-foreground">Loading…</div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-base text-muted-foreground">No one matches these filters.</div>
+        ) : !result?.rows.length ? (
+          <div className="p-10 text-center text-base text-muted-foreground">{counts?.total ? "No one matches these filters." : "The pipeline is empty."}</div>
         ) : (
           <RevealList as="ul" className="divide-y divide-border/60">
-            {filtered.slice(0, 400).map((r) => {
+            {result.rows.map((r) => {
               const name = r.name || "Unknown";
               const stageTone = TONE_CLASS[pipelineStageTone(r.stage)];
               const canEdit = canEditPipeline && r.can_edit === true;
@@ -648,9 +605,6 @@ export default function RecruitingPipeline() {
                 </li>
               );
             })}
-            {filtered.length > 400 && (
-              <li className="p-4 text-center text-sm text-muted-foreground">Showing the first 400 of {filtered.length}. Search or filter to narrow it.</li>
-            )}
           </RevealList>
         )}
       </section>

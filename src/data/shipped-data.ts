@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Recruiting Pipeline, Hiring Pipeline, and Email Delivery Log search their full histories and show exactly how many results match. Each list has pages so older records stay reachable.",
+    commit: "mp-gap-d2",
+  },
+  {
+    ts: "2026-11-28",
     label: "Social Media Center searches all unanswered messages by account and keyword, shows the full open count, and puts the oldest messages first.",
     commit: "mp-gap-d1",
   },

@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, addDays, subDays, getDay } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -11,6 +12,9 @@ import {
   Camera, Pencil, GripVertical, Loader2, Repeat, RefreshCw, Calendar,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import type { WorkflowRpc } from "@/integrations/supabase/workflow-rpcs";
+import { COMMON_ZONES, viewerTimeZone } from "@/lib/calendarTime";
+import { plannerGoogleCalendarUrl, plannerICS, plannerOccurrenceId } from "@/lib/plannerCalendar";
 import { useAuth } from "@/hooks/useAuth";
 import { useSoundEffects } from "@/hooks/useSoundEffects";
 
@@ -68,6 +72,7 @@ interface RecurringBlock {
 }
 
 interface ParsedBlock {
+  id: string;
   title: string;
   start_hour: number;
   end_hour: number;
@@ -84,41 +89,51 @@ function formatHour(h: number) {
   return h > 12 ? `${h - 12} PM` : `${h} AM`;
 }
 
-function generateICS(blocks: CalendarBlock[], dateStr: string) {
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Galaxy//Calendar//EN"];
-  blocks.forEach(b => {
-    const d = dateStr.replace(/-/g, "");
-    const sh = String(b.start_hour).padStart(2, "0");
-    const eh = String(b.end_hour).padStart(2, "0");
-    lines.push("BEGIN:VEVENT", `DTSTART:${d}T${sh}0000`, `DTEND:${d}T${eh}0000`, `SUMMARY:${b.title}`, `CATEGORIES:${b.category}`, "END:VEVENT");
-  });
-  lines.push("END:VCALENDAR");
-  return lines.join("\r\n");
+const DAY_COLUMNS = "id,title,start_hour,end_hour,block_date,category,completed,notes";
+const RECURRING_COLUMNS = "id,title,start_hour,end_hour,category,notes,recurrence_type,day_of_week,is_active";
+
+type DayInput = Pick<CalendarBlock, "id" | "title" | "start_hour" | "end_hour" | "block_date" | "category" | "notes"> & {
+  user_id: string;
+};
+
+async function saveDayBlocks(inserts: DayInput[]): Promise<CalendarBlock[]> {
+  const ids = inserts.map((block) => block.id);
+  const { error: writeError } = await supabase.from("admin_calendar_blocks")
+    .upsert(inserts, { onConflict: "id", ignoreDuplicates: true });
+  if (writeError) throw writeError;
+  const { data, error } = await supabase.from("admin_calendar_blocks").select(DAY_COLUMNS)
+    .eq("user_id", inserts[0].user_id).in("id", ids);
+  const saved = new Map(data?.map((block) => [block.id, block]));
+  if (error || !data || !inserts.every((item) => {
+    const current = saved.get(item.id);
+    return current?.title === item.title && current.start_hour === item.start_hour
+      && current.end_hour === item.end_hour && current.block_date === item.block_date
+      && current.category === item.category && current.notes === item.notes;
+  })) throw error ?? new Error("Calendar save could not be confirmed");
+  return data;
 }
 
-// Google Calendar deep link for a single block on a given date
-function googleCalendarUrl(block: CalendarBlock, dateStr: string): string {
-  const d = dateStr.replace(/-/g, "");
-  const sh = String(block.start_hour).padStart(2, "0");
-  const eh = String(block.end_hour).padStart(2, "0");
-  const dates = `${d}T${sh}0000/${d}T${eh}0000`;
-  const params = new URLSearchParams({
-    action: "TEMPLATE",
-    text: block.title,
-    dates,
-    details: block.notes ?? "",
-    ctz: "America/New_York",
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+function requireReceipt<Row>(response: { data: Row | null; error: unknown }): Row {
+  if (response.error || !response.data) throw response.error ?? new Error("Calendar receipt was missing");
+  return response.data;
+}
+
+function downloadICS(blocks: readonly CalendarBlock[], timeZone: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([plannerICS(blocks, timeZone)], { type: "text/calendar" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 // Draggable block component
-function DraggableBlock({ block, isMobile, onToggle, onDelete, onEdit, onGoogle, onIcs, isRecurringOrigin }: {
-  block: CalendarBlock; isMobile: boolean; isRecurringOrigin?: boolean;
+function DraggableBlock({ block, isMobile, onToggle, onDelete, onEdit, onGoogle, onIcs, isRecurringOrigin, writing }: {
+  block: CalendarBlock; isMobile: boolean; isRecurringOrigin?: boolean; writing: boolean;
   onToggle: () => void; onDelete: () => void; onEdit: () => void;
   onGoogle: () => void; onIcs: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: block.id, data: { block } });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: block.id, data: { block }, disabled: writing });
   const cat = getCategoryStyle(block.category);
   const span = block.end_hour - block.start_hour;
 
@@ -149,7 +164,7 @@ function DraggableBlock({ block, isMobile, onToggle, onDelete, onEdit, onGoogle,
           )}
         </div>
         <div className={cn("flex items-center gap-0.5", isMobile ? "opacity-100" : "opacity-0 group-hover:opacity-100 transition-opacity")}>
-          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={onEdit} title="Edit">
+          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={onEdit} disabled={writing} title="Edit">
             <Pencil className="h-3 w-3 text-muted-foreground" />
           </Button>
           <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={onGoogle} title="Add to Google Calendar">
@@ -158,10 +173,10 @@ function DraggableBlock({ block, isMobile, onToggle, onDelete, onEdit, onGoogle,
           <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={onIcs} title="Export .ics">
             <Download className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
-          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={onToggle} title="Toggle complete">
+          <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={onToggle} disabled={writing} title="Toggle complete">
             <Check className={cn("h-3.5 w-3.5", block.completed ? "text-emerald-400" : "text-muted-foreground")} />
           </Button>
-          <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400" onClick={onDelete} title="Delete">
+          <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400" onClick={onDelete} disabled={writing} title="Delete">
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -191,12 +206,15 @@ export default function AdminCalendar() {
   const { playSound } = useSoundEffects();
   const isMobile = useIsMobile();
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [blocks, setBlocks] = useState<CalendarBlock[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [timeZone, setTimeZone] = useState(viewerTimeZone);
+  const [writing, setWriting] = useState(false);
+  const writeInFlight = useRef(false);
+  const queryClient = useQueryClient();
 
   // Add/Edit dialog state
   const [showAdd, setShowAdd] = useState(false);
   const [editingBlock, setEditingBlock] = useState<CalendarBlock | null>(null);
+  const [newBlockId, setNewBlockId] = useState<string | null>(null);
   const [formTitle, setFormTitle] = useState("");
   const [formStartHour, setFormStartHour] = useState(9);
   const [formEndHour, setFormEndHour] = useState(10);
@@ -218,81 +236,83 @@ export default function AdminCalendar() {
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } })
   );
 
-  // Recurring blocks state
-  const [recurringBlocks, setRecurringBlocks] = useState<RecurringBlock[]>([]);
   const [showRecurring, setShowRecurring] = useState(false);
-  const [pendingRecurring, setPendingRecurring] = useState<RecurringBlock[]>([]);
-  const [recurringAppliedDates, setRecurringAppliedDates] = useState<Set<string>>(new Set());
-
   const dateStr = format(selectedDate, "yyyy-MM-dd");
-  const dayOfWeek = getDay(selectedDate); // 0=Sunday
-
-  const fetchRecurringBlocks = useCallback(async () => {
-    if (!user) return;
-    const { data } = await supabase
-      .from("recurring_calendar_blocks")
-      .select("*")
-      .eq("user_id", user.id)
-      .eq("is_active", true) as any;
-    setRecurringBlocks(data || []);
-  }, [user?.id]);
-
-  const fetchBlocks = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    const { data } = await supabase
-      .from("admin_calendar_blocks")
-      .select("*")
-      .eq("user_id", user.id)
-      .eq("block_date", dateStr)
-      .order("start_hour", { ascending: true }) as any;
-    const dayBlocks: CalendarBlock[] = data || [];
-    setBlocks(dayBlocks);
-
-    // Check for applicable recurring blocks if day is empty
-    if (dayBlocks.length === 0 && !recurringAppliedDates.has(dateStr)) {
-      const matching = recurringBlocks.filter(rb => {
-        if (rb.recurrence_type === "daily") return true;
-        if (rb.recurrence_type === "weekly" && rb.day_of_week === dayOfWeek) return true;
-        return false;
-      });
-      setPendingRecurring(matching);
-    } else {
-      setPendingRecurring([]);
-    }
-
-    setLoading(false);
-  }, [user?.id, dateStr, recurringBlocks, dayOfWeek, recurringAppliedDates]);
-
-  useEffect(() => { fetchRecurringBlocks(); }, [fetchRecurringBlocks]);
-  useEffect(() => { fetchBlocks(); }, [fetchBlocks]);
-
-  const completedCount = blocks.filter(b => b.completed).length;
+  const dayOfWeek = getDay(selectedDate);
+  const dayKey = ["admin-planner-day", user?.id, dateStr];
+  const recurringKey = ["admin-planner-recurrences", user?.id];
+  const day = useQuery({
+    queryKey: dayKey, enabled: Boolean(user?.id),
+    queryFn: async () => requireReceipt(await supabase.from("admin_calendar_blocks")
+      .select(DAY_COLUMNS).eq("user_id", user!.id).eq("block_date", dateStr)
+      .order("start_hour", { ascending: true })),
+  });
+  const recurring = useQuery({
+    queryKey: recurringKey, enabled: Boolean(user?.id),
+    queryFn: async () => requireReceipt(await supabase.from("recurring_calendar_blocks")
+      .select(RECURRING_COLUMNS).eq("user_id", user!.id).order("created_at")),
+  });
+  const blocks = day.isSuccess ? day.data : [];
+  const recurringBlocks = recurring.isSuccess ? recurring.data : [];
+  const pendingRecurring = day.isSuccess && blocks.length === 0
+    ? recurringBlocks.filter((block) => block.is_active && (block.recurrence_type === "daily"
+        || (block.recurrence_type === "weekly" && block.day_of_week === dayOfWeek)))
+    : [];
+  const completedCount = blocks.filter((block) => block.completed).length;
   const completionPct = blocks.length > 0 ? Math.round((completedCount / blocks.length) * 100) : 0;
 
-  // Apply recurring blocks to current day
+  const addDayReceipts = (receipts: CalendarBlock[]) => {
+    queryClient.setQueryData<CalendarBlock[]>(dayKey, (previous) => {
+      const keyed = new Map(previous?.map((block) => [block.id, block]));
+      for (const block of receipts) keyed.set(block.id, block);
+      return [...keyed.values()].sort((a, b) => a.start_hour - b.start_hour);
+    });
+  };
+
+  const addRecurringReceipt = (receipt: RecurringBlock) => {
+    queryClient.setQueryData<RecurringBlock[]>(recurringKey, (previous) => [
+      ...(previous ?? []).filter((block) => block.id !== receipt.id), receipt,
+    ]);
+  };
+
+  const performWrite = async (operation: () => Promise<void>) => {
+    if (writeInFlight.current) return;
+    writeInFlight.current = true;
+    setWriting(true);
+    try {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: dayKey, exact: true }),
+        queryClient.cancelQueries({ queryKey: recurringKey, exact: true }),
+      ]);
+      await operation();
+    } catch {
+      toast.error("Could not confirm the calendar change", { description: "Your previous view and any unsaved entries are still available." });
+      playSound("error");
+    } finally {
+      writeInFlight.current = false;
+      setWriting(false);
+    }
+  };
+
   const applyRecurringBlocks = async () => {
     if (!user || pendingRecurring.length === 0) return;
-    const inserts = pendingRecurring.map(rb => ({
-      user_id: user.id,
-      title: rb.title,
-      start_hour: rb.start_hour,
-      end_hour: rb.end_hour,
-      block_date: dateStr,
-      category: rb.category,
-      notes: rb.notes,
-    }));
-    const { error } = await supabase.from("admin_calendar_blocks").insert(inserts as any);
-    if (error) { toast.error("Failed to apply recurring blocks"); playSound("error"); return; }
-    toast.success(`${pendingRecurring.length} recurring blocks applied!`); playSound("success");
-    setPendingRecurring([]);
-    setRecurringAppliedDates(prev => new Set(prev).add(dateStr));
-    fetchBlocks();
+    await performWrite(async () => {
+      const inserts = await Promise.all(pendingRecurring.map(async (block) => ({
+        id: await plannerOccurrenceId(block.id, dateStr),
+        user_id: user.id, title: block.title, start_hour: block.start_hour,
+        end_hour: block.end_hour, block_date: dateStr, category: block.category, notes: block.notes,
+      })));
+      const saved = await saveDayBlocks(inserts);
+      addDayReceipts(saved);
+      toast.success(`${saved.length} recurring blocks applied`);
+      playSound("success");
+    });
   };
 
   // Open add dialog for a specific hour
   const openAddDialog = (hour?: number) => {
     setEditingBlock(null);
+    setNewBlockId(crypto.randomUUID());
     setFormTitle("");
     setFormStartHour(hour ?? 9);
     setFormEndHour((hour ?? 9) + 1);
@@ -315,81 +335,85 @@ export default function AdminCalendar() {
   };
 
   const handleSaveBlock = async () => {
-    if (!formTitle.trim() || !user) return;
-
-    // Save recurring block if repeat is set
-    if (formRepeat !== "none" && !editingBlock) {
-      const recurringInsert: any = {
-        user_id: user.id,
-        title: formTitle.trim(),
-        start_hour: formStartHour,
-        end_hour: formEndHour,
-        category: formCategory,
-        notes: formNotes || null,
-        recurrence_type: formRepeat,
-        day_of_week: formRepeat === "weekly" ? dayOfWeek : null,
-      };
-      const { error: recError } = await supabase.from("recurring_calendar_blocks").insert(recurringInsert);
-      if (recError) { toast.error("Failed to save recurring block"); playSound("error"); return; }
-
-      // Also insert as a regular block for today
-      const { error } = await supabase.from("admin_calendar_blocks").insert({
-        user_id: user.id, title: formTitle.trim(), start_hour: formStartHour, end_hour: formEndHour,
-        block_date: dateStr, category: formCategory, notes: formNotes || null,
-      } as any);
-      if (error) { toast.error("Failed to add block"); playSound("error"); return; }
-      toast.success(`Recurring ${formRepeat} block created!`); playSound("success");
-      fetchRecurringBlocks();
-    } else if (editingBlock) {
-      const { error } = await supabase.from("admin_calendar_blocks")
-        .update({ title: formTitle.trim(), start_hour: formStartHour, end_hour: formEndHour, category: formCategory, notes: formNotes || null } as any)
-        .eq("id", editingBlock.id);
-      if (error) { toast.error("Failed to update"); playSound("error"); return; }
-      toast.success("Block updated!"); playSound("success");
-    } else {
-      const { error } = await supabase.from("admin_calendar_blocks").insert({
-        user_id: user.id, title: formTitle.trim(), start_hour: formStartHour, end_hour: formEndHour,
-        block_date: dateStr, category: formCategory, notes: formNotes || null,
-      } as any);
-      if (error) { toast.error("Failed to add block"); playSound("error"); return; }
-      toast.success("Block added!"); playSound("success");
-    }
-    setShowAdd(false);
-    fetchBlocks();
+    if (!formTitle.trim() || !user || formEndHour <= formStartHour) return;
+    const values = {
+      title: formTitle.trim(), start_hour: formStartHour, end_hour: formEndHour,
+      category: formCategory, notes: formNotes || null,
+    };
+    await performWrite(async () => {
+      if (editingBlock) {
+        const saved = requireReceipt(await supabase.from("admin_calendar_blocks").update(values)
+          .eq("user_id", user.id).eq("id", editingBlock.id).select(DAY_COLUMNS).single());
+        addDayReceipts([saved]);
+      } else if (newBlockId && formRepeat !== "none") {
+        const occurrenceId = await plannerOccurrenceId(newBlockId, dateStr);
+        const rpc = supabase.rpc.bind(supabase) as unknown as WorkflowRpc;
+        const saved = requireReceipt(await rpc("save_planner_recurring_block", {
+          p_id: newBlockId, p_occurrence_id: occurrenceId, p_block_date: dateStr,
+          p_title: values.title, p_start_hour: values.start_hour, p_end_hour: values.end_hour,
+          p_category: values.category, p_notes: values.notes, p_recurrence: formRepeat,
+        }));
+        if (saved.template?.id !== newBlockId || saved.block?.id !== occurrenceId) throw new Error("Recurring block receipt was incomplete");
+        addRecurringReceipt(saved.template);
+        addDayReceipts([saved.block]);
+      } else if (newBlockId) {
+        const saved = await saveDayBlocks([{ ...values, id: newBlockId, user_id: user.id, block_date: dateStr }]);
+        addDayReceipts(saved);
+      } else {
+        throw new Error("No calendar block is selected");
+      }
+      toast.success(editingBlock ? "Block updated" : formRepeat !== "none" ? "Recurring block created" : "Block added");
+      playSound("success");
+      setShowAdd(false);
+    });
   };
 
   const toggleComplete = async (block: CalendarBlock) => {
-    await supabase.from("admin_calendar_blocks").update({ completed: !block.completed } as any).eq("id", block.id);
-    setBlocks(prev => prev.map(b => b.id === block.id ? { ...b, completed: !b.completed } : b));
+    if (!user) return;
+    await performWrite(async () => {
+      const saved = requireReceipt(await supabase.from("admin_calendar_blocks")
+        .update({ completed: !block.completed }).eq("user_id", user.id).eq("id", block.id)
+        .eq("completed", block.completed).select(DAY_COLUMNS).single());
+      addDayReceipts([saved]);
+    });
   };
 
   const deleteBlock = async (id: string) => {
-    await supabase.from("admin_calendar_blocks").delete().eq("id", id);
-    setBlocks(prev => prev.filter(b => b.id !== id));
-    toast.success("Block removed"); playSound("click");
+    if (!user) return;
+    await performWrite(async () => {
+      requireReceipt(await supabase.from("admin_calendar_blocks").delete()
+        .eq("user_id", user.id).eq("id", id).select("id").single());
+      queryClient.setQueryData<CalendarBlock[]>(dayKey, (previous) => previous?.filter((block) => block.id !== id));
+      toast.success("Block removed");
+      playSound("click");
+    });
   };
 
   const exportICS = () => {
-    const ics = generateICS(blocks, dateStr);
-    const blob = new Blob([ics], { type: "text/calendar" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `apex-schedule-${dateStr}.ics`; a.click();
-    URL.revokeObjectURL(url);
-    toast.success("Calendar exported!"); playSound("success");
+    downloadICS(blocks, timeZone, `galaxy-schedule-${dateStr}.ics`);
   };
 
-  // Recurring block management
   const toggleRecurringBlock = async (id: string, isActive: boolean) => {
-    await supabase.from("recurring_calendar_blocks").update({ is_active: !isActive } as any).eq("id", id);
-    fetchRecurringBlocks();
-    toast.success(isActive ? "Recurring block paused" : "Recurring block activated"); playSound("click");
+    if (!user) return;
+    await performWrite(async () => {
+      const saved = requireReceipt(await supabase.from("recurring_calendar_blocks")
+        .update({ is_active: !isActive }).eq("user_id", user.id).eq("id", id)
+        .eq("is_active", isActive).select(RECURRING_COLUMNS).single());
+      addRecurringReceipt(saved);
+      toast.success(saved.is_active ? "Recurring block activated" : "Recurring block paused");
+      playSound("click");
+    });
   };
 
   const deleteRecurringBlock = async (id: string) => {
-    await supabase.from("recurring_calendar_blocks").delete().eq("id", id);
-    setRecurringBlocks(prev => prev.filter(b => b.id !== id));
-    toast.success("Recurring block deleted"); playSound("click");
+    if (!user) return;
+    await performWrite(async () => {
+      requireReceipt(await supabase.from("recurring_calendar_blocks").delete()
+        .eq("user_id", user.id).eq("id", id).select("id").single());
+      queryClient.setQueryData<RecurringBlock[]>(recurringKey, (previous) => previous?.filter((block) => block.id !== id));
+      toast.success("Recurring block deleted");
+      playSound("click");
+    });
   };
 
   // DnD handlers
@@ -401,21 +425,22 @@ export default function AdminCalendar() {
   const handleDragEnd = async (event: DragEndEvent) => {
     setActiveBlock(null);
     const { active, over } = event;
-    if (!over) return;
-    const block = active.data.current?.block as CalendarBlock;
+    if (!over || !user) return;
+    const block = active.data.current?.block as CalendarBlock | undefined;
     if (!block) return;
-    const targetHour = parseInt(String(over.id).replace("hour-", ""));
-    if (isNaN(targetHour) || targetHour === block.start_hour) return;
-
+    const targetHour = Number.parseInt(String(over.id).replace("hour-", ""), 10);
+    if (!HOURS.includes(targetHour) || targetHour === block.start_hour) return;
     const duration = block.end_hour - block.start_hour;
-    const newEnd = Math.min(targetHour + duration, 23);
-    
-    await supabase.from("admin_calendar_blocks")
-      .update({ start_hour: targetHour, end_hour: newEnd } as any)
-      .eq("id", block.id);
-    
-    setBlocks(prev => prev.map(b => b.id === block.id ? { ...b, start_hour: targetHour, end_hour: newEnd } : b));
-    toast.success(`Moved to ${formatHour(targetHour)}`); playSound("whoosh");
+    const newEnd = Math.min(targetHour + duration, 24);
+    await performWrite(async () => {
+      const saved = requireReceipt(await supabase.from("admin_calendar_blocks")
+        .update({ start_hour: targetHour, end_hour: newEnd }).eq("user_id", user.id)
+        .eq("id", block.id).eq("start_hour", block.start_hour).eq("end_hour", block.end_hour)
+        .select(DAY_COLUMNS).single());
+      addDayReceipts([saved]);
+      toast.success(`Moved to ${formatHour(targetHour)}`);
+      playSound("whoosh");
+    });
   };
 
   // AI Screenshot scan
@@ -441,7 +466,16 @@ export default function AdminCalendar() {
       });
 
       if (error) throw error;
-      const parsed = data?.blocks || [];
+      const rows: unknown = data?.blocks;
+      if (!Array.isArray(rows)) throw new Error("No calendar blocks were returned");
+      const parsed = rows.map((row: Omit<ParsedBlock, "id">): ParsedBlock => {
+        if (typeof row?.title !== "string" || !row.title.trim() || !Number.isInteger(row.start_hour)
+          || row.start_hour < 0 || !Number.isInteger(row.end_hour) || row.end_hour > 24
+          || row.start_hour >= row.end_hour || !CATEGORIES.some((category) => category.key === row.category)) {
+          throw new Error("The scan returned an invalid calendar block");
+        }
+        return { ...row, id: crypto.randomUUID() };
+      });
       if (parsed.length === 0) {
         toast.error("No schedule blocks detected in image"); playSound("error");
         setScanning(false);
@@ -449,8 +483,8 @@ export default function AdminCalendar() {
       }
       setParsedBlocks(parsed);
       setShowPreview(true);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to parse schedule image"); playSound("error");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to parse schedule image"); playSound("error");
     } finally {
       setScanning(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -458,25 +492,16 @@ export default function AdminCalendar() {
   };
 
   const confirmParsedBlocks = async () => {
-    if (!user) return;
-    const inserts = parsedBlocks.map(b => ({
-      user_id: user.id,
-      title: b.title,
-      start_hour: b.start_hour,
-      end_hour: b.end_hour,
-      block_date: dateStr,
-      category: b.category,
-    }));
-    const { error } = await supabase.from("admin_calendar_blocks").insert(inserts as any);
-    if (error) { toast.error("Failed to add blocks"); playSound("error"); return; }
-    toast.success(`${parsedBlocks.length} blocks added from scan!`); playSound("celebrate");
-    setShowPreview(false);
-    setParsedBlocks([]);
-    fetchBlocks();
-  };
-
-  const removeParsedBlock = (idx: number) => {
-    setParsedBlocks(prev => prev.filter((_, i) => i !== idx));
+    if (!user || parsedBlocks.length === 0) return;
+    await performWrite(async () => {
+      const inserts = parsedBlocks.map((block) => ({ ...block, user_id: user.id, block_date: dateStr, notes: null }));
+      const saved = await saveDayBlocks(inserts);
+      addDayReceipts(saved);
+      toast.success(`${saved.length} scanned blocks added`);
+      playSound("celebrate");
+      setShowPreview(false);
+      setParsedBlocks([]);
+    });
   };
 
   // Check if a block title matches any recurring block (simple heuristic)
@@ -497,36 +522,51 @@ export default function AdminCalendar() {
           subtitle="Block your day for maximum productivity. Drag to reorder, AI-scan a paper calendar, export to ICS."
           actions={
             <div className={cn("flex items-center gap-2 flex-wrap")}>
-              <Button variant="outline" size="sm" onClick={() => setShowRecurring(true)}>
+              <Button variant="outline" size="sm" onClick={() => setShowRecurring(true)} disabled={writing}>
                 <Repeat className="h-4 w-4 mr-1" /> Recurring
               </Button>
-              <Button variant="outline" size="sm" onClick={() => { setShowScan(true); }} disabled={scanning}>
+              <Button variant="outline" size="sm" onClick={() => { setShowScan(true); }} disabled={scanning || writing || !day.isSuccess}>
                 {scanning ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Camera className="h-4 w-4 mr-1" />}
                 {scanning ? "Scanning…" : "AI Scan"}
               </Button>
               <Button variant="outline" size="sm" onClick={exportICS} disabled={blocks.length === 0}>
                 <Download className="h-4 w-4 mr-1" /> Export
               </Button>
-              <Button size="sm" onClick={() => openAddDialog()}>
+              <Button size="sm" onClick={() => openAddDialog()} disabled={writing || !day.isSuccess}>
                 <Plus className="h-4 w-4 mr-1" /> Add Block
               </Button>
             </div>
           }
         />
 
-        {/* Date Navigator */}
-        <div className="flex items-center justify-center gap-4 mb-6">
-          <Button variant="ghost" size="icon" aria-label="Previous day" onClick={() => setSelectedDate(d => subDays(d, 1))}>
-            <ChevronLeft className="h-5 w-5" />
-          </Button>
-          <div className="text-center">
-            <p className="text-lg font-semibold">{format(selectedDate, "EEEE")}</p>
-            <p className="text-sm text-muted-foreground">{format(selectedDate, "MMMM d, yyyy")}</p>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" aria-label="Previous day" disabled={writing} onClick={() => setSelectedDate((date) => subDays(date, 1))}>
+              <ChevronLeft className="h-5 w-5" />
+            </Button>
+            <div className="text-center">
+              <p className="text-lg font-semibold">{format(selectedDate, "EEEE")}</p>
+              <p className="text-sm text-muted-foreground">{format(selectedDate, "MMMM d, yyyy")}</p>
+            </div>
+            <Button variant="ghost" size="icon" aria-label="Next day" disabled={writing} onClick={() => setSelectedDate((date) => addDays(date, 1))}>
+              <ChevronRight className="h-5 w-5" />
+            </Button>
           </div>
-          <Button variant="ghost" size="icon" aria-label="Next day" onClick={() => setSelectedDate(d => addDays(d, 1))}>
-            <ChevronRight className="h-5 w-5" />
-          </Button>
+          <Select value={timeZone} onValueChange={setTimeZone}>
+            <SelectTrigger aria-label="Planner time zone" className="w-auto min-w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {!COMMON_ZONES.some(({ value }) => value === viewerTimeZone()) && <SelectItem value={viewerTimeZone()}>{viewerTimeZone()}</SelectItem>}
+              {COMMON_ZONES.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
+
+        {!day.isSuccess && (
+          <div className="rounded-md border border-border p-4" role="status">
+            {day.isPending ? "Loading this day's plan…" : "This day's plan is unavailable."}
+            {day.isError && <Button className="ml-2" size="sm" variant="outline" onClick={() => void day.refetch()}>Retry</Button>}
+          </div>
+        )}
 
         {/* Recurring Blocks Banner */}
         {pendingRecurring.length > 0 && (
@@ -542,12 +582,13 @@ export default function AdminCalendar() {
                 {" "}available for {format(selectedDate, "EEEE")}
               </p>
             </div>
-            <Button size="sm" onClick={applyRecurringBlocks}>
+            <Button size="sm" onClick={applyRecurringBlocks} disabled={writing}>
               Apply
             </Button>
           </motion.div>
         )}
 
+        {day.isSuccess && <>
         {/* Day Progress */}
         <div className="mb-6 bg-card border border-border rounded-md p-4">
           <div className="flex items-center justify-between mb-2">
@@ -569,7 +610,7 @@ export default function AdminCalendar() {
         </div>
 
         {/* Hour Grid with DnD */}
-        <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+        <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setActiveBlock(null)}>
           <div className="bg-card border border-border rounded-md overflow-hidden">
             {HOURS.map(hour => {
               const hourBlocks = blocks.filter(b => b.start_hour === hour);
@@ -586,26 +627,20 @@ export default function AdminCalendar() {
                           key={block.id}
                           block={block}
                           isMobile={isMobile}
+                          writing={writing}
                           isRecurringOrigin={isRecurringOrigin(block)}
                           onToggle={() => toggleComplete(block)}
                           onDelete={() => deleteBlock(block.id)}
                           onEdit={() => openEditDialog(block)}
-                          onGoogle={() => window.open(googleCalendarUrl(block, format(selectedDate, "yyyy-MM-dd")), "_blank", "noopener")}
-                          onIcs={() => {
-                            const ics = generateICS([block], format(selectedDate, "yyyy-MM-dd"));
-                            const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
-                            const a = document.createElement("a");
-                            a.href = url;
-                            a.download = `${block.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.ics`;
-                            a.click();
-                            URL.revokeObjectURL(url);
-                          }}
+                          onGoogle={() => window.open(plannerGoogleCalendarUrl(block, timeZone), "_blank", "noopener")}
+                          onIcs={() => downloadICS([block], timeZone, `${block.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.ics`)}
                         />
                       ))}
                     </AnimatePresence>
                     {!occupied && hourBlocks.length === 0 && (
                       <button
                         onClick={() => openAddDialog(hour)}
+                        disabled={writing}
                         className="flex-1 rounded-lg border border-dashed border-border/30 hover:border-primary/30 hover:bg-primary/5 transition-colors flex items-center justify-center text-xs text-muted-foreground/40 min-h-[48px]"
                       >
                         +
@@ -635,6 +670,7 @@ export default function AdminCalendar() {
             })()}
           </DragOverlay>
         </DndContext>
+        </>}
       </div>
 
       {/* Hidden file input for AI scan */}
@@ -658,16 +694,16 @@ export default function AdminCalendar() {
       </Dialog>
 
       {/* Parsed Blocks Preview */}
-      <Dialog open={showPreview} onOpenChange={setShowPreview}>
+      <Dialog open={showPreview} onOpenChange={(open) => { if (!writing) setShowPreview(open); }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Scanned Blocks ({parsedBlocks.length})</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-4 max-h-[50vh] overflow-y-auto">
-            {parsedBlocks.map((b, i) => {
+            {parsedBlocks.map((b) => {
               const cat = getCategoryStyle(b.category);
               return (
-                <div key={`${b.category}-${b.start_hour}-${b.end_hour}-${b.title}-${i}`} className={cn("flex items-center justify-between rounded-lg border p-3", cat.border)}>
+                <div key={b.id} className={cn("flex items-center justify-between rounded-lg border p-3", cat.border)}>
                   <div className="flex items-center gap-2 min-w-0">
                     <div className={cn("w-2 h-2 rounded-full flex-shrink-0", cat.color)} />
                     <div className="min-w-0">
@@ -675,7 +711,7 @@ export default function AdminCalendar() {
                       <p className="text-[11px] text-muted-foreground">{formatHour(b.start_hour)} – {formatHour(b.end_hour)} · {cat.label}</p>
                     </div>
                   </div>
-                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400" onClick={() => removeParsedBlock(i)}>
+                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400" aria-label={`Remove ${b.title} from scan`} disabled={writing} onClick={() => setParsedBlocks((previous) => previous.filter((block) => block.id !== b.id))}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -684,8 +720,8 @@ export default function AdminCalendar() {
             {parsedBlocks.length === 0 && <p className="text-sm text-muted-foreground text-center">No blocks to add</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowPreview(false)}>Cancel</Button>
-            <Button onClick={confirmParsedBlocks} disabled={parsedBlocks.length === 0}>
+            <Button variant="outline" onClick={() => setShowPreview(false)} disabled={writing}>Cancel</Button>
+            <Button onClick={confirmParsedBlocks} disabled={writing || parsedBlocks.length === 0}>
               Add {parsedBlocks.length} Block{parsedBlocks.length !== 1 ? "s" : ""}
             </Button>
           </DialogFooter>
@@ -693,20 +729,20 @@ export default function AdminCalendar() {
       </Dialog>
 
       {/* Add/Edit Block Dialog */}
-      <Dialog open={showAdd} onOpenChange={setShowAdd}>
+      <Dialog open={showAdd} onOpenChange={(open) => { if (!writing) setShowAdd(open); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingBlock ? "Edit Time Block" : "Add Time Block"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <fieldset disabled={writing} className="space-y-4 py-4">
             <div>
               <label className="text-sm font-medium">Title</label>
-              <Input value={formTitle} onChange={e => setFormTitle(e.target.value)} placeholder="e.g. Cold Call Session" className="mt-1" />
+              <Input aria-label="Block title" value={formTitle} onChange={e => setFormTitle(e.target.value)} placeholder="e.g. Cold Call Session" className="mt-1" />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-sm font-medium">Start</label>
-                <Select value={String(formStartHour)} onValueChange={v => setFormStartHour(Number(v))}>
+                <Select disabled={writing} value={String(formStartHour)} onValueChange={v => setFormStartHour(Number(v))}>
                   <SelectTrigger aria-label="Start time" className="mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {HOURS.map(h => <SelectItem key={h} value={String(h)}>{formatHour(h)}</SelectItem>)}
@@ -715,18 +751,19 @@ export default function AdminCalendar() {
               </div>
               <div>
                 <label className="text-sm font-medium">End</label>
-                <Select value={String(formEndHour)} onValueChange={v => setFormEndHour(Number(v))}>
+                <Select disabled={writing} value={String(formEndHour)} onValueChange={v => setFormEndHour(Number(v))}>
                   <SelectTrigger aria-label="End time" className="mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {HOURS.filter(h => h > formStartHour).map(h => <SelectItem key={h} value={String(h)}>{formatHour(h)}</SelectItem>)}
                     <SelectItem value="23">{formatHour(23)}</SelectItem>
+                    <SelectItem value="24">{formatHour(24)}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <div>
               <label className="text-sm font-medium">Category</label>
-              <Select value={formCategory} onValueChange={setFormCategory}>
+              <Select disabled={writing} value={formCategory} onValueChange={setFormCategory}>
                 <SelectTrigger aria-label="Calendar category" className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map(c => (
@@ -742,13 +779,13 @@ export default function AdminCalendar() {
             </div>
             <div>
               <label className="text-sm font-medium">Notes (optional)</label>
-              <Textarea value={formNotes} onChange={e => setFormNotes(e.target.value)} placeholder="Any details…" className="mt-1" rows={2} />
+              <Textarea aria-label="Block notes" value={formNotes} onChange={e => setFormNotes(e.target.value)} placeholder="Any details…" className="mt-1" rows={2} />
             </div>
             {/* Repeat Toggle - only for new blocks */}
             {!editingBlock && (
               <div className="space-y-2">
                 <label className="text-sm font-medium">Repeat</label>
-                <Select value={formRepeat} onValueChange={v => setFormRepeat(v as any)}>
+                <Select disabled={writing} value={formRepeat} onValueChange={v => { if (v === "none" || v === "daily" || v === "weekly") setFormRepeat(v); }}>
                   <SelectTrigger aria-label="Repeat calendar block" className="mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">None</SelectItem>
@@ -763,11 +800,11 @@ export default function AdminCalendar() {
                 )}
               </div>
             )}
-          </div>
+          </fieldset>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
-            <Button onClick={handleSaveBlock} disabled={!formTitle.trim()}>
-              {editingBlock ? "Save Changes" : formRepeat !== "none" ? "Create Recurring" : "Add Block"}
+            <Button variant="outline" onClick={() => setShowAdd(false)} disabled={writing}>Cancel</Button>
+            <Button onClick={handleSaveBlock} disabled={writing || !formTitle.trim() || formEndHour <= formStartHour}>
+              {writing ? "Saving…" : editingBlock ? "Save Changes" : formRepeat !== "none" ? "Create Recurring" : "Add Block"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -782,7 +819,13 @@ export default function AdminCalendar() {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-4 max-h-[50vh] overflow-y-auto">
-            {recurringBlocks.length === 0 && (
+            {!recurring.isSuccess && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {recurring.isPending ? "Loading recurring blocks…" : "Recurring blocks are unavailable."}
+                {recurring.isError && <Button className="ml-2" size="sm" variant="outline" onClick={() => void recurring.refetch()}>Retry</Button>}
+              </p>
+            )}
+            {recurring.isSuccess && recurringBlocks.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4">
                 No recurring blocks yet. Add a block with "Repeat" enabled to create one.
               </p>
@@ -803,9 +846,10 @@ export default function AdminCalendar() {
                   <div className="flex items-center gap-2 flex-shrink-0">
                     <Switch aria-label={`Enable recurring block: ${rb.title}`}
                       checked={rb.is_active}
+                      disabled={writing}
                       onCheckedChange={() => toggleRecurringBlock(rb.id, rb.is_active)}
                     />
-                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400" onClick={() => deleteRecurringBlock(rb.id)}>
+                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-red-400" aria-label={`Delete recurring block ${rb.title}`} disabled={writing} onClick={() => deleteRecurringBlock(rb.id)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>

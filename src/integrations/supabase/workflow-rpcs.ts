@@ -1,4 +1,4 @@
-import type { Json } from "./types";
+import type { Database, Json } from "./types";
 
 /** Authored migration contracts kept separate from the generated database snapshot. */
 export interface WorkflowFunctions {
@@ -7,6 +7,14 @@ export interface WorkflowFunctions {
   save_hub_course_progress: {
     Args: { p_course_id: string; p_item_id: string; p_kind: string; p_score?: number; p_passed?: boolean };
     Returns: { item_id: string; kind: string; score: number | null; passed: boolean | null; completed_at: string; attempts: number };
+  };
+  save_planner_recurring_block: {
+    Args: {
+      p_id: string; p_occurrence_id: string; p_block_date: string; p_title: string;
+      p_start_hour: number; p_end_hour: number; p_category: string;
+      p_notes: string | null; p_recurrence: "daily" | "weekly";
+    };
+    Returns: { template: Database["public"]["Tables"]["recurring_calendar_blocks"]["Row"]; block: Database["public"]["Tables"]["admin_calendar_blocks"]["Row"] };
   };
   social_draft_review: { Args: { p_id: number }; Returns: Json };
   approve_social_draft: { Args: { p_id: number; p_seen_hash: string }; Returns: string };

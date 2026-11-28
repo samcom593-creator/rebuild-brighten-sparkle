@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The Planner waits for a save receipt before changing the schedule. Pick a timezone for both Google Calendar and calendar file exports.",
+    detail: "Completion, removal, rescheduling, scan import, and recurring actions require a confirmed result. Creating a recurring block and its first occurrence is one transaction.",
+    commit: "mp-gap-c5",
+  },
+  {
+    ts: "2026-11-28",
     label: "ReadyMode shows the full daily call count and identifies each feed that is unavailable or failed to load.",
     detail: "The call list still shows the most recent 200. Daily and unmapped totals come from exact counts, and roster read errors no longer report an empty cancellation list.",
     commit: "mp-gap-c4",

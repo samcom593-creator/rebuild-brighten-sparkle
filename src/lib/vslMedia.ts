@@ -23,6 +23,7 @@ export const VSL_VIDEO = {
   title: `Why Producers Build With ${BRAND.platformName}`,
   description: `The full ${BRAND.platformName} walkthrough: the platform, the three paths, how production is tracked, and exactly how a licensed producer starts.`,
   src: `${VSL_MEDIA_BASE}/apex-vsl.mp4`,
+  captions: "/captions/producer-overview.en.vtt",
   poster: `${VSL_MEDIA_BASE}/galaxy-vsl-poster.jpg`,
   pageUrl: "https://galaxyfinancial.org/vsl",
   durationSeconds: DURATION_SECONDS,

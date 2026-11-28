@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The producer overview and licensing walkthrough both have selectable English captions in the video player.",
+    commit: "mp-gap-d4",
+  },
+  {
+    ts: "2026-11-28",
     label: "The sign-in page tells you to use your account email and password or request a sign-in link.",
     commit: "mp-gap-d3",
   },

@@ -72,6 +72,7 @@ function LicensingVideoPlayer({ onEnded }: { onEnded: () => void }) {
           className="absolute inset-0 h-full w-full bg-black object-contain"
         >
           <source src={LICENSING_VIDEO.src} type="video/mp4" onError={playback.onError} />
+          <track kind="captions" src={LICENSING_VIDEO.captions} srcLang="en" label="English" />
           Your browser cannot play this video. Open the licensing roadmap in a
           current browser to continue.
         </video>

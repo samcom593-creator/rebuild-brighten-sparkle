@@ -11,6 +11,7 @@ export const LICENSING_VIDEO = {
   description:
     "The complete 2026 process: state requirements, pre-licensing, exam, fingerprints, application, and license verification.",
   src: `${TRAINING_MEDIA_BASE}/how-to-get-your-life-insurance-license.mp4`,
+  captions: "/captions/licensing-roadmap.en.vtt",
   poster: `${TRAINING_MEDIA_BASE}/how-to-get-your-life-insurance-license-poster.jpg`,
   pageUrl: "https://galaxyfinancial.org/get-licensed#licensing-video",
   durationLabel: "5:18",

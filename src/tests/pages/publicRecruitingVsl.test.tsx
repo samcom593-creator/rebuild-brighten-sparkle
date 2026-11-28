@@ -35,6 +35,7 @@ describe("focused public video page", () => {
     expect(video).toHaveAttribute("preload", "metadata");
     expect(video).toHaveAttribute("poster", VSL_VIDEO.poster);
     expect(video.querySelector("source")).toHaveAttribute("src", VSL_VIDEO.src);
+    expect(video.querySelector('track[kind="captions"][srclang="en"]')).toHaveAttribute("src", VSL_VIDEO.captions);
     expect(video).not.toHaveAttribute("autoplay");
     expect(screen.getByText("5:46")).toBeInTheDocument();
     expect(container.querySelectorAll(".recruiting-action-primary")).toHaveLength(1);
@@ -90,6 +91,7 @@ describe("focused public video page", () => {
     const video = screen.getByLabelText(LICENSING_VIDEO.title);
     expect(video).toHaveAttribute("poster", LICENSING_VIDEO.poster);
     expect(video.querySelector("source")).toHaveAttribute("src", LICENSING_VIDEO.src);
+    expect(video.querySelector('track[kind="captions"][srclang="en"]')).toHaveAttribute("src", LICENSING_VIDEO.captions);
     expect(video).toHaveAttribute("controls");
     expect(video).toHaveAttribute("playsinline");
     expect(video).not.toHaveAttribute("autoplay");

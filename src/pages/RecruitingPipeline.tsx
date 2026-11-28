@@ -3,6 +3,8 @@ import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, CalendarCheck, ChevronDown, ClipboardList, Instagram, MessageSquare, Phone, RefreshCw, Route, Search, SlidersHorizontal, UserCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { errorMessage } from "@/lib/queryState";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { playSoundEffect } from "@/hooks/useSoundEffects";
 import { Button } from "@/components/ui/button";
@@ -90,6 +92,7 @@ interface Row {
   agent_onboarding_stage: string | null;
   can_manage_onboarding: boolean;
   can_hire: boolean;
+  can_edit: boolean;
 }
 
 // Words carry the meaning; the tint comes from the shared tones (intentTone in src/lib/tones.ts),
@@ -251,6 +254,8 @@ function CountChip({ label, count, tone, active, onPick }: { label: string; coun
 export default function RecruitingPipeline() {
   usePageTitle("Recruiting Pipeline");
   const qc = useQueryClient();
+  const { user, isAdmin, isManager, isVaManager, isRecruiter } = useAuth();
+  const canEditPipeline = isAdmin || isManager || isVaManager || isRecruiter;
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<string>("");
@@ -261,18 +266,20 @@ export default function RecruitingPipeline() {
   const [noteDraft, setNoteDraft] = useState("");
 
   const { data: rows = [], isLoading, isError, error, refetch } = useQuery<Row[]>({
-    queryKey: ["recruiting-pipeline"],
+    queryKey: ["recruiting-pipeline", user?.id, isAdmin, isManager, isVaManager, isRecruiter],
+    enabled: Boolean(user),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("v_recruiting_pipeline" as never)
         .select("*")
         .limit(2000);
       if (error) throw error;
-      return (data ?? []) as unknown as Row[];
+      if (!Array.isArray(data)) throw new Error("The pipeline returned no result set.");
+      return data as unknown as Row[];
     },
   });
   // Loading and a failed read both show a dash, never a zero; only the failed read says why.
-  const unknown = isLoading || isError;
+  const unknown = !user || isLoading || isError;
   const failReason = isError ? (error as { message?: unknown } | null)?.message : null;
   const failText = typeof failReason === "string" && failReason ? failReason : null;
 
@@ -294,7 +301,10 @@ export default function RecruitingPipeline() {
       if (v.msg) toast.success(v.msg);
       v.after?.();
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Action failed"),
+    onError: (e: unknown) => {
+      toast.error(errorMessage(e, "The recruiting update failed."));
+      void qc.invalidateQueries({ queryKey: ["recruiting-pipeline"] });
+    },
   });
 
   const fire = (person_key: string, act: string, value?: string | null, msg?: string, after?: () => void) => {
@@ -474,6 +484,7 @@ export default function RecruitingPipeline() {
             {filtered.slice(0, 400).map((r) => {
               const name = r.name || "Unknown";
               const stageTone = TONE_CLASS[pipelineStageTone(r.stage)];
+              const canEdit = canEditPipeline && r.can_edit === true;
               const lastNote = r.notes?.split("\n").filter(Boolean).pop();
               const due = dueWords(r.next_follow_up, now);
               return (
@@ -491,14 +502,14 @@ export default function RecruitingPipeline() {
                         <button
                           type="button"
                           className="max-w-full truncate py-2.5 text-left text-base font-semibold leading-6 text-foreground hover:text-primary hover:underline"
-                          onClick={() => openAgentProfile(r.person_key.split(":")[1])}
+                          onClick={() => openAgentProfile(r.id)}
                         >
                           {name}
                         </button>
                       ) : (
                         <span className="truncate text-base font-semibold text-foreground">{name}</span>
                       )}
-                      <DropdownMenu>
+                      {canEdit ? <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="outline"
@@ -520,7 +531,7 @@ export default function RecruitingPipeline() {
                             ))}
                           </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
-                      </DropdownMenu>
+                      </DropdownMenu> : <span className="text-sm text-muted-foreground">Intent: {intentLabel(r.intent_level)}</span>}
                     </div>
                     <p className="mt-0.5 truncate text-sm text-muted-foreground">
                       {r.phone ? formatPhoneDisplay(r.phone) : "No phone"}
@@ -543,7 +554,7 @@ export default function RecruitingPipeline() {
                     {lastNote && noteFor !== r.person_key && (
                       <p className="mt-1 max-w-full truncate text-sm italic text-muted-foreground">Note: {lastNote}</p>
                     )}
-                    {noteFor === r.person_key && (
+                    {canEdit && noteFor === r.person_key && (
                       // On a phone the box takes its own line and Save and Cancel sit under it: beside the bubble
                       // the column is 306px, and a box squeezed next to two buttons showed three words of a note.
                       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -559,9 +570,7 @@ export default function RecruitingPipeline() {
                   </div>
 
                   <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1 lg:flex-nowrap">
-                    {/* The stage's tone on the text and the hairline, so a glance down the list shows each stage's
-                        colour; the options and the write are exactly as before. */}
-                    <select
+                    {canEdit ? <select
                       aria-label={`Stage for ${name}`}
                       title="Set a manual pipeline annotation"
                       className={cn("h-11 max-w-[13rem] rounded-lg border bg-card px-2 text-sm font-medium focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]", stageTone.text, stageTone.border)}
@@ -574,12 +583,12 @@ export default function RecruitingPipeline() {
                       }}>
                       {!MANUAL_STAGES.some(stage => stage === r.stage) && <option value={r.stage} disabled>{r.stage}</option>}
                       {MANUAL_STAGES.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
-                    </select>
-                    {r.can_hire && <PromoteApplicantButton
+                    </select> : <span className={cn("text-sm font-medium", stageTone.text)}>{r.stage}</span>}
+                    {(isAdmin || isManager) && r.can_hire && <PromoteApplicantButton
                       applicationId={r.id} applicantName={r.name} label="Hire & start onboarding"
                       onPromoted={() => void qc.invalidateQueries({ queryKey: ["recruiting-pipeline"] })}
                     />}
-                    {r.can_manage_onboarding && <HireStageSelect
+                    {(isAdmin || isManager) && r.can_manage_onboarding && <HireStageSelect
                       agentId={r.id} name={r.name} stage={r.agent_onboarding_stage}
                       licenseStatus={r.license_status} email={r.email} className="h-11"
                     />}
@@ -606,7 +615,7 @@ export default function RecruitingPipeline() {
                         </a>
                       </Button>
                     )}
-                    <DropdownMenu>
+                    {canEdit && <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="outline" className="h-11 px-3" aria-label={`Update ${name}`}>
                           Update <ChevronDown className="h-4 w-4" />
@@ -634,7 +643,7 @@ export default function RecruitingPipeline() {
                         }}>Follow up tomorrow</DropdownMenuItem>
                         <DropdownMenuItem className="min-h-11" onSelect={() => { setNoteFor(r.person_key); setNoteDraft(""); }}>Add a note</DropdownMenuItem>
                       </DropdownMenuContent>
-                    </DropdownMenu>
+                    </DropdownMenu>}
                   </div>
                 </li>
               );

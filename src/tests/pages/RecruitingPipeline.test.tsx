@@ -25,6 +25,7 @@ const db = vi.hoisted(() => ({
   /** Returned by every rp_pipeline_action call while set: the write failed. */
   rpcError: null as null | { message: string },
   promote: vi.fn(),
+  vaOnly: false,
   reads: 0,
   rpcArgs: [] as Array<{ fn: string; args: unknown }>,
 }));
@@ -50,6 +51,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), prefersReducedMotion: () => true }));
 vi.mock("@/hooks/useSoundEffects", () => ({ playSoundEffect: vi.fn(), useSoundEffects: () => ({ playSound: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/hooks/useAuth", () => {
+  const auth = () => ({ user: { id: "operator" }, isAdmin: !db.vaOnly, isManager: false, isVaManager: false, isRecruiter: false, isVa: db.vaOnly });
+  return { useAuth: auth, useOptionalAuth: auth };
+});
 vi.mock("@/lib/hireToOnboarding", () => ({ promoteApplicationToAgent: db.promote }));
 
 import { toast } from "sonner";
@@ -71,7 +76,7 @@ interface Person {
   expected_start: string | null; last_contact: string | null; next_follow_up: string | null;
   next_action_display: string | null; notes: string | null;
   license_status: string | null; raw_status: string | null; intent_level: string | null;
-  can_hire?: boolean; pipeline_stage_override?: string | null;
+  can_hire?: boolean; can_edit?: boolean; pipeline_stage_override?: string | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -83,7 +88,7 @@ function person(over: Partial<Person> & { name: string; person_type: string; sta
     id: String(seq), person_key: `${over.person_type}:${seq}`,
     phone: null, email: null, instagram: null, lead_source: null, monday_status: null,
     expected_start: null, last_contact: null, next_follow_up: null, next_action_display: null,
-    notes: null, license_status: null, raw_status: null, intent_level: null,
+    notes: null, license_status: null, raw_status: null, intent_level: null, can_edit: true,
     ...over,
   };
 }
@@ -129,6 +134,7 @@ beforeEach(() => {
   db.reads = 0;
   db.rpcArgs = [];
   db.promote.mockReset();
+  db.vaOnly = false;
   vi.mocked(celebrate).mockClear();
   vi.mocked(playSoundEffect).mockClear();
   vi.mocked(toast.success).mockClear();
@@ -138,6 +144,32 @@ beforeEach(() => {
 });
 
 describe("Recruiting Pipeline", () => {
+  it("shows VA-only users the pipeline with read-only stages and intent", async () => {
+    db.vaOnly = true;
+    db.rows = [{ ...ana, can_hire: true, pipeline_stage_override: "Contacted" }];
+    renderPage();
+    await screen.findByText("Ana Ruiz");
+    expect(within(rowOf("Ana Ruiz")).getByText("Expected Monday")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Stage for Ana Ruiz" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Change intent for Ana Ruiz/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Update Ana Ruiz" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hire & start onboarding" })).not.toBeInTheDocument();
+    expect(db.rpcArgs).toEqual([]);
+  });
+
+  it("records contact through the agent row and refreshes the last contact", async () => {
+    db.rows = [eli];
+    renderPage();
+    await screen.findByText("Eli Stone");
+    openMenu(screen.getByRole("button", { name: "Update Eli Stone" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark contacted" }));
+    await waitFor(() => expect(db.rpcArgs).toEqual([{
+      fn: "rp_pipeline_action", args: { p_person_key: eli.person_key, p_action: "contacted", p_value: null },
+    }]));
+    await waitFor(() => expect(db.reads).toBeGreaterThan(1));
+    expect(toast.success).toHaveBeenCalledWith("Marked contacted");
+  });
+
   it("counts Expected Monday over prospects only and opens exactly the people it counts", async () => {
     renderPage();
     await screen.findByText("Ana Ruiz");

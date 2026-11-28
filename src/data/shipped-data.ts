@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Recruiting Pipeline logs contact on agent rows and shows edit controls only to people who can save the row. VA accounts can still read the pipeline.",
+    commit: "mp-gap-b3",
+  },
+  {
+    ts: "2026-11-28",
     label: "Recruiting Pipeline hires through account creation and moves agents through the onboarding workflow. Clear stage override returns a row to its recorded stage.",
     commit: "mp-gap-b2",
   },

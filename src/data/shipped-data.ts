@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The recruiting follow-up queue searches every waiting recruit and shows matching page ranges and full counts by status.",
+    commit: "mp-gap-walkthrough-recruiting-queue",
+  },
+  {
+    ts: "2026-11-28",
     label: "Hiring Pipeline confirms an applicant row was saved before showing success and offers phone and text controls for valid numbers.",
     commit: "mp-gap-walkthrough-hiring",
   },

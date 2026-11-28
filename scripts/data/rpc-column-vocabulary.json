@@ -881,6 +881,7 @@
   "record_snap_stats_public": "jsonb",
   "record_start_outcome": "jsonb",
   "recruit_funnel_stage_keys": "text[]",
+  "recruit_sla_queue_page": "jsonb",
   "recruiting_income_estimate": "jsonb",
   "recruiting_pipeline_page": "jsonb",
   "recruiting_tier": "jsonb",

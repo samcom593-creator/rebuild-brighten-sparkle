@@ -11646,6 +11646,24 @@
         "raw": ""
       }
     ],
+    "recruit_sla_queue_page": [
+      {
+        "all": [
+          "p_mine",
+          "p_state",
+          "p_search",
+          "p_page"
+        ],
+        "required": [
+          "p_mine",
+          "p_state",
+          "p_search",
+          "p_page"
+        ],
+        "unnamed": false,
+        "raw": "p_mine boolean, p_state text, p_search text, p_page integer"
+      }
+    ],
     "recruiting_income_estimate": [
       {
         "all": [

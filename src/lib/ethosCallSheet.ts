@@ -124,6 +124,12 @@ export interface EthosCallSheetPayload {
   sees_all: boolean;
   snapshot_on: string | null;
   rows: EthosCallSheetRow[];
+  identity_review?: {
+    id: string;
+    full_name: string;
+    npn: string | null;
+    reason: "npn_conflict" | "ambiguous_identity";
+  }[];
   /** People left off: fired (terminated, banned, suspended, not interested) or no production and no conversation in 30 days. */
   hidden?: { fired: number; no_activity_30d: number };
 }

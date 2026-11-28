@@ -7,11 +7,12 @@ const state = vi.hoisted(() => ({ auth: { user: { id: "agent-user" }, isAdmin: f
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 import { CommissionsDashboard } from "@/components/finances/CommissionsDashboard";
 
-const lanesZero = Object.fromEntries(["in_force", "pending", "awaiting_feed", "not_in_feed", "lost", "no_feed"].map((l) => [l, { n: 0, ap: 0, est: null }]));
+const lanesZero = Object.fromEntries(["in_force", "pending", "awaiting_feed", "unresolved", "not_in_feed", "lost", "no_feed"].map((l) => [l, { n: 0, ap: 0, est: null }]));
 
 function payload(over: Record<string, unknown> = {}) {
   return {
-    ok: true, as_of: "2026-11-27T19:00:00Z", today: "2026-11-27",
+    ok: true, as_of: "2026-11-27T19:00:00Z", today: "2026-11-27", outcomes_since: "2025-11-27",
+    losses: [],
     agent: { agent_id: "a1", name: "Pat Example", npn: "12345678", rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true, record_ids: ["a1"] },
     kpis: {
       mtd_est: 1200.5, mtd_deals: 2, mtd_ap: 1500, last_month_est: 800, last_month_deals: 1, ytd_est: 9000, ytd_deals: 12, ytd_ap: 11000,
@@ -24,8 +25,16 @@ function payload(over: Record<string, unknown> = {}) {
       { row_key: "d1", posted_date: "2026-11-25", client_name: "Client One", carrier: "Ethos", product: "Life", policy_number: "P1", annual_premium: 1000, est: 850, deal_status: "submitted", origin: "apex_native", lane: "awaiting_feed", book_carrier: null, status_bucket: null, status_raw: null, status_changed_on: null, issued_on: null, lost_on: null, close_reason: null },
       { row_key: "d2", posted_date: "2026-10-03", client_name: "Client Two", carrier: "Chubb", product: "Accident", policy_number: "P2", annual_premium: 500, est: 425, deal_status: "active", origin: "agentlink", lane: "in_force", book_carrier: "Chubb", status_bucket: "active", status_raw: "Active", status_changed_on: "2026-10-10", issued_on: "2026-10-09", lost_on: null, close_reason: null },
     ],
-    chargebacks: [], chargeback_open_total: 0, ethos: null,
-    book: { last_run_at: "2026-11-24T00:17:29Z", last_read_on: "2026-11-23", carriers: ["Chubb", "Ethos"] },
+    chargebacks: [], ethos: null,
+    chargeback_summary: {
+      recorded: { count: 2, amount: 100 },
+      outstanding: [{ carrier: "Ethos", observed_on: "2026-11-23", amount: 20, current: false }],
+      recoveries: null,
+    },
+    book: { feeds: [
+      { carrier: "Combined", last_read_on: "2026-11-27", state: "fresh" },
+      { carrier: "Ethos", last_read_on: "2026-11-23", state: "failed" },
+    ] },
     sources: { commission_ledger_rows: 3, paid_feed: false },
     ...over,
   };
@@ -61,7 +70,12 @@ describe("CommissionsDashboard", () => {
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(screen.getByText("Client One")).toBeInTheDocument();
-    expect(screen.getByText("Policy statuses come from Chubb and Ethos, last read 4 days ago. That is stale; statuses may have moved since.")).toBeInTheDocument();
+    expect(screen.getByText("Combined portal. Last successful read Nov 27.")).toBeInTheDocument();
+    expect(screen.getByText("Ethos portal refresh failed. Last successful read Nov 23.")).toBeInTheDocument();
+    expect(screen.getByText("$100.00 across 2 transactions")).toBeInTheDocument();
+    expect(screen.getByText("Ethos · $20.00")).toBeInTheDocument();
+    expect(screen.getByText(/Current balance unavailable/)).toBeInTheDocument();
+    expect(screen.getByText("Recovery amounts unavailable")).toBeInTheDocument();
     expect(screen.getByText(/nothing here is money received/)).toBeInTheDocument();
     expect(screen.getByText(/3 rows for this record/)).toBeInTheDocument();
   });
@@ -73,9 +87,32 @@ describe("CommissionsDashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: /^In force/ }));
     expect(screen.queryByText("Client One")).not.toBeInTheDocument();
     expect(screen.getByText("Client Two")).toBeInTheDocument();
-    expect(screen.getByText(/1 of 2 · \$500 premium · \$425 estimated/)).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 policy records")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByText("Client One")).toBeInTheDocument();
+  });
+
+  it("shows recorded losses and stale carrier evidence alongside the independent net totals", async () => {
+    const base = payload();
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: payload({
+      losses: [{ kind: "not_taken", count: 2, known_ap: 300, missing_ap: 1 }],
+      kpis: { ...base.kpis, lanes: { ...base.kpis.lanes, lost: { n: 2, ap: 300, est: null } } },
+      deals: [...base.deals, {
+        row_key: "lost-native", posted_date: "2026-09-03", client_name: "Loss Example", lane: "lost",
+        loss_kind: "not_taken", loss_detail: "Carrier reported that coverage was declined by the applicant",
+        loss_source: "carrier_portal", loss_observed_on: "2026-11-23", unresolved_reason: "feed_stale",
+      }],
+    }), error: null } as never);
+    mount();
+    expect(await screen.findByText("Recorded lost business by reason")).toBeInTheDocument();
+    expect(screen.getByText("2 policies · $300.00 recorded premium · 1 without premium")).toBeInTheDocument();
+    expect(screen.getByText("13 deals · $11,500 premium")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "September 2026" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Recorded loss/ }));
+    expect(screen.queryByText("Client One")).not.toBeInTheDocument();
+    expect(screen.getByText("Loss Example")).toBeInTheDocument();
+    expect(screen.getByText(/Not taken · carrier observation · Nov 23/)).toBeInTheDocument();
+    expect(screen.getByText("The carrier feed is stale.")).toBeInTheDocument();
   });
 
   it("hides every estimate and says why when the contract rate is not on file", async () => {
@@ -89,7 +126,7 @@ describe("CommissionsDashboard", () => {
     expect(screen.getByText(/Contract rate not on file/)).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Estimated" })).not.toBeInTheDocument();
     expect(screen.queryByText("$850")).not.toBeInTheDocument();
-    expect(screen.getByText("Annual premium posted by month")).toBeInTheDocument();
+    expect(screen.getByText("Net production premium by month")).toBeInTheDocument();
   });
 
   it("reports a failed read as unavailable with Retry, never as an empty book", async () => {

@@ -13,6 +13,36 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Commissions shows policy history and recorded losses alongside separate net production totals.",
+    detail: "MP-GAP-A5. The production view excluded 18 posted native deals totaling $26,448.00. The policy history restores them and uses verified records to show the loss reason. Net production keeps its existing source.",
+    commit: "mp-gap-a5",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Commissions shows recorded chargebacks, dated outstanding debt and recoveries as separate figures.",
+    detail: "MP-GAP-A4. The former open total included $15,440.76 in recorded transactions. The last verified debt observation was $258.30. The debt figure now uses explicit carrier balances.",
+    commit: "mp-gap-a4",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Commissions verifies the carrier, policy number and agent identity before showing a portal verdict.",
+    detail: "MP-GAP-A3. Each carrier has its own read date and refresh status. Ambiguous policy matches, unverified agent identities, and stale or failed feeds remain unresolved.",
+    commit: "mp-gap-a3",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Ethos export rows with conflicting NPNs or ambiguous agent matches go to identity review.",
+    detail: "MP-GAP-A2. One of 89 current Ethos rows pointed to an agent with a different NPN. The importer now checks canonical identity before linking or creating a record and retains unresolved export rows for owner review.",
+    commit: "mp-gap-a2",
+  },
+  {
+    ts: "2026-11-28",
+    label: "My Team and Bring back show Ethos evidence only through their existing agent visibility checks.",
+    detail: "MP-GAP-A1. Removed direct browser access to the internal Ethos evidence function. Both My Team reads continue to check roster and agent scope before reading premium, chargeback, and contracting details.",
+    commit: "mp-gap-a1",
+  },
+  {
+    ts: "2026-11-28",
     label: "Deployment refresh waits while forms are edited or a save is running. Supported draft fields can be recovered in the same tab, including Planner block edits.",
     detail: "Service-worker updates, version checks, and stale-chunk recovery share the same refresh gate. Drafts are scoped to the signed-in account and the browser tab.",
     commit: "mp-gap-c6",

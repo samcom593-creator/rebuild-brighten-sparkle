@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Hiring Pipeline confirms an applicant row was saved before showing success and offers phone and text controls for valid numbers.",
+    commit: "mp-gap-walkthrough-hiring",
+  },
+  {
+    ts: "2026-11-28",
     label: "The production dashboard reports a feed error when the scoreboard payload is invalid and skips the freshness lookup for accounts without a producer profile.",
     commit: "mp-gap-walkthrough-production",
   },

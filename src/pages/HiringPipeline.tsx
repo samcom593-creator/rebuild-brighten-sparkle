@@ -174,10 +174,20 @@ export default function HiringPipeline() {
     setStageToOpen(null);
   }, [viewMode, stageToOpen, result]);
 
+  async function saveApplicant(id: string, patch: Database["public"]["Tables"]["applications"]["Update"]) {
+    const { data, error } = await supabase.from("applications").update(patch).eq("id", id).select("id");
+    if (error || data?.length !== 1 || data[0].id !== id) {
+      toast.error(error?.message ?? "The applicant change was not saved. Refresh and try again.");
+      return false;
+    }
+    void qc.invalidateQueries({ queryKey: ["hiring-pipeline-v2"] });
+    return true;
+  }
+
   async function moveToStage(id: string, target: StageKey) {
     const app = apps.find((a: any) => a.id === id);
     if (!app) return;
-    const patch: any = { updated_at: new Date().toISOString() };
+    const patch: Database["public"]["Tables"]["applications"]["Update"] = { updated_at: new Date().toISOString() };
     const now = new Date().toISOString();
 
     switch (target) {
@@ -211,50 +221,45 @@ export default function HiringPipeline() {
         break;
     }
 
-    const { error } = await supabase.from("applications").update(patch).eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    toast.success(`Moved to ${STAGES.find(s => s.key === target)?.label}`);
-    qc.invalidateQueries({ queryKey: ["hiring-pipeline-v2"] });
+    if (!(await saveApplicant(id, patch))) return;
+    toast.success("Applicant updated");
   }
 
   async function markFailedTest(id: string) {
     const now = new Date().toISOString();
-    const { error } = await supabase.from("applications").update({
+    const saved = await saveApplicant(id, {
       license_progress: "failed_test",
       updated_at: now,
-    }).eq("id", id);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Marked failed test — applicant can retake");
-    qc.invalidateQueries({ queryKey: ["hiring-pipeline-v2"] });
+    });
+    if (!saved) return;
+    toast.success("Marked failed test. The applicant can retake it.");
   }
 
   async function rejectApplicant(id: string, reason: string) {
-    const { error } = await supabase.from("applications").update({
+    const saved = await saveApplicant(id, {
       terminated_at: new Date().toISOString(),
       termination_reason: reason,
       updated_at: new Date().toISOString(),
-    }).eq("id", id);
-    if (error) { toast.error(error.message); return; }
+    });
+    if (!saved) return;
     toast.success("Applicant rejected");
-    qc.invalidateQueries({ queryKey: ["hiring-pipeline-v2"] });
   }
 
   async function markContacted(id: string) {
     const now = new Date().toISOString();
-    const { error } = await supabase.from("applications").update({
+    const saved = await saveApplicant(id, {
       contacted_at: now, first_contact_attempt_at: now,
       last_contacted_at: now, last_response_at: now, updated_at: now,
-    }).eq("id", id);
-    if (error) { toast.error(error.message); return; }
+    });
+    if (!saved) return;
     toast.success("Marked contacted");
-    qc.invalidateQueries({ queryKey: ["hiring-pipeline-v2"] });
   }
 
   type CallOutcome = "connected" | "voicemail" | "no_answer" | "not_interested";
 
   async function logCallOutcome(id: string, outcome: CallOutcome) {
     const now = new Date().toISOString();
-    const patch: any = {
+    const patch: Database["public"]["Tables"]["applications"]["Update"] = {
       first_contact_attempt_at: now,
       updated_at: now,
     };
@@ -269,16 +274,14 @@ export default function HiringPipeline() {
       patch.termination_reason = "not_interested";
     }
     // "no_answer" just bumps the attempt timestamp so stalled-ring recomputes
-    const { error } = await supabase.from("applications").update(patch).eq("id", id);
-    if (error) { toast.error(error.message); return; }
+    if (!(await saveApplicant(id, patch))) return;
     const label: Record<CallOutcome, string> = {
-      connected: "Got through — marked contacted",
+      connected: "Marked contacted",
       voicemail: "Voicemail logged",
       no_answer: "No answer logged",
       not_interested: "Released (not interested)",
     };
     toast.success(label[outcome]);
-    qc.invalidateQueries({ queryKey: ["hiring-pipeline-v2"] });
   }
 
   async function exportCSV() {
@@ -656,6 +659,8 @@ function ApplicantCard({
   const stalled = days >= 7;
   const veryStalled = days >= 14;
   const cta = nextAction(app);
+  const dialHref = phoneHref(app.phone);
+  const textHref = smsHref(app.phone);
 
   const tierColor =
     app.ai_score_tier === "A" ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" :
@@ -711,10 +716,10 @@ function ApplicantCard({
       )}
 
       {/* Phone (prominent, click-to-call) — always visible */}
-      {app.phone && (
+      {dialHref && (
         <a
-          href={phoneHref(app.phone) ?? `tel:${app.phone}`}
-          {...contactLinkProps(phoneHref(app.phone))}
+          href={dialHref}
+          {...contactLinkProps(dialHref)}
           onClick={(e) => e.stopPropagation()}
           className="flex items-center gap-1.5 bg-primary/10 hover:bg-primary/20 text-primary rounded-md px-2 py-1.5 mb-1.5 text-sm font-mono font-semibold tracking-tight transition"
         >
@@ -751,7 +756,7 @@ function ApplicantCard({
 
       {/* Always-visible action row: Call (with outcome logger) + Text + More */}
       <div className="flex items-center gap-1 pt-2 border-t border-border/50">
-        {app.phone && (
+        {dialHref && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -764,7 +769,7 @@ function ApplicantCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">
               <DropdownMenuItem asChild>
-                <a href={phoneHref(app.phone) ?? `tel:${app.phone}`} {...contactLinkProps(phoneHref(app.phone))} className="cursor-pointer">
+                <a href={dialHref} {...contactLinkProps(dialHref)} className="cursor-pointer">
                   <Phone className="h-3.5 w-3.5 mr-2" /> Dial now ({formatPhone(app.phone)})
                 </a>
               </DropdownMenuItem>
@@ -788,7 +793,7 @@ function ApplicantCard({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {app.phone && (
+        {textHref && (
           <Button
             size="sm" variant="outline"
             className="h-7 px-2 text-[12px]"
@@ -796,7 +801,7 @@ function ApplicantCard({
             onClick={(e) => e.stopPropagation()}
             title="Text"
           >
-            <a href={smsHref(app.phone) ?? `sms:${app.phone}`} {...contactLinkProps(smsHref(app.phone))}><MessageSquare className="h-3 w-3" /></a>
+            <a href={textHref} {...contactLinkProps(textHref)} aria-label={`Text ${app.first_name} ${app.last_name}`}><MessageSquare className="h-3 w-3" /></a>
           </Button>
         )}
         <Button
@@ -812,16 +817,13 @@ function ApplicantCard({
             <Button
               size="sm" variant="outline"
               className="h-7 px-2"
+              aria-label={`More actions for ${app.first_name} ${app.last_name}`}
               onClick={(e) => e.stopPropagation()}
             >
               <MoreVertical className="h-3 w-3" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem onClick={onMarkContacted}>
-              <CheckCircle2 className="h-3.5 w-3.5 mr-2" /> Mark Contacted
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
             {STAGES.map(s => (
               <DropdownMenuItem key={s.key} onClick={() => onMoveToStage(s.key)}>
                 Move to {s.label}

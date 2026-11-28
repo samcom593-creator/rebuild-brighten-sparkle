@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The production dashboard reports a feed error when the scoreboard payload is invalid and skips the freshness lookup for accounts without a producer profile.",
+    commit: "mp-gap-walkthrough-production",
+  },
+  {
+    ts: "2026-11-28",
     label: "The interview workspace labels unavailable feeds and keeps its tabs usable if an interview or onboarding snapshot is invalid.",
     commit: "mp-gap-walkthrough-interviews",
   },

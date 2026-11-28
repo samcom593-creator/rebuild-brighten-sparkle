@@ -158,6 +158,26 @@ export interface ScoreboardData {
   source: string;
 }
 
+function readScoreboard(data: unknown): ScoreboardData | null {
+  if (data == null) return null;
+  const board = data as Partial<ScoreboardData>;
+  if (typeof board.has_producer_profile !== "boolean" || !Array.isArray(board.by_agent)
+    || (board.has_producer_profile && (!board.personal || !board.direct_team || !board.comp || !board.earnings || !board.reconciliation))) {
+    throw new Error("The production feed returned an invalid scoreboard.");
+  }
+  return board as ScoreboardData;
+}
+
+function readProjection(data: unknown): ProductionProjection | null {
+  if (data == null) return null;
+  const projection = data as Partial<ProductionProjection>;
+  if (typeof projection.has_producer_profile !== "boolean" || !Array.isArray(projection.agencies)
+    || (projection.has_producer_profile && (!projection.personal || !projection.team))) {
+    throw new Error("The production feed returned an invalid projection.");
+  }
+  return projection as ProductionProjection;
+}
+
 const PHOENIX_TZ = "America/Phoenix";
 const BRAND = resolveBrand();
 const isoDate = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: PHOENIX_TZ });
@@ -398,7 +418,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
         p_end: window.end,
       } as never);
       if (error) throw error;
-      return data as unknown as ScoreboardData;
+      return readScoreboard(data);
     },
   });
 
@@ -412,14 +432,14 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
     queryFn: async () => {
       const { data, error } = await supabase.rpc("scoped_production_projection" as never);
       if (error) throw error;
-      return data as unknown as ProductionProjection;
+      return readProjection(data);
     },
   });
 
   // MP-372: only fetched when the selected window is empty. One cheap scoped
   // read, never polled — it refetches with the board via the same realtime
   // invalidation below.
-  const windowIsEmpty = Boolean(query.data && query.data.by_agent.length === 0);
+  const windowIsEmpty = query.data?.has_producer_profile === true && query.data.by_agent.length === 0;
   // Discord ingestion health is separate from the Vantage production API.
   // MP-394. The legacy reader of the Discord chat was credential-blocked;
   // and the reader of that chat had no credential from 2026-07-29 with nothing

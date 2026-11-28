@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Hiring Pipeline includes applicants assigned directly to a manager. Failed team lookups show a retry instead of an empty board.",
+    commit: "mp-gap-b4",
+  },
+  {
+    ts: "2026-11-28",
     label: "Recruiting Pipeline logs contact on agent rows and shows edit controls only to people who can save the row. VA accounts can still read the pipeline.",
     commit: "mp-gap-b3",
   },

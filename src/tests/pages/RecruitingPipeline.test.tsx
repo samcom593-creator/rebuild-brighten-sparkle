@@ -10,8 +10,8 @@
  * Colour layer (2026-10-28): the header bubble is cool, each row's initials bubble and stage
  * select wear the stage's tone and the intent pill its own (src/lib/tones.ts), the "Also"
  * chips carry a tone dot, and a write that went through is marked from the control pressed:
- * a move to Active Agent is one "hire" celebration from the select, a Monday stage the chime,
- * any other stage or intent move a tick, a kept note a pop. A failed write is the error toast
+ * a Monday stage plays the chime, other manual moves play a tick, and a kept note plays a pop.
+ * Lifecycle actions use the account and onboarding workflows. A failed write is the error toast
  * alone, and nothing plays on load.
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -24,6 +24,8 @@ const db = vi.hoisted(() => ({
   error: null as null | { message: string },
   /** Returned by every rp_pipeline_action call while set: the write failed. */
   rpcError: null as null | { message: string },
+  promote: vi.fn(),
+  vaOnly: false,
   reads: 0,
   rpcArgs: [] as Array<{ fn: string; args: unknown }>,
 }));
@@ -41,14 +43,19 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
     rpc: (fn: string, args?: unknown) => {
       db.rpcArgs.push({ fn, args });
-      return Promise.resolve({ data: null, error: db.rpcError });
+      return Promise.resolve({ data: db.rpcError ? null : "Confirmed", error: db.rpcError });
     },
   },
 }));
 // CountUp reads prefersReducedMotion from the same module; true makes it paint the final number at once.
 vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), prefersReducedMotion: () => true }));
 vi.mock("@/hooks/useSoundEffects", () => ({ playSoundEffect: vi.fn(), useSoundEffects: () => ({ playSound: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+vi.mock("@/hooks/useAuth", () => {
+  const auth = () => ({ user: { id: "operator" }, isAdmin: !db.vaOnly, isManager: false, isVaManager: false, isRecruiter: false, isVa: db.vaOnly });
+  return { useAuth: auth, useOptionalAuth: auth };
+});
+vi.mock("@/lib/hireToOnboarding", () => ({ promoteApplicationToAgent: db.promote }));
 
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
@@ -57,18 +64,19 @@ import RecruitingPipeline from "@/pages/RecruitingPipeline";
 
 const STAGES = [
   "New Lead", "Contacted", "Call Scheduled", "Interested", "Confirmed",
-  "Expected Monday", "Showed", "No Show", "Onboarding", "Contract Sent",
-  "Contracting In Progress", "Ready for Training", "Active Agent",
+  "Expected Monday", "Showed", "No Show", "Contract Sent",
+  "Contracting In Progress",
   "Inactive/No Longer With Us",
 ];
 
 interface Person {
-  person_key: string; person_type: string; name: string;
+  id: string; person_key: string; person_type: string; name: string;
   phone: string | null; email: string | null; instagram: string | null;
   lead_source: string | null; stage: string; monday_status: string | null;
   expected_start: string | null; last_contact: string | null; next_follow_up: string | null;
   next_action_display: string | null; notes: string | null;
   license_status: string | null; raw_status: string | null; intent_level: string | null;
+  can_hire?: boolean; can_edit?: boolean; pipeline_stage_override?: string | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -77,10 +85,10 @@ let seq = 0;
 function person(over: Partial<Person> & { name: string; person_type: string; stage: string }): Person {
   seq += 1;
   return {
-    person_key: `${over.person_type}:${seq}`,
+    id: String(seq), person_key: `${over.person_type}:${seq}`,
     phone: null, email: null, instagram: null, lead_source: null, monday_status: null,
     expected_start: null, last_contact: null, next_follow_up: null, next_action_display: null,
-    notes: null, license_status: null, raw_status: null, intent_level: null,
+    notes: null, license_status: null, raw_status: null, intent_level: null, can_edit: true,
     ...over,
   };
 }
@@ -125,6 +133,8 @@ beforeEach(() => {
   db.rpcError = null;
   db.reads = 0;
   db.rpcArgs = [];
+  db.promote.mockReset();
+  db.vaOnly = false;
   vi.mocked(celebrate).mockClear();
   vi.mocked(playSoundEffect).mockClear();
   vi.mocked(toast.success).mockClear();
@@ -134,6 +144,32 @@ beforeEach(() => {
 });
 
 describe("Recruiting Pipeline", () => {
+  it("shows VA-only users the pipeline with read-only stages and intent", async () => {
+    db.vaOnly = true;
+    db.rows = [{ ...ana, can_hire: true, pipeline_stage_override: "Contacted" }];
+    renderPage();
+    await screen.findByText("Ana Ruiz");
+    expect(within(rowOf("Ana Ruiz")).getByText("Expected Monday")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Stage for Ana Ruiz" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Change intent for Ana Ruiz/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Update Ana Ruiz" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hire & start onboarding" })).not.toBeInTheDocument();
+    expect(db.rpcArgs).toEqual([]);
+  });
+
+  it("records contact through the agent row and refreshes the last contact", async () => {
+    db.rows = [eli];
+    renderPage();
+    await screen.findByText("Eli Stone");
+    openMenu(screen.getByRole("button", { name: "Update Eli Stone" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Mark contacted" }));
+    await waitFor(() => expect(db.rpcArgs).toEqual([{
+      fn: "rp_pipeline_action", args: { p_person_key: eli.person_key, p_action: "contacted", p_value: null },
+    }]));
+    await waitFor(() => expect(db.reads).toBeGreaterThan(1));
+    expect(toast.success).toHaveBeenCalledWith("Marked contacted");
+  });
+
   it("counts Expected Monday over prospects only and opens exactly the people it counts", async () => {
     renderPage();
     await screen.findByText("Ana Ruiz");
@@ -323,7 +359,7 @@ describe("Recruiting Pipeline", () => {
     expect(stageSelect("Ana Ruiz").className).toMatch(/\bborder-tone-gold\/35\b/);
     expect(stageSelect("Ivy Chan").className).toMatch(/\btext-tone-good\b/);
     expect(stageSelect("Dee Park").className).toMatch(/\btext-tone-hot\b/);
-    // The colour never carries the meaning alone: the select still says the stage and offers every stage.
+    // The select names the current stage and offers only manual annotations.
     expect(stageSelect("Ana Ruiz")).toHaveValue("Expected Monday");
     expect(within(stageSelect("Ana Ruiz")).getAllByRole("option").map((o) => o.textContent)).toEqual(STAGES);
     // The bubble: two initials in the same tone, hidden from assistive technology; the name is right beside it.
@@ -339,24 +375,37 @@ describe("Recruiting Pipeline", () => {
     expect(playSoundEffect).not.toHaveBeenCalled();
   });
 
-  it("celebrates a hire once, from the stage select, after a move to Active Agent saved", async () => {
+  it("hires through the account workflow and leaves the celebration to the confirmed insert", async () => {
+    db.rows = [{ ...ana, can_hire: true }];
+    db.promote.mockResolvedValue({ agentId: "confirmed-agent", partial: false, message: "Account created" });
     renderPage();
     await screen.findByText("Ana Ruiz");
-    const select = stageSelect("Ana Ruiz");
-    fireEvent.change(select, { target: { value: "Active Agent" } });
-    await waitFor(() => expect(celebrate).toHaveBeenCalledTimes(1));
-    expect(celebrate).toHaveBeenCalledWith("hire", select);
-    expect(db.rpcArgs).toEqual([{ fn: "rp_pipeline_action", args: { p_person_key: ana.person_key, p_action: "stage", p_value: "Active Agent" } }]);
-    expect(toast.success).toHaveBeenCalledWith("Stage updated");
-    expect(toast.error).not.toHaveBeenCalled();
-    expect(playSoundEffect).not.toHaveBeenCalled();
+    expect(within(stageSelect("Ana Ruiz")).queryByRole("option", { name: "Active Agent" })).not.toBeInTheDocument();
+    expect(within(stageSelect("Ana Ruiz")).queryByRole("option", { name: "Ready for Training" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hire & start onboarding" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Account created"));
+    expect(db.promote).toHaveBeenCalledWith(ana.id, { managerId: undefined });
+    expect(db.rpcArgs).toEqual([]);
+    expect(celebrate).not.toHaveBeenCalled();
   });
 
-  it("does not celebrate when the stage write fails: the error toast alone", async () => {
+  it("clears a legacy override without marking a hire", async () => {
+    db.rows = [{ ...ana, stage: "Ready for Training", pipeline_stage_override: "Ready for Training" }];
+    renderPage();
+    await screen.findByText("Ana Ruiz");
+    openMenu(screen.getByRole("button", { name: "Update Ana Ruiz" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Clear stage override" }));
+    await waitFor(() => expect(db.rpcArgs).toEqual([{
+      fn: "rp_pipeline_action", args: { p_person_key: ana.person_key, p_action: "stage", p_value: "clear" },
+    }]));
+    expect(celebrate).not.toHaveBeenCalled();
+  });
+
+  it("does not play a confirmation when a stage write fails", async () => {
     db.rpcError = { message: "not allowed" };
     renderPage();
     await screen.findByText("Ana Ruiz");
-    fireEvent.change(stageSelect("Ana Ruiz"), { target: { value: "Active Agent" } });
+    fireEvent.change(stageSelect("Ana Ruiz"), { target: { value: "Contacted" } });
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
     expect(db.rpcArgs).toHaveLength(1);
     expect(celebrate).not.toHaveBeenCalled();

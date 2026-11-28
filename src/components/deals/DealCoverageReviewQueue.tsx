@@ -1,5 +1,5 @@
-import { useState, useSyncExternalStore } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import type { WorkflowRpc } from "@/integrations/supabase/workflow-rpcs";
 import {
   COVERAGE_REVIEW_QUERY_KEY,
   parseCoverageDecision,
+  parseCoverageResolution,
   parseDealCoverageReviewQueue,
   readCoverageHold,
   type DealCoverageReview,
@@ -29,11 +30,12 @@ const STATUS_LABELS = {
   pending: "Awaiting review",
   approved: "Approved to resume",
   rejected: "Not approved",
-  submitted: "Posted",
+  submitted: "Submitted with overlap",
 } as const;
 type Status = keyof typeof STATUS_LABELS;
-type Filter = "all" | Exclude<Status, "submitted">;
-type Action = "approved" | "rejected" | "resume";
+type Filter = "all" | Status;
+type Action = "approved" | "rejected" | "resume" | "resolve";
+const STATUS_FILTERS = ["submitted", "pending", "approved", "rejected"] as const;
 const money = (value: number | null) => value === null ? "Not recorded" : value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 const when = (value: string) => new Date(value).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 
@@ -48,7 +50,16 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
   const mutation = useMutation({
     retry: false,
     mutationFn: async (action: Action) => {
-      if (!current || completed || !review.payload_current) throw new Error("Refresh this request before acting on it.");
+      if (!current || completed) throw new Error("Refresh this request before acting on it.");
+      if (action === "resolve") {
+        if (!review.can_resolve || review.resolved_at) throw new Error("This follow-up is not available for you to resolve.");
+        const { data, error } = await (looseSupabase.rpc as unknown as WorkflowRpc)("resolve_deal_coverage_followup", {
+          p_review_id: review.id, p_expected_version: review.version, p_resolution: reason.trim(),
+        });
+        if (error) throw error;
+        return { kind: "resolved" as const, resolution: parseCoverageResolution(data, review.id, review.version) };
+      }
+      if (!review.payload_current) throw new Error("Refresh this request before acting on it.");
       if (action === "resume") {
         if (!review.can_resume || review.owner_user_id !== userId || review.status !== "approved") throw new Error("Only the requester can post this approved draft.");
         const { data, error } = await (looseSupabase.rpc as unknown as WorkflowRpc)("resume_deal_coverage_review", {
@@ -95,6 +106,9 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
           : "Coverage changed and needs another review. Nothing was posted.";
         setNotice(message);
         toast.info(message);
+      } else if (result.kind === "resolved") {
+        setNotice("Coverage resolution saved.");
+        toast.success("Coverage resolution saved.");
       } else {
         const message = result.decision.status === "approved"
           ? "Review approved. The requester must finish posting; no production was added."
@@ -146,6 +160,18 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
         {review.matched_policies.length < review.match_count && <p className="mt-2 text-muted-foreground">Some matching policy details are outside your access. An authorized reviewer must check them.</p>}
       </div>
       {review.decision_reason && <div className="text-sm"><p className="font-medium">Recorded review reason</p><p className="mt-1 whitespace-pre-wrap break-words">{review.decision_reason}</p>{review.reviewed_at && <p className="mt-1 text-muted-foreground">Reviewed {when(review.reviewed_at)}</p>}</div>}
+      {review.status === "submitted" && (review.resolved_at ? (
+        <div className="text-sm">
+          <p className="font-medium">Resolved {when(review.resolved_at)}</p>
+          {review.resolution && <p className="mt-1 whitespace-pre-wrap break-words">{review.resolution}</p>}
+        </div>
+      ) : <p className="text-sm font-medium">Follow-up open with {reviewer}.</p>)}
+      {review.can_resolve && <div className="space-y-2">
+        <Label htmlFor={reasonId}>Coverage resolution</Label>
+        <Textarea id={reasonId} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} maxLength={2000} rows={3} placeholder="Record what you verified and any action taken." />
+        <p className="text-sm text-muted-foreground">Use 20–2,000 characters. Keep payment and identity numbers out of the notes.</p>
+        <Button type="button" className="min-h-11" disabled={busy || !reasonReady} onClick={() => mutation.mutate("resolve")}>Save resolution</Button>
+      </div>}
       {!review.payload_current && review.status !== "submitted" && <p role="status" className="text-sm text-warning">The saved draft changed after this review. Reopen it and submit it for a fresh coverage check.</p>}
       {review.status === "pending" && !review.can_decide && <p className="text-sm text-muted-foreground">Review pending with {reviewer}. This request has not added production.</p>}
       {review.status === "approved" && !review.can_resume && review.payload_current && <p className="text-sm text-muted-foreground">The requester must finish posting this approved draft. Approval alone does not add production.</p>}
@@ -170,7 +196,7 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
         <p className="text-sm text-muted-foreground">Your approval is saved. The deal enters production only after you confirm posting and receive a saved receipt.</p>
       </div>}
       {review.status === "submitted" && review.deal_id && <Button asChild variant="outline" className="min-h-11"><Link to={`/dashboard/production?deal=${encodeURIComponent(review.deal_id)}`}>Open posted deal</Link></Button>}
-      {mutation.isPending && <p role="status" className="text-sm">{mutation.variables === "resume" ? "Checking and posting the approved draft…" : "Saving the review decision…"}</p>}
+      {mutation.isPending && <p role="status" className="text-sm">{mutation.variables === "resume" ? "Checking and posting the approved draft…" : mutation.variables === "resolve" ? "Saving the resolution…" : "Saving the review decision…"}</p>}
       {mutation.isError && <p role="alert" className="text-sm text-destructive">{errorMessage(mutation.error)}</p>}
       {notice && <p role="status" className="text-sm">{notice}</p>}
     </article>
@@ -181,6 +207,7 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
 export function DealCoverageReviewQueue() {
   const { user, isLoading } = useAuth();
   const { isPreviewing } = useRolePreview();
+  const { hash } = useLocation();
   const demoMode = useSyncExternalStore(subscribeDemoMode, isDemoMode, isDemoMode);
   const [filter, setFilter] = useState<Filter>("all");
   const [visible, setVisible] = useState(10);
@@ -197,20 +224,25 @@ export function DealCoverageReviewQueue() {
       return parseDealCoverageReviewQueue(data, userId);
     },
   });
+  useEffect(() => {
+    if (hash === "#coverage-reviews" && userId && !isLoading && !isPreviewing && !demoMode) {
+      document.getElementById("coverage-reviews")?.scrollIntoView();
+    }
+  }, [hash, userId, isLoading, isPreviewing, demoMode]);
   if (!userId || isLoading || isPreviewing || demoMode) return null;
   const rows = queue.data?.reviews.filter(review => filter === "all" || review.status === filter) ?? [];
   return (
     <Card id="coverage-reviews" aria-label="Coverage review queue">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Possible overlapping coverage is held here before posting. Pending and rejected requests do not add production.</CardDescription></div>
+          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Deals submitted with possible overlap post immediately. Assigned reviewers record their follow-up here.</CardDescription></div>
           <Button type="button" variant="outline" className="min-h-11" disabled={queue.isFetching} onClick={() => void queue.refetch()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Refresh reviews</Button>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {queue.isPending ? <QueryState status="loading" label="coverage reviews" /> : queue.isError ? <QueryState status="error" label="coverage reviews" error={queue.error} onRetry={() => void queue.refetch()} /> : <>
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="w-full space-y-2 sm:w-56"><Label htmlFor="coverage-review-status">Review status</Label><Select value={filter} onValueChange={value => { if (value === "all" || value === "pending" || value === "approved" || value === "rejected") { setFilter(value); setVisible(10); } }}><SelectTrigger id="coverage-review-status"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All review statuses</SelectItem>{(["pending", "approved", "rejected"] as const).map(value => <SelectItem key={value} value={value}>{STATUS_LABELS[value]}</SelectItem>)}</SelectContent></Select></div>
+            <div className="w-full space-y-2 sm:w-56"><Label htmlFor="coverage-review-status">Review status</Label><Select value={filter} onValueChange={(value: Filter) => { setFilter(value); setVisible(10); }}><SelectTrigger id="coverage-review-status"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All review statuses</SelectItem>{STATUS_FILTERS.map(value => <SelectItem key={value} value={value}>{STATUS_LABELS[value]}</SelectItem>)}</SelectContent></Select></div>
             {queue.data && <p className="text-sm text-muted-foreground">Updated {when(queue.data.as_of)}</p>}
           </div>
           {queue.data?.has_more && <p role="status" className="text-sm text-muted-foreground">Showing {queue.data.reviews.length} recent authorized requests. Older requests are not included in these filters.</p>}

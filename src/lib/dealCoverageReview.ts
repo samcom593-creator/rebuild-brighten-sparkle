@@ -22,11 +22,13 @@ const review = z.object({
   created_at: instant, updated_at: instant, reviewed_at: instant.nullable(),
   decision_reason: text, payload_current: z.boolean(), can_decide: z.boolean(),
   can_resume: z.boolean(), requires_admin: z.boolean(), deal_id: uuid.nullable(),
+  can_resolve: z.boolean().optional(), resolution: text.optional(), resolved_at: instant.nullable().optional(),
   matched_policies: z.array(matchedPolicy),
 }).superRefine((value, ctx) => {
   if (value.matched_policies.length > value.match_count
     || (value.can_decide && (value.status !== "pending" || !value.payload_current))
     || (value.can_resume && (value.status !== "approved" || !value.payload_current))
+    || (value.can_resolve && (value.status !== "submitted" || value.resolved_at))
     || (value.status === "submitted" && !value.deal_id)) {
     ctx.addIssue({ code: "custom", message: "Coverage review state is inconsistent." });
   }
@@ -52,6 +54,17 @@ const decision = z.object({
 export function parseCoverageDecision(value: unknown, reviewId: string) {
   const data = decision.parse(value);
   if (data.reviewId !== reviewId) throw new Error("The decision did not match this coverage review.");
+  return data;
+}
+
+const resolution = z.object({
+  ok: z.literal(true), reviewId: uuid, version: z.number().int().positive(), resolvedAt: instant,
+});
+export function parseCoverageResolution(value: unknown, reviewId: string, previousVersion: number) {
+  const data = resolution.parse(value);
+  if (data.reviewId !== reviewId || data.version !== previousVersion + 1) {
+    throw new Error("The follow-up resolution could not be confirmed. Refresh before trying again.");
+  }
   return data;
 }
 

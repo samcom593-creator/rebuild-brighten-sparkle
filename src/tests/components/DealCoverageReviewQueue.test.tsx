@@ -71,7 +71,7 @@ describe("coverage review queue", () => {
     mount();
     await loaded();
     expect(screen.getByText("Awaiting review")).toBeInTheDocument();
-    expect(screen.getByText(/Pending and rejected requests do not add production/)).toBeInTheDocument();
+    expect(screen.getByText(/Deals submitted with possible overlap post immediately/)).toBeInTheDocument();
     expect(screen.getByText(/Some matching policy details are outside your access/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve coverage review" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Post approved deal" })).not.toBeInTheDocument();
@@ -79,6 +79,34 @@ describe("coverage review queue", () => {
     expect(state.announce).not.toHaveBeenCalled();
     expect(state.invalidate).not.toHaveBeenCalled();
     expect(state.removeQueued).not.toHaveBeenCalled();
+  });
+
+  it("saves a versioned follow-up on a posted deal without posting again", async () => {
+    state.user = { id: manager };
+    row = { ...row, status: "submitted", deal_id: dealId, payload_current: false, can_resolve: true };
+    state.rpc.mockImplementation(async (fn: string, args: Record<string, unknown>) => {
+      if (fn === "deal_coverage_review_queue") return { data: queue(), error: null };
+      if (fn === "resolve_deal_coverage_followup") {
+        row = { ...row, version: 4, can_resolve: false, resolution: String(args.p_resolution), resolved_at: instant };
+        return { data: { ok: true, reviewId, version: 4, resolvedAt: instant }, error: null };
+      }
+      throw new Error(`Unexpected action: ${fn}`);
+    });
+    mount();
+    await loaded();
+    expect(screen.getByText("Submitted with overlap")).toBeInTheDocument();
+    expect(screen.getByText("Follow-up open with Synthetic Manager.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open posted deal" })).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save resolution" });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Coverage resolution"), { target: { value: `  ${reason}  ` } });
+    fireEvent.click(save);
+    await waitFor(() => expect(state.rpc).toHaveBeenCalledWith("resolve_deal_coverage_followup", {
+      p_review_id: reviewId, p_expected_version: 3, p_resolution: reason,
+    }));
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save resolution" })).not.toBeInTheDocument();
+    expect(state.announce).not.toHaveBeenCalled();
   });
 
   it("requires a rationale and records the exact version without posting on approval", async () => {

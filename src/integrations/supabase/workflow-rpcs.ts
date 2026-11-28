@@ -20,6 +20,9 @@ export interface WorkflowFunctions {
   resume_deal_coverage_review: {
     Args: { p_review_id: string; p_expected_version: number }; Returns: Json;
   };
+  resolve_deal_coverage_followup: {
+    Args: { p_review_id: string; p_expected_version: number; p_resolution: string }; Returns: Json;
+  };
 }
 
 export type WorkflowRpc = <Name extends keyof WorkflowFunctions>(

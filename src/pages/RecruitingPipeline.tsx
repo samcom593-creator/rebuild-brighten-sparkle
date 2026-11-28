@@ -3,6 +3,8 @@ import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCheck, CalendarCheck, ChevronDown, ClipboardList, Instagram, MessageSquare, Phone, RefreshCw, Route, Search, SlidersHorizontal, UserCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { errorMessage } from "@/lib/queryState";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { playSoundEffect } from "@/hooks/useSoundEffects";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,8 @@ import {
 import { FilterChip } from "@/components/recruiting/FilterChip";
 import { GrowScoreboard } from "@/components/recruiting/GrowScoreboard";
 import { RevealList } from "@/components/ui/delight/Reveal";
+import { PromoteApplicantButton } from "@/components/applicants/PromoteApplicantButton";
+import { HireStageSelect } from "@/components/hires/HireStageControl";
 import { RecruitingWorkspaceNav } from "@/components/recruiting/RecruitingWorkspaceNav";
 import { StatusPill } from "@/components/recruiting/StatusPill";
 import type { RowStatus } from "@/components/pipeline/worklist/worklistStatus";
@@ -35,13 +39,13 @@ import { cn } from "@/lib/utils";
 import { openAgentProfile } from "@/stores/agentProfileDrawer";
 
 // One unified operating view over applications + agents. Reads v_recruiting_pipeline,
-// writes through rp_pipeline_action (existing columns only). No rebuild.
+// Manual pipeline edits use rp_pipeline_action. Hiring and onboarding use their own workflows.
 //
 // Grow redesign (2026-10-28): each row carried up to nine small buttons, a coloured
 // dot and an emoji; seven tiles and five dropdowns sat above the list. Now: four
 // numbers, one search box and one Filters button with the active filters as chips,
 // and per row the stage, Call, Text and one "Update" menu holding every other
-// action. Every action still writes through rp_pipeline_action exactly as before.
+// action.
 //
 // Grow review (2026-10-28, findings 2/3/4/25/26/38/34): every number is computed with
 // the SAME predicate as the list its button opens, so "Expected Monday 1" can never
@@ -53,9 +57,8 @@ import { openAgentProfile } from "@/stores/agentProfileDrawer";
 // bubble is cool (the flow of new people; gold stays on the Monday tile), each row opens with
 // the person's initials in the colour of their stage, the stage select and the intent pill
 // wear their tones from src/lib/tones.ts, the "Also" chips carry a tone dot, and a write that
-// went through is marked from the control pressed: a hire or a Monday start is a celebration,
-// any other stage or intent move a tick, a kept note a pop. Nothing plays on load or on an
-// error; the error toast is unchanged.
+// saved plays from the control pressed. The global hire celebration reads confirmed
+// agent inserts.
 
 const STAGES = [
   "New Lead", "Contacted", "Call Scheduled", "Interested", "Confirmed",
@@ -63,6 +66,8 @@ const STAGES = [
   "Contracting In Progress", "Ready for Training", "Active Agent",
   "Inactive/No Longer With Us",
 ] as const;
+const LIFECYCLE_STAGES: ReadonlySet<string> = new Set(["Onboarding", "Ready for Training", "Active Agent"]);
+const MANUAL_STAGES = STAGES.filter(stage => !LIFECYCLE_STAGES.has(stage));
 const INACTIVE_STAGE = "Inactive/No Longer With Us";
 
 // Two stages are "in contracting". One filter value opens both, so the Contracting
@@ -76,13 +81,18 @@ const stageMatches = (stage: string, filter: string) =>
   filter === CONTRACTING_FILTER ? CONTRACTING_STAGES.includes(stage) : stage === filter;
 
 interface Row {
-  person_key: string; person_type: string; name: string;
+  id: string; person_key: string; person_type: string; name: string;
   phone: string | null; email: string | null; instagram: string | null;
   lead_source: string | null; stage: string; monday_status: string | null;
   expected_start: string | null; last_contact: string | null; next_follow_up: string | null;
   next_action_display: string | null; notes: string | null;
   license_status: string | null; raw_status: string | null;
   intent_level: string | null;
+  pipeline_stage_override: string | null;
+  agent_onboarding_stage: string | null;
+  can_manage_onboarding: boolean;
+  can_hire: boolean;
+  can_edit: boolean;
 }
 
 // Words carry the meaning; the tint comes from the shared tones (intentTone in src/lib/tones.ts),
@@ -109,14 +119,10 @@ const igHandle = (value: string) => value.replace(/^@/, "");
 /** Two initials for the bubble beside a name. */
 const initialsOf = personInitials;
 
-// What a stage move means (src/lib/celebrate.ts): a hire is the full burst, a Monday start or
-// a show is the chime, any other move is a tick. Called only after rp_pipeline_action resolved
-// without error, with the select the person used as the origin.
-const HIRE_STAGES: readonly string[] = ["Active Agent", "Ready for Training"];
+// Play the stage annotation sound after the server confirms the write.
 const BOOKED_STAGES: readonly string[] = ["Showed", "Confirmed", "Expected Monday"];
 function stageMoved(stage: string, origin: CelebrationOrigin): void {
-  if (HIRE_STAGES.includes(stage)) void celebrate("hire", origin);
-  else if (BOOKED_STAGES.includes(stage)) void celebrate("booked", origin);
+  if (BOOKED_STAGES.includes(stage)) void celebrate("booked", origin);
   else playSoundEffect("tick");
 }
 
@@ -248,6 +254,8 @@ function CountChip({ label, count, tone, active, onPick }: { label: string; coun
 export default function RecruitingPipeline() {
   usePageTitle("Recruiting Pipeline");
   const qc = useQueryClient();
+  const { user, isAdmin, isManager, isVaManager, isRecruiter } = useAuth();
+  const canEditPipeline = isAdmin || isManager || isVaManager || isRecruiter;
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<string>("");
@@ -258,18 +266,20 @@ export default function RecruitingPipeline() {
   const [noteDraft, setNoteDraft] = useState("");
 
   const { data: rows = [], isLoading, isError, error, refetch } = useQuery<Row[]>({
-    queryKey: ["recruiting-pipeline"],
+    queryKey: ["recruiting-pipeline", user?.id, isAdmin, isManager, isVaManager, isRecruiter],
+    enabled: Boolean(user),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("v_recruiting_pipeline" as never)
         .select("*")
         .limit(2000);
       if (error) throw error;
-      return (data ?? []) as unknown as Row[];
+      if (!Array.isArray(data)) throw new Error("The pipeline returned no result set.");
+      return data as unknown as Row[];
     },
   });
   // Loading and a failed read both show a dash, never a zero; only the failed read says why.
-  const unknown = isLoading || isError;
+  const unknown = !user || isLoading || isError;
   const failReason = isError ? (error as { message?: unknown } | null)?.message : null;
   const failText = typeof failReason === "string" && failReason ? failReason : null;
 
@@ -277,10 +287,11 @@ export default function RecruitingPipeline() {
   // the RPC, whose arguments are the same three as before.
   const action = useMutation({
     mutationFn: async (v: { person_key: string; action: string; value?: string | null; msg?: string; after?: () => void }) => {
-      const { error } = await supabase.rpc("rp_pipeline_action" as never, {
+      const { data, error } = await supabase.rpc("rp_pipeline_action", {
         p_person_key: v.person_key, p_action: v.action, p_value: v.value ?? null,
-      } as never);
+      });
       if (error) throw error;
+      if (typeof data !== "string" || !data) throw new Error("The update could not be confirmed. Refresh the pipeline.");
     },
     // Hook-level on purpose: TanStack keeps only the latest mutate() call's own callbacks, so a
     // second action started while the first was still saving would lose the first one's toast
@@ -290,7 +301,10 @@ export default function RecruitingPipeline() {
       if (v.msg) toast.success(v.msg);
       v.after?.();
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Action failed"),
+    onError: (e: unknown) => {
+      toast.error(errorMessage(e, "The recruiting update failed."));
+      void qc.invalidateQueries({ queryKey: ["recruiting-pipeline"] });
+    },
   });
 
   const fire = (person_key: string, act: string, value?: string | null, msg?: string, after?: () => void) => {
@@ -470,6 +484,7 @@ export default function RecruitingPipeline() {
             {filtered.slice(0, 400).map((r) => {
               const name = r.name || "Unknown";
               const stageTone = TONE_CLASS[pipelineStageTone(r.stage)];
+              const canEdit = canEditPipeline && r.can_edit === true;
               const lastNote = r.notes?.split("\n").filter(Boolean).pop();
               const due = dueWords(r.next_follow_up, now);
               return (
@@ -487,14 +502,14 @@ export default function RecruitingPipeline() {
                         <button
                           type="button"
                           className="max-w-full truncate py-2.5 text-left text-base font-semibold leading-6 text-foreground hover:text-primary hover:underline"
-                          onClick={() => openAgentProfile(r.person_key.split(":")[1])}
+                          onClick={() => openAgentProfile(r.id)}
                         >
                           {name}
                         </button>
                       ) : (
                         <span className="truncate text-base font-semibold text-foreground">{name}</span>
                       )}
-                      <DropdownMenu>
+                      {canEdit ? <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="outline"
@@ -516,7 +531,7 @@ export default function RecruitingPipeline() {
                             ))}
                           </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
-                      </DropdownMenu>
+                      </DropdownMenu> : <span className="text-sm text-muted-foreground">Intent: {intentLabel(r.intent_level)}</span>}
                     </div>
                     <p className="mt-0.5 truncate text-sm text-muted-foreground">
                       {r.phone ? formatPhoneDisplay(r.phone) : "No phone"}
@@ -539,7 +554,7 @@ export default function RecruitingPipeline() {
                     {lastNote && noteFor !== r.person_key && (
                       <p className="mt-1 max-w-full truncate text-sm italic text-muted-foreground">Note: {lastNote}</p>
                     )}
-                    {noteFor === r.person_key && (
+                    {canEdit && noteFor === r.person_key && (
                       // On a phone the box takes its own line and Save and Cancel sit under it: beside the bubble
                       // the column is 306px, and a box squeezed next to two buttons showed three words of a note.
                       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -555,22 +570,28 @@ export default function RecruitingPipeline() {
                   </div>
 
                   <div className="col-span-2 flex flex-wrap items-center gap-2 lg:col-span-1 lg:flex-nowrap">
-                    {/* The stage's tone on the text and the hairline, so a glance down the list shows each stage's
-                        colour; the options and the write are exactly as before. */}
-                    <select
+                    {canEdit ? <select
                       aria-label={`Stage for ${name}`}
-                      title="Changing a stage sets a manual override that sticks until you clear it"
+                      title="Set a manual pipeline annotation"
                       className={cn("h-11 max-w-[13rem] rounded-lg border bg-card px-2 text-sm font-medium focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]", stageTone.text, stageTone.border)}
-                      value={STAGES.includes(r.stage as typeof STAGES[number]) ? r.stage : ""}
+                      value={r.stage}
                       onChange={(e) => {
-                        // Read the select now, before anything async, so the bubbles rise from it.
-                        const origin = e.currentTarget;
                         const next = e.target.value;
-                        fire(r.person_key, "stage", next, "Stage updated", () => stageMoved(next, origin));
+                        if (!MANUAL_STAGES.some(stage => stage === next)) return;
+                        const origin = e.currentTarget;
+                        fire(r.person_key, "stage", next, "Stage annotation saved", () => stageMoved(next, origin));
                       }}>
-                      {!STAGES.includes(r.stage as typeof STAGES[number]) && <option value="">{r.stage}</option>}
-                      {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
+                      {!MANUAL_STAGES.some(stage => stage === r.stage) && <option value={r.stage} disabled>{r.stage}</option>}
+                      {MANUAL_STAGES.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+                    </select> : <span className={cn("text-sm font-medium", stageTone.text)}>{r.stage}</span>}
+                    {(isAdmin || isManager) && r.can_hire && <PromoteApplicantButton
+                      applicationId={r.id} applicantName={r.name} label="Hire & start onboarding"
+                      onPromoted={() => void qc.invalidateQueries({ queryKey: ["recruiting-pipeline"] })}
+                    />}
+                    {(isAdmin || isManager) && r.can_manage_onboarding && <HireStageSelect
+                      agentId={r.id} name={r.name} stage={r.agent_onboarding_stage}
+                      licenseStatus={r.license_status} email={r.email} className="h-11"
+                    />}
                     {r.phone && (
                       <Button asChild variant="outline" className="h-11 px-3">
                         <a href={phoneHref(r.phone) ?? `tel:${r.phone}`} {...contactLinkProps(phoneHref(r.phone))} aria-label={`Call ${r.name}`}>
@@ -594,7 +615,7 @@ export default function RecruitingPipeline() {
                         </a>
                       </Button>
                     )}
-                    <DropdownMenu>
+                    {canEdit && <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="outline" className="h-11 px-3" aria-label={`Update ${name}`}>
                           Update <ChevronDown className="h-4 w-4" />
@@ -611,6 +632,10 @@ export default function RecruitingPipeline() {
                             <DropdownMenuSeparator />
                           </>
                         )}
+                        {r.pipeline_stage_override && <DropdownMenuItem className="min-h-11"
+                          onSelect={() => fire(r.person_key, "stage", "clear", "Stage annotation cleared")}>
+                          Clear stage override
+                        </DropdownMenuItem>}
                         <DropdownMenuItem className="min-h-11" onSelect={() => fire(r.person_key, "contacted", null, "Marked contacted")}>Mark contacted</DropdownMenuItem>
                         <DropdownMenuItem className="min-h-11" onSelect={() => {
                           const d = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -618,7 +643,7 @@ export default function RecruitingPipeline() {
                         }}>Follow up tomorrow</DropdownMenuItem>
                         <DropdownMenuItem className="min-h-11" onSelect={() => { setNoteFor(r.person_key); setNoteDraft(""); }}>Add a note</DropdownMenuItem>
                       </DropdownMenuContent>
-                    </DropdownMenu>
+                    </DropdownMenu>}
                   </div>
                 </li>
               );

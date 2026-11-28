@@ -20,7 +20,7 @@ import { differenceInDays, format } from "date-fns";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
-import { QueryState } from "@/components/ui/query-state";
+import { QueryState, errorMessage } from "@/components/ui/query-state";
 import { formatPhoneDisplay as formatPhoneDisplayLib, phoneHref, smsHref, contactLinkProps } from "@/lib/phone";
 
 /**
@@ -120,12 +120,9 @@ export default function HiringPipeline() {
   // empty board — every recruiting stage reading 0, a calm "nobody in the
   // pipeline" at the moment the feed had died. Carry the error and surface it.
   const { data: apps = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["hiring-pipeline-v2", isAdmin ? "admin" : "manager"],
+    queryKey: ["hiring-pipeline-v2", user?.id, isAdmin ? "admin" : "manager"],
     queryFn: async () => {
-      // Admin: see everyone. Manager: scope to their full downline (their
-      // direct recruits + recruits' recruits) via the my_downline_agent_ids
-      // RPC. RLS already enforces this on the server, but filtering
-      // explicitly here gives a faster + clearer query.
+      if (!user) throw new Error("Sign in to read the hiring pipeline.");
       let query = supabase
         .from("applications")
         .select("*")
@@ -133,21 +130,27 @@ export default function HiringPipeline() {
         .order("created_at", { ascending: false })
         .limit(2000);
       if (!isAdmin && isManager) {
-        const { data: dl } = await supabase.rpc("my_downline_agent_ids" as any);
-        const downlineIds = (dl ?? []).map((r: any) => r.agent_id);
-        if (downlineIds.length === 0) return [];
-        // Match attribution in any of the 3 agent-id columns. PostgREST's .or()
-        // needs comma-separated `col.in.(a,b)` syntax.
-        const inList = `(${downlineIds.join(",")})`;
-        query = query.or(
-          `assigned_agent_id.in.${inList},referral_manager_id.in.${inList},recruiter_id.in.${inList}`,
-        );
+        const { data: downline, error: scopeError } = await supabase.rpc("my_downline_agent_ids");
+        if (scopeError) throw new Error(`Could not load your team scope. ${errorMessage(scopeError)}`);
+        if (!Array.isArray(downline)) throw new Error("Your team scope returned no result set.");
+
+        const ownerFilter = `hiring_manager_user_id.eq.${user.id}`;
+        const downlineIds = downline.map(row => row.agent_id);
+        if (downlineIds.length > 0) {
+          const inList = `(${downlineIds.join(",")})`;
+          query = query.or(
+            `${ownerFilter},assigned_agent_id.in.${inList},referral_manager_id.in.${inList},recruiter_id.in.${inList}`,
+          );
+        } else {
+          query = query.eq("hiring_manager_user_id", user.id);
+        }
       }
       const { data, error } = await query;
       if (error) throw error;
-      return data || [];
+      if (!Array.isArray(data)) throw new Error("The hiring pipeline returned no result set.");
+      return data;
     },
-    enabled: !!user && (isAdmin || isManager),
+    enabled: Boolean(user) && (isAdmin || isManager),
     staleTime: 15_000,
     refetchInterval: 300_000,
   });
@@ -352,7 +355,7 @@ export default function HiringPipeline() {
     URL.revokeObjectURL(url);
   }
 
-  if (isLoading) {
+  if (!user || isLoading) {
     return <PageLoadingSkeleton variant="dashboard" />;
   }
 
@@ -528,22 +531,15 @@ export default function HiringPipeline() {
         <div className="rounded-lg border border-border/60 bg-card/80 p-5 shadow-sm space-y-3 max-w-2xl mx-auto text-center">
           <Target className="h-8 w-8 mx-auto text-muted-foreground/50" />
           <h3 className="text-sm font-semibold">
-            {totalApps === 0 ? "No active applications fetched" : "Filters are hiding everything"}
+            {totalApps === 0 ? "No active applications in your scope" : "Filters are hiding everything"}
           </h3>
           <p className="text-13 text-muted-foreground">
             Fetched <span className="font-bold text-foreground tabular-nums">{totalApps.toLocaleString()}</span> active application{totalApps === 1 ? "" : "s"} from the database.
           </p>
           {totalApps === 0 ? (
-            <div className="text-12 text-rose-600 dark:text-rose-400 text-left max-w-md mx-auto">
-              Zero rows came back from the database. Likely causes:
-              <ul className="list-disc list-inside mt-2">
-                <li>Your session expired (try logging out + back in)</li>
-                <li>You lost admin/manager grant (check user_roles)</li>
-                <li>Funnel intake is dark — no apps hitting <span className="font-mono">applications</span></li>
-                <li>RLS policy regression on applications (check Supabase logs)</li>
-              </ul>
-              <p className="mt-2 italic">Hold the Standard.</p>
-            </div>
+            <p className="text-12 text-muted-foreground">
+              {isAdmin ? "New applications will appear here." : "Applications assigned to you or your team will appear here."}
+            </p>
           ) : (
             <>
               <p className="text-12 text-amber-600 dark:text-amber-400">

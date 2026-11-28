@@ -91,6 +91,7 @@ interface Receipt {
   status: string;
   downstreamState: string;
   correlationId: string;
+  coverageMatches?: number;
 }
 
 /** Why this deal is on the device instead of confirmed by the server. The copy
@@ -670,12 +671,13 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // One receipt, one place. The live RPC answer and a receipt recovered from the
   // ledger both end here, so the celebration, the caller's callback and the cache
   // refresh cannot drift apart.
-  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string }) => {
+  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number }) => {
     const nextReceipt = {
       dealId: data.dealId,
       status: data.status || "submitted",
       downstreamState: data.downstreamState || "queued",
       correlationId: data.correlationId || "recorded",
+      coverageMatches: Number.isSafeInteger(data.coverageMatches) && (data.coverageMatches ?? 0) > 0 ? data.coverageMatches : undefined,
     };
     setReceipt(nextReceipt);
     setCoverageHold(null);
@@ -690,6 +692,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     // One receipt refreshes every view of this same deal immediately. Realtime
     // remains the cross-device safety net; this closes the same-tab delay.
     invalidateOperationalTruth(queryClient);
+    void queryClient.invalidateQueries({ queryKey: [COVERAGE_REVIEW_QUERY_KEY, user?.id] });
     if (data.status === "already_recorded") {
       toast.info("That carrier, policy number, and writing NPN are already recorded. Nothing was posted twice.");
     } else {
@@ -798,6 +801,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         reviewId?: string;
         reviewVersion?: number;
         matchCount?: number;
+        coverageMatches?: number;
         idempotencyKey?: string;
       }>("submit_apex_deal", queuedArgs);
       const data = response.data;
@@ -831,7 +835,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         else toast.error(error?.message || "The deal could not be submitted. Your draft remains saved.");
         return;
       }
-      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId });
+      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches });
     } finally {
       release();
       setSaving(false);
@@ -930,6 +934,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
             <div className="mx-auto max-w-lg rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-5">
               <CheckCircle2 className="mb-3 h-8 w-8 text-emerald-500" />
               <h3 className="text-lg font-semibold">Safely submitted</h3>
+              {receipt.coverageMatches && <aside role="status" className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
+                <p className="font-semibold">{receipt.coverageMatches} possible {receipt.coverageMatches === 1 ? "coverage overlap" : "coverage overlaps"}</p>
+                <p className="mt-1">Your deal is posted. A reviewer has been assigned to check the existing coverage.</p>
+                <Link to="/dashboard/production#coverage-reviews" className="mt-2 inline-block font-semibold underline" onClick={() => setOpen(false)}>Open coverage reviews</Link>
+              </aside>}
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <ReviewItem label="Deal ID" value={receipt.dealId} />
                 <ReviewItem label="Saved status" value={receipt.status.replaceAll("_", " ")} />
@@ -972,7 +981,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         ) : (
           <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
             {coverageHold && <aside role="status" className="mx-5 mt-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
-              <h3 className="font-semibold">{coverageHold.status === "review_rejected" ? "Coverage review did not approve this draft" : "Existing coverage needs review"}</h3>
+              <h3 className="font-semibold">{coverageHold.status === "review_rejected" ? "Coverage review did not approve this older draft" : "Older draft awaiting coverage review"}</h3>
               <p className="mt-1">The saved draft matches an existing insured by date of birth and name or phone with the same carrier. A manager must verify the coverage and document the reason for another policy. A different card or policy number does not clear this review.</p>
               <p className="mt-2 font-medium">No new deal has been posted or counted as production.</p>
               <div className="mt-3 flex flex-wrap items-center gap-3">

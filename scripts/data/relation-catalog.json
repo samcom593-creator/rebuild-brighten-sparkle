@@ -595,6 +595,7 @@
     "public.supported_carriers",
     "public.system_health_events",
     "public.system_health_logs",
+    "public.system_health_restart_requests",
     "public.system_settings",
     "public.team_carrier_contract_events",
     "public.team_chat_messages",

@@ -29,28 +29,34 @@ import {
   CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  parseHealthReport, readHealthLog, summarizeHealth, type HealthReport, type HealthState,
+} from "../../supabase/functions/_shared/system-health-report";
 import { format } from "date-fns";
 import { FunctionErrorsPanel, AuditLogPanel, ClientErrorsPanel } from "@/components/system-health/ObservabilityPanels";
 
-interface HealthResult {
-  service: string;
-  status: "healthy" | "degraded" | "down";
-  responseTime: number;
-  message: string;
-  autoFixed?: boolean;
-  requiresAction?: boolean;
-  actionRequired?: string;
-}
-
 interface HealthLog {
   id: string;
-  checked_at: string;
-  overall_status: string;
-  critical_count: number;
-  warning_count: number;
-  auto_fixed: string[];
-  results: HealthResult[];
+  report: HealthReport;
 }
+
+const STATUS_LABEL: Record<HealthState, string> = {
+  unknown: "Unknown",
+  healthy: "Healthy",
+  degraded: "Degraded",
+  failed: "Failed",
+  "restart-requested": "Restart requested",
+  recovered: "Recovered",
+};
+
+const STATUS_TONE = {
+  unknown: "neutral",
+  healthy: "good",
+  degraded: "warn",
+  failed: "bad",
+  "restart-requested": "warn",
+  recovered: "good",
+} as const;
 
 const serviceIcons: Record<string, React.ElementType> = {
   "Database": Database,
@@ -119,45 +125,52 @@ const SEV_TEXT = {
   good: "text-emerald-600 dark:text-emerald-400",
   warn: "text-amber-600 dark:text-amber-400",
   bad: "text-rose-600 dark:text-rose-400",
+  neutral: "text-muted-foreground",
 } as const;
 
 const SEV_DOT = {
   good: "bg-emerald-500",
   warn: "bg-amber-500",
   bad: "bg-rose-500",
+  neutral: "bg-muted-foreground",
 } as const;
 
 export default function SystemHealth() {
   const { user } = useAuth();
   const isSam = isSamEmail(user?.email);
-  const [results, setResults] = useState<HealthResult[]>([]);
-  const [lastCheck, setLastCheck] = useState<HealthLog | null>(null);
+  const [lastCheck, setLastCheck] = useState<HealthReport | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [recentLogs, setRecentLogs] = useState<HealthLog[]>([]);
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [dq, setDq] = useState<DataQualityRow[] | null>(null);
   const [dqFailed, setDqFailed] = useState(false);
 
-  const loadLastCheck = async () => {
-    const { data } = await supabase
-      .from("system_health_logs").select("id,checked_at,overall_status,critical_count,warning_count,auto_fixed,results")
-      .order("checked_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (data) {
-      const typed = data as unknown as HealthLog;
-      setResults(typed.results || []);
-      setLastCheck(typed);
+  const loadRecentLogs = async (loadLatest = false) => {
+    try {
+      const { data, error } = await supabase
+        .from("system_health_logs")
+        .select("id,checked_at,results")
+        .order("checked_at", { ascending: false })
+        .limit(24);
+      if (error || !data) throw error ?? new Error("Health history missing");
+      const logs = data.map((row) => ({ id: row.id, report: readHealthLog(row.checked_at, row.results) }));
+      setRecentLogs(logs);
+      setHistoryFailed(false);
+      if (loadLatest) {
+        const latest = logs.find(({ report }) => report.results.some((row) => row.service === "Database"));
+        setLastCheck(latest?.report ?? null);
+      }
+    } catch {
+      setHistoryFailed(true);
+      if (loadLatest) {
+        setLastCheck(null);
+        setCheckFailed(true);
+      }
+    } finally {
+      if (loadLatest) setLoading(false);
     }
-    setLoading(false);
-  };
-
-  const loadRecentLogs = async () => {
-    const { data } = await supabase
-      .from("system_health_logs").select("id,checked_at,overall_status,critical_count,warning_count,auto_fixed")
-      .order("checked_at", { ascending: false })
-      .limit(24);
-    if (data) setRecentLogs(data as unknown as HealthLog[]);
   };
 
   const loadDataQuality = async () => {
@@ -174,8 +187,7 @@ export default function SystemHealth() {
   };
 
   useEffect(() => {
-    loadLastCheck();
-    loadRecentLogs();
+    void loadRecentLogs(true);
     loadDataQuality();
   }, []);
 
@@ -185,25 +197,30 @@ export default function SystemHealth() {
     try {
       const { data, error } = await supabase.functions.invoke("system-health-check");
       if (error) throw error;
-      setResults(data.results);
-      setLastCheck({ ...data, checked_at: data.checkedAt, id: "live" } as any);
+      const report = parseHealthReport(data);
+      const summary = summarizeHealth(report);
+      setLastCheck(report);
+      setCheckFailed(false);
+      if (summary.status === "failed") toast.error(`${summary.failed.length} system checks failed`);
+      else if (summary.warnings.length) toast.warning(STATUS_LABEL[summary.status]);
+      else toast.success(summary.status === "recovered" ? "Recovery confirmed" : "All systems operational");
       await loadRecentLogs();
-      if (data.critical > 0) {
-        toast.error(`${data.critical} critical issues found!`);
-      } else if (data.warnings > 0) {
-        toast.warning(`${data.warnings} warnings detected`);
-      } else {
-        toast.success("All systems operational!");
-      }
-    } catch (err) {
-      toast.error("Health check failed: " + String(err));
+    } catch {
+      setLastCheck(null);
+      setCheckFailed(true);
+      toast.error("The health check could not be confirmed");
+    } finally {
+      setRunning(false);
     }
-    setRunning(false);
   };
 
-  const criticalCount = lastCheck?.critical_count || 0;
-  const warningCount = lastCheck?.warning_count || 0;
-  const overallSeverity = criticalCount > 0 ? "bad" : warningCount > 0 ? "warn" : "good";
+  const summary = summarizeHealth(lastCheck);
+  const criticalCount = summary.failed.length;
+  const warningCount = summary.warnings.length;
+  const overallSeverity = STATUS_TONE[summary.status];
+  const statusHeadline = summary.status === "healthy" ? "All Systems Operational"
+    : summary.status === "unknown" ? checkFailed ? "Health check unavailable" : "System health unknown"
+    : STATUS_LABEL[summary.status];
 
   if (loading) return <SkeletonLoader variant="page" />;
 
@@ -220,7 +237,7 @@ export default function SystemHealth() {
             variant={criticalCount > 0 ? "destructive" : warningCount > 0 ? "default" : "outline"}
             className="text-xs tabular-nums"
           >
-            {criticalCount} critical · {warningCount} warning
+            {lastCheck ? `${criticalCount} failed · ${warningCount} need attention` : "Unknown"}
           </Badge>
         }
       />
@@ -324,12 +341,10 @@ export default function SystemHealth() {
             <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", SEV_DOT[overallSeverity])} />
             <div className="min-w-0">
               <div className={cn("text-sm font-semibold tabular-nums", SEV_TEXT[overallSeverity])}>
-                {criticalCount > 0 ? `${criticalCount} Critical Issue${criticalCount > 1 ? "s" : ""}` :
-                 warningCount > 0 ? `${warningCount} Warning${warningCount > 1 ? "s" : ""}` :
-                 "All Systems Operational"}
+                {statusHeadline}
               </div>
               <div className="mt-0.5 text-[12px] tabular-nums text-muted-foreground">
-                Last checked: {lastCheck ? format(new Date(lastCheck.checked_at), "MMM d, h:mm a") : "Never"}
+                {lastCheck ? `Last checked ${format(new Date(lastCheck.checkedAt), "MMM d, h:mm a")}` : "No confirmed check available"}
               </div>
             </div>
           </div>
@@ -346,7 +361,7 @@ export default function SystemHealth() {
       </div>
 
       {/* Auto-fixed items */}
-      {lastCheck?.auto_fixed && lastCheck.auto_fixed.length > 0 && (
+      {summary.recovered.length > 0 && (
         <GlassCard className="p-4">
           <div className="mb-1 flex items-baseline justify-between gap-2">
             <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
@@ -354,18 +369,17 @@ export default function SystemHealth() {
               <span className="truncate">Auto-Fixed</span>
             </h3>
             <span className={cn("shrink-0 text-sm font-bold tabular-nums", SEV_TEXT.good)}>
-              {lastCheck.auto_fixed.length}
+              {summary.recovered.length}
             </span>
           </div>
           <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-            Faults the last run repaired on its own. Nothing in this list is
-            waiting on you.
+            Repairs with a confirmed recovery.
           </p>
           <ul className="space-y-2">
-            {lastCheck.auto_fixed.map((fix) => (
-              <li key={fix} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            {summary.recovered.map((fix) => (
+              <li key={fix.service} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
                 <CheckCircle className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", SEV_TEXT.good)} />
-                <span className="min-w-0 break-words">{fix}</span>
+                <span className="min-w-0 break-words">{fix.service} · {fix.message}</span>
               </li>
             ))}
           </ul>
@@ -374,15 +388,16 @@ export default function SystemHealth() {
 
       {/* Service Cards Grid */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {results.map((result) => {
+        {lastCheck?.results.map((result) => {
           const Icon = getServiceIcon(result.service);
+          const tone = STATUS_TONE[result.status];
           return (
             <GlassCard
               key={result.service}
               className={cn(
                 "p-4",
-                result.status === "down" && "border-rose-500/35",
-                result.status === "degraded" && "border-amber-500/35",
+                tone === "bad" && "border-rose-500/35",
+                tone === "warn" && "border-amber-500/35",
               )}
             >
               <div className="flex items-start gap-3">
@@ -391,15 +406,15 @@ export default function SystemHealth() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 truncate text-sm font-medium text-foreground">{result.service}</span>
                     <Badge
-                      variant={result.status === "healthy" ? "default" : result.status === "degraded" ? "secondary" : "destructive"}
+                      variant={tone === "good" ? "default" : tone === "bad" ? "destructive" : "secondary"}
                       className="h-5 shrink-0 text-[11px]"
                     >
-                      {result.status === "healthy" ? <CheckCircle className="mr-1 h-3 w-3" /> :
-                       result.status === "degraded" ? <AlertTriangle className="mr-1 h-3 w-3" /> :
-                       <XCircle className="mr-1 h-3 w-3" />}
-                      {result.status}
+                      {tone === "good" ? <CheckCircle className="mr-1 h-3 w-3" /> :
+                       tone === "bad" ? <XCircle className="mr-1 h-3 w-3" /> :
+                       <AlertTriangle className="mr-1 h-3 w-3" />}
+                      {STATUS_LABEL[result.status]}
                     </Badge>
-                    {result.autoFixed && (
+                    {result.status === "recovered" && (
                       <Badge
                         variant="outline"
                         className={cn("h-5 shrink-0 border-emerald-500/30 text-[11px]", SEV_TEXT.good)}
@@ -430,7 +445,8 @@ export default function SystemHealth() {
       </div>
 
       {/* Recent Health Logs */}
-      {recentLogs.length > 0 && (
+      {historyFailed && <p role="status" className="text-sm text-muted-foreground">Health history is unavailable.</p>}
+      {!historyFailed && recentLogs.length > 0 && (
         <GlassCard className="p-4">
           <div className="mb-1 flex items-baseline justify-between gap-2">
             <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground">
@@ -454,45 +470,21 @@ export default function SystemHealth() {
                 </tr>
               </thead>
               <tbody>
-                {recentLogs.map((log) => (
-                  <tr key={log.id} className="border-b border-border/60 transition-colors hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-2 py-2 tabular-nums text-foreground">
-                      {format(new Date(log.checked_at), "MMM d, h:mm a")}
-                    </td>
-                    <td className="px-2 py-2">
-                      <span className={cn(
-                        "inline-flex items-center gap-2 whitespace-nowrap font-medium",
-                        log.overall_status === "healthy" ? SEV_TEXT.good :
-                        log.overall_status === "degraded" ? SEV_TEXT.warn : SEV_TEXT.bad,
-                      )}>
-                        <span aria-hidden className={cn(
-                          "h-2 w-2 shrink-0 rounded-full",
-                          log.overall_status === "healthy" ? SEV_DOT.good :
-                          log.overall_status === "degraded" ? SEV_DOT.warn : SEV_DOT.bad,
-                        )} />
-                        {log.overall_status}
-                      </span>
-                    </td>
-                    <td className={cn(
-                      "px-2 py-2 text-right font-semibold tabular-nums",
-                      log.critical_count > 0 ? SEV_TEXT.bad : "text-muted-foreground",
-                    )}>
-                      {log.critical_count}
-                    </td>
-                    <td className={cn(
-                      "px-2 py-2 text-right font-semibold tabular-nums",
-                      log.warning_count > 0 ? SEV_TEXT.warn : "text-muted-foreground",
-                    )}>
-                      {log.warning_count}
-                    </td>
-                    <td className={cn(
-                      "px-2 py-2 text-right font-semibold tabular-nums",
-                      (log.auto_fixed?.length || 0) > 0 ? SEV_TEXT.good : "text-muted-foreground",
-                    )}>
-                      {log.auto_fixed?.length || 0}
-                    </td>
-                  </tr>
-                ))}
+                {recentLogs.map(({ id, report }) => {
+                  const entry = summarizeHealth(report);
+                  const tone = STATUS_TONE[entry.status];
+                  return (
+                    <tr key={id} className="border-b border-border/60 transition-colors hover:bg-muted/30">
+                      <td className="whitespace-nowrap px-2 py-2 tabular-nums">
+                        {format(new Date(report.checkedAt), "MMM d, h:mm a")}
+                      </td>
+                      <td className={cn("px-2 py-2 font-medium", SEV_TEXT[tone])}>{STATUS_LABEL[entry.status]}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{entry.failed.length}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{entry.warnings.length}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{entry.recovered.length}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "System Health shows failed checks, unknown readings, pending restarts, and confirmed recoveries. Only a recorded successful run can confirm a cron recovery.",
+    detail: "The dashboard and checker share one validated report. Each scheduled slot can be claimed once, and an HTTP refusal records a failed restart.",
+    commit: "mp-gap-c3",
+  },
+  {
+    ts: "2026-11-28",
     label: "My Team and Bring back show when someone previously sold Ethos and which contracts have current verification, with the evidence source and date.",
     detail: "A historical sale, a production snapshot, or a partner ID can appear as evidence. An active Ethos carrier entry requires a dated hierarchy record or explicit contracting review.",
     commit: "mp-gap-c2",

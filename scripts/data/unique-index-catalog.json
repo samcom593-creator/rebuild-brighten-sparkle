@@ -533,6 +533,7 @@
   "supported_carriers": "r",
   "system_health_events": "r",
   "system_health_logs": "r",
+  "system_health_restart_requests": "r",
   "system_settings": "r",
   "team_carrier_contract_events": "r",
   "team_chat_messages": "r",
@@ -4318,6 +4319,12 @@
   "system_health_logs": [
    [
     "id"
+   ]
+  ],
+  "system_health_restart_requests": [
+   [
+    "job_name",
+    "scheduled_at"
    ]
   ],
   "system_settings": [

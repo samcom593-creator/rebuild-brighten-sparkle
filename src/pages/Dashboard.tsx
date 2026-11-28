@@ -1,3 +1,4 @@
+import { parseHealthReport, summarizeHealth } from "../../supabase/functions/_shared/system-health-report";
 import { lazy, Suspense, useMemo, useState, type ElementType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -974,12 +975,15 @@ export default function Dashboard() {
   const runSystemCheck = async () => {
     setRunningSystemCheck(true);
     try {
-      const { error } = await supabase.functions.invoke("system-health-check");
+      const { data, error } = await supabase.functions.invoke("system-health-check");
       if (error) throw error;
-      toast.success("System check started");
+      const summary = summarizeHealth(parseHealthReport(data));
+      if (summary.failed.length) toast.error("System health checks failed");
+      else if (summary.warnings.length) toast.warning("System health needs attention");
+      else toast.success("System health check complete");
       await snapshotQuery.refetch();
     } catch (error: any) {
-      toast.error(error?.message ?? "System check failed to start");
+      toast.error(error?.message ?? "System check could not be confirmed");
     } finally {
       setRunningSystemCheck(false);
     }

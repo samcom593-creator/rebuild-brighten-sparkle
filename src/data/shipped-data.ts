@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Owner system settings and integration status show unavailable states when their responses are incomplete.",
+    commit: "mp-gap-walkthrough-owner-system",
+  },
+  {
+    ts: "2026-11-28",
     label: "Instagram inbox and Brand Command show retryable feed errors if their response is incomplete.",
     commit: "mp-gap-walkthrough-social-feeds",
   },

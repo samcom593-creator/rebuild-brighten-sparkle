@@ -130,8 +130,12 @@ export function OwnerSystemPanel() {
     queryFn: async (): Promise<OverviewSettings> => {
       const { data, error } = await db.rpc("owner_overview_settings");
       if (error) throw new Error(error.message);
-      if (!data) throw new Error("Owner access required.");
-      return data as OverviewSettings;
+      const overview = data as Partial<OverviewSettings> | null;
+      if (typeof overview?.enabled !== "boolean" || typeof overview.time_az !== "string"
+        || typeof overview.mute_enabled !== "boolean" || !Array.isArray(overview.mute_subjects)) {
+        throw new Error("The daily overview settings returned an invalid response.");
+      }
+      return overview as OverviewSettings;
     },
   });
   const system = useQuery({
@@ -140,7 +144,14 @@ export function OwnerSystemPanel() {
     queryFn: async (): Promise<SystemOverview> => {
       const { data, error } = await db.rpc("owner_system_overview");
       if (error) throw new Error(error.message);
-      return data as SystemOverview;
+      const overview = data as Partial<SystemOverview> | null;
+      const obligations = overview?.obligations;
+      if (!Array.isArray(overview?.integrations) || !Array.isArray(obligations?.failed_jobs_24h)
+        || !Array.isArray(obligations.critical_alerts_24h) || !Array.isArray(obligations.open_blockers)
+        || !Array.isArray(obligations.renewals_30d) || typeof obligations.subscriptions_to_review !== "number") {
+        throw new Error("The owner system feed returned an invalid snapshot.");
+      }
+      return overview as SystemOverview;
     },
   });
   const subs = useQuery({

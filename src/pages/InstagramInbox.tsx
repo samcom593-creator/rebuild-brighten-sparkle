@@ -131,7 +131,13 @@ export default function InstagramInbox() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).rpc("fn_ig_dashboard", { p_window: "30d" });
       if (error) throw error;
-      return data as IgDashboard;
+      const dashboard = data as Partial<IgDashboard> | null;
+      if (typeof dashboard?.status?.human_agent_supported !== "boolean" || !dashboard.lever || !dashboard.funnel
+        || !dashboard.working || !dashboard.health || !Array.isArray(dashboard.needs) || !Array.isArray(dashboard.everyone)
+        || !Array.isArray(dashboard.later) || !Array.isArray(dashboard.people)) {
+        throw new Error("The Instagram inbox returned an invalid snapshot.");
+      }
+      return dashboard as IgDashboard;
     },
   });
   // Sam's pause (2026-11-04): one small read beside the dashboard so the banner can say the quiet

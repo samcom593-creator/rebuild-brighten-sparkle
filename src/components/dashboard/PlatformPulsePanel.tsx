@@ -115,7 +115,12 @@ function lastSeenText(a: PulseAgent): string {
 async function fetchPulse(): Promise<PlatformPulse> {
   const { data, error } = await supabase.rpc("admin_platform_pulse" as never);
   if (error) throw error;
-  return data as unknown as PlatformPulse;
+  const pulse = data as unknown as Partial<PlatformPulse> | null;
+  if (!pulse || typeof pulse.team?.active_agents !== "number" || !pulse.leads || !pulse.stability
+    || !Array.isArray(pulse.agents) || !Array.isArray(pulse.daily) || !Array.isArray(pulse.pages) || !Array.isArray(pulse.speed)) {
+    throw new Error("The platform pulse returned an invalid snapshot.");
+  }
+  return pulse as PlatformPulse;
 }
 
 /** Agents in the app per day. One series, one hue; the peak and today are labelled, every bar answers to hover or focus. */

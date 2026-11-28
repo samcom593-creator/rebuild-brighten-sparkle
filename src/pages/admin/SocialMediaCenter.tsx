@@ -37,11 +37,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ContentWorkspaceNav } from "@/components/content/ContentWorkspaceNav";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageRange } from "@/components/ui/page-range";
 import { TonePill } from "@/components/ui/delight/ToneBubble";
 import { cn } from "@/lib/utils";
 import { externalHref } from "@/lib/externalHref";
 import {
-  ACCOUNTS, ACCOUNT_BY_KEY, KEYWORDS, KEYWORD_BY_KEY, accountLabel, accountOfDraft, keywordOf, phoenixDay, pillarLabel, type AccountKey, type Keyword,
+  ACCOUNTS, KEYWORDS, KEYWORD_BY_KEY, accountLabel, accountOfDraft, phoenixDay, pillarLabel, type AccountKey, type Keyword,
 } from "@/lib/brand";
 import {
   SOCIAL_VIEWS, blockerMatchesAccount, draftState, isSocialView, publishedSource, type DraftLike, type SocialView,
@@ -54,13 +55,16 @@ interface Draft extends DraftLike {
   hashtags: string | null; cta: string | null; card_id: string | null; file_path: string | null; content_hash: string | null;
 }
 interface Inbound {
-  id: number; ts: string; platform: string | null; handle: string | null; intent: string | null; message: string | null; status: string | null;
-  tier: string | null; draft_reply: string | null; source_url: string | null;
+  id: number; ts: string; account: AccountKey | null; handle: string | null; message: string | null;
+  source_url: string | null; keyword: Keyword | null;
 }
+interface InboundPage { openCount: number; total: number; page: number; rows: Inbound[] }
 interface Blocker { id: number; title: string; description: string | null; fix_action: string | null }
 
 const DRAFT_COLS = "id,draft_date,platform,account,slot,pillar,title,hook,body,caption,hashtags,cta,status,card_id,file_path,content_hash,shipped_at,shipped_url,postiz_post_id,ship_source";
 const PUBLISHED_DAYS = 30;
+const INBOUND_PAGE_SIZE = 25;
+const INBOUND_FILTERS = ["all", "TEAM", "BODY", "BUILD", "none"] as const;
 
 // content_hash / approve_social_draft are newer than the generated types, so this page talks
 // to the client through a narrow untyped facade (the worklist does the same).
@@ -86,18 +90,16 @@ const db = supabase as unknown as {
 
 async function fetchCenter() {
   const since = new Date(Date.now() - PUBLISHED_DAYS * 86_400_000).toISOString();
-  const [open, shipped, inbound, blockers, pause] = await Promise.all([
+  const [open, shipped, blockers, pause] = await Promise.all([
     db.from("social_bot_drafts").select(DRAFT_COLS).in("status", ["awaiting_approval", "approved"]).order("draft_date", { ascending: true }).limit(300),
     db.from("social_bot_drafts").select(DRAFT_COLS).eq("status", "shipped").gte("shipped_at", since).order("shipped_at", { ascending: false }).limit(200),
-    db.from("social_bot_inbound").select("id,ts,platform,handle,intent,message,status,tier,draft_reply,source_url").neq("status", "replied").order("ts", { ascending: false }).limit(200),
     db.from("social_bot_blockers").select("id,title,description,fix_action").eq("status", "open").order("created_at", { ascending: false }),
     db.from("system_settings").select("value").eq("key", "instagram_automation_paused_at").maybeSingle(),
   ]);
-  for (const r of [open, shipped, inbound, blockers, pause]) if (r.error) throw r.error;
+  for (const r of [open, shipped, blockers, pause]) if (r.error) throw r.error;
   return {
     open: (open.data ?? []) as unknown as Draft[],
     published: (shipped.data ?? []) as unknown as Draft[],
-    inbound: (inbound.data ?? []) as unknown as Inbound[],
     blockers: (blockers.data ?? []) as unknown as Blocker[],
     igPaused: !!String((pause.data as { value?: string } | null)?.value ?? "").trim(),
   };
@@ -136,12 +138,13 @@ export default function SocialMediaCenter() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const rawAccount = params.get("account");
-  const account: AccountKey | "all" = rawAccount && ACCOUNT_BY_KEY[rawAccount] ? (rawAccount as AccountKey) : "all";
+  const account = ACCOUNTS.find((entry) => entry.key === rawAccount)?.key ?? "all";
   const rawView = params.get("view");
   const view: SocialView = isSocialView(rawView) ? rawView : "approval";
   const setParam = (key: string, value: string | null) => setParams((prev) => {
     const out = new URLSearchParams(prev);
     if (value) out.set(key, value); else out.delete(key);
+    if (key === "account" || key === "keyword" || key === "sort") out.delete("page");
     return out;
   }, { replace: true });
 
@@ -150,17 +153,38 @@ export default function SocialMediaCenter() {
   const [reason, setReason] = useState("");
   const [posting, setPosting] = useState<number | null>(null);
   const [liveUrl, setLiveUrl] = useState("");
-  const [kwFilter, setKwFilter] = useState<Keyword | "all" | "none">("all");
+  const kwFilter = INBOUND_FILTERS.find((key) => key === params.get("keyword")) ?? "all";
+  const oldestFirst = params.get("sort") !== "newest";
+  const rawPage = Number(params.get("page"));
+  const page = Number.isInteger(rawPage) && rawPage >= 0 && rawPage <= 2_147_483_647 ? rawPage : 0;
   const [showEngine, setShowEngine] = useState(false);
 
   const q = useQuery({ queryKey: ["social-center"], queryFn: fetchCenter, enabled: isSam, staleTime: 30_000, refetchInterval: 5 * 60_000 });
+  const inbound = useQuery({
+    queryKey: ["social-center", "inbound", user?.id, account, kwFilter, oldestFirst, page],
+    enabled: isSam,
+    staleTime: 30_000,
+    refetchInterval: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("social_inbound_page", {
+        p_account: account,
+        p_keyword: kwFilter,
+        p_oldest_first: oldestFirst,
+        p_page: page,
+      });
+      if (error) throw error;
+      if (!data || typeof data !== "object" || !Array.isArray((data as InboundPage).rows)) {
+        throw new Error("The unanswered messages feed returned an invalid page.");
+      }
+      return data as InboundPage;
+    },
+  });
   const pz = useQuery({ queryKey: ["social-center", "postiz"], queryFn: postizStatus, enabled: isSam, staleTime: 10 * 60_000 });
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["social-center"] }); };
   const today = phoenixDay();
   const postizOn = pz.data?.configured === true;
 
-  // ONE filter. Everything rendered below reads these four lists, so choosing an account
-  // changes every count and every card together.
+  // The account selector scopes drafts here and unanswered messages on the server.
   const inAccount = <T extends { account?: string | null; platform?: string | null }>(row: T) => account === "all" || accountOfDraft(row) === account;
   const scoped = useMemo(() => {
     const d = q.data;
@@ -170,15 +194,17 @@ export default function SocialMediaCenter() {
       scheduled: open.filter((x) => x.status === "approved")
         .sort((a, b) => Number(draftState(b, today, postizOn).missed) - Number(draftState(a, today, postizOn).missed)),
       published: (d?.published ?? []).filter(inAccount),
-      inbound: (d?.inbound ?? []).filter(inAccount).map((r) => ({ ...r, keyword: keywordOf(r) })),
       blockers: (d?.blockers ?? []).filter((b) => blockerMatchesAccount(b, account)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data, account, today, postizOn]);
-  const counts: Record<SocialView, number> = {
-    approval: scoped.approval.length, scheduled: scoped.scheduled.length, published: scoped.published.length, inbound: scoped.inbound.length,
+  const counts: Record<SocialView, number | undefined> = {
+    approval: q.isError ? undefined : q.data && scoped.approval.length,
+    scheduled: q.isError ? undefined : q.data && scoped.scheduled.length,
+    published: q.isError ? undefined : q.data && scoped.published.length,
+    inbound: inbound.isError ? undefined : inbound.data?.openCount,
   };
-  const inboundShown = scoped.inbound.filter((r) => (kwFilter === "all" ? true : kwFilter === "none" ? r.keyword == null : r.keyword === kwFilter));
+  const inboundPage = inbound.data;
 
   const approve = async (d: Draft) => {
     if (busy !== null) return; // a second tap while the first is in flight does nothing
@@ -255,7 +281,7 @@ export default function SocialMediaCenter() {
   const confirmSent = async (r: Inbound, kw: Keyword | null) => {
     if (busy !== null) return;
     setBusy(r.id);
-    const acct = accountOfDraft({ platform: r.platform }) ?? "instagram";
+    const acct = r.account ?? "instagram";
     if (kw) {
       const log = await db.from("keyword_dm_log").upsert(
         { inbound_id: r.id, account: acct, keyword: kw, handle: r.handle, status: "pitched", post_url: r.source_url, happened_at: new Date().toISOString() } as never,
@@ -339,13 +365,13 @@ export default function SocialMediaCenter() {
         {SOCIAL_VIEWS.map((v) => (
           <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => setParam("view", v.key === "approval" ? null : v.key)}
             className={cn("flex min-h-12 flex-col items-center justify-center rounded-lg px-1 text-[13px] font-semibold leading-4", view === v.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-            <span className="text-base tabular-nums">{q.isLoading ? "…" : q.isError ? "–" : counts[v.key]}</span>
+            <span className="text-base tabular-nums">{counts[v.key] ?? ((v.key === "inbound" ? inbound.isError : q.isError) ? "–" : "…")}</span>
             <span className="text-center">{v.label}</span>
           </button>
         ))}
       </div>
 
-      {q.isLoading && <Skeleton className="h-48 w-full" />}
+      {view !== "inbound" && q.isLoading && <Skeleton className="h-48 w-full" />}
 
       {!q.isLoading && !q.isError && view !== "inbound" && (() => {
         const list = view === "approval" ? scoped.approval : view === "scheduled" ? scoped.scheduled : scoped.published;
@@ -447,25 +473,44 @@ export default function SocialMediaCenter() {
         );
       })()}
 
-      {!q.isLoading && !q.isError && view === "inbound" && (
+      {view === "inbound" && (
         <section aria-label="Unanswered messages">
           <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
-            {(["all", "TEAM", "BODY", "BUILD", "none"] as const).map((k) => (
-              <button key={k} type="button" aria-pressed={kwFilter === k} onClick={() => setKwFilter(k)}
+            {INBOUND_FILTERS.map((k) => (
+              <button key={k} type="button" aria-pressed={kwFilter === k} onClick={() => setParam("keyword", k === "all" ? null : k)}
                 className={cn("min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-semibold", kwFilter === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}>
                 {k === "all" ? "All" : k === "none" ? "No keyword" : k}
               </button>
             ))}
           </div>
-          {inboundShown.length === 0 ? (
-            <EmptyState icon={<MessageSquare />} variant="success" title="Nothing unanswered" description="No open message matches this account and keyword." />
+          <label className="mb-2 flex items-center gap-2 text-sm font-medium">
+            Sort
+            <select className="rounded-md border border-input bg-background px-2 py-2" value={oldestFirst ? "oldest" : "newest"}
+              onChange={(e) => setParam("sort", e.target.value === "newest" ? "newest" : null)}>
+              <option value="oldest">Oldest first</option>
+              <option value="newest">Newest first</option>
+            </select>
+          </label>
+          {inbound.isError ? (
+            <EmptyState icon={<AlertTriangle />} variant="warning" title="Unanswered messages are unavailable"
+              actions={<Button variant="outline" onClick={() => void inbound.refetch()}>Retry</Button>} />
+          ) : !inboundPage ? (
+            <Skeleton className="h-48 w-full" aria-label="Loading unanswered messages" />
+          ) : inboundPage.total === 0 ? (
+            <EmptyState icon={<MessageSquare />} title={inboundPage.openCount === 0 ? "Nothing unanswered" : "No messages match this keyword"}
+              description={inboundPage.openCount === 0 ? "This account selection has no open messages." : `${inboundPage.openCount.toLocaleString()} open across all keywords.`} />
           ) : (
+            <>
+            <PageRange offset={inboundPage.page * INBOUND_PAGE_SIZE} shown={inboundPage.rows.length} total={inboundPage.total}
+              label={kwFilter === "all" ? "unanswered messages" : `matches (${inboundPage.openCount.toLocaleString()} open)`}
+              onPrevious={() => setParam("page", inboundPage.page > 1 ? String(inboundPage.page - 1) : null)}
+              onNext={() => setParam("page", String(inboundPage.page + 1))} />
             <ul className="space-y-2">
-              {inboundShown.map((r) => (
+              {inboundPage.rows.map((r) => (
                 <li key={r.id} className="rounded-xl border border-border/60 bg-card p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     {r.keyword ? <TonePill tone={KEYWORD_BY_KEY[r.keyword].tone}>{r.keyword}</TonePill> : <TonePill tone="slate">No keyword</TonePill>}
-                    <span className="text-[13px] font-semibold text-foreground">{accountLabel(accountOfDraft({ platform: r.platform }))}</span>
+                    <span className="text-[13px] font-semibold text-foreground">{accountLabel(r.account)}</span>
                     <span className="text-[13px] text-muted-foreground">{r.handle ?? "no handle"} · {r.ts.slice(0, 10)}</span>
                   </div>
                   <p className="mt-2 line-clamp-3 text-[15px]">{r.message || "No message text"}</p>
@@ -491,6 +536,7 @@ export default function SocialMediaCenter() {
                 </li>
               ))}
             </ul>
+            </>
           )}
         </section>
       )}

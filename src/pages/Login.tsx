@@ -401,8 +401,7 @@ export default function Login() {
           ) : (
             <>
               <div className="mb-5 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-muted-foreground">
-                Email and password is the active sign-in path. Google and phone
-                sign-in are hidden until those providers are configured.
+                Use your account email and password, or request a sign-in link.
               </div>
 
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">

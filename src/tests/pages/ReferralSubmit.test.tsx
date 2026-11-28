@@ -26,6 +26,9 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 // The colour layer's side effects are observed, never run: canvas-confetti has no canvas in jsdom.
 vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), prefersReducedMotion: () => true }));
 vi.mock("@/hooks/useSoundEffects", () => ({ playSoundEffect: vi.fn(), useSoundEffects: () => ({ playSound: vi.fn() }) }));
+vi.mock("@/hooks/useReferralAgent", () => ({
+  useReferralAgent: () => ({ data: "agent-ana", isSuccess: true, isLoading: false, isError: false }),
+}));
 // A plain agent: the page's audience.
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "user-ana" }, isAdmin: false, isManager: false }) }));
 

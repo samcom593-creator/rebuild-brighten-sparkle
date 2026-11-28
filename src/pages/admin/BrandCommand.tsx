@@ -56,8 +56,11 @@ const INGEST_URL = "https://xrzweoneiieddzxogewk.supabase.co/functions/v1/brand-
 async function fetchSummary(): Promise<Summary> {
   const { data, error } = await supabase.rpc("brand_command_summary");
   if (error) throw error;
-  if (!data) throw new Error("Brand Command is for the owner's login.");
-  return data as unknown as Summary;
+  const summary = data as unknown as Partial<Summary> | null;
+  if (!Array.isArray(summary?.lanes) || !Array.isArray(summary.funnel) || typeof summary.week_start !== "string") {
+    throw new Error("The brand summary returned an invalid snapshot.");
+  }
+  return summary as Summary;
 }
 
 async function fetchBoard() {

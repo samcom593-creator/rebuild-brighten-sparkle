@@ -13,6 +13,81 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The production card can explain when a login has no producer profile even when there are no compensation details to display.",
+    commit: "mp-gap-walkthrough-unlinked-production",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Owner system settings and integration status show unavailable states when their responses are incomplete.",
+    commit: "mp-gap-walkthrough-owner-system",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Instagram inbox and Brand Command show retryable feed errors if their response is incomplete.",
+    commit: "mp-gap-walkthrough-social-feeds",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The agency earnings card shows a retryable error when its figures are unavailable, and the rest of the dashboard stays open.",
+    commit: "mp-gap-walkthrough-agency-earnings",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The profile navigation identifies Personal info as the current page without an inactive button.",
+    commit: "mp-gap-walkthrough-profile",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The owner dashboard keeps working when the operations, platform activity, or unclaimed applicant feed returns an invalid snapshot. Each panel offers its own retry.",
+    commit: "mp-gap-walkthrough-operations",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The recruiting follow-up queue searches every waiting recruit and shows matching page ranges and full counts by status.",
+    commit: "mp-gap-walkthrough-recruiting-queue",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Hiring Pipeline confirms an applicant row was saved before showing success and offers phone and text controls for valid numbers.",
+    commit: "mp-gap-walkthrough-hiring",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The production dashboard reports a feed error when the scoreboard payload is invalid and skips the freshness lookup for accounts without a producer profile.",
+    commit: "mp-gap-walkthrough-production",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The interview workspace labels unavailable feeds and keeps its tabs usable if an interview or onboarding snapshot is invalid.",
+    commit: "mp-gap-walkthrough-interviews",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Referral history distinguishes an unlinked account from an empty or unavailable history. Manual referral submission requires a linked agent profile and a confirmed save.",
+    commit: "mp-gap-walkthrough-referrals",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The producer overview and licensing walkthrough both have selectable English captions in the video player.",
+    commit: "mp-gap-d4",
+  },
+  {
+    ts: "2026-11-28",
+    label: "The sign-in page tells you to use your account email and password or request a sign-in link.",
+    commit: "mp-gap-d3",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Recruiting Pipeline, Hiring Pipeline, and Email Delivery Log search their full histories and show exactly how many results match. Each list has pages so older records stay reachable.",
+    commit: "mp-gap-d2",
+  },
+  {
+    ts: "2026-11-28",
+    label: "Social Media Center searches all unanswered messages by account and keyword, shows the full open count, and puts the oldest messages first.",
+    commit: "mp-gap-d1",
+  },
+  {
+    ts: "2026-11-28",
     label: "Commissions shows policy history and recorded losses alongside separate net production totals.",
     detail: "MP-GAP-A5. The production view excluded 18 posted native deals totaling $26,448.00. The policy history restores them and uses verified records to show the loss reason. Net production keeps its existing source.",
     commit: "mp-gap-a5",

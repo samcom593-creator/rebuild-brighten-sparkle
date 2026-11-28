@@ -3237,6 +3237,24 @@
         "raw": ""
       }
     ],
+    "email_delivery_log_page": [
+      {
+        "all": [
+          "p_search",
+          "p_status",
+          "p_template",
+          "p_page"
+        ],
+        "required": [
+          "p_search",
+          "p_status",
+          "p_template",
+          "p_page"
+        ],
+        "unnamed": false,
+        "raw": "p_search text, p_status text, p_template text, p_page integer"
+      }
+    ],
     "enforce_builder_track_admin_only": [
       {
         "all": [],
@@ -9001,6 +9019,24 @@
         "raw": ""
       }
     ],
+    "hiring_pipeline_page": [
+      {
+        "all": [
+          "p_search",
+          "p_state",
+          "p_filters",
+          "p_pages"
+        ],
+        "required": [
+          "p_search",
+          "p_state",
+          "p_filters",
+          "p_pages"
+        ],
+        "unnamed": false,
+        "raw": "p_search text, p_state text, p_filters text[], p_pages jsonb"
+      }
+    ],
     "home_application_cohort": [
       {
         "all": [
@@ -11610,6 +11646,24 @@
         "raw": ""
       }
     ],
+    "recruit_sla_queue_page": [
+      {
+        "all": [
+          "p_mine",
+          "p_state",
+          "p_search",
+          "p_page"
+        ],
+        "required": [
+          "p_mine",
+          "p_state",
+          "p_search",
+          "p_page"
+        ],
+        "unnamed": false,
+        "raw": "p_mine boolean, p_state text, p_search text, p_page integer"
+      }
+    ],
     "recruiting_income_estimate": [
       {
         "all": [
@@ -11624,6 +11678,30 @@
         ],
         "unnamed": false,
         "raw": "p_recruiter_id uuid, p_start date, p_end date"
+      }
+    ],
+    "recruiting_pipeline_page": [
+      {
+        "all": [
+          "p_search",
+          "p_stage",
+          "p_type",
+          "p_monday",
+          "p_active",
+          "p_intent",
+          "p_page"
+        ],
+        "required": [
+          "p_search",
+          "p_stage",
+          "p_type",
+          "p_monday",
+          "p_active",
+          "p_intent",
+          "p_page"
+        ],
+        "unnamed": false,
+        "raw": "p_search text, p_stage text, p_type text, p_monday text, p_active text, p_intent text, p_page integer"
       }
     ],
     "recruiting_pipeline_rollup": [
@@ -13063,6 +13141,24 @@
         ],
         "unnamed": false,
         "raw": "p_id bigint, p_status text, p_note text DEFAULT NULL::text"
+      }
+    ],
+    "social_inbound_page": [
+      {
+        "all": [
+          "p_account",
+          "p_keyword",
+          "p_oldest_first",
+          "p_page"
+        ],
+        "required": [
+          "p_account",
+          "p_keyword",
+          "p_oldest_first",
+          "p_page"
+        ],
+        "unnamed": false,
+        "raw": "p_account text, p_keyword text, p_oldest_first boolean, p_page integer"
       }
     ],
     "social_lead_csv": [

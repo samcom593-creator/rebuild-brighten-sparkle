@@ -22,22 +22,21 @@ import { useContractReview } from "@/hooks/useContractReview";
 import { reviewCounts } from "@/lib/contractReview";
 
 interface OperationsData {
-  as_of: string;
-  recruiting: { active: number; new: number; uncontacted: number; uncontacted_48h: number; interview: number; contracting: number; hired: number };
-  onboarding: { stalled: number; intake_missing: number; npn_comp_missing: number; carrier_contracting: number; training_missing: number; complete: number };
-  contracting: { total: number; active: number; pending: number; issues: number };
-  sales: {
-    expected_to_sell: number;
-    sold_today: number;
-    not_selling: number;
-    people: Array<{
-      agent_id: string; agent_name: string; leg: string; pulse: string;
-      business_days_quiet: number; last_sale: string | null; deals_mtd: number;
-      ap_mtd: number; phone: string; email: string;
-    }>;
-  };
-  readymode: { status?: string; last_ingest_at?: string | null; ingest_24h?: number; sync_enabled?: boolean };
+  recruiting: { interview: number; contracting: number; hired: number };
+  onboarding: { stalled: number; carrier_contracting: number };
+  sales: { expected_to_sell: number; sold_today: number };
   support: { open: number; urgent: number };
+}
+
+function readOperationsData(value: unknown): OperationsData {
+  const data = value as Partial<OperationsData> | null;
+  const counts = [data?.recruiting?.interview, data?.recruiting?.contracting, data?.recruiting?.hired,
+    data?.onboarding?.stalled, data?.onboarding?.carrier_contracting, data?.sales?.expected_to_sell,
+    data?.sales?.sold_today, data?.support?.open, data?.support?.urgent];
+  if (!counts.every((count) => typeof count === "number" && Number.isFinite(count) && count >= 0)) {
+    throw new Error("The operations feed returned an invalid snapshot.");
+  }
+  return data as OperationsData;
 }
 
 // The contracting tile reads the review (the only contracting truth): people who still have a circle to confirm.
@@ -84,7 +83,7 @@ export function OperationsCommandCenter() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc("apex_admin_operations_snapshot" as never);
       if (error) throw error;
-      return data as unknown as OperationsData;
+      return readOperationsData(data);
     },
   });
 
@@ -105,7 +104,7 @@ export function OperationsCommandCenter() {
   }
   if (query.isError || !query.data) {
     return (
-      <Card className="border-rose-500/35">
+      <Card className="border-rose-500/35" role="alert">
         <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
           <AlertTriangle className="h-5 w-5 text-rose-400" />
           <div><p className="font-semibold">Operations view could not load</p><p className="text-xs text-muted-foreground">No counts are being guessed.</p></div>

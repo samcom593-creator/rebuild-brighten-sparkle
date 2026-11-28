@@ -1,6 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { PageRange } from "@/components/ui/page-range";
+import { useListSearch } from "@/hooks/useListSearch";
 import { useAuth } from "@/hooks/useAuth";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,19 +34,19 @@ interface LogEntry {
   id: string;
   template: string;
   recipient_email: string;
-  agent_id: string | null;
   subject: string | null;
-  provider: string;
-  provider_message_id: string | null;
   status: string;
   error: string | null;
-  retries: number;
+  retries: number | null;
   related_record_id: string | null;
-  related_record_type: string | null;
   sent_at: string | null;
-  delivered_at: string | null;
   created_at: string;
 }
+
+type LogStatus = "all" | "queued" | "sent" | "delivered" | "bounced" | "failed" | "unknown";
+interface LogPage { rows: LogEntry[]; offset: number; total: number; stats: Record<Exclude<LogStatus, "all"> | "total", number>; templates: string[] }
+const PAGE_SIZE = 50;
+const STATUS_FILTERS = ["all", "sent", "delivered", "queued", "bounced", "failed", "unknown"] as const;
 
 const STATUS_META: Record<string, { color: string; icon: any; label: string }> = {
   queued:    { color: "bg-muted/30 text-muted-foreground border-border",          icon: Clock,        label: "Queued" },
@@ -59,65 +61,29 @@ export default function EmailDeliveryLog() {
   const { isAdmin, user } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [templateFilter, setTemplateFilter] = useState("all");
-  const [visibleCount, setVisibleCount] = useState(100);
+  const [statusFilter, setStatusFilter] = useState<LogStatus>("all");
+  const [templateFilter, setTemplateFilter] = useState("");
+  const [page, setPage] = useState(0);
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
-  const { data: logs = [], isLoading, isError, error } = useQuery({
-    queryKey: ["email-delivery-log", user?.id],
-    enabled: Boolean(user?.id && isAdmin),
-    queryFn: async (): Promise<LogEntry[]> => {
-      const { data, error } = await supabase
-        .from("email_delivery_log" as any)
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      // A delivery LOG that renders a dead feed as an empty "all clear" is the
-      // exact fake-success this page exists to catch — a failed read would
-      // otherwise show Total 0 · Bounced 0 · Failed 0 (bounces/failures hidden).
-      // Throw so the query enters its error state and the UI says the feed is
-      // down, never a believable zero on a read that never answered.
+  const searchTerm = useListSearch(search);
+  const { data: result, isLoading, isError, refetch } = useQuery({
+    queryKey: ["email-delivery-log", user?.id, searchTerm, statusFilter, templateFilter, page],
+    enabled: Boolean(user?.id && isAdmin) && searchTerm === search.trim(),
+    queryFn: async (): Promise<LogPage> => {
+      const { data, error } = await supabase.rpc("email_delivery_log_page" as never, {
+        p_search: searchTerm, p_status: statusFilter,
+        p_template: templateFilter.startsWith("template:") ? templateFilter.slice("template:".length) : null, p_page: page,
+      } as never);
       if (error) throw error;
-      return ((data as any) ?? []) as LogEntry[];
+      if (!data) throw new Error("The email delivery log returned no page.");
+      return data as unknown as LogPage;
     },
   });
-
-  const templates = useMemo(() => {
-    const set = new Set(logs.map((l) => l.template));
-    return Array.from(set).sort();
-  }, [logs]);
-
-  const filtered = useMemo(() => {
-    return logs.filter((l) => {
-      if (statusFilter !== "all" && l.status !== statusFilter) return false;
-      if (templateFilter !== "all" && l.template !== templateFilter) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        return (
-          l.recipient_email.toLowerCase().includes(q) ||
-          l.subject?.toLowerCase().includes(q) ||
-          l.template.toLowerCase().includes(q) ||
-          l.error?.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [logs, statusFilter, templateFilter, search]);
-
-  const stats = useMemo(() => {
-    const result: Record<string, number> = {
-      total: logs.length,
-      sent: 0,
-      failed: 0,
-      bounced: 0,
-      queued: 0,
-    };
-    for (const l of logs) {
-      if (l.status in result) result[l.status]++;
-    }
-    return result;
-  }, [logs]);
+  const loading = isLoading || searchTerm !== search.trim();
+  const pageResult = !isError && !loading ? result : undefined;
+  const stats = pageResult?.stats;
+  const templateValue = templateFilter.startsWith("template:") ? templateFilter.slice("template:".length) : null;
 
   const retryEmail = async (entry: LogEntry) => {
     if (retryingId) return;
@@ -173,7 +139,7 @@ export default function EmailDeliveryLog() {
         eyebrow="Admin · Notifications"
         eyebrowIcon={<Mail className="h-3 w-3" />}
         title="Email Delivery Log"
-        subtitle="Every outbound email across the platform — recipient, template, status, error."
+        subtitle="Search recorded email deliveries by recipient, subject, template or error."
         actions={
           <Button
             size="sm"
@@ -187,68 +153,19 @@ export default function EmailDeliveryLog() {
         }
       />
 
-      {isError ? (
-        <Card className="border-red-500/40">
-          <CardContent className="p-8 text-center space-y-2">
-            <AlertCircle className="mx-auto h-6 w-6 text-red-400" />
-            <p className="text-sm font-medium text-red-400">
-              Delivery log feed is unavailable
-            </p>
-            <p className="mx-auto max-w-md text-xs text-muted-foreground">
-              This is NOT an all-clear — the email_delivery_log read failed, so
-              bounce and failure counts can't be shown. A dead feed must never
-              render as 0 problems.
-              {error instanceof Error ? ` (${error.message})` : ""}
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                queryClient.invalidateQueries({ queryKey: ["email-delivery-log"] })
-              }
-            >
-              <RefreshCw className="mr-1.5 h-4 w-4" /> Retry
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <button
-          onClick={() => setStatusFilter("all")}
-          className={`p-3 rounded-lg border text-left transition ${statusFilter === "all" ? "ring-2 ring-primary border-primary" : "border-border bg-card"}`}
-        >
-          <p className="text-[11px] uppercase text-muted-foreground">Total</p>
-          <p className="text-2xl font-bold">{stats.total}</p>
-        </button>
-        <button
-          onClick={() => setStatusFilter("sent")}
-          className={`p-3 rounded-lg border text-left transition ${STATUS_META.sent.color} ${statusFilter === "sent" ? "ring-2 ring-emerald-500" : ""}`}
-        >
-          <p className="text-[11px] uppercase opacity-70">Sent</p>
-          <p className="text-2xl font-bold">{stats.sent}</p>
-        </button>
-        <button
-          onClick={() => setStatusFilter("queued")}
-          className={`p-3 rounded-lg border text-left transition ${STATUS_META.queued.color} ${statusFilter === "queued" ? "ring-2 ring-primary" : ""}`}
-        >
-          <p className="text-[11px] uppercase opacity-70">Queued</p>
-          <p className="text-2xl font-bold">{stats.queued}</p>
-        </button>
-        <button
-          onClick={() => setStatusFilter("bounced")}
-          className={`p-3 rounded-lg border text-left transition ${STATUS_META.bounced.color} ${statusFilter === "bounced" ? "ring-2 ring-red-500" : ""}`}
-        >
-          <p className="text-[11px] uppercase opacity-70">Bounced</p>
-          <p className="text-2xl font-bold">{stats.bounced}</p>
-        </button>
-        <button
-          onClick={() => setStatusFilter("failed")}
-          className={`p-3 rounded-lg border text-left transition ${STATUS_META.failed.color} ${statusFilter === "failed" ? "ring-2 ring-red-500" : ""}`}
-        >
-          <p className="text-[11px] uppercase opacity-70">Failed</p>
-          <p className="text-2xl font-bold">{stats.failed}</p>
-        </button>
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3" aria-label="Email status filters">
+        {STATUS_FILTERS.map((status) => {
+          const meta = status === "all" ? null : STATUS_META[status];
+          const count = status === "all" ? stats?.total : stats?.[status];
+          return (
+            <button key={status} type="button" aria-pressed={statusFilter === status}
+              onClick={() => { setStatusFilter(status); setPage(0); }}
+              className={`p-3 rounded-lg border text-left ${meta?.color ?? "border-border bg-card"} ${statusFilter === status ? "ring-2 ring-primary" : ""}`}>
+              <p className="text-[11px] uppercase opacity-70">{meta?.label ?? "Total"}</p>
+              <p className="text-2xl font-bold">{count?.toLocaleString() ?? "…"}</p>
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
@@ -257,18 +174,19 @@ export default function EmailDeliveryLog() {
           <Input
             placeholder="Search email, subject, template, error..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search email delivery history"
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
             className="pl-9"
           />
         </div>
-        <Select value={templateFilter} onValueChange={setTemplateFilter}>
+        <Select value={templateFilter || "all-templates"} onValueChange={(value) => { setTemplateFilter(value); setPage(0); }}>
           <SelectTrigger aria-label="Filter email deliveries by template" className="w-[200px]">
             <SelectValue placeholder="Template" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All templates</SelectItem>
-            {templates.map((t) => (
-              <SelectItem key={t} value={t}>
+            <SelectItem value="all-templates">All templates</SelectItem>
+            {(result?.templates ?? (templateValue ? [templateValue] : [])).map((t) => (
+              <SelectItem key={t} value={`template:${t}`}>
                 {t}
               </SelectItem>
             ))}
@@ -276,23 +194,33 @@ export default function EmailDeliveryLog() {
         </Select>
       </div>
 
-      {isLoading ? (
+      {loading ? (
         <div className="space-y-2">
           {[...Array(6)].map((_, i) => (
             /* stable-key-allow:skeleton */
             <div key={i} className="h-16 rounded-lg bg-muted/20 animate-pulse" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : isError ? (
+        <Card className="border-red-500/40">
+          <CardContent className="p-8 text-center space-y-2" role="alert">
+            <AlertCircle className="mx-auto h-6 w-6 text-red-400" />
+            <p className="text-sm font-medium text-red-400">Delivery log feed is unavailable</p>
+            <Button size="sm" variant="outline" onClick={() => void refetch()}>Retry</Button>
+          </CardContent>
+        </Card>
+      ) : !pageResult?.rows.length ? (
         <Card>
           <CardContent className="p-8 text-center text-sm text-muted-foreground">
-            No email logs match this filter.
+            {stats?.total ? "No email logs match these filters." : "No email deliveries have been logged."}
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-1">
-          {filtered.slice(0, visibleCount).map((entry) => {
-            const meta = STATUS_META[entry.status] || STATUS_META.queued;
+          <PageRange offset={pageResult.offset} shown={pageResult.rows.length} total={pageResult.total} label="matching deliveries"
+            onPrevious={() => setPage(pageResult.offset / PAGE_SIZE - 1)} onNext={() => setPage(pageResult.offset / PAGE_SIZE + 1)} />
+          {pageResult.rows.map((entry) => {
+            const meta = STATUS_META[entry.status] || STATUS_META.unknown;
             const StatusIcon = meta.icon;
             return (
               <Card
@@ -318,7 +246,7 @@ export default function EmailDeliveryLog() {
                       <span className="text-sm font-medium truncate">
                         {entry.recipient_email}
                       </span>
-                      {entry.retries > 0 && (
+                      {(entry.retries ?? 0) > 0 && (
                         <Badge variant="outline" className="text-[11px]">
                           ×{entry.retries} retries
                         </Badge>
@@ -344,7 +272,7 @@ export default function EmailDeliveryLog() {
                     )}
                   </div>
                   {entry.status === "failed" &&
-                    entry.template.startsWith("plaque") && (
+                    (entry.template === "plaque" || entry.template === "plaque_manager_notify") && entry.related_record_id && (
                       <Button size="sm" variant="outline" disabled={retryingId !== null} onClick={() => retryEmail(entry)}>
                         <RotateCcw className="h-3.5 w-3.5 mr-1" /> Retry
                       </Button>
@@ -353,16 +281,7 @@ export default function EmailDeliveryLog() {
               </Card>
             );
           })}
-          {filtered.length > visibleCount && (
-            <div className="flex flex-wrap items-center justify-center gap-3 py-4 text-sm">
-              <span className="text-muted-foreground">Showing {visibleCount.toLocaleString()} of {filtered.length.toLocaleString()}</span>
-              <button type="button" onClick={() => setVisibleCount((n) => n + 200)} className="rounded-md border border-border bg-muted/40 px-4 py-1.5 font-medium text-foreground transition hover:bg-muted">Show more ({(filtered.length - visibleCount).toLocaleString()} hidden)</button>
-              <button type="button" onClick={() => setVisibleCount(filtered.length)} className="rounded-md px-3 py-1.5 font-medium text-primary transition hover:underline">Show all</button>
-            </div>
-          )}
         </div>
-      )}
-        </>
       )}
     </div>
   );

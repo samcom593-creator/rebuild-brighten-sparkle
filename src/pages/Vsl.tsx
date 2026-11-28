@@ -61,6 +61,7 @@ export default function Vsl() {
               className="absolute inset-0 h-full w-full bg-black object-contain"
             >
               <source src={video.src} type="video/mp4" onError={playback.onError} />
+              <track kind="captions" src={video.captions} srcLang="en" label="English" />
               Your browser cannot play this video. You can still use the application link below.
             </video>
           </div>

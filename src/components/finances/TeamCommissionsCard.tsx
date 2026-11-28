@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 const fmt = (n: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 
 interface FinanceSummary {
   kpis: { today: number; mtd: number; ytd: number; forecast_90d: number };
@@ -27,7 +27,13 @@ export function TeamCommissionsCard() {
         p_month: month,
       } as never);
       if (error) throw error;
-      return data as unknown as FinanceSummary;
+      const summary = data as unknown as Partial<FinanceSummary> | null;
+      const values = [summary?.kpis?.today, summary?.kpis?.mtd, summary?.kpis?.ytd, summary?.kpis?.forecast_90d,
+        summary?.team_kpis?.mtd, summary?.production?.policies, summary?.production?.producers];
+      if (!values.every((value) => typeof value === "number" && Number.isFinite(value))) {
+        throw new Error("The earnings feed returned an invalid summary.");
+      }
+      return summary as FinanceSummary;
     },
   });
 
@@ -55,8 +61,8 @@ export function TeamCommissionsCard() {
         </div>
 
         {query.isError ? (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-            Finance truth could not load. No zero total was substituted.
+          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            Agency earnings could not load. Use Refresh to try again.
           </div>
         ) : !data ? (
           <div className="h-24 animate-pulse rounded-lg bg-muted" />

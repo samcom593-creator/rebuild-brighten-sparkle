@@ -7,6 +7,8 @@ import { BadgeDollarSign, Check, ChevronDown, Gift, Loader2 } from "lucide-react
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { QueryState } from "@/components/ui/query-state";
+import { useReferralAgent } from "@/hooks/useReferralAgent";
 import { useAuth } from "@/hooks/useAuth";
 import { celebrate, type CelebrationOrigin } from "@/lib/celebrate";
 import { PageHeader } from "@/components/ui/page-header";
@@ -113,7 +115,8 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export default function ReferralSubmit() {
   usePageTitle("Refer a recruit · Galaxy");
   const navigate = useNavigate();
-  const { isAdmin, isManager } = useAuth();
+  const { user, isAdmin, isManager } = useAuth();
+  const referralAgent = useReferralAgent(user?.id);
   const linksHeading = isAdmin || isManager ? "Personal links" : "Links you made";
   const [callOpen, setCallOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -131,6 +134,7 @@ export default function ReferralSubmit() {
   const stateValue = form.watch("state");
 
   async function onSubmit(values: FormData) {
+    if (!referralAgent.isSuccess || !referralAgent.data || submitting) return;
     setSubmitting(true);
     setSendError(null);
     // Read now, before the round trip, so the celebration rises from the button that was pressed.
@@ -148,6 +152,7 @@ export default function ReferralSubmit() {
       });
       if (error) throw error;
       const row = Array.isArray(data) ? data[0] : data;
+      if (!row?.referral_id) throw new Error("The server did not confirm the referral.");
       setConfirmation({
         name: `${values.firstName} ${values.lastName}`,
         isDup: !!row?.is_duplicate,
@@ -163,7 +168,6 @@ export default function ReferralSubmit() {
       // The referral is on the list (an error threw above): bubbles and a chime from the Send button.
       void celebrate("booked", origin);
     } catch (err: any) {
-      console.error("[referral.submit]", err);
       const message = typeof err?.message === "string" && err.message ? err.message : "the server did not answer";
       // The form keeps what was typed; the reason sits on the page, not only in a toast that fades.
       setSendError(message);
@@ -196,6 +200,13 @@ export default function ReferralSubmit() {
       {/* While the referral form is open it holds the page's one gold button. */}
       <InviteAgentForm kind="join" framed quiet={callOpen} />
 
+      {referralAgent.isError ? (
+        <QueryState status="error" label="your agent account" error={referralAgent.error} onRetry={() => void referralAgent.refetch()} />
+      ) : referralAgent.isLoading ? (
+        <QueryState status="loading" label="referral access" compact />
+      ) : !referralAgent.data ? (
+        <QueryState status="empty" title="An agent profile is required to submit a referral" />
+      ) : (
       <section aria-labelledby="refer-call-title" className="rounded-xl border border-border bg-card" data-testid="refer-call">
         <button
           type="button"
@@ -358,6 +369,7 @@ export default function ReferralSubmit() {
           </div>
         )}
       </section>
+      )}
 
       {/* An agent sees only the links they made; an admin or manager sees their team's too, so the
           heading says what the list is for each. */}

@@ -11,7 +11,8 @@ const lanesZero = Object.fromEntries(["in_force", "pending", "awaiting_feed", "u
 
 function payload(over: Record<string, unknown> = {}) {
   return {
-    ok: true, as_of: "2026-11-27T19:00:00Z", today: "2026-11-27",
+    ok: true, as_of: "2026-11-27T19:00:00Z", today: "2026-11-27", outcomes_since: "2025-11-27",
+    losses: [],
     agent: { agent_id: "a1", name: "Pat Example", npn: "12345678", rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true, record_ids: ["a1"] },
     kpis: {
       mtd_est: 1200.5, mtd_deals: 2, mtd_ap: 1500, last_month_est: 800, last_month_deals: 1, ytd_est: 9000, ytd_deals: 12, ytd_ap: 11000,
@@ -86,9 +87,32 @@ describe("CommissionsDashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: /^In force/ }));
     expect(screen.queryByText("Client One")).not.toBeInTheDocument();
     expect(screen.getByText("Client Two")).toBeInTheDocument();
-    expect(screen.getByText(/1 of 2 · \$500 premium · \$425 estimated/)).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 policy records")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByText("Client One")).toBeInTheDocument();
+  });
+
+  it("shows recorded losses and stale carrier evidence alongside the independent net totals", async () => {
+    const base = payload();
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: payload({
+      losses: [{ kind: "not_taken", count: 2, known_ap: 300, missing_ap: 1 }],
+      kpis: { ...base.kpis, lanes: { ...base.kpis.lanes, lost: { n: 2, ap: 300, est: null } } },
+      deals: [...base.deals, {
+        row_key: "lost-native", posted_date: "2026-09-03", client_name: "Loss Example", lane: "lost",
+        loss_kind: "not_taken", loss_detail: "Carrier reported that coverage was declined by the applicant",
+        loss_source: "carrier_portal", loss_observed_on: "2026-11-23", unresolved_reason: "feed_stale",
+      }],
+    }), error: null } as never);
+    mount();
+    expect(await screen.findByText("Recorded lost business by reason")).toBeInTheDocument();
+    expect(screen.getByText("2 policies · $300.00 recorded premium · 1 without premium")).toBeInTheDocument();
+    expect(screen.getByText("13 deals · $11,500 premium")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "September 2026" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Recorded loss/ }));
+    expect(screen.queryByText("Client One")).not.toBeInTheDocument();
+    expect(screen.getByText("Loss Example")).toBeInTheDocument();
+    expect(screen.getByText(/Not taken · carrier observation · Nov 23/)).toBeInTheDocument();
+    expect(screen.getByText("The carrier feed is stale.")).toBeInTheDocument();
   });
 
   it("hides every estimate and says why when the contract rate is not on file", async () => {
@@ -102,7 +126,7 @@ describe("CommissionsDashboard", () => {
     expect(screen.getByText(/Contract rate not on file/)).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Estimated" })).not.toBeInTheDocument();
     expect(screen.queryByText("$850")).not.toBeInTheDocument();
-    expect(screen.getByText("Annual premium posted by month")).toBeInTheDocument();
+    expect(screen.getByText("Net production premium by month")).toBeInTheDocument();
   });
 
   it("reports a failed read as unavailable with Retry, never as an empty book", async () => {

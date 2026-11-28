@@ -12,7 +12,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Search } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,8 @@ import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import {
-  EMPTY_DEAL_FILTER, LANE_META, bookFreshnessSentence, dealsCsv, estText, filterDeals, laneStrip, money, monthLabel, monthShort,
-  paidFeedSentence, parseCommissionsDashboard, rateSentence, shortDate, sumAp, sumEst, unresolvedPolicySentence,
+  EMPTY_DEAL_FILTER, LANE_META, LOSS_LABELS, bookFreshnessSentence, dealsCsv, estText, filterDeals, laneStrip, money, monthLabel, monthShort,
+  paidFeedSentence, parseCommissionsDashboard, rateSentence, shortDate, unresolvedPolicySentence,
   type CommissionsDashboardData, type DealFilter, type Lane,
 } from "@/lib/commissionsDashboard";
 
@@ -36,13 +36,6 @@ const TONE_CLASSES: Record<(typeof LANE_META)[Lane]["tone"], string> = {
   danger: "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200",
 };
 
-// Theme tokens, same as the Finances management chart, so the bars follow light/dark and the Brand Bible palette.
-const CHART_SERIES: Array<{ key: "est_in_force" | "est_pending" | "est_lost" | "est_unknown"; name: string; fill: string }> = [
-  { key: "est_in_force", name: "In force", fill: "hsl(var(--success))" },
-  { key: "est_pending", name: "Pending with carrier", fill: "hsl(var(--info))" },
-  { key: "est_unknown", name: "No portal verdict", fill: "hsl(var(--muted-foreground))" },
-  { key: "est_lost", name: "Lapsed or not taken", fill: "hsl(var(--destructive))" },
-];
 const AP_FILL = "hsl(var(--primary))";
 
 const CHARGEBACK_SOURCE_LABELS = {
@@ -78,12 +71,16 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
   const [filter, setFilter] = useState<DealFilter>(EMPTY_DEAL_FILTER);
   const [visibleCount, setVisibleCount] = useState(INITIAL_ROWS);
   const rateOnFile = data.agent.rate_on_file;
-  const filtered = useMemo(() => filterDeals(data.deals, filter), [data.deals, filter]);
+  const filtered = useMemo(() => filterDeals(
+    filter.lane === "all" ? data.deals : data.deals.filter((deal) => (deal.posted_date ?? "") >= data.outcomes_since),
+    filter,
+  ), [data.deals, data.outcomes_since, filter]);
   const strip = useMemo(() => laneStrip(data.kpis.lanes), [data.kpis.lanes]);
-  const monthsWithDeals = useMemo(() => data.months.filter((m) => m.deals > 0).map((m) => m.month).reverse(), [data.months]);
+  const monthsWithDeals = useMemo(() => Array.from(new Set(
+    data.deals.flatMap((deal) => deal.posted_date ? [deal.posted_date.slice(0, 7)] : []),
+  )).sort().reverse(), [data.deals]);
   const chartRows = useMemo(() => data.months.map((m) => ({
-    label: monthShort(m.month), ap: m.ap,
-    est_in_force: m.est_in_force ?? 0, est_pending: m.est_pending ?? 0, est_lost: m.est_lost ?? 0, est_unknown: m.est_unknown ?? 0,
+    label: monthShort(m.month), ap: m.ap, est: m.est ?? 0,
   })), [data.months]);
   const filterActive = filter.month !== null || filter.lane !== "all" || filter.search !== "";
   const setLane = (lane: Lane | "all") => { setFilter((f) => ({ ...f, lane: f.lane === lane ? "all" : lane })); setVisibleCount(INITIAL_ROWS); };
@@ -108,18 +105,21 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {tiles.map((tile) => (
-          <div key={tile.label} className="min-w-0 rounded-xl border-2 border-border bg-card p-5">
-            <p className="text-sm font-bold uppercase tracking-wide text-muted-foreground">{tile.label}</p>
-            <p className={cn("galaxy-stat mt-3 break-words font-black italic tabular-nums", rateOnFile ? "text-4xl" : "text-xl not-italic", tile.color)}>{tile.value}</p>
-            <p className="mt-3 text-sm text-muted-foreground">{tile.detail}</p>
-          </div>
-        ))}
-      </div>
+      <section aria-label="Net production" className="space-y-2">
+        <h3 className="text-sm font-semibold text-foreground">Net production</h3>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {tiles.map((tile) => (
+            <div key={tile.label} className="min-w-0 rounded-xl border-2 border-border bg-card p-5">
+              <p className="text-sm font-bold uppercase tracking-wide text-muted-foreground">{tile.label}</p>
+              <p className={cn("galaxy-stat mt-3 break-words font-black italic tabular-nums", rateOnFile ? "text-4xl" : "text-xl not-italic", tile.color)}>{tile.value}</p>
+              <p className="mt-3 text-sm text-muted-foreground">{tile.detail}</p>
+            </div>
+          ))}
+        </div>
+      </section>
 
-      <section aria-label="Where the last 12 months of deals stand with the carriers" className="space-y-2">
-        <p className="text-sm font-semibold text-foreground">Where the last 12 months stand with the carriers</p>
+      <section aria-label="Policy outcomes for the last 12 months" className="space-y-2">
+        <h3 className="text-sm font-semibold text-foreground">Policy outcomes for the last 12 months</h3>
         <div className="flex flex-wrap gap-2">
           {strip.map((item) => {
             const meta = LANE_META[item.lane];
@@ -128,17 +128,37 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
               <button key={item.lane} type="button" aria-pressed={pressed} title={meta.hint} onClick={() => setLane(item.lane)}
                 className={cn("min-h-11 rounded-lg border px-3 py-2 text-left text-sm transition", TONE_CLASSES[meta.tone], pressed && "ring-2 ring-foreground/60")}>
                 <span className="font-bold">{meta.label}</span>
-                <span className="ml-2 tabular-nums">{item.n.toLocaleString()} · {money(item.ap)} premium{rateOnFile ? ` · ${money(item.est)} est.` : ""}</span>
+                <span className="ml-2 tabular-nums">{item.n.toLocaleString()}</span>
               </button>
             );
           })}
-          {strip.length === 0 && <p className="text-sm text-muted-foreground">No deals posted in the last 12 months.</p>}
+          {strip.length === 0 && <p className="text-sm text-muted-foreground">No policy records in the last 12 months.</p>}
         </div>
       </section>
 
+      <section aria-label="Recorded lost business" className="space-y-2">
+        <h3 className="text-sm font-semibold text-foreground">Recorded lost business by reason</h3>
+        {data.losses.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No losses recorded for policies in the last 12 months.</p>
+        ) : (
+          <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {data.losses.map((loss) => (
+              <div key={loss.kind} className="rounded-lg border border-border bg-card px-3 py-2 text-sm">
+                <dt className="font-medium">{LOSS_LABELS[loss.kind]}</dt>
+                <dd className="text-muted-foreground">
+                  {loss.count.toLocaleString()} {loss.count === 1 ? "policy" : "policies"}
+                  {loss.known_ap === null ? " · premium unavailable" : ` · ${money(loss.known_ap, 2)} recorded premium`}
+                  {loss.known_ap !== null && loss.missing_ap > 0 && ` · ${loss.missing_ap.toLocaleString()} without premium`}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+
       {data.months.some((m) => m.deals > 0) && (
-        <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Twelve months of estimated commission">
-          <p className="text-sm font-semibold text-foreground">{rateOnFile ? "Estimated commission by month, split by what the carrier says now" : "Annual premium posted by month"}</p>
+        <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Twelve months of net production">
+          <p className="text-sm font-semibold text-foreground">{rateOnFile ? "Net production estimates by month" : "Net production premium by month"}</p>
           <div className="mt-3 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartRows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -146,10 +166,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                 <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => money(v)} width={72} />
                 <ChartTooltip formatter={(v: number) => money(v)} />
-                {rateOnFile ? (<>
-                  <Legend />
-                  {CHART_SERIES.map((s) => <Bar key={s.key} dataKey={s.key} name={s.name} stackId="est" fill={s.fill} />)}
-                </>) : <Bar dataKey="ap" name="Annual premium" fill={AP_FILL} />}
+                <Bar dataKey={rateOnFile ? "est" : "ap"} name={rateOnFile ? "Estimated commission" : "Annual premium"} fill={AP_FILL} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -161,9 +178,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
           <div>
             <h3 className="galaxy-heading text-xl font-bold">Deals</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              {filtered.length.toLocaleString()} of {data.deals.length.toLocaleString()} · {money(sumAp(filtered))} premium
-              {rateOnFile && filtered.length > 0 ? ` · ${money(sumEst(filtered))} estimated` : ""}
-              {data.deals.length === 500 ? " · showing the newest 500" : ""}
+              {filtered.length.toLocaleString()} of {data.deals.length.toLocaleString()} policy records
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -187,20 +202,20 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
         </div>
         {filtered.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            {data.deals.length === 0 ? "No deals posted in the last 13 months." : "No deals match these filters."}
+            {data.deals.length === 0 ? "No policy records in the last 13 months." : "No deals match these filters."}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Posted</TableHead>
+                  <TableHead>Deal date</TableHead>
                   <TableHead>Client</TableHead>
                   <TableHead>Carrier · product</TableHead>
                   <TableHead>Policy</TableHead>
                   <TableHead className="text-right">Premium</TableHead>
                   {rateOnFile && <TableHead className="text-right">Estimated</TableHead>}
-                  <TableHead>Carrier says</TableHead>
+                  <TableHead>Policy outcome</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -215,7 +230,15 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <LaneBadge lane={d.lane} />
-                        {d.lane === "unresolved" && (
+                        {d.loss_kind && (
+                          <span className="text-xs text-muted-foreground">
+                            {LOSS_LABELS[d.loss_kind]}
+                            {d.loss_source === "carrier_portal" && " · carrier observation"}
+                            {d.loss_observed_on && ` · ${shortDate(d.loss_observed_on)}`}
+                            {d.loss_detail && ` · ${d.loss_detail}`}
+                          </span>
+                        )}
+                        {(d.lane === "unresolved" || d.unresolved_reason) && (
                           <span className="text-xs text-muted-foreground">{unresolvedPolicySentence(d.unresolved_reason)}</span>
                         )}
                         {(d.status_raw || d.issued_on || d.lost_on) && (

@@ -27,7 +27,7 @@ export const LANE_META: Record<Lane, { label: string; hint: string; tone: "succe
   awaiting_feed: { label: "Awaiting carrier feed", hint: "Posted after the portal was last read, or inside the last 14 days. Not a verdict yet.", tone: "muted" },
   unresolved: { label: "Carrier status unresolved", hint: "A current policy status requires a fresh feed and a verified match to this agent.", tone: "warning" },
   not_in_feed: { label: "Not found in portal", hint: "This carrier's current feed was read after the deal was posted and returned no matching policy number.", tone: "warning" },
-  lost: { label: "Lapsed or not taken", hint: "The carrier portal, or the deal record, says this policy is lapsed, cancelled, declined, withdrawn or not taken.", tone: "danger" },
+  lost: { label: "Recorded loss", hint: "A deal or verified carrier record has a documented loss outcome.", tone: "danger" },
   no_feed: { label: "No carrier feed", hint: "This carrier is not read from a portal yet, so the status is only what was posted.", tone: "muted" },
 };
 
@@ -36,6 +36,27 @@ export interface LaneFigures {
   ap: number;
   /** Null when the contract rate is not on file. */
   est: number | null;
+}
+
+export const LOSS_LABELS = {
+  abandoned: "Abandoned",
+  cancelled: "Cancelled",
+  charged_back: "Charged back",
+  declined: "Declined",
+  lapsed: "Lapsed",
+  not_in_force: "Did not go in force",
+  not_taken: "Not taken",
+  surrendered: "Surrendered",
+  withdrawn: "Withdrawn",
+} as const;
+
+type LossKind = keyof typeof LOSS_LABELS;
+
+interface LossFigures {
+  kind: LossKind;
+  count: number;
+  known_ap: number | null;
+  missing_ap: number;
 }
 
 export interface DashboardDeal {
@@ -58,6 +79,10 @@ export interface DashboardDeal {
   lost_on: string | null;
   close_reason: string | null;
   unresolved_reason: string | null;
+  loss_kind: LossKind | null;
+  loss_detail: string | null;
+  loss_observed_on: string | null;
+  loss_source: string | null;
 }
 
 export interface MonthRow {
@@ -131,6 +156,7 @@ export interface CommissionsDashboardData {
   ok: true;
   as_of: string;
   today: string;
+  outcomes_since: string;
   agent: {
     agent_id: string;
     name: string;
@@ -143,6 +169,7 @@ export interface CommissionsDashboardData {
   kpis: DashboardKpis;
   months: MonthRow[];
   deals: DashboardDeal[];
+  losses: LossFigures[];
   chargebacks: Chargeback[];
   chargeback_summary: ChargebackSummary;
   ethos: EthosFacts | null;
@@ -193,6 +220,13 @@ function parseChargebackFigures(value: unknown, field: string): ChargebackFigure
   return { count: needNumber(value.count, `${field} count`), amount: needNumber(value.amount, `${field} amount`) };
 }
 
+function parseLossKind(value: unknown): LossKind {
+  if (typeof value === "string" && Object.prototype.hasOwnProperty.call(LOSS_LABELS, value)) {
+    return value as LossKind;
+  }
+  throw new Error("The policy history returned an unknown loss reason.");
+}
+
 /** Throws on any shape the page does not understand: a wrong read must never render as an empty or zero book. */
 export function parseCommissionsDashboard(value: unknown): CommissionsDashboardPayload {
   if (!isRecord(value)) throw new Error("The commissions dashboard returned nothing this page understands.");
@@ -211,6 +245,9 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
   if (!isRecord(summary) || !Array.isArray(summary.outstanding)) {
     throw new Error("Separate chargeback figures were not returned.");
   }
+  if (!Array.isArray(value.losses) || typeof value.outcomes_since !== "string") {
+    throw new Error("The policy lifecycle breakdown was not returned.");
+  }
   const lanesIn = k.lanes as Record<string, unknown>;
   const lanes = Object.fromEntries(LANES.map((l) => [l, parseLaneFigures(lanesIn[l] ?? { n: 0, ap: 0, est: null }, l)])) as Record<Lane, LaneFigures>;
   const rateOnFile = a.rate_on_file === true;
@@ -218,6 +255,7 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
     ok: true,
     as_of: str(value.as_of) ?? "",
     today: str(value.today) ?? "",
+    outcomes_since: value.outcomes_since,
     agent: {
       agent_id: str(a.agent_id) ?? "",
       name: str(a.name) ?? "",
@@ -241,6 +279,15 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
         est_in_force: num(m.est_in_force), est_pending: num(m.est_pending), est_lost: num(m.est_lost), est_unknown: num(m.est_unknown),
       };
     }),
+    losses: value.losses.map((loss) => {
+      if (!isRecord(loss)) throw new Error("The policy history returned invalid loss figures.");
+      return {
+        kind: parseLossKind(loss.kind),
+        count: needNumber(loss.count, "loss count"),
+        known_ap: loss.known_ap === null ? null : needNumber(loss.known_ap, "recorded premium"),
+        missing_ap: needNumber(loss.missing_ap, "missing premium count"),
+      };
+    }),
     deals: value.deals.map((d) => {
       if (!isRecord(d) || typeof d.row_key !== "string") throw new Error("The commissions dashboard returned a deal without a key.");
       return {
@@ -249,6 +296,10 @@ export function parseCommissionsDashboard(value: unknown): CommissionsDashboardP
         lane: laneOf(d.lane), book_carrier: str(d.book_carrier), status_bucket: str(d.status_bucket), status_raw: str(d.status_raw),
         status_changed_on: str(d.status_changed_on), issued_on: str(d.issued_on), lost_on: str(d.lost_on), close_reason: str(d.close_reason),
         unresolved_reason: str(d.unresolved_reason),
+        loss_kind: d.loss_kind == null ? null : parseLossKind(d.loss_kind),
+        loss_detail: str(d.loss_detail),
+        loss_observed_on: str(d.loss_observed_on),
+        loss_source: str(d.loss_source),
       };
     }),
     chargebacks: value.chargebacks.map((r) => {
@@ -400,11 +451,12 @@ function csvCell(v: string | number | null | undefined): string {
 }
 
 export function dealsCsv(deals: readonly DashboardDeal[], rateOnFile: boolean): string {
-  const head = ["posted_date", "client", "carrier", "product", "policy_number", "annual_premium", "estimated_commission", "status", "carrier_status", "issued_on", "lost_on", "carrier_verification"];
+  const head = ["deal_date", "client", "carrier", "product", "policy_number", "annual_premium", "estimated_commission", "status", "carrier_status", "issued_on", "lost_on", "carrier_verification", "recorded_loss", "loss_observed_on"];
   const lines = deals.map((d) => [
     d.posted_date, d.client_name, d.carrier, d.product, d.policy_number, d.annual_premium,
     rateOnFile ? d.est : "", LANE_META[d.lane].label, d.status_raw ?? d.status_bucket, d.issued_on, d.lost_on,
-    d.lane === "unresolved" ? unresolvedPolicySentence(d.unresolved_reason) : "",
+    d.lane === "unresolved" || d.unresolved_reason ? unresolvedPolicySentence(d.unresolved_reason) : "",
+    d.loss_kind ? LOSS_LABELS[d.loss_kind] : "", d.loss_observed_on,
   ].map(csvCell).join(","));
   return [head.join(","), ...lines].join("\n");
 }

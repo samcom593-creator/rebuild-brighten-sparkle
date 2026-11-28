@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Commissions shows policy history and recorded losses alongside separate net production totals.",
+    detail: "MP-GAP-A5. The production view excluded 18 posted native deals totaling $26,448.00. The policy history restores them and uses verified records to show the loss reason. Net production keeps its existing source.",
+    commit: "mp-gap-a5",
+  },
+  {
+    ts: "2026-11-28",
     label: "Commissions shows recorded chargebacks, dated outstanding debt and recoveries as separate figures.",
     detail: "MP-GAP-A4. The former open total included $15,440.76 in recorded transactions. The last verified debt observation was $258.30. The debt figure now uses explicit carrier balances.",
     commit: "mp-gap-a4",

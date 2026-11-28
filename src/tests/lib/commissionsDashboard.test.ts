@@ -22,6 +22,8 @@ function payload(over: Record<string, unknown> = {}) {
     ok: true,
     as_of: "2026-11-27T19:00:00Z",
     today: "2026-11-27",
+    outcomes_since: "2025-11-27",
+    losses: [],
     agent: { agent_id: "a1", name: "Pat Example", npn: "12345678", rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true, record_ids: ["a1"] },
     kpis: {
       mtd_est: 1200.5, mtd_deals: 2, mtd_ap: 1500, last_month_est: 800, last_month_deals: 1, ytd_est: 9000, ytd_deals: 12, ytd_ap: 11000,
@@ -77,6 +79,7 @@ describe("commissionsDashboard: parsing is strict", () => {
     expect(() => parseCommissionsDashboard(payload({ book: { last_read_on: "2026-11-23" } }))).toThrow(/freshness was not returned/);
     expect(() => parseCommissionsDashboard(payload({ book: { feeds: [{ carrier: "Ethos", state: "fresh" }] } }))).toThrow(/without its read date/);
     expect(() => parseCommissionsDashboard(payload({ chargeback_summary: undefined }))).toThrow(/Separate chargeback/);
+    expect(() => parseCommissionsDashboard(payload({ losses: undefined }))).toThrow(/policy lifecycle/);
   });
 
   it("keeps an unknown lane unresolved", () => {

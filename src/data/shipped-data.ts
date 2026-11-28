@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "My Team and Bring back show when someone previously sold Ethos and which contracts have current verification, with the evidence source and date.",
+    detail: "A historical sale, a production snapshot, or a partner ID can appear as evidence. An active Ethos carrier entry requires a dated hierarchy record or explicit contracting review.",
+    commit: "mp-gap-c2",
+  },
+  {
+    ts: "2026-11-28",
     label: "The Training Library shows when course progress is unavailable and pauses saves until it loads. Quiz saves preserve the best score, an earned pass, and the recorded attempt count across tabs.",
     detail: "The course player uses a single database upsert under the existing per-user policy and quiz attempt cap. A confirmed save returns the recorded progress to the player.",
     commit: "mp-gap-c1",

@@ -10,7 +10,7 @@
  * and the words. People Sam let go come back with fired = true and stay behind a toggle (2026-11-24: "if I
  * fired them, remove them"); they are never mixed in by default.
  */
-import { parseStateCode, stateName, type TeamProfileCarrier } from "@/lib/teamProfile";
+import { ethosEvidenceDetail, ethosWords, parseEthosEvidence, parseProfileCarriers, parseStateCode, stateName, type TeamProfileCarrier } from "@/lib/teamProfile";
 import { usdOrNull } from "@/lib/teamRoster";
 
 export type BringBackStanding = "no_account" | "sheet_only" | "hidden" | "inactive" | "excluded" | "let_go";
@@ -66,6 +66,7 @@ export function parseBringBack(data: unknown): BringBackPerson[] {
     const key = str(r.person_key);
     const standing = str(r.standing);
     if (!key || !standing || !STANDINGS.has(standing)) throw new Error("A bring-back row had no id or an unknown standing.");
+    const ethos = parseEthosEvidence(r);
     return {
       person_key: key,
       source: r.source === "ethos_person" ? "ethos_person" : r.source === "mgn_sheet" ? "mgn_sheet" : "agent",
@@ -80,18 +81,10 @@ export function parseBringBack(data: unknown): BringBackPerson[] {
       let_go_reason: str(r.let_go_reason),
       can_restore: r.can_restore === true,
       manager_name: str(r.manager_name),
-      ethos_back: r.ethos_back === true,
-      ethos_source: str(r.ethos_source),
-      ethos_since: str(r.ethos_since),
+      ...ethos,
       ethos_issued: numOf(r.ethos_issued),
       ethos_inforce: numOf(r.ethos_inforce),
-      carriers: Array.isArray(r.carriers) ? r.carriers.flatMap((c): TeamProfileCarrier[] => {
-        if (!c || typeof c !== "object") return [];
-        const x = c as Record<string, unknown>;
-        const carrier = str(x.carrier);
-        return carrier ? [{ carrier, status: str(x.status) ?? "unknown", source: str(x.source) ?? "unknown", as_of: str(x.as_of), active: x.active === true }] : [];
-      }) : [],
-      carriers_active: Math.max(0, Math.round(numOf(r.carriers_active))),
+      ...parseProfileCarriers(r.carriers, r.carriers_active, ethos.ethos_back),
       deals: Math.max(0, Math.round(numOf(r.deals))),
       lifetime_ap: numOf(r.lifetime_ap),
       last_deal: str(r.last_deal),
@@ -101,8 +94,6 @@ export function parseBringBack(data: unknown): BringBackPerson[] {
       last_call_at: str(r.last_call_at),
       last_active_on: str(r.last_active_on),
       comp_level: str(r.comp_level),
-      ethos_requested: r.ethos_requested === true || r.ethos_back === true,
-      ethos_requested_on: str(r.ethos_requested_on),
     };
   });
 }
@@ -206,13 +197,14 @@ export function bringBackCounts(people: readonly BringBackPerson[], f: BringBack
 
 // ── Words ─────────────────────────────────────────────────────────────────
 
-/** "Ethos back, $17.9K issued, $15.6K in force" / "Ethos back, nothing written yet" / "Ethos requested, not back yet" / null. */
 export function ethosLine(p: BringBackPerson): string | null {
-  if (!p.ethos_back) return p.ethos_requested ? "Ethos requested, not back yet" : null;
+  const status = ethosWords(p);
+  if (!status) return null;
+  const evidence = ethosEvidenceDetail(p);
   const issued = usdOrNull(p.ethos_issued);
   const inforce = usdOrNull(p.ethos_inforce);
-  if (!issued && !inforce) return "Ethos back, nothing written on it yet";
-  return `Ethos back, ${issued ?? "$0"} issued, ${inforce ?? "$0"} in force`;
+  const production = issued || inforce ? `${issued ?? "$0"} issued, ${inforce ?? "$0"} in force` : null;
+  return [status.text, evidence, production].filter(Boolean).join(" · ");
 }
 
 /** "Contracts: Ethos, Aflac +2" from the active carriers, Ethos first; null when none. */

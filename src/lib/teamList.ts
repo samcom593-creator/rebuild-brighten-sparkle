@@ -346,9 +346,9 @@ export const TEAM_LISTS: readonly TeamListDef[] = [
     match: stepIs("selling") },
   // MP-TEAM-PROFILE-FACTS (2026-11-27). Sam: "see what contracts they have back ... if they have Ethos back already."
   // Each needs the profile facts; a person whose facts have not loaded is in none of them, never counted as lacking.
-  { key: "ethos", label: "Ethos back", rule: "On the team and the Ethos contract is back: on the Ethos hierarchy export, the Ethos portal, or marked received in the contracting review.", order: "highest drop-off risk first", admitsSyncOnly: false, needsProfile: true,
+  { key: "ethos", label: "Ethos contract verified", rule: "On the team with a dated contract verification from the Ethos hierarchy export or contracting review.", order: "highest drop-off risk first", admitsSyncOnly: false, needsProfile: true,
     match: (m) => onTeam(m.row) && m.profile?.ethos_back === true },
-  { key: "no_ethos", label: "Licensed, no Ethos on file", rule: "Licensed and on the team, and nothing on file says their Ethos contract is back.", order: "highest drop-off risk first", admitsSyncOnly: false, needsProfile: true,
+  { key: "no_ethos", label: "Licensed, Ethos contract unverified", rule: "Licensed and on the team without current Ethos contract verification.", order: "highest drop-off risk first", admitsSyncOnly: false, needsProfile: true,
     match: (m) => onTeam(m.row) && m.row.license_status === "licensed" && m.profile != null && !m.profile.ethos_back },
   { key: "no_carriers", label: "Licensed, no carrier contracts", rule: "Licensed and on the team, with no active carrier contract on file, Ethos included.", order: "highest drop-off risk first", admitsSyncOnly: false, needsProfile: true,
     match: (m) => onTeam(m.row) && m.row.license_status === "licensed" && m.profile != null && m.profile.carriers_active === 0 },
@@ -513,12 +513,12 @@ export function matchesTeamFilters(member: TeamMember, f: TeamFilters): boolean 
   return true;
 }
 
-/** "in Wisconsin", "with Ethos back", "in Wisconsin with no Ethos on file"; null with no filter on. */
+/** "in Wisconsin", "with verified Ethos contracts", "in Wisconsin with no Ethos on file"; null with no filter on. */
 export function teamFilterWords(f: TeamFilters): string | null {
   const parts: string[] = [];
   if (f.state) parts.push(`in ${stateName(f.state)}`);
-  if (f.ethos === "back") parts.push("with Ethos back");
-  if (f.ethos === "none") parts.push("with no Ethos on file");
+  if (f.ethos === "back") parts.push("with verified Ethos contracts");
+  if (f.ethos === "none") parts.push("with unverified Ethos contracts");
   return parts.length ? parts.join(" ") : null;
 }
 

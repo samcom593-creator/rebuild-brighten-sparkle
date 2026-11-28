@@ -1,6 +1,6 @@
 /**
  * My Team profile facts (src/lib/teamProfile.ts, MP-TEAM-PROFILE-FACTS 2026-11-27): the parser refuses a read it
- * cannot trust, every fact prints with honest words ("No Ethos on file", never "No Ethos"), a sign-in is never a
+ * cannot trust, every fact prints with honest words ("Ethos contract unverified", never "No Ethos"), a sign-in is never a
  * negative count, and the state and Instagram helpers read what people actually typed.
  */
 import { describe, expect, it } from "vitest";
@@ -40,23 +40,24 @@ describe("parseTeamProfiles: a read that cannot be trusted is refused", () => {
 
 describe("the words on a row", () => {
   it("Ethos: back is the good word; requested but not back is its own amber state; a licensed person with nothing on file says 'on file'; someone unlicensed says nothing", () => {
-    expect(ethosWords(teamProfile({ ethos_back: true }), "licensed")).toEqual({ text: "Ethos back", tone: "good" });
-    expect(ethosWords(teamProfile({ ethos_back: true }), "unlicensed")).toEqual({ text: "Ethos back", tone: "good" });
-    expect(ethosWords(teamProfile({ ethos_requested: true }), "licensed")).toEqual({ text: "Ethos requested, not back yet", tone: "warn" });
-    expect(ethosWords(teamProfile({ ethos_requested: true }), "unlicensed")).toEqual({ text: "Ethos requested, not back yet", tone: "warn" });
-    expect(ethosWords(teamProfile(), "licensed")).toEqual({ text: "No Ethos on file", tone: "warn" });
+    expect(ethosWords(teamProfile({ ethos_back: true }), "licensed")).toEqual({ text: "Ethos contract verified", tone: "good" });
+    expect(ethosWords(teamProfile({ ethos_back: true }), "unlicensed")).toEqual({ text: "Ethos contract verified", tone: "good" });
+    expect(ethosWords(teamProfile({ ethos_requested: true }), "licensed")).toEqual({ text: "Ethos requested, verification pending", tone: "warn" });
+    expect(ethosWords(teamProfile({ ethos_requested: true }), "unlicensed")).toEqual({ text: "Ethos requested, verification pending", tone: "warn" });
+    expect(ethosWords(teamProfile(), "licensed")).toEqual({ text: "Ethos contract unverified", tone: "warn" });
     expect(ethosWords(teamProfile(), "unlicensed")).toBeNull();
     expect(ethosWords(null, "licensed")).toBeNull();
   });
 
-  it("the parser keeps every Ethos source the database can name, and a person who is back always counts as requested", () => {
+  it("retains historical sales and partner IDs without verifying the contract or adding an active Ethos carrier", () => {
     const out = parseTeamProfiles([
       { agent_id: "a", ethos_back: true, ethos_source: "mgn_partner_id", ethos_partner_id: "337551" },
-      { agent_id: "b", ethos_back: true, ethos_source: "sold_ethos" },
+      { agent_id: "b", ethos_back: true, ethos_source: "sold_ethos", ethos_since: "2026-10-10", carriers: [{ carrier: "Ethos", active: true }], carriers_active: 1 },
       { agent_id: "c", ethos_back: false, ethos_requested: true, ethos_requested_on: "2026-10-12" },
     ]);
-    expect(out.a).toMatchObject({ ethos_source: "mgn_partner_id", ethos_partner_id: "337551", ethos_requested: true });
-    expect(out.b).toMatchObject({ ethos_source: "sold_ethos", ethos_requested: true });
+    expect(out.a).toMatchObject({ ethos_source: "mgn_partner_id", ethos_partner_id: "337551", ethos_back: false });
+    expect(out.b).toMatchObject({ ethos_source: "sold_ethos", ethos_back: false, carriers: [], carriers_active: 0 });
+    expect(ethosWords(out.b, "licensed")).toEqual({ text: "Previously sold Ethos", tone: "warn" });
     expect(out.c).toMatchObject({ ethos_back: false, ethos_requested: true, ethos_requested_on: "2026-10-12" });
   });
 

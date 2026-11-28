@@ -35,9 +35,9 @@ describe("parseBringBack", () => {
   });
 
   it("normalises the database's strings and numbers and drops a malformed carrier", () => {
-    const [p] = parseBringBack([{ person_key: "a", source: "ethos_person", standing: "no_account", full_name: " ", home_state: "wi", ethos_issued: "12.5", carriers_active: "2", deals: null, carriers: [{ carrier: "Ethos", active: true }, { status: "x" }], fired: "true" }]);
+    const [p] = parseBringBack([{ person_key: "a", source: "ethos_person", standing: "no_account", full_name: " ", home_state: "wi", ethos_issued: "12.5", carriers_active: "2", deals: null, carriers: [{ carrier: "Aflac", active: true }, { status: "x" }], fired: "true" }]);
     expect(p).toMatchObject({ source: "ethos_person", full_name: "Name not on file", home_state: "WI", ethos_issued: 12.5, carriers_active: 2, deals: 0, fired: false, can_restore: false });
-    expect(p.carriers).toEqual([{ carrier: "Ethos", status: "unknown", source: "unknown", as_of: null, active: true }]);
+    expect(p.carriers).toEqual([{ carrier: "Aflac", status: "unknown", source: "unknown", as_of: null, active: true }]);
   });
 });
 
@@ -90,10 +90,10 @@ describe("filters, groups and order", () => {
 
 describe("words", () => {
   it("say what is on file: Ethos money, active carriers with Ethos first, sales here, how long quiet, the last logged call", () => {
-    expect(ethosLine(ethosNoAccount)).toBe("Ethos back, $18.0K issued, $15.7K in force");
-    expect(ethosLine(letGo)).toBe("Ethos back, nothing written on it yet");
+    expect(ethosLine(ethosNoAccount)).toMatch(/^Ethos contract verified · Ethos hierarchy export · Nov 19.* · \$18\.0K issued, \$15\.7K in force$/);
+    expect(ethosLine(letGo)).toBe("Ethos contract verified · Contracting review");
     expect(ethosLine(hiddenSeller)).toBeNull();
-    expect(ethosLine(person({ ethos_requested: true }))).toBe("Ethos requested, not back yet");
+    expect(ethosLine(person({ ethos_requested: true }))).toBe("Ethos requested, verification pending");
     expect(carriersLine(hiddenSeller)).toBe("Contracts: Aflac");
     expect(carriersLine(person({ carriers: ["Transamerica", "Ethos", "Aflac", "Combined", "Foresters"].map((c) => ({ carrier: c, status: "active", source: "agentlink", as_of: null, active: true })) }))).toBe("Contracts: Ethos, Aflac, Combined, Foresters +1");
     expect(carriersLine(inactiveLicensed)).toBeNull();

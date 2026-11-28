@@ -291,7 +291,7 @@ describe("My Team: four numbers, one list", () => {
     const menu = await screen.findByRole("menu");
     const items = within(menu).getAllByRole("menuitem").map((m) => m.textContent);
     expect(items).toEqual([
-      "Getting licensed1", "Ethos back3", "Licensed, no Ethos on file3", "Licensed, no carrier contracts3", "Never signed in2",
+      "Getting licensed1", "Ethos contract verified3", "Licensed, Ethos contract unverified3", "Licensed, no carrier contracts3", "Never signed in2",
       "Joined in the last 30 days2", "Free leads now0", "Close to free leads0", "No login yet1", "Training stage not set2",
       "No work days set5", "Not active1", "Placeholder seats1",
     ]);
@@ -310,13 +310,13 @@ describe("My Team: four numbers, one list", () => {
     renderPage();
     await screen.findByText("Ann Lee");
     const bo = rowOf("Bo Chen");
-    expect(bo.getByText("Ethos back")).toBeInTheDocument();
+    expect(bo.getByText("Ethos contract verified")).toBeInTheDocument();
     expect(bo.getByText("Contracts: Ethos, Aflac")).toBeInTheDocument();
     expect(bo.getByText("TX")).toBeInTheDocument();
     expect(bo.getByText("@bo.sells")).toBeInTheDocument();
     expect(bo.getByText(/^Signed in /)).toBeInTheDocument();
     const ann = rowOf("Ann Lee");
-    expect(ann.getByText("No Ethos on file")).toBeInTheDocument();
+    expect(ann.getByText("Ethos contract unverified")).toBeInTheDocument();
     expect(ann.getByText("No carrier contracts on file")).toBeInTheDocument();
     expect(ann.getByText("WI")).toBeInTheDocument();
     expect(ann.getByText("Never signed in")).toBeInTheDocument();
@@ -342,14 +342,14 @@ describe("My Team: four numbers, one list", () => {
   it("the Ethos chips narrow to who has it back and who has nothing on file, and live in the URL", async () => {
     renderPage();
     await screen.findByText("Ann Lee");
-    fireEvent.click(screen.getByRole("button", { name: "No Ethos on file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ethos contract unverified" }));
     expect(screen.getByTestId("location").textContent).toContain("ethos=none");
     // Licensed only, highest drop-off risk first: Cara is selling (her merged duplicate holds the sales), so she is last.
     expect(shownNames()).toEqual(["Ann Lee", "Quinn Quiet", "Cara Canon"]);
-    fireEvent.click(screen.getByRole("button", { name: "Ethos back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ethos contract verified" }));
     expect(screen.getByTestId("location").textContent).toContain("ethos=back");
     expect(shownNames()).toEqual(["Bo Chen", "Sal Seller", "Sam Owner (you)"]);
-    expect(screen.getByText("with Ethos back")).toBeInTheDocument();
+    expect(screen.getByText("with verified Ethos contracts")).toBeInTheDocument();
   });
 
   it("when the profile facts fail, everyone is still listed, the filters wait, and the lists built on them read —", async () => {
@@ -358,17 +358,17 @@ describe("My Team: four numbers, one list", () => {
     await screen.findByText("Ann Lee");
     expect(await screen.findByText(/State, Instagram, contracts and sign-in did not load/)).toBeInTheDocument();
     expect(shownNames()).toHaveLength(7);
-    expect(screen.getByRole("button", { name: "Ethos back" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Ethos contract verified" })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole("button", { name: "More lists" }), { key: "Enter" });
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: /^Ethos back/ }).textContent).toBe("Ethos back—");
+    expect(within(menu).getByRole("menuitem", { name: /^Ethos contract verified/ }).textContent).toBe("Ethos contract verified—");
   });
 
   it("the person card shows the contracts and details, with where each fact came from", async () => {
     renderPage("/dashboard/team?person=bo");
     const c = await openCard();
     expect(c.getByRole("heading", { name: "Contracts and details" })).toBeInTheDocument();
-    expect(c.getByText(/Back, on the Ethos hierarchy export/)).toBeInTheDocument();
+    expect(c.getByText(/Ethos hierarchy export · Oct 19/)).toBeInTheDocument();
     expect(c.getByText("Aflac")).toBeInTheDocument();
     expect(c.getByRole("link", { name: "@bo.sells" })).toHaveAttribute("href", "https://www.instagram.com/bo.sells/");
     expect(c.getByText(/from their profile/)).toBeInTheDocument();

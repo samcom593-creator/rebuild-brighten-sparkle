@@ -53,7 +53,7 @@ import { useFirstStepLinks } from "@/hooks/useFirstStepLinks";
 import { buildFirstStepsText, firstNameOf, firstStepsLinkLines, type FirstStepLinks } from "@/lib/firstStepsLinks";
 import { contactLinkProps, formatPhoneDisplay, isDialablePhone, phoneHref, smsHref } from "@/lib/phone";
 import { firstGrapheme } from "@/lib/personInitials";
-import { carriersWords, ethosWords, instagramUrl, signInWords, soldWords, stateName, type TeamProfile } from "@/lib/teamProfile";
+import { carriersWords, ethosEvidenceDetail, ethosWords, instagramUrl, signInWords, soldWords, stateName, type TeamProfile } from "@/lib/teamProfile";
 import { plural, usdOrNull, type RosterRow } from "@/lib/teamRoster";
 import { TONE_CLASS, teamStepTone, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
@@ -309,10 +309,10 @@ export function TeamList({
               </SelectContent>
             </Select>
             <button type="button" aria-pressed={filters.ethos === "back"} disabled={!profileReady && filters.ethos !== "back"} title={teamListDef("ethos").rule} onClick={() => setEthosFilter("back")} className={cn(chipClass(filters.ethos === "back"), "disabled:opacity-60")}>
-              Ethos back
+              Ethos contract verified
             </button>
             <button type="button" aria-pressed={filters.ethos === "none"} disabled={!profileReady && filters.ethos !== "none"} title={teamListDef("no_ethos").rule} onClick={() => setEthosFilter("none")} className={cn(chipClass(filters.ethos === "none"), "disabled:opacity-60")}>
-              No Ethos on file
+              Ethos contract unverified
             </button>
             {hasTeamFilters(filters) ? (
               <Button type="button" variant="ghost" className="h-11 px-3 text-muted-foreground" onClick={clearFilters}>
@@ -715,7 +715,7 @@ function ProfileFacts({ member, id }: { member: TeamMember; id: string }) {
   if (!profile || !onTeam(row)) return <span id={id} hidden />;
   const pills: Array<{ key: string; text: string; tone: "good" | "warn" | null; title?: string }> = [];
   const ethos = ethosWords(profile, row.license_status);
-  if (ethos) pills.push({ key: "ethos", ...ethos, title: profile.ethos_back ? `Ethos: ${profile.ethos_source ?? "on file"}${profile.ethos_since ? `, ${profile.ethos_since}` : ""}` : "Nothing on file says their Ethos contract is back" });
+  if (ethos) pills.push({ key: "ethos", ...ethos, title: ethosEvidenceDetail(profile) || ethos.text });
   const carriers = carriersWords(profile, row.license_status);
   if (carriers) pills.push({ key: "carriers", text: carriers, tone: null, title: profile.carriers.map((c) => `${c.carrier}: ${c.status} (${c.source}${c.as_of ? `, ${c.as_of}` : ""})`).join("\n") || undefined });
   const sold = soldWords(profile, row.lifetime_alp);
@@ -954,8 +954,8 @@ function EmptyList({ list, search, filters, factsState, profileState, onClearSea
     no_sale: { title: "Everyone licensed has a sale", description: "Nobody licensed is waiting on a first sale.", good: true },
     quiet: { title: "Nobody has gone quiet", description: "Everyone who sold before has a sale in the last 30 days.", good: true },
     licensing: { title: "Everyone is licensed", description: "Nobody on the team is still getting licensed.", good: true },
-    ethos: { title: "Nobody has Ethos back on file", description: "Nobody on the team is on the Ethos hierarchy export or the Ethos portal, and nobody is marked received in the contracting review.", good: false },
-    no_ethos: { title: "Everyone licensed has Ethos back", description: "Every licensed person on the team has their Ethos contract on file.", good: true },
+    ethos: { title: "No verified Ethos contracts", description: "The current hierarchy export and contracting review show no verified contracts for this team.", good: false },
+    no_ethos: { title: "All licensed agents have verified Ethos contracts", description: "Every licensed person on the team has their Ethos contract on file.", good: true },
     no_carriers: { title: "Everyone licensed has a carrier contract", description: "Every licensed person on the team has at least one active carrier contract on file.", good: true },
     never_signed_in: { title: "Everyone has signed in", description: "Everyone on the team has signed in to the app at least once.", good: true },
     selling: { title: "No sales in the last 30 days", description: "When someone posts a sale, they show up here.", good: false },

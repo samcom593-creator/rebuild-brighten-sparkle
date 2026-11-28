@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, createContext, useContext, ReactNode } from "react";
 import type { User, Session } from "@supabase/supabase-js";
+import { setDeploymentDraftUser } from "@/lib/deploymentDrafts";
 import { useIdleSession } from "@/shared/auth/useIdleSession";
 
 // wave-19 (2026-06-04): supabase pulled out of module-scope static graph.
@@ -195,6 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestGenerationRef.current += 1;
       currentUserIdRef.current = newUserId;
       lastFetchedUserId.current = null;
+      setDeploymentDraftUser(newUserId);
       setUser(newSession?.user ?? null);
       setProfile(null);
       setRoles([]);

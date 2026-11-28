@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, addDays, subDays, getDay } from "date-fns";
+import { format, addDays, subDays, getDay, parseISO } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   DndContext, DragOverlay, useDraggable, useDroppable,
@@ -13,7 +13,9 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { WorkflowRpc } from "@/integrations/supabase/workflow-rpcs";
-import { COMMON_ZONES, viewerTimeZone } from "@/lib/calendarTime";
+import { COMMON_ZONES, isValidTimeZone, viewerTimeZone } from "@/lib/calendarTime";
+import { blockDeploymentRefreshWhile, holdDeploymentSubmission } from "@/lib/deploymentRefresh";
+import { readDeploymentDraft, writeDeploymentDraft } from "@/lib/deploymentDrafts";
 import { plannerGoogleCalendarUrl, plannerICS, plannerOccurrenceId } from "@/lib/plannerCalendar";
 import { useAuth } from "@/hooks/useAuth";
 import { useSoundEffects } from "@/hooks/useSoundEffects";
@@ -77,6 +79,40 @@ interface ParsedBlock {
   start_hour: number;
   end_hour: number;
   category: string;
+}
+
+const PLANNER_DRAFT = "planner:block";
+
+interface PlannerDraft {
+  date: string;
+  timeZone: string;
+  newBlockId: string | null;
+  editingBlock: CalendarBlock | null;
+  title: string;
+  start: number;
+  end: number;
+  category: string;
+  notes: string;
+  repeat: "none" | "daily" | "weekly";
+  initial: string;
+}
+
+function plannerDraft(value: unknown): PlannerDraft | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as PlannerDraft;
+  if (typeof item.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)
+      || !Number.isFinite(Date.parse(item.date)) || !isValidTimeZone(item.timeZone)
+      || typeof item.title !== "string" || typeof item.notes !== "string" || typeof item.initial !== "string"
+      || !Number.isInteger(item.start) || item.start < 0 || item.start > 23
+      || !Number.isInteger(item.end) || item.end < 1 || item.end > 24
+      || !CATEGORIES.some((category) => category.key === item.category)
+      || !["none", "daily", "weekly"].includes(item.repeat)
+      || !(typeof item.newBlockId === "string" || typeof item.editingBlock?.id === "string")) return null;
+  return item;
+}
+
+function formSnapshot(values: Pick<PlannerDraft, "title" | "start" | "end" | "category" | "notes" | "repeat">) {
+  return JSON.stringify(values);
 }
 
 function getCategoryStyle(key: string) {
@@ -215,6 +251,8 @@ export default function AdminCalendar() {
   const [showAdd, setShowAdd] = useState(false);
   const [editingBlock, setEditingBlock] = useState<CalendarBlock | null>(null);
   const [newBlockId, setNewBlockId] = useState<string | null>(null);
+  const [formInitial, setFormInitial] = useState("");
+  const [recoverable, setRecoverable] = useState<PlannerDraft | null>(null);
   const [formTitle, setFormTitle] = useState("");
   const [formStartHour, setFormStartHour] = useState(9);
   const [formEndHour, setFormEndHour] = useState(10);
@@ -238,6 +276,52 @@ export default function AdminCalendar() {
 
   const [showRecurring, setShowRecurring] = useState(false);
   const dateStr = format(selectedDate, "yyyy-MM-dd");
+  const workingValues = useMemo(() => ({
+    title: formTitle, start: formStartHour, end: formEndHour, category: formCategory, notes: formNotes, repeat: formRepeat,
+  }), [formTitle, formStartHour, formEndHour, formCategory, formNotes, formRepeat]);
+  const workingSnapshot = formSnapshot(workingValues);
+  const dirty = showAdd && workingSnapshot !== formInitial;
+
+  useEffect(() => {
+    setRecoverable(user?.id ? plannerDraft(readDeploymentDraft(user.id, PLANNER_DRAFT)) : null);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id || !dirty) return;
+    writeDeploymentDraft(user.id, PLANNER_DRAFT, {
+      ...workingValues, date: dateStr, timeZone, newBlockId, editingBlock, initial: formInitial,
+    });
+  }, [user?.id, dirty, workingValues, dateStr, timeZone, newBlockId, editingBlock, formInitial]);
+
+  useEffect(() => blockDeploymentRefreshWhile(() => dirty || writing || scanning || showPreview),
+    [dirty, writing, scanning, showPreview]);
+
+  const clearDraft = () => {
+    if (user?.id) writeDeploymentDraft(user.id, PLANNER_DRAFT, null);
+    setRecoverable(null);
+  };
+
+  const closeBlockForm = () => {
+    setShowAdd(false);
+    clearDraft();
+  };
+
+  const restoreBlockForm = (saved: PlannerDraft) => {
+    setSelectedDate(parseISO(saved.date));
+    setTimeZone(saved.timeZone);
+    setNewBlockId(saved.newBlockId);
+    setEditingBlock(saved.editingBlock);
+    setFormTitle(saved.title);
+    setFormStartHour(saved.start);
+    setFormEndHour(saved.end);
+    setFormCategory(saved.category);
+    setFormNotes(saved.notes);
+    setFormRepeat(saved.repeat);
+    setFormInitial(saved.initial);
+    setShowAdd(true);
+    setRecoverable(null);
+  };
+
   const dayOfWeek = getDay(selectedDate);
   const dayKey = ["admin-planner-day", user?.id, dateStr];
   const recurringKey = ["admin-planner-recurrences", user?.id];
@@ -278,6 +362,7 @@ export default function AdminCalendar() {
   const performWrite = async (operation: () => Promise<void>) => {
     if (writeInFlight.current) return;
     writeInFlight.current = true;
+    const releaseSubmission = holdDeploymentSubmission();
     setWriting(true);
     try {
       await Promise.all([
@@ -289,6 +374,7 @@ export default function AdminCalendar() {
       toast.error("Could not confirm the calendar change", { description: "Your previous view and any unsaved entries are still available." });
       playSound("error");
     } finally {
+      releaseSubmission();
       writeInFlight.current = false;
       setWriting(false);
     }
@@ -313,6 +399,7 @@ export default function AdminCalendar() {
   const openAddDialog = (hour?: number) => {
     setEditingBlock(null);
     setNewBlockId(crypto.randomUUID());
+    setFormInitial(formSnapshot({ title: "", start: hour ?? 9, end: (hour ?? 9) + 1, category: "admin", notes: "", repeat: "none" }));
     setFormTitle("");
     setFormStartHour(hour ?? 9);
     setFormEndHour((hour ?? 9) + 1);
@@ -325,6 +412,10 @@ export default function AdminCalendar() {
   // Open edit dialog
   const openEditDialog = (block: CalendarBlock) => {
     setEditingBlock(block);
+    setFormInitial(formSnapshot({
+      title: block.title, start: block.start_hour, end: block.end_hour,
+      category: block.category, notes: block.notes ?? "", repeat: "none",
+    }));
     setFormTitle(block.title);
     setFormStartHour(block.start_hour);
     setFormEndHour(block.end_hour);
@@ -364,7 +455,7 @@ export default function AdminCalendar() {
       }
       toast.success(editingBlock ? "Block updated" : formRepeat !== "none" ? "Recurring block created" : "Block added");
       playSound("success");
-      setShowAdd(false);
+      closeBlockForm();
     });
   };
 
@@ -568,6 +659,14 @@ export default function AdminCalendar() {
           </div>
         )}
 
+        {recoverable && !showAdd && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-border p-3" role="status">
+            <span className="mr-auto text-sm">Unsaved planner draft</span>
+            <Button size="sm" variant="ghost" onClick={clearDraft}>Discard</Button>
+            <Button size="sm" disabled={writing} onClick={() => restoreBlockForm(recoverable)}>Restore draft</Button>
+          </div>
+        )}
+
         {/* Recurring Blocks Banner */}
         {pendingRecurring.length > 0 && (
           <motion.div
@@ -729,8 +828,8 @@ export default function AdminCalendar() {
       </Dialog>
 
       {/* Add/Edit Block Dialog */}
-      <Dialog open={showAdd} onOpenChange={(open) => { if (!writing) setShowAdd(open); }}>
-        <DialogContent>
+      <Dialog open={showAdd} onOpenChange={(open) => { if (!open && !writing) closeBlockForm(); }}>
+        <DialogContent data-deployment-draft-managed>
           <DialogHeader>
             <DialogTitle>{editingBlock ? "Edit Time Block" : "Add Time Block"}</DialogTitle>
           </DialogHeader>
@@ -802,7 +901,7 @@ export default function AdminCalendar() {
             )}
           </fieldset>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAdd(false)} disabled={writing}>Cancel</Button>
+            <Button variant="outline" onClick={closeBlockForm} disabled={writing}>Cancel</Button>
             <Button onClick={handleSaveBlock} disabled={writing || !formTitle.trim() || formEndHour <= formStartHour}>
               {writing ? "Saving…" : editingBlock ? "Save Changes" : formRepeat !== "none" ? "Create Recurring" : "Add Block"}
             </Button>

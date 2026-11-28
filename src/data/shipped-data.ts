@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Deployment refresh waits while forms are edited or a save is running. Supported draft fields can be recovered in the same tab, including Planner block edits.",
+    detail: "Service-worker updates, version checks, and stale-chunk recovery share the same refresh gate. Drafts are scoped to the signed-in account and the browser tab.",
+    commit: "mp-gap-c6",
+  },
+  {
+    ts: "2026-11-28",
     label: "The Planner waits for a save receipt before changing the schedule. Pick a timezone for both Google Calendar and calendar file exports.",
     detail: "Completion, removal, rescheduling, scan import, and recurring actions require a confirmed result. Creating a recurring block and its first occurrence is one transaction.",
     commit: "mp-gap-c5",

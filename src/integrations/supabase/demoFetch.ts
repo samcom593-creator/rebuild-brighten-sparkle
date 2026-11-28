@@ -38,6 +38,7 @@
  * by "did masking succeed" — the user is told they are in demo mode either way.
  */
 
+import { holdDeploymentSubmission } from "@/lib/deploymentRefresh";
 import { boundedFetch } from "./boundedFetch";
 import { isDemoMode, maskPayload, primeNames } from "@/lib/demoMode";
 
@@ -124,13 +125,16 @@ export async function demoFetch(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
-  const response = await boundedFetch(input, init);
+  const method = methodOf(input, init);
+  const submission = ["POST", "PATCH", "PUT", "DELETE"].includes(method)
+    ? holdDeploymentSubmission() : null;
+  const response = await boundedFetch(input, init).finally(() => submission?.());
 
   if (!isDemoMode()) return response;
 
   const url = urlOf(input);
   const isData = url.includes("/rest/v1") || url.includes("/functions/v1");
-  if (!isData || !isReadResponse(url, methodOf(input, init))) return response;
+  if (!isData || !isReadResponse(url, method)) return response;
   if (!response.ok) return response;
 
   const contentType = response.headers.get("content-type") ?? "";

@@ -1,3 +1,5 @@
+import { deploymentRefreshBlocked, requestDeploymentRefresh } from "./deploymentRefresh";
+
 const RECOVERY_KEY = "apex.chunk-recovery.started-at";
 const RECOVERY_QUERY = "_apex_refresh";
 const RECOVERY_COOLDOWN_MS = 2 * 60 * 1000;
@@ -39,27 +41,28 @@ export async function recoverFromChunkError(error: unknown): Promise<boolean> {
 
   if (!canRecoverFromChunkError()) return false;
 
-  window.sessionStorage.setItem(RECOVERY_KEY, String(Date.now()));
+  if (reloading) return true;
   reloading = true;
-
-  try {
-    if ("serviceWorker" in navigator) {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(registrations.map((registration) => registration.unregister()));
-    }
-
-    if ("caches" in window) {
-      const cacheNames = await window.caches.keys();
-      const ownedCaches = cacheNames.filter((name) =>
-        /apex|workbox-precache|supabase-rest/i.test(name),
-      );
-      await Promise.all(ownedCaches.map((name) => window.caches.delete(name)));
-    }
-  } finally {
-    const next = new URL(window.location.href);
-    next.searchParams.set(RECOVERY_QUERY, Date.now().toString(36));
-    window.location.replace(next.toString());
-  }
+  requestDeploymentRefresh({
+    priority: 3,
+    prepare: async () => {
+      if ("serviceWorker" in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.allSettled(registrations.map((registration) => registration.unregister()));
+      }
+      if ("caches" in window) {
+        const cacheNames = await window.caches.keys();
+        const ownedCaches = cacheNames.filter((name) => /apex|workbox-precache|supabase-rest/i.test(name));
+        await Promise.allSettled(ownedCaches.map((name) => window.caches.delete(name)));
+      }
+    },
+    reload: () => {
+      window.sessionStorage.setItem(RECOVERY_KEY, String(Date.now()));
+      const next = new URL(window.location.href);
+      next.searchParams.set(RECOVERY_QUERY, Date.now().toString(36));
+      window.location.replace(next.toString());
+    },
+  });
 
   return true;
 }
@@ -72,7 +75,7 @@ export function installChunkRecovery(): void {
     // the import to undefined; without a reload React.lazy then crashed on ".default" and the
     // tab showed "Something went wrong" instead of a real, recoverable chunk error.
     if (!reloading && !canRecoverFromChunkError()) return;
-    event.preventDefault();
+    if (!deploymentRefreshBlocked()) event.preventDefault();
     const payload = (event as Event & { payload?: unknown }).payload;
     void recoverFromChunkError(payload);
   });

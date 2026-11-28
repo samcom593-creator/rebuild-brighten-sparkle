@@ -9,7 +9,7 @@
 //
 // Recording playback uses the authorized private copy selected by the internal call ID.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -137,6 +138,8 @@ export default function ReadyModeIntegration() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
+  const settingsDirty = Object.keys(editValues).length > 0;
+  useEffect(() => blockDeploymentRefreshWhile(() => settingsDirty || busy), [settingsDirty, busy]);
 
   const settings = useQuery({
     queryKey: ["readymode-settings"],
@@ -600,7 +603,7 @@ export default function ReadyModeIntegration() {
             )}
           </GlassCard>
 
-          {settings.isSuccess && <GlassCard className="p-5 space-y-3">
+          {settings.isSuccess && <GlassCard data-deployment-form="readymode-settings" aria-busy={busy} className="p-5 space-y-3">
             {SETTING_KEYS.map((k) => {
               const current = settingsByKey[k]?.value ?? "";
               const isSecret = k.includes("key") || k.includes("secret");
@@ -608,6 +611,7 @@ export default function ReadyModeIntegration() {
                 <div key={k}>
                   <Label className="text-xs uppercase tracking-wider text-muted-foreground">{k}</Label>
                   <Input
+                    name={k}
                     type={isSecret ? "password" : "text"}
                     value={editValues[k] ?? current}
                     onChange={(e) => setEditValues((p) => ({ ...p, [k]: e.target.value }))}

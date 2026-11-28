@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { format } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
+import { readDeploymentDraft, writeDeploymentDraft } from "@/lib/deploymentDrafts";
 import AdminCalendar from "@/pages/AdminCalendar";
 
 const state = vi.hoisted(() => ({
@@ -55,5 +56,20 @@ describe("planner save receipts", () => {
     expect(state.success).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTitle("Toggle complete"));
     expect(await screen.findByText("1/1 blocks")).toBeInTheDocument();
+  });
+
+  it("can restore a draft and clears it after an explicit discard", async () => {
+    writeDeploymentDraft("planner-user", "planner:block", {
+      date: block.block_date, timeZone: "America/Chicago", newBlockId: "draft-block",
+      editingBlock: null, title: "Unfinished plan", start: 9, end: 10,
+      category: "admin", notes: "Draft notes", repeat: "weekly", initial: "{}",
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><AdminCalendar /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Restore draft" }));
+    expect(await screen.findByRole("textbox", { name: "Block title" })).toHaveValue("Unfinished plan");
+    expect(screen.getByRole("textbox", { name: "Block notes" })).toHaveValue("Draft notes");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(readDeploymentDraft("planner-user", "planner:block")).toBeNull();
   });
 });

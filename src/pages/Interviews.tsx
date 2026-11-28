@@ -72,6 +72,11 @@ type OnboardingResponse = {
   calls: OnboardingCall[]; truth: OnboardingTruth | null; gaps: OnboardingGap[];
   role: ActorRole; generatedAt: string;
 };
+function hasSnapshotMetadata(value: { role?: string; generatedAt?: string } | null | undefined) {
+  return Boolean(value && (value.role === "executive" || value.role === "recruiter" || value.role === "va")
+    && typeof value.generatedAt === "string" && Number.isFinite(Date.parse(value.generatedAt)));
+}
+
 type Tab = "open" | "overdue" | "upcoming" | "hired" | "all" | "onboarding";
 type SortMode = "priority" | "appointment" | "newest";
 type HireFilter = "all" | "licensed" | "unlicensed" | "needs_action";
@@ -220,6 +225,11 @@ export default function Interviews() {
     queryFn: async () => {
       const { data, error } = await supabase.functions.invoke("interviews-pipeline");
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      if (!hasSnapshotMetadata(data) || !Array.isArray(data.applicants) || !Array.isArray(data.activeHires)
+        || !data.counts || typeof data.counts !== "object" || Array.isArray(data.counts)) {
+        throw new Error("The interview queue returned an invalid snapshot.");
+      }
       return data as PipelineResponse;
     },
     staleTime: 60_000,
@@ -253,6 +263,9 @@ export default function Interviews() {
       const { data, error } = await supabase.functions.invoke("interviews-pipeline", { body: { list: "onboarding_calls" } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
+      if (!hasSnapshotMetadata(data) || !Array.isArray(data.calls) || !Array.isArray(data.gaps)) {
+        throw new Error("Onboarding calls returned an invalid snapshot.");
+      }
       return data as OnboardingResponse;
     },
     staleTime: 60_000,
@@ -528,8 +541,12 @@ export default function Interviews() {
     return <HireLaunchBoard searchTerm={query} />;
   };
 
-  const activeGeneratedAt = tab === "onboarding" ? onboarding.data?.generatedAt : pipeline.data?.generatedAt;
-  const refreshing = tab === "onboarding" ? onboarding.isFetching : pipeline.isFetching;
+  const activeFeed = tab === "onboarding" ? onboarding : pipeline;
+  const activeGeneratedAt = activeFeed.data?.generatedAt;
+  const refreshing = activeFeed.isFetching;
+  const statusLabel = activeFeed.isError
+    ? activeFeed.data ? "Last good snapshot" : "Queue unavailable"
+    : activeFeed.data ? "Live queue" : "Loading queue";
   const stageCounts = pipeline.data?.counts ?? {};
   const operatingFunnel = [
     { label: "Needs contact", value: (stageCounts.appointment_set ?? 0) + (stageCounts.no_show ?? 0), detail: "Booked or missed", target: "open" as Tab },
@@ -569,11 +586,10 @@ export default function Interviews() {
         eyebrow="Recruiting operations · live"
         title="Interview Control Room"
         subtitle="One operating screen to contact the next candidate, recover missed calls, make hiring decisions, and launch every new hire into the right onboarding path."
-        statusLabel={pipeline.isError ? "Last good snapshot" : "Live interview queue"}
+        statusLabel={statusLabel}
         updatedLabel={activeGeneratedAt ? format(new Date(activeGeneratedAt), "h:mm a") : null}
         actions={
           <>
-            {shareUrl && <Button size="sm" className="h-10 bg-[#C9A961] font-bold text-black hover:bg-[#C9A961]/90" onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); toast.success("Candidate link copied"); } catch { toast.error("Copy failed"); } }}><Link2 className="h-4 w-4" /> Copy candidate link</Button>}
             <Button size="sm" variant="outline" className="h-10 border-border bg-white/[0.04] text-foreground hover:bg-white/10 hover:text-white" onClick={refreshActiveTab} disabled={refreshing}>
               <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> Refresh live data
             </Button>
@@ -717,7 +733,9 @@ export default function Interviews() {
             <Button key={key} type="button" size="sm" variant={tab === key ? "default" : "ghost"} onClick={() => switchTab(key)} aria-pressed={tab === key} className={`h-11 shrink-0 rounded-xl px-3 ${tab === key ? "shadow-md" : "text-muted-foreground"}`}>
               {label}
               <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${tab === key ? "bg-black/15" : "bg-muted"}`}>
-                {key === "open" ? openAll.length : key === "overdue" ? overdue.length : key === "upcoming" ? upcoming.length : key === "hired" ? activeHires.length : key === "onboarding" ? onboardingWork : applicants.length}
+                {key === "onboarding" ? (onboarding.data ? onboardingWork : "—") : !pipeline.data ? "—"
+                  : key === "open" ? openAll.length : key === "overdue" ? overdue.length
+                    : key === "upcoming" ? upcoming.length : key === "hired" ? activeHires.length : applicants.length}
               </span>
             </Button>
           ))}

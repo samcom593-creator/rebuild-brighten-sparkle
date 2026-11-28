@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The interview workspace labels unavailable feeds and keeps its tabs usable if an interview or onboarding snapshot is invalid.",
+    commit: "mp-gap-walkthrough-interviews",
+  },
+  {
+    ts: "2026-11-28",
     label: "Referral history distinguishes an unlinked account from an empty or unavailable history. Manual referral submission requires a linked agent profile and a confirmed save.",
     commit: "mp-gap-walkthrough-referrals",
   },

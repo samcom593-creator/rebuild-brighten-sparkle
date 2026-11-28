@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "ReadyMode shows the full daily call count and identifies each feed that is unavailable or failed to load.",
+    detail: "The call list still shows the most recent 200. Daily and unmapped totals come from exact counts, and roster read errors no longer report an empty cancellation list.",
+    commit: "mp-gap-c4",
+  },
+  {
+    ts: "2026-11-28",
     label: "System Health shows failed checks, unknown readings, pending restarts, and confirmed recoveries. Only a recorded successful run can confirm a cron recovery.",
     detail: "The dashboard and checker share one validated report. Each scheduled slot can be claimed once, and an HTTP refusal records a failed restart.",
     commit: "mp-gap-c3",

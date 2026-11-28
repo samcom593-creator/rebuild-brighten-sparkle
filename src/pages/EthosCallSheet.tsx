@@ -147,6 +147,7 @@ export default function EthosCallSheet({
 
   const rows = useMemo(() => sheet.data?.rows ?? [], [sheet.data]);
   const seesAll = sheet.data?.sees_all === true;
+  const identityReview = sheet.data?.identity_review;
   const today = getBusinessDayKey();
 
   const leaders = useMemo(() => {
@@ -288,12 +289,23 @@ export default function EthosCallSheet({
     try {
       const parsed = parseEthosExport(await file.text());
       if (parsed.error) throw new Error(parsed.error);
-      const { data, error } = await (supabase.rpc as unknown as RpcFn<{ ok?: boolean; people?: number; new_people?: number; with_phone?: number }>)(
+      const { data, error } = await (supabase.rpc as unknown as RpcFn<{
+        ok?: boolean;
+        people?: number;
+        new_people?: number;
+        with_phone?: number;
+        identity_review?: number;
+      }>)(
         "ethos_call_sheet_import",
         { p_rows: parsed.rows, p_snapshot_on: today },
       );
       if (error || !data?.ok) throw new Error(error?.message || "The export was not loaded");
-      toast.success(`Loaded ${data.people ?? parsed.rows.length} people (${data.new_people ?? 0} new, ${data.with_phone ?? 0} with a number)`);
+      const loaded = `Loaded ${data.people ?? parsed.rows.length} people (${data.new_people ?? 0} new, ${data.with_phone ?? 0} with a number)`;
+      if (data.identity_review) {
+        toast.warning(`${loaded}. ${data.identity_review} need identity review.`);
+      } else {
+        toast.success(loaded);
+      }
       await qc.invalidateQueries({ queryKey: QUERY_KEY });
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : "The export was not loaded");
@@ -356,6 +368,24 @@ export default function EthosCallSheet({
             if (file) void loadExport(file);
           }}
         />
+      )}
+
+      {seesAll && identityReview && identityReview.length > 0 && (
+        <section aria-label="Ethos identity review" className="rounded-lg border border-amber-500/35 p-4">
+          <h2 className="font-semibold text-foreground">Ethos identity review ({identityReview.length})</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Verify these export records before assigning them to agent accounts.</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {identityReview.map((record) => (
+              <li key={record.id} className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-medium text-foreground">{record.full_name}</span>
+                <span className="text-muted-foreground">{record.npn ? `NPN ${record.npn}` : "No NPN in export"}</span>
+                <span className="text-muted-foreground">
+                  {record.reason === "npn_conflict" ? "Conflicting NPNs" : "Agent match could not be verified"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <GlassCard className="p-4">

@@ -13,6 +13,12 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Ethos export rows with conflicting NPNs or ambiguous agent matches go to identity review.",
+    detail: "MP-GAP-A2. One of 89 current Ethos rows pointed to an agent with a different NPN. The importer now checks canonical identity before linking or creating a record and retains unresolved export rows for owner review.",
+    commit: "mp-gap-a2",
+  },
+  {
+    ts: "2026-11-28",
     label: "My Team and Bring back show Ethos evidence only through their existing agent visibility checks.",
     detail: "MP-GAP-A1. Removed direct browser access to the internal Ethos evidence function. Both My Team reads continue to check roster and agent scope before reading premium, chargeback, and contracting details.",
     commit: "mp-gap-a1",

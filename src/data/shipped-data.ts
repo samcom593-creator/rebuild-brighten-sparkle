@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "The sign-in page tells you to use your account email and password or request a sign-in link.",
+    commit: "mp-gap-d3",
+  },
+  {
+    ts: "2026-11-28",
     label: "Recruiting Pipeline, Hiring Pipeline, and Email Delivery Log search their full histories and show exactly how many results match. Each list has pages so older records stay reachable.",
     commit: "mp-gap-d2",
   },

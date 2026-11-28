@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-11-28",
+    label: "Instagram inbox and Brand Command show retryable feed errors if their response is incomplete.",
+    commit: "mp-gap-walkthrough-social-feeds",
+  },
+  {
+    ts: "2026-11-28",
     label: "The agency earnings card shows a retryable error when its figures are unavailable, and the rest of the dashboard stays open.",
     commit: "mp-gap-walkthrough-agency-earnings",
   },

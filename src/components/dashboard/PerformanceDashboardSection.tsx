@@ -88,7 +88,7 @@ export function PerformanceDashboardSection({
       transition={{ delay: 0.2 }}
     >
       <GlassCard className="p-8 relative overflow-hidden">
-        {/* Powered by Apex - subtle branding */}
+        {/* Powered by Galaxy - subtle branding (Apex->Galaxy rebrand; keep this comment in sync with the rendered string below) */}
         <span className="absolute top-3 right-4 text-[11px] text-muted-foreground/40 font-medium tracking-wider uppercase">
           Powered by Galaxy
         </span>

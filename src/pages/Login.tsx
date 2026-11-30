@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useSoundEffects } from "@/hooks/useSoundEffects";
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 import { homeForRoles } from "@/lib/homeForRoles";
+import { readLoginReturn, type LoginReturnLocation } from "@/lib/loginReturn";
 
 const agentReturnPaths = new Set([
   "/dashboard", "/agent-portal", "/dashboard/my-leads", "/dashboard/agent-pipeline",
@@ -37,13 +38,7 @@ export default function Login() {
   const location = useLocation();
   // Return to the page the visitor was trying to open (ProtectedRoute passes it as state.from),
   // instead of always dumping them on /dashboard. Only honor a safe internal path.
-  const fromRaw = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
-  const pathname = fromRaw?.pathname;
-  const safeFrom = pathname && /^\/(?!\/)/.test(pathname) && !/[\\?#]/.test(pathname)
-    && !pathname.split("/").some(part => part === "." || part === "..")
-    && !/^\/(login|agent-login|magic-login|reset-password)\b/.test(pathname)
-    ? `${pathname}${fromRaw?.search?.startsWith("?") ? fromRaw.search : ""}`
-    : null;
+  const returnTo = readLoginReturn((location.state as { from?: LoginReturnLocation } | null)?.from);
   const passwordRequest = useRef(false);
 
   const destinationFor = async (userId: string, fallback: string) => {
@@ -51,7 +46,7 @@ export default function Login() {
     const home = homeForRoles((roles ?? []).map(role => role.role as string), fallback);
     if (home === "admin/recovery-queue" || home === "va-team") return `/${home}`;
     const isStaffHome = home === "dashboard" && roles?.some(role => role.role === "admin" || role.role === "manager");
-    if (safeFrom && (isStaffHome || (pathname && agentReturnPaths.has(pathname)))) return safeFrom;
+    if (returnTo && (isStaffHome || agentReturnPaths.has(returnTo.pathname))) return returnTo.href;
     return `/${home}`;
   };
   const [isLoading, setIsLoading] = useState(false);

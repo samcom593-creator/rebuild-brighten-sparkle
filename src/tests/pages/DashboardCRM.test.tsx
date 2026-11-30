@@ -85,6 +85,8 @@ vi.mock("@/integrations/supabase/client", () => {
         return { data: roster.map((r) => ({ agent_id: r.agent_id, full_name: r.full_name, email: r.email, phone: r.phone })), error: null };
       case "crm_agent_free_leads_status":
         return { data: roster.map((r) => ({ agent_id: r.agent_id, qualifies: r.free_leads_qualified ?? false, reason: "", needed_for_qual: r.free_leads_needed_for_qual ?? null })), error: null };
+      case "team_checkin_workspace":
+        return { data: { today: "2026-10-31", deadlines: [], history: [], recent_checkins: [], due_count: 0, open_count: 0 }, error: null };
       case "crm_agent_profile_facts":
         return db.profilesError ? { data: null, error: { message: db.profilesError } } : { data: db.profiles, error: null };
       default:
@@ -222,7 +224,7 @@ describe("My Team: four numbers, one list", () => {
     expect(shownNames()).toEqual(["Ann Lee", "Bo Chen", "Lee Learner", "Quinn Quiet", "Cara Canon", "Sal Seller", "Sam Owner (you)"]);
   });
 
-  it("each row says the step in words beside its colour, one fact, and offers Call, Text, Talked and Links", async () => {
+  it("each row says the step in words beside its colour, one fact, and offers Call, Text, Talked, Meet and Links", async () => {
     renderPage();
     await screen.findByText("Ann Lee");
     expect(rowOf("Ann Lee").getByText("No sale yet")).toBeInTheDocument();
@@ -239,12 +241,21 @@ describe("My Team: four numbers, one list", () => {
     expect(rowOf("Ann Lee").queryByText(/Upline/)).toBeNull();
     for (const li of within(screen.getByRole("list", { name: "Everyone" })).getAllByRole("listitem")) {
       const actions = within(li).queryAllByRole("link").length + within(li).getAllByRole("button").length - 1; // minus the row itself
-      // Your own row only opens your card; everyone else with a phone gets Call, Text, Talked and Links.
+      // Your own row only opens your card; everyone else with a phone gets Call, Text, Talked, Meet and Links.
       const isMe = within(li).queryByText("(you)") !== null;
-      expect(actions).toBe(isMe ? 1 : 4);
+      expect(actions).toBe(isMe ? 1 : 5);
     }
     // No contracting status, overdue wording or follow-up plan on any row.
     expect(within(screen.getByRole("list", { name: "Everyone" })).queryByText(/overdue|behind|follow-up|first contract|agentlink/i)).toBeNull();
+  });
+
+  it("Meet opens the named person's check-in and Fireflies capture", async () => {
+    renderPage();
+    await screen.findByText("Ann Lee");
+    fireEvent.click(rowOf("Ann Lee").getByRole("button", { name: "Meet with Ann Lee" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(card().getByRole("heading", { name: "Ann Lee" })).toBeInTheDocument();
+    expect(card().getByRole("link", { name: "Record with Fireflies" })).toHaveAttribute("href", "https://app.fireflies.ai/");
   });
 
   it("Call dials and opens the person's card; dialing records nothing", async () => {

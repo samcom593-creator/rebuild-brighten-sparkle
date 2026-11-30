@@ -81,9 +81,15 @@ export const FLAG_BADGE: Record<string, { label: string; cls: string }> = {
   current_client: { label: "Current client", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
 };
 
+export const POS_POLICY_AGE_OPTIONS = [
+  { value: "under_9mo", label: "Under 9 months" },
+  { value: "9mo_plus", label: "9 months or older" },
+  { value: "unknown", label: "Policy date unavailable" },
+] as const;
+
 export function flagBadges(flags: Record<string, unknown>, under9: boolean) {
   const out: { key: string; label: string; cls: string }[] = [];
-  if (under9) out.push({ key: "u9", label: "Under 9mo", cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" });
+  if (under9) out.push({ key: "u9", label: "Lead age under 9mo", cls: "bg-amber-500/15 border-amber-500/40 text-amber-300" });
   for (const [k, v] of Object.entries(flags ?? {})) {
     if (v === true && FLAG_BADGE[k]) out.push({ key: k, ...FLAG_BADGE[k] });
   }

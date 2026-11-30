@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
-import { LEAD_STATUS_BUTTONS, TIER_STYLE, canDial, flagBadges, formatLabel, isOpenLead, leadStatusLabel, tierLabel, tierLegendFor } from "@/lib/leadBundles";
+import { POS_POLICY_AGE_OPTIONS, LEAD_STATUS_BUTTONS, TIER_STYLE, canDial, flagBadges, formatLabel, isOpenLead, leadStatusLabel, tierLabel, tierLegendFor } from "@/lib/leadBundles";
 import { recordDialTap } from "@/lib/leadDialTap";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { holdLabels } from "@/lib/leadManagerFilters";
@@ -244,6 +244,8 @@ export default function MyLeads() {
   const [searchParams, setSearchParams] = useSearchParams();
   const posOnly = searchParams.get("category") === "pos";
   const [posSourceFilter, setPosSourceFilter] = useState("");
+  const [posPolicyAge, setPosPolicyAge] = useState("");
+  const [posDepartedOnly, setPosDepartedOnly] = useState(false);
   const setPosOnly = (enabled: boolean) => {
     setSearchParams(params => {
       const next = new URLSearchParams(params);
@@ -252,6 +254,8 @@ export default function MyLeads() {
       return next;
     }, { replace: true });
     setPosSourceFilter("");
+    setPosPolicyAge("");
+    setPosDepartedOnly(false);
     setActiveId(null);
   };
   const orderRef = useRef<string[]>([]);
@@ -390,13 +394,15 @@ export default function MyLeads() {
   const matchingRows = rows.filter(row => {
     const source = assignedPosSource(row);
     return (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
-      && (!posOnly || (source !== null && (!posSourceFilter || posSourceFilter === source)))
+      && (!posOnly || (source !== null && (!posSourceFilter || posSourceFilter === source)
+        && (!posPolicyAge || posPolicyAge === (row.attrs?.pos_policy_age ?? "unknown"))
+        && (!posDepartedOnly || row.attrs?.pos_departed_producer === true)))
       && matchesLeadQuery(search, [row.first_name, row.last_name, row.email, row.state, row.bundle_name, source], []);
   });
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
   const visible = show === "open" || show === "scheduled" ? [...matched].sort((a, b) => compareLeadResponse(a, b, clock)) : matched;
-  const pagination = useLeadPagination(visible, JSON.stringify([show, search, stateFilter, bundleFilter, posOnly, posSourceFilter]));
+  const pagination = useLeadPagination(visible, JSON.stringify([show, search, stateFilter, bundleFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
@@ -517,6 +523,13 @@ export default function MyLeads() {
               {posOnly && <LeadFilterSelect label="POS source" value={posSourceFilter} onChange={(value) => { setPosSourceFilter(value); setActiveId(null); }}>
                 <option value="">All POS sources</option>{posSources.map(source => <option key={source}>{source}</option>)}
               </LeadFilterSelect>}
+              {posOnly && <LeadFilterSelect label="Policy age" value={posPolicyAge} onChange={(value) => { setPosPolicyAge(value); setActiveId(null); }}>
+                <option value="">All policy ages</option>{POS_POLICY_AGE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </LeadFilterSelect>}
+              {posOnly && <label className="flex min-h-11 items-center gap-2 self-end text-sm">
+                <input type="checkbox" checked={posDepartedOnly} onChange={event => { setPosDepartedOnly(event.target.checked); setActiveId(null); }} />
+                Departed agents only
+              </label>}
               <LeadFilterSelect label="Lead state" value={stateFilter} onChange={(value) => { setStateFilter(value); setActiveId(null); }}>
                 <option value="">All states</option>{states.map((state) => <option key={state} value={state}>{state}</option>)}
               </LeadFilterSelect>
@@ -627,9 +640,14 @@ export default function MyLeads() {
                           </div>
                         )}
                         {(() => {
-                          const chips = flagBadges((l.attrs ?? {}) as Record<string, unknown>, l.attrs?.under_9mo === true);
                           const posSource = assignedPosSource(l);
-                          if (posSource) chips.unshift({ key: "pos-source", label: `POS · ${posSource}`, cls: "bg-primary/10 text-primary" });
+                          const chips = flagBadges(l.attrs ?? {}, !posSource && l.attrs?.under_9mo === true);
+                          if (posSource) {
+                            const age = POS_POLICY_AGE_OPTIONS.find(option => option.value === (l.attrs?.pos_policy_age ?? "unknown"));
+                            if (age) chips.unshift({ key: "pos-policy-age", label: age.label, cls: "" });
+                            if (l.attrs?.pos_departed_producer === true) chips.unshift({ key: "departed-producer", label: "Departed agent", cls: "" });
+                            chips.unshift({ key: "pos-source", label: `POS · ${posSource}`, cls: "bg-primary/10 text-primary" });
+                          }
                           return chips.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {chips.slice(0, 6).map((b) => (

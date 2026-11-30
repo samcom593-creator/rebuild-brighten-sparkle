@@ -30,6 +30,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { maskUsPhoneInput } from "@/lib/phone";
 import { toast } from "sonner";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { PublicLinkRetry } from "@/components/invitations/PublicLinkRetry";
+import { checkPublicLink } from "@/lib/publicLinkDeadline";
 import { DEAD_LINK_CODES, acceptanceRefusalMessage, deadLinkMessage } from "@/lib/invitationState";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -66,6 +68,7 @@ export default function JoinLink() {
   const nav = useNavigate();
 
   const [loadingPrefill, setLoadingPrefill] = useState(true);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const [invalid, setInvalid] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [wrongKind, setWrongKind] = useState(false);
@@ -83,6 +86,9 @@ export default function JoinLink() {
 
   useEffect(() => {
     let cancelled = false;
+    setInvalid(null);
+    setWrongKind(false);
+    setLoadingPrefill(true);
     async function load() {
       if (!token) {
         setInvalid("missing_token");
@@ -90,9 +96,8 @@ export default function JoinLink() {
         return;
       }
       try {
-        const { data, error } = await supabase.rpc("get_invite_token_prefill", {
-          p_token: token,
-        });
+        const { data, error } = await checkPublicLink(signal => supabase
+          .rpc("get_invite_token_prefill", { p_token: token }).abortSignal(signal));
         if (cancelled) return;
         if (error) {
           setInvalid("lookup_failed");
@@ -133,7 +138,7 @@ export default function JoinLink() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, lookupAttempt]);
 
   const canSubmit = useMemo(() => {
     return (
@@ -214,6 +219,7 @@ export default function JoinLink() {
   if (wrongKind) {
     return <InviteTokenInvalid reason="wrong_kind_use_hire" />;
   }
+  if (invalid === "lookup_failed") return <PublicLinkRetry onRetry={() => setLookupAttempt(attempt => attempt + 1)} />;
   if (invalid) {
     return <InviteTokenInvalid reason={invalid} />;
   }

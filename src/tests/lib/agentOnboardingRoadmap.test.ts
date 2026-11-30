@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { homeForRoles } from "@/lib/homeForRoles";
 
 const source = (file: string) => fs.readFileSync(path.resolve(__dirname, `../../../${file}`), "utf8");
 
@@ -74,7 +75,8 @@ describe("agent onboarding roadmap", () => {
   it("returns trained agents to the launch dashboard instead of skipping the roadmap", () => {
     expect(agentLogin).not.toContain('if (agent?.has_training_course)');
     expect(agentLogin).not.toContain('navigate("/onboarding-course", { replace: true })');
-    expect(agentLogin).toContain('|| "/agent-portal"');
+    expect(agentLogin).toContain("await destinationFor(userId)");
+    expect(homeForRoles(["agent"])).toBe("agent-portal");
   });
 
   it("makes Slack and the onboarding call the first post-hire contacts, with no staff name", () => {

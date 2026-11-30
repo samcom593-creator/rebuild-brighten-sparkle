@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Crown, Lock, Loader2, CheckCircle2 } from "lucide-react";
@@ -9,17 +9,14 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { clearPasswordRecovery, getPasswordRecoveryUser, subscribePasswordRecovery } from "@/lib/passwordRecoverySession";
 
 // PL-014 — destination for the magic-link in Supabase's password-reset email.
-// Supabase puts a `?code=...` (or `#access_token=...`) on the redirect URL and
-// the SDK exchanges it for a session automatically. Once that session is live,
-// `supabase.auth.updateUser({ password })` lands the new password on the user
-// and we send them back to /login.
-
+// The SDK consumes and verifies the recovery fragment before the form opens.
 export default function ResetPassword() {
   usePageTitle("Reset password · Galaxy Financial");
   const navigate = useNavigate();
-  const [sessionReady, setSessionReady] = useState(false);
+  const recoveryUserId = useSyncExternalStore(subscribePasswordRecovery, getPasswordRecoveryUser);
   const [linkInvalid, setLinkInvalid] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -27,22 +24,10 @@ export default function ResetPassword() {
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    const init = async () => {
-      // The SDK auto-exchanges ?code= for a session via detectSessionInUrl on import.
-      // We wait up to ~3s for the session to land, then surface a friendly error if it didn't.
-      const deadline = Date.now() + 3000;
-      while (Date.now() < deadline) {
-        const { data } = await supabase.auth.getSession();
-        if (cancelled) return;
-        if (data.session) { setSessionReady(true); return; }
-        await new Promise(r => setTimeout(r, 200));
-      }
-      if (!cancelled) setLinkInvalid(true);
-    };
-    init();
-    return () => { cancelled = true; };
-  }, []);
+    if (recoveryUserId || done) return;
+    const timeout = setTimeout(() => setLinkInvalid(true), 5000);
+    return () => clearTimeout(timeout);
+  }, [recoveryUserId, done]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,9 +37,16 @@ export default function ResetPassword() {
     if (password !== confirm) { toast.error("Passwords don't match"); return; }
     setSubmitting(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!recoveryUserId || session?.user.id !== recoveryUserId || getPasswordRecoveryUser() !== recoveryUserId) {
+        clearPasswordRecovery();
+        setLinkInvalid(true);
+        return;
+      }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setDone(true);
+      clearPasswordRecovery();
       toast.success("Password updated");
       setTimeout(() => navigate("/login", { replace: true }), 1500);
     } catch (err: any) {
@@ -93,7 +85,7 @@ export default function ResetPassword() {
         </div>
 
         <GlassCard className="p-4 sm:p-8">
-          {linkInvalid ? (
+          {linkInvalid && !recoveryUserId && !done ? (
             <div className="text-center space-y-4">
               <p className="text-sm text-destructive">
                 This reset link is invalid or expired. Request a new one from the login page.
@@ -107,7 +99,7 @@ export default function ResetPassword() {
               <CheckCircle2 className="h-12 w-12 text-primary mx-auto" />
               <p className="text-sm">Password updated. Redirecting to sign in…</p>
             </div>
-          ) : !sessionReady ? (
+          ) : !recoveryUserId ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>

@@ -235,6 +235,8 @@
     "public.client_leads_age_out",
     "public.client_pipeline_activity",
     "public.client_pipeline_overrides",
+    "public.client_service_bookings",
+    "public.client_service_cases",
     "public.codex_blockers",
     "public.commission_audit_log",
     "public.commission_ledger",

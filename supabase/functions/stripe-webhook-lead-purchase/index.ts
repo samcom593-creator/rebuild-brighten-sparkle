@@ -4,7 +4,8 @@ import Stripe from "https://esm.sh/stripe@14.25.0?target=deno";
 import { resolveOne, preferLiveAgent, AGENT_RANK_COLUMNS } from "../_shared/resolve-one.ts";
 
 // 2026-05-19: expanded to a full Stripe ingest pipeline.
-// Handles: checkout.session.completed, payment_intent.succeeded, charge.refunded,
+// Handles: checkout.session.completed, checkout.session.async_payment_succeeded,
+// payment_intent.succeeded, charge.refunded,
 // charge.dispute.{created,updated,closed}, customer.subscription.{created,updated,deleted},
 // invoice.payment_failed, invoice.payment_succeeded, payment_intent.payment_failed.
 //
@@ -105,6 +106,14 @@ serve(async (req) => {
   try {
     switch (event.type) {
       case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
+        if (event.data.object.payment_status === "unpaid") {
+          handlerNote = "checkout completed with payment pending";
+          break;
+        }
+        // Paid sessions and intentional zero-cost checkouts follow the same path.
+        handlerNote = await handlePaymentSuccess(supabase, event);
+        break;
       case "payment_intent.succeeded":
         handlerNote = await handlePaymentSuccess(supabase, event);
         break;

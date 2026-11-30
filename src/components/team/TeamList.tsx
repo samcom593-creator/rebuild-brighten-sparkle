@@ -35,7 +35,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
-  BadgeCheck, Check, ChevronDown, ChevronRight, Copy, Hourglass, Instagram, Link2, ListFilter, Mail, MessageSquare, Moon, Phone, RefreshCw,
+  BadgeCheck, Check, ChevronDown, ChevronRight, Copy, Hourglass, Instagram, Link2, ListFilter, Mail, MessageSquare, Mic, Moon, Phone, RefreshCw,
   Search, ShieldAlert, Target, TrendingUp, UserRound, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -132,6 +132,7 @@ export interface TeamListProps {
   /** Say whose team each person is on (owners, managers and support staff see more than their own). */
   showUpline: boolean;
   selectedId: string | null;
+  meetingEnabled?: boolean;
   onOpenPerson: (agentId: string) => void;
   /** The way to grow an empty team: Invite an agent, or Refer a recruit. */
   emptyAction?: ReactNode;
@@ -163,7 +164,7 @@ export interface TeamListProps {
 
 export function TeamList({
   members, status, error, staleSince, fetching = false, onRetry, factsState, onRetryFacts, todayKey, myAgentId,
-  showUpline, selectedId, onOpenPerson, emptyAction, pageActions, onMarkTalked, markTalkedBlocked, markingTalkedId = null,
+  showUpline, selectedId, meetingEnabled, onOpenPerson, emptyAction, pageActions, onMarkTalked, markTalkedBlocked, markingTalkedId = null,
   onEmailFirstSteps, emailingFirstStepsId = null, profileState, onRetryProfiles,
 }: TeamListProps) {
   const [params, setParams] = useSearchParams();
@@ -410,6 +411,7 @@ export function TeamList({
                   showUpline={showUpline}
                   myAgentId={myAgentId}
                   selected={selectedId === member.row.agent_id}
+                  meetingEnabled={meetingEnabled}
                   carrier={carrier.data?.[member.row.agent_id]}
                   onOpen={() => onOpenPerson(member.row.agent_id)}
                   onMarkTalked={onMarkTalked}
@@ -635,10 +637,11 @@ export function SendLinksMenu({ row, name, links, linksFailed, onEmailFirstSteps
  * list. Call and Text record nothing. Everyone on the team but you also gets Send links. Everyone else (no
  * phone, off the team, you) gets Open, which opens their card.
  */
-function RowActions({ member, name, isMe, onOpen, onMarkTalked, markTalkedBlocked, markingTalked, links, linksFailed, onEmailFirstSteps, emailingFirstSteps, className }: {
+function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, markTalkedBlocked, markingTalked, links, linksFailed, onEmailFirstSteps, emailingFirstSteps, className }: {
   member: TeamMember;
   name: string;
   isMe: boolean;
+  meetingEnabled?: boolean;
   onOpen: () => void;
   onMarkTalked?: (agentId: string) => void;
   markTalkedBlocked?: (agentId: string) => string | null;
@@ -657,12 +660,19 @@ function RowActions({ member, name, isMe, onOpen, onMarkTalked, markTalkedBlocke
   const sendLinks = theirs ? (
     <SendLinksMenu row={row} name={name} links={links} linksFailed={linksFailed} onEmailFirstSteps={onEmailFirstSteps} emailing={emailingFirstSteps} profile={member.profile} compact />
   ) : null;
+  const checkin = meetingEnabled && theirs ? (
+    <Button type="button" variant="outline" className="h-11 w-11 px-0 sm:w-auto sm:px-3"
+      aria-label={`Meet with ${name}`} title="Meet and record with Fireflies" onClick={onOpen}>
+      <Mic className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Meet</span>
+    </Button>
+  ) : null;
   if (!call) {
     return (
       <span className={cn("flex items-center gap-1.5", className)}>
         <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Open ${name}`} title={step.why} onClick={onOpen}>
           Open <ChevronRight className="h-4 w-4" aria-hidden />
         </Button>
+        {checkin}
         {sendLinks}
       </span>
     );
@@ -698,6 +708,7 @@ function RowActions({ member, name, isMe, onOpen, onMarkTalked, markTalkedBlocke
           <Check className="h-4 w-4" aria-hidden /> {markingTalked ? "Saving" : "Talked"}
         </Button>
       ) : null}
+      {checkin}
       {sendLinks}
     </span>
   );
@@ -760,7 +771,7 @@ function DropOffWord({ risk }: { risk: DropOffRisk }) {
  * one fact and their drop-off risk when it is high or medium, the facts that matter, and the actions. From
  * 1024px the step sits in its own column so rows read like a table.
  */
-function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, onOpen, carrier, onMarkTalked, markTalkedBlocked, markingTalked, links, linksFailed, onEmailFirstSteps, emailingFirstSteps }: {
+function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, meetingEnabled, onOpen, carrier, onMarkTalked, markTalkedBlocked, markingTalked, links, linksFailed, onEmailFirstSteps, emailingFirstSteps }: {
   member: TeamMember;
   carrier?: TeamCarrierStats;
   todayKey: string;
@@ -768,6 +779,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, on
   showUpline: boolean;
   myAgentId: string | null;
   selected: boolean;
+  meetingEnabled?: boolean;
   onOpen: () => void;
   onMarkTalked?: (agentId: string) => void;
   markTalkedBlocked?: (agentId: string) => string | null;
@@ -783,7 +795,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, on
   const name = r.full_name?.trim() || "Name not on file";
   const ids = { name: `team-${r.agent_id}-name`, status: `team-${r.agent_id}-status`, facts: `team-${r.agent_id}-facts`, profile: `team-${r.agent_id}-profile` };
   return (
-    <li className={cn("relative flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 transition-colors sm:px-4", ROW_HOVER, selected && "border-primary/50 bg-muted/40")}>
+    <li className={cn("relative flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 transition-colors sm:px-4", meetingEnabled && "max-md:flex-wrap", ROW_HOVER, selected && "border-primary/50 bg-muted/40")}>
       {/* On a phone the bubble gives its width to the name; the bar and the word carry the colour. */}
       <MemberBubble name={r.full_name} tone={stage.tone} className="hidden sm:inline-flex" />
       {/* The row's button is named by the person and described by where they are, so a screen reader hears
@@ -816,6 +828,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, on
         member={member}
         name={name}
         isMe={isMe}
+        meetingEnabled={meetingEnabled}
         onOpen={onOpen}
         onMarkTalked={onMarkTalked}
         markTalkedBlocked={markTalkedBlocked}
@@ -824,7 +837,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, on
         linksFailed={linksFailed}
         onEmailFirstSteps={onEmailFirstSteps}
         emailingFirstSteps={emailingFirstSteps}
-        className="relative z-10 shrink-0 lg:w-[22rem] lg:justify-end"
+        className={cn("relative z-10 shrink-0 lg:justify-end", meetingEnabled ? "max-md:basis-full max-md:justify-end lg:w-[25rem]" : "lg:w-[22rem]")}
       />
     </li>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { homeForRoles } from "@/lib/homeForRoles";
@@ -26,17 +26,20 @@ export default function MagicLogin() {
   const [resendEmail, setResendEmail] = useState("");
   const [resending, setResending] = useState(false);
 
-  useEffect(() => {
-    const token = searchParams.get("token");
+  const token = searchParams.get("token");
+  const lastVerifiedToken = useRef<string | null>(null);
 
+  useEffect(() => {
     if (!token) {
       setError({ message: "No login token provided", code: "MISSING_TOKEN" });
       setState("error");
       return;
     }
 
+    if (lastVerifiedToken.current === token) return;
+    lastVerifiedToken.current = token;
     verifyAndLogin(token);
-  }, [searchParams]);
+  }, [token]);
 
   // A generic "portal" link used to land EVERYONE in the agent portal, admins
   // included, so the owner signing in by link ended up outside his dashboard.
@@ -72,9 +75,12 @@ export default function MagicLogin() {
         // Extract real error from edge function response body
         let errorMsg = "Failed to verify link";
         let errorCode = "UNKNOWN_ERROR";
-        if (data?.error) {
-          errorMsg = data.error;
-          errorCode = data.code || "UNKNOWN_ERROR";
+        const failure = fnError?.context instanceof Response
+          ? await fnError.context.json().catch(() => null) // empty-catch-allow:magic-link-http-error-fallback
+          : data;
+        if (typeof failure?.error === "string") {
+          errorMsg = failure.error;
+          errorCode = failure.code || "UNKNOWN_ERROR";
         } else if (fnError?.message) {
           errorMsg = fnError.message;
         }
@@ -100,27 +106,27 @@ export default function MagicLogin() {
 
       // Use verifyOtp directly - no external redirect needed
       if (data.tokenHash && data.email) {
-        const { error: verifyError } = await supabase.auth.verifyOtp({
+        const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
           token_hash: data.tokenHash,
           type: "magiclink",
         });
 
-        if (verifyError) {
+        if (verifyError || !verified.session) {
           console.error("verifyOtp error:", verifyError);
           
           // Auto-retry once on OTP expiry - get a fresh token
-          if (verifyError.message?.includes("otp_expired") || verifyError.message?.includes("expired")) {
+          if (verifyError?.code === "otp_expired" || verifyError?.message?.includes("expired")) {
             const { data: retryData, error: retryFnError } = await supabase.functions.invoke("verify-magic-link", {
               body: { token },
             });
             
             if (!retryFnError && retryData?.success && retryData.tokenHash) {
-              const { error: retryVerifyError } = await supabase.auth.verifyOtp({
+              const { data: retrySession, error: retryVerifyError } = await supabase.auth.verifyOtp({
                 token_hash: retryData.tokenHash,
                 type: "magiclink",
               });
               
-              if (!retryVerifyError) {
+              if (!retryVerifyError && retrySession.session) {
                 // Retry succeeded
                 const home = await landingFor(dest);
                 setDestination(home);

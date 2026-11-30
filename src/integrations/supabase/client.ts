@@ -10,6 +10,7 @@ import { boundedFetch } from './boundedFetch';
 // demoFetch import and the global.fetch line below.
 import { demoFetch } from './demoFetch';
 import { sessionStorageForAuth } from './sessionStorage';
+import { trackPasswordRecovery } from '@/lib/passwordRecoverySession';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -18,6 +19,8 @@ const AUTH_STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-aut
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
+// Capture callback intent before the SDK consumes and removes the URL fragment.
+const openedRecoveryLink = new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     storageKey: AUTH_STORAGE_KEY,
@@ -26,6 +29,10 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
     autoRefreshToken: true,
   },
   global: { fetch: demoFetch },
+});
+
+supabase.auth.onAuthStateChange((event, session) => {
+  trackPasswordRecovery(openedRecoveryLink, event, session);
 });
 
 // boundedFetch is still the transport — demoFetch calls it. Referenced here so

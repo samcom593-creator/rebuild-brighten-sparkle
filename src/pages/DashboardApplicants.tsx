@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { Fragment, useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -339,37 +339,6 @@ function ApplicantsClassicView() {
   const [speedIndex, setSpeedIndex] = useState(0);
   const [detailAppId, setDetailAppId] = useState<string | null>(null);
 
-  const autoHealedRef = useRef(false);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        // Never call refreshSession() bare — it races the client's init/auto-
-        // refresh and throws "Auth session missing", which cascades to a forced
-        // logout. Read the session first, only refresh when actually near expiry,
-        // and pass the explicit session so it can't throw.
-        const { data: { session } } = await supabase.auth.getSession();
-        if (cancelled || !session) return;
-        const secondsLeft = (session.expires_at ?? 0) - Math.floor(Date.now() / 1000);
-        if (secondsLeft > 15 * 60) {
-          queryClient.invalidateQueries({ queryKey: ["applicants"] });
-          return;
-        }
-        const { data, error } = await supabase.auth.refreshSession(session);
-        if (cancelled) return;
-        if (error || !data?.session) {
-          console.warn("[DashboardApplicants] session refresh failed:", error);
-        } else {
-          queryClient.invalidateQueries({ queryKey: ["applicants"] });
-        }
-      } catch (e) {
-        console.warn("[DashboardApplicants] session refresh threw:", e);
-      }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   useEffect(() => {
     if (highlightedLeadId) {
       setStatusFilter("all");
@@ -604,38 +573,6 @@ function ApplicantsClassicView() {
   const fetchApplications = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["applicants"] });
   }, [queryClient]);
-
-  useEffect(() => {
-    if (autoHealedRef.current) return;
-    if (isLoading) return;
-    if (!queryData) return;
-    if (applications.length > 0) return;
-
-    autoHealedRef.current = true;
-    console.warn("[DashboardApplicants] auto-heal: 0 apps fetched · checking session");
-    (async () => {
-      try {
-        // 0 apps is NOT proof of an expired session — new agents, empty
-        // downlines and filtered views legitimately have zero. NEVER force a
-        // sign-out here (that logged real users out). Only nudge a refresh if
-        // the token is genuinely near expiry (the RLS-returns-0-on-expired-JWT
-        // case), guarded so it can't throw "session missing".
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return; // genuinely signed out — ProtectedRoute handles it
-        const secondsLeft = (session.expires_at ?? 0) - Math.floor(Date.now() / 1000);
-        if (secondsLeft > 15 * 60) return; // fresh token — 0 apps is real
-        const { data, error } = await supabase.auth.refreshSession(session);
-        if (error || !data?.session) {
-          console.warn("[auto-heal] session refresh failed:", error);
-          return;
-        }
-        toast.success("Session refreshed · reloading applications");
-        queryClient.invalidateQueries({ queryKey: ["applicants"] });
-      } catch (e) {
-        console.error("[auto-heal] threw:", e);
-      }
-    })();
-  }, [queryData, applications.length, isLoading, queryClient]);
 
   useEffect(() => {
     if (highlightedLeadId && applications.length > 0) {

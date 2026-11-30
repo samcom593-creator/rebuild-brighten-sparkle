@@ -439,9 +439,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { data, error };
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (scope: "global" | "local" = "global") => {
     const supabase = await getSupabase();
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope });
     return { error };
   }, []);
 
@@ -498,12 +498,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return React.createElement(
     AuthContext.Provider,
     { value },
-    React.createElement(IdleSessionGate, { enabled: !!user, onTimeout: signOut }),
+    React.createElement(IdleSessionGate, {
+      enabled: !!user,
+      onTimeout: () => signOut("local"),
+      onSignOut: signOut,
+    }),
     children
   );
 }
 
-function IdleSessionGate({ enabled, onTimeout }: { enabled: boolean; onTimeout: () => Promise<{ error: any }> }) {
+function IdleSessionGate({ enabled, onTimeout, onSignOut }: {
+  enabled: boolean;
+  onTimeout: () => Promise<{ error: any }>;
+  onSignOut: () => Promise<{ error: any }>;
+}) {
   const { showWarning, secondsRemaining, extendSession } = useIdleSession({
     enabled,
     onTimeout: async () => {
@@ -523,7 +531,7 @@ function IdleSessionGate({ enabled, onTimeout }: { enabled: boolean; onTimeout: 
       secondsRemaining,
       onStay: extendSession,
       onSignOut: () => {
-        void onTimeout();
+        void onSignOut();
       },
     }),
   );

@@ -45,7 +45,7 @@ begin
       then nullif(btrim(i.attrs->>'campaign'), '') end,
     case when i.source_kind='dialer' then nullif(btrim(i.attrs->>'source_file'), '') end
   from public.lead_bundle_items i
-  join public.agentlink_clients c on c.id::text = v_result->>'client_id'
+  join public.agentlink_clients c on c.id = (v_result->>'client_id')::uuid
   where i.id=p_item
   on conflict (client_id, lead_item_id) do nothing;
   return v_result;

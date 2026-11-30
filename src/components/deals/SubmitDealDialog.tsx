@@ -747,7 +747,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // (2026-11-27: concurrent retries of one submission convoyed on its idempotency
   // lock and each died at the 8s statement timeout). Never re-call the RPC here;
   // read the ledger for the receipt that attempt will leave.
-  const awaitReceiptByKey = async (): Promise<{ dealId: string; status: string } | null> => {
+  const awaitReceiptByKey = async (): Promise<{ dealId: string; status: string; compSplit?: boolean } | null> => {
     if (!user?.id) return null;
     for (let attempt = 0; attempt < RECEIPT_POLL_ATTEMPTS; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, RECEIPT_POLL_INTERVAL_MS));
@@ -759,7 +759,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         .limit(1);
       if (error) continue;
       const row = (rows ?? [])[0];
-      if (row?.id) return { dealId: row.id, status: row.status ?? "submitted" };
+      if (row?.id) return { dealId: row.id, status: row.status ?? "submitted", compSplit: Boolean(form.splitPartnerAgentId) };
       const { data: draft } = await supabase
         .from("deal_drafts" as never)
         .select("deal_id")
@@ -877,7 +877,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           toast.info("The server is still saving this deal from an earlier attempt. Checking for its receipt…");
           const recovered = await awaitReceiptByKey();
           if (recovered) {
-            finishWithReceipt({ ...recovered, downstreamState: "queued", correlationId: "recovered" });
+            finishWithReceipt({
+              ...recovered,
+              downstreamState: recovered.status === "shared_recorded" ? "shared_deal_linked" : "queued",
+              correlationId: "recovered",
+            });
             return;
           }
           queueCurrentDeal("still_saving");
@@ -889,7 +893,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         else toast.error(error?.message || "The deal could not be submitted. Your draft remains saved.");
         return;
       }
-      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches, pipelineLinked: data.pipelineLinked });
+      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches, pipelineLinked: data.pipelineLinked, compSplit: data.compSplit });
     } finally {
       release();
       setSaving(false);
@@ -897,10 +901,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   };
 
   const resetAfterClose = () => {
+    if (!receipt && !offlineReceipt) return;
     setSplitOpen(false);
     setSplitSearch("");
     setSplitPartnerName("");
-    if (!receipt && !offlineReceipt) return;
     setForm(EMPTY_FORM);
     setStep(0);
     setDraftId(null);

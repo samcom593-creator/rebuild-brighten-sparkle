@@ -299,6 +299,7 @@ export default function AgentCommandDashboard() {
     void queryClient.invalidateQueries({ queryKey: ["deals-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["cc-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["lifetime-self", agentId] });
+    void queryClient.invalidateQueries({ queryKey: ["agent-momentum", user?.id] });
   });
 
   // ── Derived ─────────────────────────────────────────────────────────────
@@ -416,7 +417,7 @@ export default function AgentCommandDashboard() {
           <div className="min-w-0">
             <h2 className="text-base font-semibold">Start calling on Day 1</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Work your assigned leads with your manager. Post the policies you wrote. For a handoff, have your manager confirm who wrote the policy and record the deal under that writer.
+              Work your assigned leads with your manager. When you close through another agent’s carrier portal, use Comp split in Post a Deal so both agents get credit.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 sm:shrink-0">

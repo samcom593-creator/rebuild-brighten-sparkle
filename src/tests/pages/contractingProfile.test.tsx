@@ -4,8 +4,12 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBackend } from "../helpers/reviewFixtures";
 
-const backend = vi.hoisted(() => ({ current: null as null | { rpc: (n: string, a?: Record<string, unknown>) => Promise<unknown> } }));
+const backend = vi.hoisted(() => ({
+  current: null as null | { rpc: (n: string, a?: Record<string, unknown>) => Promise<unknown> },
+  userId: "agent-a",
+}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (n: string, a?: Record<string, unknown>) => backend.current!.rpc(n, a) } }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: backend.userId } }) }));
 vi.mock("@/hooks/usePageTitle", () => ({ usePageTitle: vi.fn() }));
 
 import ContractingProfile from "@/pages/ContractingProfile";
@@ -18,7 +22,7 @@ const mount = () => {
 };
 const fill = (npn = "0123456") => fireEvent.change(screen.getByLabelText("NPN number"), { target: { value: npn } });
 
-beforeEach(() => { vi.clearAllMocks(); });
+beforeEach(() => { backend.userId = "agent-a"; vi.clearAllMocks(); });
 
 describe("Complete your contracting profile", () => {
   it("asks for the five fields, then the carrier details, prefilled from what the site already knows", async () => {
@@ -47,13 +51,13 @@ describe("Complete your contracting profile", () => {
     expect(screen.getByRole("button", { name: "Save carrier details" })).toBeInTheDocument();
   });
 
-  it("says plainly that submitting does not mean carrier contracting is complete, before and after saving", async () => {
+  it("distinguishes saving the profile from carrier approval", async () => {
     mount();
     await screen.findByLabelText("First name");
-    expect(screen.getByText(/Submitting your information does not mean carrier contracting is complete\./)).toBeInTheDocument();
+    expect(screen.getByText("Carrier approval is confirmed separately.")).toBeInTheDocument();
     fill();
     fireEvent.click(screen.getByRole("button", { name: "Save my profile" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(/does not mean carrier contracting is complete/);
+    expect(await screen.findByRole("status")).toHaveTextContent("Profile saved. The team will review your details and continue in the carrier portals.");
   });
 
   it("saves through the caller-only function with the NPN exactly as typed, leading zero intact", async () => {
@@ -65,6 +69,20 @@ describe("Complete your contracting profile", () => {
     expect(fb.calls("save_my_contracting_profile")[0].args).toEqual({ p_npn: "0123456", p_first: "Ava", p_last: "Agent", p_email: "ava@example.test", p_state: "AZ" });
     // The save carries no agent id: it can only write to the signed-in person's own profile.
     expect(Object.keys(fb.calls("save_my_contracting_profile")[0].args)).not.toContain("p_agent_id");
+  });
+
+  it("loads the new account's profile when the signed-in user changes", async () => {
+    fb = fakeBackend([]);
+    backend.current = fb;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const form = () => <QueryClientProvider client={client}><MemoryRouter><ContractingProfile /></MemoryRouter></QueryClientProvider>;
+    const { rerender } = render(form());
+    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveValue("ava@example.test"));
+    backend.userId = "agent-b";
+    fb.state.me = { ok: true, first_name: "Second", last_name: "Agent", email: "second@example.test", resident_state: "AZ" };
+    rerender(form());
+    expect(screen.queryByDisplayValue("ava@example.test")).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveValue("second@example.test"));
   });
 
   it("names the field that is missing and sends nothing", async () => {
@@ -91,7 +109,7 @@ describe("Complete your contracting profile", () => {
     fill("7654321");
     fireEvent.click(screen.getByRole("button", { name: "Save my profile" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/already on another profile/);
-    expect(screen.queryByText(/^Saved\./)).toBeNull();
+    expect(screen.queryByText(/^Profile saved\./)).toBeNull();
   });
 
   it("blocks a double submit while saving", async () => {

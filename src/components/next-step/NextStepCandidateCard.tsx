@@ -30,8 +30,9 @@ export function NextStepCandidateCard({ applicationId, agentId, compact = false 
   if (!data) return null;
 
   const stalled = data.is_stalled;
-  const daysLabel = data.days_in_stage >= 30 ? `${Math.round(data.days_in_stage)}d` : `${data.days_in_stage.toFixed(1)}d`;
-  const tone = stalled ? "rose" : data.days_in_stage > 7 ? "amber" : "emerald";
+  const days = Number.isFinite(data.days_in_stage) ? data.days_in_stage : null;
+  const daysLabel = days === null ? null : days >= 30 ? `${Math.round(days)}d` : `${days.toFixed(1)}d`;
+  const tone = stalled ? "rose" : (days ?? 0) > 7 ? "amber" : "emerald";
   const toneClasses: Record<typeof tone, { border: string; bg: string; accent: string }> = {
     rose:    { border: "border-rose-500/40",    bg: "from-rose-500/10",    accent: "text-rose-300"    },
     amber:   { border: "border-amber-500/30",   bg: "from-amber-500/10",   accent: "text-amber-300"   },
@@ -78,16 +79,18 @@ export function NextStepCandidateCard({ applicationId, agentId, compact = false 
             </div>
           </div>
 
-          <div className="text-right shrink-0">
+          {(daysLabel || (stalled && data.sla_hours)) && <div className="text-right shrink-0">
+            {daysLabel && <>
             <div className={cn("text-2xl font-bold tabular-nums leading-none", t.accent)}>
               <Clock className="h-4 w-4 inline-block mr-0.5 -mt-0.5" />
               {daysLabel}
             </div>
             <p className="text-[11px] text-muted-foreground uppercase tracking-wider">in stage</p>
+            </>}
             {stalled && data.sla_hours && (
               <p className="text-[11px] text-rose-300 mt-1">past SLA · {data.sla_hours}h</p>
             )}
-          </div>
+          </div>}
         </div>
 
         {data.candidate_message_template && (

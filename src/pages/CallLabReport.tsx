@@ -34,30 +34,31 @@ export default function CallLabReport() {
   const q = useQuery({ queryKey: ["call-lab", "report", id], queryFn: async () => {
     const { data, error } = await supabase.from("call_lab_sessions").select("id,status,scenario_id,scenario_snapshot,scorecard,duration_ms,end_reason,eval_error,created_at,provider").eq("id", id).maybeSingle();
     if (error) throw error; if (!data) throw new Error("This call does not exist or is not yours.");
-    const { data: ev } = await supabase.from("call_lab_events").select("event_id,type,payload").eq("session_id", id).order("at_ms").limit(2000);
-    const events = (ev ?? []).map((e, i) => ({ eventId: e.event_id, seq: i, ...(e.payload as object), type: e.type } as StampedEvent));
+    const { data: ev, error: transcriptError } = await supabase.from("call_lab_events").select("event_id,type,payload").eq("session_id", id).order("at_ms").limit(2000);
+    const events = transcriptError ? null : (ev ?? []).map((e, i) => ({ eventId: e.event_id, seq: i, ...(e.payload as object), type: e.type } as StampedEvent));
     return { row: data as unknown as SessionRow, events };
   } });
-  const retry = async () => { setRetrying(true); setRetryError(null); try { const { error } = await supabase.functions.invoke("call-lab-evaluate", { body: { sessionId: id, reason: q.data?.row.end_reason ?? "agent_ended" } }); if (error) throw error; await q.refetch(); } catch { setRetryError("Scoring is unavailable right now. Your saved transcript is still available; try again shortly."); } finally { setRetrying(false); } };
+  const retry = async () => { setRetrying(true); setRetryError(null); try { const { error } = await supabase.functions.invoke("call-lab-evaluate", { body: { sessionId: id, reason: q.data?.row.end_reason ?? "agent_ended" } }); if (error) throw error; await q.refetch(); } catch { setRetryError("Scoring is unavailable right now. Try again shortly."); } finally { setRetrying(false); } };
   if (q.isLoading) return <Skeleton className="h-[60vh] rounded-xl" />;
   if (q.isError || !q.data) return <p className="text-sm text-destructive">{q.error instanceof Error ? q.error.message : "Could not load the report."}</p>;
   const { row, events } = q.data; const sc = row.scorecard;
+  const retryTranscript = () => { void q.refetch(); };
   if (!sc) return (
     <div className="mx-auto max-w-lg space-y-4 py-12 text-center">
       <h1 className="text-xl font-semibold">Not scored yet</h1>
       {retryError && <p role="alert" className="text-sm text-destructive">{retryError}</p>}
-      <p className="text-sm text-muted-foreground">{row.status === "live" || row.status === "created" ? "This call is still open." : row.eval_error ? `Scoring failed: ${row.eval_error}` : "The transcript is saved. Scoring did not finish."}</p>
-      <div className="flex justify-center gap-2">
+      <p className="text-sm text-muted-foreground">{row.status === "live" || row.status === "created" ? "This call is still open." : row.eval_error ? `Scoring failed: ${row.eval_error}` : "Scoring did not finish."}</p>
+      <div className="flex flex-wrap justify-center gap-2">
         {(row.status === "live" || row.status === "created") ? <Button asChild><Link to={`/dashboard/call-lab/live/${row.id}`}>Open the call</Link></Button> : <Button onClick={retry} disabled={retrying}><RefreshCw className={cn("mr-2 h-4 w-4", retrying && "animate-spin")} aria-hidden />Score this call</Button>}
         <Button variant="outline" asChild><Link to="/dashboard/call-lab">Back to Call Lab</Link></Button>
       </div>
+      <SavedTranscript events={events} prospectName={row.scenario_snapshot.persona.name} retry={retryTranscript} refreshing={q.isFetching} />
     </div>);
-  return <Report row={row} sc={sc} events={events} />;
+  return <Report row={row} sc={sc} events={events} retryTranscript={retryTranscript} refreshing={q.isFetching} />;
 }
 
-function Report({ row, sc, events }: { row: SessionRow; sc: Scorecard; events: StampedEvent[] }) {
+function Report({ row, sc, events, retryTranscript, refreshing }: { row: SessionRow; sc: Scorecard; events: StampedEvent[] | null; retryTranscript: () => void; refreshing: boolean }) {
   const snap = row.scenario_snapshot;
-  const state = useMemo(() => events.reduce(reduceCallEvent, initialCallState("complete")), [events]);
   const cited = useMemo(() => { const s = new Set<string>(); for (const d of sc.dimensions) for (const e of d.evidence) s.add(e.turnId); for (const o of Object.values(sc.objectionScores)) for (const e of o.evidence) s.add(e.turnId); for (const c of sc.coachingItems) for (const e of c.evidence) s.add(e.turnId); return s; }, [sc]);
   const [selected, setSelected] = useState<string | null>(null);
   const jump = (turnId: string) => { setSelected(turnId); document.getElementById(`turn-${turnId}`)?.scrollIntoView({ block: "center", behavior: "smooth" }); };
@@ -65,7 +66,6 @@ function Report({ row, sc, events }: { row: SessionRow; sc: Scorecard; events: S
   const drillHref = `/dashboard/call-lab?scenario=${encodeURIComponent(row.scenario_id)}${drillObjection ? `&focus=${encodeURIComponent(drillObjection.id)}` : ""}`;
   const pass = sc.passState === "pass"; const insufficient = sc.passState === "insufficient_evidence";
   const m = sc.metrics; const b = snap.rubric;
-  const turns: Turn[] = state.order.map((id) => state.turns[id]);
   const stageKeys = ["acknowledge", "clarify", "isolate", "respond", "proof", "confirm"] as const;
 
   return (
@@ -164,14 +164,29 @@ function Report({ row, sc, events }: { row: SessionRow; sc: Scorecard; events: S
           </section>
 
           {/* Transcript */}
-          <section className="flex max-h-[60vh] flex-col">
-            <H2>Transcript</H2>
-            <Transcript state={{ turns: Object.fromEntries(turns.map((t) => [t.turnId, cited.has(t.turnId) ? { ...t, text: `★ ${t.text}` } : t])), order: state.order }} agentName="You" prospectName={snap.persona.name} className="min-h-0 flex-1 rounded-xl border p-3" onSelect={(t) => setSelected(t.turnId)} selectedTurnId={selected} />
-            <p className="mt-1 text-xs text-muted-foreground">★ marks a turn the score cites.</p>
-          </section>
+          <SavedTranscript events={events} prospectName={snap.persona.name} retry={retryTranscript} refreshing={refreshing} cited={cited} onSelect={(turn) => setSelected(turn.turnId)} selectedTurnId={selected} />
         </div>
       </div>
     </div>
+  );
+}
+
+function SavedTranscript({ events, prospectName, retry, refreshing, cited, onSelect, selectedTurnId }: { events: StampedEvent[] | null; prospectName: string; retry: () => void; refreshing: boolean; cited?: ReadonlySet<string>; onSelect?: (turn: Turn) => void; selectedTurnId?: string | null }) {
+  const state = useMemo(() => events?.reduce(reduceCallEvent, initialCallState("complete")), [events]);
+  const turns = state?.order.map((id) => state.turns[id]);
+  return (
+    <section className="flex max-h-[60vh] min-w-0 flex-col text-left">
+      <H2>Transcript</H2>
+      {state && turns ? (
+        <Transcript saved state={{ turns: Object.fromEntries(turns.map((turn) => [turn.turnId, cited?.has(turn.turnId) ? { ...turn, text: `★ ${turn.text}` } : turn])), order: state.order }} agentName="You" prospectName={prospectName} className="min-h-0 flex-1 rounded-xl border p-3" onSelect={onSelect} selectedTurnId={selectedTurnId} />
+      ) : (
+        <div role="alert" className="space-y-2 rounded-xl border p-3 text-sm">
+          <p>The transcript couldn’t load.</p>
+          <Button type="button" variant="outline" size="sm" disabled={refreshing} onClick={retry}>{refreshing ? "Retrying…" : "Retry transcript"}</Button>
+        </div>
+      )}
+      {state && !!cited?.size && <p className="mt-1 text-xs text-muted-foreground">★ marks a turn the score cites.</p>}
+    </section>
   );
 }
 

@@ -1,28 +1,4 @@
-// Blocking modal shown the moment an authenticated user lands on any
-// protected route without a profile picture. Discord posts use
-// profiles.avatar_url for the deal-celebration thumbnail — Sam wants
-// every producer's face on the feed, not a default grey circle.
-//
-// Flow:
-//   1. On mount, check profiles.avatar_url for the current user
-//   2. If missing, open a dismissible prompt with an upload input
-//   3. Upload to Supabase storage → write profiles.avatar_url → close
-//   4. "Later" snoozes it for 7 days; it never blocks access to the app
-//
-// 2026-08-18: this dialog used to be a HARD LOCK — the X was hidden, Escape and
-// outside-click were preventDefault'd, and onOpenChange was a no-op, so the only
-// exit was uploading a photo. Measured against production: 302 of 597 profiles
-// (50.6%) have no avatar, so more than half of all users were shut out of every
-// protected route in the product until they found a photo. A nudge to improve a
-// Discord thumbnail is not worth locking an agent out of their own pipeline mid
-// shift. It now asks, and takes no for an answer.
-//
-// Mount in AuthenticatedShell once so every protected page enforces it.
-
 import { useEffect, useState } from "react";
-import { claimOnboardingPopup } from "@/lib/onboardingPopupGate";
-
-const PROFILE_PROMPT_DELAY_MS = 3000;
 import { Camera, Loader2, User } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -32,14 +8,12 @@ import { toast } from "sonner";
 
 export function RequireProfilePicture() {
   const { user, isVaManager, isVa } = useAuth();
+  const [offerFor, setOfferFor] = useState<string | null>(null);
   const [needsPicture, setNeedsPicture] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
 
-  // Check whether the current user has an avatar. Only prompts once per
-  // session per user — if you've dismissed-after-uploading, we don't spam.
-  // VA managers + VAs are back-office operators, not producers — their face
-  // never appears on the Discord deal feed, so we never force the photo gate.
+  // Keep the optional upload on the profile page and honor each user's snooze.
   useEffect(() => {
     if (!user?.id || isVaManager || isVa) return;
     let cancelled = false;
@@ -48,13 +22,13 @@ export function RequireProfilePicture() {
       // matches MORE than one row, and profiles is not unique on user_id. A user
       // with duplicate rows would read as "no avatar" and — under the old hard
       // lock — be shut out of the product permanently, with an avatar on file.
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("avatar_url")
         .eq("user_id", user.id)
         .limit(1);
-      if (cancelled) return;
-      const url = (data as any)?.[0]?.avatar_url;
+      if (cancelled || error) return;
+      const url = data?.[0]?.avatar_url;
       if (url && url.length >= 10) return;
 
       // Respect a previous "Later" for 7 days so this is a nudge, not a nag.
@@ -62,11 +36,7 @@ export function RequireProfilePicture() {
         const until = Number(localStorage.getItem(`avatar-prompt-snooze:${user.id}`) ?? 0);
         if (Number.isFinite(until) && until > Date.now()) return;
       } catch { /* empty-catch-allow:storage-read-optional — blocked storage must not decide whether the prompt shows */ }
-      // Give the page time to settle before opening the optional photo prompt.
-      // The agent home excludes this prompt so its calling and deal actions stay reachable.
-      await new Promise((resolve) => setTimeout(resolve, PROFILE_PROMPT_DELAY_MS));
-      if (cancelled || !claimOnboardingPopup("profile-picture")) return;
-      setNeedsPicture(true);
+      setOfferFor(user.id);
     })();
     return () => { cancelled = true; };
   }, [user?.id, isVaManager, isVa]);
@@ -74,6 +44,7 @@ export function RequireProfilePicture() {
   // Snooze for 7 days. Stored per user so a shared machine does not silence the
   // prompt for someone else.
   const dismiss = () => {
+    setOfferFor(null);
     setNeedsPicture(false);
     if (!user?.id) return;
     try {
@@ -117,6 +88,7 @@ export function RequireProfilePicture() {
       if (profErr) throw profErr;
 
       toast.success("Profile picture set.");
+      setOfferFor(null);
       setNeedsPicture(false);
     } catch (err: any) {
       console.error("[avatar upload]", err);
@@ -127,68 +99,79 @@ export function RequireProfilePicture() {
     }
   };
 
+  if (!user?.id || offerFor !== user.id) return null;
+
   return (
-    <Dialog open={needsPicture} onOpenChange={(next) => { if (!next) dismiss(); }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Camera className="h-5 w-5 text-primary" />
-            Add your profile picture
-          </DialogTitle>
-          <DialogDescription>
-            Your face shows up next to every deal you close on the team boards. Agents
-            compete harder when they see who's writing production. One upload and
-            you're set.
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <aside aria-label="Optional profile photo" className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm sm:mx-6">
+        <p className="text-muted-foreground">Add a photo for your profile and team celebrations.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setNeedsPicture(true)}>Add profile photo</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={dismiss}>Later</Button>
+        </div>
+      </aside>
+      <Dialog open={needsPicture} onOpenChange={(next) => { if (!next) dismiss(); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Camera className="h-5 w-5 text-primary" />
+              Add your profile picture
+            </DialogTitle>
+            <DialogDescription>
+              Your face shows up next to every deal you close on the team boards. Agents
+              compete harder when they see who's writing production. One upload and
+              you're set.
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="flex flex-col items-center gap-4 py-4">
-          <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center overflow-hidden border border-border">
-            {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt="Preview" className="w-full h-full object-cover" />
-            ) : (
-              <User className="w-10 h-10 text-muted-foreground" />
-            )}
-          </div>
+          <div className="flex flex-col items-center gap-4 py-4">
+            <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center overflow-hidden border border-border">
+              {preview ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+              ) : (
+                <User className="w-10 h-10 text-muted-foreground" />
+              )}
+            </div>
 
-          <label className="w-full">
+            <label className="w-full">
+              <Button
+                type="button"
+                disabled={uploading}
+                className="w-full"
+                onClick={() => document.getElementById("apex-avatar-upload")?.click()}
+              >
+                {uploading ? (
+                  <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Uploading…</>
+                ) : (
+                  <><Camera className="h-4 w-4 mr-2" /> Choose photo</>
+                )}
+              </Button>
+              <input
+                id="apex-avatar-upload"
+                type="file"
+                accept="image/*"
+                onChange={handleFile}
+                className="hidden"
+              />
+            </label>
+
             <Button
               type="button"
+              variant="ghost"
               disabled={uploading}
-              className="w-full"
-              onClick={() => document.getElementById("apex-avatar-upload")?.click()}
+              className="w-full text-muted-foreground"
+              onClick={dismiss}
             >
-              {uploading ? (
-                <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Uploading…</>
-              ) : (
-                <><Camera className="h-4 w-4 mr-2" /> Choose photo</>
-              )}
+              Later
             </Button>
-            <input
-              id="apex-avatar-upload"
-              type="file"
-              accept="image/*"
-              onChange={handleFile}
-              className="hidden"
-            />
-          </label>
 
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={uploading}
-            className="w-full text-muted-foreground"
-            onClick={dismiss}
-          >
-            Later
-          </Button>
-
-          <p className="text-xs text-muted-foreground text-center">
-            JPEG or PNG, up to 8 MB. You can change it later in Settings.
-          </p>
-        </div>
-      </DialogContent>
-    </Dialog>
+            <p className="text-xs text-muted-foreground text-center">
+              JPEG or PNG, up to 8 MB. You can change it later in Settings.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -1,7 +1,9 @@
 import { useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { ApplicationConfirmationV2 as ApplicationConfirmation } from "@/components/landing/ApplicationConfirmationV2";
 import { NextStepCandidateCard } from "@/components/next-step/NextStepCandidateCard";
+import { useMyNextStep } from "@/components/next-step/useNextStepData";
 import { ApplicantSelfReport } from "@/components/landing/ApplicantSelfReport";
 import { useApplicationStatus } from "@/hooks/useApplicationStatus";
 
@@ -12,8 +14,10 @@ import { useApplicationStatus } from "@/hooks/useApplicationStatus";
 export default function ApplicationStatus() {
   usePageTitle("Your Galaxy Application Status");
   const { applicationId } = useParams<{ applicationId: string }>();
+  const queryClient = useQueryClient();
   // react-query result: the snapshot is on .data.
-  const { data: snap, isLoading } = useApplicationStatus(applicationId ?? null);
+  const { data: snap } = useApplicationStatus(applicationId ?? null);
+  const { data: nextStep } = useMyNextStep(applicationId);
 
   return (
     <div className="min-h-screen bg-background">
@@ -24,11 +28,17 @@ export default function ApplicationStatus() {
           {/* XCEL Gmail pull fallback — applicants can self-report progress.
               Held back until the snapshot loads so a licensed applicant is
               never shown the licensing self-report buttons. */}
-          {!isLoading && (
+          {snap && (
             <ApplicantSelfReport
               applicationId={applicationId}
-              currentStage={(snap as any)?.next_step_stage_key ?? null}
-              licenseStatus={snap?.license_status ?? null}
+              currentStage={nextStep?.derived_stage_key ?? null}
+              licenseStatus={snap.license_status}
+              onReported={async () => {
+                await Promise.all([
+                  queryClient.invalidateQueries({ queryKey: ["application-status", applicationId] }),
+                  queryClient.invalidateQueries({ queryKey: ["my_next_step", applicationId] }),
+                ]);
+              }}
             />
           )}
         </div>

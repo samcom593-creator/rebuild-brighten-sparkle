@@ -210,9 +210,9 @@ export default function CourseContent() {
             <p className="text-muted-foreground">Course content will appear here once configured.</p>
           </GlassCard>
         ) : (
-          <div className="grid lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Module List - Left Column */}
-            <div className="lg:col-span-2 space-y-4">
+            <div className="min-w-0 space-y-4 lg:col-span-2">
               {modules.map((module, index) => {
                 const moduleQuestions = getModuleQuestions(module.id);
                 const isExpanded = expandedModules.has(module.id);
@@ -225,13 +225,13 @@ export default function CourseContent() {
                       onOpenChange={() => toggleModule(module.id)}
                     >
                       <CollapsibleTrigger asChild>
-                        <div className="flex items-center justify-between p-4 cursor-pointer hover:bg-muted/30 transition-colors">
-                          <div className="flex items-center gap-4">
-                            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                        <div className="flex flex-wrap items-center justify-between gap-3 p-4 cursor-pointer hover:bg-muted/30 transition-colors">
+                          <div className="flex min-w-0 items-center gap-4">
+                            <div className="w-10 h-10 shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
                               {index + 1}
                             </div>
-                            <div>
-                              <h3 className="font-semibold">{module.title}</h3>
+                            <div className="min-w-0">
+                              <h3 className="break-words font-semibold">{module.title}</h3>
                               {module.description && (
                                 <p className="text-sm text-muted-foreground line-clamp-1">
                                   {module.description}
@@ -239,7 +239,7 @@ export default function CourseContent() {
                               )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                             <Badge variant="outline" className="text-xs">
                               <HelpCircle className="h-3 w-3 mr-1" />
                               {moduleQuestions.length} Questions

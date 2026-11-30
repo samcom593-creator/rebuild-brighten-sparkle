@@ -76,8 +76,11 @@ export default function EmailDeliveryLog() {
         p_template: templateFilter.startsWith("template:") ? templateFilter.slice("template:".length) : null, p_page: page,
       } as never);
       if (error) throw error;
-      if (!data) throw new Error("The email delivery log returned no page.");
-      return data as unknown as LogPage;
+      const logPage = data as unknown as LogPage | null;
+      if (!logPage || !Array.isArray(logPage.rows)) {
+        throw new Error("The email delivery log returned an invalid page.");
+      }
+      return logPage;
     },
   });
   const loading = isLoading || searchTerm !== search.trim();

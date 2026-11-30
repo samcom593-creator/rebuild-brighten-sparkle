@@ -343,7 +343,7 @@ export function CompactLeaderboard({ currentAgentId, className, refreshKey }: Co
       transition={{ duration: 0.3, delay: 0.1 }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="mb-4 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="text-sm font-bold flex items-center gap-2">
           <Flame className="h-4 w-4 text-amber-400" />
           Leaderboard
@@ -361,8 +361,8 @@ export function CompactLeaderboard({ currentAgentId, className, refreshKey }: Co
             {isConnected ? "LIVE" : "..."}
           </span>
         </h3>
-        <div className="flex items-center gap-1">
-          <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)} className="w-auto">
+        <div className="flex min-w-0 items-center gap-1">
+          <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)} className="min-w-0 w-full sm:w-auto">
             <TabsList className="h-7 p-0.5 bg-muted/50">
               <TabsTrigger value="day" className="text-[11px] px-2 h-6 data-[state=active]:bg-background">Day</TabsTrigger>
               <TabsTrigger value="week" className="text-[11px] px-2 h-6 data-[state=active]:bg-background">Week</TabsTrigger>

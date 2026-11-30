@@ -359,7 +359,7 @@ export default function TelegramBot() {
                 <HealthLine
                   label="Telegram bot identity"
                   status={proof?.botUsername ? "ok" : "warn"}
-                  hint={proof?.botUsername ? `@${proof.botUsername} · ${proof.botDmUrl ?? "DM URL missing"}` : "BotFather token not proven in system_settings. Drop ~/.config/apex-creds/telegram-bot.token, then set system_settings telegram_bot_username + telegram_bot_dm_url."}
+                  hint={proof?.botUsername ? `@${proof.botUsername} · ${proof.botDmUrl ?? "DM URL missing"}` : "Bot identity unverified. Confirm the bot username and direct-message link."}
                 />
               </ol>
             </GlassCard>
@@ -536,8 +536,8 @@ function HealthLine({ label, status, hint }: { label: string; status: "ok" | "wa
   const tone = status === "ok" ? "text-emerald-400" : status === "warn" ? "text-amber-400" : "text-primary";
   return (
     <li className="flex items-start gap-3">
-      <Icon className={`h-4 w-4 mt-0.5 ${tone}`} />
-      <div className="flex-1">
+      <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${tone}`} />
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <p className="text-sm">{label}</p>
         <p className="text-xs text-muted-foreground">{hint}</p>
       </div>
@@ -942,7 +942,7 @@ function ActivationChecklist({
     {
       ok: Boolean(proof?.botUsername && proof?.botDmUrl),
       label: "Bot identity proven",
-      fix: "Drop the BotFather token at ~/.config/apex-creds/telegram-bot.token, then write telegram_bot_username + telegram_bot_dm_url into system_settings (already set to @ApexOnboardbot / https://t.me/ApexOnboardbot).",
+      fix: "Confirm the bot username and direct-message link in Galaxy settings.",
     },
     {
       ok: (proof?.registeredChats ?? 0) > 0,
@@ -952,7 +952,7 @@ function ActivationChecklist({
     {
       ok: boundGroups.length >= 5,
       label: "5 Pre-Agent HQ channels bound",
-      fix: "Real path (no external script): create each Telegram group, add @ApexOnboardbot as admin — the webhook auto-registers the chat and the bot replies with a /register menu. Then in each group send `/register <type>` to activate. NOTE: the shipped webhook only accepts pipeline · onboarding · manager_alerts · wins — it does NOT accept the licensing_reference/daily_movement/seminar_reminders/ask_apex_ai types this tab expects. Either add those types to supabase/functions/telegram-webhook (valid[] + register reply) or drop this 5-channel model for the current two-layer design (1:1 DMs + one pipeline group). Decision pending — see NEXT-CHAPTER-HANDOFF.",
+      fix: "The registration menu supports pipeline, onboarding, manager alerts, and wins. The proposed Pre-Agent HQ channel types still need registration support.",
     },
     {
       ok: activeGroups.length >= 5,
@@ -1004,7 +1004,7 @@ function ActivationChecklist({
               <span className="text-sm font-medium">{s.label}</span>
             </div>
             {!s.ok ? (
-              <p className="text-xs text-muted-foreground mt-2 ml-7">{s.fix}</p>
+              <p className="mt-2 ml-7 text-xs text-muted-foreground [overflow-wrap:anywhere]">{s.fix}</p>
             ) : null}
           </li>
         ))}

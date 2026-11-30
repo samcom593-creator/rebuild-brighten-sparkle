@@ -134,7 +134,7 @@ export default function AgentHandbook() {
   useEffect(() => {
     if (!active) return;
     chapter.current?.focus({ preventScroll: true });
-    chapter.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    chapter.current?.scrollIntoView({ block: "start", behavior: "instant" });
   }, [active]);
 
   const filtered = useMemo(() => {
@@ -218,9 +218,9 @@ export default function AgentHandbook() {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Left: section list */}
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           {filtered.map((s) => (
             <button
               key={s.key}
@@ -245,7 +245,7 @@ export default function AgentHandbook() {
         </div>
 
         {/* Right: chapter body */}
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <Card className="min-h-[400px]">
             <CardContent className="p-5">
               <div id="handbook-chapter" ref={chapter} tabIndex={-1} role="region" aria-label={section?.title ?? "Handbook chapter"} className="scroll-mt-20 scroll-mb-20 lg:scroll-m-4">
@@ -255,7 +255,7 @@ export default function AgentHandbook() {
                       <section.icon className="h-5 w-5 text-amber-500" aria-hidden />
                       <h2 className="text-16 font-bold">{section.title}</h2>
                     </div>
-                    <p className="whitespace-pre-line text-13 leading-relaxed text-foreground/85">{section.body}</p>
+                    <p className="whitespace-pre-line break-words text-13 leading-relaxed text-foreground/85">{section.body}</p>
                     {section.links && <div className="mt-4 flex flex-wrap gap-3">{section.links.map((link) => (
                       <Link key={link.to} to={link.to} className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted">{link.label}</Link>
                     ))}</div>}

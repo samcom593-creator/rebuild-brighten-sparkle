@@ -91,7 +91,7 @@ function useRetryReadsAfterSessionRefresh() {
 }
 
 export function AuthenticatedShell() {
-  const agentHome = useMatch("/agent-portal");
+  const profile = useMatch("/dashboard/profile");
   useRetryReadsAfterSessionRefresh();
   // Default tab title for every signed-in page. Without it, any /dashboard/*
   // page that doesn't call usePageTitle kept index.html's public recruiting
@@ -119,7 +119,7 @@ export function AuthenticatedShell() {
             <CommandPalette />
             <WelcomeToast />
             <PushNotificationPrompt />
-            {!agentHome && <RequireProfilePicture />}
+            {profile && <RequireProfilePicture />}
             <AgentCloudSetupChecklist />
             <ComponentErrorBoundary name="page-content">
               <Suspense fallback={<InnerPageLoader />}>

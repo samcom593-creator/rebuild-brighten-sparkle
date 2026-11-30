@@ -21,6 +21,7 @@ import { pipelineBackTo } from "@/lib/clientPipelineView";
 
 interface ClientRow {
   id: string;
+  agent_id: string | null;
   insuracloud_pipeline_client_id: string | null;
   first_name: string | null;
   last_name: string | null;
@@ -182,30 +183,38 @@ export default function ClientDetail() {
     },
   });
 
-  // agentlink_beneficiaries has no client id column (the old filter and three of its columns did not
-  // exist, so this read returned 400 on every load); it links to a client only by client_full_name.
-  const clientFullName = [client.data?.first_name, client.data?.last_name].filter(Boolean).join(" ").trim();
+  // Resolve legacy import rows through the recorded writer and insured policy.
+  const { agent_id: writerId, first_name: firstName, last_name: lastName, policy_number: policyNumber } = client.data ?? {};
+  const clientFullName = firstName && lastName ? `${firstName.trim()} ${lastName.trim()}` : "";
+  const hasPolicyIdentity = Boolean(writerId && firstName?.trim() && lastName?.trim() && policyNumber?.trim());
   const beneficiaries = useQuery<Beneficiary[]>({
-    queryKey: ["client-beneficiaries", clientFullName], enabled: clientFullName.length > 0,
+    queryKey: ["client-beneficiaries", clientId, writerId, firstName, lastName, policyNumber], enabled: hasPolicyIdentity,
     queryFn: async () => {
-      const { data, error } = await supabase.from("agentlink_beneficiaries").select("id, first_name, last_name").eq("client_full_name", clientFullName);
+      const { data, error } = await supabase.from("agentlink_beneficiaries")
+        .select("id,first_name,last_name,deal:deals!agentlink_beneficiaries_deal_id_fkey!inner(agent_id,policy_number,client_first_name,client_last_name)")
+        .eq("deal.agent_id", writerId!)
+        .eq("deal.policy_number", policyNumber!.trim())
+        .eq("deal.client_first_name", firstName!)
+        .eq("deal.client_last_name", lastName!);
       if (error) throw error;
-      return (data ?? []).map((b) => ({ ...b, relationship: null, percentage: null, date_of_birth: null })) as Beneficiary[];
+      return (data ?? []).map(({ id, first_name, last_name }) => ({ id, first_name, last_name, relationship: null, percentage: null, date_of_birth: null }));
     },
   });
 
   // agentlink_contracts holds agents' carrier contracts (writing numbers), not client policies, so the
   // old read here returned 400 on every load. The client row carries its own policy number.
   const contracts = useQuery<Contract[]>({
-    queryKey: ["client-policies", client.data?.policy_number], enabled: !!client.data?.policy_number,
+    queryKey: ["client-policies", clientId, writerId, clientFullName, policyNumber], enabled: hasPolicyIdentity,
     queryFn: async () => {
-      const { data, error } = await (supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => Promise<{ data: Array<{ row_key: string; carrier: string | null; product: string | null; annual_premium: number | string | null; status: string | null; effective_date: string | null }> | null; error: Error | null }> } } })
+      const { data, error } = await supabase
         .from("v_production_unified")
         .select("row_key, carrier, product, annual_premium, status, effective_date")
-        .eq("policy_number", String(client.data!.policy_number));
+        .eq("policy_number", policyNumber!.trim())
+        .eq("agent_id", writerId!)
+        .eq("client_name", clientFullName);
       if (error) throw error;
-      return (data ?? []).map((p) => ({
-        id: p.row_key,
+      return (data ?? []).filter((p) => p.row_key !== null).map((p) => ({
+        id: p.row_key!,
         carrier_name: p.carrier,
         product_name: p.product,
         face_amount: client.data?.face_amount ?? null,

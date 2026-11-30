@@ -308,8 +308,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               // Token refresh failed (e.g. refresh_token_not_found) — clear stale state
               console.warn("Token refresh failed, clearing session");
               void handleSession(null, mounted, "TOKEN_REFRESH_FAILED");
-              // empty-catch-allow:recovery-signout — best-effort cleanup after broken-session detection; user is already logged out client-side, network failure is acceptable.
-              Promise.resolve(supabase.auth.signOut()).catch(() => {});
+              // The SDK owns invalid-session cleanup. Revoking sessions from
+              // its refresh callback can deadlock or sign out other devices.
             }
             return;
           }
@@ -439,9 +439,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { data, error };
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (scope: "global" | "local" = "global") => {
     const supabase = await getSupabase();
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope });
     return { error };
   }, []);
 
@@ -498,12 +498,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return React.createElement(
     AuthContext.Provider,
     { value },
-    React.createElement(IdleSessionGate, { enabled: !!user, onTimeout: signOut }),
+    React.createElement(IdleSessionGate, {
+      enabled: !!user,
+      onTimeout: () => signOut("local"),
+      onSignOut: signOut,
+    }),
     children
   );
 }
 
-function IdleSessionGate({ enabled, onTimeout }: { enabled: boolean; onTimeout: () => Promise<{ error: any }> }) {
+function IdleSessionGate({ enabled, onTimeout, onSignOut }: {
+  enabled: boolean;
+  onTimeout: () => Promise<{ error: any }>;
+  onSignOut: () => Promise<{ error: any }>;
+}) {
   const { showWarning, secondsRemaining, extendSession } = useIdleSession({
     enabled,
     onTimeout: async () => {
@@ -523,7 +531,7 @@ function IdleSessionGate({ enabled, onTimeout }: { enabled: boolean; onTimeout: 
       secondsRemaining,
       onStay: extendSession,
       onSignOut: () => {
-        void onTimeout();
+        void onSignOut();
       },
     }),
   );

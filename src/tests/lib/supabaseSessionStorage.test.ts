@@ -79,6 +79,16 @@ describe("Supabase session clock", () => {
     await expect(reading).resolves.toBeNull();
   });
 
+  it("uses server time when a slow device overestimates the remaining lifetime", async () => {
+    setClock(serverSeconds - 65 * 60);
+    const fetchClock = serveClock(expiry + 60);
+    const storage = sessionStorageForAuth(localStorage, key);
+    storage.setItem(key, JSON.stringify(initialSession));
+    const restored = JSON.parse((await storage.getItem(key))!);
+    expect(restored.expires_at).toBeLessThan(Date.now() / 1000);
+    expect(fetchClock).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps an expired JWT expired and leaves an ordinary fresh session on the fast path", async () => {
     setClock(serverSeconds);
     const fetchClock = serveClock(expiry + 60);

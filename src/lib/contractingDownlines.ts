@@ -80,8 +80,8 @@ export type BoardRow = {
 
 type FnResult<T> = { data: T | null; error: string | null; status: number };
 
-async function call<T>(body: Record<string, unknown>): Promise<FnResult<T>> {
-  const { data, error } = await supabase.functions.invoke("contracting-downline", { body });
+async function call<T>(body: Record<string, unknown>, signal?: AbortSignal): Promise<FnResult<T>> {
+  const { data, error } = await supabase.functions.invoke("contracting-downline", { body, ...(signal ? { signal } : {}) });
   if (error) {
     // FunctionsHttpError.context is the raw Response; read the body or every refusal reads "non-2xx".
     const ctx = (error as { context?: Response })?.context;
@@ -98,7 +98,7 @@ async function call<T>(body: Record<string, unknown>): Promise<FnResult<T>> {
 }
 
 export const contractingDownlines = {
-  resolve: (slug: string) => call<{ ok: boolean; manager_name?: string; sub_agency?: string; redirect_host?: string; custom_link?: boolean; error?: string }>({ action: "resolve", slug }),
+  resolve: (slug: string, signal?: AbortSignal) => call<{ ok: boolean; manager_name?: string; sub_agency?: string; redirect_host?: string; custom_link?: boolean; error?: string }>({ action: "resolve", slug }, signal),
   join: (slug: string, fields: Record<string, unknown>) => call<Verdict & { redirect_url?: string; parked?: boolean; next?: string; manager_name?: string }>({ action: "join", slug, ...fields }),
   actor: () => call<Actor>({ action: "actor" }),
   verdict: (rows: DownlineRow[]) => call<{ ok: boolean; results: Verdict[]; total: number; written: number; held: number }>({ action: "verdict", rows }),

@@ -3,7 +3,7 @@
 const NEAR_EXPIRY_SECONDS = 15 * 60;
 const CLOCK_CACHE_MS = 5 * 60_000;
 
-function readSession(value: string): { access_token: string; expires_at: number } | null {
+function readSession(value: string): { access_token: string; expires_at: number; expires_in?: number } | null {
   try {
     const session = JSON.parse(value);
     return typeof session?.access_token === "string" && Number.isFinite(session.expires_at)
@@ -63,7 +63,11 @@ export function sessionStorageForAuth(storage: Storage, key: string) {
       const session = readSession(value);
       if (!session) return value;
       const localSeconds = Date.now() / 1000;
-      if (!clock && session.expires_at - localSeconds > NEAR_EXPIRY_SECONDS) return value;
+      const localRemaining = session.expires_at - localSeconds;
+      // A slow device can see a session as valid for longer than the server
+      // issued it for. Check that case before it starts sending expired JWTs.
+      const exceedsLifetime = typeof session.expires_in === "number" && localRemaining > session.expires_in + 120;
+      if (!clock && !exceedsLifetime && localRemaining > NEAR_EXPIRY_SECONDS) return value;
 
       const serverSeconds = await readServerSeconds();
       // A different tab can sign out or replace the session during the request.

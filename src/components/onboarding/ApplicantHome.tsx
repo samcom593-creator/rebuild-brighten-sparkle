@@ -13,13 +13,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
-  BookOpenCheck, CalendarCheck, Crown, FileSearch, GraduationCap, MessageSquare,
+  BookOpenCheck, CalendarCheck, Crown, FileSearch, GraduationCap,
   Phone, PlayCircle, ShieldCheck, Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { APEX_BRAND } from "@/config/brand";
-import { SCHEDULING_LINKS, TEAM_COMMUNITY_LINKS } from "@/lib/apexConfig";
+import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 import { LicensingProofStep } from "@/components/landing/LicensingProofStep";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -84,13 +84,6 @@ interface Step {
 }
 
 function stepsFor(app: MyApplication, licensed: boolean): Step[] {
-  const community: Step = {
-    key: "community",
-    icon: MessageSquare,
-    title: "Join the team Slack",
-    body: "Slack is where the team talks every day — questions, wins, and the daily meeting link.",
-    primary: { label: "Join Slack", href: TEAM_COMMUNITY_LINKS.slack, external: true },
-  };
   const status: Step = {
     key: "status",
     icon: FileSearch,
@@ -107,7 +100,6 @@ function stepsFor(app: MyApplication, licensed: boolean): Step[] {
         body: "You're licensed. Add your NPN number, name, email and resident state so your team can coordinate the carrier portal steps with you.",
         primary: { label: "Complete contracting profile", href: CONTRACTING_PROFILE_PATH },
       },
-      community,
       {
         key: "call",
         icon: CalendarCheck,
@@ -131,17 +123,7 @@ function stepsFor(app: MyApplication, licensed: boolean): Step[] {
   // gate as /status/:id. "Book my call" used to link the licensing call straight from here
   // with no receipt, and this page told people to post receipts in Slack, where nothing
   // reads them. Receipts carry personal info; they go to the upload only.
-  return [
-    {
-      key: "community",
-      icon: MessageSquare,
-      title: "Join Slack, then open #unlicensed",
-      body: "Accept the Slack invite, then open #unlicensed. Ask anything and catch the daily meeting link there. Don't post receipts in Slack; upload them above.",
-      primary: { label: "Join Slack", href: TEAM_COMMUNITY_LINKS.slack, external: true },
-      secondary: { label: "Open #unlicensed", href: TEAM_COMMUNITY_LINKS.slackUnlicensedChannel, external: true },
-    },
-    status,
-  ];
+  return [status];
 }
 
 function ActionLink({ href, external, children, variant = "default" }: {

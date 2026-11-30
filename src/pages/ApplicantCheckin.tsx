@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Loader2, CheckCircle2, MessageCircle, Crown, CalendarDays } from "lucide-react";
+import { Loader2, CheckCircle2, Crown, CalendarDays } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SCHEDULING_LINKS, TEAM_COMMUNITY_LINKS } from "@/lib/apexConfig";
+import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 
 type CheckinFormState = {
   licenseProgress: string;
@@ -230,19 +230,13 @@ export default function ApplicantCheckin() {
                 </p>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Link to="/get-licensed" className="block">
                   <GlassCard className="p-4 h-full text-center">
                     <h3 className="font-semibold mb-1">Open Licensing Steps</h3>
                     <p className="text-sm text-muted-foreground">Keep moving with the full step-by-step guide.</p>
                   </GlassCard>
                 </Link>
-                <a href={TEAM_COMMUNITY_LINKS.slack} target="_blank" rel="noopener noreferrer" className="block">
-                  <GlassCard className="p-4 h-full text-center">
-                    <h3 className="font-semibold mb-1">Join Team Slack</h3>
-                    <p className="text-sm text-muted-foreground">Stay close to the team and ask questions fast.</p>
-                  </GlassCard>
-                </a>
                 <a href={helpLink} target="_blank" rel="noopener noreferrer" className="block">
                   <GlassCard className="p-4 h-full text-center">
                     <h3 className="font-semibold mb-1">Need Help?</h3>
@@ -345,13 +339,7 @@ export default function ApplicantCheckin() {
                 />
               </div>
 
-              <div className="grid gap-3 md:grid-cols-3">
-                <GradientButton asChild variant="outline" className="w-full">
-                  <a href={TEAM_COMMUNITY_LINKS.slack} target="_blank" rel="noopener noreferrer" className="block">
-                    <MessageCircle className="h-4 w-4 mr-2" />
-                    Team Slack
-                  </a>
-                </GradientButton>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <GradientButton asChild variant="outline" className="w-full">
                   <a href={helpLink} target="_blank" rel="noopener noreferrer" className="block">
                     <CalendarDays className="h-4 w-4 mr-2" />

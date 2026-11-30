@@ -1,7 +1,7 @@
 import { MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const COMPANY_HUB = {
+export const COMPANY_HUB = {
   name: "#general",
   url: "https://apex-financial-co.slack.com/archives/C0BSRRNVC2V",
 } as const;

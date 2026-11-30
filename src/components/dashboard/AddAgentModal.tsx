@@ -26,7 +26,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { WinActionButton } from "@/components/celebrations/WinActionButton";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
-import { ONBOARDING_CONTACT, SCHEDULING_LINKS, TEAM_COMMUNITY_LINKS } from "@/lib/apexConfig";
+import { ONBOARDING_CONTACT, SCHEDULING_LINKS } from "@/lib/apexConfig";
 import { resolveBrand } from "@/config/brand";
 
 interface Manager {
@@ -225,14 +225,14 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
     const licensedSteps = [
       "1. Open your private OneLink and complete your profile, NPN, and contracting intake: " + pathLink,
       "2. Set up or enter your " + BRAND.shortName + " portal: https://galaxyfinancial.org/login",
-      "3. Join Slack: " + TEAM_COMMUNITY_LINKS.slack,
+      "3. Open Slack after accepting the workspace invite sent to your hiring email.",
       "4. Book your onboarding call with " + ONBOARDING_CONTACT.name + ": " + SCHEDULING_LINKS.onboarding,
       "5. Complete the onboarding training shown in your portal.",
     ];
     const unlicensedSteps = [
       "1. Open your private OneLink and create your " + BRAND.shortName + " profile: " + pathLink,
       "2. Set up or enter your " + BRAND.shortName + " portal: https://galaxyfinancial.org/login",
-      "3. Join Slack: " + TEAM_COMMUNITY_LINKS.slack,
+      "3. Open Slack after accepting the workspace invite sent to your hiring email.",
       "4. Follow the live course → exam → fingerprints → license roadmap in your portal.",
       "5. When your license posts, add your NPN and OneLink contracting will unlock.",
     ];

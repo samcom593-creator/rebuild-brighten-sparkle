@@ -164,6 +164,7 @@ export default function ClientDetail() {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [prepOpen, setPrepOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const client = useQuery<ClientRow | null>({
     queryKey: ["client-detail", clientId], enabled: !!clientId,
@@ -183,28 +184,43 @@ export default function ClientDetail() {
     },
   });
 
-  // Resolve legacy import rows through the recorded writer and insured policy.
-  const { agent_id: writerId, first_name: firstName, last_name: lastName, policy_number: policyNumber } = client.data ?? {};
+  // Resolve legacy import rows within the recorded writer's client history.
+  const {
+    agent_id: writerId, first_name: firstName, last_name: lastName, policy_number: policyNumber,
+    insuracloud_pipeline_client_id: pipelineId, date_of_birth: birthDate, phone: clientPhone,
+  } = client.data ?? {};
   const clientFullName = firstName && lastName ? `${firstName.trim()} ${lastName.trim()}` : "";
   const hasPolicyIdentity = Boolean(writerId && firstName?.trim() && lastName?.trim() && policyNumber?.trim());
+  const hasContactIdentity = Boolean(clientFullName && birthDate && clientPhone && clientPhone.replace(/\D/g, "").length >= 10);
   const beneficiaries = useQuery<Beneficiary[]>({
-    queryKey: ["client-beneficiaries", clientId, writerId, firstName, lastName, policyNumber], enabled: hasPolicyIdentity,
+    queryKey: ["client-beneficiaries", clientId, writerId, pipelineId, clientFullName, birthDate, clientPhone],
+    enabled: historyOpen && Boolean(writerId && (pipelineId || hasContactIdentity)),
     queryFn: async () => {
-      const { data, error } = await supabase.from("agentlink_beneficiaries")
-        .select("id,first_name,last_name,deal:deals!agentlink_beneficiaries_deal_id_fkey!inner(agent_id,policy_number,client_first_name,client_last_name)")
-        .eq("deal.agent_id", writerId!)
-        .eq("deal.policy_number", policyNumber!.trim())
-        .eq("deal.client_first_name", firstName!)
-        .eq("deal.client_last_name", lastName!);
-      if (error) throw error;
-      return (data ?? []).map(({ id, first_name, last_name }) => ({ id, first_name, last_name, relationship: null, percentage: null, date_of_birth: null }));
+      const writerBeneficiaries = () => supabase.from("agentlink_beneficiaries")
+        .select("id,first_name,last_name,deal:deals!agentlink_beneficiaries_deal_id_fkey!inner(agent_id)")
+        .eq("deal.agent_id", writerId!);
+      const lookups = [];
+      if (pipelineId) lookups.push(writerBeneficiaries().eq("deal.pipeline_client_id", pipelineId));
+      if (hasContactIdentity) {
+        // Some historical deals lack a linked pipeline ID. Require the writer and three matching client fields.
+        lookups.push(writerBeneficiaries().eq("client_full_name", clientFullName)
+          .eq("deal.client_dob", birthDate!).eq("deal.client_phone", clientPhone!));
+      }
+      const matched = new Map<string, Beneficiary>();
+      for (const { data, error } of await Promise.all(lookups)) {
+        if (error) throw error;
+        for (const { id, first_name, last_name } of data ?? []) {
+          matched.set(id, { id, first_name, last_name, relationship: null, percentage: null, date_of_birth: null });
+        }
+      }
+      return [...matched.values()];
     },
   });
 
   // agentlink_contracts holds agents' carrier contracts (writing numbers), not client policies, so the
   // old read here returned 400 on every load. The client row carries its own policy number.
   const contracts = useQuery<Contract[]>({
-    queryKey: ["client-policies", clientId, writerId, clientFullName, policyNumber], enabled: hasPolicyIdentity,
+    queryKey: ["client-policies", clientId, writerId, clientFullName, policyNumber], enabled: historyOpen && hasPolicyIdentity,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("v_production_unified")
@@ -226,7 +242,7 @@ export default function ClientDetail() {
   });
 
   const activity = useQuery<Activity[]>({
-    queryKey: ["client-pipeline-activity", clientId], enabled: !!clientId,
+    queryKey: ["client-pipeline-activity", clientId], enabled: historyOpen && !!clientId,
     queryFn: async () => {
       const { data, error } = await supabase.from("client_pipeline_activity" as never).select("id, activity_type, body, metadata, created_at").eq("client_id", clientId!).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
@@ -350,7 +366,7 @@ export default function ClientDetail() {
 
             <SoldCallPanel phone={c.phone} firstName={c.first_name} lastName={c.last_name} />
 
-            <details className="rounded-md border border-border bg-card p-4">
+            <details className="rounded-md border border-border bg-card p-4" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
               <summary className="cursor-pointer text-sm font-semibold">History and imported records</summary>
               <div className="mt-4 grid gap-3 xl:grid-cols-2">
                 <Panel title="Timeline">{activity.isLoading ? <Skeleton className="h-40 w-full" /> : (activity.data?.length ?? 0) === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No activity yet.</p> : <ol className="space-y-3">{activity.data!.slice(0, 25).map((item) => <li key={item.id} className="flex gap-3 border-b border-border pb-3 last:border-0"><span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" /><div><p className="text-sm font-medium capitalize">{item.activity_type.replaceAll("_", " ")}</p>{item.body && <p className="text-sm text-muted-foreground">{item.body}</p>}<p className="mt-1 text-[12px] text-muted-foreground">{formatDistanceToNow(new Date(item.created_at), { addSuffix: true })}</p></div></li>)}</ol>}</Panel>

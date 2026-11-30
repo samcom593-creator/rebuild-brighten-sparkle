@@ -39,12 +39,13 @@ function fmtTime(iso: string | null): string {
 
 export function AgentOnboardingEmailStatus({ agentId }: Props) {
   const qc = useQueryClient();
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
+  const queryKey = ["agent-onboarding-email-status", user?.id, agentId];
   const [firing, setFiring] = useState(false);
 
   const { data, isLoading } = useQuery<OnboardingStatusRow | null>({
-    queryKey: ["agent-onboarding-email-status", agentId],
-    enabled: !!agentId,
+    queryKey,
+    enabled: Boolean(user?.id && agentId),
     queryFn: async () => {
       const { data, error } = await supabase
         .from("v_agents_onboarding_status" as any)
@@ -85,7 +86,7 @@ export function AgentOnboardingEmailStatus({ agentId }: Props) {
         );
       if (insErr) throw insErr;
       toast.success("Onboarding email request queued for this agent.");
-      await qc.invalidateQueries({ queryKey: ["agent-onboarding-email-status", agentId] });
+      await qc.invalidateQueries({ queryKey });
     } catch (e: any) {
       toast.error(`Send failed: ${e?.message?.slice(0, 100) ?? "unknown"}`);
     } finally {

@@ -78,6 +78,7 @@ function windowFor(p: PeriodKey): { start: string; end: string } {
   return { start: iso(start), end: iso(end) };
 }
 const usd = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }));
+const carrierFeedDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" });
 const day = (s: string) => new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 export function DealCarrierStatusCard() {
@@ -122,7 +123,7 @@ export function DealCarrierStatusCard() {
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Carrier feed freshness">
           {query.data.feeds.map((feed) => (
             <li key={feed.carrier}>
-              {feed.carrier} · {feed.last_success ? `Last verified ${day(feed.last_success)}` : "No verified pull"}
+              {feed.carrier} · {feed.last_success ? `Last verified ${carrierFeedDate.format(new Date(feed.last_success))}` : "No verified pull"}
               {feed.latest_failed ? " · newer pull failed" : ""}
             </li>
           ))}
@@ -161,7 +162,7 @@ export function DealCarrierStatusCard() {
                       {d.underwriter ? ` (${d.underwriter})` : ""}{d.product ? ` · ${d.product}` : ""}{d.policy_number ? ` · ${d.policy_number}` : d.comp_split ? "" : " · no policy #"} · {day(d.posted_date)}
                       {d.comp_split ? ` · Comp split${d.portal_agent ? ` · ${d.portal_agent}’s portal` : ""}` : ""}
                       {d.split_share_pending ? " · share pending" : ""}
-                      {d.from_portal ? " · Carrier record · no Galaxy post" : ""}
+                      {d.from_portal ? " · Carrier record" : ""}
                       {!d.counted ? " · not counted in production" : ""}
                     </span>
                   </span>

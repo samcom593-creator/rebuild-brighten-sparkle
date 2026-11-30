@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { CalendarDays, FileCheck, ShieldCheck } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ArrowUpRight, CalendarDays, FileCheck, Phone, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,9 +20,12 @@ const reasons: Record<Intent, Record<string, string>> = {
 };
 
 export default function ClientService() {
-  const [intent, setIntent] = useState<Intent>("policy");
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("intent");
+  const intent: Intent = requested === "application" || requested === "coverage" ? requested : "policy";
+  const [callbackOpen, setCallbackOpen] = useState(false);
   const [state, setState] = useState("");
-  const [config, setConfig] = useState<ServiceConfig>();
+  const [config, setConfig] = useState<{ state: string; result: ServiceConfig | null }>();
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
@@ -32,13 +35,14 @@ export default function ClientService() {
     let current = true;
     void supabase.functions.invoke<ServiceConfig>("client-service", { body: { action: "config", state } })
       .then(({ data, error }) => {
-        if (current) setConfig(!error && data?.ok ? data : undefined);
+        if (current) setConfig({ state, result: !error && data?.ok ? data : null });
       });
     return () => { current = false; };
   }, [state]);
 
   async function requestCallback(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!state || submitting) return;
     setSubmitting(true);
     setMessage("");
     const data = new FormData(event.currentTarget);
@@ -62,78 +66,119 @@ export default function ClientService() {
     }
   }
 
-  const calendarLink = config?.links[intent];
-  const book = calendarLink && sent ? `${calendarLink}?utm_content=${requestKey}` : calendarLink;
+  const currentConfig = config?.state === state ? config.result : undefined;
+  const calendarLink = intent === "policy" ? config?.result?.links.policy : currentConfig?.links[intent];
+  const bookingUrl = calendarLink ? new URL(calendarLink) : null;
+  bookingUrl?.searchParams.set("utm_source", "client_service");
+  bookingUrl?.searchParams.set("utm_medium", "website");
+  bookingUrl?.searchParams.set("utm_campaign", intent);
+  if (sent) bookingUrl?.searchParams.set("utm_content", requestKey);
+  const book = bookingUrl?.toString();
+  const quote = intent === "coverage" ? currentConfig?.quote : null;
+  const showCallback = callbackOpen || sent || (!book && (intent !== "policy" || currentConfig !== undefined));
+
+  function choose(next: Intent) {
+    if (next === intent) return;
+    setParams((previous) => {
+      const nextParams = new URLSearchParams(previous);
+      nextParams.set("intent", next);
+      return nextParams;
+    }, { replace: true });
+    setSent(false);
+    setCallbackOpen(false);
+    setMessage("");
+    setRequestKey(crypto.randomUUID());
+  }
+
+  function statePicker() {
+    return (
+      <label className="grid max-w-sm gap-1.5 text-sm font-medium">
+        State of residence
+        <select form="client-service-callback" required value={state} disabled={submitting || sent}
+          onChange={(event) => setState(event.target.value)}
+          className="min-h-11 rounded-md border border-input bg-background px-3 text-foreground">
+          <option value="">Choose your state</option>
+          {states.map((code) => <option key={code} value={code}>{code}</option>)}
+        </select>
+      </label>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-4xl space-y-8 px-5 py-8 sm:px-8 sm:py-12">
+      <div className="mx-auto max-w-4xl space-y-6 px-5 pb-12 pt-5 sm:px-8 sm:pt-8">
         <Link to="/" className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground">Galaxy Financial home</Link>
-        <header className="space-y-3">
+        <header>
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Life insurance client service</h1>
-          <p className="max-w-xl text-base text-muted-foreground">Get help with a policy, finish an application, or talk with Sam about coverage.</p>
         </header>
 
-        <div className="grid gap-3 sm:grid-cols-3" aria-label="How can we help?">
-          {Object.entries(choices).map(([value, { title, description, icon: Icon }]) => (
+        <div className="grid gap-2 sm:grid-cols-3" aria-label="How can we help?">
+          {Object.entries(choices).map(([value, { title, icon: Icon }]) => (
             <button key={value} type="button" aria-pressed={intent === value} disabled={submitting}
-              onClick={() => {
-                setIntent(value as Intent);
-                setSent(false);
-                setMessage("");
-                setRequestKey(crypto.randomUUID());
-              }}
-              className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-left text-card-foreground hover:border-primary aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary">
-              <Icon className="size-5 text-primary" aria-hidden />
-              <span className="font-semibold">{title}</span>
-              <span className="text-sm text-muted-foreground">{description}</span>
+              onClick={() => choose(value as Intent)}
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left text-sm font-medium text-card-foreground hover:border-primary aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary">
+              <Icon className="size-5 shrink-0 text-primary" aria-hidden />
+              <span>{title}</span>
             </button>
           ))}
         </div>
 
-        {intent === "policy" && (
-          <section className="space-y-3 rounded-lg border border-border p-5" aria-labelledby="policy-service-title">
-            <h2 id="policy-service-title" className="text-xl font-semibold">Service your existing policy</h2>
-            <p className="text-sm text-muted-foreground">For claims, payment deadlines, or changes to your policy, use the carrier contact listed on your policy documents.</p>
-            <Button asChild variant="outline"><a href="https://app.ethos.com/login">Sign in to Ethos</a></Button>
-          </section>
-        )}
-
-        <form onSubmit={requestCallback} className="grid gap-4 rounded-lg border border-border bg-card p-5 text-card-foreground sm:grid-cols-2">
-          <h2 className="text-xl font-semibold sm:col-span-2">{choices[intent].title}</h2>
-          <label className="grid gap-1 text-sm font-medium">
-            State of residence
-            <select required value={state} disabled={submitting || sent} onChange={(event) => { setConfig(undefined); setState(event.target.value); }}
-              className="h-10 rounded-md border border-input bg-background px-3 text-foreground">
-              <option value="">Choose your state</option>
-              {states.map((code) => <option key={code} value={code}>{code}</option>)}
-            </select>
-          </label>
-          {(book || (intent === "coverage" && config?.quote)) && (
-            <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
-              {book && <Button asChild><a href={book}>Choose a time with Sam</a></Button>}
-              {intent === "coverage" && config?.quote && <Button asChild variant="outline"><a href={config.quote}>Get a quote through Ethos</a></Button>}
+        <section className="space-y-4 rounded-xl border border-border bg-card p-5 text-card-foreground sm:p-7" aria-labelledby="service-action">
+          <div className="space-y-1.5">
+            <h2 id="service-action" className="text-2xl font-semibold tracking-tight">{choices[intent].title}</h2>
+            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">{choices[intent].description}</p>
+          </div>
+          {intent !== "policy" && statePicker()}
+          {(book || quote || !showCallback) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {book && <Button asChild className="min-h-11"><a href={book}>
+                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 15-minute policy review" : "Choose a time with Sam"}
+              </a></Button>}
+              {quote && <Button asChild variant="outline" className="min-h-11"><a href={quote}>Get a quote through Ethos</a></Button>}
+              {!showCallback && <Button type="button" variant="outline" className="min-h-11" onClick={() => setCallbackOpen(true)}>
+                <Phone className="size-4" aria-hidden /> Request a callback
+              </Button>}
             </div>
           )}
-          {sent ? <p role="status" className="sm:col-span-2">Your callback request was received.</p> : <>
-            <p className="text-sm text-muted-foreground sm:col-span-2">Request a callback if you’d rather speak by phone.</p>
-            <label className="grid gap-1 text-sm font-medium">First name<Input name="first_name" autoComplete="given-name" maxLength={80} required /></label>
-            <label className="grid gap-1 text-sm font-medium">Email<Input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-            <label className="grid gap-1 text-sm font-medium">Phone<Input name="phone" type="tel" autoComplete="tel" maxLength={32} required /></label>
-            <label className="grid gap-1 text-sm font-medium">What prompted your request?
-              <select key={intent} name="reason" className="h-10 rounded-md border border-input bg-background px-3 text-foreground">
-                <option value="">Optional</option>
-                {Object.entries(reasons[intent]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-            <label className="hidden" aria-hidden>Company website<Input name="company_website" tabIndex={-1} autoComplete="off" /></label>
-            <label className="flex items-start gap-2 text-sm sm:col-span-2"><input name="permission" required type="checkbox" className="mt-1" /> You may call or email me about this request.</label>
-            <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
-              <Button type="submit" disabled={submitting}>{submitting ? "Sending…" : "Request a callback"}</Button>
-              <Link to="/privacy" className="text-sm text-muted-foreground underline">Privacy policy</Link>
+          {intent !== "policy" && !!state && currentConfig === undefined && <p role="status" className="text-sm text-muted-foreground">Checking online booking in your state…</p>}
+          {intent !== "policy" && !!state && currentConfig !== undefined && !book && <p className="text-sm text-muted-foreground">Request a callback and we’ll review your request.</p>}
+          {intent === "policy" && (
+            <div className="space-y-2 border-t border-border pt-4 text-sm">
+              <p className="text-muted-foreground">Have a claim or a payment deadline? Contact your carrier using the number on your policy documents.</p>
+              <a href="https://app.ethos.com/login" className="inline-flex min-h-9 items-center gap-1 font-medium text-foreground underline underline-offset-4">
+                Sign in to your existing Ethos policy <ArrowUpRight className="size-4" aria-hidden />
+              </a>
             </div>
-            {message && <p role="alert" className="text-sm text-destructive sm:col-span-2">{message}</p>}
-          </>}
-        </form>
+          )}
+        </section>
+
+        {showCallback && (
+          <form id="client-service-callback" onSubmit={requestCallback} onFocus={() => setCallbackOpen(true)} className="grid gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground sm:grid-cols-2 sm:p-7">
+            <h2 className="text-xl font-semibold sm:col-span-2">Request a callback</h2>
+            {sent ? <div role="status" className="space-y-1 sm:col-span-2">
+              <p className="font-medium">Your callback request was received.</p>
+              <p className="text-sm text-muted-foreground">{book ? "You can also choose a time above." : "We’ll use the contact details you provided to follow up."}</p>
+            </div> : <>
+              {intent === "policy" && <div className="sm:col-span-2">{statePicker()}</div>}
+              <label className="grid gap-1 text-sm font-medium">First name<Input name="first_name" autoComplete="given-name" maxLength={80} required /></label>
+              <label className="grid gap-1 text-sm font-medium">Phone<Input name="phone" type="tel" autoComplete="tel" maxLength={32} required /></label>
+              <label className="grid gap-1 text-sm font-medium">Email<Input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+              <label className="grid gap-1 text-sm font-medium">What can we help with?
+                <select key={intent} name="reason" className="min-h-10 rounded-md border border-input bg-background px-3 text-foreground">
+                  <option value="">Optional</option>
+                  {Object.entries(reasons[intent]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <label className="hidden" aria-hidden>Company website<Input name="company_website" tabIndex={-1} autoComplete="off" /></label>
+              <label className="flex items-start gap-2 text-sm sm:col-span-2"><input name="permission" required type="checkbox" className="mt-1" /> You may call or email me about this request.</label>
+              <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+                <Button type="submit" disabled={submitting} className="min-h-11">{submitting ? "Sending…" : "Request a callback"}</Button>
+                <Link to="/privacy" className="text-sm text-muted-foreground underline">Privacy policy</Link>
+              </div>
+              {message && <p role="alert" className="text-sm text-destructive sm:col-span-2">{message}</p>}
+            </>}
+          </form>
+        )}
       </div>
     </main>
   );

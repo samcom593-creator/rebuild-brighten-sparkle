@@ -511,7 +511,14 @@ const ROUTE_CRUMBS: Record<string, string[]> = {
 
 const ID_SEGMENT = /^(?:[0-9a-f]{8}-[0-9a-f-]{8,}|[0-9a-f]{16,}|\d+)$/i;
 
-export function agentCloudBreadcrumb(pathname: string): string[] {
+export function agentCloudBreadcrumb(pathname: string, search = ""): string[] {
+  const params = new URLSearchParams(search);
+  if (pathname === "/dashboard/team" && params.get("view") === "contracting") {
+    return ["Team", "Contracting review"];
+  }
+  if (pathname === "/dashboard/help" && params.get("tab") === "desk") {
+    return ["Support", "Support desk"];
+  }
   const override = ROUTE_CRUMBS[pathname];
   if (override) return override;
   for (const entry of [...AGENT_CLOUD_PRIMARY_NAV, ...AGENT_CLOUD_ACCOUNT_NAV]) {

@@ -3,11 +3,13 @@ import { Cloud, Menu, Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { GlobalSidebar } from "./GlobalSidebar";
 import { TopBar } from "./TopBar";
+import { NotificationBell } from "./NotificationBell";
+import { agentCloudBreadcrumb } from "./agentCloudNavigation";
 import { AmbientBubbles } from "./AmbientBubbles";
 import { ScrollProgress } from "./ScrollProgress";
 import { PhonePromptBanner } from "@/components/dashboard/PhonePromptBanner";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useSidebarState } from "@/hooks/useSidebarState";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useNavigationGuard } from "@/hooks/useNavigationGuard";
@@ -38,6 +40,9 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
   const location = useLocation();
   const prevPathRef = useRef(location.pathname);
   const isDesktop = useIsDesktop();
+  const crumbs = agentCloudBreadcrumb(location.pathname, location.search);
+  const workspaceLabel = location.pathname === "/dashboard" ? brand.legalName : crumbs.at(-1) ?? brand.shortName;
+  const sectionLabel = crumbs.length > 1 ? crumbs[0] : null;
 
   // Navigation guard: cleans up stuck overlays on route change
   useNavigationGuard();
@@ -58,69 +63,6 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
 
   return (
     <div className="apex-app-shell agentcloud-parity galaxy-workspace min-h-dvh relative bg-background">
-      {/* Mobile Header - only visible on small screens */}
-      <header className="galaxy-topbar fixed left-0 right-0 top-0 z-50 border-b border-border bg-background lg:hidden">
-        <div className="flex h-[calc(60px+env(safe-area-inset-top,0px))] items-center justify-between px-3 pt-[env(safe-area-inset-top)]">
-          <Link to="/dashboard" className="flex min-w-0 items-center gap-2">
-            {/* 2026-08-23 light/dark wave: the brand name was text-white on a
-                bg-background header. Light mode's background is cream
-                (`44 27% 92%`), so the agency's own name was invisible on the
-                mobile header in light. The mark was the dark-gold literal
-                #C9A961 on #0A0A0A; both are now tokens so the chip tracks the
-                deeper light-mode gold. */}
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Cloud className="h-[18px] w-[18px]" /></span>
-            <span className="galaxy-wordmark truncate text-sm font-extrabold italic uppercase text-foreground">{brand.legalName}</span>
-          </Link>
-          <div className="ml-2 flex shrink-0 items-center gap-1">
-          <DemoNumberEditorButton compact className="shrink-0" />
-          <SoundToggle className="shrink-0" />
-          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Search people and pages" onClick={() => useUIStore.getState().setCommandPaletteOpen(true)}>
-            <Search className="h-5 w-5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-11 shrink-0 gap-2 px-3"
-            onClick={() => setMobileOpen(true)}
-            aria-expanded={mobileOpen}
-            aria-controls="apex-mobile-actions"
-          >
-            <Menu className="h-4 w-4" />
-            Menu
-          </Button>
-          </div>
-        </div>
-      </header>
-
-      {/* Desktop Sidebar - always mounted, visibility controlled by CSS */}
-      <div className="hidden lg:block">
-        <GlobalSidebar
-          isOpen={isOpen}
-          onToggle={toggleSidebar}
-          isFullscreen={isFullscreen}
-          onFullscreenToggle={toggleFullscreen}
-        />
-      </div>
-
-      {/* Mobile actions + navigation. Radix supplies focus trapping, Escape,
-          scroll locking, and focus restoration to the labeled trigger. */}
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent
-          id="apex-mobile-actions"
-          side="left"
-          className="w-[min(90vw,320px)] overflow-hidden p-0 sm:max-w-[320px] lg:hidden"
-        >
-          <SheetTitle className="sr-only">Navigation and quick actions</SheetTitle>
-          <GlobalSidebar
-            mobile
-            isOpen
-            onToggle={() => setMobileOpen(false)}
-            isFullscreen={false}
-            onFullscreenToggle={() => {}}
-          />
-        </SheetContent>
-      </Sheet>
-
       {/* Skip link — keyboard users otherwise have to tab through the entire
           sidebar nav on every single route change before reaching content.
           Visually hidden until focused, then pinned top-left above the sidebar. */}
@@ -134,24 +76,71 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         </a>
       </nav>
 
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <header className="galaxy-topbar fixed inset-x-0 top-0 z-50 border-b border-border bg-background lg:hidden">
+          <div className="flex h-[calc(60px+env(safe-area-inset-top,0px))] items-center gap-2 px-3 pt-[env(safe-area-inset-top)]">
+            <Link to="/dashboard" aria-label="Dashboard home" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-accent">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <Cloud className="h-[18px] w-[18px]" aria-hidden />
+              </span>
+            </Link>
+            <nav aria-label="Current page" className="min-w-0 flex-1 leading-tight">
+              {sectionLabel && <span className="block truncate text-xs text-muted-foreground">{sectionLabel}</span>}
+              <span aria-current="page" title={workspaceLabel} className="block truncate text-base font-semibold tracking-tight text-foreground">{workspaceLabel}</span>
+            </nav>
+            <div className="flex shrink-0 items-center">
+              <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Search people and pages" onClick={() => useUIStore.getState().setCommandPaletteOpen(true)}>
+                <Search className="h-5 w-5" aria-hidden />
+              </Button>
+              {!isDesktop && <NotificationBell className="h-11 w-11 text-muted-foreground [&>svg]:h-5 [&>svg]:w-5" />}
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Menu">
+                  <Menu className="h-5 w-5" aria-hidden />
+                </Button>
+              </SheetTrigger>
+            </div>
+          </div>
+        </header>
+
+        <SheetContent side="left" aria-describedby={undefined}
+          className="h-dvh w-[min(90vw,320px)] overflow-hidden p-0 sm:max-w-[320px] lg:hidden [&>button]:z-20">
+          <SheetTitle className="sr-only">Navigation and quick actions</SheetTitle>
+          <GlobalSidebar
+            mobile
+            isOpen
+            onToggle={() => setMobileOpen(false)}
+            isFullscreen={false}
+            onFullscreenToggle={() => {}}
+            mobileControls={<>
+              <SoundToggle />
+              <DemoNumberEditorButton compact />
+            </>}
+          />
+        </SheetContent>
+      </Sheet>
+
+      <div className="hidden lg:block">
+        <GlobalSidebar
+          isOpen={isOpen}
+          onToggle={toggleSidebar}
+          isFullscreen={isFullscreen}
+          onFullscreenToggle={toggleFullscreen}
+        />
+      </div>
+
       {/* Main Content - CSS transitions only, no framer-motion */}
       <ScrollProgress />
       <main
         id="main-content"
         tabIndex={-1}
         className={cn(
-          // Mobile header = p-4 (16+16) + h-10 icon row (40) = 72px base (4.5rem),
-          // plus env(safe-area-inset-top) on notched iPhones. Reserving the real
-          // height keeps the first page heading from sliding under the fixed header.
-          "apex-main-canvas min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom,0px))] pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pb-0 lg:pt-0"
+          // Reserve the fixed 60px mobile header and the device safe area.
+          "apex-main-canvas min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom,0px))] pt-[calc(3.75rem+env(safe-area-inset-top,0px))] lg:pb-0 lg:pt-0 lg:motion-safe:transition-[margin-left] lg:motion-safe:duration-150"
         )}
-        style={{
-          marginLeft: isDesktop ? `${marginLeft}px` : 0,
-          transition: isDesktop ? "margin-left 150ms ease-out" : "none"
-        }}
+        style={{ marginLeft: isDesktop ? `${marginLeft}px` : 0 }}
       >
         <AmbientBubbles />
-        <TopBar />
+        {isDesktop && <TopBar />}
         <div className="apex-content-frame px-3 py-3 sm:p-4 lg:p-5">
           <PageContent showPhoneBanner={showPhoneBanner}>
             {children}

@@ -46,6 +46,7 @@ interface GlobalSidebarProps {
   onFullscreenToggle: () => void;
   /** Render inside the focus-trapped mobile Actions sheet, not as a fixed rail. */
   mobile?: boolean;
+  mobileControls?: ReactNode;
 }
 
 /** How one link row is drawn (colour layer, 2026-10-28). */
@@ -58,7 +59,7 @@ interface LeafStyle {
   bubble?: boolean;
 }
 
-export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false }: GlobalSidebarProps) {
+export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, mobileControls }: GlobalSidebarProps) {
   const brand = useBrand();
   const { pathname, search } = useLocation();
   const here = { pathname, search };
@@ -324,18 +325,19 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false }
           </div>
         )}
 
-        <div className="galaxy-sidebar-account shrink-0 border-t border-border p-2">
+        <div className="galaxy-sidebar-account flex shrink-0 items-center gap-1 border-t border-border p-2">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => void handleSignOut()}
             disabled={signingOut}
-            className={cn("h-11 text-[15px] font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive", collapsed ? "w-full px-0" : "w-full justify-start gap-3 px-3")}
+            className={cn("h-11 text-[15px] font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive", collapsed ? "w-full px-0" : "min-w-0 flex-1 justify-start gap-3 px-3")}
             aria-label="Sign out"
           >
             {signingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
             {!collapsed && <span>{signingOut ? "Signing out…" : "Sign out"}</span>}
           </Button>
+          {mobile && mobileControls}
         </div>
 
         {!mobile && <div className="galaxy-sidebar-resize flex h-12 shrink-0 items-center border-t border-border px-2">

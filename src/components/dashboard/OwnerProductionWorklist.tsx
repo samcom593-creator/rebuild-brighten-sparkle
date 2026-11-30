@@ -81,15 +81,17 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
           {data && (
             <>
               <div role="group" aria-label="Hire milestones" className="grid grid-cols-3 gap-1.5 sm:gap-2 xl:grid-cols-6">
-                {LENSES.map(([value, title]) => (
-                  <button key={value} type="button" aria-pressed={lens === value}
+                {LENSES.map(([value, title]) => {
+                  const count = data.hires.filter((hire) => matchesHireLens(hire, value)).length;
+                  const achieved = count > 0 && value !== "all" && value !== "carryover";
+                  return <button key={value} type="button" aria-pressed={lens === value}
                     className={cn("rounded-lg border p-2 text-left motion-safe:transition-colors sm:p-3",
                       lens === value ? "border-primary/60 bg-primary/10" : "border-border hover:bg-muted/70")}
                     onClick={() => { setLens(value); setAge(null); setExpanded(false); }}>
-                    <span className="block text-xl font-semibold tabular-nums">{data.hires.filter((hire) => matchesHireLens(hire, value)).length}</span>
+                    <span className={cn("block text-xl font-semibold tabular-nums", achieved && "text-success")}>{count}</span>
                     <span className="block text-xs font-medium leading-tight text-muted-foreground">{title}</span>
-                  </button>
-                ))}
+                  </button>;
+                })}
               </div>
               <div role="group" aria-label="Days since hire" className="my-2 flex items-center gap-1 overflow-x-auto pb-1">
                 {[null, ...AGES].map((day) => (
@@ -101,7 +103,7 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
                   </button>
                 ))}
               </div>
-              {data.production_degraded && <p className="mb-3 text-sm text-warning">Production feeds are incomplete. Missing deals need verification.</p>}
+              {data.production_degraded && <p className="mb-3 rounded-lg border border-warning/35 bg-warning/5 px-3 py-2 text-sm text-warning">Production feeds are incomplete. Missing deals need verification.</p>}
               {lens === "paid" && !data.has_verified_payouts && (
                 <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
                   The payout feed is unavailable. Record verified carrier statement evidence on the agent’s row.

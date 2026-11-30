@@ -82,6 +82,7 @@
 .recruiting-wordmark-crown { width: 2rem; height: 2rem; flex-shrink: 0; }
 .recruiting-headline { width: min(100%, 44rem); margin: 0; line-height: 1; }
 .recruiting-headline img { display: block; width: 100%; height: auto; }
+.recruiting-hero-promise { max-width: 38rem; margin: 0.75rem 0 0; color: var(--funnel-white); font-size: clamp(1rem, 1.7vw, 1.25rem); text-wrap: balance; }
 .recruiting-license-choice { width: min(100%, 48rem); margin-top: 1.5rem; }
 .recruiting-license-choice h2 { margin: 0 0 1.5rem; font-size: clamp(1.35rem, 2.25vw, 1.875rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
 .recruiting-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

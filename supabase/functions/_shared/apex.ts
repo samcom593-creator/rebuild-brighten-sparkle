@@ -53,10 +53,11 @@ export async function canPostToDiscord(
   supabase: any,
   category: string = "default",
   maxPerHour: number = 5,
+  allowVerifiedProductionWin = false,
 ): Promise<boolean> {
   // Hard kill switch
   const paused = await readSystemSetting(supabase, "discord_notifications_paused");
-  if (paused && paused.trim().toLowerCase() === "true") {
+  if (paused && paused.trim().toLowerCase() === "true" && !(allowVerifiedProductionWin && category === "deal_closed")) {
     console.log(`[discord-guard] PAUSED (system_settings.discord_notifications_paused=true)`);
     return false;
   }
@@ -80,10 +81,11 @@ export async function resolveDiscordWebhook(
   audience: DiscordAudience,
   category: string = audience,
   maxPerHour: number = 5,
+  allowVerifiedProductionWin = false,
 ): Promise<string> {
   // v26 NO-SPAM RULE · check kill switch + rate limit FIRST. If the guard
   // returns false, throw a sentinel that callers must catch + ignore.
-  if (!(await canPostToDiscord(supabase, category, maxPerHour))) {
+  if (!(await canPostToDiscord(supabase, category, maxPerHour, allowVerifiedProductionWin && audience === "production"))) {
     throw new Error("DISCORD_SUPPRESSED");
   }
 

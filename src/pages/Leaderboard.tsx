@@ -10,9 +10,7 @@
  *
  * Everything on the sales board comes from one read, leaderboard_team_board() (useTeamBoard),
  * and its numbers from src/lib/leaderboardBoard.ts, so the four numbers on top and the rows
- * under them are the same rows. The team sees the team: an agent used to get a board of one
- * (their own row) because the board followed the CRM's self-and-downline rule; the income
- * estimate still does, so nobody can read a teammate's contract level off a row.
+ * under them are the same rows. The server sets the estimate basis for each viewer.
  *
  * Gone from this page, on purpose: the all-time-source hero (its prior month read a different
  * view than the board), the Top Producing Leg tab (it read the retired AgentLink snapshot and
@@ -205,7 +203,7 @@ function SalesRow({
   pending: boolean;
   onCheer: (row: TeamBoardRow, cheer: boolean, from: HTMLElement) => void;
 }) {
-  const facts = rowFacts(row, todayKey);
+  const facts = rowFacts(board.incomeBasis ? row : { ...row, estEarnings: null }, todayKey);
   const cheers = cheerLine(row);
   const can = canCheer(board, row);
   const shownName = row.name ?? "this agent";
@@ -340,7 +338,7 @@ function SalesBoardBody({
     format: t.kind === "rank" ? formatRank : formatTileMoney,
   }));
   const empty = emptyBoardText(board, window, todayKey);
-  const anyEstimate = board.rows.some((r) => r.estEarnings !== null);
+  const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);
   const below = board.fullReader && board.belowBarAp !== null && board.belowBarAp > 0 ? board.belowBarAp : null;
 
   return (
@@ -385,7 +383,11 @@ function SalesBoardBody({
             </p>
           ))}
           {anyEstimate ? (
-            <p>Est. income is an estimate from each agent&rsquo;s contract level. It is not paid commission and leaves out chargebacks, advances, renewals and overrides.</p>
+            <p>
+              {board.incomeBasis === "contract"
+                ? "Estimated income uses recorded contract rates and excludes chargebacks, advances, renewals and overrides."
+                : "Estimated income uses 80% of posted annual premium for every producer on this board."}
+            </p>
           ) : null}
         </div>
       ) : null}

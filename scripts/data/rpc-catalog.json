@@ -6527,6 +6527,60 @@
         "raw": "p_dry_run boolean DEFAULT true, p_days integer DEFAULT NULL::integer"
       }
     ],
+    "get_daily_production_targets": [
+      {
+        "all": ["p_scope"],
+        "required": ["p_scope"],
+        "unnamed": false,
+        "raw": "p_scope text"
+      }
+    ],
+    "get_owner_advance_forecast": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "get_my_agent_momentum": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "save_my_agent_momentum_targets": [
+      {
+        "all": [
+          "p_deal_goal",
+          "p_review_goal",
+          "p_focus"
+        ],
+        "required": [
+          "p_deal_goal",
+          "p_review_goal",
+          "p_focus"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_goal integer, p_review_goal integer, p_focus text"
+      }
+    ],
+    "record_my_agent_call_review": [
+      {
+        "all": [
+          "p_call_id",
+          "p_takeaway"
+        ],
+        "required": [
+          "p_call_id",
+          "p_takeaway"
+        ],
+        "unnamed": false,
+        "raw": "p_call_id uuid, p_takeaway text"
+      }
+    ],
     "fn_my_daily_standard": [
       {
         "all": [],

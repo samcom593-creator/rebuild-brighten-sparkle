@@ -508,6 +508,7 @@ async function deliverDiscord(sb: any, event: any): Promise<string | undefined> 
     const profile = Array.isArray(agent?.profile) ? agent.profile[0] : agent?.profile;
     const response = await callDiscordNotify({
       event_type: "deal_closed",
+      production_outbox_id: event.id,
       delivery_scope: "primary",
       details: {
         deal_id: external.id,
@@ -574,6 +575,7 @@ async function deliverDiscord(sb: any, event: any): Promise<string | undefined> 
 
   const response = await callDiscordNotify({
     event_type: "deal_closed",
+    production_outbox_id: event.id,
     delivery_scope: event.destination === "discord_subagency" ? "subagency" : "primary",
     details: {
       deal_id: deal.id,
@@ -1111,6 +1113,35 @@ async function deliverHireEmail(sb: any, event: any): Promise<DispatchResult> {
   return { state: "delivered", providerMessageId, deliveryConfirmed: true };
 }
 
+async function deliverDealWinEmail(sb: any, event: any): Promise<DispatchResult> {
+  const table = event.aggregate_type === "deal" ? "deals"
+    : event.aggregate_type === "external_production_deal" ? "production_external_deals" : null;
+  if (!table) return { state: "manual_action_required", manualReason: "Unknown deal win source" };
+  const { data: deal, error: dealError } = await sb.from(table).select("agent_id").eq("id", event.aggregate_id).maybeSingle();
+  if (dealError) throw dealError;
+  if (!deal?.agent_id) return { state: "manual_action_required", manualReason: "Deal writer is unavailable" };
+
+  const { data: writer, error: writerError } = await sb.from("agents").select(DEPARTED_AGENT_COLUMNS).eq("id", deal.agent_id).maybeSingle();
+  if (writerError) throw writerError;
+  if (isDepartedAgent(writer) || !writer?.user_id) return { state: "manual_action_required", manualReason: "Deal writer has no active login" };
+
+  const { data: identity, error: identityError } = await sb.auth.admin.getUserById(writer.user_id);
+  if (identityError) throw identityError;
+  const recipient = String(identity?.user?.email ?? "").trim().toLowerCase();
+  const subject = "Your deal is on the board";
+  if (!recipient || !identity?.user?.email_confirmed_at || (await isEmailOptedOut(sb, recipient))
+      || !dropOwnerMuted(await loadOwnerMute(), [recipient], subject).length) {
+    return { state: "manual_action_required", manualReason: "Writer email is unconfirmed or has opted out" };
+  }
+  const providerMessageId = await resendEmail({
+    from: CONTACT_FROM, to: recipient, reply_to: RECRUIT_REPLY_TO, subject,
+    text: "Your deal posted to Galaxy. Review your production and daily goals at https://galaxyfinancial.org/dashboard.",
+    html: '<p>Your deal posted to Galaxy.</p><p><a href="https://galaxyfinancial.org/dashboard">View production and daily goals</a></p>',
+    tags: [{ name: "source", value: "deal-celebration" }],
+  }, `apex-deal-win-${event.id}`);
+  return { state: "delivered", providerMessageId, deliveryConfirmed: true };
+}
+
 async function dispatch(sb: any, event: any): Promise<DispatchResult> {
   // MP-335: a Slack row is a Slack row regardless of aggregate. Before this,
   // contracting_intake rows were routed to the contracting handler FIRST — which
@@ -1138,6 +1169,9 @@ async function dispatch(sb: any, event: any): Promise<DispatchResult> {
   // rather than being guessed at.
   if (event.destination === "email" && event.event_type === "agent.hired") {
     return await deliverHireEmail(sb, event);
+  }
+  if (event.destination === "email" && event.event_type === "deal.posted") {
+    return await deliverDealWinEmail(sb, event);
   }
   if (event.destination === "application_slack_invite") {
     return await deliverApplicationSlackInvite(sb, event);

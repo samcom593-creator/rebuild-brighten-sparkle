@@ -529,6 +529,19 @@ Deno.serve(async (req: Request) => {
       );
     }
 
+    let verifiedProductionWin = false;
+    if (authedAs === "bot" && event_type === "deal_closed" && typeof body.production_outbox_id === "string"
+        && /^[a-f0-9-]{36}$/i.test(body.production_outbox_id)) {
+      const [outbox, setting] = await Promise.all([
+        supabase.from("outbox_events").select("aggregate_id,aggregate_type")
+          .eq("id", body.production_outbox_id).eq("destination", "discord").eq("event_type", "deal.posted").maybeSingle(),
+        supabase.from("system_settings").select("value").eq("key", "discord_deal_celebrations_enabled").maybeSingle(),
+      ]);
+      verifiedProductionWin = !outbox.error && !setting.error && setting.data?.value === "true"
+        && outbox.data?.aggregate_id === details.deal_id
+        && ["deal", "external_production_deal"].includes(outbox.data?.aggregate_type ?? "");
+    }
+
     // WP7: the kill switch is checked HERE first so a paused Discord is a
     // distinct, terminal answer ({ok:false, reason:'paused'}) the outbox can
     // record as cancelled_retired, instead of the generic "suppressed" that it
@@ -538,7 +551,7 @@ Deno.serve(async (req: Request) => {
       .select("value")
       .eq("key", "discord_notifications_paused")
       .maybeSingle();
-    if (String((pausedRow as { value?: string } | null)?.value ?? "").trim().toLowerCase() === "true") {
+    if (String((pausedRow as { value?: string } | null)?.value ?? "").trim().toLowerCase() === "true" && !verifiedProductionWin) {
       return new Response(
         JSON.stringify({ ok: false, suppressed: true, reason: "paused", error: "discord_paused", event_type }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -556,6 +569,7 @@ Deno.serve(async (req: Request) => {
         getDiscordAudience(event_type),
         event_type === "deal_closed" ? "deal_closed" : getDiscordAudience(event_type),
         event_type === "deal_closed" ? 1_000 : 5,
+        verifiedProductionWin,
       );
     } catch (err: any) {
       if (err?.message === "DISCORD_SUPPRESSED") {

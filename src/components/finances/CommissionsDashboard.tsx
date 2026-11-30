@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Search } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { IncomeGoalTracker } from "@/components/dashboard/IncomeGoalTracker";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -360,6 +361,7 @@ function AgentPicker({ value, onChange }: { value: string | null; onChange: (id:
 export function CommissionsDashboard({ embedded, onViewPolicies }: { embedded?: boolean; onViewPolicies?: () => void }) {
   const { user, isAdmin, isManager } = useAuth();
   const [agentId, setAgentId] = useState<string | null>(null);
+  const [planningOpen, setPlanningOpen] = useState(false);
   const canPick = Boolean(isAdmin || isManager);
   const query = useQuery({
     queryKey: ["commissions-dashboard", user?.id, agentId],
@@ -377,6 +379,12 @@ export function CommissionsDashboard({ embedded, onViewPolicies }: { embedded?: 
   return (
     <div className={cn("space-y-4", !embedded && "page-enter mx-auto w-full max-w-7xl px-4 pb-24 sm:px-6")}>
       {canPick && <AgentPicker value={agentId} onChange={setAgentId} />}
+      {!agentId && payload?.ok && payload.agent.agent_id && (
+        <details className="rounded-lg border border-border bg-card" onToggle={event => setPlanningOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer px-4 py-3 font-semibold">Plan my income goal</summary>
+          {planningOpen && <IncomeGoalTracker agentId={payload.agent.agent_id} />}
+        </details>
+      )}
       <QueryState
         {...presentation}
         status={isEmpty ? "empty" : presentation.status}

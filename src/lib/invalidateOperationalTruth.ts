@@ -45,6 +45,7 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   "home-conversions",
   "daily-standard",
   "owner-production-worklist",
+  "owner-onboarding-dashboard",
 ] as const;
 
 export interface InvalidateOperationalTruthOptions {

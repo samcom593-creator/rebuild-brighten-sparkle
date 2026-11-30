@@ -160,6 +160,7 @@ const AdminProducerTrends = lazy(() => import("./pages/AdminProducerTrends"));
 const LicensedInbox = lazy(() => import("./pages/LicensedInbox"));
 // MP-TEAM-RECOVERY: the Ethos call sheet and the inactive-agent recovery queue now render inside one
 // page with a shared state filter; the two old routes redirect there with ?tab=.
+const OwnerOnboarding = lazy(() => import("./pages/OwnerOnboarding"));
 const TeamRecovery = lazy(() => import("./pages/TeamRecovery"));
 const CarrierCommand = lazy(() => import("./pages/CarrierCommand"));
 const ApexTrainingEntry = lazy(() => import("./pages/ApexTrainingEntry"));
@@ -605,6 +606,7 @@ const App = () => (
                         agency-wide operating view. */}
                     <Route path="/dashboard/team" element={<ProtectedRoute><DashboardCRM /></ProtectedRoute>} />
                     {/* MP-ETHOS-CALLSHEET: any signed-in agent may open it; ethos_call_sheet() decides whose rows they get (owner: all, leader: own hierarchy, anyone else: none). */}
+                    <Route path="/dashboard/onboarding-master" element={<ProtectedRoute requireAdmin><OwnerOnboarding /></ProtectedRoute>} />
                     <Route path="/dashboard/team-recovery" element={<ProtectedRoute><TeamRecovery /></ProtectedRoute>} />
                     <Route path="/dashboard/ethos-call-sheet" element={<LegacyWorkspaceRedirect to="/dashboard/team-recovery?tab=call-sheet" />} />
                     <Route path="/dashboard/carrier-command" element={<ProtectedRoute requireAdmin><SamOnlyRoute><CarrierCommand /></SamOnlyRoute></ProtectedRoute>} />

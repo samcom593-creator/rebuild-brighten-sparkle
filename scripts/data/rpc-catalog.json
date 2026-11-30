@@ -10877,6 +10877,26 @@
         "raw": ""
       }
     ],
+    "owner_log_onboarding_contact": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_channel",
+          "p_event_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_channel",
+          "p_event_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "unnamed": false,
+        "raw": "p_event_id uuid, p_agent_id uuid, p_channel text, p_outcome text, p_note text"
+      }
+    ],
     "owner_monday_rollcall": [
       {
         "all": [
@@ -10925,6 +10945,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_monday date DEFAULT NULL::date"
+      }
+    ],
+    "owner_onboarding_dashboard": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "owner_overview_settings": [

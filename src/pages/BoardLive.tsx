@@ -6,8 +6,7 @@
  * gone (leads are company-funded; the column only ever said $0). Only agents with $5,000 or
  * more in the month are ranked or counted, and the rule is printed under the title so it is in
  * every posted screenshot. The totals are the sum of exactly the rows shown. The income
- * estimate appears only for a viewer who may read every row's (Sam and the book readers), so a
- * posted board never lets one agent read another's contract level. Cheers show as a count; the
+ * estimate uses the basis set by the leaderboard API. Cheers show as a count; the
  * cheering itself happens on the Leaderboard.
  *
  * ?m=-1 shows last month, the board that usually gets posted right after a month closes.
@@ -33,8 +32,8 @@ export default function BoardLive() {
   const board = query.data ?? null;
   const rows = board?.rows ?? [];
   const totals = boardTotals(rows);
-  const showEstimate = Boolean(board?.fullReader) && rows.length > 0 && rows.every((r) => r.estEarnings !== null);
-  const totalEstimate = showEstimate ? rows.reduce((sum, r) => sum + (r.estEarnings ?? 0), 0) : null;
+  const showEstimate = Boolean(board?.incomeBasis) && rows.some((r) => r.estEarnings !== null);
+  const totalEstimate = showEstimate && rows.every((r) => r.estEarnings !== null) ? rows.reduce((sum, r) => sum + (r.estEarnings ?? 0), 0) : null;
   const leader = rows[0] ?? null;
   const milestone = leader ? nextMilestone(leader.ap) : 0;
   const pct = leader && milestone ? Math.min(100, (leader.ap / milestone) * 100) : 0;
@@ -174,7 +173,7 @@ export default function BoardLive() {
                           {showEstimate ? (
                             <div className="sm:text-right">
                               <dt className="text-[13px] font-semibold text-muted-foreground">Est. income</dt>
-                              <dd className="text-lg font-bold tabular-nums text-tone-good sm:text-2xl"><CountUp value={r.estEarnings} format={formatMoney} /></dd>
+                              <dd className="text-lg font-bold tabular-nums text-tone-good sm:text-2xl">{r.estEarnings === null ? "Rate unavailable" : <CountUp value={r.estEarnings} format={formatMoney} />}</dd>
                             </div>
                           ) : null}
                         </dl>
@@ -191,7 +190,9 @@ export default function BoardLive() {
       <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
         Production is posted annual premium from the agency&rsquo;s book.
         {showEstimate
-          ? " Est. income is an estimate from each producer’s contract levels, before chargebacks, advances and overrides; individual results vary."
+          ? board?.incomeBasis === "contract"
+            ? " Estimated income uses recorded contract rates."
+            : " Estimated income uses 80% of posted annual premium."
           : null}
       </p>
     </div>

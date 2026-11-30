@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -12,87 +11,34 @@ import {
 } from "lucide-react";
 import { formatDistanceToNowStrict } from "date-fns";
 
-import { useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useMyDownline } from "@/hooks/useMyDownline";
+import { useProductionTargets } from "@/hooks/useAgentMomentum";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { GoalTrackerCard } from "@/components/dashboard/GoalTrackerCard";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ManagerPostCounter } from "@/components/dashboard/ManagerPostCounter";
 import { MyReferralLinkCard } from "@/components/agent/MyReferralLinkCard";
 import { TeamLookupError } from "@/components/shared/TeamLookupError";
 
-interface AgentRow {
-  id: string;
-  display_name: string | null;
-  al_user_id: number | null;
-  monthly_premium: number;
-  monthly_deals: number;
-}
+const money = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", maximumFractionDigits: 0,
+}).format;
 
-function money(n: number | null | undefined): string {
-  if (n == null || isNaN(n) || n === 0) return "$0";
-  if (Math.abs(n) >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  if (Math.abs(n) >= 1_000) return `$${Math.round(n / 1_000)}K`;
-  return `$${Math.round(n)}`;
-}
-
-/**
- * ManagerCommandView — v13 Wave B (2026-06-10)
- *
- * Sam: "Manager dashboards should be custom to them too."
- *
- * Renders for users with role=manager. Shows their downline's production,
- * top producers, hiring funnel, and today's calls. Reads from
- * agentlink_deals_snapshot (truth view) for $ — falls back to a clear empty
- * state if their agents don't have al_user_id mapped yet.
- */
 export default function ManagerCommandView() {
   usePageTitle("Manager Command · Galaxy");
-  const { user } = useAuth();
   const { data: downlineIds = [] } = useMyDownline();
   const { agentId: myAgentId } = useAgentIdentity();
 
-  // Downline production this month (from AgentLink truth)
-  const downlineProd = useQuery({
-    queryKey: ["mgr-downline-prod", downlineIds.join(",")],
-    staleTime: 5 * 60_000,
-    enabled: downlineIds.length > 0,
-    queryFn: async () => {
-      // Resolve agentlink user_ids for downline
-      const { data: agents } = await supabase
-        .from("agents")
-        .select("id, display_name, al_user_id")
-        .in("id", downlineIds);
-      const alIds = (agents ?? []).map((a) => a.al_user_id).filter(Boolean) as number[];
-      if (alIds.length === 0) return { agents: agents ?? [], rows: [] as Array<{ user_id: number; premium: number; count: number }> };
-
-      const monthStart = new Date();
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
-
-      const { data: deals } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("user_id, annual_premium, effective_date")
-        .in("user_id", alIds)
-        .gte("effective_date", monthStart.toISOString().slice(0, 10));
-
-      const byUser = new Map<number, { user_id: number; premium: number; count: number }>();
-      for (const d of (deals as Array<{ user_id: number; annual_premium: number }>) ?? []) {
-        if (d.user_id == null) continue;
-        const r = byUser.get(d.user_id) ?? { user_id: d.user_id, premium: 0, count: 0 };
-        r.premium += Number(d.annual_premium ?? 0);
-        r.count += 1;
-        byUser.set(d.user_id, r);
-      }
-      return { agents: agents ?? [], rows: Array.from(byUser.values()) };
-    },
-  });
+  const production = useProductionTargets("team");
+  const target = production.data;
+  const agentRows = target?.agents ?? [];
+  const topProducers = agentRows.filter((agent) => agent.month_ap > 0).slice(0, 3);
 
   // Stuck applicants in downline (no contact 7d+)
   const stuck = useQuery({
@@ -124,45 +70,39 @@ export default function ManagerCommandView() {
     },
   });
 
-  const agentRows: AgentRow[] = useMemo(() => {
-    const agents = downlineProd.data?.agents ?? [];
-    const rows = downlineProd.data?.rows ?? [];
-    const prodByUser = new Map(rows.map((r) => [r.user_id, r]));
-    return agents.map((a) => {
-      const r = a.al_user_id ? prodByUser.get(a.al_user_id as number) : null;
-      return {
-        id: a.id,
-        display_name: a.display_name,
-        al_user_id: a.al_user_id as number | null,
-        monthly_premium: r?.premium ?? 0,
-        monthly_deals: r?.count ?? 0,
-      };
-    });
-  }, [downlineProd.data]);
-
-  const monthlyTotal = useMemo(
-    () => agentRows.reduce((s, a) => s + a.monthly_premium, 0),
-    [agentRows],
-  );
-
-  const topProducers = useMemo(
-    () => [...agentRows].sort((a, b) => b.monthly_premium - a.monthly_premium).slice(0, 3),
-    [agentRows],
-  );
-
   return (
     <div className="page-enter px-4 sm:px-6 pb-24 space-y-5">
       <PageHeader
         eyebrow="Manager · Command Center"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="My downline"
-        subtitle={
-          downlineIds.length === 0
-            ? "No agents in your downline yet."
-            : `${downlineIds.length} agents · AgentLink history only. This month's posted and Discord deals are on the Leaderboard.`
-        }
+        subtitle="Track production and see which producers need help today."
       />
       <TeamLookupError />
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle>Today’s team production</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {production.isPending ? (
+            <Skeleton className="h-20 w-full" />
+          ) : production.isError || !target ? (
+            <div role="alert" className="flex flex-wrap items-center gap-2">
+              <p>Team production is unavailable.</p>
+              <Button variant="outline" size="sm" onClick={() => void production.refetch()}>Retry</Button>
+            </div>
+          ) : target.eligible_agents === 0 ? (
+            <p className="text-muted-foreground">Your target starts when an active, licensed producer joins your team.</p>
+          ) : (
+            <>
+              <p className="text-28 font-bold tabular-nums">{money(target.posted_ap)} <span className="text-16 font-medium text-muted-foreground"> of {money(target.target_ap)} posted premium</span></p>
+              <Progress aria-label="Daily team premium progress" value={Math.min(100, target.posted_ap / target.target_ap * 100)} />
+              <p className="text-14 text-muted-foreground">{target.eligible_agents} eligible producers × {money(target.per_agent_ap)} daily. {target.hit_agents} reached their individual target.</p>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <MyReferralLinkCard />
 
@@ -175,10 +115,10 @@ export default function ManagerCommandView() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="p-4">
-            <p className="text-12 text-muted-foreground uppercase tracking-wider">Downline production · This month</p>
-            <p className="text-28 font-bold tabular-nums mt-1">{money(monthlyTotal)}</p>
+            <p className="text-12 text-muted-foreground uppercase tracking-wider">Eligible producers · This month</p>
+            <p className="text-28 font-bold tabular-nums mt-1">{target ? money(target.month_ap) : "—"}</p>
             <p className="text-12 text-muted-foreground mt-1">
-              {agentRows.reduce((s, a) => s + a.monthly_deals, 0)} deals across {agentRows.length} agents
+              {target ? `${target.month_deals} posted deals across ${target.eligible_agents} eligible producers` : "Monthly totals unavailable"}
             </p>
           </CardContent>
         </Card>
@@ -187,16 +127,16 @@ export default function ManagerCommandView() {
             <p className="text-12 text-muted-foreground uppercase tracking-wider flex items-center gap-1">
               <Trophy className="h-3 w-3 text-amber-500" /> Top 3 this month
             </p>
-            {downlineProd.isLoading ? (
+            {production.isPending ? (
               <Skeleton className="h-20 w-full mt-2" />
-            ) : topProducers.length === 0 || topProducers[0].monthly_premium === 0 ? (
+            ) : topProducers.length === 0 ? (
               <p className="text-12 text-muted-foreground mt-3">No deals logged this month yet.</p>
             ) : (
               <div className="space-y-1.5 mt-2">
                 {topProducers.map((a, i) => (
                   <div key={a.id} className="flex items-center justify-between text-12">
                     <span className="font-medium truncate">{i + 1}. {a.display_name ?? "Unnamed"}</span>
-                    <span className="tabular-nums font-semibold">{money(a.monthly_premium)}</span>
+                    <span className="tabular-nums font-semibold">{money(a.month_ap)}</span>
                   </div>
                 ))}
               </div>
@@ -255,17 +195,17 @@ export default function ManagerCommandView() {
         <CardHeader className="pb-3">
           <CardTitle className="text-16 flex items-center gap-2">
             <UserCheck className="h-4 w-4 text-info" />
-            My agents · {agentRows.length}
+            Producer targets · {agentRows.length}
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          {downlineProd.isLoading ? (
+          {production.isPending ? (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {/* stable-key-allow:skeleton */}
               {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
             </div>
           ) : agentRows.length === 0 ? (
-            <p className="text-12 text-muted-foreground py-4 text-center">No agents in your downline yet.</p>
+            <p className="text-12 text-muted-foreground py-4 text-center">No eligible producers to display.</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {agentRows.map((a) => (
@@ -277,10 +217,12 @@ export default function ManagerCommandView() {
                   <div className="min-w-0">
                     <p className="text-14 font-medium truncate">{a.display_name ?? "Unnamed"}</p>
                     <p className="text-11 text-muted-foreground">
-                      {a.al_user_id == null ? "No AgentLink history" : `${a.monthly_deals} AgentLink deals this month`}
+                      {a.month_deals} posted deals this month
                     </p>
                   </div>
-                  <span className="tabular-nums text-14 font-semibold whitespace-nowrap">{money(a.monthly_premium)}</span>
+                  <span className="tabular-nums text-14 font-semibold text-right">
+                    {money(a.today_ap)} / {money(target?.per_agent_ap ?? 0)}
+                  </span>
                 </Link>
               ))}
             </div>

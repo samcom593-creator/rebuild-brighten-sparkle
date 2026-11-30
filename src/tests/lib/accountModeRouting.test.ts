@@ -78,12 +78,16 @@ describe("account mode → home screen routing", () => {
       ["/dashboard/recruiting/pipeline", "RecruitingPipeline"],
       ["/dashboard/recruiting/interviews", "Interviews"],
       ["/dashboard/recruiting/follow-ups", "InterviewRecovery"],
-      ["/dashboard/recruiting/hires", "DashboardApplicants"],
       ["/dashboard/training/progress", "CourseProgress"],
       ["/dashboard/training/content", "CourseContent"],
     ]) {
       expect(route(pathname), pathname).toContain(`<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><${page} /></ProtectedRoute>`);
     }
+    expect(route("/dashboard/recruiting/hires")).toContain('<LegacyWorkspaceRedirect to="/dashboard/recruiting" />');
+    expect(route("/agent-dashboard")).toContain('<LegacyWorkspaceRedirect to="/agent-portal" />');
+    expect(route("/dashboard/my-inbox")).toContain('<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/recruiting?queue=overdue" /></ProtectedRoute>');
+    expect(legacyRedirectTarget("/dashboard/recruiting?queue=overdue", { search: "?q=Alex", hash: "#nhlb-title" }))
+      .toBe("/dashboard/recruiting?q=Alex&queue=overdue#nhlb-title");
     for (const [suffix, page, staffOnly] of [
       ["", "ApexTrainingEntry", false],
       ["/library", "TrainingHub", false],

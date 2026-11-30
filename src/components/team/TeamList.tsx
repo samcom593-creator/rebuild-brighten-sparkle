@@ -33,9 +33,9 @@
 // Ethos on file, no carrier contracts, and Never signed in; and the Links menu texts any one link on its own,
 // emails them, opens their Instagram or copies their number.
 import { useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
-  BadgeCheck, Check, ChevronDown, ChevronRight, Copy, Hourglass, Instagram, Link2, ListFilter, Mail, MessageSquare, Mic, Moon, Phone, RefreshCw,
+  ArrowUpRight, BadgeCheck, Check, ChevronDown, ChevronRight, Copy, Hourglass, Instagram, Link2, ListFilter, Mail, MessageSquare, Mic, Moon, Phone, RefreshCw,
   Search, ShieldAlert, Target, TrendingUp, UserRound, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -217,6 +217,13 @@ export function TeamList({
   const moreLists = TEAM_MORE_LISTS.filter((key) => !(teamListDef(key).needsFacts && factsState === "none"));
   const onTeamCount = known?.everyone ?? 0;
   const emptyTeam = loaded && members.length === 0;
+  const needsContact = useMemo(
+    () => teamListRows(filtered, "drop_off", todayKey, myAgentId).find((member) => isDialablePhone(member.row.phone)),
+    [filtered, todayKey, myAgentId],
+  );
+  const nextCall = phoneHref(needsContact?.row.phone);
+  const bookingLink = firstStepLinks.data?.call;
+  const teamBooking = bookingLink && /^https:\/\//i.test(bookingLink) ? bookingLink : null;
 
   const tiles: ScoreTile[] = TEAM_TILE_LISTS.map((key) => ({
     label: teamListDef(key).label,
@@ -230,6 +237,44 @@ export function TeamList({
 
   return (
     <div className="flex flex-col gap-4">
+      {loaded ? (
+        <section aria-label="Team actions" className="flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold">{meetingEnabled ? "Make the next check-in" : "Work with our team"}</h2>
+            <p className="mt-1 text-sm leading-5 text-muted-foreground">
+              {meetingEnabled
+                ? needsContact
+                  ? "The next reachable person at risk is ready for a call."
+                  : "Start with new hires and anyone waiting on a first sale."
+                : "Book time for training, getting into the field, or your first sale."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {meetingEnabled ? (
+              <>
+                {needsContact && nextCall ? (
+                  <Button asChild className="h-11">
+                    <a href={nextCall} {...contactLinkProps(nextCall)} onClick={() => onOpenPerson(needsContact.row.agent_id)}>
+                      <Phone className="h-4 w-4" aria-hidden /> Call next
+                    </a>
+                  </Button>
+                ) : null}
+                <Button type="button" variant="outline" className="h-11" onClick={() => pickList("new_hires")}>
+                  <UserRound className="h-4 w-4" aria-hidden /> New hires
+                </Button>
+              </>
+            ) : teamBooking ? (
+              <Button asChild className="h-11">
+                <a href={teamBooking} target="_blank" rel="noopener noreferrer">
+                  Book time with the team <ArrowUpRight className="h-4 w-4" aria-hidden />
+                </a>
+              </Button>
+            ) : (
+              <Button asChild className="h-11"><Link to="/dashboard/help">Get team support <ArrowUpRight className="h-4 w-4" aria-hidden /></Link></Button>
+            )}
+          </div>
+        </section>
+      ) : null}
       {!emptyTeam && (
         <GrowScoreboard
           label="Team numbers"
@@ -240,7 +285,7 @@ export function TeamList({
       )}
 
       {!emptyTeam && status !== "error" && (
-        <div className="space-y-3">
+        <div className="space-y-3 rounded-2xl border border-border bg-card/60 p-3 sm:p-4">
           <div role="group" aria-label="Which people to show" className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={list === "everyone"} title={teamListDef("everyone").rule} onClick={() => pickList("everyone")} className={chipClass(list === "everyone")}>
               Everyone
@@ -683,9 +728,9 @@ function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, 
   const compact = "h-11 w-11 px-0 sm:w-auto sm:px-3";
   return (
     <span className={cn("flex items-center gap-1.5", className)}>
-      <Button asChild variant="outline" className={compact}>
+      <Button asChild className="h-11 gap-1.5 px-3">
         <a href={call} {...contactLinkProps(call)} aria-label={`Call ${name}: ${why}`} title={`Call: ${why}`} onClick={onOpen}>
-          <Phone className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Call</span>
+          <Phone className="h-4 w-4" aria-hidden /> Call
         </a>
       </Button>
       {text ? (
@@ -795,7 +840,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, me
   const name = r.full_name?.trim() || "Name not on file";
   const ids = { name: `team-${r.agent_id}-name`, status: `team-${r.agent_id}-status`, facts: `team-${r.agent_id}-facts`, profile: `team-${r.agent_id}-profile` };
   return (
-    <li className={cn("relative flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 transition-colors sm:px-4", meetingEnabled && "max-md:flex-wrap", ROW_HOVER, selected && "border-primary/50 bg-muted/40")}>
+    <li className={cn("relative grid min-w-0 grid-cols-1 items-start gap-3 rounded-2xl border border-border bg-card px-3.5 py-3.5 transition-colors sm:grid-cols-[auto_minmax(0,1fr)] sm:px-4 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center", ROW_HOVER, selected && "border-primary/50 bg-muted/40")}>
       {/* On a phone the bubble gives its width to the name; the bar and the word carry the colour. */}
       <MemberBubble name={r.full_name} tone={stage.tone} className="hidden sm:inline-flex" />
       {/* The row's button is named by the person and described by where they are, so a screen reader hears
@@ -807,7 +852,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, me
         aria-describedby={`${ids.status} ${ids.facts} ${ids.profile}`}
         aria-haspopup="dialog"
         aria-expanded={selected}
-        className="grid min-w-0 flex-1 grid-cols-1 gap-y-1 rounded-md text-left after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-center lg:gap-x-6 lg:gap-y-0.5"
+        className="grid min-w-0 grid-cols-1 gap-y-1 rounded-md text-left after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] lg:grid-cols-[minmax(0,1fr)_minmax(0,12rem)] lg:items-center lg:gap-x-4"
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 lg:col-start-1 lg:row-start-1">
           <span id={ids.name} className="break-words text-base font-semibold leading-6 text-foreground">
@@ -837,7 +882,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, me
         linksFailed={linksFailed}
         onEmailFirstSteps={onEmailFirstSteps}
         emailingFirstSteps={emailingFirstSteps}
-        className={cn("relative z-10 shrink-0 lg:justify-end", meetingEnabled ? "max-md:basis-full max-md:flex-wrap max-md:justify-end lg:w-[25rem]" : "lg:w-[22rem]")}
+        className="relative z-10 flex-wrap border-t border-border/70 pt-2 sm:col-start-2 xl:col-start-3 xl:border-0 xl:pt-0"
       />
     </li>
   );

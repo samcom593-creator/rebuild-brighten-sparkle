@@ -1,62 +1,27 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { useAuth } from "@/hooks/useAuth";
 import { useCanViewSoldCalls } from "@/hooks/useSoldCallKeys";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { TrainingAssignmentCoverage, TrainingCallSources, TrainingLeadCallEvidence } from "@/components/calltraining/TrainingCallSources";
+import { TrainingScorecard, type ScorecardBenchmark, type ScorecardRow } from "@/components/calltraining/TrainingScorecard";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 
-interface AuditDay {
-  day: string;
-  calls: number;
+interface AuditRow extends ScorecardRow {
   unique_numbers: number;
-  presentations: number;
-  sales: number;
-}
-
-interface AuditRow {
-  agent_id: string | null;
-  agent_name: string;
-  calls: number;
-  calls_today: number;
-  active_days: number;
-  calls_per_day: number;
-  unique_numbers: number;
-  unique_numbers_per_day: number;
   missing_phone: number;
-  presentations: number;
-  presentations_today: number;
-  presentations_per_day: number;
-  sales: number;
-  presentation_sales: number;
-  close_pct: number | null;
-  unknown_duration: number;
-  rounded_five: number;
   numeric_durations: number;
   avg_recorded_seconds: number | null;
   avg_presentation_seconds: number | null;
-  days: AuditDay[] | null;
-  results: { result: string; calls: number; presentations: number }[] | null;
-}
-
-interface AuditBenchmark {
-  agents: number;
-  calls_per_day: number;
-  unique_numbers_per_day: number;
-  presentations_per_day: number;
-  presentations: number;
-  presentation_sales: number;
-  close_pct: number | null;
 }
 
 interface AuditReport {
   from_day: string;
   through_day: string;
   last_import_at: string | null;
-  benchmark: AuditBenchmark | null;
+  benchmark: ScorecardBenchmark | null;
   rows: AuditRow[];
 }
 
@@ -74,64 +39,15 @@ async function getAudit(days: number, team: boolean) {
   return data;
 }
 
-function AuditMetric({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div className="rounded-lg border p-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
-      <dd className="mt-1 text-xs text-muted-foreground">{detail}</dd>
-    </div>
-  );
-}
-
-function PersonalAudit({ row, benchmark }: { row: AuditRow; benchmark: AuditBenchmark | null }) {
-  const mostCommonOpenResult = row.results?.filter((result) => result.presentations > 0 && result.result !== "Completed Sale")
-    .sort((a, b) => b.presentations - a.presentations)[0];
-  const practice = row.presentations === 0
-    ? "Check whether the list is reaching people. Then review a connected call and practice the opening and the transition into discovery."
-    : row.presentation_sales === 0
-      ? "Review a presentation that ended without a sale. Find the last point where the customer was engaged, then practice the objection and the next-step ask."
-      : "Review one presentation that sold and one that did not. Compare how you confirmed the need, handled the first objection, and asked for the next step.";
-
+function PersonalAudit({ row }: { row: AuditRow }) {
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <AuditMetric label="Calls" value={count(row.calls)} detail={`${row.calls_per_day} per dialing day · ${row.calls_today} today`} />
-        <AuditMetric label="Unique numbers dialed" value={count(row.unique_numbers)} detail={`${row.unique_numbers_per_day} per dialing day`} />
-        <AuditMetric label="Presentations" value={count(row.presentations)} detail={`${row.presentations_per_day} per dialing day · ${row.presentations_today} today`} />
-        <AuditMetric label="Presentation close rate" value={closeRate(row)} detail={`${row.sales} total Completed Sale results`} />
-      </dl>
-      {benchmark && (
-        <div className="rounded-lg border p-3 text-sm">
-          <p className="font-semibold">Team benchmark · {benchmark.agents} active agents with linked calls</p>
-          <p className="mt-1 text-muted-foreground">
-            Per dialing day, the average agent logged {benchmark.calls_per_day} calls, {benchmark.unique_numbers_per_day} unique numbers, and {benchmark.presentations_per_day} presentations.
-            {benchmark.close_pct !== null && ` Across the group, ${benchmark.close_pct}% of presentations closed (${benchmark.presentation_sales}/${benchmark.presentations}).`}
-          </p>
-        </div>
-      )}
-      <p className="text-sm text-muted-foreground">
-        {row.active_days} dialing days · Average call length {length(row.avg_recorded_seconds)} across {count(row.numeric_durations)} calls with a numeric duration · Average presentation {length(row.avg_presentation_seconds)}
-      </p>
-      {(row.unknown_duration > 0 || row.rounded_five > 0 || row.missing_phone > 0) && (
-        <p className="text-xs text-muted-foreground">
-          Duration unavailable for {count(row.unknown_duration)} calls. Readymode rounded {count(row.rounded_five)} calls to five minutes. Phone data unavailable for {count(row.missing_phone)} calls.
-        </p>
-      )}
-      <div className="rounded-lg bg-muted/45 p-3 text-sm">
-        <p className="font-semibold">What to practice</p>
-        <p className="mt-1 text-muted-foreground">{practice}</p>
-        {mostCommonOpenResult && (
-          <p className="mt-1 text-muted-foreground">Most common result on presentations without a sale: {dispositionLabel(mostCommonOpenResult.result)} ({count(mostCommonOpenResult.presentations)}). Confirm the reason in the recording.</p>
-        )}
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          <Link className="font-medium text-primary underline" to="/dashboard/call-training">Review calls and coaching</Link>
-          <Link className="font-medium text-primary underline" to="/dashboard/training/library?tab=calls">Watch top calls</Link>
-          <Link className="font-medium text-primary underline" to="/dashboard/training/library?tab=objections">Practice objections</Link>
-        </div>
-      </div>
       <details className="rounded-lg border p-3">
-        <summary className="cursor-pointer text-sm font-medium">Call results and daily activity</summary>
+        <summary className="cursor-pointer text-sm font-medium">Call results and daily records</summary>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {row.active_days} dialing days · {count(row.unique_numbers)} unique numbers · Average call length {length(row.avg_recorded_seconds)} across {count(row.numeric_durations)} timed calls · Average presentation {length(row.avg_presentation_seconds)}
+          {row.missing_phone > 0 && ` · Phone data unavailable for ${count(row.missing_phone)} calls`}
+        </p>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <caption className="py-2 text-left font-medium">Readymode results</caption>
@@ -195,6 +111,7 @@ export function TrainingCallAudit() {
   const { canView } = useCanViewSoldCalls();
   const [days, setDays] = useState(30);
   const [team, setTeam] = useState(false);
+  const [agentId, setAgentId] = useState<string | null>(null);
   const showTeam = canView && team;
   const audit = useQuery({
     queryKey: ["training-call-audit", user?.id, days, showTeam],
@@ -204,13 +121,15 @@ export function TrainingCallAudit() {
     gcTime: 0,
   });
   const report = audit.data;
+  const personal = report?.rows.find((row) => row.agent_id === agentId) ?? report?.rows[0];
+  const scorecardRows = showTeam ? report?.rows ?? [] : personal ? [personal] : [];
   const imported = report?.last_import_at ? new Date(report.last_import_at) : null;
 
   return (
-    <GlassCard className="space-y-4 p-4" aria-label="Readymode call audit">
+    <GlassCard className="space-y-5 p-4 sm:p-5" aria-label="Readymode call audit">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">{showTeam ? "Agent call audit" : "My call audit"}</h2>
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{showTeam ? "Agency performance" : "My performance"}</h2>
           <p className="text-sm text-muted-foreground">A presentation is a Readymode call recorded at more than five minutes.</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -232,14 +151,34 @@ export function TrainingCallAudit() {
           <p className="text-xs text-muted-foreground">
             {dateLabel(report.from_day)}–{dateLabel(report.through_day)} · Arizona time · Last Readymode import {imported ? imported.toLocaleString("en-US", { timeZone: "America/Phoenix", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unavailable"}
           </p>
-          {report.rows.length === 0 ? (
+          {!showTeam && report.rows.length > 1 && (
+            <label className="block text-sm font-medium">
+              Linked agent account{" "}
+              <select className="rounded-md border bg-background px-2 py-1" value={personal?.agent_id ?? ""}
+                onChange={(event) => setAgentId(event.target.value)}>
+                {report.rows.map((row) => <option key={row.agent_id} value={row.agent_id ?? ""}>{row.agent_name}</option>)}
+              </select>
+            </label>
+          )}
+          {scorecardRows.length > 0 ? (
+            <TrainingScorecard rows={scorecardRows} team={showTeam} benchmark={report.benchmark}
+              fromDay={report.from_day} throughDay={report.through_day} />
+          ) : (
             <p className="text-sm text-muted-foreground">{showTeam ? "No call logs in this date range." : "No calls are linked to your Galaxy account in this date range. If you dialed, ask your manager to check your Readymode login link."}</p>
-          ) : showTeam ? <TeamAudit rows={report.rows} /> : (
-            report.rows.map((row) => <PersonalAudit key={row.agent_id} row={row} benchmark={report.benchmark} />)
           )}
           <TrainingAssignmentCoverage days={days} team={showTeam} userId={user?.id} />
-          <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
-          <TrainingLeadCallEvidence days={days} team={showTeam} userId={user?.id} />
+          {showTeam && scorecardRows.length > 0 && (
+            <details className="rounded-xl border p-3">
+              <summary className="cursor-pointer text-sm font-medium">All agent metrics</summary>
+              <TeamAudit rows={scorecardRows} />
+            </details>
+          )}
+          {!showTeam && personal && <PersonalAudit row={personal} />}
+          <details className="space-y-3 rounded-xl border p-3">
+            <summary className="cursor-pointer text-sm font-medium">Sources, call evidence and data gaps</summary>
+            <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
+            <TrainingLeadCallEvidence days={days} team={showTeam} userId={user?.id} />
+          </details>
           <p className="text-xs text-muted-foreground">
             Daily averages use days with logged calls. Close rate uses Completed Sale results on confirmed presentations. Sales on other calls count in total sales. Rounded five-minute calls are excluded from presentations.
           </p>

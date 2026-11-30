@@ -504,14 +504,14 @@ export function TeamHierarchyManager() {
 
   return (
     <>
-      <GlassCard className="p-4">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
-            <Network className="h-4 w-4 text-primary" />
+      <GlassCard className="min-w-0 p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Network className="h-4 w-4 shrink-0 text-primary" />
             <h3 className="font-semibold text-sm">Team Hierarchy Manager</h3>
             <Badge variant="secondary" className="text-xs">{agents.length} agents</Badge>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -552,7 +552,7 @@ export function TeamHierarchyManager() {
                 size="sm"
                 onClick={() => handleAssignOrphansToManager(filterManager)}
                 disabled={bulkUpdating || orphanedCount === 0}
-                className="h-7 text-xs"
+                className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left text-xs"
               >
                 {bulkUpdating ? (
                   <Loader2 className="h-3 w-3 mr-1 animate-spin" />
@@ -646,7 +646,7 @@ export function TeamHierarchyManager() {
         </div>
 
         {/* Agents Table - Premium Production Display */}
-        <div className="rounded-lg border bg-card/50 overflow-hidden">
+        <div className="max-w-full overflow-hidden rounded-lg border bg-card/50">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">

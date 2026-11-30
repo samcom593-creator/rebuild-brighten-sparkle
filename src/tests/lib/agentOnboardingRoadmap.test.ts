@@ -35,6 +35,14 @@ describe("agent onboarding roadmap", () => {
     expect(roadmap).toContain('table: "onboarding_progress"');
   });
 
+  it("links training and team access from the signed-in agent command center", () => {
+    const team = source("src/components/dashboard/JoinYourTeam.tsx");
+    expect(command).toContain("<JoinYourTeam agentId={agentId} />");
+    expect(team).toContain('to="/dashboard/training"');
+    expect(team).toContain('to="/dashboard/settings/notifications"');
+    expect(team).not.toContain("slack_community_invite_url");
+  });
+
   it("keeps every required launch milestone visible, and contracting asks contracting questions only (no document steps)", () => {
     for (const step of [
       "Confirm your account and profile",

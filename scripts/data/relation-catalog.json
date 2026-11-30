@@ -150,6 +150,7 @@
     "public.apex_edge_secrets",
     "public.apex_http_call_log",
     "public.apex_manychat_push_log",
+    "public.apex_perf_probe",
     "public.apex_scheduled_calls",
     "public.apex_schema_meta",
     "public.apex_standard_facts",
@@ -314,6 +315,8 @@
     "public.dead_letter_events",
     "public.deal_attachments",
     "public.deal_beneficiaries",
+    "public.deal_coverage_post_permits",
+    "public.deal_coverage_reviews",
     "public.deal_drafts",
     "public.deal_lead_returns",
     "public.deal_status_history",
@@ -446,6 +449,7 @@
     "public.manual_interview_entries",
     "public.mat_lead_phone_fix",
     "public.mat_lead_pool",
+    "public.mat_lead_pool_slim",
     "public.mat_production_unified",
     "public.mat_recruit_funnel_person",
     "public.mat_refresh_heartbeat",
@@ -738,6 +742,7 @@
     "public.v_cfo_ghost_ap_verdict",
     "public.v_cfo_ica_paid_stuck",
     "public.v_cfo_ica_paid_verdict",
+    "public.v_cfo_license_expiry_watch",
     "public.v_cfo_mentorship_inbound_bridge",
     "public.v_cfo_native_payment_reconciliation",
     "public.v_cfo_native_producer_falloff",
@@ -823,6 +828,7 @@
     "public.v_hierarchy_unreachable",
     "public.v_hire_activation_health",
     "public.v_hire_activity",
+    "public.v_hire_celebration_truth",
     "public.v_hire_launch_board",
     "public.v_hire_notification_gaps",
     "public.v_hired_licensed_missing_course",
@@ -859,6 +865,7 @@
     "public.v_lapses_30d_detail",
     "public.v_launch_readiness",
     "public.v_lead_bundle_summary",
+    "public.v_lead_pool_candidate_base",
     "public.v_lead_pool_freshness",
     "public.v_lead_purchases_today",
     "public.v_leads_book_fallout",
@@ -1126,20 +1133,5 @@
     "supabase_migrations.schema_migrations",
     "vault.decrypted_secrets",
     "vault.secrets"
-  ],
-  "_migration_contract_additions": {
-    "source": "Tables declared by the 20261124 producer/consumer migrations; verified in isolated PostgreSQL fixtures, pending live deployment.",
-    "relations": [
-      "public.consumer_import_batches",
-      "public.consumer_import_rows",
-      "public.consumer_policy_observations",
-      "public.ethos_consumer_campaigns",
-      "public.ethos_consumer_deliveries",
-      "public.ethos_consumer_license_scope",
-      "public.interview_disposition_receipts",
-      "public.lead_contact_dnc",
-      "public.producer_client_call_links",
-      "public.producer_work_schedules"
-    ]
-  }
+  ]
 }

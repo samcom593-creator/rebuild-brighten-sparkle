@@ -1,6 +1,6 @@
 {
  "_generated_by": "scripts/refresh-enum-catalog.sh (bot_sql -> pg_enum + pg_attribute.atttypid)",
- "_generated_at": "2026-11-23T22:23:02Z",
+ "_generated_at": "2026-11-30T03:41:38Z",
  "_project_ref": "xrzweoneiieddzxogewk",
  "_why": "A repo guard cannot query prod. This is a snapshot of every enum-typed column in the public schema and the exact member list Postgres will accept for it, so scripts/check-enum-filter-literals.mjs can decide whether a filter or write literal will survive PostgREST's coercion. Enum types are SCHEMA-QUALIFIED because this database has more than one type sharing a bare name. Views are included: a bad literal in a filter against a view column raises the same 22P02 as one against a table. apex-doctor Check #29 re-queries pg_enum weekly and goes red when this snapshot drifts from the live catalog.",
  "_ambiguous_bare_names": {
@@ -1390,6 +1390,22 @@
    ],
    "constraint": "comp_rates_approval_status_check"
   },
+  "consumer_import_batches.source_kind": {
+   "members": [
+    "pos",
+    "mortgage"
+   ],
+   "constraint": "consumer_import_batches_source_kind_check"
+  },
+  "consumer_import_rows.status": {
+   "members": [
+    "imported",
+    "matched",
+    "review",
+    "duplicate"
+   ],
+   "constraint": "consumer_import_rows_status_check"
+  },
   "contact_history.contact_type": {
    "members": [
     "call",
@@ -1764,6 +1780,15 @@
    ],
    "constraint": "deal_attachments_scan_status_check"
   },
+  "deal_coverage_reviews.status": {
+   "members": [
+    "pending",
+    "approved",
+    "rejected",
+    "submitted"
+   ],
+   "constraint": "deal_coverage_reviews_status_check"
+  },
   "deal_drafts.status": {
    "members": [
     "draft",
@@ -1893,6 +1918,24 @@
     "other"
    ],
    "constraint": "ethos_callsheet_calls_reason_check"
+  },
+  "ethos_consumer_deliveries.status": {
+   "members": [
+    "queued",
+    "attempting",
+    "provider_accepted",
+    "blocked",
+    "unknown"
+   ],
+   "constraint": "ethos_consumer_deliveries_status_check"
+  },
+  "ethos_consumer_license_scope.license_status": {
+   "members": [
+    "unverified",
+    "active",
+    "inactive"
+   ],
+   "constraint": "ethos_consumer_license_scope_license_status_check"
   },
   "ethos_sheet_snapshots.status": {
    "members": [
@@ -2650,6 +2693,18 @@
    ],
    "constraint": "private_surface_registry_kind_check"
   },
+  "producer_client_call_links.category": {
+   "members": [
+    "uncategorized",
+    "discovery",
+    "presentation",
+    "objection",
+    "follow_up",
+    "sale",
+    "service"
+   ],
+   "constraint": "producer_call_category"
+  },
   "production_ledger.entry_type": {
    "members": [
     "approved_alp",
@@ -2933,6 +2988,14 @@
     "critical"
    ],
    "constraint": "system_health_events_severity_check"
+  },
+  "system_health_restart_requests.state": {
+   "members": [
+    "restart-requested",
+    "failed",
+    "recovered"
+   ],
+   "constraint": "system_health_restart_requests_state_check"
   },
   "team_memberships.role": {
    "members": [

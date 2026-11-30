@@ -337,6 +337,13 @@ export type Database = {
             foreignKeyName: "account_claims_matched_agent_id_fkey"
             columns: ["matched_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "account_claims_matched_agent_id_fkey"
+            columns: ["matched_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -422,6 +429,13 @@ export type Database = {
             columns: ["matched_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "account_claims_matched_agent_id_fkey"
+            columns: ["matched_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -1315,6 +1329,13 @@ export type Database = {
             foreignKeyName: "aflac_submissions_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "aflac_submissions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -1400,6 +1421,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "aflac_submissions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -2013,6 +2041,13 @@ export type Database = {
             foreignKeyName: "aged_leads_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "aged_leads_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -2098,6 +2133,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "aged_leads_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -2594,6 +2636,13 @@ export type Database = {
             foreignKeyName: "aged_leads_assigned_manager_id_fkey"
             columns: ["assigned_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "aged_leads_assigned_manager_id_fkey"
+            columns: ["assigned_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -2679,6 +2728,13 @@ export type Database = {
             columns: ["assigned_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "aged_leads_assigned_manager_id_fkey"
+            columns: ["assigned_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -3362,6 +3418,13 @@ export type Database = {
             foreignKeyName: "agent_achievements_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_achievements_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -3447,6 +3510,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_achievements_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -3989,6 +4059,13 @@ export type Database = {
             foreignKeyName: "agent_attendance_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_attendance_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -4074,6 +4151,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_attendance_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -4667,6 +4751,13 @@ export type Database = {
             foreignKeyName: "agent_award_profiles_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_award_profiles_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -4752,6 +4843,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_award_profiles_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -5303,6 +5401,13 @@ export type Database = {
             foreignKeyName: "agent_carrier_comp_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_carrier_comp_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -5388,6 +5493,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_carrier_comp_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -6053,6 +6165,13 @@ export type Database = {
             foreignKeyName: "agent_contract_levels_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_contract_levels_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -6138,6 +6257,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_contract_levels_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -6683,6 +6809,13 @@ export type Database = {
             foreignKeyName: "agent_contract_profile_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_contract_profile_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -6768,6 +6901,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_contract_profile_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -7301,6 +7441,13 @@ export type Database = {
             foreignKeyName: "agent_contract_status_history_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_contract_status_history_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -7386,6 +7533,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_contract_status_history_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -7940,6 +8094,13 @@ export type Database = {
             foreignKeyName: "agent_credentials_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_credentials_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -8025,6 +8186,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_credentials_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -8565,6 +8733,13 @@ export type Database = {
             foreignKeyName: "agent_dialer_seats_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_dialer_seats_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -8650,6 +8825,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_dialer_seats_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -9195,6 +9377,13 @@ export type Database = {
             foreignKeyName: "agent_documents_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_documents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -9280,6 +9469,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_documents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -9807,6 +10003,13 @@ export type Database = {
             foreignKeyName: "agent_goals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_goals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -9892,6 +10095,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_goals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -10493,6 +10703,13 @@ export type Database = {
             foreignKeyName: "agent_lead_stats_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_lead_stats_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -10578,6 +10795,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_lead_stats_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -11114,6 +11338,13 @@ export type Database = {
             foreignKeyName: "agent_license_alerts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_license_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -11199,6 +11430,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_license_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -11723,6 +11961,13 @@ export type Database = {
             foreignKeyName: "agent_manager_reparent_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_manager_reparent_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -11808,6 +12053,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_manager_reparent_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -12347,6 +12599,13 @@ export type Database = {
             foreignKeyName: "agent_metrics_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_metrics_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -12432,6 +12691,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_metrics_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -12953,6 +13219,13 @@ export type Database = {
             foreignKeyName: "agent_notes_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_notes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -13038,6 +13311,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_notes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -13574,6 +13854,13 @@ export type Database = {
             foreignKeyName: "agent_onboarding_queue_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_onboarding_queue_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -13659,6 +13946,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_onboarding_queue_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -14183,6 +14477,13 @@ export type Database = {
             foreignKeyName: "agent_ratings_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_ratings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -14268,6 +14569,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_ratings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -14798,6 +15106,13 @@ export type Database = {
             foreignKeyName: "agent_recruiting_payments_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_recruiting_payments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -14883,6 +15198,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_recruiting_payments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -15425,6 +15747,13 @@ export type Database = {
             foreignKeyName: "agent_recruiting_systems_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_recruiting_systems_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -15510,6 +15839,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_recruiting_systems_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -16040,6 +16376,13 @@ export type Database = {
             foreignKeyName: "agent_removal_requests_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_removal_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -16125,6 +16468,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_removal_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -16646,6 +16996,13 @@ export type Database = {
             foreignKeyName: "agent_stage_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_stage_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -16731,6 +17088,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_stage_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -17294,6 +17658,13 @@ export type Database = {
             foreignKeyName: "agent_stage_moves_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_stage_moves_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -17379,6 +17750,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_stage_moves_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -17924,6 +18302,13 @@ export type Database = {
             foreignKeyName: "agent_start_plans_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_start_plans_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -18009,6 +18394,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_start_plans_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -18536,6 +18928,13 @@ export type Database = {
             foreignKeyName: "agent_status_changes_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_status_changes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -18621,6 +19020,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_status_changes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -19181,6 +19587,13 @@ export type Database = {
             foreignKeyName: "agent_strikes_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_strikes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -19266,6 +19679,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_strikes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -20090,6 +20510,13 @@ export type Database = {
             foreignKeyName: "agent_touches_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_touches_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -20175,6 +20602,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_touches_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -20671,6 +21105,13 @@ export type Database = {
             foreignKeyName: "agent_touches_subject_agent_id_fkey"
             columns: ["subject_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_touches_subject_agent_id_fkey"
+            columns: ["subject_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -20756,6 +21197,13 @@ export type Database = {
             columns: ["subject_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_touches_subject_agent_id_fkey"
+            columns: ["subject_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -21503,6 +21951,13 @@ export type Database = {
             foreignKeyName: "agent_work_commitments_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_work_commitments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -21588,6 +22043,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_work_commitments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -22271,6 +22733,13 @@ export type Database = {
             foreignKeyName: "agentlink_agents_local_agent_id_fkey"
             columns: ["local_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_agents_local_agent_id_fkey"
+            columns: ["local_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -22356,6 +22825,13 @@ export type Database = {
             columns: ["local_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_agents_local_agent_id_fkey"
+            columns: ["local_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -22937,6 +23413,13 @@ export type Database = {
             foreignKeyName: "agentlink_appointments_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_appointments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -23022,6 +23505,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_appointments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -23407,15 +23897,15 @@ export type Database = {
             foreignKeyName: "agentlink_beneficiaries_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "agentlink_beneficiaries_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -23688,6 +24178,13 @@ export type Database = {
             foreignKeyName: "agentlink_binary_docs_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_binary_docs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -23773,6 +24270,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_binary_docs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -24345,6 +24849,13 @@ export type Database = {
             foreignKeyName: "agentlink_book_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -24430,6 +24941,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -25017,6 +25535,13 @@ export type Database = {
             foreignKeyName: "agentlink_book_of_business_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_of_business_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -25102,6 +25627,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_of_business_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -26015,6 +26547,13 @@ export type Database = {
             foreignKeyName: "agentlink_clients_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_clients_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -26100,6 +26639,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_clients_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -26684,6 +27230,13 @@ export type Database = {
             foreignKeyName: "agentlink_commissions_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_commissions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -26769,6 +27322,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_commissions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -27358,6 +27918,13 @@ export type Database = {
             foreignKeyName: "agentlink_contracts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_contracts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -27443,6 +28010,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_contracts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -28119,6 +28693,13 @@ export type Database = {
             foreignKeyName: "agentlink_leads_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_leads_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -28204,6 +28785,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_leads_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -28785,6 +29373,13 @@ export type Database = {
             foreignKeyName: "agentlink_rewards_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_rewards_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -28870,6 +29465,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_rewards_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -29808,6 +30410,13 @@ export type Database = {
             foreignKeyName: "agents_canonical_agent_id_fkey"
             columns: ["canonical_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -29893,6 +30502,13 @@ export type Database = {
             columns: ["canonical_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -30396,6 +31012,13 @@ export type Database = {
             foreignKeyName: "agents_invited_by_manager_id_fkey"
             columns: ["invited_by_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -30481,6 +31104,13 @@ export type Database = {
             columns: ["invited_by_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -30977,6 +31607,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -31062,6 +31699,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -31579,6 +32223,13 @@ export type Database = {
             foreignKeyName: "agents_recruiter_agent_id_fkey"
             columns: ["recruiter_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_recruiter_agent_id_fkey"
+            columns: ["recruiter_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -31664,6 +32315,13 @@ export type Database = {
             columns: ["recruiter_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_recruiter_agent_id_fkey"
+            columns: ["recruiter_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -32356,6 +33014,13 @@ export type Database = {
             foreignKeyName: "agents_switched_to_manager_id_fkey"
             columns: ["switched_to_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_switched_to_manager_id_fkey"
+            columns: ["switched_to_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -32441,6 +33106,13 @@ export type Database = {
             columns: ["switched_to_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_switched_to_manager_id_fkey"
+            columns: ["switched_to_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -32937,6 +33609,13 @@ export type Database = {
             foreignKeyName: "agents_training_stage_override_by_fkey"
             columns: ["training_stage_override_by"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_training_stage_override_by_fkey"
+            columns: ["training_stage_override_by"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -33022,6 +33701,13 @@ export type Database = {
             columns: ["training_stage_override_by"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_training_stage_override_by_fkey"
+            columns: ["training_stage_override_by"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -34804,6 +35490,13 @@ export type Database = {
             foreignKeyName: "apex_carrier_contracts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "apex_carrier_contracts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -34889,6 +35582,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "apex_carrier_contracts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -35452,6 +36152,13 @@ export type Database = {
             foreignKeyName: "apex_challenge_unlocks_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "apex_challenge_unlocks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -35537,6 +36244,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "apex_challenge_unlocks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -36259,6 +36973,27 @@ export type Database = {
           message_sha256?: string
           pushed_at?: string | null
           subscriber_id?: string
+        }
+        Relationships: []
+      }
+      apex_perf_probe: {
+        Row: {
+          at: string | null
+          id: number
+          label: string | null
+          plan: Json | null
+        }
+        Insert: {
+          at?: string | null
+          id?: number
+          label?: string | null
+          plan?: Json | null
+        }
+        Update: {
+          at?: string | null
+          id?: number
+          label?: string | null
+          plan?: Json | null
         }
         Relationships: []
       }
@@ -38468,6 +39203,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -38553,6 +39295,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -39070,6 +39819,13 @@ export type Database = {
             foreignKeyName: "applications_referral_manager_id_fkey"
             columns: ["referral_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -39155,6 +39911,13 @@ export type Database = {
             columns: ["referral_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -39651,6 +40414,13 @@ export type Database = {
             foreignKeyName: "applications_referral_recruiter_id_fkey"
             columns: ["referral_recruiter_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_recruiter_id_fkey"
+            columns: ["referral_recruiter_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -39736,6 +40506,13 @@ export type Database = {
             columns: ["referral_recruiter_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_recruiter_id_fkey"
+            columns: ["referral_recruiter_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -40232,6 +41009,13 @@ export type Database = {
             foreignKeyName: "applications_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -40317,6 +41101,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -41790,6 +42581,13 @@ export type Database = {
             foreignKeyName: "award_batches_winner_agent_id_fkey"
             columns: ["winner_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "award_batches_winner_agent_id_fkey"
+            columns: ["winner_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -41875,6 +42673,13 @@ export type Database = {
             columns: ["winner_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "award_batches_winner_agent_id_fkey"
+            columns: ["winner_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -42440,15 +43245,15 @@ export type Database = {
             foreignKeyName: "book_flips_resold_deal_id_fkey"
             columns: ["resold_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "book_flips_resold_deal_id_fkey"
             columns: ["resold_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -43202,6 +44007,13 @@ export type Database = {
             foreignKeyName: "call_activity_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_activity_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -43287,6 +44099,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_activity_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -44023,6 +44842,13 @@ export type Database = {
             foreignKeyName: "call_recordings_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_recordings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -44108,6 +44934,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_recordings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -44874,6 +45707,13 @@ export type Database = {
             foreignKeyName: "call_transcripts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_transcripts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -44959,6 +45799,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_transcripts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -45688,6 +46535,13 @@ export type Database = {
             foreignKeyName: "candidate_notes_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "candidate_notes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -45773,6 +46627,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "candidate_notes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -46521,6 +47382,13 @@ export type Database = {
             foreignKeyName: "candidate_smart_goals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "candidate_smart_goals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -46606,6 +47474,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "candidate_smart_goals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -47371,6 +48246,13 @@ export type Database = {
             foreignKeyName: "carrier_book_chargebacks_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_book_chargebacks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -47456,6 +48338,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_book_chargebacks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -48052,6 +48941,13 @@ export type Database = {
             foreignKeyName: "carrier_book_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_book_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -48137,6 +49033,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_book_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -48718,6 +49621,13 @@ export type Database = {
             foreignKeyName: "carrier_hierarchy_exemptions_root_agent_id_fkey"
             columns: ["root_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_hierarchy_exemptions_root_agent_id_fkey"
+            columns: ["root_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -48803,6 +49713,13 @@ export type Database = {
             columns: ["root_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_hierarchy_exemptions_root_agent_id_fkey"
+            columns: ["root_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -49459,6 +50376,13 @@ export type Database = {
             foreignKeyName: "carrier_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -49544,6 +50468,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -49872,15 +50803,15 @@ export type Database = {
             foreignKeyName: "carrier_policies_matched_deal_id_fkey"
             columns: ["matched_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "carrier_policies_matched_deal_id_fkey"
             columns: ["matched_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -50354,6 +51285,13 @@ export type Database = {
             foreignKeyName: "channel_deprovision_queue_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "channel_deprovision_queue_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -50439,6 +51377,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "channel_deprovision_queue_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -51091,6 +52036,13 @@ export type Database = {
             foreignKeyName: "churn_risk_alerts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "churn_risk_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -51176,6 +52128,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "churn_risk_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -52255,6 +53214,13 @@ export type Database = {
             foreignKeyName: "commission_audit_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "commission_audit_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -52340,6 +53306,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "commission_audit_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -52682,15 +53655,15 @@ export type Database = {
             foreignKeyName: "commission_audit_log_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "commission_audit_log_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -52972,6 +53945,13 @@ export type Database = {
             foreignKeyName: "commission_ledger_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "commission_ledger_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -53057,6 +54037,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "commission_ledger_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -53399,15 +54386,15 @@ export type Database = {
             foreignKeyName: "commission_ledger_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "commission_ledger_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -53680,6 +54667,13 @@ export type Database = {
             foreignKeyName: "commission_recovery_attempts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "commission_recovery_attempts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -53765,6 +54759,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "commission_recovery_attempts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -54434,6 +55435,13 @@ export type Database = {
             foreignKeyName: "comp_rates_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "comp_rates_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -54519,6 +55527,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "comp_rates_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -54841,7 +55856,15 @@ export type Database = {
           source_kind?: string
           source_name?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "consumer_import_batches_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       consumer_import_rows: {
         Row: {
@@ -54897,6 +55920,62 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "client_leads"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_do_not_dial"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_orphan_rewrite"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_quality_flags"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_sold_already"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_va_equity"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_veteran_fe_priority"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_pool_marketing"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_import_rows_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_sellable_client_leads"
+            referencedColumns: ["lead_id"]
           },
           {
             foreignKeyName: "consumer_import_rows_resolved_by_row_id_fkey"
@@ -54967,6 +56046,62 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "client_leads"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_do_not_dial"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_orphan_rewrite"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_quality_flags"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_sold_already"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_va_equity"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_veteran_fe_priority"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_pool_marketing"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "consumer_policy_observations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_sellable_client_leads"
+            referencedColumns: ["lead_id"]
           },
         ]
       }
@@ -55230,6 +56365,13 @@ export type Database = {
             foreignKeyName: "contact_history_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contact_history_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -55315,6 +56457,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contact_history_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -56763,6 +57912,13 @@ export type Database = {
             foreignKeyName: "contract_review_marks_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contract_review_marks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -56848,6 +58004,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contract_review_marks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -57525,6 +58688,13 @@ export type Database = {
             foreignKeyName: "contracting_agent_updates_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_agent_updates_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -57610,6 +58780,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_agent_updates_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -58235,6 +59412,13 @@ export type Database = {
             foreignKeyName: "contracting_case_tracking_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_case_tracking_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -58320,6 +59504,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_case_tracking_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -58960,6 +60151,13 @@ export type Database = {
             foreignKeyName: "contracting_checkins_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_checkins_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -59045,6 +60243,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_checkins_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -59686,6 +60891,13 @@ export type Database = {
             foreignKeyName: "contracting_ethos_approvals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_ethos_approvals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -59771,6 +60983,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_ethos_approvals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -60346,6 +61565,13 @@ export type Database = {
             foreignKeyName: "contracting_followups_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_followups_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -60431,6 +61657,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_followups_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -61075,6 +62308,13 @@ export type Database = {
             foreignKeyName: "contracting_intakes_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_intakes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -61160,6 +62400,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_intakes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -61663,6 +62910,13 @@ export type Database = {
             foreignKeyName: "contracting_intakes_upline_agent_id_fkey"
             columns: ["upline_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_intakes_upline_agent_id_fkey"
+            columns: ["upline_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -61748,6 +63002,13 @@ export type Database = {
             columns: ["upline_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_intakes_upline_agent_id_fkey"
+            columns: ["upline_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -62299,6 +63560,13 @@ export type Database = {
             foreignKeyName: "contracting_link_opens_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_link_opens_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -62384,6 +63652,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_link_opens_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -62905,6 +64180,13 @@ export type Database = {
             foreignKeyName: "contracting_links_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_links_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -62990,6 +64272,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_links_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -63611,6 +64900,13 @@ export type Database = {
             foreignKeyName: "contracting_requests_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -63696,6 +64992,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -64226,6 +65529,13 @@ export type Database = {
             foreignKeyName: "contracting_stalled_checkpoints_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_stalled_checkpoints_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -64311,6 +65621,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_stalled_checkpoints_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -64829,6 +66146,13 @@ export type Database = {
             foreignKeyName: "contracting_sub_agency_labels_manager_agent_id_fkey"
             columns: ["manager_agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_sub_agency_labels_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -64914,6 +66238,13 @@ export type Database = {
             columns: ["manager_agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "contracting_sub_agency_labels_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -65537,6 +66868,13 @@ export type Database = {
             foreignKeyName: "culture_events_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -65622,6 +66960,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -65950,15 +67295,15 @@ export type Database = {
             foreignKeyName: "culture_events_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "culture_events_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
           {
             foreignKeyName: "culture_events_draft_id_fkey"
@@ -66202,6 +67547,13 @@ export type Database = {
             foreignKeyName: "culture_events_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_events_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -66287,6 +67639,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_events_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -66811,6 +68170,13 @@ export type Database = {
             foreignKeyName: "culture_manager_credits_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_manager_credits_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -66896,6 +68262,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_manager_credits_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -67406,6 +68779,13 @@ export type Database = {
             foreignKeyName: "culture_manager_credits_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_manager_credits_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -67491,6 +68871,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_manager_credits_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -68911,6 +70298,13 @@ export type Database = {
             foreignKeyName: "daily_brief_log_recipient_agent_id_fkey"
             columns: ["recipient_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "daily_brief_log_recipient_agent_id_fkey"
+            columns: ["recipient_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -68996,6 +70390,13 @@ export type Database = {
             columns: ["recipient_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "daily_brief_log_recipient_agent_id_fkey"
+            columns: ["recipient_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -69544,6 +70945,13 @@ export type Database = {
             foreignKeyName: "daily_production_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "daily_production_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -69629,6 +71037,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "daily_production_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -70237,15 +71652,15 @@ export type Database = {
             foreignKeyName: "deal_attachments_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deal_attachments_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
           {
             foreignKeyName: "deal_attachments_draft_id_fkey"
@@ -70355,15 +71770,1397 @@ export type Database = {
             foreignKeyName: "deal_beneficiaries_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deal_beneficiaries_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
+          },
+        ]
+      }
+      deal_coverage_post_permits: {
+        Row: {
+          agent_id: string
+          idempotency_key: string
+          owner_user_id: string
+          transaction_id: number
+        }
+        Insert: {
+          agent_id: string
+          idempotency_key: string
+          owner_user_id: string
+          transaction_id: number
+        }
+        Update: {
+          agent_id?: string
+          idempotency_key?: string
+          owner_user_id?: string
+          transaction_id?: number
+        }
+        Relationships: []
+      }
+      deal_coverage_reviews: {
+        Row: {
+          agent_id: string
+          created_at: string
+          deal_id: string | null
+          decision_reason: string | null
+          draft_id: string
+          evidence_hash: string
+          id: string
+          idempotency_key: string
+          manager_agent_id: string | null
+          match_signals: string[]
+          matched_deal_ids: string[]
+          owner_user_id: string
+          payload_hash: string
+          resolution: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          deal_id?: string | null
+          decision_reason?: string | null
+          draft_id: string
+          evidence_hash: string
+          id?: string
+          idempotency_key: string
+          manager_agent_id?: string | null
+          match_signals: string[]
+          matched_deal_ids: string[]
+          owner_user_id: string
+          payload_hash: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          deal_id?: string | null
+          decision_reason?: string | null
+          draft_id?: string
+          evidence_hash?: string
+          id?: string
+          idempotency_key?: string
+          manager_agent_id?: string | null
+          match_signals?: string[]
+          matched_deal_ids?: string[]
+          owner_user_id?: string
+          payload_hash?: string
+          resolution?: string | null
+          resolved_at?: string | null
+          resolved_by?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agent_revenue_estimate"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "mv_agent_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_admin_applicant_overview"
+            referencedColumns: ["became_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_20k_target_leaderboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_account_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_activation_state"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_canonical_map"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_command_center"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_crm_active"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_dialer_state"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicate_candidates"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicates"
+            referencedColumns: ["canonical_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicates"
+            referencedColumns: ["dup_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_manager_conflicts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_monthly_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_owner_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_quality_score"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_skool_membership"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_status_contradictions"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_training_stage"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_weekly_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_winback_pool"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_with_downline_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_full"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_al_link"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_al_user_id"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_numbers_today"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_needs_attention"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_onboarding_status"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_apex_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_builder_operating_dashboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_cfo_unprovisioned_producer"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_channel_deprovision_needed"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracted_at_backfill_due"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_audit"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_carrier_cases"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_reconciliation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_worklist"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_dormant_dialer_seats"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_ethos_agent_updates"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_ethos_paste_rows"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_first_deal_reconcile_backlog"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hierarchy_unreachable"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_launch_board"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_notification_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hired_licensed_missing_course"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hired_unlicensed_review"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_kj_seminar_control"
+            referencedColumns: ["converted_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_license_data_conflicts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_command_center"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_command_center"
+            referencedColumns: ["manager_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_departure_orphan_risk"
+            referencedColumns: ["manager_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_new_hire_showup"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_new_hires_activation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_newhire_needs_portal_login"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_newhire_never_signed_in_staged"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_numbers_reminder_audience"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_offboarding_preservation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_call_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_integrity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_sequence"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_paid_applicants"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_pulse"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_reactivation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_trend_alert"
+            referencedColumns: ["producer_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producers_missing_license"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_active_no_first_sale"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_hired_no_onboarding"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_licensed_inactive"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recent_activations_alp"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recent_hires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_reclaimable_dialer_seats"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiter_bounty_candidates"
+            referencedColumns: ["recruited_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiter_pipeline"
+            referencedColumns: ["recruiter_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_sam_builders_dashboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_scripts_packet_staged"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_slack_invite_eligibility"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_strike_summary"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_top_legs_excl_sam"
+            referencedColumns: ["manager_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_training_required_completion"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_unsendable_contacts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_deals_leaderboard"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_deals_needing_real_policy"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_ghost_deals"
+            referencedColumns: ["deal_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_insuracloud_push_blocked"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_insuracloud_push_eligible"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_insuracloud_push_refused"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_insuracloud_push_verdict"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
             referencedRelation: "v_policy_number_vocabulary_drift"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "deal_drafts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agent_revenue_estimate"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "mv_agent_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_admin_applicant_overview"
+            referencedColumns: ["became_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_20k_target_leaderboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_account_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_activation_state"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_canonical_map"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_command_center"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_crm_active"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_dialer_state"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicate_candidates"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicates"
+            referencedColumns: ["canonical_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicates"
+            referencedColumns: ["dup_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_manager_conflicts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_monthly_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_owner_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_quality_score"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_skool_membership"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_status_contradictions"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_training_stage"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_weekly_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_winback_pool"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_with_downline_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_full"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_al_link"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_al_user_id"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_numbers_today"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_needs_attention"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_onboarding_status"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_apex_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_builder_operating_dashboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_cfo_unprovisioned_producer"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_channel_deprovision_needed"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracted_at_backfill_due"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_audit"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_carrier_cases"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_reconciliation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_worklist"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_dormant_dialer_seats"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_ethos_agent_updates"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_ethos_paste_rows"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_first_deal_reconcile_backlog"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hierarchy_unreachable"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_launch_board"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_notification_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hired_licensed_missing_course"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hired_unlicensed_review"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_kj_seminar_control"
+            referencedColumns: ["converted_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_license_data_conflicts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_command_center"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_command_center"
+            referencedColumns: ["manager_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_departure_orphan_risk"
+            referencedColumns: ["manager_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_new_hire_showup"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_new_hires_activation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_newhire_needs_portal_login"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_newhire_never_signed_in_staged"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_numbers_reminder_audience"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_offboarding_preservation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_call_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_integrity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_sequence"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_paid_applicants"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_pulse"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_reactivation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_trend_alert"
+            referencedColumns: ["producer_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producers_missing_license"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_active_no_first_sale"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_hired_no_onboarding"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_licensed_inactive"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recent_activations_alp"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recent_hires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_reclaimable_dialer_seats"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiter_bounty_candidates"
+            referencedColumns: ["recruited_agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiter_pipeline"
+            referencedColumns: ["recruiter_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_sam_builders_dashboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_scripts_packet_staged"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_slack_invite_eligibility"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_strike_summary"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_top_legs_excl_sam"
+            referencedColumns: ["manager_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_training_required_completion"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_unsendable_contacts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "deal_coverage_reviews_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -70462,15 +73259,15 @@ export type Database = {
             foreignKeyName: "deal_drafts_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deal_drafts_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
           {
             foreignKeyName: "deal_drafts_owner_user_id_fkey"
@@ -70573,15 +73370,15 @@ export type Database = {
             foreignKeyName: "deal_lead_returns_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deal_lead_returns_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -70693,15 +73490,15 @@ export type Database = {
             foreignKeyName: "deal_status_history_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deal_status_history_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -70833,15 +73630,15 @@ export type Database = {
             foreignKeyName: "deal_sync_queue_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deal_sync_queue_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -71234,6 +74031,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -71319,6 +74123,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -71661,15 +74472,15 @@ export type Database = {
             foreignKeyName: "deals_duplicate_of_deal_id_fkey"
             columns: ["duplicate_of_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "deals_duplicate_of_deal_id_fkey"
             columns: ["duplicate_of_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
           {
             foreignKeyName: "deals_manager_id_fkey"
@@ -71899,6 +74710,13 @@ export type Database = {
             foreignKeyName: "deals_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -71984,6 +74802,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -72658,6 +75483,13 @@ export type Database = {
             foreignKeyName: "dialer_weekly_payments_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "dialer_weekly_payments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -72743,6 +75575,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "dialer_weekly_payments_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -73652,6 +76491,13 @@ export type Database = {
             foreignKeyName: "email_delivery_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "email_delivery_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -73737,6 +76583,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "email_delivery_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -74363,6 +77216,13 @@ export type Database = {
             foreignKeyName: "email_tracking_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "email_tracking_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -74448,6 +77308,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "email_tracking_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -75077,6 +77944,13 @@ export type Database = {
             foreignKeyName: "ethos_book_policies_owner_agent_id_fkey"
             columns: ["owner_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "ethos_book_policies_owner_agent_id_fkey"
+            columns: ["owner_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -75162,6 +78036,13 @@ export type Database = {
             columns: ["owner_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "ethos_book_policies_owner_agent_id_fkey"
+            columns: ["owner_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -75811,6 +78692,13 @@ export type Database = {
             foreignKeyName: "ethos_callsheet_people_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "ethos_callsheet_people_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -75896,6 +78784,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "ethos_callsheet_people_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -76392,6 +79287,13 @@ export type Database = {
             foreignKeyName: "ethos_callsheet_people_sub_agency_agent_id_fkey"
             columns: ["sub_agency_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "ethos_callsheet_people_sub_agency_agent_id_fkey"
+            columns: ["sub_agency_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -76477,6 +79379,13 @@ export type Database = {
             columns: ["sub_agency_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "ethos_callsheet_people_sub_agency_agent_id_fkey"
+            columns: ["sub_agency_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -76778,7 +79687,22 @@ export type Database = {
           sends_enabled?: boolean
           template_version?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ethos_consumer_campaigns_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_campaigns_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       ethos_consumer_deliveries: {
         Row: {
@@ -76850,6 +79774,69 @@ export type Database = {
             referencedRelation: "client_leads"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_do_not_dial"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_orphan_rewrite"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_quality_flags"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_sold_already"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_va_equity"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_leads_veteran_fe_priority"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_pool_marketing"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_sellable_client_leads"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_deliveries_queued_by_fkey"
+            columns: ["queued_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
         ]
       }
       ethos_consumer_license_scope: {
@@ -76889,7 +79876,22 @@ export type Database = {
           state?: string
           verified_by?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ethos_consumer_license_scope_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "ethos_consumer_license_scope_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       ethos_live_policies: {
         Row: {
@@ -77494,6 +80496,13 @@ export type Database = {
             foreignKeyName: "field_checkins_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "field_checkins_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -77579,6 +80588,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "field_checkins_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -78109,6 +81125,13 @@ export type Database = {
             foreignKeyName: "free_leads_weekly_delivery_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "free_leads_weekly_delivery_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -78194,6 +81217,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "free_leads_weekly_delivery_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -78823,6 +81853,13 @@ export type Database = {
             foreignKeyName: "getting_started_progress_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "getting_started_progress_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -78908,6 +81945,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "getting_started_progress_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -79931,6 +82975,13 @@ export type Database = {
             foreignKeyName: "hire_lane_email_outbox_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "hire_lane_email_outbox_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -80016,6 +83067,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "hire_lane_email_outbox_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -80945,6 +84003,13 @@ export type Database = {
             foreignKeyName: "inactive_agent_queue_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "inactive_agent_queue_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -81030,6 +84095,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "inactive_agent_queue_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -81628,6 +84700,13 @@ export type Database = {
             foreignKeyName: "inbound_leads_owner_agent_id_fkey"
             columns: ["owner_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "inbound_leads_owner_agent_id_fkey"
+            columns: ["owner_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -81713,6 +84792,13 @@ export type Database = {
             columns: ["owner_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "inbound_leads_owner_agent_id_fkey"
+            columns: ["owner_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -82690,6 +85776,13 @@ export type Database = {
             foreignKeyName: "instagram_subscriptions_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "instagram_subscriptions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -82775,6 +85868,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "instagram_subscriptions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -83347,6 +86447,13 @@ export type Database = {
             foreignKeyName: "insuracloud_downline_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_downline_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -83432,6 +86539,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_downline_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -83962,6 +87076,13 @@ export type Database = {
             foreignKeyName: "insuracloud_payouts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_payouts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -84047,6 +87168,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_payouts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -84598,6 +87726,13 @@ export type Database = {
             foreignKeyName: "insuracloud_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -84683,6 +87818,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -85228,6 +88370,13 @@ export type Database = {
             foreignKeyName: "insuracloud_snapshots_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_snapshots_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -85313,6 +88462,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_snapshots_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -85846,6 +89002,13 @@ export type Database = {
             foreignKeyName: "insuracloud_sync_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_sync_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -85931,6 +89094,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "insuracloud_sync_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -86394,6 +89564,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "interview_disposition_receipts_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "interview_disposition_receipts_application_id_fkey"
             columns: ["application_id"]
             isOneToOne: false
@@ -86401,11 +89578,249 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "mat_recruit_funnel_person"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_admin_applicant_overview"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_application_channel"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_applications_real"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_applications_record_type_leak"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_hot_licensing_prospects"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_ica_paid_missing_data"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_licensed_unresolved"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_licensing_stage_canonical"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_licensing_stage_drift"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_my_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_old_licensed_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_old_manager_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_paid_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_stalled_applications"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_reactivation_cohort"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_reactivation_targets"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_readymode_lead_pool"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruit_funnel_applications"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruit_sla_queue"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiter_bounty_candidates"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiting_inbox"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_sam_inbox"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_stale_applicants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_telegram_application_link"
+            referencedColumns: ["application_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_unclaimed_new_apps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "v_xcel_stage_gaps"
+            referencedColumns: ["application_id"]
+          },
+          {
             foreignKeyName: "interview_disposition_receipts_interview_id_fkey"
             columns: ["interview_id"]
             isOneToOne: false
             referencedRelation: "interview_events"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "v_interview_conflicts"
+            referencedColumns: ["interview_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "v_interview_pipeline"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "v_licensed_booking_mismatch"
+            referencedColumns: ["interview_event_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_calls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "v_prospect_review_queue"
+            referencedColumns: ["interview_event_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_interviews_no_outcome"
+            referencedColumns: ["interview_event_id"]
+          },
+          {
+            foreignKeyName: "interview_disposition_receipts_undone_by_fkey"
+            columns: ["undone_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -86861,6 +90276,13 @@ export type Database = {
             foreignKeyName: "interview_events_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -86946,6 +90368,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -87692,6 +91121,13 @@ export type Database = {
             foreignKeyName: "interview_recordings_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_recordings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -87777,6 +91213,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_recordings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -88491,6 +91934,13 @@ export type Database = {
             foreignKeyName: "invitation_seen_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invitation_seen_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -88576,6 +92026,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invitation_seen_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -89172,6 +92629,13 @@ export type Database = {
             foreignKeyName: "invite_tokens_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -89257,6 +92721,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -89760,6 +93231,13 @@ export type Database = {
             foreignKeyName: "invite_tokens_revoked_by_fkey"
             columns: ["revoked_by"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -89845,6 +93323,13 @@ export type Database = {
             columns: ["revoked_by"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -90348,6 +93833,13 @@ export type Database = {
             foreignKeyName: "invite_tokens_target_manager_id_fkey"
             columns: ["target_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_target_manager_id_fkey"
+            columns: ["target_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -90433,6 +93925,13 @@ export type Database = {
             columns: ["target_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_target_manager_id_fkey"
+            columns: ["target_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -90929,6 +94428,13 @@ export type Database = {
             foreignKeyName: "invite_tokens_used_by_agent_id_fkey"
             columns: ["used_by_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_used_by_agent_id_fkey"
+            columns: ["used_by_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -91014,6 +94520,13 @@ export type Database = {
             columns: ["used_by_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "invite_tokens_used_by_agent_id_fkey"
+            columns: ["used_by_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -91918,6 +95431,7 @@ export type Database = {
           attempts: number | null
           attrs: Json | null
           bundle_id: string
+          callback_at: string | null
           email: string | null
           first_name: string | null
           id: string
@@ -91926,6 +95440,7 @@ export type Database = {
           last_disposition: string | null
           last_name: string | null
           lead_id: string | null
+          next_action: string | null
           phone10: string
           quality_reason: string | null
           quality_tier: string | null
@@ -91944,6 +95459,7 @@ export type Database = {
           attempts?: number | null
           attrs?: Json | null
           bundle_id: string
+          callback_at?: string | null
           email?: string | null
           first_name?: string | null
           id?: string
@@ -91952,6 +95468,7 @@ export type Database = {
           last_disposition?: string | null
           last_name?: string | null
           lead_id?: string | null
+          next_action?: string | null
           phone10: string
           quality_reason?: string | null
           quality_tier?: string | null
@@ -91970,6 +95487,7 @@ export type Database = {
           attempts?: number | null
           attrs?: Json | null
           bundle_id?: string
+          callback_at?: string | null
           email?: string | null
           first_name?: string | null
           id?: string
@@ -91978,6 +95496,7 @@ export type Database = {
           last_disposition?: string | null
           last_name?: string | null
           lead_id?: string | null
+          next_action?: string | null
           phone10?: string
           quality_reason?: string | null
           quality_tier?: string | null
@@ -92374,6 +95893,13 @@ export type Database = {
             foreignKeyName: "lead_payment_tracking_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_payment_tracking_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -92459,6 +95985,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_payment_tracking_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -92738,6 +96271,7 @@ export type Database = {
           refreshed_at: string | null
           rows: number | null
           started_at: string | null
+          steps: Json | null
         }
         Insert: {
           duration_ms?: number | null
@@ -92747,6 +96281,7 @@ export type Database = {
           refreshed_at?: string | null
           rows?: number | null
           started_at?: string | null
+          steps?: Json | null
         }
         Update: {
           duration_ms?: number | null
@@ -92756,6 +96291,7 @@ export type Database = {
           refreshed_at?: string | null
           rows?: number | null
           started_at?: string | null
+          steps?: Json | null
         }
         Relationships: []
       }
@@ -93055,6 +96591,13 @@ export type Database = {
             foreignKeyName: "lead_purchase_requests_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchase_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -93140,6 +96683,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchase_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -93721,6 +97271,13 @@ export type Database = {
             foreignKeyName: "lead_purchases_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -93806,6 +97363,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -94449,6 +98013,13 @@ export type Database = {
             foreignKeyName: "leaderboard_snapshots_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "leaderboard_snapshots_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -94534,6 +98105,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "leaderboard_snapshots_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -95058,6 +98636,13 @@ export type Database = {
             foreignKeyName: "license_inference_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "license_inference_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -95143,6 +98728,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "license_inference_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -95930,6 +99522,13 @@ export type Database = {
             foreignKeyName: "license_renewal_alerts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "license_renewal_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -96015,6 +99614,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "license_renewal_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -96837,6 +100443,13 @@ export type Database = {
             foreignKeyName: "licensing_delegates_delegate_agent_id_fkey"
             columns: ["delegate_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "licensing_delegates_delegate_agent_id_fkey"
+            columns: ["delegate_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -96922,6 +100535,13 @@ export type Database = {
             columns: ["delegate_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "licensing_delegates_delegate_agent_id_fkey"
+            columns: ["delegate_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -97418,6 +101038,13 @@ export type Database = {
             foreignKeyName: "licensing_delegates_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "licensing_delegates_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -97503,6 +101130,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "licensing_delegates_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -98036,6 +101670,13 @@ export type Database = {
             foreignKeyName: "licensing_milestone_events_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "licensing_milestone_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -98121,6 +101762,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "licensing_milestone_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -99313,6 +102961,13 @@ export type Database = {
             foreignKeyName: "magic_login_tokens_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "magic_login_tokens_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -99398,6 +103053,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "magic_login_tokens_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -100194,6 +103856,13 @@ export type Database = {
             foreignKeyName: "manager_growth_stats_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "manager_growth_stats_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -100279,6 +103948,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "manager_growth_stats_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -100848,6 +104524,13 @@ export type Database = {
             foreignKeyName: "manager_invite_links_manager_agent_id_fkey"
             columns: ["manager_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "manager_invite_links_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -100933,6 +104616,13 @@ export type Database = {
             columns: ["manager_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "manager_invite_links_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -101493,6 +105183,13 @@ export type Database = {
             foreignKeyName: "manager_social_posts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "manager_social_posts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -101578,6 +105275,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "manager_social_posts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -102643,6 +106347,13 @@ export type Database = {
             foreignKeyName: "messaging_audience_exclusions_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "messaging_audience_exclusions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -102728,6 +106439,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "messaging_audience_exclusions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -103398,6 +107116,13 @@ export type Database = {
             foreignKeyName: "messaging_destinations_manager_agent_id_fkey"
             columns: ["manager_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "messaging_destinations_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -103483,6 +107208,13 @@ export type Database = {
             columns: ["manager_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "messaging_destinations_manager_agent_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -104035,6 +107767,13 @@ export type Database = {
             foreignKeyName: "messaging_identity_links_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "messaging_identity_links_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -104120,6 +107859,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "messaging_identity_links_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -104900,6 +108646,13 @@ export type Database = {
             foreignKeyName: "monday_rollcall_marks_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "monday_rollcall_marks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -104985,6 +108738,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "monday_rollcall_marks_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -105740,6 +109500,13 @@ export type Database = {
             foreignKeyName: "new_hire_flow_runs_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "new_hire_flow_runs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -105825,6 +109592,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "new_hire_flow_runs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -106361,6 +110135,13 @@ export type Database = {
             foreignKeyName: "next_step_events_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "next_step_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -106446,6 +110227,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "next_step_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -107216,6 +111004,13 @@ export type Database = {
             foreignKeyName: "next_step_messages_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "next_step_messages_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -107301,6 +111096,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "next_step_messages_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -108083,6 +111885,13 @@ export type Database = {
             foreignKeyName: "next_step_progress_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "next_step_progress_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -108168,6 +111977,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "next_step_progress_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -109050,6 +112866,13 @@ export type Database = {
             foreignKeyName: "notification_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "notification_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -109135,6 +112958,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "notification_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -109795,6 +113625,13 @@ export type Database = {
             foreignKeyName: "numbers_reminder_delivery_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "numbers_reminder_delivery_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -109880,6 +113717,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "numbers_reminder_delivery_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -111129,6 +114973,13 @@ export type Database = {
             foreignKeyName: "personal_records_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "personal_records_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -111214,6 +115065,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "personal_records_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -112025,6 +115883,13 @@ export type Database = {
             foreignKeyName: "plaque_awards_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "plaque_awards_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -112110,6 +115975,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "plaque_awards_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -112573,11 +116445,109 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "producer_client_call_links_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
             columns: ["provider_call_id"]
             isOneToOne: true
             referencedRelation: "readymode_dialer_calls"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_call_client"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_dropoff_risk"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_easy_closes"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_more_coverage"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_objection_calls"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_readymode_coaching_queue"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_readymode_off_script"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_readymode_pipeline_status"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_readymode_today"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_readymode_viral"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_sold_call_book_match"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_sold_call_quality"
+            referencedColumns: ["call_id"]
+          },
+          {
+            foreignKeyName: "producer_client_call_links_provider_call_id_fkey"
+            columns: ["provider_call_id"]
+            isOneToOne: true
+            referencedRelation: "v_sold_calls_queue"
+            referencedColumns: ["call_id"]
           },
           {
             foreignKeyName: "producer_client_call_links_transcript_id_fkey"
@@ -112615,8 +116585,603 @@ export type Database = {
             foreignKeyName: "producer_work_schedules_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "agent_revenue_estimate"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "agents"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "mv_agent_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_admin_applicant_overview"
+            referencedColumns: ["became_agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_20k_target_leaderboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_account_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_activation_state"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_canonical_map"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_command_center"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_crm_active"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_dialer_state"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicate_candidates"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicates"
+            referencedColumns: ["canonical_agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_duplicates"
+            referencedColumns: ["dup_agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_manager_conflicts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_monthly_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_owner_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_quality_score"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_skool_membership"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_status_contradictions"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_training_stage"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_weekly_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_winback_pool"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_with_downline_production"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_full"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_al_link"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_al_user_id"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_missing_numbers_today"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_needs_attention"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_agents_onboarding_status"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_apex_roster"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_builder_operating_dashboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_cfo_unprovisioned_producer"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_channel_deprovision_needed"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracted_at_backfill_due"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_audit"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_carrier_cases"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_reconciliation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_contracting_worklist"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_dormant_dialer_seats"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_ethos_agent_updates"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_ethos_paste_rows"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_first_deal_reconcile_backlog"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hierarchy_unreachable"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_launch_board"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_notification_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hired_licensed_missing_course"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hired_unlicensed_review"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_kj_seminar_control"
+            referencedColumns: ["converted_agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_license_data_conflicts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_command_center"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_command_center"
+            referencedColumns: ["manager_agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_manager_departure_orphan_risk"
+            referencedColumns: ["manager_agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_new_hire_showup"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_new_hires_activation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_newhire_needs_portal_login"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_newhire_never_signed_in_staged"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_numbers_reminder_audience"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_offboarding_preservation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_call_gaps"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_integrity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_onboarding_sequence"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_paid_applicants"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_pulse"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_reactivation"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producer_trend_alert"
+            referencedColumns: ["producer_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_producers_missing_license"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_active_no_first_sale"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_hired_no_onboarding"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_queue_licensed_inactive"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recent_activations_alp"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recent_hires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_reclaimable_dialer_seats"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiter_bounty_candidates"
+            referencedColumns: ["recruited_agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_recruiter_pipeline"
+            referencedColumns: ["recruiter_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_sam_builders_dashboard"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_scripts_packet_staged"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_slack_invite_eligibility"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_strike_summary"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_top_legs_excl_sam"
+            referencedColumns: ["manager_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_training_required_completion"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_unsendable_contacts"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "producer_work_schedules_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_departed_logins_to_revoke"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -112952,6 +117517,13 @@ export type Database = {
             foreignKeyName: "production_external_deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "production_external_deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -113037,6 +117609,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "production_external_deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -113585,6 +118164,13 @@ export type Database = {
             foreignKeyName: "production_ledger_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "production_ledger_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -113670,6 +118256,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "production_ledger_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -114005,15 +118598,15 @@ export type Database = {
             foreignKeyName: "production_ledger_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "production_ledger_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -114274,6 +118867,13 @@ export type Database = {
             foreignKeyName: "production_submission_notifications_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "production_submission_notifications_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -114359,6 +118959,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "production_submission_notifications_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -115515,6 +120122,7 @@ export type Database = {
           email_lower: string
           last_push_error: string | null
           matched_by: string | null
+          message_key: string
           notified_at: string | null
           push_attempts: number
           push_body: string | null
@@ -115534,6 +120142,7 @@ export type Database = {
           email_lower: string
           last_push_error?: string | null
           matched_by?: string | null
+          message_key: string
           notified_at?: string | null
           push_attempts?: number
           push_body?: string | null
@@ -115553,6 +120162,7 @@ export type Database = {
           email_lower?: string
           last_push_error?: string | null
           matched_by?: string | null
+          message_key?: string
           notified_at?: string | null
           push_attempts?: number
           push_body?: string | null
@@ -115770,6 +120380,7 @@ export type Database = {
           attempts_failed: number
           claim_reconciled_at: string | null
           claim_request_id: number | null
+          claim_token: string | null
           claimed_at: string | null
           current_touch: number
           email_lower: string
@@ -115792,6 +120403,7 @@ export type Database = {
           attempts_failed?: number
           claim_reconciled_at?: string | null
           claim_request_id?: number | null
+          claim_token?: string | null
           claimed_at?: string | null
           current_touch?: number
           email_lower: string
@@ -115814,6 +120426,7 @@ export type Database = {
           attempts_failed?: number
           claim_reconciled_at?: string | null
           claim_request_id?: number | null
+          claim_token?: string | null
           claimed_at?: string | null
           current_touch?: number
           email_lower?: string
@@ -116293,6 +120906,13 @@ export type Database = {
             foreignKeyName: "readymode_agent_aliases_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_agent_aliases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -116378,6 +120998,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_agent_aliases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -117960,6 +122587,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -118045,6 +122679,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -119143,6 +123784,13 @@ export type Database = {
             foreignKeyName: "readymode_seat_actions_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_seat_actions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -119228,6 +123876,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_seat_actions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -120213,6 +124868,13 @@ export type Database = {
             foreignKeyName: "recruiter_bounties_recruited_agent_id_fkey"
             columns: ["recruited_agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "recruiter_bounties_recruited_agent_id_fkey"
+            columns: ["recruited_agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -120298,6 +124960,13 @@ export type Database = {
             columns: ["recruited_agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "recruiter_bounties_recruited_agent_id_fkey"
+            columns: ["recruited_agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -120794,6 +125463,13 @@ export type Database = {
             foreignKeyName: "recruiter_bounties_recruiter_agent_id_fkey"
             columns: ["recruiter_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "recruiter_bounties_recruiter_agent_id_fkey"
+            columns: ["recruiter_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -120879,6 +125555,13 @@ export type Database = {
             columns: ["recruiter_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "recruiter_bounties_recruiter_agent_id_fkey"
+            columns: ["recruiter_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -121567,15 +126250,15 @@ export type Database = {
             foreignKeyName: "referrals_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "referrals_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
           {
             foreignKeyName: "referrals_duplicate_of_fkey"
@@ -121826,6 +126509,13 @@ export type Database = {
             foreignKeyName: "referrals_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -121911,6 +126601,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -122414,6 +127111,13 @@ export type Database = {
             foreignKeyName: "referrals_resulting_agent_id_fkey"
             columns: ["resulting_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_resulting_agent_id_fkey"
+            columns: ["resulting_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -122499,6 +127203,13 @@ export type Database = {
             columns: ["resulting_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_resulting_agent_id_fkey"
+            columns: ["resulting_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -123062,6 +127773,13 @@ export type Database = {
             foreignKeyName: "roster_exclusions_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "roster_exclusions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -123147,6 +127865,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "roster_exclusions_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -125706,6 +130431,13 @@ export type Database = {
             foreignKeyName: "support_requests_requester_agent_id_fkey"
             columns: ["requester_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "support_requests_requester_agent_id_fkey"
+            columns: ["requester_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -125791,6 +130523,13 @@ export type Database = {
             columns: ["requester_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "support_requests_requester_agent_id_fkey"
+            columns: ["requester_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -126534,6 +131273,13 @@ export type Database = {
             foreignKeyName: "team_goals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "team_goals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -126619,6 +131365,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "team_goals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -127155,6 +131908,13 @@ export type Database = {
             foreignKeyName: "team_memberships_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "team_memberships_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -127240,6 +132000,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "team_memberships_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -128111,6 +132878,13 @@ export type Database = {
             foreignKeyName: "telegram_users_agent_fk"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "telegram_users_agent_fk"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -128196,6 +132970,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "telegram_users_agent_fk"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -128934,6 +133715,13 @@ export type Database = {
             foreignKeyName: "today_tasks_owner_agent_id_fkey"
             columns: ["owner_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "today_tasks_owner_agent_id_fkey"
+            columns: ["owner_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -129019,6 +133807,13 @@ export type Database = {
             columns: ["owner_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "today_tasks_owner_agent_id_fkey"
+            columns: ["owner_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -129618,6 +134413,13 @@ export type Database = {
             foreignKeyName: "transfer_requests_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -129703,6 +134505,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -130340,6 +135149,13 @@ export type Database = {
             foreignKeyName: "vantage_producer_map_apex_agent_id_fkey"
             columns: ["apex_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "vantage_producer_map_apex_agent_id_fkey"
+            columns: ["apex_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -130425,6 +135241,13 @@ export type Database = {
             columns: ["apex_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "vantage_producer_map_apex_agent_id_fkey"
+            columns: ["apex_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -131451,6 +136274,13 @@ export type Database = {
             foreignKeyName: "xcel_pre_licensing_students_matched_agent_id_fkey"
             columns: ["matched_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "xcel_pre_licensing_students_matched_agent_id_fkey"
+            columns: ["matched_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -131536,6 +136366,13 @@ export type Database = {
             columns: ["matched_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "xcel_pre_licensing_students_matched_agent_id_fkey"
+            columns: ["matched_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -132247,6 +137084,23 @@ export type Database = {
         }
         Relationships: []
       }
+      mat_lead_pool_slim: {
+        Row: {
+          age: number | null
+          current_client: boolean | null
+          flag_true_dnc: boolean | null
+          lead_age_days: number | null
+          needs_review: boolean | null
+          phone10: string | null
+          replaced_phone10: string | null
+          rid: number | null
+          source: string | null
+          state: string | null
+          tier: string | null
+          under_9mo: boolean | null
+        }
+        Relationships: []
+      }
       mat_production_unified: {
         Row: {
           agent_id: string | null
@@ -132675,6 +137529,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -132760,6 +137621,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -133335,6 +138203,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -133420,6 +138295,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -133946,6 +138828,13 @@ export type Database = {
             foreignKeyName: "agentlink_book_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -134031,6 +138920,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -134586,6 +139482,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -134671,6 +139574,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -135224,6 +140134,13 @@ export type Database = {
             foreignKeyName: "agentlink_book_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -135309,6 +140226,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -135856,6 +140780,13 @@ export type Database = {
             foreignKeyName: "agents_canonical_agent_id_fkey"
             columns: ["canonical_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -135941,6 +140872,13 @@ export type Database = {
             columns: ["canonical_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -136486,6 +141424,13 @@ export type Database = {
             foreignKeyName: "agent_license_alerts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_license_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -136571,6 +141516,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_license_alerts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -137081,6 +142033,13 @@ export type Database = {
             foreignKeyName: "agents_invited_by_manager_id_fkey"
             columns: ["invited_by_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -137166,6 +142125,13 @@ export type Database = {
             columns: ["invited_by_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -137662,6 +142628,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -137747,6 +142720,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -138286,6 +143266,13 @@ export type Database = {
             foreignKeyName: "agentlink_book_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -138371,6 +143358,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -138943,6 +143937,13 @@ export type Database = {
             foreignKeyName: "referrals_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -139028,6 +144029,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -139561,6 +144569,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -139646,6 +144661,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -140186,6 +145208,13 @@ export type Database = {
             foreignKeyName: "agent_strikes_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_strikes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -140271,6 +145300,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_strikes_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -141042,6 +146078,13 @@ export type Database = {
             foreignKeyName: "agents_training_stage_override_by_fkey"
             columns: ["training_stage_override_by"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_training_stage_override_by_fkey"
+            columns: ["training_stage_override_by"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -141127,6 +146170,13 @@ export type Database = {
             columns: ["training_stage_override_by"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_training_stage_override_by_fkey"
+            columns: ["training_stage_override_by"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -141666,6 +146716,13 @@ export type Database = {
             foreignKeyName: "agents_invited_by_manager_id_fkey"
             columns: ["invited_by_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -141751,6 +146808,13 @@ export type Database = {
             columns: ["invited_by_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -142247,6 +147311,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -142332,6 +147403,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -142885,6 +147963,13 @@ export type Database = {
             foreignKeyName: "agentlink_book_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -142970,6 +148055,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agentlink_book_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -143821,6 +148913,13 @@ export type Database = {
             foreignKeyName: "agents_canonical_agent_id_fkey"
             columns: ["canonical_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -143906,6 +149005,13 @@ export type Database = {
             columns: ["canonical_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -144409,6 +149515,13 @@ export type Database = {
             foreignKeyName: "agents_invited_by_manager_id_fkey"
             columns: ["invited_by_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -144494,6 +149607,13 @@ export type Database = {
             columns: ["invited_by_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -144990,6 +150110,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -145075,6 +150202,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -145788,6 +150922,13 @@ export type Database = {
             foreignKeyName: "agents_switched_to_manager_id_fkey"
             columns: ["switched_to_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_switched_to_manager_id_fkey"
+            columns: ["switched_to_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -145873,6 +151014,13 @@ export type Database = {
             columns: ["switched_to_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_switched_to_manager_id_fkey"
+            columns: ["switched_to_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -146369,6 +151517,13 @@ export type Database = {
             foreignKeyName: "agents_training_stage_override_by_fkey"
             columns: ["training_stage_override_by"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_training_stage_override_by_fkey"
+            columns: ["training_stage_override_by"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -146454,6 +151609,13 @@ export type Database = {
             columns: ["training_stage_override_by"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_training_stage_override_by_fkey"
+            columns: ["training_stage_override_by"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -147132,6 +152294,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -147217,6 +152386,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -148228,6 +153404,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -148313,6 +153496,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -148823,6 +154013,13 @@ export type Database = {
             foreignKeyName: "applications_referral_manager_id_fkey"
             columns: ["referral_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -148908,6 +154105,13 @@ export type Database = {
             columns: ["referral_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -149404,6 +154608,13 @@ export type Database = {
             foreignKeyName: "applications_referral_recruiter_id_fkey"
             columns: ["referral_recruiter_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_recruiter_id_fkey"
+            columns: ["referral_recruiter_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -149489,6 +154700,13 @@ export type Database = {
             columns: ["referral_recruiter_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_recruiter_id_fkey"
+            columns: ["referral_recruiter_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -149985,6 +155203,13 @@ export type Database = {
             foreignKeyName: "applications_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -150070,6 +155295,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -150736,15 +155968,15 @@ export type Database = {
             foreignKeyName: "book_flips_resold_deal_id_fkey"
             columns: ["resold_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "book_flips_resold_deal_id_fkey"
             columns: ["resold_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -151091,6 +156323,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -151176,6 +156415,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -151716,6 +156962,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -151801,6 +157054,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -152488,6 +157748,13 @@ export type Database = {
             foreignKeyName: "agents_invited_by_manager_id_fkey"
             columns: ["invited_by_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -152573,6 +157840,13 @@ export type Database = {
             columns: ["invited_by_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -153069,6 +158343,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -153154,6 +158435,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -153932,6 +159220,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -154017,6 +159312,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -154532,6 +159834,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -154617,6 +159926,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -155137,6 +160453,13 @@ export type Database = {
             foreignKeyName: "call_recordings_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_recordings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -155222,6 +160545,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "call_recordings_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -155765,6 +161095,13 @@ export type Database = {
             foreignKeyName: "carrier_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -155850,6 +161187,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -156178,15 +161522,15 @@ export type Database = {
             foreignKeyName: "carrier_policies_matched_deal_id_fkey"
             columns: ["matched_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "carrier_policies_matched_deal_id_fkey"
             columns: ["matched_deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -156470,6 +161814,13 @@ export type Database = {
             foreignKeyName: "carrier_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -156555,6 +161906,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -157065,6 +162423,22 @@ export type Database = {
         }
         Relationships: []
       }
+      v_cfo_license_expiry_watch: {
+        Row: {
+          agent_code: string | null
+          agent_id: string | null
+          alp_total: number | null
+          as_of: string | null
+          deals_count: number | null
+          display_name: string | null
+          eo_expires_at: string | null
+          eo_state: string | null
+          lic_state: string | null
+          license_expires_at: string | null
+          worst_state: string | null
+        }
+        Relationships: []
+      }
       v_cfo_mentorship_inbound_bridge: {
         Row: {
           draft_reply: string | null
@@ -157560,6 +162934,13 @@ export type Database = {
             foreignKeyName: "lead_purchases_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -157645,6 +163026,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -157964,589 +163352,7 @@ export type Database = {
           status: string | null
           what_this_means: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agent_revenue_estimate"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "mv_agent_truth"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_admin_applicant_overview"
-            referencedColumns: ["became_agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_20k_target_leaderboard"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_account_gaps"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_activation_state"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_canonical_map"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_command_center"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_crm_active"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_dialer_state"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_duplicate_candidates"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_duplicates"
-            referencedColumns: ["canonical_agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_duplicates"
-            referencedColumns: ["dup_agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_manager_conflicts"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_monthly_production"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_owner_truth"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_quality_score"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_skool_membership"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_status_contradictions"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_training_stage"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_weekly_production"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_winback_pool"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_with_downline_production"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_full"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_missing_al_link"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_missing_al_user_id"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_missing_numbers_today"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_needs_attention"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_onboarding_status"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_apex_roster"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_builder_operating_dashboard"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_cfo_unprovisioned_producer"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_channel_deprovision_needed"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracted_at_backfill_due"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_audit"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_carrier_cases"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_reconciliation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_worklist"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_dormant_dialer_seats"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_ethos_agent_updates"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_ethos_paste_rows"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_first_deal_reconcile_backlog"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hierarchy_unreachable"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hire_activity"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hire_launch_board"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hire_notification_gaps"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hired_licensed_missing_course"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hired_unlicensed_review"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_kj_seminar_control"
-            referencedColumns: ["converted_agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_license_data_conflicts"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_manager_command_center"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_manager_command_center"
-            referencedColumns: ["manager_agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_manager_departure_orphan_risk"
-            referencedColumns: ["manager_agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_new_hire_showup"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_new_hires_activation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_newhire_needs_portal_login"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_newhire_never_signed_in_staged"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_numbers_reminder_audience"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_offboarding_preservation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_onboarding_call_gaps"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_onboarding_integrity"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_onboarding_sequence"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_paid_applicants"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producer_pulse"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producer_reactivation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producer_trend_alert"
-            referencedColumns: ["producer_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producers_missing_license"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_queue_active_no_first_sale"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_queue_hired_no_onboarding"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_queue_licensed_inactive"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recent_activations_alp"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recent_hires"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_reclaimable_dialer_seats"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recruiter_bounty_candidates"
-            referencedColumns: ["recruited_agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recruiter_pipeline"
-            referencedColumns: ["recruiter_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_sam_builders_dashboard"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_scripts_packet_staged"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_slack_invite_eligibility"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_strike_summary"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_top_legs_excl_sam"
-            referencedColumns: ["manager_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_training_required_completion"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "agentlink_book_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_unsendable_contacts"
-            referencedColumns: ["agent_id"]
-          },
-        ]
+        Relationships: []
       }
       v_chargebacks_30d: {
         Row: {
@@ -158896,6 +163702,13 @@ export type Database = {
             foreignKeyName: "carrier_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -158981,6 +163794,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -159649,6 +164469,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -159734,6 +164561,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -160336,6 +165170,13 @@ export type Database = {
             foreignKeyName: "agents_canonical_agent_id_fkey"
             columns: ["canonical_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -160421,6 +165262,13 @@ export type Database = {
             columns: ["canonical_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_canonical_agent_id_fkey"
+            columns: ["canonical_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -160941,15 +165789,15 @@ export type Database = {
             foreignKeyName: "culture_events_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "culture_events_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: true
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
         ]
       }
@@ -161321,6 +166169,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -161406,6 +166261,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -161951,6 +166813,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -162036,6 +166905,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -162843,6 +167719,13 @@ export type Database = {
             foreignKeyName: "carrier_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -162928,6 +167811,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -163501,6 +168391,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -163586,6 +168483,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -164138,6 +169042,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -164223,6 +169134,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -164545,6 +169463,19 @@ export type Database = {
         }
         Relationships: []
       }
+      v_hire_celebration_truth: {
+        Row: {
+          agent_id: string | null
+          discord_status: string | null
+          email_provider_message_id: string | null
+          email_status: string | null
+          hired_at: string | null
+          license_status: string | null
+          slack_channels_delivered: number | null
+          slack_status: string | null
+        }
+        Relationships: []
+      }
       v_hire_launch_board: {
         Row: {
           agent_id: string | null
@@ -164812,6 +169743,13 @@ export type Database = {
             foreignKeyName: "agents_invited_by_manager_id_fkey"
             columns: ["invited_by_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -164897,6 +169835,13 @@ export type Database = {
             columns: ["invited_by_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["invited_by_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -165677,6 +170622,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -165762,6 +170714,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -166497,6 +171456,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -166582,6 +171548,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -167117,6 +172090,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -167202,6 +172182,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -167752,6 +172739,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -167837,6 +172831,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -168401,6 +173402,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -168486,6 +173494,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -168996,6 +174011,13 @@ export type Database = {
             foreignKeyName: "deals_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -169081,6 +174103,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -169766,6 +174795,13 @@ export type Database = {
             foreignKeyName: "interview_events_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -169851,6 +174887,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -170835,6 +175878,13 @@ export type Database = {
             foreignKeyName: "carrier_policies_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -170920,6 +175970,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "carrier_policies_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -171208,589 +176265,7 @@ export type Database = {
           policy_status_standard: string | null
           status: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agent_revenue_estimate"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "mv_agent_truth"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_admin_applicant_overview"
-            referencedColumns: ["became_agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_20k_target_leaderboard"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_account_gaps"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_activation_state"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_canonical_map"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_command_center"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_crm_active"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_dialer_state"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_duplicate_candidates"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_duplicates"
-            referencedColumns: ["canonical_agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_duplicates"
-            referencedColumns: ["dup_agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_manager_conflicts"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_monthly_production"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_owner_truth"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_quality_score"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_skool_membership"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_status_contradictions"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_training_stage"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_weekly_production"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_winback_pool"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agent_with_downline_production"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_full"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_missing_al_link"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_missing_al_user_id"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_missing_numbers_today"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_needs_attention"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_agents_onboarding_status"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_apex_roster"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_builder_operating_dashboard"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_cfo_unprovisioned_producer"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_channel_deprovision_needed"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracted_at_backfill_due"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_audit"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_carrier_cases"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_reconciliation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_contracting_worklist"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_dormant_dialer_seats"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_ethos_agent_updates"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_ethos_paste_rows"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_first_deal_reconcile_backlog"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hierarchy_unreachable"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hire_activity"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hire_launch_board"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hire_notification_gaps"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hired_licensed_missing_course"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_hired_unlicensed_review"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_kj_seminar_control"
-            referencedColumns: ["converted_agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_license_data_conflicts"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_manager_command_center"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_manager_command_center"
-            referencedColumns: ["manager_agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_manager_departure_orphan_risk"
-            referencedColumns: ["manager_agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_new_hire_showup"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_new_hires_activation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_newhire_needs_portal_login"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_newhire_never_signed_in_staged"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_numbers_reminder_audience"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_offboarding_preservation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_onboarding_call_gaps"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_onboarding_integrity"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_onboarding_sequence"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_paid_applicants"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producer_pulse"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producer_reactivation"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producer_trend_alert"
-            referencedColumns: ["producer_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_producers_missing_license"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_queue_active_no_first_sale"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_queue_hired_no_onboarding"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_queue_licensed_inactive"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recent_activations_alp"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recent_hires"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_reclaimable_dialer_seats"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recruiter_bounty_candidates"
-            referencedColumns: ["recruited_agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_recruiter_pipeline"
-            referencedColumns: ["recruiter_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_sam_builders_dashboard"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_scripts_packet_staged"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_slack_invite_eligibility"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_strike_summary"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_top_legs_excl_sam"
-            referencedColumns: ["manager_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_training_required_completion"
-            referencedColumns: ["agent_id"]
-          },
-          {
-            foreignKeyName: "deals_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "v_unsendable_contacts"
-            referencedColumns: ["agent_id"]
-          },
-        ]
+        Relationships: []
       }
       v_launch_readiness: {
         Row: {
@@ -171824,6 +176299,29 @@ export type Database = {
           note: string | null
           sold: number | null
           untouched: number | null
+        }
+        Relationships: []
+      }
+      v_lead_pool_candidate_base: {
+        Row: {
+          age: number | null
+          already_sold: boolean | null
+          current_client: boolean | null
+          email: string | null
+          first_name: string | null
+          flags: Json | null
+          in_bundle: boolean | null
+          last_name: string | null
+          lead_age_days: number | null
+          lead_id: string | null
+          needs_review: boolean | null
+          phone10: string | null
+          source: string | null
+          state: string | null
+          tags: string | null
+          tier: string | null
+          true_dnc: boolean | null
+          under_9mo: boolean | null
         }
         Relationships: []
       }
@@ -172123,6 +176621,13 @@ export type Database = {
             foreignKeyName: "lead_purchases_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -172208,6 +176713,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "lead_purchases_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -173817,6 +178329,13 @@ export type Database = {
             foreignKeyName: "culture_manager_credits_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_manager_credits_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -173902,6 +178421,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "culture_manager_credits_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -174454,6 +178980,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -174539,6 +179072,13 @@ export type Database = {
             columns: ["manager_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -175443,6 +179983,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -175528,6 +180075,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -176024,6 +180578,13 @@ export type Database = {
             foreignKeyName: "applications_referral_manager_id_fkey"
             columns: ["referral_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -176109,6 +180670,13 @@ export type Database = {
             columns: ["referral_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -176605,6 +181173,13 @@ export type Database = {
             foreignKeyName: "applications_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -176690,6 +181265,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -177208,6 +181790,13 @@ export type Database = {
             foreignKeyName: "apex_carrier_contracts_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "apex_carrier_contracts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -177293,6 +181882,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "apex_carrier_contracts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -177822,6 +182418,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -177907,6 +182510,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -178417,6 +183027,13 @@ export type Database = {
             foreignKeyName: "agents_invited_by_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -178502,6 +183119,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_invited_by_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -179191,6 +183815,13 @@ export type Database = {
             foreignKeyName: "notification_log_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "notification_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -179276,6 +183907,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "notification_log_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -179975,6 +184613,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -180060,6 +184705,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -180563,6 +185215,13 @@ export type Database = {
             foreignKeyName: "applications_referral_manager_id_fkey"
             columns: ["referral_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -180648,6 +185307,13 @@ export type Database = {
             columns: ["referral_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -181144,6 +185810,13 @@ export type Database = {
             foreignKeyName: "applications_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -181229,6 +185902,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -181847,6 +186527,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -181932,6 +186619,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -182435,6 +187129,13 @@ export type Database = {
             foreignKeyName: "applications_referral_manager_id_fkey"
             columns: ["referral_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -182520,6 +187221,13 @@ export type Database = {
             columns: ["referral_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -183016,6 +187724,13 @@ export type Database = {
             foreignKeyName: "applications_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -183101,6 +187816,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -183661,6 +188383,13 @@ export type Database = {
             foreignKeyName: "interview_events_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -183746,6 +188475,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "interview_events_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -185014,6 +189750,13 @@ export type Database = {
             foreignKeyName: "agents_manager_id_fkey"
             columns: ["manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -185099,6 +189842,13 @@ export type Database = {
             columns: ["manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agents_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -186120,6 +190870,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -186205,6 +190962,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -186562,6 +191326,7 @@ export type Database = {
           coverage_with_event: number | null
           cron_tick_active: number | null
           daily_cap: number | null
+          dependencies_present: boolean | null
           due_now: number | null
           enrolled: number | null
           events_14d: number | null
@@ -186574,6 +191339,7 @@ export type Database = {
           last_reply_at: string | null
           last_send_at: string | null
           last_tick: string | null
+          last_tick_age_s: number | null
           not_yet_enrolled: number | null
           ramp_log: string | null
           ramp_state: string | null
@@ -186592,6 +191358,7 @@ export type Database = {
           stops_7d: number | null
           tick_error_streak: number | null
           unnotified_replies: number | null
+          unverified_24h: number | null
         }
         Relationships: []
       }
@@ -186888,6 +191655,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -186973,6 +191747,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -187491,6 +192272,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -187576,6 +192364,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -188086,6 +192881,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -188171,6 +192973,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -188684,6 +193493,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -188769,6 +193585,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -189400,6 +194223,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -189485,6 +194315,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -190017,6 +194854,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -190102,6 +194946,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -190815,6 +195666,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -190900,6 +195758,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -191759,6 +196624,13 @@ export type Database = {
             foreignKeyName: "agent_recruiting_systems_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: true
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_recruiting_systems_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -191844,6 +196716,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: true
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "agent_recruiting_systems_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: true
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -192162,7 +197041,11 @@ export type Database = {
       }
       v_recruiting_pipeline: {
         Row: {
+          agent_onboarding_stage: string | null
           assigned_va_id: string | null
+          can_edit: boolean | null
+          can_hire: boolean | null
+          can_manage_onboarding: boolean | null
           contracted_at: string | null
           created_at: string | null
           email: string | null
@@ -192436,6 +197319,13 @@ export type Database = {
             foreignKeyName: "referrals_referrer_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -192521,6 +197411,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -193089,15 +197986,15 @@ export type Database = {
             foreignKeyName: "referrals_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_lapses_30d_detail"
-            referencedColumns: ["deal_id"]
+            referencedRelation: "v_policy_number_vocabulary_drift"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "referrals_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
-            referencedRelation: "v_policy_number_vocabulary_drift"
-            referencedColumns: ["id"]
+            referencedRelation: "v_site_deals_not_in_portal"
+            referencedColumns: ["deal_id"]
           },
           {
             foreignKeyName: "referrals_duplicate_of_fkey"
@@ -193348,6 +198245,13 @@ export type Database = {
             foreignKeyName: "referrals_referrer_agent_id_fkey"
             columns: ["referrer_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -193433,6 +198337,13 @@ export type Database = {
             columns: ["referrer_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_referrer_agent_id_fkey"
+            columns: ["referrer_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -193929,6 +198840,13 @@ export type Database = {
             foreignKeyName: "referrals_resulting_agent_id_fkey"
             columns: ["resulting_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_resulting_agent_id_fkey"
+            columns: ["resulting_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -194014,6 +198932,13 @@ export type Database = {
             columns: ["resulting_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "referrals_resulting_agent_id_fkey"
+            columns: ["resulting_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -194893,6 +199818,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -194978,6 +199910,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -195497,6 +200436,13 @@ export type Database = {
             foreignKeyName: "deals_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -195582,6 +200528,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "deals_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -196191,12 +201144,15 @@ export type Database = {
           avatar: string | null
           bucket: string | null
           inbound_count: number | null
+          last_business_at: string | null
+          last_business_intent: string | null
           last_in: string | null
           last_intent: string | null
           last_out: string | null
           last_text: string | null
           lead_score: number | null
           media_id: string | null
+          person_key: string | null
           sam_touched: boolean | null
           sender_handle: string | null
           sender_name: string | null
@@ -196501,6 +201457,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -196586,6 +201549,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -197261,6 +202231,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -197346,6 +202323,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -197906,6 +202890,13 @@ export type Database = {
             foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -197991,6 +202982,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "readymode_dialer_calls_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -198509,6 +203507,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -198594,6 +203599,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -199398,6 +204410,13 @@ export type Database = {
             foreignKeyName: "telegram_users_agent_fk"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "telegram_users_agent_fk"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -199483,6 +204502,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "telegram_users_agent_fk"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -200277,6 +205303,13 @@ export type Database = {
             foreignKeyName: "transfer_requests_agent_id_fkey"
             columns: ["agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -200362,6 +205395,13 @@ export type Database = {
             columns: ["agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "transfer_requests_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -200888,6 +205928,13 @@ export type Database = {
             foreignKeyName: "applications_assigned_agent_id_fkey"
             columns: ["assigned_agent_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -200973,6 +206020,13 @@ export type Database = {
             columns: ["assigned_agent_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_assigned_agent_id_fkey"
+            columns: ["assigned_agent_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -201469,6 +206523,13 @@ export type Database = {
             foreignKeyName: "applications_referral_manager_id_fkey"
             columns: ["referral_manager_id"]
             isOneToOne: false
+            referencedRelation: "v_cfo_license_expiry_watch"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
             referencedRelation: "v_cfo_unprovisioned_producer"
             referencedColumns: ["agent_id"]
           },
@@ -201554,6 +206615,13 @@ export type Database = {
             columns: ["referral_manager_id"]
             isOneToOne: false
             referencedRelation: "v_hire_activity"
+            referencedColumns: ["agent_id"]
+          },
+          {
+            foreignKeyName: "applications_referral_manager_id_fkey"
+            columns: ["referral_manager_id"]
+            isOneToOne: false
+            referencedRelation: "v_hire_celebration_truth"
             referencedColumns: ["agent_id"]
           },
           {
@@ -202663,6 +207731,7 @@ export type Database = {
           source: string
         }[]
       }
+      agent_carrier_book: { Args: { p_agent_id: string }; Returns: Json }
       agent_credentials_list: {
         Args: { p_agent_id: string }
         Returns: {
@@ -202886,10 +207955,6 @@ export type Database = {
         Returns: string
       }
       ayro_book: { Args: never; Returns: Json }
-      ayro_set_client_names: {
-        Args: { p_rows: Json; p_source?: string }
-        Returns: Json
-      }
       book_client_details: {
         Args: { p_rows: Json }
         Returns: {
@@ -203179,6 +208244,22 @@ export type Database = {
           training_tags: string[]
         }[]
       }
+      call_training_objections: {
+        Args: never
+        Returns: {
+          agent_name: string
+          call_day: string
+          call_id: string
+          category: string
+          great_call: boolean
+          objection: string
+          overall_score: number
+          response: string
+          t: string
+          technique: string
+        }[]
+      }
+      can_play_call_audio: { Args: { p_path: string }; Returns: boolean }
       can_view_sold_calls: { Args: never; Returns: boolean }
       can_work_application: {
         Args: { p_application_id: string }
@@ -203234,6 +208315,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      carrier_command: { Args: never; Returns: Json }
       cc_dispose: {
         Args: {
           p_entity_id: string
@@ -203298,6 +208380,20 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      cc_record_interview_disposition: {
+        Args: {
+          p_expected_updated_at: string
+          p_followup_due_at: string
+          p_id: string
+          p_notes: string
+          p_outcome: string
+        }
+        Returns: Json
+      }
+      cc_undo_interview_disposition: {
+        Args: { p_receipt_id: string }
+        Returns: Json
       }
       check_banned_prospect: {
         Args: {
@@ -203559,14 +208655,8 @@ export type Database = {
           user_id: string
         }[]
       }
-      consumer_import_history: {
-        Args: { p_limit?: number }
-        Returns: Json
-      }
-      consumer_import_review: {
-        Args: { p_limit?: number }
-        Returns: Json
-      }
+      consumer_import_history: { Args: { p_limit?: number }; Returns: Json }
+      consumer_import_review: { Args: { p_limit?: number }; Returns: Json }
       consumer_lead_import: {
         Args: {
           p_rows: Json
@@ -203727,6 +208817,10 @@ export type Database = {
       }
       current_agent_id: { Args: never; Returns: string }
       cw_dashboard_payload: { Args: never; Returns: Json }
+      dashboard_deal_status: {
+        Args: { p_end: string; p_start: string }
+        Returns: Json
+      }
       day_plan_ensure_seeded: { Args: never; Returns: number }
       discord_deal_feed_health: {
         Args: never
@@ -203850,6 +208944,11 @@ export type Database = {
         Returns: boolean
       }
       fn_can_move_hire: { Args: { p_agent_id: string }; Returns: boolean }
+      fn_carrier_pn_key: { Args: { p: string }; Returns: string }
+      fn_cfo_native_age_days: {
+        Args: { p_created_at: string; p_posted_at: string }
+        Returns: number
+      }
       fn_client_pipeline_action: {
         Args: {
           p_activity_body?: string
@@ -203914,6 +209013,22 @@ export type Database = {
           policy_id: string
         }[]
       }
+      fn_contract_link_target: { Args: { p_slug: string }; Returns: Json }
+      fn_contracting_comp_cap: { Args: { p_caller: string }; Returns: number }
+      fn_contracting_intake_core: {
+        Args: {
+          p_destinations?: string[]
+          p_email: string
+          p_first_name: string
+          p_last_name: string
+          p_license_status?: string
+          p_npn: string
+          p_phone: string
+          p_source?: string
+          p_submitted_by?: string
+        }
+        Returns: Json
+      }
       fn_contracting_request_backfill: {
         Args: { p_dry_run?: boolean; p_since?: string }
         Returns: {
@@ -203947,6 +209062,7 @@ export type Database = {
         Args: { p_dry_run?: boolean }
         Returns: Json
       }
+      fn_daily_standard: { Args: never; Returns: Json }
       fn_discord_paused: { Args: never; Returns: boolean }
       fn_email_is_suspended: { Args: { p_email: string }; Returns: boolean }
       fn_enqueue_scripts_packet: {
@@ -204143,7 +209259,12 @@ export type Database = {
         Args: { p_agent_id: string }
         Returns: Json
       }
+      fn_my_daily_standard: { Args: never; Returns: Json }
       fn_my_leads_state_gate: { Args: { p_user_id: string }; Returns: string }
+      fn_native_deal_reconcile_context: {
+        Args: { p_deal_id: string }
+        Returns: Json
+      }
       fn_new_hire_flow_claim: { Args: { p_agent_id: string }; Returns: Json }
       fn_new_hire_flow_finish: {
         Args: {
@@ -204181,6 +209302,21 @@ export type Database = {
         Returns: string
       }
       fn_normalize_policy_number: { Args: { p_raw: string }; Returns: string }
+      fn_npn_near_duplicates: {
+        Args: {
+          p_exclude_agent?: string
+          p_exclude_intake?: string
+          p_npn: string
+        }
+        Returns: {
+          display: string
+          distance: number
+          id: string
+          in_scope: boolean
+          kind: string
+          npn: string
+        }[]
+      }
       fn_numbers_reminder_audience: {
         Args: never
         Returns: {
@@ -204190,6 +209326,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      fn_objection_category: { Args: { p_text: string }; Returns: string }
       fn_onboarding_contracting_stalled_alert: {
         Args: never
         Returns: undefined
@@ -204197,6 +209334,16 @@ export type Database = {
       fn_owner_goal_board: {
         Args: { p_period_end?: string; p_period_start?: string }
         Returns: Json
+      }
+      fn_pace_projection: {
+        Args: {
+          p_actual: number
+          p_completed_active_days: number
+          p_completed_actual: number
+          p_completed_days: number
+          p_total_days: number
+        }
+        Returns: number
       }
       fn_perf_bot_run: { Args: never; Returns: Json }
       fn_policy_number_grade: { Args: { p: string }; Returns: string }
@@ -204208,6 +209355,33 @@ export type Database = {
           violation: string
         }[]
       }
+      fn_reactivation_ack: { Args: never; Returns: string }
+      fn_reactivation_cap: { Args: never; Returns: number }
+      fn_reactivation_claim_check: {
+        Args: { p_application_id: string; p_claim_token: string }
+        Returns: string
+      }
+      fn_reactivation_incidents_between: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          bounced: number
+          complained: number
+          gate_misses: number
+          sends: number
+        }[]
+      }
+      fn_reactivation_person_siblings: {
+        Args: { p_application_id: string }
+        Returns: {
+          application_id: string
+          email_lower: string
+        }[]
+      }
+      fn_reactivation_stop: {
+        Args: { p_email: string; p_reason: string; p_unsubscribe?: boolean }
+        Returns: number
+      }
+      fn_reactivation_unverified_24h: { Args: never; Returns: number }
       fn_readymode_accounts_to_lock: {
         Args: { p_accounts: Json }
         Returns: {
@@ -204242,6 +209416,10 @@ export type Database = {
       }
       fn_recruiting_billing_weekly: { Args: never; Returns: undefined }
       fn_repair_pack_phones: { Args: never; Returns: number }
+      fn_rpc_single_flight: {
+        Args: { p_key: string; p_sql: string; p_ttl_seconds: number }
+        Returns: Json
+      }
       fn_run_applicant_nudges: { Args: never; Returns: Json }
       fn_social_lane_alert: { Args: never; Returns: Json }
       fn_starter_pack_inventory: {
@@ -204261,6 +209439,10 @@ export type Database = {
           tier: string
           under_9mo: boolean
         }[]
+      }
+      fn_training_text_leaks: {
+        Args: { p_first: string; p_last: string; p_text: string }
+        Returns: boolean
       }
       fn_user_is_suspended: { Args: { p_user_id: string }; Returns: boolean }
       fn_user_login_blocked: { Args: { p_user_id: string }; Returns: boolean }
@@ -204425,6 +209607,10 @@ export type Database = {
         Args: { p_end: string; p_start: string }
         Returns: Json
       }
+      home_conversion_people_range_uncached: {
+        Args: { p_end: string; p_start: string }
+        Returns: Json
+      }
       imo_by_agency_period: {
         Args: { p_end: string; p_start: string }
         Returns: {
@@ -204510,8 +209696,13 @@ export type Database = {
         Args: { p_email: string; p_token: string }
         Returns: Json
       }
+      is_active_agent_login: { Args: never; Returns: boolean }
       is_agency_staff: { Args: never; Returns: boolean }
       is_owner: { Args: never; Returns: boolean }
+      is_placeholder_agent: {
+        Args: { p_agent_code: string; p_user_id: string }
+        Returns: boolean
+      }
       is_sam: { Args: never; Returns: boolean }
       is_vantage_agent: { Args: { p_agent_id: string }; Returns: boolean }
       issue_strike: {
@@ -204625,6 +209816,11 @@ export type Database = {
           tags: string
         }[]
       }
+      lead_bundle_export_detail: { Args: { p_bundle: string }; Returns: Json }
+      lead_bundle_followup_set: {
+        Args: { p_callback_at: string; p_item: string; p_next_action?: string }
+        Returns: Json
+      }
       lead_bundle_grant: {
         Args: { p_bundle: string; p_note?: string; p_user: string }
         Returns: Json
@@ -204673,6 +209869,24 @@ export type Database = {
         }[]
       }
       lead_closers_leaderboard: { Args: never; Returns: Json }
+      lead_hold_set: {
+        Args: { p_on: boolean; p_reason?: string; p_user: string }
+        Returns: Json
+      }
+      lead_holder_board: { Args: never; Returns: Json }
+      lead_item_add_recording: {
+        Args: { p_item: string; p_path: string; p_summary?: Json }
+        Returns: Json
+      }
+      lead_move_unworked: {
+        Args: {
+          p_from: string
+          p_limit?: number
+          p_pause?: boolean
+          p_to: string
+        }
+        Returns: Json
+      }
       lead_pool_assign: {
         Args: {
           p_agent_user_id: string
@@ -204688,7 +209902,13 @@ export type Database = {
         Args: { p_filters?: Json; p_source: string }
         Returns: Json
       }
+      lead_pool_facets: { Args: { p_source: string }; Returns: Json }
       lead_pool_tiles: { Args: never; Returns: Json }
+      lead_pull_back: {
+        Args: { p_pause?: boolean; p_user: string }
+        Returns: Json
+      }
+      lead_recordings_recent: { Args: { p_limit?: number }; Returns: Json }
       lead_resale_pool_counts: { Args: { p_filters?: Json }; Returns: Json }
       lead_state_yield: {
         Args: never
@@ -204947,8 +210167,11 @@ export type Database = {
       }
       my_lead_detail: { Args: { p_item: string }; Returns: Json }
       my_lead_dial_tap: { Args: { p_item_id: string }; Returns: Json }
+      my_lead_source_history: { Args: { p_item: string }; Returns: Json }
+      my_lead_to_pipeline: { Args: { p_item: string }; Returns: Json }
       my_leads_set_state: { Args: { p_states: string[] }; Returns: Json }
       my_leads_state_prompt: { Args: never; Returns: Json }
+      my_licensing_step: { Args: never; Returns: Json }
       my_onboarding_roll_call: {
         Args: { p_days?: number }
         Returns: {
@@ -205063,13 +210286,19 @@ export type Database = {
       }
       perf_bot_summary: { Args: never; Returns: Json }
       personal_task_create: {
-        Args: { p_agent_id: string; p_title: string; p_description: string | null; p_due_date: string | null; p_priority: string }
+        Args: {
+          p_agent_id: string
+          p_description: string
+          p_due_date: string
+          p_priority: string
+          p_title: string
+        }
         Returns: Json
       }
       personal_task_identity: { Args: never; Returns: Json }
       personal_task_list: { Args: { p_agent_id: string }; Returns: Json }
       personal_task_set_completed: {
-        Args: { p_agent_id: string; p_task_id: string; p_completed: boolean }
+        Args: { p_agent_id: string; p_completed: boolean; p_task_id: string }
         Returns: Json
       }
       phc_admin_lead_stats: {
@@ -205108,8 +210337,40 @@ export type Database = {
         }
         Returns: Json
       }
+      producer_client_calls: {
+        Args: {
+          p_before_at?: string
+          p_before_key?: string
+          p_category?: string
+          p_client_id: string
+        }
+        Returns: Json
+      }
       producer_deep_dive: { Args: { p_user_id: number }; Returns: Json }
+      producer_month_workspace: { Args: { p_agent_id: string }; Returns: Json }
       producer_profile_detail: { Args: { p_agent_id: string }; Returns: Json }
+      producer_save_client_transcript: {
+        Args: {
+          p_category: string
+          p_client_id: string
+          p_outcome?: string
+          p_transcript: string
+        }
+        Returns: string
+      }
+      producer_set_work_schedule: {
+        Args: { p_agent_id: string; p_selling_days: number[] }
+        Returns: Json
+      }
+      producer_tag_client_call: {
+        Args: {
+          p_category: string
+          p_client_id: string
+          p_source: string
+          p_source_id: string
+        }
+        Returns: undefined
+      }
       production_attribution_exceptions: {
         Args: { p_end: string; p_start: string }
         Returns: {
@@ -205141,6 +210402,10 @@ export type Database = {
           year_deals: number
         }[]
       }
+      production_policy_cohort: {
+        Args: { p_agent_id?: string; p_end: string; p_start: string }
+        Returns: Json
+      }
       promote_aged_lead_to_application: {
         Args: { p_aged_id: string }
         Returns: string
@@ -205165,6 +210430,15 @@ export type Database = {
           p_subject?: string
           p_subject_id: string
           p_subject_kind: string
+        }
+        Returns: Json
+      }
+      reconcile_native_deal_payment: {
+        Args: {
+          p_deal_id: string
+          p_expected_version: number
+          p_outcome: string
+          p_reason: string
         }
         Returns: Json
       }
@@ -205493,6 +210767,7 @@ export type Database = {
         Returns: undefined
       }
       scoped_production_projection: { Args: never; Returns: Json }
+      scoped_production_projection_uncached: { Args: never; Returns: Json }
       scoped_production_scoreboard: {
         Args: { p_end: string; p_start: string }
         Returns: Json
@@ -205599,6 +210874,10 @@ export type Database = {
         Args: { p_value: string }
         Returns: Json
       }
+      set_contracting_default_comp_level: {
+        Args: { p_value: string }
+        Returns: Json
+      }
       set_contracting_request_status: {
         Args: { p_note?: string; p_request_id: string; p_status: string }
         Returns: Json
@@ -205621,6 +210900,7 @@ export type Database = {
         }
         Returns: Json
       }
+      set_my_mgn_link: { Args: { p_url: string }; Returns: Json }
       set_owner_overview_settings: {
         Args: {
           p_enabled?: boolean
@@ -205834,11 +211114,27 @@ export type Database = {
       }
       sync_health_summary: { Args: never; Returns: Json }
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
+      team_carrier_book_summary: { Args: never; Returns: Json }
       team_carrier_contract_status: {
         Args: { p_agent_id: string }
         Returns: Json
       }
       team_people_facts: { Args: never; Returns: Json }
+      training_recordings_list: {
+        Args: never
+        Returns: {
+          audio_path: string
+          description: string
+          duration_seconds: number
+          id: string
+          presenter_id: string
+          presenter_name: string
+          recorded_on: string
+          title: string
+          topic: string
+          transcript: Json
+        }[]
+      }
       transition_apex_deal_status: {
         Args: {
           p_deal_id: string
@@ -205864,6 +211160,7 @@ export type Database = {
         Args: { p_id: string; p_progress: string; p_source: string }
         Returns: undefined
       }
+      update_downline_contracting: { Args: { p: Json }; Returns: Json }
       update_my_agent_profile: {
         Args: { p_agent_id?: string; p_patch: Json }
         Returns: Json

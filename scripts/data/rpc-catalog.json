@@ -3240,16 +3240,16 @@
     "email_delivery_log_page": [
       {
         "all": [
+          "p_page",
           "p_search",
           "p_status",
-          "p_template",
-          "p_page"
+          "p_template"
         ],
         "required": [
+          "p_page",
           "p_search",
           "p_status",
-          "p_template",
-          "p_page"
+          "p_template"
         ],
         "unnamed": false,
         "raw": "p_search text, p_status text, p_template text, p_page integer"
@@ -3345,6 +3345,34 @@
         ],
         "unnamed": false,
         "raw": "p_person_id uuid, p_phone text"
+      }
+    ],
+    "ethos_callsheet_ensure_agents": [
+      {
+        "all": [
+          "p_unhide"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_unhide boolean DEFAULT false"
+      }
+    ],
+    "ethos_callsheet_match_agent": [
+      {
+        "all": [
+          "p_email",
+          "p_name_key",
+          "p_npn",
+          "p_phone10"
+        ],
+        "required": [
+          "p_email",
+          "p_name_key",
+          "p_npn",
+          "p_phone10"
+        ],
+        "unnamed": false,
+        "raw": "p_npn text, p_email text, p_name_key text, p_phone10 text"
       }
     ],
     "ethos_callsheet_resolve": [
@@ -4543,6 +4571,18 @@
         "raw": "p_limit integer DEFAULT 50"
       }
     ],
+    "fn_commissions_loss_kind": [
+      {
+        "all": [
+          "p_status"
+        ],
+        "required": [
+          "p_status"
+        ],
+        "unnamed": false,
+        "raw": "p_status text"
+      }
+    ],
     "fn_contact_log_stamp_application": [
       {
         "all": [],
@@ -5171,6 +5211,14 @@
       }
     ],
     "fn_culture_loop_on_deal": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "fn_daily_standard": [
       {
         "all": [],
         "required": [],
@@ -6409,6 +6457,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_dry_run boolean DEFAULT true, p_days integer DEFAULT NULL::integer"
+      }
+    ],
+    "fn_my_daily_standard": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "fn_my_leads_state_gate": [
@@ -9022,16 +9078,16 @@
     "hiring_pipeline_page": [
       {
         "all": [
-          "p_search",
-          "p_state",
           "p_filters",
-          "p_pages"
+          "p_pages",
+          "p_search",
+          "p_state"
         ],
         "required": [
-          "p_search",
-          "p_state",
           "p_filters",
-          "p_pages"
+          "p_pages",
+          "p_search",
+          "p_state"
         ],
         "unnamed": false,
         "raw": "p_search text, p_state text, p_filters text[], p_pages jsonb"
@@ -11650,15 +11706,15 @@
       {
         "all": [
           "p_mine",
-          "p_state",
+          "p_page",
           "p_search",
-          "p_page"
+          "p_state"
         ],
         "required": [
           "p_mine",
-          "p_state",
+          "p_page",
           "p_search",
-          "p_page"
+          "p_state"
         ],
         "unnamed": false,
         "raw": "p_mine boolean, p_state text, p_search text, p_page integer"
@@ -11683,22 +11739,22 @@
     "recruiting_pipeline_page": [
       {
         "all": [
-          "p_search",
-          "p_stage",
-          "p_type",
-          "p_monday",
           "p_active",
           "p_intent",
-          "p_page"
+          "p_monday",
+          "p_page",
+          "p_search",
+          "p_stage",
+          "p_type"
         ],
         "required": [
-          "p_search",
-          "p_stage",
-          "p_type",
-          "p_monday",
           "p_active",
           "p_intent",
-          "p_page"
+          "p_monday",
+          "p_page",
+          "p_search",
+          "p_stage",
+          "p_type"
         ],
         "unnamed": false,
         "raw": "p_search text, p_stage text, p_type text, p_monday text, p_active text, p_intent text, p_page integer"
@@ -11926,6 +11982,22 @@
         "raw": "p_email text, p_phone text, p_instagram text DEFAULT NULL::text"
       }
     ],
+    "resolve_deal_coverage_followup": [
+      {
+        "all": [
+          "p_expected_version",
+          "p_resolution",
+          "p_review_id"
+        ],
+        "required": [
+          "p_expected_version",
+          "p_resolution",
+          "p_review_id"
+        ],
+        "unnamed": false,
+        "raw": "p_review_id uuid, p_expected_version integer, p_resolution text"
+      }
+    ],
     "resolve_hiring_manager_for_scope": [
       {
         "all": [
@@ -11999,6 +12071,20 @@
         ],
         "unnamed": false,
         "raw": "p_person_key text, p_action text, p_value text DEFAULT NULL::text"
+      }
+    ],
+    "rp_pipeline_can_edit": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_application_id"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_application_id"
+        ],
+        "unnamed": false,
+        "raw": "p_application_id uuid, p_agent_id uuid"
       }
     ],
     "rp_update_agent_comp": [

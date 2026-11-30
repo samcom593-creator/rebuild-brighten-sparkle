@@ -8,6 +8,7 @@ declare
       join month_totals mt on mt.agent_key = w.agent_key
      where mt.month_ap >= v_minimum
        and w.ap > 0$filter$;
+  base_source text := 'from public.v_production_comp_truth t';
   first_policy text := 'min(b.posted_date) as first_on';
   below_bar text := $below$    'below_bar_ap', case when v_full then (
       select round(coalesce(sum(w.ap), 0), 2)
@@ -20,11 +21,13 @@ declare
 begin
   if strpos(board, 'v_minimum constant numeric := 5000;')=0
     or strpos(board, roster_anchor)=0 or strpos(board, qualification)=0
-    or strpos(board, below_bar)=0 or strpos(board, first_policy)=0
+    or strpos(board, below_bar)=0 or strpos(board, first_policy)=0 or strpos(board, base_source)=0
     or strpos(cheer,'coalesce(v_month_ap, 0) < v_minimum')=0 then
     raise exception 'Unexpected leaderboard or cheer definition';
   end if;
   board := replace(board,'v_minimum constant numeric := 5000;','v_minimum constant numeric := 0;');
+  -- Use the dashboard's production snapshot so newly posted sales appear in both totals together.
+  board := replace(board, base_source, 'from public.mv_production_comp_truth t');
   board := replace(board, below_bar, $below$    'below_bar_ap', case when v_full then 0::numeric end,$below$);
   board := replace(board, first_policy, 'min(b.posted_date) filter (where b.annual_premium>0) as first_on');
   board := replace(board,qualification,$open$    select w.*,coalesce(mt.month_ap,0) as month_ap
@@ -56,7 +59,7 @@ $roster$);
 end;
 $migration$;
 comment on function public.leaderboard_team_board(date,date) is
-  'Team leaderboard for the selected Phoenix window. Ranks every positive producer and includes active linked roster members without ranked sales. Existing audience and income gates apply.';
+  'Team leaderboard for the selected Phoenix window, from the dashboard production snapshot. Ranks every positive producer and includes active linked roster members without ranked sales. Existing audience and income gates apply.';
 
 -- The scoreboard and its drill-down share authorized rows and the same historical production book.
 create or replace function public.scoped_production_scoreboard_uncached(p_start date,p_end date)

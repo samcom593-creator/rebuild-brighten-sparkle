@@ -92,6 +92,7 @@ interface Receipt {
   downstreamState: string;
   correlationId: string;
   coverageMatches?: number;
+  pipelineLinked?: boolean;
 }
 
 /** Why this deal is on the device instead of confirmed by the server. The copy
@@ -229,6 +230,7 @@ function rpc<T>(name: string, args: Record<string, unknown>): Promise<{ data: T 
 }
 
 interface InitialDealClient {
+  id?: string;
   firstName: string;
   lastName: string;
   phone: string;
@@ -560,11 +562,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
 
   const payload = useMemo(() => ({
     ...form,
+    pipelineClientId: linkedClient?.id ?? initialClient?.id,
     policyNumber: normalizePolicyNumber(form.policyNumber),
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
-  }), [calculatedAlp, calculatedAnnualPaid, evidence, form]);
+  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id]);
 
   const saveSection = async (
     section: DealSection,
@@ -673,13 +676,14 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // One receipt, one place. The live RPC answer and a receipt recovered from the
   // ledger both end here, so the celebration, the caller's callback and the cache
   // refresh cannot drift apart.
-  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number }) => {
+  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean }) => {
     const nextReceipt = {
       dealId: data.dealId,
       status: data.status || "submitted",
       downstreamState: data.downstreamState || "queued",
       correlationId: data.correlationId || "recorded",
       coverageMatches: Number.isSafeInteger(data.coverageMatches) && (data.coverageMatches ?? 0) > 0 ? data.coverageMatches : undefined,
+      pipelineLinked: data.pipelineLinked,
     };
     setReceipt(nextReceipt);
     setCoverageHold(null);
@@ -804,6 +808,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         reviewVersion?: number;
         matchCount?: number;
         coverageMatches?: number;
+        pipelineLinked?: boolean;
         idempotencyKey?: string;
       }>("submit_apex_deal", queuedArgs);
       const data = response.data;
@@ -837,7 +842,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         else toast.error(error?.message || "The deal could not be submitted. Your draft remains saved.");
         return;
       }
-      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches });
+      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches, pipelineLinked: data.pipelineLinked });
     } finally {
       release();
       setSaving(false);
@@ -945,6 +950,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                 <ReviewItem label="Deal ID" value={receipt.dealId} />
                 <ReviewItem label="Saved status" value={receipt.status.replaceAll("_", " ")} />
                 <ReviewItem label="Delivery" value={receipt.downstreamState} />
+                {receipt.pipelineLinked !== undefined && <ReviewItem label="Pipeline client" value={receipt.pipelineLinked ? "Linked" : "Link needs review"} />}
                 <ReviewItem label="Correlation" value={receipt.correlationId} />
               </dl>
               <div className="mt-5 grid gap-2 sm:grid-cols-2">

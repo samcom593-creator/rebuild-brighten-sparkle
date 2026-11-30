@@ -305,11 +305,11 @@ export default function ClientDetail() {
             {dncFlags.length > 0 && <Badge variant="destructive">{dncFlags.join(" · ")}</Badge>}
             {c.phone && !c.do_not_call && <Button asChild size="sm" variant="outline"><a href={phoneHref(c.phone) ?? `tel:${c.phone}`} {...contactLinkProps(phoneHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "call_opened", p_activity_body: "Call opened from client workspace" })}><PhoneCall className="mr-1.5 h-4 w-4" /> Call</a></Button>}
             {c.phone && !c.do_not_text && <Button asChild size="sm" variant="outline"><a href={smsHref(c.phone) ?? `sms:${c.phone}`} {...contactLinkProps(smsHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "sms_opened", p_activity_body: "SMS opened from client workspace" })}><MessageSquare className="mr-1.5 h-4 w-4" /> SMS</a></Button>}
-            <SubmitDealDialog initialClient={{ firstName: c.first_name ?? "", lastName: c.last_name ?? "", phone: c.phone ?? "", dob: dateInput(c.date_of_birth) }} trigger={<Button size="sm" variant="outline"><ReceiptText className="mr-1.5 h-4 w-4" /> Submit Case for Design</Button>} />
+            <SubmitDealDialog initialClient={{ id: c.id, firstName: c.first_name ?? "", lastName: c.last_name ?? "", phone: c.phone ?? "", dob: dateInput(c.date_of_birth) }} trigger={<Button size="sm" variant="outline"><ReceiptText className="mr-1.5 h-4 w-4" /> Submit Case for Design</Button>} />
             <SubmitDealDialog
               title="Mark sold — post the deal"
               description="Posting the policy is what marks this client sold: it lands on production and sends the win to Discord and Slack."
-              initialClient={{ firstName: c.first_name ?? "", lastName: c.last_name ?? "", phone: c.phone ?? "", dob: dateInput(c.date_of_birth) }}
+              initialClient={{ id: c.id, firstName: c.first_name ?? "", lastName: c.last_name ?? "", phone: c.phone ?? "", dob: dateInput(c.date_of_birth) }}
               initialDeal={{ carrierName: c.pitch_carrier, product: c.product_sold, policyNumber: c.policy_number, monthlyPremium: c.pitch_price, faceAmount: c.face_amount, effectiveDate: dateInput(c.policy_start_date) }}
               onPosted={markSoldFromDeal}
               secondaryAction={{ label: "Policy already posted elsewhere? Mark sold without posting", onClick: () => saveStage("SOLD") }}

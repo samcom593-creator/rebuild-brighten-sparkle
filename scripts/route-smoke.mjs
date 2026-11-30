@@ -75,7 +75,6 @@ for (const path of PUBLIC_ROUTES) {
 
   const visual404 = VISUAL_404_RE.test(bodyPreview);
   const errBoundary = ERROR_BOUNDARY_RE.test(bodyPreview);
-  // /storefront is fine — it has its own "Payment received" copy that doesn't trip 404 regex
   const ok = registered && !netError && httpStatus >= 200 && httpStatus < 400 && !visual404 && !errBoundary;
 
   if (!ok) failed++;

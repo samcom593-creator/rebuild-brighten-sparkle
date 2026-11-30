@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { ledgerDealKeys } from "@/lib/commissionLedger";
 import { useAuth } from "@/hooks/useAuth";
 
 const labels = { policy: "Policy service", application: "Application help", coverage: "Coverage review" };
@@ -34,6 +35,24 @@ async function callService<T extends { ok: boolean }>(body: Record<string, unkno
   const { data, error } = await supabase.functions.invoke<T>("client-service", { body });
   if (error || !data?.ok) throw new Error("The client service request could not be verified.");
   return data;
+}
+
+async function loadWorklist() {
+  const worklist = await callService<Worklist>({ action: "list" });
+  const dealIds = worklist.cases.flatMap((item) => item.deal_id ? [item.deal_id] : []);
+  const dealLinks: Record<string, string> = {};
+  if (dealIds.length) {
+    const { data, error } = await supabase.from("deals").select("id,source,external_deal_id").in("id", dealIds);
+    if (!error) {
+      for (const deal of data ?? []) {
+        const [nativeId, importedKey] = ledgerDealKeys({
+          deal_id: deal.id, deal_source: deal.source, external_deal_id: deal.external_deal_id,
+        });
+        dealLinks[deal.id] = importedKey ?? nativeId;
+      }
+    }
+  }
+  return { ...worklist, dealLinks };
 }
 
 function localInput(iso: string) {
@@ -66,7 +85,7 @@ export default function ClientServiceWorklist() {
   const [editing, setEditing] = useState<string>();
   const [filter, setFilter] = useState<Filter>("all");
   const queryKey = ["client-service-worklist", user?.id];
-  const queue = useQuery({ queryKey, enabled: Boolean(user?.id), queryFn: () => callService<Worklist>({ action: "list" }) });
+  const queue = useQuery({ queryKey, enabled: Boolean(user?.id), queryFn: loadWorklist });
   const mutation = useMutation({
     mutationFn: (body: Record<string, unknown>) => callService<{ ok: boolean }>(body),
     onSuccess: (_receipt, variables) => {
@@ -140,7 +159,8 @@ export default function ClientServiceWorklist() {
               <p className="text-sm">{[item.state, item.email, item.phone && formatPhoneDisplay(item.phone)].filter(Boolean).join(" · ")}</p>
               {item.booking && <p className="text-sm">{item.booking.canceled_at ? "Canceled" : item.booking.no_show ? "No-show" : "Booked"} · {new Date(item.booking.scheduled_at).toLocaleString()}</p>}
               {item.evidence && <p className="text-sm"><span className="font-medium">Latest case note</span> · {item.evidence}</p>}
-              {item.deal_id && <Link to={`/dashboard/production?deal=${encodeURIComponent(item.deal_id)}`}
+              {item.deal_id && queue.data.dealLinks[item.deal_id] && <Link
+                to={`/dashboard/production?deal=${encodeURIComponent(queue.data.dealLinks[item.deal_id])}`}
                 className="inline-flex min-h-9 items-center text-sm underline underline-offset-4">Open posted deal</Link>}
               {editing === item.id ?
                 <form onSubmit={(event) => save(event, item)} className="grid gap-3">

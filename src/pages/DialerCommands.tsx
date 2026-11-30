@@ -52,6 +52,15 @@ async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> 
   return data as T;
 }
 
+async function loadCommandBoard(): Promise<Board> {
+  const board = await rpc<Board | null>("readymode_command_board");
+  if (!board || !Array.isArray(board.agents) || !Array.isArray(board.campaigns)
+      || !Array.isArray(board.commands) || !Array.isArray(board.signed_in)) {
+    throw new Error("The dialer returned an incomplete command board.");
+  }
+  return board;
+}
+
 function CommandRow({ command, refresh }: { command: Command; refresh: () => Promise<void> }) {
   const [nativeIds, setNativeIds] = useState("");
   const [showEvidence, setShowEvidence] = useState(false);
@@ -119,7 +128,7 @@ function CommandWorkspace({ userId }: { userId: string }) {
   const cache = useQueryClient();
   const queryKey = ["readymode-command-board", userId];
   const board = useQuery({
-    queryKey, queryFn: () => rpc<Board>("readymode_command_board"),
+    queryKey, queryFn: loadCommandBoard,
     refetchInterval: 60_000, staleTime: 15_000, gcTime: 0,
   });
   const refresh = async () => { await cache.invalidateQueries({ queryKey }); };

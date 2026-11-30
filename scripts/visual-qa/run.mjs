@@ -102,7 +102,7 @@ try {
         const page = await context.newPage();
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
-        for (const scene of ["overview", "deal", "hire"]) {
+        for (const scene of ["overview", "deal", "hire", "both"]) {
           const name = [viewport.name, theme, motion, scene].join("-");
           await page.goto(`${origin}/?scene=${scene}&theme=${theme}`, { waitUntil: "networkidle" });
           await page.locator("#visual-qa-root").waitFor({ timeout: 10000 });
@@ -125,8 +125,8 @@ try {
               headings: [...document.querySelectorAll("h1,h2,h3")].map((element) => ({ text: element.textContent, ...rect(element) })),
               controls: [...document.querySelectorAll(".apex-page-actions .galaxy-button,.win-action")].filter((element) => element.getBoundingClientRect().width > 0).map((element) => ({ label: element.getAttribute("aria-label") || element.textContent, ...rect(element) })),
               cards: [...document.querySelectorAll(".deal-celebration-card,.hire-celebration-card")].map(rect),
-              trophies: [...document.querySelectorAll(".celebration-trophy,.trophy-path__medallion")].map(rect),
-              balloonsVisible: [...document.querySelectorAll(".deal-celebration-balloons,.hire-celebration-balloons")].some((element) => getComputedStyle(element).display !== "none"),
+              trophies: [...document.querySelectorAll(".celebration-spotlight-emblem,.trophy-path__medallion")].map(rect),
+              sparksVisible: [...document.querySelectorAll(".celebration-spotlight-sparks")].some((element) => getComputedStyle(element).display !== "none"),
             };
           });
           const problems = [];
@@ -134,14 +134,19 @@ try {
           if (metrics.documentWidth > metrics.width + 1) problems.push("Horizontal page overflow");
           if (metrics.controls.some((control) => control.height < 43 || control.width < 43)) problems.push("A primary or win action is smaller than 44px");
           if (metrics.cards.some((card) => card.x < 0 || card.y < 0 || card.x + card.width > metrics.width + 1 || card.bottom > metrics.height + 1)) problems.push("A celebration card extends outside the viewport");
-          if (motion === "reduce" && (metrics.balloonsVisible || metrics.trophies.some((trophy) => trophy.animation !== "none"))) problems.push("Celebration motion remains enabled under reduced motion");
+          if (scene === "both") {
+            const [dealCard, hireCard] = metrics.cards;
+            if (!dealCard || !hireCard || dealCard.bottom > hireCard.y) problems.push("Concurrent deal and hire celebrations overlap");
+          }
+          if (motion === "reduce" && (metrics.sparksVisible || metrics.trophies.some((trophy) => trophy.animation !== "none"))) problems.push("Celebration motion remains enabled under reduced motion");
           if (errors.length) problems.push(...errors);
           if (external.length) problems.push("The synthetic fixture attempted an external request");
           if (problems.length) failures.push({ name, problems });
           results.push({ name, synthetic: true, metrics, errors: [...errors], external: [...external], problems });
-          if (scene !== "overview") {
-            await page.getByRole("button", { name: `Dismiss ${scene} celebration` }).click();
-            if (await page.locator(".deal-celebration-card,.hire-celebration-card").count()) failures.push({ name, problems: ["Dismiss control did not close the celebration"] });
+          for (const kind of ["deal", "hire"]) {
+            if (scene !== "both" && scene !== kind) continue;
+            await page.getByRole("button", { name: `Dismiss ${kind} celebration` }).click();
+            if (await page.locator(`.${kind}-celebration-card`).count()) failures.push({ name, problems: [`Dismiss control did not close the ${kind} celebration`] });
           }
         }
       } finally { await context.close(); }

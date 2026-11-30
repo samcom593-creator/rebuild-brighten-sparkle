@@ -43,7 +43,8 @@ const hires = {
 };
 
 function Fixture() {
-  const [visible, setVisible] = useState(true);
+  const [dealVisible, setDealVisible] = useState(true);
+  const [hireVisible, setHireVisible] = useState(true);
   const [lastAction, setLastAction] = useState<string | null>(null);
   return (
     <MemoryRouter>
@@ -91,8 +92,8 @@ function Fixture() {
               <TrophyProgressionView levels={levels} />
             </div>
           </div>
-          {scene === "deal" && visible && <DealCelebration batch={deal} agentNames={{ "synthetic-agent": "Alexandria Montgomery" }} onDismiss={() => setVisible(false)} />}
-          {scene === "hire" && visible && <HireCelebration batch={hires} managerNames={{ "synthetic-manager": "Jordan Taylor-Montgomery" }} onDismiss={() => setVisible(false)} />}
+          {(scene === "deal" || scene === "both") && dealVisible && <DealCelebration batch={deal} agentNames={{ "synthetic-agent": "Alexandria Montgomery" }} onDismiss={() => setDealVisible(false)} />}
+          {(scene === "hire" || scene === "both") && hireVisible && <HireCelebration batch={hires} managerNames={{ "synthetic-manager": "Jordan Taylor-Montgomery" }} onDismiss={() => setHireVisible(false)} />}
         </main>
       </div>
       {scene === "overview" && <section className="visual-qa-public" aria-label="Public and applicant control compatibility">

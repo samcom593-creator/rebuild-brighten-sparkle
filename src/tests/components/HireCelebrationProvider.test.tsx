@@ -33,7 +33,6 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@/hooks/useRolePreview", () => ({ useRolePreview: () => ({ isPreviewing: state.preview }) }));
 vi.mock("@/lib/soundEngine", () => ({ getSoundReadiness: () => state.readiness, playSoundEffect: state.play, stopSoundEffects: state.stop }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { channel: state.channelFactory, removeChannel: state.removeChannel, from: state.from } }));
-vi.mock("canvas-confetti", () => ({ default: vi.fn() }));
 
 const now = Date.parse("2026-11-26T02:30:00Z");
 const id = (n: number) => `bbbbbbbb-bbbb-4bbb-8bbb-${String(n).padStart(12, "0")}`;
@@ -311,9 +310,9 @@ describe("the hire screen", () => {
   });
 
   it("retains a static readable screen with reduced motion and nonblocking decoration", () => {
-    const css = readFileSync(resolve(process.cwd(), "src/components/celebrations/hire-celebration.css"), "utf8");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.hire-celebration-card\s*\{\s*animation: none/);
-    expect(css).toMatch(/\.hire-celebration-balloons\s*\{\s*display: none/);
+    const css = readFileSync(resolve(process.cwd(), "src/components/celebrations/celebration-spotlight.css"), "utf8");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.celebration-spotlight-card\s*\{\s*animation: none/);
+    expect(css).toMatch(/\.celebration-spotlight-sparks\s*\{\s*display: none/);
     expect(css).toContain("pointer-events: none");
     expect(css).not.toContain("infinite");
     expect(css).not.toMatch(/transition:\s*all|filter:|backdrop-filter:/);

@@ -13935,6 +13935,19 @@
         "raw": ""
       }
     ],
+    "training_assignment_coverage": [
+      {
+        "all": [
+          "p_days",
+          "p_team"
+        ],
+        "required": [
+          "p_days"
+        ],
+        "unnamed": false,
+        "raw": "p_days integer, p_team boolean DEFAULT false"
+      }
+    ],
     "training_canonical_self_id": [
       {
         "all": [],

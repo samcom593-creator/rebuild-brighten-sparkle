@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { looseSupabase } from "@/lib/looseSupabase";
@@ -97,6 +98,95 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
               </ul>
             </details>
           )}
+        </>
+      )}
+    </section>
+  );
+}
+
+interface AssignmentCoverageRow {
+  category: string;
+  eligible: number;
+  revealed: number;
+  app_opened: number;
+  provider_attempt: number;
+  outcome_logged: number;
+  ready_without_activity: number;
+  no_activity_in_period: number;
+}
+
+interface AssignmentCoverageReport {
+  categories: AssignmentCoverageRow[];
+  agents: { user_id: string; name: string | null; categories: AssignmentCoverageRow[] }[];
+}
+
+const coverageColumns = [
+  ["eligible", "Eligible assigned"],
+  ["revealed", "Number revealed"],
+  ["app_opened", "Call app opened"],
+  ["provider_attempt", "Readymode attempt"],
+  ["outcome_logged", "Result logged"],
+  ["no_activity_in_period", "No activity logged"],
+  ["ready_without_activity", "Ready with no activity"],
+] as const;
+
+export function TrainingAssignmentCoverage({ days, team, userId }: { days: number; team: boolean; userId?: string }) {
+  const [agentId, setAgentId] = useState("");
+  const coverage = useQuery({
+    queryKey: ["training-assignment-coverage", userId, days, team],
+    enabled: Boolean(userId),
+    staleTime: 60_000,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await looseSupabase.rpc<AssignmentCoverageReport>("training_assignment_coverage", { p_days: days, p_team: team });
+      if (error || !data) throw error ?? new Error("Missing assignment coverage");
+      return data;
+    },
+  });
+  const report = coverage.data;
+  const agent = team ? report?.agents.find((row) => row.user_id === agentId) : undefined;
+  const rows = agent?.categories ?? report?.categories;
+
+  return (
+    <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label="Assigned lead coverage">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Assigned lead coverage</h3>
+        {team && !!report?.agents.length && (
+          <label className="flex items-center gap-2 text-muted-foreground">
+            Agent
+            <select className="max-w-52 rounded-md border bg-background px-2 py-1 text-foreground"
+              value={agent?.user_id ?? ""} onChange={(event) => setAgentId(event.target.value)}>
+              <option value="">All agents</option>
+              {report.agents.map((row) => <option key={row.user_id} value={row.user_id}>{row.name ?? "Agent name unavailable"}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {coverage.isPending && <p role="status" className="text-muted-foreground">Loading assigned leads…</p>}
+      {coverage.isError && (
+        <div className="flex items-center gap-2">
+          <p role="alert">Assigned lead coverage could not be loaded.</p>
+          <Button size="sm" variant="outline" onClick={() => void coverage.refetch()}>Retry</Button>
+        </div>
+      )}
+      {rows?.length === 0 && <p className="text-muted-foreground">No eligible leads are currently assigned.</p>}
+      {!!rows?.length && (
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="text-muted-foreground"><tr>
+                <th scope="col">Category</th>
+                {coverageColumns.map(([key, label]) => <th key={key} scope="col" className="px-2 text-right">{label}</th>)}
+              </tr></thead>
+              <tbody>{rows.map((row) => (
+                <tr key={row.category} className="border-t">
+                  <th scope="row" className="py-1.5 font-medium capitalize">{row.category}</th>
+                  {coverageColumns.map(([key]) => <td key={key} className="px-2 text-right tabular-nums">{row[key].toLocaleString()}</td>)}
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">Activity is measured during the selected period for current assignments. A lead is ready during its calling hours when it still needs a call and has no future callback. No activity logged means Galaxy found no app launch, matching outbound Readymode call or logged result.</p>
         </>
       )}
     </section>

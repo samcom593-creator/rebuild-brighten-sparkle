@@ -105,7 +105,8 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
       cta: !course.ready ? "Open path" : course.total > 0 && course.passed >= course.total ? "Review" : course.passed > 0 ? "Continue" : "Start",
       go: () => {
         setShowModules(true);
-        requestAnimationFrame(() => document.getElementById("training-course-modules")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+        requestAnimationFrame(() => document.getElementById("training-course-modules")?.scrollIntoView({ behavior, block: "start" }));
       },
     },
     {
@@ -146,54 +147,48 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
 
   return (
     <div className="space-y-8">
-      <GlassCard className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">{next ? "Next up" : "All four steps done"}</p>
-            <h2 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl">
-              {next ? next.title : "Training sequence complete"}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{next ? next.blurb : "Review your practice feedback with your manager before field calls."}</p>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
+        <section aria-labelledby="training-next-step" className="rounded-xl border border-warning/30 bg-warning/5 p-5 sm:p-6 lg:sticky lg:top-3">
+          <p className={cn("text-sm font-semibold", next ? "text-warning" : "text-success")}>{next ? "Next up" : "All four steps done"}</p>
+          <h2 id="training-next-step" className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+            {next ? next.title : "Training sequence complete"}
+          </h2>
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">{next ? next.blurb : "Review your practice feedback with your manager before field calls."}</p>
+          {next && <div className="mt-5"><StepAction step={next} size="lg" /></div>}
+          <div className="mt-5 flex items-center gap-3 border-t border-border pt-4">
+            <Progress value={pct} className="h-2 flex-1 [&>div]:bg-success" aria-label="Training steps complete" />
+            <span className="shrink-0 text-sm font-medium tabular-nums text-muted-foreground">{doneCount} of {steps.length} steps</span>
           </div>
-          {next && <StepAction step={next} size="lg" />}
-        </div>
-        <div className="mt-5 flex items-center gap-3">
-          <Progress value={pct} className="h-2 flex-1" aria-label="Training steps complete" />
-          <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{doneCount} of {steps.length} steps</span>
-        </div>
-      </GlassCard>
+        </section>
 
-      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {steps.map((s, i) => {
-          const isNext = next?.key === s.key;
-          const Icon = s.icon;
-          return (
-            <li key={s.key}>
-              <GlassCard className={cn("flex h-full flex-col gap-3 p-5", isNext && "border-primary/60", s.done && "border-success/40")}>
-                <div className="flex items-center gap-3">
-                  <span
-                    className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
-                      s.done ? "bg-success/15 text-success" : isNext ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {s.done ? <Check className="h-4 w-4" /> : i + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2 text-base font-semibold leading-tight">
-                      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      {s.title}
+        <ol aria-label="Training sequence" className="space-y-0.5 rounded-xl border border-border bg-card p-3 sm:p-4">
+          {steps.map((step, index) => {
+            const isNext = next?.key === step.key;
+            const Icon = step.icon;
+            return (
+              <li key={step.key} aria-current={isNext ? "step" : undefined}
+                className={cn("relative grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-3 rounded-lg px-2 py-3 sm:px-3", isNext && "bg-warning/5")}>
+                {index < steps.length - 1 && <span aria-hidden className="absolute bottom-0 left-[26px] top-12 w-px bg-border sm:left-[30px]" />}
+                <span className={cn(
+                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                  step.done ? "bg-success/15 text-success" : isNext ? "bg-warning/20 text-warning" : "bg-muted text-muted-foreground",
+                )}>
+                  {step.done ? <Check className="h-4 w-4" aria-hidden /> : index + 1}
+                </span>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 font-semibold leading-tight">
+                      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> {step.title}
                     </p>
-                    <p className="text-xs text-muted-foreground">{s.status}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{step.status}</p>
                   </div>
+                  {!isNext && <StepAction step={step} quiet />}
                 </div>
-                <p className="flex-1 text-sm text-muted-foreground">{s.blurb}</p>
-                <div><StepAction step={s} quiet={!isNext} /></div>
-              </GlassCard>
-            </li>
-          );
-        })}
-      </ol>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
 
       <section id="training-course-modules" className="scroll-mt-24 space-y-3">
         <button
@@ -247,13 +242,13 @@ function StepAction({ step, quiet = false, size = "sm" }: { step: Step; quiet?: 
   );
   if (step.href) {
     return (
-      <Button asChild size={size} variant={quiet ? "outline" : "default"} className="gap-2">
+      <Button asChild size={size} variant={quiet ? "outline" : "default"} className="min-h-11 gap-2">
         <Link to={step.href}>{body}</Link>
       </Button>
     );
   }
   return (
-    <Button type="button" size={size} variant={quiet ? "outline" : "default"} className="gap-2" onClick={step.go}>
+    <Button type="button" size={size} variant={quiet ? "outline" : "default"} className="min-h-11 gap-2" onClick={step.go}>
       {body}
     </Button>
   );

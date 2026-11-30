@@ -274,7 +274,7 @@ export default function TrainingHub() {
           an outage at apex-resources.vercel.app must not take an agent's own
           training path off the page with it. */}
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-4 w-full justify-start overflow-x-auto">
+        <TabsList aria-label="Training sections" className="mb-5 flex h-auto w-full flex-wrap justify-start gap-1 rounded-none border-b border-border bg-transparent p-0 pb-2 [&_button]:min-h-11 [&_button]:whitespace-normal">
           <TabsTrigger value="path" className="gap-1.5">
             <ListChecks className="h-4 w-4" />
             Start here

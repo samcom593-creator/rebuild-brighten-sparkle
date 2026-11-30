@@ -37,6 +37,7 @@ import { teamStepTone, type Tone } from "@/lib/tones";
 
 /** A person as My Team lists them: their roster row, and the team facts when this viewer may read them. */
 export interface TeamMember {
+  lastCheckin?: string;
   row: RosterRow;
   /**
    * Training stage, work days and login (team_people_facts). null when this viewer cannot read the facts
@@ -228,6 +229,13 @@ export function dropOffTone(level: DropOffLevel): Tone {
 
 const STEP_WORDS: Record<TeamStepKey, string> = { licensing: "not licensed yet", no_sale: "no sale yet", quiet: "no sale in 30 days", selling: "selling" };
 
+function lastTalkedDays(member: TeamMember, todayKey: string) {
+  const contact = daysBetween(member.row.last_contacted_at, todayKey);
+  const checkin = daysBetween(member.lastCheckin ?? null, todayKey);
+  if (contact === null || checkin === null) return contact ?? checkin;
+  return Math.min(contact, checkin);
+}
+
 /**
  * How likely a person is to drop off, from how long since anyone talked to them (row.last_contacted_at, the
  * check-in stamp) weighted by their step. score = weight x days of silence (capped at 30; never talked to
@@ -242,7 +250,7 @@ export function dropOffRisk(member: TeamMember, todayKey: string, opts: { isMe?:
   if (!onTeam(row)) return { score: 0, level: "none", days: null, why: "Not on the team" };
   // Nobody checks in with themselves: the viewer's own row is never at risk and never jumps the list.
   if (opts.isMe) return { score: 0, level: "none", days: null, why: "This is you" };
-  const raw = daysBetween(row.last_contacted_at, todayKey);
+  const raw = lastTalkedDays(member, todayKey);
   const days = raw === null ? null : Math.max(0, raw);
   const step = teamStep(row);
   const talk = days === null ? "Never talked to" : `Last talked ${daysAgoWords(days)}`;
@@ -263,7 +271,7 @@ export function dropOffRisk(member: TeamMember, todayKey: string, opts: { isMe?:
 /** "Last talked 14 days ago" or "Never talked to", for a row's facts line; null for someone off the team. */
 export function lastTalkedWords(member: TeamMember, todayKey: string): string | null {
   if (!onTeam(member.row)) return null;
-  const days = daysBetween(member.row.last_contacted_at, todayKey);
+  const days = lastTalkedDays(member, todayKey);
   return days === null ? "Never talked to" : `Last talked ${daysAgoWords(Math.max(0, days))}`;
 }
 

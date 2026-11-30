@@ -3112,6 +3112,20 @@
         "raw": ""
       }
     ],
+    "deal_split_partner_candidates": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_search"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_search"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_search text"
+      }
+    ],
     "deal_sync_queue_promote_dead": [
       {
         "all": [],
@@ -10672,6 +10686,14 @@
         "raw": ""
       }
     ],
+    "my_dialer_activity_today": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_downline_agent_ids": [
       {
         "all": [],
@@ -13699,6 +13721,21 @@
       }
     ],
     "submit_apex_deal_ledger_impl": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_idempotency_key",
+          "p_payload"
+        ],
+        "required": [
+          "p_idempotency_key",
+          "p_payload"
+        ],
+        "unnamed": false,
+        "raw": "p_idempotency_key uuid, p_payload jsonb, p_agent_id uuid DEFAULT NULL::uuid"
+      }
+    ],
+    "submit_apex_deal_without_comp_split": [
       {
         "all": [
           "p_agent_id",

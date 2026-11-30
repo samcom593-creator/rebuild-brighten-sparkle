@@ -123,6 +123,26 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     await waitFor(() => expect(screen.getByText(/Still needed: date of birth, carrier, product, premium, face amount, lead type\./)).toBeInTheDocument());
   });
 
+  it("makes the partner, production share and portal options available only for a comp split", async () => {
+    renderDialog(<SubmitDealDialog trigger={<button type="button">Open deal form</button>} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open deal form" }));
+    const split = await screen.findByRole("checkbox", { name: "Comp split with another agent" });
+    expect(screen.queryByLabelText("Find split partner")).toBeNull();
+
+    fireEvent.click(split);
+    expect(screen.getByLabelText("Find split partner")).toBeInTheDocument();
+    const share = screen.getByLabelText("Your agreed production share (%)");
+    const partnerPortal = screen.getByRole("checkbox", { name: /partner’s carrier portal/ });
+    fireEvent.change(share, { target: { value: "40" } });
+    fireEvent.click(partnerPortal);
+    expect(partnerPortal).toBeChecked();
+
+    fireEvent.click(split);
+    fireEvent.click(split);
+    expect(screen.getByLabelText("Your agreed production share (%)")).toHaveValue(null);
+    expect(screen.getByRole("checkbox", { name: /partner’s carrier portal/ })).not.toBeChecked();
+  });
+
   it("source: optional controls live inside the disclosure, the guard's pins survive, and there is one submit", () => {
     const content = CODE.indexOf("<CollapsibleContent");
     const trigger = CODE.indexOf("<CollapsibleTrigger");

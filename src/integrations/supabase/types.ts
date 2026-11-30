@@ -207912,6 +207912,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      apex_request_dialer_access: { Args: never; Returns: Json }
       apex_submit_support_request: {
         Args: {
           p_category: string

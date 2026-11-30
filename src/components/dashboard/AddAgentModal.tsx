@@ -39,6 +39,13 @@ interface AddAgentModalProps {
   trigger?: ReactNode;
 }
 
+const RELEASE_CARRIERS = [
+  "Aetna", "Aflac", "AIG", "American Amicable", "American Home Life", "Ameritas",
+  "Baltimore Life", "Bankers Life", "ESBLI", "Ethos", "F&G", "Fidelity Life",
+  "Foresters", "Insta Brain", "KC Life", "Liberty Bankers", "National General",
+  "Royal", "Transamerica", "UAI",
+] as const;
+
 type BuilderTrack = "agent" | "manager_track" | "agency_owner_track";
 type FunctionErrorContext = {
   json?: () => Promise<unknown>;
@@ -100,7 +107,8 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
   // Sam-feedback 2026-06-03: Transfer needed = ON → collect carriers,
   // writing numbers, previous upline. Otherwise skip those entirely.
   const [transferNeeded, setTransferNeeded] = useState(false);
-  const [carriers, setCarriers] = useState("");
+  const [carriers, setCarriers] = useState<string[]>([]);
+  const [otherCarriers, setOtherCarriers] = useState("");
   const [writingNumbers, setWritingNumbers] = useState("");
   const [previousUpline, setPreviousUpline] = useState("");
   const fetchManagers = useCallback(async () => {
@@ -292,6 +300,12 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
       return;
     }
 
+    const needsRelease = licenseStatus === "licensed" && transferNeeded;
+    const releaseCarriers = [...carriers, ...otherCarriers.split(",").map((carrier) => carrier.trim()).filter(Boolean)];
+    if (needsRelease && releaseCarriers.length === 0) {
+      toast.error("Select the carriers that need a release.");
+      return;
+    }
     setLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("add-agent", {
@@ -318,11 +332,10 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
           compPercentage: licenseStatus === "licensed" ? normalizedComp : 60,
           samApprovalRequested: licenseStatus === "licensed" && normalizedComp > 100 && samApprovalRequested,
           builderTrack: isAdmin ? builderTrack : undefined,
-          // Sam-feedback 2026-06-03: Transfer block — only sent when ON
-          transferNeeded,
-          transferCarriers: transferNeeded ? (carriers.trim() || undefined) : undefined,
-          transferWritingNumbers: transferNeeded ? (writingNumbers.trim() || undefined) : undefined,
-          transferPreviousUpline: transferNeeded ? (previousUpline.trim() || undefined) : undefined,
+          transferNeeded: needsRelease,
+          transferCarriers: needsRelease ? [...new Set(releaseCarriers)].join(", ") : undefined,
+          transferWritingNumbers: needsRelease ? (writingNumbers.trim() || undefined) : undefined,
+          transferPreviousUpline: needsRelease ? (previousUpline.trim() || undefined) : undefined,
         },
       });
 
@@ -418,7 +431,8 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
     setSamApprovalRequested(false);
     setBuilderTrack("agent");
     setTransferNeeded(false);
-    setCarriers("");
+    setCarriers([]);
+    setOtherCarriers("");
     setWritingNumbers("");
     setPreviousUpline("");
     setPathLinkLoading(false);
@@ -772,28 +786,45 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
             </div>
           ) : null}
 
-          {/* Sam-feedback 2026-06-03: Transfer needed toggle. Off = simple
-              4-field add. On = collect carrier transfer info upline cares about. */}
           {licenseStatus === "licensed" ? <div className="space-y-3 rounded-lg border border-border/40 bg-muted/20 p-3">
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="transferNeeded"
-                checked={transferNeeded}
-                onCheckedChange={(v) => setTransferNeeded(v === true)}
-              />
-              <Label htmlFor="transferNeeded" className="text-sm font-medium cursor-pointer">
-                Transfer needed (already contracted under another upline)
-              </Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="transferNeeded">Need a carrier release?</Label>
+              <Select value={transferNeeded ? "yes" : "no"} onValueChange={(value) => setTransferNeeded(value === "yes")}>
+                <SelectTrigger id="transferNeeded"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="no">No</SelectItem>
+                  <SelectItem value="yes">Yes</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             {transferNeeded ? (
-              <div className="space-y-3 pl-6">
+              <div className="space-y-3">
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-medium">Carriers that need a release</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {RELEASE_CARRIERS.map((carrier) => (
+                      <Button
+                        key={carrier}
+                        type="button"
+                        size="sm"
+                        variant={carriers.includes(carrier) ? "default" : "outline"}
+                        aria-pressed={carriers.includes(carrier)}
+                        onClick={() => setCarriers((selected) => selected.includes(carrier)
+                          ? selected.filter((name) => name !== carrier)
+                          : [...selected, carrier])}
+                      >
+                        {carrier}
+                      </Button>
+                    ))}
+                  </div>
+                </fieldset>
                 <div className="space-y-1.5">
-                  <Label htmlFor="carriers" className="text-xs">All carriers (comma-separated)</Label>
+                  <Label htmlFor="otherCarriers" className="text-xs">Other carriers</Label>
                   <Input
-                    id="carriers"
-                    value={carriers}
-                    onChange={(e) => setCarriers(e.target.value)}
-                    placeholder="Mutual of Omaha, Americo, Foresters..."
+                    id="otherCarriers"
+                    value={otherCarriers}
+                    onChange={(event) => setOtherCarriers(event.target.value)}
+                    placeholder="Separate names with commas"
                   />
                 </div>
                 <div className="space-y-1.5">

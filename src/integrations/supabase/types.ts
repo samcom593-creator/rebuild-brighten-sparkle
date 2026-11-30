@@ -52924,6 +52924,121 @@ export type Database = {
           },
         ]
       }
+      client_service_bookings: {
+        Row: {
+          canceled_at: string | null
+          case_id: string
+          event_type_uri: string
+          event_uri: string
+          invitee_uri: string
+          no_show: boolean
+          old_invitee_uri: string | null
+          scheduled_at: string
+          updated_at: string
+        }
+        Insert: {
+          canceled_at?: string | null
+          case_id: string
+          event_type_uri: string
+          event_uri: string
+          invitee_uri: string
+          no_show?: boolean
+          old_invitee_uri?: string | null
+          scheduled_at: string
+          updated_at?: string
+        }
+        Update: {
+          canceled_at?: string | null
+          case_id?: string
+          event_type_uri?: string
+          event_uri?: string
+          invitee_uri?: string
+          no_show?: boolean
+          old_invitee_uri?: string | null
+          scheduled_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_service_bookings_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "client_service_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_service_cases: {
+        Row: {
+          callback_requested_at: string | null
+          created_at: string
+          deal_id: string | null
+          due_at: string
+          email: string | null
+          evidence: string | null
+          evidence_at: string | null
+          first_name: string | null
+          id: string
+          intent: string
+          owner_user_id: string
+          phone: string | null
+          reason: string | null
+          request_key: string | null
+          source: string
+          state: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          callback_requested_at?: string | null
+          created_at?: string
+          deal_id?: string | null
+          due_at?: string
+          email?: string | null
+          evidence?: string | null
+          evidence_at?: string | null
+          first_name?: string | null
+          id?: string
+          intent: string
+          owner_user_id: string
+          phone?: string | null
+          reason?: string | null
+          request_key?: string | null
+          source: string
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          callback_requested_at?: string | null
+          created_at?: string
+          deal_id?: string | null
+          due_at?: string
+          email?: string | null
+          evidence?: string | null
+          evidence_at?: string | null
+          first_name?: string | null
+          id?: string
+          intent?: string
+          owner_user_id?: string
+          phone?: string | null
+          reason?: string | null
+          request_key?: string | null
+          source?: string
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_service_cases_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: true
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       codex_blockers: {
         Row: {
           blocker: string

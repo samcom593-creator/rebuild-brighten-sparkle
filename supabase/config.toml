@@ -873,3 +873,6 @@ verify_jwt = false
 # campaign ownership, then the DB rechecks verified state eligibility per claim.
 [functions.ethos-consumer-campaign]
 verify_jwt = true
+
+[functions.client-service]
+verify_jwt = true

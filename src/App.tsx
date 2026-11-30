@@ -164,6 +164,8 @@ const OwnerOnboarding = lazy(() => import("./pages/OwnerOnboarding"));
 const TeamRecovery = lazy(() => import("./pages/TeamRecovery"));
 const CarrierCommand = lazy(() => import("./pages/CarrierCommand"));
 const ApexTrainingEntry = lazy(() => import("./pages/ApexTrainingEntry"));
+const ClientService = lazy(() => import("./pages/ClientService"));
+const ClientServiceWorklist = lazy(() => import("./pages/ClientServiceWorklist"));
 const ClientDetail = lazy(() => import("./pages/ClientDetail"));
 const ScheduleCall = lazy(() => import("./pages/ScheduleCall"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -519,6 +521,7 @@ const App = () => (
                   <Route path="/assistant/interviews" element={<AssistantInterviewForm />} />
                   <Route path="/pending-approval" element={<PendingApproval />} />
                   {/* Legal compatibility URLs stay public and retain query/hash context. */}
+                  <Route path="/client-service" element={<ClientService />} />
                   <Route path="/privacy" element={<Privacy />} />
                   <Route path="/privacy-policy" element={<LegacyWorkspaceRedirect to="/privacy" />} />
                   <Route path="/terms" element={<Terms />} />
@@ -728,6 +731,7 @@ const App = () => (
                     <Route path="/dashboard/producer-trends" element={<ProtectedRoute requireAdmin><AdminProducerTrends /></ProtectedRoute>} />
                     {/* MP-230 (2026-07-01): AgentLink Backfill UI removed per Sam directive; keep redirect for old bookmarks. */}
                     <Route path="/admin/agentlink-backfill" element={<LegacyWorkspaceRedirect to="/dashboard/book-of-business" />} />
+                    <Route path="/dashboard/client-service" element={<ProtectedRoute><ClientServiceWorklist /></ProtectedRoute>} />
                     <Route path="/dashboard/clients/:clientId" element={<ProtectedRoute><ClientDetail /></ProtectedRoute>} />
                     {/* Seminar control: admins, managers, and active presenters
                         explicitly flagged with agents.is_presenting=true. */}

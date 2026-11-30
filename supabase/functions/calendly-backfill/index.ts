@@ -24,6 +24,7 @@
 
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { clientServiceBooking, clientServiceEventType } from "../_shared/client-service-calendly.ts";
 import { classifyCalendlyEvent, inviteeIsNoShow, utmApplicationId } from "../_shared/calendly-classify.ts";
 import { parseWp3Cutoff } from "../_shared/wp3-cutoff.ts";
 
@@ -180,6 +181,24 @@ Deno.serve(async (req) => {
         try {
           const uuid = String(ev.uri).split("/").pop();
           const inv: any = await cal(`/scheduled_events/${uuid}/invitees?count=100`);
+          if (clientServiceEventType(ev)) {
+            // The legacy consumer event is historical until a deliberate cutover.
+            // Reconciliation should not produce a new callback from months-old bookings.
+            if (Date.parse(ev.start_time) < Date.parse("2026-11-30T08:02:00Z")) continue;
+            for (const invitee of inv?.collection ?? []) {
+              const booking = clientServiceBooking(ev, invitee);
+              if (!booking) {
+                failed++;
+                continue;
+              }
+              const { error } = await sb.rpc("client_service_record_booking", booking);
+              if (error) {
+                failed++;
+                if (errors.length < 5) errors.push("consumer booking write failed");
+              } else upserted++;
+            }
+            continue;
+          }
           const i = inv?.collection?.[0] ?? {};
           const qa = i?.questions_and_answers ?? [];
 

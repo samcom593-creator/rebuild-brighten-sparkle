@@ -16,7 +16,9 @@
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
+  canPostToDiscord,
   getBusinessMonthBounds,
+  isDiscordWebhookUrl,
   resolveDiscordWebhook,
   VALID_DEAL_STATUSES,
   type DiscordAudience,
@@ -564,13 +566,22 @@ Deno.serve(async (req: Request) => {
     let primaryWebhookUrl: string | null = null;
     let providerMessageId: string | null = null;
     try {
-      primaryWebhookUrl = await resolveDiscordWebhook(
-        supabase,
-        getDiscordAudience(event_type),
-        event_type === "deal_closed" ? "deal_closed" : getDiscordAudience(event_type),
-        event_type === "deal_closed" ? 1_000 : 5,
-        verifiedProductionWin,
-      );
+      if (verifiedProductionWin) {
+        const webhook = Deno.env.get("DISCORD_VERIFIED_DEAL_WEBHOOK_URL")?.trim();
+        if (!isDiscordWebhookUrl(webhook)) throw new Error("Verified Discord celebrations webhook is not configured");
+        if (!(await canPostToDiscord(supabase, "deal_closed", 1_000, true))) {
+          throw new Error("DISCORD_SUPPRESSED");
+        }
+        primaryWebhookUrl = webhook;
+      } else {
+        const audience = getDiscordAudience(event_type);
+        primaryWebhookUrl = await resolveDiscordWebhook(
+          supabase,
+          audience,
+          event_type === "deal_closed" ? "deal_closed" : audience,
+          event_type === "deal_closed" ? 1_000 : 5,
+        );
+      }
     } catch (err: any) {
       if (err?.message === "DISCORD_SUPPRESSED") {
         return new Response(

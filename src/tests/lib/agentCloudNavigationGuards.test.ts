@@ -123,5 +123,7 @@ describe("sidebar items only reach routes their audience can open", () => {
     expect(agentCloudBreadcrumb("/dashboard/help")).toEqual(["Support desk"]);
     // My Team shares its path with Grow's "Contracting review" link (?view=contracting); its crumb is its own name.
     expect(agentCloudBreadcrumb("/dashboard/team")).toEqual(["Team", "My Team"]);
+    expect(agentCloudBreadcrumb("/dashboard/team", "?view=contracting")).toEqual(["Team", "Contracting review"]);
+    expect(agentCloudBreadcrumb("/dashboard/help", "?tab=desk")).toEqual(["Support", "Support desk"]);
   });
 });

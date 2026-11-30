@@ -1,6 +1,7 @@
 import { Bell } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useUnreadNotifications } from "@/hooks/useUnreadNotifications";
+import { useRolePreview } from "@/hooks/useRolePreview";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
@@ -15,10 +16,12 @@ interface NotificationBellProps {
  * managers/agents into an access-denied page.
  */
 export function NotificationBell({ collapsed, className }: NotificationBellProps) {
-  const count = useUnreadNotifications();
   const { isAdmin } = useAuth();
+  const { isPreviewing } = useRolePreview();
+  const adminInbox = isAdmin && !isPreviewing;
+  const count = useUnreadNotifications(adminInbox);
   const display = count > 99 ? "99+" : String(count);
-  const target = isAdmin ? "/dashboard/inbox" : "/dashboard/notifications/mine";
+  const target = adminInbox ? "/dashboard/inbox" : "/dashboard/notifications/mine";
 
   return (
     <Link

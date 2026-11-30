@@ -10949,6 +10949,22 @@
         "raw": "p_start date, p_end date"
       }
     ],
+    "owner_record_first_commission": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_paid_on",
+          "p_statement_ref"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_paid_on",
+          "p_statement_ref"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_paid_on date, p_statement_ref text"
+      }
+    ],
     "owner_record_production_followup": [
       {
         "all": [

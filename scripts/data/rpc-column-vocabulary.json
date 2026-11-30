@@ -836,6 +836,7 @@
   "owner_monday_rollcall_uncached": "jsonb",
   "owner_overview_settings": "jsonb",
   "owner_production_worklist": "jsonb",
+  "owner_record_first_commission": "void",
   "owner_record_production_followup": "void",
   "owner_system_overview": "jsonb",
   "perf_bot_core": "jsonb",

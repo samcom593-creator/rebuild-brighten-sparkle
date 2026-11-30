@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
+import { FirstCommissionEditor } from "@/components/dashboard/FirstCommissionEditor";
 import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { getHireIntervention, matchesHireLens, type HireLens, type OwnerProductionWorklist as Worklist } from "@/lib/ownerProductionWorklist";
@@ -103,7 +104,7 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
               {data.production_degraded && <p className="mb-3 text-sm text-warning">Production feeds are incomplete. Missing deals need verification.</p>}
               {lens === "paid" && !data.has_verified_payouts && (
                 <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
-                  Commission evidence is unavailable. Check each agent’s carrier statement.
+                  The payout feed is unavailable. Record verified carrier statement evidence on the agent’s row.
                 </p>
               )}
               {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
@@ -136,6 +137,7 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
                         {!hire.manager_name && !hire.inactive_reason ? (
                           <ReassignManagerButton kind="agent" targetId={hire.agent_id} onReassigned={() => void query.refetch()} />
                         ) : step.href && <WorkLink href={step.href}>{step.action}</WorkLink>}
+                        {hire.first_deal && (!hire.paid_day || hire.recorded_paid_day) && <FirstCommissionEditor hire={hire} today={data.today} />}
                         {!hire.inactive_reason && <ProductionFollowUpEditor id={hire.agent_id} name={hire.name} today={data.today}
                           due={hire.follow_up_on} note={hire.follow_up_note} />}
                       </div>

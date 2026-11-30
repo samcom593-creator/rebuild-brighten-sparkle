@@ -53,6 +53,60 @@ $$;
 revoke all on function public.owner_record_production_followup(uuid, date, text) from public, anon, authenticated;
 grant execute on function public.owner_record_production_followup(uuid, date, text) to authenticated;
 
+-- Owner-attested carrier statement evidence, separate from premium and production.
+create table if not exists galaxy_operations.first_commission_receipts (
+  agent_id uuid primary key references public.agents(id),
+  paid_on date not null,
+  statement_ref text not null check (char_length(statement_ref) between 1 and 120),
+  recorded_by uuid not null,
+  recorded_at timestamptz not null default now(),
+  voided_at timestamptz
+);
+alter table galaxy_operations.first_commission_receipts enable row level security;
+
+create or replace function public.owner_record_first_commission(p_agent_id uuid, p_paid_on date, p_statement_ref text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_today date := (now() at time zone 'America/Phoenix')::date;
+begin
+  if auth.uid() is null or not public.apex_is_admin() then
+    raise exception 'Owner dashboard access required' using errcode = '42501';
+  end if;
+  if p_paid_on is null and p_statement_ref is null then
+    update galaxy_operations.first_commission_receipts set voided_at = now()
+    where agent_id = p_agent_id and voided_at is null;
+    return;
+  end if;
+  if p_paid_on is null or p_paid_on > v_today or nullif(btrim(p_statement_ref), '') is null
+     or char_length(btrim(p_statement_ref)) > 120 then
+    raise exception 'Enter the paid date and a carrier statement reference' using errcode = '22023';
+  end if;
+  if not exists (
+    select 1 from public.agents a
+    where a.id = p_agent_id
+      and p_paid_on >= (a.created_at at time zone 'America/Phoenix')::date
+      and (a.canonical_agent_id is null or a.canonical_agent_id = a.id)
+      and coalesce(a.account_mode, 'agent') = 'agent'
+      and not public.is_placeholder_agent(a.agent_code, a.user_id)
+      and not public.fn_agent_is_roster_excluded(a.id)
+  ) then
+    raise exception 'Payment date or agent record is invalid' using errcode = '22023';
+  end if;
+  insert into galaxy_operations.first_commission_receipts(agent_id, paid_on, statement_ref, recorded_by)
+  values (p_agent_id, p_paid_on, btrim(p_statement_ref), auth.uid())
+  on conflict (agent_id) do update
+    set paid_on = excluded.paid_on, statement_ref = excluded.statement_ref,
+        recorded_by = excluded.recorded_by, recorded_at = now(), voided_at = null;
+end
+$$;
+
+revoke all on function public.owner_record_first_commission(uuid, date, text) from public, anon, authenticated;
+grant execute on function public.owner_record_first_commission(uuid, date, text) to authenticated;
+
 -- One owner read model for the hire cohort and the daily producer follow-up.
 create or replace function public.owner_production_worklist(p_start date, p_end date)
 returns jsonb
@@ -162,7 +216,7 @@ begin
              count(*) filter (where d.posted_date = any(v_weekdays) and d.deals >= v_goal)::int as hit_days
       from hires h join daily_deals d on d.agent_id = h.agent_id and d.posted_date >= h.hire_day
       group by h.agent_id
-    ), first_pay as materialized (
+    ), ledger_pay as materialized (
       select h.agent_id, min(l.actual_paid_date) as paid_day
       from public.commission_ledger l
       join people i on i.member_id = l.agent_id
@@ -172,9 +226,17 @@ begin
         and l.actual_paid_date between h.hire_day and v_today
         and (d.posted_at at time zone 'America/Phoenix')::date >= h.hire_day
       group by h.agent_id
+    ), first_pay as materialized (
+      select h.agent_id, least(l.paid_day, r.paid_on) as paid_day,
+             r.paid_on as recorded_paid_day, r.statement_ref
+      from hires h
+      left join ledger_pay l on l.agent_id = h.agent_id
+      left join galaxy_operations.first_commission_receipts r
+        on r.agent_id = h.agent_id and r.voided_at is null and r.paid_on between h.hire_day and v_today
+      where l.paid_day is not null or r.paid_on is not null
     ), cohort as materialized (
       select h.*, r.name, r.manager_name, r.licensed, r.has_license_state, r.onboarding_stage, r.inactive_reason,
-             b.first_deal, pay.paid_day, coalesce(b.hit_days, 0) as hit_days,
+             b.first_deal, pay.paid_day, pay.recorded_paid_day, pay.statement_ref, coalesce(b.hit_days, 0) as hit_days,
              (h.hire_day between p_start and p_end) as in_range
       from hires h join roster r on r.id = h.agent_id
       left join hire_deals b on b.agent_id = h.agent_id
@@ -184,7 +246,7 @@ begin
               or exists (select 1 from galaxy_operations.production_followups f where f.agent_id = h.agent_id and f.resolved_at is null)))
     ), hire_rows as (
       select c.agent_id, c.name, c.manager_name, c.licensed, c.has_license_state, c.onboarding_stage, c.inactive_reason,
-             c.hired_at, c.hire_day, v_today - c.hire_day + 1 as hire_age, c.in_range, c.first_deal, c.paid_day, c.hit_days,
+             c.hired_at, c.hire_day, v_today - c.hire_day + 1 as hire_age, c.in_range, c.first_deal, c.paid_day, c.recorded_paid_day, c.statement_ref, c.hit_days,
              calendar.days[2] as field_due, calendar.days[3] as deal_due,
              least((field.first_call at time zone 'America/Phoenix')::date, c.first_deal) as field_day,
              field.calls_7d, hc.contracting_state, hc.lead_grant_at, f.next_on as follow_up_on, f.note as follow_up_note,

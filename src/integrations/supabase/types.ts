@@ -210283,6 +210283,10 @@ export type Database = {
         Args: { p_end: string; p_start: string }
         Returns: Json
       }
+      owner_record_first_commission: {
+        Args: { p_agent_id: string; p_paid_on: string | null; p_statement_ref: string | null }
+        Returns: undefined
+      }
       owner_record_production_followup: {
         Args: { p_agent_id: string; p_next_on: string | null; p_note: string | null }
         Returns: undefined

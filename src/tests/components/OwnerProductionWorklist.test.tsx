@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 const hire: ProductionHire = {
   agent_id: "one", name: "New hire", manager_name: "Coach", licensed: true, has_license_state: true,
   inactive_reason: null, hire_age: 5, hire_day: "2026-11-25", in_range: true, field_due: "2026-11-26",
-  deal_due: "2026-11-27", field_day: null, first_deal: null, paid_day: null, hit_days: 0, calls_7d: 0,
+  deal_due: "2026-11-27", field_day: null, first_deal: null, paid_day: null, recorded_paid_day: null, statement_ref: null, hit_days: 0, calls_7d: 0,
   contracting_state: "required_complete", lead_grant_at: "2026-11-25", training_complete: false,
   follow_up_on: null, follow_up_note: null,
 };
@@ -50,7 +50,10 @@ describe("Owner production worklist", () => {
     setup([{ ...hire, field_day: "2026-11-26", first_deal: "2026-11-27" }]);
     expect(await screen.findByRole("link", { name: "Verify first commission" })).toBeVisible();
     expect(screen.getByRole("button", { name: /1 first deal/i })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Record verified commission" }));
+    expect(screen.getByLabelText("Carrier statement reference")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save commission" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /0 first commission/i }));
-    expect(screen.getByText(/commission evidence is unavailable/i)).toBeVisible();
+    expect(screen.getByText(/payout feed is unavailable/i)).toBeVisible();
   });
 });

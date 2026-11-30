@@ -15,6 +15,8 @@ export interface ProductionHire {
   field_day: string | null;
   first_deal: string | null;
   paid_day: string | null;
+  recorded_paid_day: string | null;
+  statement_ref: string | null;
   hit_days: number;
   calls_7d: number;
   contracting_state: string | null;

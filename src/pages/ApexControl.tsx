@@ -396,9 +396,9 @@ export default function ApexControl() {
             </Badge>
           </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             {[...primaryPrompts, ...contentPrompts].map((prompt) => (
-              <Surface key={prompt.title}>
+              <Surface key={prompt.title} className="min-w-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex gap-3">
                     <prompt.icon className="mt-1 h-5 w-5 flex-shrink-0 text-emerald-300" />

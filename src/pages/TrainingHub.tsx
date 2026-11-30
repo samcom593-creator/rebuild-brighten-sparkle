@@ -50,6 +50,7 @@ import { TopCallsTab } from "@/components/training/TopCallsTab";
 import { TrainingJourney } from "@/components/training/TrainingJourney";
 import { ObjectionsTab } from "@/components/training/ObjectionsTab";
 import { TrainingRecordings } from "@/components/training/TrainingRecordings";
+import { MyCallRecordings } from "@/components/calltraining/MyCallRecordings";
 
 /**
  * TrainingHub — the apex-resources.vercel.app agent hub, rebuilt inside the
@@ -318,7 +319,10 @@ export default function TrainingHub() {
           <ObjectionsTab />
         </TabsContent>
         <TabsContent value="recordings">
-          <TrainingRecordings />
+          <div className="space-y-4">
+            <MyCallRecordings />
+            <TrainingRecordings />
+          </div>
         </TabsContent>
         <TabsContent value="library">
           {isLoading ? (

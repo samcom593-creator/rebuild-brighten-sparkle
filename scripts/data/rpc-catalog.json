@@ -6551,6 +6551,16 @@
         "raw": ""
       }
     ],
+    "my_readymode_recordings": [
+      {
+        "all": [
+          "p_published_only"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_published_only boolean DEFAULT false"
+      }
+    ],
     "save_my_agent_momentum_targets": [
       {
         "all": [

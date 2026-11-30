@@ -501,6 +501,7 @@
   "get_daily_production_targets": "jsonb",
   "get_owner_advance_forecast": "jsonb",
   "get_my_agent_momentum": "jsonb",
+  "my_readymode_recordings": "jsonb",
   "save_my_agent_momentum_targets": "jsonb",
   "record_my_agent_call_review": "jsonb",
   "fn_my_daily_standard": "jsonb",

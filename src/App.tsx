@@ -682,7 +682,7 @@ const App = () => (
                         feeds it. Additive: doesn't touch DashboardApplicants. */}
                     <Route path="/dashboard/stale-recovery" element={<ProtectedRoute requireAdmin allowManagers><StaleRecovery /></ProtectedRoute>} />
                     <Route path="/dashboard/accounts" element={<ProtectedRoute requireAdmin><DashboardAccounts /></ProtectedRoute>} />
-                    <Route path="/dashboard/offers" element={<ProtectedRoute requireAdmin><Navigate to="/dashboard/lead-payments" replace /></ProtectedRoute>} />
+                    <Route path="/dashboard/offers" element={<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/lead-payments" /></ProtectedRoute>} />
                     <Route path="/dashboard/xcel-pipeline" element={<ProtectedRoute requireAdmin><XcelPipeline /></ProtectedRoute>} />
                     <Route path="/dashboard/settings" element={<Settings />} />
                     <Route path="/dashboard/settings/agency" element={<ProtectedRoute requireAdmin><Settings /></ProtectedRoute>} />

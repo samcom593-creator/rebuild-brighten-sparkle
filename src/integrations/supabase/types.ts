@@ -209261,6 +209261,7 @@ export type Database = {
         Returns: Json
       }
       get_daily_production_targets: { Args: { p_scope: string }; Returns: Json }
+      get_owner_advance_forecast: { Args: never; Returns: Json }
       get_my_agent_momentum: { Args: never; Returns: Json }
       save_my_agent_momentum_targets: { Args: { p_deal_goal: number; p_review_goal: number; p_focus: string }; Returns: Json }
       record_my_agent_call_review: { Args: { p_call_id: string; p_takeaway: string }; Returns: Json }

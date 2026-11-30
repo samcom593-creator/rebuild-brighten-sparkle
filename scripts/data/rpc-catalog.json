@@ -6475,6 +6475,14 @@
         "raw": "p_scope text"
       }
     ],
+    "get_owner_advance_forecast": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "get_my_agent_momentum": [
       {
         "all": [],

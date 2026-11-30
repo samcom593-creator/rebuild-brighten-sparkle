@@ -274,4 +274,3 @@ AS $function$
   from gap g
   order by ap desc nulls last, deals desc, agent_name asc;
 $function$;
-

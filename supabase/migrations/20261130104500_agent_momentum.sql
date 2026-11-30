@@ -239,3 +239,45 @@ $$;
 
 revoke all on function public.get_daily_production_targets(text) from public, anon, authenticated;
 grant execute on function public.get_daily_production_targets(text) to authenticated;
+
+-- The owner's planning assumptions stay behind the primary owner identity.
+-- The advance illustration is independent of contracts, payable amounts and cash receipts.
+create or replace function public.get_owner_advance_forecast()
+returns jsonb
+language plpgsql stable security definer set search_path=public
+set statement_timeout='8s'
+as $$
+declare
+  v_today date := (now() at time zone 'America/Phoenix')::date;
+  v_start date := date_trunc('month', v_today)::date;
+  v_prev date := (v_start - interval '1 month')::date;
+  v_next date := (v_start + interval '1 month')::date;
+  v_rate constant numeric := 1.25;
+  v_months constant integer := 9;
+  v_ap numeric;
+  v_prev_ap numeric;
+begin
+  if auth.uid() is null or auth.uid() is distinct from public.fn_recruit_sam_user_id()
+      or not public.apex_is_admin() then
+    return null;
+  end if;
+  with my_agents as (
+    select distinct coalesce(m.canonical_agent_id,a.id) as id
+    from public.agents a left join public.v_agent_canonical_map m on m.agent_id=a.id
+    where a.user_id=auth.uid()
+  )
+  select coalesce(sum(p.annual_premium) filter (where p.posted_date >= v_start),0),
+         coalesce(sum(p.annual_premium) filter (where p.posted_date < v_start),0)
+  into v_ap,v_prev_ap
+  from public.v_production_canonical p join my_agents a on a.id=p.agent_id
+  where p.posted_date between v_prev and v_today;
+
+  return jsonb_build_object('posted_ap',v_ap,'comp_rate',v_rate*100,'advance_months',v_months,
+    'current_advance',round(v_ap*v_rate*v_months/12,2),
+    'prior_advance',round(v_prev_ap*v_rate*v_months/12,2),
+    'month_end_advance',round(v_ap*(v_next-v_start)/(v_today-v_start+1)*v_rate*v_months/12,2));
+end
+$$;
+
+revoke all on function public.get_owner_advance_forecast() from public, anon, authenticated;
+grant execute on function public.get_owner_advance_forecast() to authenticated;

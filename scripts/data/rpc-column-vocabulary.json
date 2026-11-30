@@ -499,6 +499,7 @@
   "fn_morning_leads_grant_one": "jsonb",
   "fn_morning_leads_recycle": "jsonb",
   "get_daily_production_targets": "jsonb",
+  "get_owner_advance_forecast": "jsonb",
   "get_my_agent_momentum": "jsonb",
   "save_my_agent_momentum_targets": "jsonb",
   "record_my_agent_call_review": "jsonb",

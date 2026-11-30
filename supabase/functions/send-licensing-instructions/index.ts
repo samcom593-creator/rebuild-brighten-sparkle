@@ -214,7 +214,7 @@ const handler = async (req: Request): Promise<Response> => {
 </body>
 </html>`;
     } else {
-      subject = "🚀 Your Licensing Resources – Let's Get You Started!";
+      subject = "Start here for your life insurance license";
       htmlContent = `
 <!DOCTYPE html>
 <html>
@@ -237,10 +237,10 @@ const handler = async (req: Request): Promise<Response> => {
           <tr>
             <td style="padding: 40px 30px;">
               <p style="color: #ffffff; font-size: 18px; line-height: 1.6; margin: 0 0 20px;">
-                Hey ${firstNameHtml}! 👋
+                Hey ${firstNameHtml},
               </p>
               <p style="color: #e0e0e0; font-size: 16px; line-height: 1.6; margin: 0 0 25px;">
-                Follow this roadmap in order. Your licensing course is the training priority, your Galaxy account tracks progress, and Slack is where the team supports you.
+                Start with <a href="https://youtu.be/fqkfXQlJpPw" style="color: #f7a8bf;">this YouTube walkthrough</a>. If you get stuck, reply and tell us what step you’re on.
               </p>
               ${SPAM_NOTE_HTML}
 
@@ -348,6 +348,7 @@ const handler = async (req: Request): Promise<Response> => {
       to: [email],
       cc: ccList.length > 0 ? ccList : undefined,
       subject: subject,
+      reply_to: licenseStatus === "licensed" ? undefined : "info@kingofsales.net",
       html: htmlContent,
     });
 

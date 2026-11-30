@@ -78,7 +78,8 @@ export const onboardingStages: OnboardingStage[] = [
 ];
 
 export function phoenixDay(value: string | null) {
-  if (!value || value.length === 10) return value;
+  if (!value || !Number.isFinite(Date.parse(value))) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Phoenix", dateStyle: "short" }).format(new Date(value));
 }
 
@@ -167,7 +168,7 @@ export function groupOnboardingOwners(agents: OnboardingAgent[]) {
     groups.set(agent.owner_id, group);
   }
   return [...groups].map(([id, rows]) => {
-    const legs = new Set(rows.flatMap((row) => row.leg_id ? [row.leg_id] : []));
+    const legs = new Set(rows.flatMap((row) => row.active && row.leg_id ? [row.leg_id] : []));
     return { id, name: rows[0].owner_name, comp: rows[0].owner_comp, rows, legs: legs.size };
   }).sort((a, b) => b.legs - a.legs || b.rows.length - a.rows.length || a.name.localeCompare(b.name));
 }

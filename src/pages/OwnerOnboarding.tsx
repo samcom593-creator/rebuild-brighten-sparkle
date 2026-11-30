@@ -114,7 +114,7 @@ export default function OwnerOnboarding() {
                 onClick={() => selectOwner(owner === group.id ? "" : group.id)}
                 className="rounded-lg border p-3 text-left hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary/10">
                 <span className="block font-medium">{group.name}</span>
-                <span className="block text-sm text-muted-foreground">{group.legs} {group.legs === 1 ? "leg" : "legs"} · {pending} onboarding · {producing} producing</span>
+                <span className="block text-sm text-muted-foreground">{group.legs} {group.legs === 1 ? "active leg" : "active legs"} · {pending} onboarding · {producing} producing</span>
                 <span className="block text-sm text-muted-foreground">Comp {group.comp === null ? "unrecorded" : `${group.comp}%`} · {formatMoney(active.reduce((total, row) => total + row.ap_30d, 0))} AP (30d)</span>
                 {thinLegs.size > 0 && <span className="block text-sm font-medium">{thinLegs.size} producing {thinLegs.size === 1 ? "leg has" : "legs have"} no active onboarding</span>}
               </button>;
@@ -229,7 +229,7 @@ function AgentRow({ agent, data, action, due }: {agent: OnboardingAgent; data: O
         <summary className="cursor-pointer font-medium">Email and SMS history ({agent.communications.length})</summary>
         <p className="mt-2 text-muted-foreground">Latest captured onboarding and contracting events, including manual contact records.</p>
         <ul className="mt-2 space-y-1 text-muted-foreground">{agent.communications.map((event, index) => <li key={`${event.kind}-${event.at}-${index}`}>
-          {phoenixDay(event.at)} · {event.channel} · {humanize(event.kind)} · {event.status}{event.note ? ` · ${event.note}` : ""}
+          {phoenixDay(event.at) ?? "Date unavailable"} · {event.channel} · {humanize(event.kind)} · {event.status}{event.note ? ` · ${event.note}` : ""}
         </li>)}</ul>
       </details>
       <OnboardingContactEditor agent={agent} />

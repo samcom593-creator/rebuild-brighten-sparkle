@@ -21,6 +21,7 @@ describe("master onboarding", () => {
 
   it("uses Phoenix dates for stalls and scheduled follow-ups", () => {
     expect(ageDays(today, "2026-11-29T04:45:00Z")).toBe(1);
+    expect(ageDays(today, "infinity")).toBeNull();
     expect(dueForOnboarding(agent(), today)).toBe(true);
     expect(dueForOnboarding(agent({ follow_up_on: "2026-12-01" }), today)).toBe(false);
     expect(dueForOnboarding(agent({ follow_up_on: today, stage: "Producing" }), today)).toBe(true);

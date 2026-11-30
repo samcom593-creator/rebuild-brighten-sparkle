@@ -48,6 +48,17 @@ describe("Dialer Commands", () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
+  it("shows a retry when a successful response is missing command board lists", async () => {
+    db.rpc.mockResolvedValueOnce({ data: [], error: null });
+    const user = userEvent.setup();
+    openCommands();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The command list couldn’t load.");
+    expect(screen.queryByText("No open commands.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No open commands.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("queues selected state and campaign scopes without claiming the route is live", async () => {
     const user = userEvent.setup();
     openCommands();

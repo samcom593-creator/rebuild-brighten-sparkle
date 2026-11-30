@@ -70,6 +70,15 @@ async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> 
   return data as T;
 }
 
+async function loadCommandBoard(): Promise<Board> {
+  const board = await rpc<Board | null>("readymode_command_board");
+  if (!board || !Array.isArray(board.agents) || !Array.isArray(board.campaigns)
+      || !Array.isArray(board.commands) || !Array.isArray(board.signed_in)) {
+    throw new Error("The dialer returned an incomplete command board.");
+  }
+  return board;
+}
+
 function parseReadback(value: string, userCreation: boolean) {
   return value.trim().split(/[\s,]+/).filter(Boolean).map((part) => {
     if (/^[0-9]{1,15}$/.test(part)) return part;
@@ -183,7 +192,7 @@ function CommandWorkspace({ userId }: { userId: string }) {
   const cache = useQueryClient();
   const queryKey = ["readymode-command-board", userId];
   const board = useQuery({
-    queryKey, queryFn: () => rpc<Board>("readymode_command_board"),
+    queryKey, queryFn: loadCommandBoard,
     refetchInterval: 60_000, staleTime: 15_000, gcTime: 0,
   });
   const refresh = async () => { await cache.invalidateQueries({ queryKey }); };
@@ -416,7 +425,7 @@ function CommandWorkspace({ userId }: { userId: string }) {
           {history.length === 80 && <p className="text-xs text-muted-foreground">Showing up to 80 commands, with open work first.</p>}
           {board.isPending && <p role="status" className="text-sm text-muted-foreground">Loading commands…</p>}
           {board.data && displayed.length === 0 && <p className="text-sm text-muted-foreground">
-            {history.length ? "No commands match these filters." : "No commands yet."}
+            {commandFilter === "pending" && !search ? "No open commands." : history.length ? "No commands match these filters." : "No commands yet."}
           </p>}
           <ul className="space-y-4">
             {displayed.map((command) => <CommandRow key={command.id} command={command} refresh={refresh} onActivity={checkLogin} />)}

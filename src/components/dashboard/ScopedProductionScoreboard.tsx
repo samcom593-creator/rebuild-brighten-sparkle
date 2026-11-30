@@ -116,13 +116,21 @@ function AgencyProductionBreakdown({ open, onOpenChange, onCloseAutoFocus, rows,
   today: string;
   hideNames: boolean;
 }) {
+  const title = useRef<HTMLHeadingElement>(null);
   const ordered = [...rows].sort((a, b) => b.ap - a.ap);
   const difference = Math.round(total * 100) - rows.reduce((sum, row) => sum + Math.round(row.ap * 100), 0);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="max-h-[85dvh] max-w-xl overflow-y-auto p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle>IMO production by producer</DialogTitle>
+      <DialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          title.current?.focus();
+        }}
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="max-h-[85dvh] max-w-xl overflow-y-auto rounded-xl p-4 sm:rounded-xl sm:p-6"
+      >
+        <DialogHeader className="pr-10 text-left">
+          <DialogTitle ref={title} tabIndex={-1} className="text-base outline-none sm:text-lg">IMO production by producer</DialogTitle>
           <DialogDescription>{label} · Annual premium · Arizona time</DialogDescription>
         </DialogHeader>
         <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3">

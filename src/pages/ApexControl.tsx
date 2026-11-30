@@ -135,7 +135,7 @@ Rules:
 - Organize before deleting.
 - Create simple categories.
 - Remove obvious spam/junk only after approval.
-- Promote important emails like info@, sales@, Galaxy, clients, recruits, Stripe, Google, Supabase, Claude, OpenAI, Gemini, and business-critical accounts.
+- Promote important emails like info@, sales@, Galaxy, clients, recruits, Google, Supabase, Claude, OpenAI, Gemini, and business-critical accounts.
 - Make the result visually simple.
 
 For this cleanup:

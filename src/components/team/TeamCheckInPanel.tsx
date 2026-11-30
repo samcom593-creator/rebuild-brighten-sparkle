@@ -115,12 +115,11 @@ export function TeamCheckInPanel({ member, members, today, openPerson }: {
 function CheckinForm({ agentId, today, checkin, onClose }: { agentId: string; today: string; checkin?: TeamCheckin; onClose: () => void }) {
   const [id] = useState(() => checkin?.id ?? crypto.randomUUID());
   const [action, setAction] = useState(checkin?.commitment ?? "");
-  const [due, setDue] = useState(checkin?.due_on ?? today);
   const [transcript, setTranscript] = useState(checkin?.transcript_url ?? "");
   const client = useQueryClient();
   const invalidLink = Boolean(transcript.trim()) && !firefliesTranscriptUrl(transcript);
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (due: string) => {
       const { error } = await supabase.rpc("save_team_checkin", {
         p_agent_id: agentId, p_meeting_id: id, p_due_on: due, p_commitment: action,
         p_transcript_url: firefliesTranscriptUrl(transcript), p_complete: false,
@@ -134,13 +133,13 @@ function CheckinForm({ agentId, today, checkin, onClose }: { agentId: string; to
   });
   return <form aria-label="Save check-in commitment" className="space-y-2" onSubmit={(event) => {
     event.preventDefault();
-    if (!invalidLink) save.mutate();
+    if (!invalidLink) save.mutate(String(new FormData(event.currentTarget).get("deadline") ?? ""));
   }}>
     <label className="block text-sm font-medium">Next action
       <Textarea required value={action} maxLength={500} onChange={(event) => setAction(event.target.value)} placeholder="What did you agree they will do?" />
     </label>
     <label className="block text-sm font-medium">Deadline
-      <Input type="date" required value={due} min={checkin?.due_on && checkin.due_on < today ? checkin.due_on : today} onChange={(event) => setDue(event.target.value)} />
+      <Input name="deadline" type="date" required defaultValue={checkin?.due_on ?? today} min={checkin?.due_on && checkin.due_on < today ? checkin.due_on : today} />
     </label>
     <label className="block text-sm font-medium">Fireflies transcript link (optional)
       <Input type="url" value={transcript} onChange={(event) => setTranscript(event.target.value)} placeholder="https://app.fireflies.ai/view/…" />

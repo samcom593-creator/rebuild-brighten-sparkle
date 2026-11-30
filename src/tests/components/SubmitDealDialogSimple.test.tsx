@@ -128,7 +128,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     { name: "Assigned Writer (assigned manager)", isAssignedManager: true },
     { name: "Assigned Writer", isAssignedManager: false },
   ])("ordinary agent accounts can select $name on a training deal", async ({ name, isAssignedManager }) => {
-    vi.mocked(supabase.from).mockImplementation((relation) =>
+    vi.mocked(supabase.from).mockImplementation((relation: string) =>
       chain(false, relation === "agents" ? [{ id: "writer-self", display_name: "Myself", manager_id: null }] : []) as never,
     );
     vi.mocked(supabase.rpc).mockImplementation((rpcName) => Promise.resolve({

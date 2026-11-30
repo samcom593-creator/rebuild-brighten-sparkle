@@ -20,10 +20,11 @@ describe("ReadyMode number on dropped leads", () => {
     expect(labels).toHaveLength(0);
   });
 
-  it("My Leads tells the agent which book number was replaced", () => {
+  it("My Leads explains the Readymode number without displaying the previous number", () => {
     const page = read("src/pages/MyLeads.tsx");
     expect(page).toContain('data-testid="replaced-number-note"');
-    expect(page).toContain("cur.attrs.replaced_phone10");
+    expect(page).toContain("cur.attrs?.readymode_number");
+    expect(page).not.toContain("cur.attrs.replaced_phone10");
   });
 
   const sql = read("supabase/migrations/20261110230000_lead_phone_readymode.sql");

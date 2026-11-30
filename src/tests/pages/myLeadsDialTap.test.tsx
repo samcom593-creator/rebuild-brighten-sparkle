@@ -21,14 +21,15 @@ vi.mock("@/integrations/supabase/client", () => ({
         return Promise.resolve({
           data: [{
             item_id: "item-1", bundle_id: "b-1", bundle_name: "Starter pack · Nevin · Nov 12", bundle_note: null,
-            format: "client_leads", phone10: "6025550142", first_name: "Pat", last_name: "Lee", email: null,
-            state: "AZ", age: 61, quality_tier: "A", quality_reason: null, attrs: { pool: "marketing" },
+            format: "client_leads", phone10: null, first_name: "Pat", last_name: "Lee", email: null,
+            state: "AZ", age: 61, quality_tier: "A", quality_reason: null, attrs: { pool: "marketing", has_phone: true },
             attempts: null, last_dialed_at: null, last_disposition: null, status: "new", status_note: null,
             status_at: null, granted_at: "2026-11-12T16:15:00Z", callable_now: true, callable_at: null,
           }],
           error: null,
         });
       }
+      if (fn === "my_lead_reveal_phone") return Promise.resolve({ data: { phone: "6025550142" }, error: null });
       return Promise.resolve({ data: { ok: true, recorded: true }, error: null });
     },
   },
@@ -54,7 +55,13 @@ describe("My Leads call link", () => {
 
   it("records a dial tap for that lead and keeps the link's href", async () => {
     renderPage();
+    const button = await screen.findByTestId("lead-reveal-number");
+    expect(screen.queryByTestId("lead-call-link")).toBeNull();
+    expect(screen.queryByText(/602.*0142/)).toBeNull();
+    fireEvent.click(button);
     const link = await screen.findByTestId("lead-call-link");
+    expect(db.rpcArgs).toContainEqual({ fn: "my_lead_reveal_phone", args: { p_item: "item-1" } });
+    expect(db.rpcArgs.filter((c) => c.fn === "my_lead_dial_tap")).toHaveLength(0);
     expect(link.getAttribute("href")).toBeTruthy();
     fireEvent.click(link);
     await waitFor(() =>
@@ -66,6 +73,7 @@ describe("My Leads call link", () => {
   it("work mode's Call button records the tap too", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Work leads/ }));
+    fireEvent.click(await screen.findByTestId("work-mode-reveal-number"));
     const call = await screen.findByTestId("work-mode-call-link");
     fireEvent.click(call);
     await waitFor(() =>

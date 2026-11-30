@@ -11,6 +11,7 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 // (6:59 vs 7:00 PM, FL panhandle opens an hour after Miami, area-code fallback, unknown = strictest).
 describe("calling hours in the agent portal", () => {
   const sql = read("supabase/migrations/20261111010000_lead_calling_hours.sql");
+  const revealSql = read("supabase/migrations/20261130092000_my_leads_phone_gate.sql");
   const page = read("src/pages/MyLeads.tsx");
 
   it("the server decides: 8 AM to 7 PM local, closing by the eastern zone and opening by the western", () => {
@@ -32,9 +33,11 @@ describe("calling hours in the agent portal", () => {
     expect(page).toContain('const queue = pack.filter((r) => r.status === "new" && callableNow(r) &&');
   });
 
-  it("a closed lead has no Call link anywhere", () => {
-    expect(page).toContain("canDial(l.status) && hoursOpen ? phoneHref(l.phone10) : null");
-    expect(page).toContain("canDial(cur.status) && callableNow(cur) ? phoneHref(cur.phone10) : null");
+  it("a closed lead cannot reveal a phone or render a Call link", () => {
+    expect(page).toContain("const allowCall = canDial(l.status) && hoursOpen && leadHasPhone(l)");
+    expect(page).toContain("allowCall ? dialControl(l)");
+    expect(page).toContain("const cur = queue[0] ?? null");
+    expect(revealSql).toContain("r.callable_now is true");
   });
 
   it("closed leads stay under All so a 6:58 PM call can still be logged, and the agent is told why", () => {

@@ -9904,6 +9904,17 @@
         "raw": "p_state text, p_phone10 text, p_at timestamp with time zone DEFAULT now()"
       }
     ],
+    "lead_call_evidence_audit": [
+      {
+        "all": [
+          "p_days",
+          "p_team"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
+      }
+    ],
     "lead_closers_leaderboard": [
       {
         "all": [],
@@ -10555,6 +10566,18 @@
         "raw": ""
       }
     ],
+    "my_lead_call_evidence": [
+      {
+        "all": [
+          "p_item"
+        ],
+        "required": [
+          "p_item"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid"
+      }
+    ],
     "my_lead_detail": [
       {
         "all": [
@@ -10577,6 +10600,18 @@
         ],
         "unnamed": false,
         "raw": "p_item_id uuid"
+      }
+    ],
+    "my_lead_reveal_phone": [
+      {
+        "all": [
+          "p_item"
+        ],
+        "required": [
+          "p_item"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid"
       }
     ],
     "my_lead_schedule_outcome": [

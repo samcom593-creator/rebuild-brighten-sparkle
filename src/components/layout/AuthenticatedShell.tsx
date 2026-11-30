@@ -72,9 +72,9 @@ function useRetryReadsAfterSessionRefresh() {
   const queryClient = useQueryClient();
   useEffect(() => {
     let retry: ReturnType<typeof setTimeout> | undefined;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") clearTimeout(retry);
-      if (event !== "TOKEN_REFRESHED") return;
+      if (event !== "TOKEN_REFRESHED" || !session) return;
       // The SDK owns renewal. Retry active failed reads once the new token is
       // available, outside the auth callback's lock.
       clearTimeout(retry);

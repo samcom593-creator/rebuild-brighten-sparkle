@@ -308,8 +308,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               // Token refresh failed (e.g. refresh_token_not_found) — clear stale state
               console.warn("Token refresh failed, clearing session");
               void handleSession(null, mounted, "TOKEN_REFRESH_FAILED");
-              // empty-catch-allow:recovery-signout — best-effort cleanup after broken-session detection; user is already logged out client-side, network failure is acceptable.
-              Promise.resolve(supabase.auth.signOut()).catch(() => {});
+              // The SDK owns invalid-session cleanup. Revoking sessions from
+              // its refresh callback can deadlock or sign out other devices.
             }
             return;
           }

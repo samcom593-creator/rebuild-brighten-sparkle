@@ -20,7 +20,7 @@ export function trackPasswordRecovery(openedRecoveryLink: boolean, event: AuthCh
   if (event === "PASSWORD_RECOVERY" && openedRecoveryLink && session?.user.id) {
     recoveryUserId = session.user.id;
     listeners.forEach(listener => listener());
-  } else if (event === "SIGNED_OUT" || (event === "SIGNED_IN" && session?.user.id !== recoveryUserId)) {
+  } else if (!session || (event === "SIGNED_IN" && session.user.id !== recoveryUserId)) {
     clearPasswordRecovery();
   }
 }

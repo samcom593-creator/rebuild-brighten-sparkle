@@ -4,7 +4,7 @@ import { MemoryRouter, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { agent, emptyProfile, fakeBackend } from "../helpers/reviewFixtures";
 
-const auth = vi.hoisted(() => ({ isAdmin: true, isManager: false, isVaManager: false, isVa: false }));
+const auth = vi.hoisted(() => ({ user: { id: "staff-user" }, isAdmin: true, isManager: false, isVaManager: false, isVa: false }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
 vi.mock("@/shared/realtime/useRealtimeTable", () => ({ useRealtimeTable: vi.fn() }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), message: vi.fn() }));

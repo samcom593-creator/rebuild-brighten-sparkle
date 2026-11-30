@@ -56,6 +56,7 @@ describe("public APEX VSL placement", () => {
     expect(index).toContain(`headlinePreload.setAttribute('imagesrcset', '${srcSet}')`);
     expect(index).toContain(`headlinePreload.setAttribute('imagesizes', '${sizes}')`);
     expect(index).toMatch(/if \(location\.pathname === '\/'\) \{\s+var headlinePreload/);
+    expect(hero).toMatch(/sizes="[^"]+"\s+srcSet="[^"]+"\s+src="[^"]+"/);
   });
 
   it("derives the video schema from the actual media and renders it only on /vsl", () => {

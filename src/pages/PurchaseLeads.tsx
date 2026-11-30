@@ -180,8 +180,7 @@ export default function PurchaseLeads() {
     fetchLeadInventory();
     const params = new URLSearchParams(window.location.search);
     if (params.get("success") === "true") {
-      toast.success("Stripe checkout complete. Access updates after the payment webhook confirms.");
-      playSound("celebrate");
+      toast.info("Check your email for your Stripe receipt. Lead access updates after payment is confirmed.");
       window.history.replaceState({}, "", window.location.pathname);
     } else if (params.get("canceled") === "true") {
       toast.info("Checkout canceled. You can try again anytime.");

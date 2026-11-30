@@ -172,7 +172,6 @@ const Settings = lazy(() => import("./pages/Settings"));
 const DeletedLeadsVault = lazy(() => import("./pages/DeletedLeadsVault"));
 
 const PendingApproval = lazy(() => import("./pages/PendingApproval"));
-const AgentPortal = lazy(() => import("./pages/AgentPortal"));
 const AgentCommandDashboard = lazy(() => import("./pages/AgentCommandDashboard"));
 const CourseCatalog = lazy(() => import("./pages/CourseCatalog"));
 const TrainingHub = lazy(() => import("./pages/TrainingHub"));
@@ -744,14 +743,9 @@ const App = () => (
                     <Route path="/dashboard/referrals/mine" element={<ProtectedRoute><MyReferrals /></ProtectedRoute>} />
                     <Route path="/dashboard/referrals/new" element={<ProtectedRoute><ReferralSubmit /></ProtectedRoute>} />
                     <Route path="/dashboard/notifications/mine" element={<ProtectedRoute><MyNotifications /></ProtectedRoute>} />
-                    {/* Agents land on the new command dashboard. Legacy
-                        portal (heavy card stack) kept at /agent-portal/legacy. */}
-                    {/* Both of these rendered with no auth wrapper whatsoever. The page
-                        branches to the agency command view for admins, so it must at
-                        minimum require a session. */}
                     <Route path="/agent-portal" element={<ProtectedRoute><AgentCommandDashboard /></ProtectedRoute>} />
                     <Route path="/agent-dashboard" element={<LegacyWorkspaceRedirect to="/agent-portal" />} />
-                    <Route path="/agent-portal/legacy" element={<AgentPortal />} />
+                    <Route path="/agent-portal/legacy" element={<LegacyWorkspaceRedirect to="/agent-portal" />} />
                     <Route path="/onboarding-course" element={<LegacyWorkspaceRedirect to="/dashboard/training/sales-course" />} />
                     <Route path="/course-catalog" element={<LegacyWorkspaceRedirect to="/dashboard/training/sales-course" />} />
                     {/* Training Hub — live apex-resources content rendered in-app

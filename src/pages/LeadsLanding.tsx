@@ -9,7 +9,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 // /leads, /get-leads, and /dialer all crash with React error #306
 // "element type is invalid: undefined."
 export default function LeadsLanding() {
-  usePageTitle("Galaxy Leads & Dialer · Daily Warm Leads");
+  usePageTitle("Galaxy Leads & Dialer");
   return (
     <div className="min-h-screen bg-white dark:bg-card">
       {/* Navigation */}
@@ -32,49 +32,25 @@ export default function LeadsLanding() {
           <div className="absolute inset-0 bg-white dark:bg-card " />
           
           <div className="relative space-y-8 text-center">
-            <div className="inline-block">
-              <div className="px-4 py-2 rounded-full border border-teal-400/50 bg-teal-400/10 text-sm text-teal-300 font-medium">
-                Built for agents who dial, not browse.
-              </div>
-            </div>
-            
             <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold text-foreground leading-tight">
-              Get <span className="text-primary">Qualified Leads</span> Delivered Daily
+              Life insurance <span className="text-primary">leads and dialer access</span>
             </h1>
             
             <p className="text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Stop cold calling. Get warm leads delivered daily with the same dialer, coaching, and comp structure built to help serious agents push toward $10,000 months.
+              Already with Galaxy? See your lead assignments or request dialer access. If you are shopping for leads, compare subscription plans.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center pt-8">
               <Button asChild size="lg" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white border-0">
-                <Link to="/apply" className="gap-2">
-                  Get Started <ArrowRight className="h-5 w-5" />
+                <Link to="/dashboard/my-leads" className="gap-2">
+                  Open My Leads <ArrowRight className="h-5 w-5" />
                 </Link>
               </Button>
-              {/* Was self-looping back to /dialer (which IS this page).
-                  Anchors to the platform-demo section so the button
-                  actually shows the demo content. */}
               <Button asChild variant="outline" size="lg">
-                <a href="#platform-demo">See Platform Demo</a>
+                <Link to="/storefront">Compare Lead Plans</Link>
               </Button>
             </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-16">
-              <div className="space-y-2">
-                <div className="text-3xl font-bold text-teal-400">$10K+</div>
-                <p className="text-muted-foreground">Monthly pace serious agents can build toward</p>
-              </div>
-              <div className="space-y-2">
-                <div className="text-3xl font-bold text-info">Warm</div>
-                <p className="text-muted-foreground">Daily lead flow</p>
-              </div>
-              <div className="space-y-2">
-                <div className="text-3xl font-bold text-teal-400">Scalable</div>
-                <p className="text-muted-foreground">Coaching, dialer, and recruiting support</p>
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -175,10 +151,10 @@ export default function LeadsLanding() {
       <section className="py-24 px-4 sm:px-6 lg:px-8 bg-white dark:bg-card">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-4xl font-bold text-foreground mb-6">
-            Ready to Build Your First $10K Month?
+            Join Galaxy as an agent
           </h2>
           <p className="text-xl text-slate-600 dark:text-slate-300 mb-8">
-            Apply now to join the team and start receiving daily warm leads. Get licensed first if you aren't yet. We walk you through the costs before you buy anything.
+            Apply to join the team. We have separate onboarding paths for licensed agents and applicants working toward a license.
           </p>
           <Button asChild size="lg" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white border-0">
             <Link to="/apply" className="gap-2">
@@ -195,14 +171,14 @@ export default function LeadsLanding() {
           <div className="grid md:grid-cols-4 gap-8 mb-8">
             <div>
               <h3 className="font-bold text-foreground mb-4">Galaxy Financial</h3>
-              <p className="text-muted-foreground text-sm">Warm life insurance leads. Built for agents who dial, not browse.</p>
+              <p className="text-muted-foreground text-sm">Warm life insurance leads. Leads and dialer access for life insurance agents.</p>
             </div>
             <div>
               <h4 className="font-semibold text-foreground mb-4">Product</h4>
               <ul className="space-y-2 text-muted-foreground text-sm">
                 <li><Link to="/leads" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Leads</Link></li>
                 <li><Link to="/dashboard" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Dashboard</Link></li>
-                <li><Link to="/dialer" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Dialer</Link></li>
+                <li><Link to="/dashboard/my-leads" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Dialer Access</Link></li>
               </ul>
             </div>
             <div>
@@ -233,13 +209,13 @@ export default function LeadsLanding() {
 const benefits = [
   {
     icon: TrendingUp,
-    title: "Warm Leads Daily",
-    description: "Receive warm leads delivered directly to your inbox. No cold calling required. Built for consistent daily follow-up.",
+    title: "Assigned Leads",
+    description: "See assigned leads, follow-up dates, and calling availability in My Leads.",
   },
   {
     icon: Award,
     title: "Performance-Based Compensation",
-    description: "A comp structure built for serious agents who want to grow into $10,000+ months as they improve and lead.",
+    description: "Compensation follows your carrier contracts and production.",
   },
   {
     icon: Users,
@@ -254,36 +230,36 @@ const benefits = [
 ];
 
 const features = [
-  { title: "Lead Distribution", desc: "Fresh lead drops built around consistent follow-up" },
+  { title: "Lead Distribution", desc: "Lead assignments and follow-up history" },
   { title: "Cloud Dialer", desc: "Professional VoIP calling system" },
   { title: "Lead Management", desc: "CRM to track all your applications" },
-  { title: "Performance Tracking", desc: "Real-time earnings dashboard" },
+  { title: "Performance Tracking", desc: "Production and recorded commissions" },
   { title: "Manager Support", desc: "Dedicated agent support team" },
-  { title: "Compliance Tools", desc: "All licenses and documentation included" },
+  { title: "Compliance Tools", desc: "Licensing and contracting resources" },
   { title: "Training Library", desc: "Scripts, videos, and best practices" },
   { title: "Weekly Contests", desc: "Bonuses for top performers" },
 ];
 
 const faqs = [
   {
-    q: "How much can I earn?",
-    a: "The system is built for coachable agents who want a real shot at $10,000 months. Results still depend on effort, consistency, skill, and follow-up, but the model is designed around that target.",
+    q: "How do commissions work?",
+    a: "Commission depends on the policies you write and your carrier agreements.",
   },
   {
     q: "Do I need experience?",
     a: "No. We provide complete training, scripts, and mentorship. Some of our top earners started with no experience. What matters is your commitment.",
   },
   {
-    q: "What if I don't make sales?",
-    a: "We provide leads at no cost. There's no penalty for not converting leads. You only earn when you close deals. The quality of leads we provide helps you succeed.",
+    q: "Are lead plans paid?",
+    a: "The storefront lists paid subscriptions and their weekly prices. Your existing Galaxy assignments are shown separately in My Leads.",
   },
   {
     q: "When do I get paid?",
-    a: "Commissions are paid weekly. Your earnings are calculated automatically and transferred to your account every Friday.",
+    a: "Commission timing varies by carrier and contract. Galaxy agents can review recorded payments in Finances.",
   },
   {
     q: "Can I work part-time?",
-    a: "Yes. You set your own schedule. Some agents work 10 hours/week, others 40+. Your leads are always available whenever you want to work.",
+    a: "Yes. You set your own schedule. Some agents work 10 hours/week, others 40+. Follow the eligible calling hours shown in My Leads.",
   },
   {
     q: "What tools do I need?",

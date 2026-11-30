@@ -37,6 +37,7 @@ interface Manager {
 interface AddAgentModalProps {
   onAgentAdded?: (agentId?: string) => void;
   trigger?: ReactNode;
+  inviteOnly?: boolean;
 }
 
 const RELEASE_CARRIERS = [
@@ -69,7 +70,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
+export function AddAgentModal({ onAgentAdded, trigger, inviteOnly = false }: AddAgentModalProps) {
   const { user, isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -154,10 +155,10 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
   }, [user]);
 
   useEffect(() => {
-    if (open) {
+    if (open && !inviteOnly) {
       fetchManagers();
     }
-  }, [open, fetchManagers]);
+  }, [open, inviteOnly, fetchManagers]);
 
   const formatPhoneNumber = (value: string) => {
     const cleaned = value.replace(/\D/g, "");
@@ -173,17 +174,17 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
 
   const createPathLink = async () => {
     if (!licenseStatus || pathLinkLoading) return;
-    if (!managerId) {
+    if (!inviteOnly && !managerId) {
       toast.error("Choose who this agent is assigned to before creating the link");
       return;
     }
     setPathLinkLoading(true);
     try {
-      const { data, error } = await (supabase as any).rpc("generate_invite_token", {
+      const { data, error } = await supabase.rpc("generate_invite_token", {
         p_kind: "hire",
         p_expires_hours: 168,
         p_target_role: licenseStatus === "licensed" ? "hired_licensed" : "hired_unlicensed",
-        p_target_manager_id: managerId || null,
+        p_target_manager_id: managerId && !inviteOnly ? managerId : undefined,
         p_prefill: {
           license_status: licenseStatus,
           license_status_locked: true,
@@ -192,7 +193,7 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
         p_notes: `Add Agent · ${licenseStatus}`,
       });
       if (error) throw error;
-      const url = typeof data?.url === "string" ? data.url : null;
+      const url = isRecord(data) && typeof data.url === "string" ? data.url : null;
       if (!url) throw new Error("The invite service returned no link");
       setPathLink(url);
       try {
@@ -203,7 +204,7 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
       }
     } catch (error) {
       console.error("[AddAgentModal] path link failed", error);
-      toast.error(error instanceof Error ? error.message : "Couldn't create the one-link invite");
+      toast.error(isRecord(error) && typeof error.message === "string" ? error.message : "Couldn't create the one-link invite");
     } finally {
       setPathLinkLoading(false);
     }
@@ -511,9 +512,10 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
               </div>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} className="mt-3 space-y-4">
+        <div className="mt-3 space-y-4">
           <button
             type="button"
+            disabled={pathLinkLoading}
             onClick={() => {
               setLicenseStatus(null);
               setPathLink(null);
@@ -523,6 +525,9 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
             <ArrowLeft className="h-3.5 w-3.5" /> Change licensed status
           </button>
 
+          {inviteOnly ? (
+            <p className="text-sm text-muted-foreground">When your recruit completes this link, they join your team.</p>
+          ) : (
           <div className="space-y-1.5 rounded-lg border border-border bg-card p-3">
             <Label htmlFor="path-manager">Assign to manager / upline *</Label>
             <Select
@@ -555,6 +560,7 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
               This assignment is locked into the link and becomes their team hierarchy when they finish signup.
             </p>
           </div>
+          )}
 
           <div className="rounded-lg border border-primary/35 bg-primary/5 p-3" data-testid="one-link-path-panel">
               <div className="flex items-start gap-2.5">
@@ -568,7 +574,7 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
                   </p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {!pathLink ? (
-                      <Button type="button" size="sm" onClick={() => void createPathLink()} disabled={pathLinkLoading || loadingManagers || !managerId} className="h-9 gap-1.5">
+                      <Button type="button" size="sm" onClick={() => void createPathLink()} disabled={pathLinkLoading || (!inviteOnly && (loadingManagers || !managerId))} className="h-9 gap-1.5">
                         {pathLinkLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
                         {pathLinkLoading ? "Creating…" : `Create & copy ${licenseStatus} link`}
                       </Button>
@@ -577,18 +583,18 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
                         <Button type="button" size="sm" onClick={() => void copyPathLink()} className="h-9 gap-1.5">
                           <Check className="h-3.5 w-3.5" /> Copy link
                         </Button>
-                        <Button type="button" size="sm" variant="secondary" onClick={() => void copyManagerWelcomeEmail()} className="h-9 gap-1.5">
+                        {!inviteOnly && <Button type="button" size="sm" variant="secondary" onClick={() => void copyManagerWelcomeEmail()} className="h-9 gap-1.5">
                           <Copy className="h-3.5 w-3.5" /> Copy welcome email
-                        </Button>
+                        </Button>}
                         <Button asChild type="button" size="sm" variant="outline" className="h-9 gap-1.5">
                           <a href={pathLink} target="_blank" rel="noopener noreferrer">
-                            <ExternalLink className="h-3.5 w-3.5" /> Open test
+                            <ExternalLink className="h-3.5 w-3.5" /> Open link
                           </a>
                         </Button>
                       </>
                     )}
                   </div>
-                  {pathLink && (
+                  {pathLink && !inviteOnly && (
                     <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">
                       Copy welcome email gives the assigned manager a ready-to-send message with the recruit’s private link, portal login, Slack, and exact next steps.
                     </p>
@@ -597,6 +603,8 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
               </div>
           </div>
 
+          {!inviteOnly && (
+          <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex items-center gap-3 text-[12px] uppercase tracking-wider text-muted-foreground">
             <span className="h-px flex-1 bg-border" />
             Or add manually
@@ -860,7 +868,9 @@ export function AddAgentModal({ onAgentAdded, trigger }: AddAgentModalProps) {
               licenseStatus === "licensed" ? "Add Licensed Agent" : "Add Unlicensed Recruit"
             )}
           </Button>
-        </form>
+          </form>
+          )}
+        </div>
         )}
       </DialogContent>
     </Dialog>

@@ -21,6 +21,7 @@ interface Props {
   applicationId: string;
   currentStage: string | null;
   licenseStatus: "licensed" | "unlicensed" | "pending" | null;
+  onReported: () => Promise<void>;
 }
 
 type Milestone = "started_course" | "finished_course" | "scheduled_exam" | "passed_exam" | "licensed" | "stuck";
@@ -31,10 +32,10 @@ const MILESTONES: { key: Milestone; label: string; help: string; disabledIfStage
   { key: "scheduled_exam", label: "I scheduled my exam", help: "State exam booked at PSI/Pearson.", disabledIfStageIn: ["passed_exam"] },
   { key: "passed_exam", label: "I passed my exam", help: "Exam complete with passing score.", disabledIfStageIn: ["passed_exam"] },
   { key: "licensed", label: "I am licensed", help: "License number in hand from the state." },
-  { key: "stuck", label: "I am stuck — get me help", help: "Senior agent will DM you within 1 hour." },
+  { key: "stuck", label: "I need help", help: "Add a request for help to your application." },
 ];
 
-export function ApplicantSelfReport({ applicationId, currentStage, licenseStatus }: Props) {
+export function ApplicantSelfReport({ applicationId, currentStage, licenseStatus, onReported }: Props) {
   const [busy, setBusy] = useState<Milestone | null>(null);
 
   // Don't show for licensed applicants who don't need to report course progress
@@ -43,21 +44,21 @@ export function ApplicantSelfReport({ applicationId, currentStage, licenseStatus
   async function fire(m: Milestone) {
     setBusy(m);
     try {
-      const { error } = await supabase.functions.invoke("applicant-self-report", {
+      const { data, error } = await supabase.functions.invoke<{ ok?: boolean }>("applicant-self-report", {
         body: { application_id: applicationId, milestone: m },
       });
       if (error) throw error;
+      if (data?.ok !== true) throw new Error("We couldn’t confirm this update. Try again.");
       const labels: Record<Milestone, string> = {
         started_course: "Marked: course started",
         finished_course: "Marked: course finished",
         scheduled_exam: "Marked: exam scheduled",
         passed_exam: "Marked: exam passed",
-        licensed: "Marked: licensed",
-        stuck: "Manager will reach out within 1 hour",
+        licensed: "License update submitted for verification",
+        stuck: "Help request recorded",
       };
       toast.success(labels[m]);
-      // Refresh after a short beat so the page picks up new stage
-      setTimeout(() => window.location.reload(), 1200);
+      await onReported();
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message ?? "Could not record. Try again.");
@@ -73,7 +74,7 @@ export function ApplicantSelfReport({ applicationId, currentStage, licenseStatus
           Update your progress
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          If you have moved forward but the system has not caught up, mark it here. Manager gets notified instantly.
+          Record a milestone so your team can see what has changed.
         </p>
       </CardHeader>
       <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-2">

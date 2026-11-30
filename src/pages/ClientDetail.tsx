@@ -278,6 +278,15 @@ export default function ClientDetail() {
   };
 
   if (client.isLoading) return <div className="page-enter space-y-4 px-4 pb-24 sm:px-6"><Skeleton className="h-24 w-full" /><Skeleton className="h-[620px] w-full" /></div>;
+  if (client.isError && !c) return (
+    <div className="page-enter space-y-4 px-4 pb-24 sm:px-6">
+      <PageHeader title="Couldn’t load this client" subtitle="Try the client record again or return to the pipeline." />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={client.isFetching} onClick={() => void client.refetch()}>{client.isFetching ? "Retrying…" : "Retry client record"}</Button>
+        <Button asChild variant="outline"><Link to={backTo}><ArrowLeft className="mr-1.5 h-4 w-4" /> Back to pipeline</Link></Button>
+      </div>
+    </div>
+  );
   if (!c) return <div className="page-enter space-y-4 px-4 pb-24 sm:px-6"><PageHeader eyebrow="Client not found" title="No client at this ID" subtitle="The client may have been deleted or you may not have access." /><Button asChild variant="outline"><Link to={backTo}><ArrowLeft className="mr-1.5 h-4 w-4" /> Back to pipeline</Link></Button></div>;
 
   const displayName = [c.first_name, c.last_name].filter(Boolean).join(" ") || "—";
@@ -305,7 +314,7 @@ export default function ClientDetail() {
             {dncFlags.length > 0 && <Badge variant="destructive">{dncFlags.join(" · ")}</Badge>}
             {c.phone && !c.do_not_call && <Button asChild size="sm" variant="outline"><a href={phoneHref(c.phone) ?? `tel:${c.phone}`} {...contactLinkProps(phoneHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "call_opened", p_activity_body: "Call opened from client workspace" })}><PhoneCall className="mr-1.5 h-4 w-4" /> Call</a></Button>}
             {c.phone && !c.do_not_text && <Button asChild size="sm" variant="outline"><a href={smsHref(c.phone) ?? `sms:${c.phone}`} {...contactLinkProps(smsHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "sms_opened", p_activity_body: "SMS opened from client workspace" })}><MessageSquare className="mr-1.5 h-4 w-4" /> SMS</a></Button>}
-            <SubmitDealDialog initialClient={{ id: c.id, firstName: c.first_name ?? "", lastName: c.last_name ?? "", phone: c.phone ?? "", dob: dateInput(c.date_of_birth) }} trigger={<Button size="sm" variant="outline"><ReceiptText className="mr-1.5 h-4 w-4" /> Submit Case for Design</Button>} />
+            <Button asChild size="sm" variant="outline"><Link to="/dashboard/help?tab=desk&topic=case-design"><ReceiptText className="mr-1.5 h-4 w-4" /> Get case design help</Link></Button>
             <SubmitDealDialog
               title="Mark sold — post the deal"
               description="Posting the policy is what marks this client sold: it lands on production and sends the win to Discord and Slack."

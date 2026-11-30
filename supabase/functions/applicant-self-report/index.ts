@@ -49,7 +49,7 @@ function stampForMilestone(m: Milestone): Record<string, string | null> {
     case "passed_exam":
       return { exam_passed_at: now, next_step_stage_key: "passed_exam" };
     case "licensed":
-      return { license_approved_at: now, next_step_stage_key: "passed_exam", license_status: "licensed" };
+      return { next_action: "Verify applicant-reported state license", next_action_at: now, next_action_due_at: now };
     case "stuck":
       return { next_action: "STUCK_MANAGER_INTERVENTION", next_action_at: now, next_action_due_at: now };
   }

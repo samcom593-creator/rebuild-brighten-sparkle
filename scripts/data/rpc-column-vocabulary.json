@@ -1044,6 +1044,7 @@
   "touch_inbound_leads_updated_at": "trigger",
   "touch_scheduled_calls_updated_at": "trigger",
   "track_license_milestones": "trigger",
+  "training_assignment_coverage": "jsonb",
   "training_canonical_self_id": "uuid",
   "training_progress_access": "jsonb",
   "transition_apex_deal_status": "jsonb",

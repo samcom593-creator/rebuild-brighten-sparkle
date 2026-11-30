@@ -28,7 +28,7 @@ begin
         where c.carrier = 'Ethos'
           and public.fn_carrier_pn_key(c.policy_number) = public.fn_carrier_pn_key(v_deal.policy_number)
           and regexp_replace(lower(c.client_name), '[^a-z0-9]', '', 'g') =
-              public.deal_coverage_name(v_deal.client_first_name, v_deal.client_last_name)
+              regexp_replace(lower(concat(v_deal.client_first_name, v_deal.client_last_name)), '[^a-z0-9]', '', 'g')
           and abs(c.annual_premium - v_deal.annual_premium) < 0.01) <> 1 then
     raise exception 'Carrier label correction requires a unique exact carrier record';
   end if;

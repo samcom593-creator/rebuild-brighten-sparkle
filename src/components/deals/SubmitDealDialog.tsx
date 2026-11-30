@@ -325,22 +325,6 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   }, [open, initialDeal?.carrierName, form.carrierId, carriers.data]);
 
   const carrierName = carriers.data?.find(option => option.id === form.carrierId)?.name;
-  const carrierBook = useQuery({
-    queryKey: ["agent-carrier-book", selectedAgentId, user?.id],
-    enabled: Boolean(open && user?.id && selectedAgentId && carrierName),
-    staleTime: 120_000,
-    queryFn: async () => {
-      const { data, error } = await rpc<unknown>("agent_carrier_book", { p_agent_id: selectedAgentId });
-      if (error) throw error;
-      return parseFinancePolicyBook(data, selectedAgentId);
-    },
-  });
-  const fullName = policyNameKey(form.clientFirstName + " " + form.clientLastName);
-  const previousPolicies = carrierBook.data?.policies.filter(policy =>
-    policy.client && form.clientFirstName.trim() && form.clientLastName.trim() &&
-    policyNameKey(policy.client) === fullName &&
-    policy.carrier.toLowerCase() === carrierName?.toLowerCase()
-  ) ?? [];
   const carrierProducts = useQuery({
     queryKey: ["native-deal-carrier-products", form.carrierId],
     enabled: open && Boolean(form.carrierId),
@@ -435,15 +419,51 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     },
   });
 
+  const trainingWriters = useQuery({
+    queryKey: ["native-deal-training-writers", user?.id],
+    enabled: Boolean(open && user?.id && ownAgent.data?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("my_training_deal_writers");
+      if (error) throw error;
+      return data;
+    },
+  });
+
   const availableAgents = useMemo(() => {
     const excluded = excludedAgentIds.data ?? new Set<string>();
-    const base = (isAdmin || isManager)
-      ? agentOptions.data ?? (ownAgent.data ? [ownAgent.data] : [])
-      : ownAgent.data ? [ownAgent.data] : [];
-    return base.filter((agent) => !excluded.has(agent.id));
-  }, [agentOptions.data, excludedAgentIds.data, isAdmin, isManager, ownAgent.data]);
+    const options = new Map((agentOptions.data ?? []).map((agent) => [agent.id, agent]));
+    if (ownAgent.data) options.set(ownAgent.data.id, ownAgent.data);
+    for (const agent of trainingWriters.data ?? []) {
+      if (!options.has(agent.id)) {
+        options.set(agent.id, {
+          id: agent.id,
+          displayName: agent.display_name || "Unnamed agent",
+          managerId: agent.is_assigned_manager ? null : ownAgent.data?.id ?? null,
+        });
+      }
+    }
+    return [...options.values()].filter((agent) => !excluded.has(agent.id));
+  }, [agentOptions.data, excludedAgentIds.data, ownAgent.data, trainingWriters.data]);
 
-  const writingAgent = availableAgents.find((agent) => agent.id === selectedAgentId) ?? ownAgent.data ?? null;
+  const writingAgent = availableAgents.find((agent) => agent.id === selectedAgentId);
+  const trainingManagerId = trainingWriters.data?.find((agent) => agent.is_assigned_manager)?.id;
+  const postingForTrainingManager = Boolean(writingAgent && writingAgent.id === trainingManagerId);
+  const carrierBook = useQuery({
+    queryKey: ["agent-carrier-book", selectedAgentId, user?.id],
+    enabled: Boolean(open && user?.id && selectedAgentId && carrierName && !postingForTrainingManager),
+    staleTime: 120_000,
+    queryFn: async () => {
+      const { data, error } = await rpc<unknown>("agent_carrier_book", { p_agent_id: selectedAgentId });
+      if (error) throw error;
+      return parseFinancePolicyBook(data, selectedAgentId);
+    },
+  });
+  const fullName = policyNameKey(form.clientFirstName + " " + form.clientLastName);
+  const previousPolicies = carrierBook.data?.policies.filter(policy =>
+    policy.client && form.clientFirstName.trim() && form.clientLastName.trim() &&
+    policyNameKey(policy.client) === fullName &&
+    policy.carrier.toLowerCase() === carrierName?.toLowerCase()
+  ) ?? [];
   const manager = useQuery({
     queryKey: ["native-deal-manager", writingAgent?.managerId],
     enabled: Boolean(writingAgent?.managerId),
@@ -487,10 +507,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         .eq("status", "draft")
         .maybeSingle();
       if (!active) return;
-      const draft = data as unknown as { id: string; current_section: DealSection; payload: Partial<DealForm> } | null;
+      const draft = data as unknown as { id: string; current_section: DealSection; payload: Partial<DealForm> & { writingAgentId?: string } } | null;
       if (draft) {
         setDraftId(draft.id);
-        setForm((current) => ({ ...current, ...draft.payload }));
+        const { writingAgentId, ...formFields } = draft.payload;
+        if (writingAgentId) setSelectedAgentId(writingAgentId);
+        setForm((current) => ({ ...current, ...formFields }));
         if (usesOptionalDetails(draft.payload)) setDetailsOpen(true);
         const recoveredStep = Math.max(0, SECTIONS.findIndex((section) => section.key === draft.current_section));
         setStep(recoveredStep);
@@ -537,7 +559,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       if (!form.clientDob) return "Client date of birth is required.";
     }
     if (index === 1) {
-      if (!selectedAgentId) return "A writing agent must be linked before the deal can be saved.";
+      if (!writingAgent) {
+        return selectedAgentId ? "Select an available writing agent for this deal." : "A writing agent must be linked before the deal can be saved.";
+      }
       if (!form.carrierId || !form.product.trim()) return "Carrier and product are required.";
       if (!form.applicationDate) return "Application date is required.";
       if (!normalizePolicyNumber(form.policyNumber) && !isWithinPolicyNumberGrace(form.applicationDate)) return "An application or policy number is required more than 30 days after the sale date.";
@@ -563,11 +587,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const payload = useMemo(() => ({
     ...form,
     pipelineClientId: linkedClient?.id ?? initialClient?.id,
+    writingAgentId: selectedAgentId,
     policyNumber: normalizePolicyNumber(form.policyNumber),
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
-  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id]);
+  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id, selectedAgentId]);
 
   const saveSection = async (
     section: DealSection,
@@ -852,6 +877,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const resetAfterClose = () => {
     if (!receipt && !offlineReceipt) return;
     setForm(EMPTY_FORM);
+    setSelectedAgentId(ownAgent.data?.id ?? "");
     setStep(0);
     setDraftId(null);
     setEvidence([]);
@@ -1010,16 +1036,24 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                 </div>
               )}
 
-              {(isAdmin || isManager) && availableAgents.length > 1 ? (
+              {availableAgents.length > 1 || (availableAgents.length === 1 && !writingAgent) ? (
                 <div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="deal-writing-agent">Writing agent</Label>
                     <Select value={selectedAgentId} onValueChange={setSelectedAgentId}>
                       <SelectTrigger id="deal-writing-agent" className="h-11 sm:h-10"><SelectValue placeholder="Select writing agent" /></SelectTrigger>
-                      <SelectContent>{availableAgents.map((agent) => <SelectItem key={agent.id} value={agent.id}>{agent.displayName}</SelectItem>)}</SelectContent>
+                      <SelectContent>{availableAgents.map((agent) => (
+                        <SelectItem key={agent.id} value={agent.id}>
+                          {agent.displayName}{agent.id === trainingManagerId ? " (assigned manager)" : ""}
+                        </SelectItem>
+                      ))}</SelectContent>
                     </Select>
                   </div>
-                  <ReviewItem label="Manager / upline" value={writingAgent?.managerId ? manager.data || "Loading assigned manager…" : "No manager assigned"} />
+                  {(trainingWriters.data?.length ?? 0) > 0 ? (
+                    <p className="self-center text-sm text-muted-foreground">Choose the agent who wrote the policy. Only one person needs to post it.</p>
+                  ) : (
+                    <ReviewItem label="Manager / upline" value={writingAgent?.managerId ? manager.data || "Loading assigned manager…" : "No manager assigned"} />
+                  )}
                 </div>
               ) : (
                 <p className="text-sm text-muted-foreground">

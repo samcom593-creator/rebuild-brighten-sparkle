@@ -17,25 +17,25 @@ import path from "node:path";
 // a thenable builder that returns itself for any method and resolves empty: an
 // empty list, or null once .maybeSingle()/.single() has been called, the way
 // PostgREST answers a filter that matches no row.
-function chain(single = false): unknown {
-  const target = () => chain(single);
+function chain(single = false, rows: unknown[] = []): unknown {
+  const target = () => chain(single, rows);
   return new Proxy(target, {
     get(_t, prop) {
       if (prop === "then") {
-        return (resolve: (value: unknown) => void) => resolve({ data: single ? null : [], error: null, count: 0 });
+        return (resolve: (value: unknown) => void) => resolve({ data: single ? null : rows, error: null, count: 0 });
       }
-      if (prop === "maybeSingle" || prop === "single") return () => chain(true);
-      return () => chain(single);
+      if (prop === "maybeSingle" || prop === "single") return () => chain(true, rows);
+      return () => chain(single, rows);
     },
     apply() {
-      return chain(single);
+      return chain(single, rows);
     },
   });
 }
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => chain(),
+    from: vi.fn(() => chain()),
     rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
     storage: { from: () => ({ upload: vi.fn().mockResolvedValue({ error: null }), remove: vi.fn().mockResolvedValue({}) }) },
     auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) },
@@ -56,6 +56,7 @@ vi.mock("@/components/celebrations/WinActionButton", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
+import { supabase } from "@/integrations/supabase/client";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 
 function renderDialog(ui: ReactNode) {
@@ -121,6 +122,39 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Tovar" } });
     fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "(602) 555-0142" } });
     await waitFor(() => expect(screen.getByText(/Still needed: date of birth, carrier, product, premium, face amount, lead type\./)).toBeInTheDocument());
+  });
+
+  it.each([
+    { name: "Assigned Writer (assigned manager)", isAssignedManager: true },
+    { name: "Assigned Writer", isAssignedManager: false },
+  ])("ordinary agent accounts can select $name on a training deal", async ({ name, isAssignedManager }) => {
+    vi.mocked(supabase.from).mockImplementation((relation) =>
+      chain(false, relation === "agents" ? [{ id: "writer-self", display_name: "Myself", manager_id: null }] : []) as never,
+    );
+    vi.mocked(supabase.rpc).mockImplementation((rpcName) => Promise.resolve({
+      data: rpcName === "my_training_deal_writers"
+        ? [{ id: "writer-pair", display_name: "Assigned Writer", is_assigned_manager: isAssignedManager }]
+        : null,
+      error: null,
+    }) as never);
+    const scroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+    const rendered = renderDialog(<SubmitDealDialog trigger={<button type="button">Open deal form</button>} />);
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Open deal form" }));
+      const picker = await screen.findByRole("combobox", { name: "Writing agent" });
+      expect(picker).toHaveTextContent("Myself");
+      fireEvent.keyDown(picker, { key: "ArrowDown" });
+      fireEvent.click(await screen.findByRole("option", { name }));
+      await waitFor(() => expect(picker).toHaveTextContent(name));
+      expect(screen.getByText("Choose the agent who wrote the policy. Only one person needs to post it.")).toBeInTheDocument();
+    } finally {
+      rendered.unmount();
+      if (scroll) Object.defineProperty(Element.prototype, "scrollIntoView", scroll);
+      else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      vi.mocked(supabase.from).mockImplementation(() => chain() as never);
+      vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: null } as never);
+    }
   });
 
   it("source: optional controls live inside the disclosure, the guard's pins survive, and there is one submit", () => {

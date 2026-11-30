@@ -22905,6 +22905,37 @@
     "public"
    ]
   },
+  "my_training_deal_writers.display_name": {
+   "candidates": [
+    "agents.display_name"
+   ],
+   "body_literals": [
+    "active",
+    "classroom",
+    "field",
+    "test"
+   ]
+  },
+  "my_training_deal_writers.id": {
+   "candidates": [
+    "agents.id"
+   ],
+   "body_literals": [
+    "active",
+    "classroom",
+    "field",
+    "test"
+   ]
+  },
+  "my_training_deal_writers.is_assigned_manager": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "classroom",
+    "field",
+    "test"
+   ]
+  },
   "my_unlinked_agents.agent_id": {
    "candidates": [
     "agentlink_book.agent_id"

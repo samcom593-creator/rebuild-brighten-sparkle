@@ -310,6 +310,70 @@ try {
     await db.exec('drop role coverage_fixture_owner');
     await db.exec(migration);
   });
+  await check('training pairs can post for the writer even when the assigned manager has an agent login', async () => {
+    await reset();
+    await db.exec(`
+      create type public.app_role as enum ('admin', 'manager', 'agent');
+      create function public.has_role(p_user uuid, p_role public.app_role) returns boolean
+        language sql stable security definer as $$
+          select exists (select 1 from public.user_roles where user_id = p_user and role = p_role::text)
+        $$;
+      create function public.fn_agent_is_roster_excluded(uuid) returns boolean language sql stable as $$ select false $$;
+      create table public.v_agent_training_stage(agent_id uuid primary key, stage text);
+      grant update on public.agents to authenticated;
+      alter function public.submit_apex_deal(uuid,jsonb,uuid) rename to submit_apex_deal_without_pipeline_attribution;
+    `);
+    await db.exec(definition(await read('20261127172638_deal_coverage_no_queue.sql'), 'enforce_deal_coverage_review'));
+    const liveFollowup = definition(await read('20261128155130_deal_coverage_followup.sql'), 'submit_apex_deal');
+    await db.exec(liveFollowup.replace('public.submit_apex_deal(', 'public.submit_apex_deal_without_pipeline_attribution('));
+    const pipeline = await read('20261130135000_native_deal_pipeline_attribution.sql');
+    await db.exec(definition(pipeline, 'submit_apex_deal'));
+    await db.exec(`
+      revoke all on function public.submit_apex_deal_without_pipeline_attribution(uuid,jsonb,uuid) from public,authenticated;
+      revoke all on function public.submit_apex_deal(uuid,jsonb,uuid) from public;
+      grant execute on function public.submit_apex_deal(uuid,jsonb,uuid) to authenticated;
+    `);
+    await query("insert into public.v_agent_training_stage values($1,'field')", [A.agent]);
+    await query("update public.user_roles set role='agent' where user_id=$1", [U.manager]);
+    const training = await read('20261130205000_training_deal_writer.sql');
+    await db.exec(training);
+    await db.exec(training);
+
+    const before = await counts();
+    const upwardKey = key(), downwardKey = key();
+    const upward = payload({ clientFirstName: 'Training', clientLastName: 'Handoff' });
+    const downward = payload({ clientFirstName: 'Training', clientLastName: 'Writer' });
+    await as('agent');
+    assert.deepEqual((await query('select id,is_assigned_manager from public.my_training_deal_writers()')).rows,
+      [{ id: A.manager, is_assigned_manager: true }]);
+    await denied(() => submit(key(), upward, A.other));
+    await denied(() => query('update public.agents set manager_id=$1 where id=$2', [A.other, A.agent]));
+    const managerReceipt = await submit(upwardKey, upward, A.manager);
+
+    await as('manager');
+    assert.deepEqual((await query('select id,is_assigned_manager from public.my_training_deal_writers()')).rows,
+      [{ id: A.agent, is_assigned_manager: false }]);
+    assert.equal((await submit(key(), upward, A.manager)).status, 'already_recorded');
+    const traineeReceipt = await submit(downwardKey, downward, A.agent);
+    await as('agent');
+    assert.equal((await submit(key(), downward, A.agent)).status, 'already_recorded');
+    await as('', 'anon');
+    await denied(() => query('select * from public.my_training_deal_writers()'));
+
+    await reset();
+    const postings = (await query(`select agent_id,submitted_by_user_id,annual_premium::int,source
+      from public.deals where id = any($1::uuid[]) order by agent_id`,
+      [[managerReceipt.dealId, traineeReceipt.dealId]])).rows;
+    assert.deepEqual(postings, [
+      { agent_id: A.agent, submitted_by_user_id: U.manager, annual_premium: 1200, source: 'apex_native' },
+      { agent_id: A.manager, submitted_by_user_id: U.agent, annual_premium: 1200, source: 'apex_native' },
+    ]);
+    assert.equal((await counts()).deals, before.deals + 2);
+    await query("update public.v_agent_training_stage set stage='active' where agent_id=$1", [A.agent]);
+    await as('agent');
+    await denied(() => submit(key(), upward, A.manager));
+    assert.equal((await submit(upwardKey, upward, A.manager)).dealId, managerReceipt.dealId);
+  });
   console.log(`PASS ${checks} coverage-review SQL scenarios`);
 } catch (error) {
   console.error(error?.message ?? error);

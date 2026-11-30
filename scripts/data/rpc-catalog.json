@@ -5672,6 +5672,14 @@
         "raw": ""
       }
     ],
+    "fn_guard_deal_manager_assignment": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "fn_guard_slack_verified_source": [
       {
         "all": [],
@@ -10869,6 +10877,14 @@
       }
     ],
     "my_touched_subject_ids": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "my_training_deal_writers": [
       {
         "all": [],
         "required": [],

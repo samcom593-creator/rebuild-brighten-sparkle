@@ -372,7 +372,7 @@ export default function AgentCommandDashboard() {
           <div className="min-w-0">
             <h2 className="text-base font-semibold">Start calling on Day 1</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Work your assigned leads with your manager. Post the policies you wrote. For a handoff, have your manager confirm who wrote the policy and record the deal under that writer.
+              Work your assigned leads with your manager. Either of you can post a submitted policy. Select the agent who wrote it so production goes to the right person.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 sm:shrink-0">

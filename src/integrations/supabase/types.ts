@@ -210314,6 +210314,14 @@ export type Database = {
       }
       my_recruiting_link: { Args: never; Returns: Json }
       my_referral_status: { Args: never; Returns: Json }
+      my_training_deal_writers: {
+        Args: never
+        Returns: {
+          display_name: string
+          id: string
+          is_assigned_manager: boolean
+        }[]
+      }
       my_training_next_step: { Args: never; Returns: Json }
       my_weekly_badges: {
         Args: never

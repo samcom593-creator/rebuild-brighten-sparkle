@@ -27,6 +27,8 @@ import { NeedsAttention } from "@/components/dashboard/NeedsAttention";
 import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
 import { LicensedLeadsBoard } from "@/components/dashboard/LicensedLeadsBoard";
+import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
+import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 
 // F24: the only Recharts consumer on the Home route. Lazy, and rendered only
 // after the "Trend and policy status" disclosure has been opened once, so a
@@ -96,6 +98,7 @@ export function AgentCloudHome() {
   const win = scoreboardWindow(period, throughDate, customStart);
   // The conversion strip counts inclusive days; the scoreboard window's end is exclusive.
   const range = { start: win.start, end: windowLastDay(win) };
+  const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin);
   // F24: the analytics panel mounts on the first expansion and stays mounted
   // afterwards, so re-opening does not refetch the chunk or lose chart state.
   const [analyticsOpened, setAnalyticsOpened] = useState(false);
@@ -163,17 +166,10 @@ export function AgentCloudHome() {
           training first — that placement is what moved 92 agents into the
           course. */}
       {!isAdmin && <TrainingNextStep />}
-      {/* OVERHAUL-home (Sam, 2026-10-28: "Give me better stats and make it easier for me to
-          convert"). First on the owner's Home: the funnel from a new application to a first
-          deal, every number opening the people it counts. Admin only, like its RPC. */}
-      {/* MP-MONDAY-ROLLCALL (Sam, 2026-11-22: "a very clear list on my first screen I can call").
-          First for the owner: every recent hire, the number to dial, and one tap for the result. */}
-      {/* MP-DAILY-STANDARD (Sam, 2026-11-29: "2 licensed hires every day, $14K production a day,
-          every producer 1 deal a day"). The daily floor, first on the owner's Home. */}
-      {isAdmin && <DailyStandardCard />}
-      {isAdmin && <MondayRollCall />}
-      {/* MP-MORNING-LEADS (Sam, 2026-11-23: "every person licensed ... everyone must start writing"). */}
-      {isAdmin && <LicensedLeadsBoard />}
+      {isAdmin && <DailyStandardCard compact today={todayKey}
+        verifiedHires={worklist.data?.licensed_hires_today}
+        verifiedProducers={worklist.data?.producers_at_goal_today}
+      />}
       {isAdmin && (
         <HomeDateBar
           period={period}
@@ -185,22 +181,10 @@ export function AgentCloudHome() {
           onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
         />
       )}
+      {isAdmin && <OwnerProductionWorklist query={worklist} label={win.label} />}
+      {isAdmin && <ProducerFollowUp data={worklist.data} />}
       {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
-      {/* MP-302: people waiting on a decision, between what happened and the production board. */}
-      {isAdmin && <NeedsAttention />}
       <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
-
-      {/* MP-303: manager goal tracker — each manager vs goal + Sam's projected override. */}
-      {isAdmin && (
-        <Suspense fallback={null}>
-          <ManagerGoalBoard />
-        </Suspense>
-      )}
-
-      {/* OVERHAUL-home: the all-time Ayro Financial production block that sat here is off
-          Home (Sam: remove the all-time production section). Its numbers are unchanged and
-          still live on Book of Business (/dashboard/production), which renders the same
-          AyroProductionPanel. */}
 
       <Tabs defaultValue="overview" className="space-y-4">
         <TabsList aria-label="Dashboard views">
@@ -237,9 +221,18 @@ export function AgentCloudHome() {
 
         </TabsContent>
         <TabsContent value="operations" className="space-y-4">
+          {isAdmin && <MondayRollCall />}
+          {isAdmin && <LicensedLeadsBoard />}
+          {isAdmin && <NeedsAttention />}
           <HomeOperationsSummary />
         </TabsContent>
         <TabsContent value="reports" className="space-y-4">
+          {isAdmin && <DailyStandardCard today={todayKey} />}
+          {isAdmin && (
+            <Suspense fallback={null}>
+              <ManagerGoalBoard />
+            </Suspense>
+          )}
           <RecordsAndBounties />
 
       {/* MP-338 declutter. Sam: "so much options, that looks kinda cluttery."

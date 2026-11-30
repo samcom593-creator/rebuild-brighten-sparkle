@@ -210279,6 +210279,18 @@ export type Database = {
         Returns: Json
       }
       owner_overview_settings: { Args: never; Returns: Json }
+      owner_production_worklist: {
+        Args: { p_end: string; p_start: string }
+        Returns: Json
+      }
+      owner_record_first_commission: {
+        Args: { p_agent_id: string; p_paid_on: string | null; p_statement_ref: string | null }
+        Returns: undefined
+      }
+      owner_record_production_followup: {
+        Args: { p_agent_id: string; p_next_on: string | null; p_note: string | null }
+        Returns: undefined
+      }
       owner_system_overview: { Args: never; Returns: Json }
       perf_bot_core: {
         Args: { p_floor: number; p_target: number }

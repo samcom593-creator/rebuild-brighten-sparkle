@@ -43,6 +43,8 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   // OVERHAUL-home (2026-10-29): Home's conversion strip and Selling agents. A first deal, a
   // hire or a license change elsewhere in the tab moves these numbers too.
   "home-conversions",
+  "daily-standard",
+  "owner-production-worklist",
 ] as const;
 
 export interface InvalidateOperationalTruthOptions {

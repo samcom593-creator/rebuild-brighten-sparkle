@@ -2133,6 +2133,66 @@
         "raw": ""
       }
     ],
+    "client_service_claim_deal": [
+      {
+        "all": [
+          "p_deal",
+          "p_user"
+        ],
+        "required": [
+          "p_deal",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_deal uuid"
+      }
+    ],
+    "client_service_list": [
+      {
+        "all": [
+          "p_user"
+        ],
+        "required": [
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid"
+      }
+    ],
+    "client_service_record_booking": [
+      {
+        "all": [
+          "p_canceled_at",
+          "p_email",
+          "p_event_type_uri",
+          "p_event_uri",
+          "p_first_name",
+          "p_intent",
+          "p_invitee_uri",
+          "p_no_show",
+          "p_old_invitee_uri",
+          "p_phone",
+          "p_request_key",
+          "p_scheduled_at"
+        ],
+        "required": [
+          "p_canceled_at",
+          "p_email",
+          "p_event_type_uri",
+          "p_event_uri",
+          "p_first_name",
+          "p_intent",
+          "p_invitee_uri",
+          "p_no_show",
+          "p_old_invitee_uri",
+          "p_phone",
+          "p_request_key",
+          "p_scheduled_at"
+        ],
+        "unnamed": false,
+        "raw": "p_event_type_uri text, p_intent text, p_event_uri text, p_invitee_uri text, p_scheduled_at timestamp with time zone, p_canceled_at timestamp with time zone, p_no_show boolean, p_old_invitee_uri text, p_request_key uuid, p_first_name text, p_email text, p_phone text"
+      }
+    ],
     "closer_candidates": [
       {
         "all": [],

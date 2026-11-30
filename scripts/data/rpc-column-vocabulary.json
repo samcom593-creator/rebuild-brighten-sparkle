@@ -69,6 +69,7 @@
   "apex_records_and_bounties": "jsonb",
   "apex_render_plaque": "text",
   "apex_set_agent_contract_status": "agent_carrier_comp",
+  "apex_request_dialer_access": "jsonb",
   "apex_submit_support_request": "uuid",
   "apex_support_requests": "jsonb",
   "apex_toolkit_can_work_application": "boolean",

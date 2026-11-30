@@ -34,6 +34,13 @@ describe("Slack primary-app rollout", () => {
     expect(dispatcher).toContain('event.aggregate_type !== "agent"');
     expect(applicantConfirmation).not.toContain("SlackJoinCard");
     expect(agentCard).not.toContain("join.slack.com");
+    for (const file of [
+      "src/components/onboarding/ApplicantHome.tsx",
+      "src/pages/ApplicantCheckin.tsx",
+      "src/components/dashboard/AgentOnboardingStepper.tsx",
+      "src/components/dashboard/AddAgentModal.tsx",
+      "src/lib/apexConfig.ts",
+    ]) expect(source(file)).not.toMatch(/join\.slack\.com|TEAM_COMMUNITY_LINKS/);
   });
 
   it("accepts only authenticated reminder calls and exposes aggregate dry-run data", () => {

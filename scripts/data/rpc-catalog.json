@@ -826,6 +826,14 @@
         "raw": "p_name text, p_tier text, p_amount numeric, p_date date, p_photo_url text DEFAULT NULL::text"
       }
     ],
+    "apex_request_dialer_access": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "apex_set_agent_contract_status": [
       {
         "all": [

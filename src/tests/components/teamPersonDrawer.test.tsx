@@ -6,7 +6,7 @@ import { agent, fakeBackend } from "../helpers/reviewFixtures";
 import { teamProfile } from "../helpers/teamProfileFixtures";
 import { rosterRow } from "../helpers/teamRosterFixtures";
 
-const auth = vi.hoisted(() => ({ isAdmin: true, isManager: false, isVaManager: false, isVa: false }));
+const auth = vi.hoisted(() => ({ user: { id: "staff-user" }, isAdmin: true, isManager: false, isVaManager: false, isVa: false }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth }));
 vi.mock("@/shared/realtime/useRealtimeTable", () => ({ useRealtimeTable: vi.fn() }));
 vi.mock("@/hooks/useProductionRealtime", () => ({ useProductionRealtime: vi.fn() }));

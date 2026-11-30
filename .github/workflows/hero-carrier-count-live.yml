@@ -64,12 +64,13 @@ jobs:
       # warns without reddening it.
       - name: Probe live Hero carrier count vs landing_live_stats()
         run: |
-          node scripts/check-hero-carrier-count-live.mjs; code=$?
+          code=0
+          node scripts/check-hero-carrier-count-live.mjs || code=$?
           if [ "$code" = "3" ]; then
             echo "::warning::hero-carrier-count UNRESOLVED — could not get an authoritative landing_live_stats() read (transient site/bundle/RPC 5xx/timeout/DNS/non-JSON) or the frontend canonical was underivable. Not failing; re-run to confirm."
             exit 0
           fi
-          exit $code
+          exit "$code"
       - name: Post failure summary
         if: failure()
         run: |

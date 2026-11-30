@@ -27,7 +27,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { toast } from "sonner";
-import { SCHEDULING_LINKS, TEAM_COMMUNITY_LINKS, ONBOARDING_CONTACT } from "@/lib/apexConfig";
+import { COMPANY_HUB } from "@/components/recruiting/SlackJoinCard";
+import { SCHEDULING_LINKS, ONBOARDING_CONTACT } from "@/lib/apexConfig";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 import { cn } from "@/lib/utils";
 import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
@@ -152,10 +153,10 @@ function buildCompleteLaunchSteps(
     {
       key: "slack",
       label: `Join the ${BRAND.shortName} Slack`,
-      detail: slack?.detail ?? "Join the team workspace for launch support, announcements, and daily help.",
+      detail: "Accept the workspace invite sent to your hiring email, then open the company hub.",
       status: slack?.status === "complete" ? "complete" : "available",
-      action_label: slack?.status === "complete" ? null : "Join Slack",
-      action_url: slack?.status === "complete" ? null : (slack?.action_url ?? TEAM_COMMUNITY_LINKS.slack),
+      action_label: slack?.status === "complete" ? null : "Open Slack",
+      action_url: slack?.status === "complete" ? null : COMPANY_HUB.url,
     },
     {
       key: "license",

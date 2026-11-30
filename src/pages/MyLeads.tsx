@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -377,9 +377,32 @@ export default function MyLeads() {
     if (g) g.leads.push(r);
     else groups.push({ id: r.bundle_id, name: r.bundle_name, note: r.bundle_note, format: r.format, leads: [r] });
   }
+  const dialerRequest = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("apex_request_dialer_access");
+      if (error) throw error;
+      if (!data || typeof data !== "object" || !("request_id" in data)) throw new Error("The request receipt is missing.");
+      return data;
+    },
+    onSuccess: () => toast.success("Dialer request saved. Track it in Support Desk."),
+    onError: () => toast.error("Could not save the dialer request. Retry or use Support Desk."),
+  });
   return (
     <div className="space-y-6">
-      <PageHeader title="My Leads" subtitle="Leads given to you to work. Call, then tap what happened." />
+      <PageHeader
+        title="My Leads"
+        subtitle="Leads given to you to work. Call, then record what happened."
+        primaryAction={
+          dialerRequest.isSuccess ? (
+            <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track dialer request</Link></Button>
+          ) : (
+            <Button type="button" disabled={dialerRequest.isPending} onClick={() => dialerRequest.mutate()}>
+              <Phone className="mr-2 h-4 w-4" aria-hidden />
+              {dialerRequest.isPending ? "Requesting…" : "Get a Dialer"}
+            </Button>
+          )
+        }
+      />
       <LeadStatePrompt />
       {q.isSuccess && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm">

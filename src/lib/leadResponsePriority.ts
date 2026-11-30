@@ -50,6 +50,10 @@ export function leadResponsePriority(lead: LeadResponseRow, now = Date.now()): L
 export function compareLeadResponse(a: LeadResponseRow, b: LeadResponseRow, now = Date.now()): number {
   const first = leadResponsePriority(a, now), second = leadResponsePriority(b, now);
   if (first.rank !== second.rank) return first.rank - second.rank;
+  if (first.kind === "first_outcome" || first.kind === "retry") {
+    const producerPriority = Number(b.attrs?.pos_departed_producer === true) - Number(a.attrs?.pos_departed_producer === true);
+    if (producerPriority !== 0) return producerPriority;
+  }
   // Missing dates keep their unknown state and stable server order after dated rows.
   if (first.sortAt === null) return second.sortAt === null ? 0 : 1;
   if (second.sortAt === null) return -1;

@@ -99,6 +99,24 @@ describe("My Leads work list", () => {
     await waitFor(() => expect(rowNames()).toEqual(["Lead1", "Lead2", "Lead3", "Lead4"]));
   });
 
+  it("filters by policy age and keeps leads with no policy date separate", async () => {
+    db.leads = [
+      lead(1, { attrs: { pos_source: "Americo", pos_policy_age: "under_9mo" } }),
+      lead(2, { attrs: { pos_source: "Americo", pos_policy_age: "9mo_plus", pos_departed_producer: true } }),
+      lead(3, { quality_tier: "pos" }),
+    ];
+    renderPage("/dashboard/my-leads?category=pos");
+    await screen.findAllByTestId("lead-row");
+    expect(rowNames()).toEqual(["Lead2", "Lead1", "Lead3"]);
+    const age = screen.getByRole("combobox", { name: "Policy age" });
+    fireEvent.change(age, { target: { value: "under_9mo" } });
+    expect(rowNames()).toEqual(["Lead1"]);
+    fireEvent.change(age, { target: { value: "9mo_plus" } });
+    expect(rowNames()).toEqual(["Lead2"]);
+    fireEvent.change(age, { target: { value: "unknown" } });
+    expect(rowNames()).toEqual(["Lead3"]);
+  });
+
   it("recording a result on the open lead opens the next one down", async () => {
     renderPage();
     await screen.findAllByTestId("lead-row");

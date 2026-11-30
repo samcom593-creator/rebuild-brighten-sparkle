@@ -97,12 +97,16 @@ describe("Lead Manager pools", () => {
     })));
     fireEvent.click(screen.getByRole("button", { name: "Policy-info POS" }));
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
-      fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory"] }) }),
+      fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory"], sort: "departed" }) }),
     })));
     await screen.findByRole("option", { name: "Americo" });
     fireEvent.change(screen.getByLabelText("Reported policy carrier"), { target: { value: "pos_carrier:americo" } });
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
       fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory", "pos_carrier:americo"] }) }),
+    })));
+    fireEvent.change(screen.getByRole("combobox", { name: "Policy age" }), { target: { value: "pos_age:9mo_plus" } });
+    await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
+      fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory", "pos_carrier:americo", "pos_age:9mo_plus"], sort: "departed" }) }),
     })));
   });
 

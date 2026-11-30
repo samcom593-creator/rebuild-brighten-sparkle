@@ -462,7 +462,7 @@ export default function LeadManager() {
   // Shared tap-roster (see useAgentRoster above) — the same list BundleManage taps from.
   const agentsRoster = useAgentRoster();
   const agents = agentsRoster.roster;
-  const refreshAgents = agentsRoster.refetch;
+  const refreshAgents = () => { void agentsRoster.refetch(); };
   // internal-nav-href-allow:auth-recovery — a dead/stale session needs a full app reboot, not an in-SPA nav that keeps the broken client in memory.
   const goLogin = () => window.location.assign("/login");
 

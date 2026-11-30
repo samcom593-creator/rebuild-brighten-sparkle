@@ -33,6 +33,8 @@ import { ensureCurrentAgentRecord } from "@/lib/ensureCurrentAgentRecord";
 import { useAuth } from "@/hooks/useAuth";
 import { GoalTrackerCard } from "@/components/dashboard/GoalTrackerCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { useAgentMomentum } from "@/hooks/useAgentMomentum";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -141,6 +143,7 @@ export default function AgentCommandDashboard() {
   usePageTitle("Command Center · Galaxy");
   const { user, isAdmin } = useAuth();
   const queryClient = useQueryClient();
+  const momentum = useAgentMomentum(!isAdmin);
 
   // ── Resolve current agent id ────────────────────────────────────────────
   // NOTE: All hooks below must run unconditionally (including for admins)
@@ -222,7 +225,8 @@ export default function AgentCommandDashboard() {
   // projected" tile showed a spinner. Comp % comes from the agent's own goal, as it always did
   // whenever this returned nothing.
 
-  const monthYear = format(new Date(), "yyyy-MM");
+  const businessToday = useBusinessToday();
+  const monthYear = businessToday.slice(0, 7);
   const goal = useQuery({
     queryKey: ["goal-self", agentId, monthYear],
     enabled: !isAdmin && !!agentId,
@@ -283,17 +287,16 @@ export default function AgentCommandDashboard() {
   }, [daily.data]);
 
   // Goal pacing — projection to month end
-  const today = new Date();
-  const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-  const dayOfMonth = today.getDate();
+  const [year, month, dayOfMonth] = businessToday.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const monthProgressPct = (dayOfMonth / daysInMonth) * 100;
   const incomeGoal = Number(goal.data?.income_goal ?? 0);
   // An unset personal comp rate cannot support an income projection.
   const rawCompPct = goal.data?.comp_percentage;
-  const hasCompSet = rawCompPct !== null && rawCompPct !== undefined && Number.isFinite(Number(rawCompPct)) && Number(rawCompPct) >= 0;
+  const hasCompSet = rawCompPct !== null && rawCompPct !== undefined && Number.isFinite(Number(rawCompPct)) && Number(rawCompPct) > 0;
   const compPct = hasCompSet ? Number(rawCompPct) / 100 : null;
-  const monthApProjected = dayOfMonth > 0 ? (apMtd / dayOfMonth) * daysInMonth : 0;
-  const monthCommissionProjected = compPct === null ? null : monthApProjected * compPct;
+  const monthApProjected = stats?.ap_mtd != null && Number.isFinite(apMtd) ? (apMtd / dayOfMonth) * daysInMonth : null;
+  const monthCommissionProjected = compPct === null || monthApProjected === null ? null : monthApProjected * compPct;
   const goalProgressPct = incomeGoal > 0 && monthCommissionProjected !== null
     ? Math.min(100, (monthCommissionProjected / incomeGoal) * 100)
     : 0;
@@ -317,6 +320,12 @@ export default function AgentCommandDashboard() {
   // Only celebrate a real rank. On a new month 97 agents tie at rank 7 with $0 MTD;
   // without the ap_mtd>0 gate they all render "Top 10 · #7" despite zero production.
   const isStrong = Number(stats?.ap_mtd ?? 0) > 0 && (stats?.rank_agency_mtd ?? 999) <= 10;
+
+  const shortcut = momentum.data?.focus === "income"
+    ? { to: "/dashboard/finances?tab=commissions", label: "View commissions" }
+    : momentum.data?.focus === "training" || meAgent?.license_status !== "licensed"
+      ? { to: "/dashboard/training", label: "Open training" }
+      : { to: "/dashboard/my-leads", label: "Work my leads" };
 
   return (
     <div className="page-enter px-4 sm:px-6 pb-24 space-y-5">
@@ -346,11 +355,7 @@ export default function AgentCommandDashboard() {
         accent={isStrong ? "emerald" : "primary"}
         primaryAction={
           <Button asChild size="sm">
-            {meAgent?.license_status === "licensed" ? (
-              <Link to="/dashboard/my-leads">Work my leads <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden /></Link>
-            ) : (
-              <Link to="/dashboard/training">Open training <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden /></Link>
-            )}
+            <Link to={shortcut.to}>{shortcut.label} <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden /></Link>
           </Button>
         }
         secondaryActions={
@@ -372,6 +377,8 @@ export default function AgentCommandDashboard() {
 
       {/* ── NEXT STEP CARD — what's the next concrete move ───── */}
       {agentId && <NextStepCard agent_id={agentId} />}
+
+      <MyDailyStandard />
 
       {agentId && meAgent?.license_status !== "licensed" ? (
         <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -404,7 +411,6 @@ export default function AgentCommandDashboard() {
 
       {/* ── 4 KPI TILES ───────────────────────────────────────── */}
       {/* MP-303: this agent's production goal + pace + projected income. */}
-      <MyDailyStandard />
       <GoalTrackerCard agentId={agentId} scope="personal" />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -427,7 +433,7 @@ export default function AgentCommandDashboard() {
         />
         <KpiTile
           icon={CircleDollarSign}
-          label="Commission projected"
+          label="Estimated month-end commission"
           value={monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}
           subValue={!hasCompSet ? "Set your comp rate to see an estimate" : incomeGoal > 0 ? `${fmtPct(goalProgressPct)} of $${fmtNum(incomeGoal)} goal` : "Set a monthly goal →"}
           color="text-primary"
@@ -3855,10 +3861,8 @@ function StatRowCard({ icon: Icon, label, value, color, onClick }: StatRowCardPr
 
 function ParityGapPanels() {
   // 2026-06-15 v6.6: WoW moved to DashboardPulseGroup at top of page (Sam directive).
-  // SLA spans full width since only 3 items remain · 2-col grid with col-span-2 on SLA.
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      <PersonalPacePanel />
       <ProductMixPanel />
       <RecruiterContactSlaPanel />
     </div>
@@ -3873,141 +3877,6 @@ function DashboardPulseGroup() {
       <HirePace12WPanel />
       <StateProductionPanel />
       <CommissionProjectionPanel />
-    </div>
-  );
-}
-
-// ── PANEL · PERSONAL PRODUCTION PACE · MTD vs LMTD ──────────────────
-function PersonalPacePanel() {
-  const { user } = useAuth();
-  const userId = (user as any)?.id ?? null;
-
-  // Resolve admin's al_user_id once (used to filter the snapshot)
-  const me = useQuery({
-    queryKey: ["my-al-user-id", userId],
-    enabled: !!userId,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("agents" as never)
-        .select("al_user_id, display_name")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      return data as { al_user_id: number | null; display_name: string | null } | null;
-    },
-  });
-  const alUid = me.data?.al_user_id ?? null;
-
-  const pace = useQuery({
-    queryKey: ["personal-pace", alUid],
-    enabled: !!alUid,
-    refetchInterval: 300_000,
-    queryFn: async () => {
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 10);
-      const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().slice(0, 10);
-      const dayOfMonth = now.getDate();
-      const lastMonthSameDayStr = new Date(now.getFullYear(), now.getMonth() - 1, dayOfMonth).toISOString().slice(0, 10);
-      const today = now.toISOString().slice(0, 10);
-
-      const [mtdRes, lmtdSameDayRes, lmtdFullRes] = await Promise.all([
-        supabase.from("agentlink_deals_snapshot" as never)
-          .select("annual_premium", { count: "exact" })
-          .eq("user_id", alUid)
-          .gte("effective_date", monthStart)
-          .lte("effective_date", today),
-        supabase.from("agentlink_deals_snapshot" as never)
-          .select("annual_premium", { count: "exact" })
-          .eq("user_id", alUid)
-          .gte("effective_date", lastMonthStart)
-          .lte("effective_date", lastMonthSameDayStr),
-        supabase.from("agentlink_deals_snapshot" as never)
-          .select("annual_premium", { count: "exact" })
-          .eq("user_id", alUid)
-          .gte("effective_date", lastMonthStart)
-          .lte("effective_date", lastMonthEnd),
-      ]);
-
-      const sum = (rows: any) => (rows ?? []).reduce((s: number, r: any) => s + Number(r.annual_premium ?? 0), 0);
-      const mtdAp = sum(mtdRes.data);
-      const lmtdSameDayAp = sum(lmtdSameDayRes.data);
-      const lmtdFullAp = sum(lmtdFullRes.data);
-      const mtdDeals = mtdRes.count ?? 0;
-      const lmtdSameDayDeals = lmtdSameDayRes.count ?? 0;
-      const lmtdFullDeals = lmtdFullRes.count ?? 0;
-      const daysIntoMonth = dayOfMonth;
-      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const projectedAp = daysIntoMonth > 0 ? (mtdAp / daysIntoMonth) * daysInMonth : 0;
-
-      return { mtdAp, lmtdSameDayAp, lmtdFullAp, mtdDeals, lmtdSameDayDeals, lmtdFullDeals, projectedAp, daysIntoMonth, daysInMonth };
-    },
-  });
-
-  const p = pace.data;
-  const apDeltaPct = p && p.lmtdSameDayAp > 0 ? ((p.mtdAp - p.lmtdSameDayAp) / p.lmtdSameDayAp) * 100 : 0;
-  const dealsDelta = p ? p.mtdDeals - p.lmtdSameDayDeals : 0;
-
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-emerald-300">MY PACE · MTD vs LMTD</p>
-          </div>
-          {p && (
-            <Badge variant="outline" className={`text-[11px] uppercase tracking-widest ${apDeltaPct >= 0 ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-rose-400/40 bg-rose-400/10 text-rose-200"}`}>
-              {apDeltaPct >= 0 ? "▲" : "▼"} {Math.abs(apDeltaPct).toFixed(1)}%
-            </Badge>
-          )}
-        </div>
-        {pace.isLoading ? (
-          <div className="space-y-2">{Array.from({length:3}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-10 bg-white/[0.04]" />)}</div>
-        ) : !alUid ? (
-          <p className="text-12 text-white/60 italic">Personal pace reads AgentLink history only, and you have none. Your posted deals are on the <Link to="/dashboard/leaderboard" className="underline">Leaderboard</Link>.</p>
-        ) : !p ? (
-          <p className="text-12 text-white/60">Personal pace reads AgentLink history only. Deals you post in Galaxy show on the <Link to="/dashboard/leaderboard" className="underline">Leaderboard</Link>.</p>
-        ) : (
-          <>
-            <div className="grid gap-4 grid-cols-1 sm:grid-cols-3 mb-4">
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">MTD · AP</p>
-                <p className="text-[28px] leading-none font-black tabular-nums text-emerald-300">{fmtUsd(p.mtdAp, true)}</p>
-                <p className="text-[11px] text-white/40 tabular-nums">{p.mtdDeals} deals · day {p.daysIntoMonth}/{p.daysInMonth}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">LMTD · same period</p>
-                <p className="text-[28px] leading-none font-black tabular-nums text-white">{fmtUsd(p.lmtdSameDayAp, true)}</p>
-                <p className="text-[11px] text-white/40 tabular-nums">{p.lmtdSameDayDeals} deals · {dealsDelta >= 0 ? "+" : ""}{dealsDelta} vs now</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">PROJECTED · EOM</p>
-                <p className="text-[28px] leading-none font-black tabular-nums text-amber-300">{fmtUsd(p.projectedAp, true)}</p>
-                <p className="text-[11px] text-white/40 tabular-nums">last month full: {fmtUsd(p.lmtdFullAp, true)}</p>
-              </div>
-            </div>
-            <div className="pt-3 border-t border-white/[0.06]">
-              <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1.5">PACE BAR</p>
-              <div className="relative h-2 rounded-full bg-white/[0.04] overflow-hidden">
-                <div
-                  className="h-full bg-emerald-400/60 transition-all"
-                  style={{ width: `${Math.min(100, p.lmtdFullAp > 0 ? (p.projectedAp / p.lmtdFullAp) * 100 : 0).toFixed(1)}%` }}
-                />
-              </div>
-              <p className="text-[11px] text-white/40 mt-1 tabular-nums">
-                {p.lmtdFullAp > 0 ? `${((p.projectedAp / p.lmtdFullAp) * 100).toFixed(0)}% of last month's full month` : "First full month coming up"}
-              </p>
-            </div>
-          </>
-        )}
-      </div>
     </div>
   );
 }

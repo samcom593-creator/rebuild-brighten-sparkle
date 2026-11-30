@@ -50,9 +50,9 @@ function row(rank: number, name: string, ap: number, deals: number, est: number 
 
 function payload(fullReader: boolean) {
   return {
-    access: "team", full_reader: fullReader, as_of: "2026-10-29T18:00:00Z",
+    access: "team", full_reader: fullReader, income_basis: fullReader ? "contract" : "flat_80", as_of: "2026-10-29T18:00:00Z",
     window_start: "2026-10-01", window_end: "2026-10-30", month_start: "2026-10-01", month_end: "2026-11-01", minimum: 5000,
-    rows: [row(1, "Jontay Taylor", 41307.32, 24, fullReader ? 24784.39 : null), row(2, "Edwin Ac-lumor", 38302, 23, fullReader ? 22981.2 : null)],
+    rows: [row(1, "Jontay Taylor", 41307.32, 24, fullReader ? 24784.39 : 33045.86), row(2, "Edwin Ac-lumor", 38302, 23, fullReader ? 22981.2 : 30641.6)],
     me: null, below_bar_ap: fullReader ? 1411 : null, agency_gap: [],
   };
 }
@@ -90,12 +90,14 @@ describe("BoardLive", () => {
     expect(screen.getByText(/Jontay Taylor leads · next milestone \$45,000/)).toBeInTheDocument();
   });
 
-  it("never shows an agent anyone's income estimate", async () => {
+  it("shows the flat 80% leaderboard illustration to an agent", async () => {
     db.board = payload(false);
     renderBoard();
     await screen.findByText("Jontay Taylor");
-    expect(screen.queryByText("Est. earnings")).not.toBeInTheDocument();
-    expect(screen.queryByText("Est. income")).not.toBeInTheDocument();
+    expect(screen.getByText("Est. earnings")).toBeInTheDocument();
+    expect(screen.getAllByText("Est. income")).toHaveLength(2);
+    expect(screen.getByText(/Estimated income uses 80%/)).toBeInTheDocument();
+    expect(screen.getByText("$33,046")).toBeInTheDocument();
   });
 
   it("shows last month for ?m=-1", async () => {

@@ -211,12 +211,25 @@ describe("Leaderboard", () => {
     expect(within(departed).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("shows the income estimate only on rows the server sent it for", async () => {
+  it("shows the uniform estimate for all ranked teammates", async () => {
+    const appBoard = payload();
+    db.board = { ...appBoard, income_basis: "flat_80", rows: appBoard.rows.map((row) => ({
+      ...row, est_earnings: Number((row.ap * 0.8).toFixed(2)),
+    })) };
+    renderPage();
+    await screen.findByText("Jontay Taylor");
+    expect(within(rowOf("Meja L Maka")).getByText(/est\. income \$8,164/)).toBeInTheDocument();
+    expect(within(rowOf("Jontay Taylor")).getByText(/est\. income \$33,046/)).toBeInTheDocument();
+    expect(screen.getByText(/Estimated income uses 80%/)).toBeInTheDocument();
+  });
+
+  it("shows recorded admin estimates and omits missing contract rates", async () => {
+    db.board = { ...payload(), income_basis: "contract", full_reader: true };
     renderPage();
     await screen.findByText("Jontay Taylor");
     expect(within(rowOf("Meja L Maka")).getByText(/est\. income \$6,123/)).toBeInTheDocument();
     expect(within(rowOf("Jontay Taylor")).queryByText(/est\. income/)).not.toBeInTheDocument();
-    expect(screen.getAllByText(/est\. income/)).toHaveLength(1);
+    expect(screen.getByText(/uses recorded contract rates/)).toBeInTheDocument();
   });
 
   it("says a failed cheer failed, with no burst", async () => {

@@ -4,10 +4,15 @@
 // coaching written about them. RLS does the scoping: rmca_self_read and readymode_agent_coaching_self_read return only
 // the signed-in agent's rows, and call_audio_for() serves only the muted copy of their own calls.
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Mic } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, ChevronDown, Mic } from "lucide-react";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { GlassCard } from "@/components/ui/glass-card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { agentMomentumKey, saveCallReview, useAgentMomentum } from "@/hooks/useAgentMomentum";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
 import { GradeBreakdown } from "@/components/calltraining/GradeBreakdown";
@@ -59,6 +64,7 @@ export function MyCallsPanel() {
   const calls = useQuery({ queryKey: ["my-graded-calls", user?.id], queryFn: fetchMine, enabled: !!user && !isLoading, staleTime: 5 * 60_000, gcTime: 0 });
   const coach = useQuery({ queryKey: ["my-coaching-name", user?.id], queryFn: fetchMyCoachingName, enabled: !!user && !isLoading, staleTime: 10 * 60_000, gcTime: 0 });
   const [openId, setOpenId] = useState<string | null>(null);
+  const momentum = useAgentMomentum();
   const list = calls.data ?? [];
   // Nothing graded about this agent yet: the team library below still teaches.
   if (list.length === 0 && !coach.data) return null;
@@ -98,6 +104,7 @@ export function MyCallsPanel() {
                         </div>
                       )}
                       {c.coaching_notes && <p><span className="font-semibold">Coaching note:</span> {c.coaching_notes}</p>}
+                      <CallReviewCredit key={c.call_id} callId={c.call_id} reviewed={momentum.data?.reviewed_call_ids?.includes(c.call_id) === true} />
                     </div>
                   )}
                 </li>
@@ -107,5 +114,29 @@ export function MyCallsPanel() {
         </GlassCard>
       )}
     </div>
+  );
+}
+
+
+function CallReviewCredit({ callId, reviewed }: { callId: string; reviewed: boolean }) {
+  const { user } = useAuth();
+  const cache = useQueryClient();
+  const [note, setNote] = useState("");
+  const save = useMutation({
+    mutationFn: () => saveCallReview(callId, note),
+    onSuccess: ({ points_awarded }) => {
+      void cache.invalidateQueries({ queryKey: agentMomentumKey(user?.id) });
+      toast.success(points_awarded ? "+10 points for your call review" : "Review already recorded");
+    },
+    onError: () => toast.error("This review did not save. Check the note and retry."),
+  });
+  if (reviewed || save.isSuccess) return <p role="status" className="flex items-center gap-2 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" aria-hidden /> Review recorded</p>;
+  return (
+    <form className="space-y-2 border-t border-border pt-3" onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
+      <Label htmlFor={`review-${callId}`}>What will you do differently on your next call?</Label>
+      <Textarea id={`review-${callId}`} minLength={12} maxLength={300} required rows={2} value={note}
+        onChange={event => setNote(event.target.value)} placeholder="Write one coaching takeaway without any client details." />
+      <Button type="submit" size="sm" className="min-h-11" disabled={note.trim().length < 12 || save.isPending}>{save.isPending ? "Saving…" : "Save review · +10 points"}</Button>
+    </form>
   );
 }

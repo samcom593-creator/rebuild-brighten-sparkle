@@ -25,6 +25,7 @@ import { isDayKey, isScoreboardPeriod, scoreboardWindow, windowLastDay, type Sco
 import { HomeDateBar } from "@/components/dashboard/HomeDateBar";
 import { NeedsAttention } from "@/components/dashboard/NeedsAttention";
 import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
+import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
 import { LicensedLeadsBoard } from "@/components/dashboard/LicensedLeadsBoard";
 
 // F24: the only Recharts consumer on the Home route. Lazy, and rendered only
@@ -167,6 +168,9 @@ export function AgentCloudHome() {
           deal, every number opening the people it counts. Admin only, like its RPC. */}
       {/* MP-MONDAY-ROLLCALL (Sam, 2026-11-22: "a very clear list on my first screen I can call").
           First for the owner: every recent hire, the number to dial, and one tap for the result. */}
+      {/* MP-DAILY-STANDARD (Sam, 2026-11-29: "2 licensed hires every day, $14K production a day,
+          every producer 1 deal a day"). The daily floor, first on the owner's Home. */}
+      {isAdmin && <DailyStandardCard />}
       {isAdmin && <MondayRollCall />}
       {/* MP-MORNING-LEADS (Sam, 2026-11-23: "every person licensed ... everyone must start writing"). */}
       {isAdmin && <LicensedLeadsBoard />}

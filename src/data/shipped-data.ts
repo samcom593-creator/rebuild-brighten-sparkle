@@ -4699,6 +4699,10 @@ export const SHIPPED: ShippedItem[] = [
   },
   {
     ts: "today",
+    label: "Daily standard on Home: $14K + 2 hires + 1 deal per producer",
+  },
+  {
+    ts: "today",
     label: "Landing performance trimmed",
   },
   {

@@ -32,6 +32,7 @@ import { AGENT_NAME_FALLBACK } from "@/shared/api/agentDisplayNames";
 import { ensureCurrentAgentRecord } from "@/lib/ensureCurrentAgentRecord";
 import { useAuth } from "@/hooks/useAuth";
 import { GoalTrackerCard } from "@/components/dashboard/GoalTrackerCard";
+import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -402,6 +403,7 @@ export default function AgentCommandDashboard() {
 
       {/* ── 4 KPI TILES ───────────────────────────────────────── */}
       {/* MP-303: this agent's production goal + pace + projected income. */}
+      <MyDailyStandard />
       <GoalTrackerCard agentId={agentId} scope="personal" />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

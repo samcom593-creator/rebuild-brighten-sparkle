@@ -1552,6 +1552,12 @@
       "pushed_at",
       "subscriber_id"
     ],
+    "apex_perf_probe": [
+      "at",
+      "id",
+      "label",
+      "plan"
+    ],
     "apex_scheduled_calls": [
       "call_type",
       "called_at",
@@ -2999,6 +3005,44 @@
       "rate",
       "source_version"
     ],
+    "consumer_import_batches": [
+      "batch_key",
+      "created_at",
+      "created_by",
+      "id",
+      "receipt",
+      "source_key",
+      "source_kind",
+      "source_name"
+    ],
+    "consumer_import_rows": [
+      "batch_id",
+      "created_at",
+      "id",
+      "issues",
+      "lead_id",
+      "payload",
+      "resolved_by_row_id",
+      "row_key",
+      "source_key",
+      "source_row",
+      "status"
+    ],
+    "consumer_policy_observations": [
+      "amount_cadence",
+      "carrier",
+      "id",
+      "import_row_id",
+      "lead_id",
+      "observed_at",
+      "ownership_claim",
+      "policy_number",
+      "product",
+      "source_policy_date",
+      "source_status",
+      "supplier_amount",
+      "verified_at"
+    ],
     "contact_history": [
       "agent_id",
       "application_id",
@@ -3929,6 +3973,35 @@
       "position",
       "relationship"
     ],
+    "deal_coverage_post_permits": [
+      "agent_id",
+      "idempotency_key",
+      "owner_user_id",
+      "transaction_id"
+    ],
+    "deal_coverage_reviews": [
+      "agent_id",
+      "created_at",
+      "deal_id",
+      "decision_reason",
+      "draft_id",
+      "evidence_hash",
+      "id",
+      "idempotency_key",
+      "manager_agent_id",
+      "match_signals",
+      "matched_deal_ids",
+      "owner_user_id",
+      "payload_hash",
+      "resolution",
+      "resolved_at",
+      "resolved_by",
+      "reviewed_at",
+      "reviewed_by",
+      "status",
+      "updated_at",
+      "version"
+    ],
     "deal_drafts": [
       "created_at",
       "current_section",
@@ -4318,6 +4391,46 @@
       "sub_agency",
       "sub_agency_agent_id",
       "updated_at"
+    ],
+    "ethos_consumer_campaigns": [
+      "approved_at",
+      "approved_by",
+      "campaign_key",
+      "coverage_url",
+      "created_at",
+      "owner_user_id",
+      "sends_enabled",
+      "template_version"
+    ],
+    "ethos_consumer_deliveries": [
+      "attempted_at",
+      "audience_token",
+      "campaign_key",
+      "claim_id",
+      "email",
+      "id",
+      "lead_id",
+      "provider_id",
+      "queued_at",
+      "queued_by",
+      "reason",
+      "scope_evidence",
+      "settled_at",
+      "source_batch_id",
+      "state",
+      "status"
+    ],
+    "ethos_consumer_license_scope": [
+      "ethos_eligible",
+      "ethos_evidence_ref",
+      "ethos_verified_at",
+      "license_evidence_ref",
+      "license_expires_at",
+      "license_status",
+      "license_verified_at",
+      "owner_user_id",
+      "state",
+      "verified_by"
     ],
     "ethos_live_policies": [
       "amount",
@@ -4970,6 +5083,26 @@
       "raw_status",
       "received_at"
     ],
+    "interview_disposition_receipts": [
+      "actor_user_id",
+      "after_application",
+      "after_interview",
+      "after_progress",
+      "application_id",
+      "before_application",
+      "before_interview",
+      "before_progress",
+      "can_undo",
+      "contact_log_id",
+      "contact_log_receipt",
+      "created_at",
+      "id",
+      "interview_id",
+      "outcome",
+      "sequence",
+      "undone_at",
+      "undone_by"
+    ],
     "interview_event_activity": [
       "action",
       "actor_user_id",
@@ -5142,6 +5275,7 @@
       "attempts",
       "attrs",
       "bundle_id",
+      "callback_at",
       "email",
       "first_name",
       "id",
@@ -5150,6 +5284,7 @@
       "last_disposition",
       "last_name",
       "lead_id",
+      "next_action",
       "phone10",
       "quality_reason",
       "quality_tier",
@@ -5171,6 +5306,11 @@
       "id",
       "name",
       "note"
+    ],
+    "lead_contact_dnc": [
+      "phone10",
+      "recorded_at",
+      "recorded_source"
     ],
     "lead_counter": [
       "count",
@@ -5203,7 +5343,8 @@
       "last_error",
       "refreshed_at",
       "rows",
-      "started_at"
+      "started_at",
+      "steps"
     ],
     "lead_pool_stats": [
       "computed_at",
@@ -5602,6 +5743,20 @@
       "source",
       "state",
       "tags",
+      "tier",
+      "under_9mo"
+    ],
+    "mat_lead_pool_slim": [
+      "age",
+      "current_client",
+      "flag_true_dnc",
+      "lead_age_days",
+      "needs_review",
+      "phone10",
+      "replaced_phone10",
+      "rid",
+      "source",
+      "state",
       "tier",
       "under_9mo"
     ],
@@ -6462,6 +6617,23 @@
       "name",
       "why"
     ],
+    "producer_client_call_links": [
+      "category",
+      "client_id",
+      "created_at",
+      "created_by",
+      "id",
+      "provider_call_id",
+      "transcript_id",
+      "updated_at"
+    ],
+    "producer_work_schedules": [
+      "agent_id",
+      "created_at",
+      "created_by",
+      "effective_on",
+      "selling_days"
+    ],
     "production_external_daily_snapshots": [
       "agency_name",
       "business_date",
@@ -6728,6 +6900,7 @@
       "email_lower",
       "last_push_error",
       "matched_by",
+      "message_key",
       "notified_at",
       "push_attempts",
       "push_body",
@@ -6745,6 +6918,7 @@
       "attempts_failed",
       "claim_reconciled_at",
       "claim_request_id",
+      "claim_token",
       "claimed_at",
       "current_touch",
       "email_lower",
@@ -9893,6 +10067,19 @@
       "stuck_count",
       "verdict"
     ],
+    "v_cfo_license_expiry_watch": [
+      "agent_code",
+      "agent_id",
+      "alp_total",
+      "as_of",
+      "deals_count",
+      "display_name",
+      "eo_expires_at",
+      "eo_state",
+      "lic_state",
+      "license_expires_at",
+      "worst_state"
+    ],
     "v_cfo_mentorship_inbound_bridge": [
       "draft_reply",
       "handle",
@@ -11056,6 +11243,16 @@
       "manager_name",
       "onboarding_stage"
     ],
+    "v_hire_celebration_truth": [
+      "agent_id",
+      "discord_status",
+      "email_provider_message_id",
+      "email_status",
+      "hired_at",
+      "license_status",
+      "slack_channels_delivered",
+      "slack_status"
+    ],
     "v_hire_launch_board": [
       "agent_id",
       "book_ap",
@@ -11690,6 +11887,26 @@
       "note",
       "sold",
       "untouched"
+    ],
+    "v_lead_pool_candidate_base": [
+      "age",
+      "already_sold",
+      "current_client",
+      "email",
+      "first_name",
+      "flags",
+      "in_bundle",
+      "last_name",
+      "lead_age_days",
+      "lead_id",
+      "needs_review",
+      "phone10",
+      "source",
+      "state",
+      "tags",
+      "tier",
+      "true_dnc",
+      "under_9mo"
     ],
     "v_lead_pool_freshness": [
       "age_min",
@@ -13443,6 +13660,7 @@
       "coverage_with_event",
       "cron_tick_active",
       "daily_cap",
+      "dependencies_present",
       "due_now",
       "enrolled",
       "events_14d",
@@ -13455,6 +13673,7 @@
       "last_reply_at",
       "last_send_at",
       "last_tick",
+      "last_tick_age_s",
       "not_yet_enrolled",
       "ramp_log",
       "ramp_state",
@@ -13472,7 +13691,8 @@
       "stopped",
       "stops_7d",
       "tick_error_streak",
-      "unnotified_replies"
+      "unnotified_replies",
+      "unverified_24h"
     ],
     "v_reactivation_outcomes": [
       "active",
@@ -14026,7 +14246,11 @@
       "today"
     ],
     "v_recruiting_pipeline": [
+      "agent_onboarding_stage",
       "assigned_va_id",
+      "can_edit",
+      "can_hire",
+      "can_manage_onboarding",
       "contracted_at",
       "created_at",
       "email",
@@ -14520,12 +14744,15 @@
       "avatar",
       "bucket",
       "inbound_count",
+      "last_business_at",
+      "last_business_intent",
       "last_in",
       "last_intent",
       "last_out",
       "last_text",
       "lead_score",
       "media_id",
+      "person_key",
       "sam_touched",
       "sender_handle",
       "sender_name",

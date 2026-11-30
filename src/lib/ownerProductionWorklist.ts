@@ -1,0 +1,92 @@
+export interface ProductionHire {
+  agent_id: string;
+  name: string;
+  manager_name: string | null;
+  licensed: boolean | null;
+  has_license_state: boolean;
+  inactive_reason: string | null;
+  follow_up_on: string | null;
+  follow_up_note: string | null;
+  hire_age: number;
+  hire_day: string;
+  in_range: boolean;
+  field_due: string;
+  deal_due: string;
+  field_day: string | null;
+  first_deal: string | null;
+  paid_day: string | null;
+  hit_days: number;
+  calls_7d: number;
+  contracting_state: string | null;
+  lead_grant_at: string | null;
+  training_complete: boolean | null;
+}
+
+export interface ProductionFollowUp {
+  agent_id: string;
+  name: string;
+  manager_name: string | null;
+  last_deal: string;
+  deals_today: number;
+  hit_days: number;
+  deal_days_recent: number;
+  follow_up_on: string | null;
+  follow_up_note: string | null;
+}
+
+export interface OwnerProductionWorklist {
+  today: string;
+  deals_goal: number;
+  licensed_hires_today: number;
+  producers_at_goal_today: number;
+  production_degraded: boolean;
+  has_verified_payouts: boolean;
+  hires: ProductionHire[];
+  producers: ProductionFollowUp[];
+}
+
+export type HireLens = "all" | "field" | "deal" | "paid" | "regular" | "carryover";
+
+export function matchesHireLens(hire: ProductionHire, lens: HireLens): boolean {
+  if (lens === "carryover") return !hire.in_range;
+  if (!hire.in_range) return false;
+  switch (lens) {
+    case "all": return true;
+    case "field": return !!hire.field_day && hire.field_day <= hire.field_due;
+    case "deal": return !!hire.first_deal;
+    case "paid": return !!hire.paid_day;
+    case "regular": return hire.hit_days >= 3;
+  }
+}
+
+export function getHireIntervention(hire: ProductionHire, today: string, degraded: boolean) {
+  const person = `/dashboard/team?person=${encodeURIComponent(hire.agent_id)}`;
+  const fieldLate = !hire.field_day && today > hire.field_due;
+  const dealLate = !hire.first_deal && today > hire.deal_due;
+  const followUpDue = !!hire.follow_up_on && hire.follow_up_on <= today;
+  const urgent = !hire.inactive_reason && (fieldLate || dealLate || !hire.manager_name || followUpDue);
+  const checkpoint = !hire.field_day ? hire.field_due : !hire.first_deal ? hire.deal_due : null;
+  const result = (action: string, detail: string, href: string | null = person) => ({ action, detail, href, urgent, checkpoint });
+
+  if (hire.inactive_reason) return result("View record", hire.inactive_reason, hire.inactive_reason === "Exited" ? null : person);
+  if (!hire.manager_name) return result("Assign manager", "Owner action required");
+  if (!hire.first_deal) {
+    if (!hire.licensed) return result("Clear licensing", "License pending");
+    if (!hire.has_license_state) return result("Confirm license state", "State eligibility needs review");
+    if (!hire.field_day && (!hire.contracting_state || hire.contracting_state === "no_record" || hire.contracting_state === "partial")) {
+      return result("Review contracting", "Check carrier clearance");
+    }
+    if (!hire.field_day && !hire.lead_grant_at) return result("Check lead access", "Starter lead grant needs verification");
+    if (!hire.field_day && hire.training_complete === false) {
+      return result("Review training and field entry", "Required training incomplete",
+        `/dashboard/training/progress?agentId=${encodeURIComponent(hire.agent_id)}`);
+    }
+    if (!hire.field_day) return result("Run coached field block", "Field activity unverified");
+    if (degraded) return result("Review first deal", "Production feed incomplete");
+    if (hire.calls_7d === 0) return result("Restart coached dialing", "No recent call activity verified");
+    return result("Coach the close", "Field activity verified");
+  }
+  if (!hire.paid_day) return result("Verify first commission", hire.hit_days >= 3 ? "Repeat production verified" : "Follow commission and next deal");
+  if (hire.hit_days < 3) return result("Coach the next deal", "First commission verified");
+  return result("View producer", "First commission and recent pace verified");
+}

@@ -53,6 +53,9 @@ vi.mock("@/components/dashboard/HomeConversions", () => ({
   ),
   SellingAgentsTile: () => <div data-testid="selling-agents" />,
 }));
+vi.mock("@/hooks/useOwnerProductionWorklist", () => ({
+  useOwnerProductionWorklist: () => ({ data: undefined, isPending: true, fetchStatus: "fetching" }),
+}));
 vi.mock("@/components/dashboard/NeedsAttention", () => ({ NeedsAttention: () => <div data-testid="needs-attention" /> }));
 vi.mock("@/components/dashboard/MondayRollCall", () => ({ MondayRollCall: () => <div data-testid="monday-rollcall" /> }));
 vi.mock("@/components/dashboard/DailyStandardCard", () => ({ DailyStandardCard: () => <div data-testid="daily-standard" /> }));

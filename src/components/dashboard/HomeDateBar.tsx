@@ -44,7 +44,7 @@ export function HomeDateBar({ period, label, todayKey, throughDate, customStart,
           <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="truncate" aria-live="polite">{label}</span>
         </p>
-        <p className="text-[13px] text-muted-foreground">Phoenix time · every dated number on this page</p>
+        <p className="text-[13px] text-muted-foreground">Phoenix time · hire cohort and production reports</p>
       </div>
       {/* One row that scrolls sideways inside itself on a phone; the page never does. */}
       <div role="radiogroup" aria-label="Date range" className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">

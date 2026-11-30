@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
+import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
+import { QueryState, describeQuery } from "@/components/ui/query-state";
+import { getHireIntervention, matchesHireLens, type HireLens, type OwnerProductionWorklist as Worklist } from "@/lib/ownerProductionWorklist";
+import { cn } from "@/lib/utils";
+
+const LENSES: ReadonlyArray<readonly [HireLens, string]> = [
+  ["all", "Hired"],
+  ["field", "In field by Day 2"],
+  ["deal", "First deal"],
+  ["paid", "First commission"],
+  ["regular", "Regular production"],
+  ["carryover", "Earlier unresolved"],
+];
+const AGES = [1, 2, 3, 4, 5, 6];
+
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const displayDate = (day: string) => shortDate.format(new Date(day + "T00:00:00Z"));
+
+function WorkLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link to={href} className="group inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted motion-safe:transition-colors">
+      {children}<ArrowRight className="size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden />
+    </Link>
+  );
+}
+
+export function OwnerProductionWorklist({ query, label }: { query: ReturnType<typeof useOwnerProductionWorklist>; label: string }) {
+  const [lens, setLens] = useState<HireLens>("all");
+  const [age, setAge] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const data = query.data;
+  const rows = (data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
+    .filter((hire) => age === null || Math.min(hire.hire_age, 6) === age)
+    .map((hire) => ({ hire, step: getHireIntervention(hire, data.today, data.production_degraded) })) : [])
+    .sort((a, b) => Number(b.step.urgent) - Number(a.step.urgent)
+      || Number(!!a.hire.inactive_reason) - Number(!!b.hire.inactive_reason)
+      || (a.hire.follow_up_on ?? a.step.checkpoint ?? "9999").localeCompare(b.hire.follow_up_on ?? b.step.checkpoint ?? "9999")
+      || a.hire.name.localeCompare(b.hire.name));
+
+  return (
+    <section aria-labelledby="new-agents-heading" className="overflow-hidden rounded-2xl border border-border bg-card">
+      <header className="flex flex-wrap items-end justify-between gap-2 border-b border-border bg-muted/30 px-4 py-4 sm:px-6">
+        <div>
+          <h2 id="new-agents-heading" className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <ListChecks className="size-5 text-primary" aria-hidden /> New agents
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">Day 2 field start · Day 3 first-deal review</p>
+        </div>
+        <span className="text-sm text-muted-foreground">{label}</span>
+      </header>
+      <div className="p-4 sm:px-6">
+        <QueryState {...describeQuery(query)} asOf={query.dataUpdatedAt} label="new agents" onRetry={() => void query.refetch()}>
+          {data && (
+            <>
+              <div role="group" aria-label="Hire milestones" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+                {LENSES.map(([value, title]) => (
+                  <button key={value} type="button" aria-pressed={lens === value}
+                    className={cn("rounded-xl border p-3 text-left motion-safe:transition-colors",
+                      lens === value ? "border-primary/60 bg-primary/10" : "border-border hover:bg-muted/70")}
+                    onClick={() => { setLens(value); setAge(null); setExpanded(false); }}>
+                    <span className="block text-xl font-semibold tabular-nums">{data.hires.filter((hire) => matchesHireLens(hire, value)).length}</span>
+                    <span className="text-xs font-medium text-muted-foreground">{title}</span>
+                  </button>
+                ))}
+              </div>
+              <div role="group" aria-label="Days since hire" className="my-3 flex flex-wrap items-center gap-1.5">
+                {[null, ...AGES].map((day) => (
+                  <button key={day ?? "all"} type="button" aria-pressed={age === day}
+                    onClick={() => { setAge(day); setExpanded(false); }}
+                    className={cn("min-h-11 rounded-lg px-2.5 text-sm font-medium motion-safe:transition-colors",
+                      age === day ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60")}>
+                    {day === null ? "All days" : day === 6 ? "Day 6+" : `Day ${day}`}
+                  </button>
+                ))}
+              </div>
+              {data.production_degraded && <p className="mb-3 text-sm text-warning">Production feeds are incomplete. Missing deals need verification.</p>}
+              {lens === "paid" && !data.has_verified_payouts && (
+                <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
+                  Commission evidence is unavailable. Check each agent’s carrier statement.
+                </p>
+              )}
+              {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
+                <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
+                  {rows.slice(0, expanded ? rows.length : 6).map(({ hire, step }) => (
+                    <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",
+                      step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold">{hire.name}</p>
+                        <p className="text-sm text-muted-foreground">Day {hire.hire_age} · {hire.manager_name ?? "Manager unassigned"}</p>
+                      </div>
+                      <div className="text-sm">
+                        <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
+                        {hire.first_deal && <p className="mt-0.5 text-xs text-muted-foreground">
+                          First deal {displayDate(hire.first_deal)}{hire.paid_day ? ` · First commission ${displayDate(hire.paid_day)}` : ""}
+                        </p>}
+                        {hire.follow_up_on && (
+                          <p className={cn("mt-0.5 break-words text-xs", hire.follow_up_on <= data.today ? "text-warning" : "text-muted-foreground")}>
+                            Follow-up {displayDate(hire.follow_up_on)} · {hire.follow_up_note}
+                          </p>
+                        )}
+                        {step.checkpoint && !hire.inactive_reason && (
+                          <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", step.urgent ? "text-warning" : "text-muted-foreground")}>
+                            <Clock3 className="size-3.5 shrink-0" aria-hidden />
+                            {step.checkpoint < data.today ? "Overdue since" : "Due"} {displayDate(step.checkpoint)}
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        {step.href && <WorkLink href={step.href}>{step.action}</WorkLink>}
+                        {!hire.inactive_reason && <ProductionFollowUpEditor id={hire.agent_id} name={hire.name} today={data.today}
+                          due={hire.follow_up_on} note={hire.follow_up_note} />}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {rows.length > 6 && <button type="button" aria-expanded={expanded} className="mt-2 min-h-11 px-2 text-sm font-semibold text-primary"
+                onClick={() => setExpanded(!expanded)}>{expanded ? "Show fewer agents" : `Show all ${rows.length} agents`}</button>}
+            </>
+          )}
+        </QueryState>
+      </div>
+    </section>
+  );
+}
+
+export function ProducerFollowUp({ data }: { data: Worklist | undefined }) {
+  if (!data) return null;
+  const atRisk = data.producers
+    .filter((producer) => producer.hit_days < 3 || producer.deal_days_recent === 0 || producer.follow_up_on)
+    .sort((a, b) => Number(!!b.follow_up_on && b.follow_up_on <= data.today) - Number(!!a.follow_up_on && a.follow_up_on <= data.today));
+  return (
+    <section aria-labelledby="producer-follow-up-heading" className="rounded-2xl border border-border bg-card p-4 sm:px-6">
+      <h2 id="producer-follow-up-heading" className="flex items-center gap-2 text-lg font-semibold">
+        <TrendingUp className="size-5 text-primary" aria-hidden /> Producer follow-up
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">Agents who posted in the past 30 days. Pace uses the last five completed selling days.</p>
+      {atRisk.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No recent producers flagged for follow-up.</p> : (
+        <ul className="mt-3 divide-y divide-border rounded-xl border border-border">
+          {atRisk.map((agent) => (
+            <li key={agent.agent_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
+              <div>
+                <p className="font-semibold">{agent.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {agent.manager_name ?? "Manager unassigned"} · {agent.hit_days}/5 days at goal · Last verified deal {displayDate(agent.last_deal)}
+                </p>
+              </div>
+              <div>
+                {agent.follow_up_on && <p className={cn("max-w-sm break-words text-xs", agent.follow_up_on <= data.today ? "text-warning" : "text-muted-foreground")}>
+                  Follow-up {displayDate(agent.follow_up_on)} · {agent.follow_up_note}
+                </p>}
+                <WorkLink href={`/dashboard/team?person=${encodeURIComponent(agent.agent_id)}`}>
+                  {data.production_degraded ? "Review recent activity" : agent.deals_today >= data.deals_goal ? "Reinforce the rhythm" : "Coach next production block"}
+                </WorkLink>
+                <ProductionFollowUpEditor id={agent.agent_id} name={agent.name} today={data.today}
+                  due={agent.follow_up_on} note={agent.follow_up_note} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

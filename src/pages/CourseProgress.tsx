@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { format, differenceInDays } from "date-fns";
 import {
@@ -157,6 +157,8 @@ export default function CourseProgress() {
   const [showContentViewer, setShowContentViewer] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const focusAgent = params.get("agentId");
 
   // Fetch modules
   const { data: modules = [] } = useQuery({
@@ -254,7 +256,7 @@ export default function CourseProgress() {
     },
   });
 
-  const agentProgress = scoped?.agents ?? [];
+  const agentProgress = useMemo(() => scoped?.agents ?? [], [scoped]);
 
   // Send reminder mutation
   const sendReminderMutation = useMutation({
@@ -374,6 +376,7 @@ export default function CourseProgress() {
   // Filter agents
   const filteredAgents = useMemo(() => {
     return agentProgress.filter(agent => {
+      if (focusAgent) return agent.agentId === focusAgent;
       switch (filter) {
         case "not_started":
           return !agent.hasStarted;
@@ -385,7 +388,7 @@ export default function CourseProgress() {
           return true;
       }
     });
-  }, [agentProgress, filter]);
+  }, [agentProgress, filter, focusAgent]);
 
   // Stats
   const stats = useMemo(() => ({
@@ -559,6 +562,7 @@ export default function CourseProgress() {
           </button>
         </div>
 
+        {focusAgent && <Link to="/dashboard/training/progress" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary">Show all course agents</Link>}
         {/* Course Progress Table */}
         <GlassCard className="overflow-hidden">
           {isLoading ? (

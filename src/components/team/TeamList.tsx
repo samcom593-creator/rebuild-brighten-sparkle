@@ -837,7 +837,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, me
         linksFailed={linksFailed}
         onEmailFirstSteps={onEmailFirstSteps}
         emailingFirstSteps={emailingFirstSteps}
-        className={cn("relative z-10 shrink-0 lg:justify-end", meetingEnabled ? "max-md:basis-full max-md:justify-end lg:w-[25rem]" : "lg:w-[22rem]")}
+        className={cn("relative z-10 shrink-0 lg:justify-end", meetingEnabled ? "max-md:basis-full max-md:flex-wrap max-md:justify-end lg:w-[25rem]" : "lg:w-[22rem]")}
       />
     </li>
   );

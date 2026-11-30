@@ -60,13 +60,13 @@ describe("Lead pack support handoff", () => {
     rpc.mockImplementation(async (name) => ({ data: name === "apex_support_requests" ? [request] : null, error: null }));
     showDesk();
     await user.click(await screen.findByText("Reply to requester"));
-    await user.type(screen.getByLabelText("Reply visible to requester"), "Please check with your manager for Venmo instructions.");
+    await user.type(screen.getByLabelText("Reply visible to requester"), "The A pack is available and the team will confirm the assignment.");
     await user.click(screen.getByRole("button", { name: "Save reply" }));
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("apex_update_support_request", {
       p_id: request.id,
       p_status: null,
-      p_resolution_note: "Please check with your manager for Venmo instructions.",
+      p_resolution_note: "The A pack is available and the team will confirm the assignment.",
     }));
   });
 

@@ -14,7 +14,6 @@ import {
   Briefcase,
   CalendarDays,
   CheckCircle2,
-  CreditCard,
   Database,
   DollarSign,
   Loader2,
@@ -121,12 +120,6 @@ interface DashboardSnapshot {
     caught: number;
     presentations: number;
     bookedInHome: number;
-  };
-  stripe: {
-    confirmedPurchases: number;
-    pendingRequests: number;
-    revenueCents: number;
-    lastChargeAt: string | null;
   };
   readyMode: {
     available: number | null;
@@ -336,8 +329,6 @@ async function loadDashboardSnapshot(
     productionRows,
     scheduledInterviews,
     seminarRowsRaw,
-    purchaseRequests,
-    leadPurchases,
     agentLinkRow,
     readySettings,
     leadCounterRows,
@@ -360,20 +351,6 @@ async function loadDashboardSnapshot(
     getRows(productionQuery, "daily-production-week"),
     getRows(scopedInterviewQuery, "scheduled-interviews"),
     getRows(q.from("seminar_registrations").select("email, attended").limit(2_000), "seminar-registrations"),
-    getRows(
-      applyAgentScope(
-        q.from("lead_purchase_requests").select("status, requested_at").order("requested_at", { ascending: false }).limit(500),
-        agentScope,
-      ),
-      "lead-purchase-requests",
-    ),
-    getRows(
-      applyAgentScope(
-        q.from("lead_purchases").select("amount_cents, charged_at").gte("charged_at", month.startIso).order("charged_at", { ascending: false }).limit(500),
-        agentScope,
-      ),
-      "lead-purchases",
-    ),
     // Canonical sync health — coalesces cookie + API transports for AgentLink
     // and surfaces is_partial / action_required. Was reading agentlink_sync_log
     // directly which only showed the cookie path and made dead cookies look
@@ -433,13 +410,6 @@ async function loadDashboardSnapshot(
       : agentLink.is_stale
         ? "warning"
         : "ok";
-
-  const confirmedRequests = (purchaseRequests as any[]).filter((row) =>
-    ["confirmed", "paid", "completed", "succeeded"].includes(String(row.status ?? "").toLowerCase()),
-  );
-  const pendingRequests = (purchaseRequests as any[]).filter((row) =>
-    ["pending", "requested", "processing"].includes(String(row.status ?? "pending").toLowerCase()),
-  );
 
   // v9 audit fix 2026-06-10: Dashboard StatTiles were summing the apex `deals`
   // table which has been stale since AgentLink sync went dark 20+ days ago.
@@ -521,12 +491,6 @@ async function loadDashboardSnapshot(
       caught: weekProduction.reduce((sum, row) => sum + Number(row.referrals_caught ?? 0), 0),
       presentations: weekProduction.reduce((sum, row) => sum + Number(row.referral_presentations ?? 0), 0),
       bookedInHome: weekProduction.reduce((sum, row) => sum + Number(row.booked_inhome_referrals ?? 0), 0),
-    },
-    stripe: {
-      confirmedPurchases: confirmedRequests.length + (leadPurchases as any[]).length,
-      pendingRequests: pendingRequests.length,
-      revenueCents: (leadPurchases as any[]).reduce((sum, row) => sum + Number(row.amount_cents ?? 0), 0),
-      lastChargeAt: (leadPurchases as any[])[0]?.charged_at ?? null,
     },
     readyMode: {
       available: readyCount,
@@ -808,7 +772,7 @@ function ExecutiveDashboard({
         eyebrow={role === "admin" ? "Galaxy Financial · CEO Command" : "Manager · Command"}
         eyebrowIcon={<ShieldCheck className="h-3 w-3" />}
         title={title}
-        subtitle="Production, recruiting, lead inventory, Venmo lead payments, and integration state — every number sourced from live tables, with explicit unavailable states instead of filler."
+        subtitle="Production, recruiting, lead inventory, and integration status."
         actions={
           <>
             <Badge variant="outline" className="text-xs">{snapshot.scopeLabel}</Badge>
@@ -895,14 +859,6 @@ function ExecutiveDashboard({
           detail={readyDetail}
           state={snapshot.readyMode.state}
           href="/dashboard/readymode"
-        />
-        <IntegrationCard
-          icon={CreditCard}
-          title="Lead Payments"
-          value={money(snapshot.stripe.revenueCents / 100)}
-          detail={`${number(snapshot.stripe.confirmedPurchases)} confirmed historical records · ${number(snapshot.stripe.pendingRequests)} pending requests · latest record ${ageLabel(snapshot.stripe.lastChargeAt)}`}
-          state={snapshot.stripe.pendingRequests > 0 ? "warning" : "ok"}
-          href="/dashboard/lead-payments"
         />
         <IntegrationCard
           icon={ShieldCheck}

@@ -8,7 +8,6 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { LeadPaymentTracker } from "@/components/dashboard/LeadPaymentTracker";
 import { FreeLeadsStatusCard } from "@/components/dashboard/FreeLeadsStatusCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -137,7 +136,7 @@ export default function PurchaseLeads() {
         <header className="space-y-4">
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Lead access</h1>
           <p className="max-w-xl text-muted-foreground">
-            Check your assignments and free lead eligibility. Galaxy confirms availability and provides Venmo instructions for paid lead packs.
+            Check your assignments and free lead eligibility. Request a pack and track availability in Support Desk.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button asChild><Link to="/dashboard/my-leads">Open My Leads</Link></Button>
@@ -208,9 +207,6 @@ export default function PurchaseLeads() {
         </Card>
 
         {user && myAgentId && <FreeLeadsStatusCard agentId={myAgentId} />}
-
-        {/* Admin Payment Tracker */}
-        {isAdmin && <LeadPaymentTracker />}
 
         {/* Support Footer */}
         <div className="text-center py-8 border-t border-border/50">

@@ -142,8 +142,6 @@ interface AgentWithStats {
   closingRate: number;
   hasCrmLink: boolean;
   lastActivity: string | null;
-  standardPaid: boolean;
-  premiumPaid: boolean;
   isLiveAgent?: boolean;
 }
 
@@ -212,14 +210,7 @@ export default function DashboardCommandCenter() {
     refetchInterval: 300_000,
     gcTime: 600_000,
     queryFn: async () => {
-      // Compute week start outside the parallel block so it's stable
-      const today = new Date();
-      const weekStart = new Date(today);
-      weekStart.setDate(today.getDate() - today.getDay());
-      const weekStartStr = weekStart.toISOString().split("T")[0];
-
-      // Fire agents + production + manager roles + payments in parallel (independent queries)
-      const [agentsRes, productionRes, managerRolesRes, paymentsRes] = await Promise.all([
+      const [agentsRes, productionRes, managerRolesRes] = await Promise.all([
         supabase
           .from("agents")
           .select(`
@@ -243,16 +234,11 @@ export default function DashboardCommandCenter() {
           end_date: dateRange.end,
         }),
         supabase.from("user_roles").select("user_id").eq("role", "manager"),
-        supabase.from("lead_payment_tracking")
-          .select("agent_id, tier, paid")
-          .eq("week_start", weekStartStr)
-          .eq("paid", true),
       ]);
 
       const { data: agents, error: agentsError } = agentsRes;
       const { data: production, error: prodError } = productionRes;
       const { data: managerRoles } = managerRolesRes;
-      const { data: payments } = paymentsRes;
 
       if (agentsError) throw agentsError;
       if (prodError) throw prodError;
@@ -274,14 +260,6 @@ export default function DashboardCommandCenter() {
       }
 
       const managerUserIds = new Set(managerRoles?.map(r => r.user_id) || []);
-
-      const paymentMap = new Map<string, { standard: boolean; premium: boolean }>();
-      payments?.forEach((p: any) => {
-        const existing = paymentMap.get(p.agent_id) || { standard: false, premium: false };
-        if (p.tier === "standard") existing.standard = true;
-        if (p.tier === "premium") existing.premium = true;
-        paymentMap.set(p.agent_id, existing);
-      });
 
       // Build production map from pre-aggregated data (cheap operation)
       const productionMap = new Map<string, { alp: number; deals: number; presentations: number; lastDate: string }>();
@@ -312,7 +290,6 @@ export default function DashboardCommandCenter() {
           const closingRate = prod && prod.presentations > 0 
             ? Math.round((prod.deals / prod.presentations) * 100) 
             : 0;
-          const pay = paymentMap.get(a.id) || { standard: false, premium: false };
           
           return {
             id: a.id,
@@ -330,8 +307,6 @@ export default function DashboardCommandCenter() {
             closingRate,
             hasCrmLink: !!a.profile_id,
             lastActivity: prod?.lastDate || null,
-            standardPaid: pay.standard,
-            premiumPaid: pay.premium,
           };
         });
 
@@ -926,16 +901,6 @@ export default function DashboardCommandCenter() {
                               )}
                               {agent.isInactive && !agent.isDeactivated && (
                                 <Badge variant="secondary" className="text-xs shrink-0">Inactive</Badge>
-                              )}
-                              {agent.premiumPaid && (
-                                <Badge className="text-xs shrink-0 bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
-                                  $1K Paid
-                                </Badge>
-                              )}
-                              {agent.standardPaid && !agent.premiumPaid && (
-                                <Badge className="text-xs shrink-0 bg-emerald-500/20 text-emerald-400 border-emerald-500/30">
-                                  $250 Paid
-                                </Badge>
                               )}
                             </div>
                             <p className="text-xs text-muted-foreground truncate">

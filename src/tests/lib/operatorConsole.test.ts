@@ -52,10 +52,10 @@ describe("planOperatorCommand — route shortcuts", () => {
     expect(r.route).toBe("/get-licensed");
   });
 
-  it("maps 'offers' to /dashboard/offers", () => {
+  it("maps the retired offers shortcut to Support Desk", () => {
     const r = planOperatorCommand("offers");
     expect(r.executionType).toBe("navigate");
-    expect(r.route).toBe("/dashboard/lead-payments");
+    expect(r.route).toBe("/dashboard/help?tab=desk");
   });
 
   it("scope is 'website' on navigate responses", () => {

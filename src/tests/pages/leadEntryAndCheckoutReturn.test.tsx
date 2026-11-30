@@ -13,11 +13,10 @@ describe("lead access and legacy checkout links", () => {
     expect(page.getByRole("link", { name: "Apply Now" })).toHaveAttribute("href", "/apply");
   });
 
-  it("routes old checkout links to current lead access and Venmo instructions", () => {
+  it("routes old checkout links to current lead access and support", () => {
     render(<MemoryRouter initialEntries={["/storefront?paid=1"]}><Storefront /></MemoryRouter>);
     expect(screen.getByRole("heading", { name: "Lead packs and dialer access" })).toBeInTheDocument();
-    expect(screen.queryByText(/payment received|subscription is active|stripe/i)).toBeNull();
-    expect(screen.getByText(/Venmo payment instructions/)).toBeInTheDocument();
+    expect(screen.queryByText(/payment received|subscription is active|stripe|venmo/i)).toBeNull();
     expect(screen.getByRole("link", { name: "Request a lead pack" })).toHaveAttribute("href", "/dashboard/help?tab=desk&topic=lead-packs");
     expect(screen.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
   });

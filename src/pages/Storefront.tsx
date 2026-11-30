@@ -16,7 +16,7 @@ export default function Storefront() {
         </CardHeader>
         <CardContent className="space-y-5">
           <p className="text-muted-foreground">
-            Open My Leads to see your assignments or request a dialer. Request a lead pack to confirm availability and get Venmo payment instructions in Support Desk.
+            Open My Leads to see your assignments or request a dialer. Request a lead pack and track its availability in Support Desk.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button asChild>

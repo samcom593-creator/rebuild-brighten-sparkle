@@ -78,12 +78,13 @@ describe("account mode → home screen routing", () => {
       ["/dashboard/recruiting/pipeline", "RecruitingPipeline"],
       ["/dashboard/recruiting/interviews", "Interviews"],
       ["/dashboard/recruiting/follow-ups", "InterviewRecovery"],
-      ["/dashboard/recruiting/hires", "DashboardApplicants"],
       ["/dashboard/training/progress", "CourseProgress"],
       ["/dashboard/training/content", "CourseContent"],
     ]) {
       expect(route(pathname), pathname).toContain(`<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><${page} /></ProtectedRoute>`);
     }
+    expect(route("/dashboard/recruiting/hires")).toContain('<LegacyWorkspaceRedirect to="/dashboard/recruiting" />');
+    expect(route("/agent-dashboard")).toContain('<LegacyWorkspaceRedirect to="/agent-portal" />');
     for (const [suffix, page, staffOnly] of [
       ["", "ApexTrainingEntry", false],
       ["/library", "TrainingHub", false],

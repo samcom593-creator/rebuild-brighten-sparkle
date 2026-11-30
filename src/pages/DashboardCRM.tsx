@@ -340,7 +340,7 @@ export default function DashboardCRM() {
 
   const seesOthers = isAdmin || isManager || isVa || isVaManager;
   // One line on a 390px phone, where the header clamps the subtitle to one line.
-  const subtitle = "Your team and the next step for each.";
+  const subtitle = "Call, coach and follow through from hire to first sale.";
   const currentView = views.find((v) => v.key === mode) ?? views[0];
   const CurrentViewIcon = currentView.icon;
   // The page's less frequent actions. Icon-only on a phone so it shares the list's control row; named from 640px.
@@ -381,9 +381,9 @@ export default function DashboardCRM() {
 
   return (
     <>
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 pb-24 pt-4 sm:px-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-24 pt-4 sm:px-6">
         <PageHeader
-          className="mb-0"
+          className="mb-0 rounded-2xl border border-border bg-card p-4 sm:p-6"
           icon={<Users />}
           tone="cool"
           title="My Team"
@@ -416,16 +416,16 @@ export default function DashboardCRM() {
           </DropdownMenu>
         ) : null}
         {team.contractingEnabled ? (
-          <div role="group" aria-label="Team view" className="hidden flex-wrap gap-x-1 border-b border-border sm:flex">
+          <div role="group" aria-label="Team view" className="hidden flex-wrap gap-1 rounded-xl border border-border bg-muted/30 p-1 sm:flex">
             {views.map((v) => {
               const Icon = v.icon;
               const isActive = mode === v.key;
               return (
                 <button key={v.key} type="button" onClick={() => showView(v.key)} aria-pressed={isActive}
                   className={cn(
-                    "-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 py-2 text-[15px] font-medium leading-5 transition-colors",
+                    "inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium leading-5 transition-colors",
                     "focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]",
-                    isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    isActive ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
                   )}>
                   <Icon className={cn("h-[18px] w-[18px] shrink-0", isActive && TONE_CLASS.cool.text)} aria-hidden />
                   {v.label}

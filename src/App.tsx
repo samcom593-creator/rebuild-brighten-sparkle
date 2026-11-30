@@ -579,7 +579,7 @@ const App = () => (
                     <Route path="/dashboard/recruiting/licensed" element={<ProtectedRoute requireAdmin allowRoles={["va_manager", "va"]}><LicensedInbox /></ProtectedRoute>} />
                     <Route path="/dashboard/recruiting/interviews" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><Interviews /></ProtectedRoute>} />
                     <Route path="/dashboard/recruiting/follow-ups" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><InterviewRecovery /></ProtectedRoute>} />
-                    <Route path="/dashboard/recruiting/hires" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><DashboardApplicants /></ProtectedRoute>} />
+                    <Route path="/dashboard/recruiting/hires" element={<LegacyWorkspaceRedirect to="/dashboard/recruiting" />} />
                     <Route path="/dashboard/recruiting/training" element={<LegacyWorkspaceRedirect to="/dashboard/training" />} />
                     <Route path="/dashboard/recruiting/training/library" element={<LegacyWorkspaceRedirect to="/dashboard/training/library" />} />
                     <Route path="/dashboard/recruiting/training/library/course/:courseId" element={<LegacyWorkspaceRedirect to="/dashboard/training/library/course/:courseId" />} />
@@ -747,7 +747,7 @@ const App = () => (
                         branches to the agency command view for admins, so it must at
                         minimum require a session. */}
                     <Route path="/agent-portal" element={<ProtectedRoute><AgentCommandDashboard /></ProtectedRoute>} />
-                    <Route path="/agent-dashboard" element={<ProtectedRoute><AgentCommandDashboard /></ProtectedRoute>} />
+                    <Route path="/agent-dashboard" element={<LegacyWorkspaceRedirect to="/agent-portal" />} />
                     <Route path="/agent-portal/legacy" element={<AgentPortal />} />
                     <Route path="/onboarding-course" element={<LegacyWorkspaceRedirect to="/dashboard/training/sales-course" />} />
                     <Route path="/course-catalog" element={<LegacyWorkspaceRedirect to="/dashboard/training/sales-course" />} />

@@ -310,6 +310,7 @@ const LeadManager = lazy(() => import("./pages/LeadManager"));
 const ConsumerLeadImport = lazy(() => import("./pages/ConsumerLeadImport"));
 const SocialCommandCenter = lazy(() => import("./pages/SocialCommandCenter"));
 const ReadyModeIntegration = lazy(() => import("./pages/ReadyModeIntegration"));
+const DialerCommands = lazy(() => import("./pages/DialerCommands"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const ContentWheel = lazy(() => import("./pages/ContentWheel"));
 const ContentCommand = lazy(() => import("./pages/admin/ContentCommand"));
@@ -912,6 +913,7 @@ const App = () => (
                            <Route path="/dashboard/admin/book-quality" element={<LegacyWorkspaceRedirect to="/dashboard/book-quality" />} />
                            {/* ReadyMode dialer integration — credentials live in system_settings */}
                            <Route path="/dashboard/readymode" element={<ProtectedRoute requireAdmin><ReadyModeIntegration /></ProtectedRoute>} />
+                           <Route path="/dashboard/dialer-commands" element={<ProtectedRoute requireAdmin><SamOnlyRoute><DialerCommands /></SamOnlyRoute></ProtectedRoute>} />
                            {/* Social Media Bot — APEX content engine dashboard */}
                            {/* Brand Command (MP-BRAND-ENGINE): weekly scorecard, funnel, accounts. Admin only. */}
                            {/* Performance bot (MP-PERF-BOT): goal pace, lead yield, downline gaps, policy-number queue. Admin only. */}

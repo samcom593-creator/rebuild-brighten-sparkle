@@ -40,13 +40,14 @@ const PERIODS = [
   { key: "last30", label: "Last 30 days" },
 ] as const;
 type PeriodKey = (typeof PERIODS)[number]["key"];
+type CarrierFeed = { carrier: string; last_success: string | null; latest_failed: boolean };
 
 const FILTERS: Array<{ key: string; label: string; match: (b: string) => boolean }> = [
   { key: "all", label: "All", match: () => true },
   { key: "approved", label: "Approved", match: (b) => b === "active" || b === "claim" },
   { key: "submitted", label: "Submitted", match: (b) => b === "pending" },
   { key: "trouble", label: "At risk / charged back", match: (b) => b === "at_risk" || b === "lapsed" },
-  { key: "not_placed", label: "Never placed", match: (b) => b === "not_taken" || b === "declined" || b === "abandoned" },
+  { key: "not_placed", label: "Never placed", match: (b) => b === "not_taken" || b === "declined" || b === "abandoned" || b === "withdrawn" },
   { key: "missing", label: "Not in portal", match: (b) => b === "missing" || b === "not_found" },
 ];
 
@@ -77,6 +78,7 @@ function windowFor(p: PeriodKey): { start: string; end: string } {
   return { start: iso(start), end: iso(end) };
 }
 const usd = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }));
+const carrierFeedDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" });
 const day = (s: string) => new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 export function DealCarrierStatusCard() {
@@ -90,7 +92,7 @@ export function DealCarrierStatusCard() {
     queryFn: async () => {
       const { data, error } = await supabase.rpc("dashboard_deal_status" as never, { p_start: win.start, p_end: win.end } as never);
       if (error) throw error;
-      return data as unknown as { as_of: string | null; deals: DealStatusRow[] };
+      return data as unknown as { feeds?: CarrierFeed[]; deals: DealStatusRow[] };
     },
   });
 
@@ -104,7 +106,7 @@ export function DealCarrierStatusCard() {
         <div>
           <h2 className="text-lg font-semibold text-foreground">Every deal · carrier &amp; status</h2>
           <p className="text-[13px] text-muted-foreground">
-            Status is the carrier's own (Ethos + Combined portals{query.data?.as_of ? `, pulled ${new Date(query.data.as_of).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}). Tap a deal to open the agent.
+            Includes policies reported by carriers and deals posted in Galaxy.
           </p>
         </div>
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Period">
@@ -117,6 +119,16 @@ export function DealCarrierStatusCard() {
         </div>
       </div>
 
+      {!!query.data?.feeds?.length && (
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Carrier feed freshness">
+          {query.data.feeds.map((feed) => (
+            <li key={feed.carrier}>
+              {feed.carrier} · {feed.last_success ? `Last verified ${carrierFeedDate.format(new Date(feed.last_success))}` : "No verified pull"}
+              {feed.latest_failed ? " · newer pull failed" : ""}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter deals by status">
         {FILTERS.map((f) => (
           <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} onClick={() => setFilter(f.key)}
@@ -150,7 +162,7 @@ export function DealCarrierStatusCard() {
                       {d.underwriter ? ` (${d.underwriter})` : ""}{d.product ? ` · ${d.product}` : ""}{d.policy_number ? ` · ${d.policy_number}` : d.comp_split ? "" : " · no policy #"} · {day(d.posted_date)}
                       {d.comp_split ? ` · Comp split${d.portal_agent ? ` · ${d.portal_agent}’s portal` : ""}` : ""}
                       {d.split_share_pending ? " · share pending" : ""}
-                      {d.from_portal ? " · found in portal, never posted" : ""}
+                      {d.from_portal ? " · Carrier record" : ""}
                       {!d.counted ? " · not counted in production" : ""}
                     </span>
                   </span>
@@ -158,7 +170,7 @@ export function DealCarrierStatusCard() {
                     <span className={cn("inline-block rounded-full px-2 py-0.5 text-[12px] font-medium", TONE[d.bucket] ?? "bg-muted text-muted-foreground")} title={d.status_raw ?? d.close_reason ?? undefined}>
                       {d.label}
                     </span>
-                    <span className={cn("block text-sm font-semibold tabular-nums", d.counted ? "text-foreground" : "text-muted-foreground line-through")}>{usd(d.annual_premium)}</span>
+                    <span className={cn("block text-sm font-semibold tabular-nums", d.counted ? "text-foreground" : "text-muted-foreground line-through")}>{d.from_portal && d.annual_premium == null ? "Premium unavailable" : usd(d.annual_premium)}</span>
                   </span>
                 </button>
               </li>

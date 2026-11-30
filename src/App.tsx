@@ -285,7 +285,6 @@ const CompTiersSettings = lazy(() => import("./pages/admin/CompTiersSettings"));
 const IntegrationsSettings = lazy(() => import("./pages/admin/IntegrationsSettings"));
 const MyDeals = lazy(() => import("./pages/MyDeals"));
 const SeminarControl = lazy(() => import("./pages/SeminarControl"));
-const SamInbox = lazy(() => import("./pages/SamInbox"));
 const ReferralSubmit = lazy(() => import("./pages/ReferralSubmit"));
 const ReferralPipeline = lazy(() => import("./pages/ReferralPipeline"));
 const MyReferrals = lazy(() => import("./pages/MyReferrals"));
@@ -734,7 +733,7 @@ const App = () => (
                         explicitly flagged with agents.is_presenting=true. */}
                     <Route path="/dashboard/seminar" element={<ProtectedRoute requireAdmin allowManagers allowPresenters><SeminarControl /></ProtectedRoute>} />
                     <Route path="/dashboard/seminar-control" element={<ProtectedRoute requireAdmin allowManagers allowPresenters><LegacyWorkspaceRedirect to="/dashboard/seminar" /></ProtectedRoute>} />
-                    <Route path="/dashboard/my-inbox" element={<ProtectedRoute requireAdmin><SamInbox /></ProtectedRoute>} />
+                    <Route path="/dashboard/my-inbox" element={<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/recruiting?queue=overdue" /></ProtectedRoute>} />
                     {/* Manager referral pipeline: admin or manager. */}
                     <Route path="/dashboard/referrals" element={<ProtectedRoute requireAdmin allowManagers><ReferralPipeline /></ProtectedRoute>} />
                     {/* Agent self-service: any authenticated user. */}

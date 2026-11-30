@@ -43,6 +43,8 @@ export function HeroSection() {
           />
         </h1>
 
+        <p className="recruiting-hero-promise">Get trained, get into the field, and get paid for the business you write.</p>
+
         <div className="recruiting-license-choice" aria-labelledby="recruiting-license-question">
           <h2 id="recruiting-license-question">Do you currently have a life insurance license?</h2>
           <div className="recruiting-choice-grid">

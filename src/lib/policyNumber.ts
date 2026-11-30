@@ -56,3 +56,23 @@ export function policyNumberGrade(raw: string | null | undefined): PolicyNumberG
   if (k.length <= 6 && /^[0-9]+$/.test(k)) return "short";
   return "ok";
 }
+
+/** Check entry format. Coverage and ownership still come from carrier records. */
+export function carrierPolicyNumberError(raw: string, carrier: string | null | undefined): string | null {
+  const number = normalizePolicyNumber(raw);
+  if (!number) return null;
+  const grade = policyNumberGrade(number);
+  if (grade === "placeholder" || grade === "blank") {
+    return "Enter the number shown by the carrier. If it is pending, use the pending-number path.";
+  }
+
+  const carrierName = carrier?.trim().toLowerCase();
+  const key = number.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+  if (carrierName === "ethos" && !/^([0-9]{7,10}|[a-z]{2}[0-9]{7,10}|ptsn[0-9]{9})$/.test(key)) {
+    return "This does not match an Ethos number. Check the carrier and copy the application or policy number from Ethos.";
+  }
+  if (["combined", "chubb", "combined insurance"].includes(carrierName ?? "") && !/^[0-9]gg[0-9]{5}$/.test(key)) {
+    return "Use the Combined policy number shown in the carrier portal, including GG and all digits.";
+  }
+  return null;
+}

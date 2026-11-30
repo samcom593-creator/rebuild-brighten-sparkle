@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWithinPolicyNumberGrace, normalizePolicyNumber, sanitizePolicyInput } from "@/lib/policyNumber";
+import { carrierPolicyNumberError, isWithinPolicyNumberGrace, normalizePolicyNumber, sanitizePolicyInput } from "@/lib/policyNumber";
 
 describe("normalizePolicyNumber", () => {
   it("accepts the exact paste that lost a deal on 2026-08-28", () => {
@@ -42,5 +42,23 @@ describe("policy number grace period", () => {
     expect(isWithinPolicyNumberGrace("", "2026-10-12")).toBe(false);
     expect(isWithinPolicyNumberGrace("2026-02-30", "2026-03-01")).toBe(false);
     expect(isWithinPolicyNumberGrace("2025-12-20", "2026-01-01")).toBe(true);
+  });
+});
+
+
+describe("carrier policy number entry", () => {
+  it("accepts observed carrier number shapes and the explicit pending path", () => {
+    for (const number of ["TA5643201947", "PTSN846270139", "56730291", ""]) {
+      expect(carrierPolicyNumberError(number, "Ethos")).toBeNull();
+    }
+    expect(carrierPolicyNumberError("7GG 54218", "Combined")).toBeNull();
+  });
+
+  it("rejects cross-carrier entries, placeholders, and notes", () => {
+    expect(carrierPolicyNumberError("TA5643201947", "Combined")).toMatch(/Combined/);
+    expect(carrierPolicyNumberError("7GG54218", "Ethos")).toMatch(/Ethos/);
+    expect(carrierPolicyNumberError("pending comp", "Ethos")).toMatch(/Ethos/);
+    expect(carrierPolicyNumberError("00000000", "Ethos")).toMatch(/shown by the carrier/);
+    expect(carrierPolicyNumberError("---", "Other")).toMatch(/shown by the carrier/);
   });
 });

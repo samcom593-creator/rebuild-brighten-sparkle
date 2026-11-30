@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DollarSign, Save, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { announcePostedDealReceipt } from "@/lib/dealCelebrations";
-import { normalizePolicyNumber, sanitizePolicyInput } from "@/lib/policyNumber";
+import { normalizePolicyNumber, sanitizePolicyInput, carrierPolicyNumberError } from "@/lib/policyNumber";
 import { QueryState } from "@/components/ui/query-state";
 
 interface Carrier { id: string; name: string }
@@ -81,6 +81,8 @@ export function DealEntryForm({ onSaved }: { onSaved?: () => void }) {
       toast.error("Please fill in all required fields");
       return;
     }
+    const policyError = carrierPolicyNumberError(form.policy_number, carriers.find((carrier) => carrier.id === form.carrier_id)?.name);
+    if (policyError) { toast.error(policyError); return; }
     setSaving(true);
     try {
       // The token is read server-side by the deal-submit path; this form only

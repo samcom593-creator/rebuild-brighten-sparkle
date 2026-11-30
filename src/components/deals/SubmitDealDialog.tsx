@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
 import { announcePostedDealReceipt } from "@/lib/dealCelebrations";
 import { WinActionButton } from "@/components/celebrations/WinActionButton";
-import { normalizePolicyNumber, sanitizePolicyInput, isWithinPolicyNumberGrace, policyNumberGrade } from "@/lib/policyNumber";
+import { normalizePolicyNumber, sanitizePolicyInput, isWithinPolicyNumberGrace, carrierPolicyNumberError } from "@/lib/policyNumber";
 import { parseFinancePolicyBook, policyNameKey } from "@/lib/financePolicyBook";
 import { LEAD_TYPES } from "@/lib/leadTypes";
 import { FIRST_RETRY_DELAY_MS, IN_PROGRESS_RETRY_MS, enqueue, isInFlight, isOffline, isTransportError, markInFlight } from "@/lib/offlineQueue";
@@ -539,9 +539,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       if (!form.carrierId || !form.product.trim()) return "Carrier and product are required.";
       if (!form.applicationDate) return "Application date is required.";
       if (!normalizePolicyNumber(form.policyNumber) && !isWithinPolicyNumberGrace(form.applicationDate)) return "An application or policy number is required more than 30 days after the sale date.";
-      // A made-up number (12345678910, 1234, 00000) gets past the required field and then blocks the real one.
-      // Blank is honest and allowed; the deal comes back to the agent's leads if it is still missing later.
-      if (policyNumberGrade(form.policyNumber) === "placeholder" && normalizePolicyNumber(form.policyNumber)) return "That looks like a placeholder, not a real policy number. Leave it blank if the carrier has not given it yet. It comes back to your leads if it is still missing in 14 days.";
+      const policyError = carrierPolicyNumberError(form.policyNumber, carrierName);
+      if (policyError) return policyError;
     }
     if (index === 2) {
       if (!form.leadSource.trim()) return "Tap the lead type: POS, Veteran, FEX, Mortgage, Aged, Referral or Other.";
@@ -593,16 +592,19 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // duplicate on its own.
   const checkPolicyNumber = async () => {
     const policyNumber = normalizePolicyNumber(form.policyNumber);
-    if (!policyNumber) { setPolicyCheck({ state: "idle" }); return; }
+    if (!policyNumber || !form.carrierId) { setPolicyCheck({ state: "idle" }); return; }
+    const formatError = carrierPolicyNumberError(policyNumber, carrierName);
+    if (formatError) { setPolicyCheck({ state: "error", message: formatError }); return; }
     setPolicyCheck({ state: "checking" });
     const { count, error } = await supabase
       .from("deals")
       .select("id", { count: "exact", head: true })
+      .eq("carrier_id", form.carrierId)
       .ilike("policy_number", likeLiteral(policyNumber));
     if (error) { setPolicyCheck({ state: "error", message: `The duplicate check could not run: ${error.message}` }); return; }
     setPolicyCheck((count ?? 0) > 0
-      ? { state: "duplicate", message: `${policyNumber} is already on a deal. Change it before posting.` }
-      : { state: "unused", message: "Not on any deal yet." });
+      ? { state: "duplicate", message: `${policyNumber} is already recorded with this carrier. Review the existing deal before posting.` }
+      : { state: "unused", message: "No matching site entry found for this carrier." });
   };
 
   // What still blocks Post, in the order the form asks for it. Shown live in the
@@ -1137,12 +1139,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                       autoComplete="off"
                     />
                     <p
-                      className={cn("mt-1 text-xs", policyCheck.state === "duplicate" || policyCheck.state === "error" ? "text-destructive" : policyCheck.state === "unused" ? "text-success" : "text-muted-foreground")}
+                      className={cn("mt-1 text-xs", policyCheck.state === "duplicate" || policyCheck.state === "error" ? "text-destructive" : "text-muted-foreground")}
                       role={policyCheck.state === "duplicate" ? "alert" : undefined}
                     >
                       {policyCheck.state === "checking"
                         ? "Checking for a duplicate…"
-                        : policyCheck.message ?? "Optional for 30 days. If it is still missing after 14 days the deal goes back to your leads. A made-up number is refused."}
+                        : policyCheck.message ?? "Optional for 30 days. If it is still missing after 14 days the deal goes back to your leads. Copy any number from the selected carrier portal."}
                     </p>
                   </div>
                 </div>

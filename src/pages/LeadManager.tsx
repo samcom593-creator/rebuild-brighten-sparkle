@@ -18,9 +18,9 @@ import { QueryState } from "@/components/ui/query-state";
 import { PrivateAudioPlayer } from "@/components/calls/PrivateAudioPlayer";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
-import { TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
+import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
-import { LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
+import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { formatTimeAgo } from "@/lib/dateUtils";
@@ -351,7 +351,10 @@ export default function LeadManager() {
   const selectPos = (source: "dialer" | "marketing") => {
     selectPool(source);
     if (source === "dialer") setTiers(new Set(["pos"]));
-    else setFlags(new Set(["pos_inventory"]));
+    else {
+      setFlags(new Set(["pos_inventory"]));
+      setSort("departed");
+    }
     setAdvancedOpen(true);
   };
 
@@ -375,6 +378,12 @@ export default function LeadManager() {
   const debouncedFilters = useDebounced(filters, 350);
   const showPosCarriers = pool === "marketing" && flags.has("pos_inventory");
   const carrierFlag = [...flags].find(flag => flag.startsWith("pos_carrier:")) ?? "";
+  const policyAgeFlag = [...flags].find(flag => flag.startsWith("pos_age:")) ?? "";
+  const setPosFlag = (prefix: string, value: string) => setFlags(previous => {
+    const next = new Set([...previous].filter(flag => !flag.startsWith(prefix)));
+    if (value) next.add(value);
+    return next;
+  });
   const posCarriers = useQuery<{ value: string; label: string }[]>({
     queryKey: ["lead-pos-carriers"],
     enabled: showPosCarriers,
@@ -597,16 +606,23 @@ export default function LeadManager() {
           {filterCount > 0 && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}><RotateCcw className="mr-2 h-4 w-4" />Reset filters</Button>}
         </CardHeader>
         <CardContent className="space-y-4">
-          {showPosCarriers && <div className="max-w-xs space-y-1">
-            <Label htmlFor="pos-carrier">Reported policy carrier</Label>
-            <select id="pos-carrier" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={carrierFlag} onChange={event => {
-              const nextCarrier = event.target.value;
-              setFlags(previous => new Set([...previous].filter(flag => !flag.startsWith("pos_carrier:")).concat(nextCarrier ? [nextCarrier] : [])));
-            }}>
-              <option value="">All carriers</option>
-              {posCarriers.data?.map(carrier => <option key={carrier.value} value={`pos_carrier:${carrier.value}`}>{carrier.label}</option>)}
-            </select>
-            {posCarriers.isError && <QueryState status="error" label="POS carrier options" error={posCarriers.error} onRetry={() => void posCarriers.refetch()} compact />}
+          {showPosCarriers && <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <Label htmlFor="pos-carrier">Reported policy carrier</Label>
+              <select id="pos-carrier" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={carrierFlag} onChange={event => setPosFlag("pos_carrier:", event.target.value)}>
+                <option value="">All carriers</option>
+                {posCarriers.data?.map(carrier => <option key={carrier.value} value={`pos_carrier:${carrier.value}`}>{carrier.label}</option>)}
+              </select>
+              {posCarriers.isError && <QueryState status="error" label="POS carrier options" error={posCarriers.error} onRetry={() => void posCarriers.refetch()} compact />}
+            </div>
+            <LeadFilterSelect label="Policy age" value={policyAgeFlag} onChange={value => setPosFlag("pos_age:", value)}>
+              <option value="">All policy ages</option>
+              {POS_POLICY_AGE_OPTIONS.map(option => <option key={option.value} value={`pos_age:${option.value}`}>{option.label}</option>)}
+            </LeadFilterSelect>
+            <label className="flex items-center gap-2 self-end pb-3 text-sm">
+              <Checkbox checked={flags.has("pos_departed_producer")} onCheckedChange={() => toggleIn(setFlags)("pos_departed_producer")} />
+              Departed agents only
+            </label>
           </div>}
           <div className="space-y-2">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Tier</Label>
@@ -680,7 +696,8 @@ export default function LeadManager() {
                 <SelectTrigger aria-label="Sort order" className="h-11"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="tier">Best tier first</SelectItem>
-                  <SelectItem value="chargeback">Chargeback window first</SelectItem>
+                  <SelectItem value="chargeback">Younger leads first</SelectItem>
+                    {showPosCarriers && <SelectItem value="departed">Departed agents first</SelectItem>}
                   <SelectItem value="oldest">Oldest first</SelectItem>
                 </SelectContent>
               </Select>
@@ -715,7 +732,7 @@ export default function LeadManager() {
           {/* STAT TILES */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <StatTile label="Ready to drop" value={countValue("total")} accent />
-            <StatTile label="Under 9 months" value={countValue("under_9mo")} warn={!!counts?.under_9mo} />
+            <StatTile label="Lead age under 9 months" value={countValue("under_9mo")} warn={!!counts?.under_9mo} />
             <StatTile label="Held: Do-Not-Call" value={countValue("dnc_excluded")} />
             <StatTile label="Held: existing client" value={countValue("client_excluded")} />
             <StatTile label="Held: assigned" value={countValue("in_bundle_excluded")} />

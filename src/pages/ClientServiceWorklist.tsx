@@ -29,7 +29,9 @@ type Deal = {
   id: string; client_first_name: string; client_last_name: string; policy_status_standard: string;
   posted_at: string; carrier: string | null;
 };
-type Worklist = { ok: boolean; cases: Case[]; deals: Deal[]; outcomes: Partial<Record<keyof typeof outcomes, number>> };
+type OversightDeal = Deal & { agent_name: string | null; has_owner: boolean; has_case: boolean; case_status: keyof typeof outcomes | null; due_at: string | null };
+type Worklist = { ok: boolean; cases: Case[]; deals: Deal[];
+  oversight?: { total: number; deals: OversightDeal[] } | null; outcomes: Partial<Record<keyof typeof outcomes, number>> };
 
 async function callService<T extends { ok: boolean }>(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke<T>("client-service", { body });
@@ -60,7 +62,7 @@ function localInput(iso: string) {
   return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-const filters = { all: "All open", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier" } as const;
+const filters = { all: "All open", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier", team: "Overdue through me" } as const;
 type Filter = keyof typeof filters;
 
 function upcoming(item: Case, now: number) {
@@ -106,11 +108,13 @@ export default function ClientServiceWorklist() {
   const now = Date.now();
   const cases = queue.data?.cases ?? [];
   const deals = queue.data?.deals ?? [];
+  const oversight = queue.data?.oversight;
   const counts = {
     all: cases.length,
     due: cases.filter((item) => dueNow(item, now)).length,
     booked: cases.filter((item) => upcoming(item, now)).length,
     verify: cases.filter(needsCarrier).length + deals.length,
+    team: oversight?.total ?? 0,
   };
   const visibleCases = cases.filter((item) => {
     if (filter === "due") return dueNow(item, now);
@@ -137,14 +141,28 @@ export default function ClientServiceWorklist() {
           Last 90 days · {queue.data.outcomes.paid_active ?? 0} carrier-confirmed paid and active · {queue.data.outcomes.resolved ?? 0} service cases resolved
         </p>
         <div className="flex flex-wrap gap-2" aria-label="Filter recovery cases">
-          {Object.entries(filters).map(([id, label]) => (
+          {Object.entries(filters).filter(([id]) => id !== "team" || oversight).map(([id, label]) => (
             <Button key={id} type="button" variant={filter === id ? "default" : "outline"} aria-pressed={filter === id}
               onClick={() => { setEditing(undefined); setFilter(id as Filter); }}>
               {label} <span aria-hidden>·</span> {counts[id as Filter]}
             </Button>
           ))}
         </div>
-        <section className="space-y-3">
+        {filter === "team" && oversight && <section className="space-y-3" aria-labelledby="overdue-through-me">
+          <h2 id="overdue-through-me" className="text-xl font-semibold">Overdue through me</h2>
+          <p className="text-sm text-muted-foreground">Other producers’ deals you submitted or were listed as manager on. The writing producer handles the carrier check and client follow-up.</p>
+          {oversight.total > oversight.deals.length && <p className="text-sm">Showing the first {oversight.deals.length} of {oversight.total}, ordered by priority.</p>}
+          {!oversight.total && <p className="text-sm text-muted-foreground">No overdue deals match this view.</p>}
+          {oversight.deals.map((deal) => (
+            <article key={deal.id} className="space-y-1 rounded-lg border border-border p-4">
+              <h3 className="font-semibold">{deal.client_first_name} {deal.client_last_name}</h3>
+              <p className="text-sm text-muted-foreground">{[deal.carrier, deal.policy_status_standard, deal.has_owner ? deal.agent_name ?? "Producer assigned" : "Needs assignment"].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm">{deal.has_case ? (deal.case_status === "waiting_client" ? "Check the pending client follow-up" : deal.case_status === "waiting_carrier" ? "Check for the carrier’s response" : "Verify the carrier status and deadline") : "Open a carrier verification case"}</p>
+              <p className="text-sm text-muted-foreground">{deal.due_at ? `Due ${new Date(deal.due_at).toLocaleString()}` : `Posted ${new Date(deal.posted_at).toLocaleDateString()}`}</p>
+            </article>
+          ))}
+        </section>}
+        {filter !== "team" && <section className="space-y-3">
           <h2 className="text-xl font-semibold">{filter === "all" ? "Open cases" : filters[filter]}</h2>
           {!visibleCases.length && <p className="text-sm text-muted-foreground">No open cases match this view.</p>}
           {visibleCases.map((item) => (
@@ -181,7 +199,7 @@ export default function ClientServiceWorklist() {
                 </Button></div>}
             </article>
           ))}
-        </section>
+        </section>}
         {showUnopened && <section className="space-y-3">
           <h2 className="text-xl font-semibold">Deals awaiting a case</h2>
           <p className="text-sm text-muted-foreground">These are website deal labels. Confirm the carrier status before contacting the client.</p>

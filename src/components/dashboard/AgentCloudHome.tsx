@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { ChevronDown, LineChart as LineChartIcon } from "lucide-react";
@@ -181,7 +181,10 @@ export function AgentCloudHome() {
           onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
         />
       )}
-      {isAdmin && <OwnerProductionWorklist query={worklist} label={win.label} />}
+      {isAdmin && <>
+        <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">Master onboarding</Link>
+        <OwnerProductionWorklist query={worklist} label={win.label} />
+      </>}
       {isAdmin && <ProducerFollowUp data={worklist.data} />}
       {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
       <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />

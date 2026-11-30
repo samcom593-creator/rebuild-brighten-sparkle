@@ -96,6 +96,19 @@
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Start the homepage headline before the application renders. Other routes
+      // never display it. Match the hero's srcSet and sizes to reuse this request.
+      if (location.pathname === '/') {
+        var headlinePreload = document.createElement('link');
+        headlinePreload.rel = 'preload';
+        headlinePreload.as = 'image';
+        headlinePreload.setAttribute('fetchpriority', 'high');
+        headlinePreload.setAttribute('imagesrcset', '/img/recruiting-reference-headline-480.webp 480w, /img/recruiting-reference-headline-768.webp 768w, /img/recruiting-reference-headline-1200.webp 1200w, /img/recruiting-reference-headline.webp 1764w');
+        headlinePreload.setAttribute('imagesizes', '(max-width: 639px) calc(100vw - 2rem), (max-height: 800px) 36rem, (max-width: 751px) calc(100vw - 3rem), 44rem');
+        document.head.appendChild(headlinePreload);
+      }
+    </script>
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />

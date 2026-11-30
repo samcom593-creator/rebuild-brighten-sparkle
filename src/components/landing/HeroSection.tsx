@@ -35,6 +35,8 @@ export function HeroSection() {
         <h1 id="recruiting-headline" className="recruiting-headline">
           <img
             src="/img/recruiting-reference-headline.webp"
+            srcSet="/img/recruiting-reference-headline-480.webp 480w, /img/recruiting-reference-headline-768.webp 768w, /img/recruiting-reference-headline-1200.webp 1200w, /img/recruiting-reference-headline.webp 1764w"
+            sizes="(max-width: 639px) calc(100vw - 2rem), (max-height: 800px) 36rem, (max-width: 751px) calc(100vw - 3rem), 44rem"
             alt="Where winning agencies are built."
             width={1764}
             height={647}

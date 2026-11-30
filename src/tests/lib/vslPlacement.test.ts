@@ -46,6 +46,18 @@ describe("public APEX VSL placement", () => {
     expect(hero).not.toContain("LazyYouTube");
   });
 
+  it("preloads the same responsive headline the homepage renders", () => {
+    const hero = read("src/components/landing/HeroSection.tsx");
+    const index = read("index.html");
+    const srcSet = hero.match(/srcSet="([^"]+)"/)?.[1];
+    const sizes = hero.match(/sizes="([^"]+)"/)?.[1];
+    expect(srcSet?.split(", ")).toHaveLength(4);
+    expect(sizes).toBeTruthy();
+    expect(index).toContain(`headlinePreload.setAttribute('imagesrcset', '${srcSet}')`);
+    expect(index).toContain(`headlinePreload.setAttribute('imagesizes', '${sizes}')`);
+    expect(index).toMatch(/if \(location\.pathname === '\/'\) \{\s+var headlinePreload/);
+  });
+
   it("derives the video schema from the actual media and renders it only on /vsl", () => {
     expect(VSL_VIDEO_SCHEMA).toMatchObject({
       "@type": "VideoObject", contentUrl: VSL_VIDEO.src, thumbnailUrl: VSL_VIDEO.poster,

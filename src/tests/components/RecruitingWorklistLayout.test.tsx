@@ -18,7 +18,7 @@ function makeRow(id: string, patch: Row = {}): Row {
   return {
     id, first_name: "Sample", last_name: id.toUpperCase(), email: `${id}@example.test`, phone: "+15555550123",
     state: "TX", license_status: "unlicensed", license_progress: "unlicensed", status: "new",
-    next_step_stage_key: "applied", created_at: new Date(Date.now() - 14 * 86_400_000).toISOString(), assigned_agent_id: "attrib-agent",
+    next_step_stage_key: "applied", created_at: "2026-09-01T12:00:00Z", assigned_agent_id: "attrib-agent",
     last_contacted_at: null, next_action: null, next_action_due_at: null, next_step_due_at: null,
     phone_bad_at: null, email_bad_at: null, sms_consent_given: true, email_consent_given: true,
     time_zone: null, time_zone_source: null, recruiting_owner_user_id: null, last_contact_outcome: null,

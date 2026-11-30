@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { looseSupabase } from "@/lib/looseSupabase";
 
 interface SourceRow {
-  evidence: "assigned" | "inventory" | "ambiguous" | "unknown";
+  evidence: "readymode" | "assigned" | "inventory" | "ambiguous" | "unknown";
   category: string | null;
   campaign: string | null;
   batch: string | null;
@@ -16,6 +16,7 @@ interface SourceRow {
 
 interface SourceReport {
   calls: number;
+  native?: number;
   assigned: number;
   inventory: number;
   ambiguous: number;
@@ -23,11 +24,15 @@ interface SourceReport {
   unresolved_presentations: number;
   presentation_links: number;
   presentation_transcripts: number;
+  presentation_grades?: number;
+  campaigns?: { campaign: string; calls: number; presentations: number; sales: number; presentation_sales: number }[];
+  coaching?: { call_started_at: string; score: number; stage_reached: string; coaching_notes: string; strengths: string[]; improvements: string[] }[];
   breakdown: SourceRow[];
   identity_review: { login: string | null; calls: number; presentations: number }[];
 }
 
 const labels: Record<SourceRow["evidence"], string> = {
+  readymode: "Readymode export",
   assigned: "Galaxy assignment",
   inventory: "Inventory match",
   ambiguous: "Conflicting matches",
@@ -47,6 +52,8 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
     },
   });
   const stats = report.data;
+  const campaigns = stats?.campaigns ?? [];
+  const largestCampaign = Math.max(1, ...campaigns.map((campaign) => campaign.calls));
 
   return (
     <section className="space-y-3 rounded-lg border p-3 text-sm" aria-label="Lead sources and call data gaps">
@@ -61,12 +68,58 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
       {stats && stats.calls === 0 && <p className="text-muted-foreground">No call records in this period.</p>}
       {stats && stats.calls > 0 && (
         <>
+          {campaigns.length > 0 && (
+            <div className="space-y-2">
+              <h4 className="font-semibold">Readymode campaign performance</h4>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {campaigns.map((campaign) => {
+                  const presentationRate = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 })
+                    .format(campaign.presentations / campaign.calls);
+                  const closeRate = campaign.presentations ? new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 })
+                    .format(campaign.presentation_sales / campaign.presentations) : "—";
+                  return (
+                    <section key={campaign.campaign} className="rounded-lg bg-muted/40 p-3">
+                      <div className="flex flex-wrap justify-between gap-1">
+                        <h5 className="font-medium">{campaign.campaign}</h5>
+                        <span className="tabular-nums text-muted-foreground">{campaign.calls.toLocaleString()} calls</span>
+                      </div>
+                      <div className="my-2 h-1.5 rounded-full bg-muted" aria-hidden="true">
+                        <div className="h-full rounded-full bg-cyan-500" style={{ width: `${100 * campaign.calls / largestCampaign}%` }} />
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span>{campaign.presentations} presentations · {presentationRate} of calls</span>
+                        <span>{closeRate} presentation close ({campaign.presentation_sales}/{campaign.presentations})</span>
+                        <span>{campaign.sales} total sale results</span>
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground">Campaign and lead file come from the native Call Logs export. Sale results come from Readymode dispositions.</p>
+            </div>
+          )}
           <p className="text-muted-foreground">
-            {stats.assigned.toLocaleString()} with a Galaxy assignment · {stats.inventory.toLocaleString()} matched the imported inventory · {stats.ambiguous.toLocaleString()} conflicting · {stats.unknown.toLocaleString()} with source unavailable
+            {(stats.native ?? 0).toLocaleString()} from the Readymode export · {stats.assigned.toLocaleString()} with a Galaxy assignment · {stats.inventory.toLocaleString()} matched the imported inventory · {stats.ambiguous.toLocaleString()} conflicting · {stats.unknown.toLocaleString()} with source unavailable
           </p>
           <p className="text-muted-foreground">
-            {stats.unresolved_presentations} presentations labeled Not Available · {stats.presentation_links} with a vendor recording link · {stats.presentation_transcripts} with a transcript in Galaxy
+            {stats.unresolved_presentations} presentations labeled Not Available · {stats.presentation_links} with a vendor recording link · {stats.presentation_transcripts} with transcript evidence in Galaxy · {stats.presentation_grades ?? 0} graded
           </p>
+          {!!stats.coaching?.length && (
+            <div className="space-y-2">
+              <h4 className="font-semibold">Reviewed presentations</h4>
+              {stats.coaching.map((review) => (
+                <div key={review.call_started_at + review.coaching_notes} className="rounded-lg border p-3">
+                  <p className="flex flex-wrap gap-x-2 font-medium">
+                    <span>{new Date(review.call_started_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" })}</span>
+                    <span>{review.score}/100</span>
+                    <span className="capitalize text-muted-foreground">{review.stage_reached.replaceAll("_", " ")}</span>
+                  </p>
+                  <p className="mt-1 text-muted-foreground">{review.coaching_notes}</p>
+                  {review.improvements.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">{review.improvements.map((item) => <li key={item}>{item}</li>)}</ul>}
+                </div>
+              ))}
+            </div>
+          )}
           <details>
             <summary className="cursor-pointer font-medium">Campaign, batch and lead category</summary>
             <div className="mt-2 overflow-x-auto">

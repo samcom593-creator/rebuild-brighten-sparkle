@@ -174,9 +174,9 @@ export function TrainingCallAudit() {
             </details>
           )}
           {!showTeam && personal && <PersonalAudit row={personal} />}
+          <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
           <details className="space-y-3 rounded-xl border p-3">
-            <summary className="cursor-pointer text-sm font-medium">Sources, call evidence and data gaps</summary>
-            <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
+            <summary className="cursor-pointer text-sm font-medium">Call evidence and data gaps</summary>
             <TrainingLeadCallEvidence days={days} team={showTeam} userId={user?.id} />
           </details>
           <p className="text-xs text-muted-foreground">

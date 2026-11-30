@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
@@ -17,6 +17,8 @@ import galaxyIcon from "@/assets/galaxy-icon.png";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { track } from "@/lib/analytics";
 import { resolveBrand } from "@/config/brand";
+import { homeForRoles } from "@/lib/homeForRoles";
+import { readLoginReturn, type LoginReturnLocation } from "@/lib/loginReturn";
 
 const BRAND = resolveBrand();
 
@@ -44,6 +46,9 @@ export default function AgentNumbersLogin() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const { pathname: returnPath, href: returnHref } =
+    readLoginReturn((location.state as { from?: LoginReturnLocation } | null)?.from) ?? {};
+  const passwordRequest = useRef(false);
   
   const [step, setStep] = useState<FlowStep>("identifier");
   const [email, setEmail] = useState("");
@@ -63,26 +68,25 @@ export default function AgentNumbersLogin() {
     }
   }, [searchParams]);
 
-  // Check if already authenticated
+  const destinationFor = useCallback(async (userId: string) => {
+    const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+    const home = homeForRoles((roles ?? []).map(role => role.role as string));
+    if (returnHref && (returnPath === "/numbers" || returnPath === "/agent-portal"
+      || (returnPath === "/apex-daily-numbers" && roles?.some(role => role.role === "admin")))) return returnHref;
+    return `/${home}`;
+  }, [returnPath, returnHref]);
+
   useEffect(() => {
+    let cancelled = false;
     const checkSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-      // Route by role — an already-authenticated admin/manager/VA who hits the
-      // agent-login page must NOT be dumped on the agent portal (a va_manager in
-      // particular would land on an empty AgentCommandDashboard).
-      const { data: roles } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", session.user.id);
-      const has = (r: string) => (roles ?? []).some((x: any) => x.role === r);
-      if (has("va_manager")) navigate("/va-team", { replace: true });
-      else if (has("admin") || has("manager")) navigate("/dashboard", { replace: true });
-      else if (has("va")) navigate("/admin/recovery-queue", { replace: true });
-      else navigate("/agent-portal", { replace: true });
+      if (!session || cancelled || passwordRequest.current) return;
+      const destination = await destinationFor(session.user.id);
+      if (!cancelled && !passwordRequest.current) navigate(destination, { replace: true });
     };
-    checkSession();
-  }, [navigate]);
+    void checkSession();
+    return () => { cancelled = true; };
+  }, [destinationFor, navigate]);
 
   const identifierForm = useForm<IdentifierFormData>({
     resolver: zodResolver(identifierSchema),
@@ -141,43 +145,34 @@ export default function AgentNumbersLogin() {
     }
   };
 
-  const redirectAfterLogin = async (usedPassword?: string) => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      const { data: agent } = await supabase
-        .from("agents")
-        .select("portal_password_set")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      // Force password change if they used the default "123456"
-      if (usedPassword === "123456" && agent && !agent.portal_password_set) {
+  const redirectAfterLogin = async (userId?: string, usedPassword?: string) => {
+    if (!userId) throw new Error("We couldn't start your session. Please sign in again.");
+    if (usedPassword === "123456") {
+      const { data: agent } = await supabase.from("agents")
+        .select("portal_password_set").eq("user_id", userId).maybeSingle();
+      if (agent && !agent.portal_password_set) {
         navigate("/dashboard/settings?force_password_change=true", { replace: true });
         return;
       }
-      
     }
-    // Always return agents to the launch dashboard (or the protected page that
-    // originally sent them here). Auto-routing training-enabled users straight
-    // into one course skipped contracting, Slack, documents, and the rest of
-    // their receipt-backed roadmap.
-    const from = (location.state as any)?.from?.pathname || "/agent-portal";
-    navigate(from, { replace: true });
+    navigate(await destinationFor(userId), { replace: true });
   };
 
   const handlePasswordSubmit = async (data: PasswordFormData) => {
+    if (passwordRequest.current) return;
+    passwordRequest.current = true;
     setIsLoading(true);
     
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: authenticated, error } = await supabase.auth.signInWithPassword({
         email,
         password: data.password,
       });
 
       if (error) throw error;
 
-      toast.success("Welcome! Let's go 🎯");
-      await redirectAfterLogin(data.password);
+      await redirectAfterLogin(authenticated.session?.user.id, data.password);
+      toast.success("Welcome back!");
     } catch (error: any) {
       console.error("Login error:", error);
       if (error.message.includes("Invalid login")) {
@@ -186,11 +181,14 @@ export default function AgentNumbersLogin() {
         toast.error(error.message || "Failed to sign in");
       }
     } finally {
+      passwordRequest.current = false;
       setIsLoading(false);
     }
   };
 
   const handleSetPasswordSubmit = async (data: SetPasswordFormData) => {
+    if (passwordRequest.current) return;
+    passwordRequest.current = true;
     setIsLoading(true);
     
     try {
@@ -204,18 +202,19 @@ export default function AgentNumbersLogin() {
       toast.success("Password set! Signing you in...");
 
       // Now sign in
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      const { data: authenticated, error: signInError } = await supabase.auth.signInWithPassword({
         email,
         password: data.password,
       });
 
       if (signInError) throw signInError;
 
-      await redirectAfterLogin();
+      await redirectAfterLogin(authenticated.session?.user.id);
     } catch (error: any) {
       console.error("Setup error:", error);
       toast.error(error.message || "Failed to set password");
     } finally {
+      passwordRequest.current = false;
       setIsLoading(false);
     }
   };

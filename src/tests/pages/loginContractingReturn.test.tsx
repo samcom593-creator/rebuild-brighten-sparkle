@@ -66,7 +66,7 @@ beforeEach(() => {
   mock.passwordSet = true;
   mock.signIn.mockReset().mockImplementation(async () => {
     mock.signedIn = true;
-    return { error: null };
+    return { data: { user: { id: "synthetic-applicant" }, session: {} }, error: null };
   });
 });
 
@@ -96,6 +96,25 @@ describe("licensed applicant contracting sign-in recovery", () => {
     renderLogin({ pathname: CONTRACTING_PROFILE_PATH, search: "//untrusted.example/escape" });
     await signIn();
     expect(await screen.findByRole("heading", { name: CONTRACTING_PROFILE_PATH })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/dashboard/my-leads", "?pack=assigned"],
+    ["/dashboard/training/library", "?tab=recordings"],
+    ["/dashboard/help", "?tab=desk"],
+  ])("returns an ordinary agent to %s after sign-in", async (pathname, search) => {
+    renderLogin({ pathname, search });
+    await signIn();
+    expect(await screen.findByRole("heading", { name: pathname + search })).toBeInTheDocument();
+    expect(mock.signIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a success response that contains no usable session", async () => {
+    mock.signIn.mockResolvedValueOnce({ data: { user: null, session: null }, error: null });
+    renderLogin({ pathname: "/dashboard/my-leads" });
+    await signIn();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "/dashboard/my-leads" })).not.toBeInTheDocument();
   });
 
   it("preserves the ordinary agent landing when no return destination was requested", async () => {

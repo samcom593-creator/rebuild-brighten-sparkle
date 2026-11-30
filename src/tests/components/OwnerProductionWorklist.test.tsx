@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { OwnerProductionWorklist } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 import type { OwnerProductionWorklist as Worklist, ProductionHire } from "@/lib/ownerProductionWorklist";
-import { supabase } from "@/integrations/supabase/client";
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 
 const hire: ProductionHire = {
   agent_id: "one", name: "New hire", manager_name: "Coach", licensed: true, has_license_state: true,
@@ -20,8 +21,7 @@ function setup(hires: ProductionHire[]) {
     today: "2026-11-29", deals_goal: 1, licensed_hires_today: 0, producers_at_goal_today: 0,
     production_degraded: true, has_verified_payouts: false, hires, producers: [],
   };
-  vi.spyOn(supabase as unknown as { rpc: (name: string, args: object) => Promise<unknown> }, "rpc")
-    .mockResolvedValue({ data, error: null });
+  rpc.mockResolvedValue({ data, error: null });
   function View() {
     const query = useOwnerProductionWorklist("2026-11-01", "2026-11-29", "owner", true);
     return <OwnerProductionWorklist query={query} label="November" />;
@@ -39,7 +39,7 @@ describe("Owner production worklist", () => {
     expect(rows[0]).toHaveTextContent("Overdue since Nov 26");
     expect(within(rows[0]).getByRole("link", { name: "Review training and field entry" }))
       .toHaveAttribute("href", "/dashboard/training/progress?agentId=one");
-    fireEvent.click(screen.getByRole("button", { name: "Day 1", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Day 1" }));
     expect(screen.getByText("Newest hire")).toBeVisible();
     expect(screen.queryByText("New hire")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /earlier unresolved/i }));

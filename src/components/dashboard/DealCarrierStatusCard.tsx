@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { openAgentProfile } from "@/stores/agentProfileDrawer";
 import { cn } from "@/lib/utils";
+import { statusKeyLabel } from "@/lib/bookStanding";
 
 // MP-CARRIER-BOOK-TRUTH — Sam, 2026-11-24: "on the dashboard it shows for each deal which
 // carrier it went to, and the status of the deal, whether it's approved." One read:
@@ -29,6 +30,7 @@ interface DealStatusRow {
   bucket: string;
   label: string;
   status_raw: string | null;
+  recorded_status?: string | null;
   changed_on: string | null;
   close_reason: string | null;
 }
@@ -170,6 +172,9 @@ export function DealCarrierStatusCard() {
                     <span className={cn("inline-block rounded-full px-2 py-0.5 text-[12px] font-medium", TONE[d.bucket] ?? "bg-muted text-muted-foreground")} title={d.status_raw ?? d.close_reason ?? undefined}>
                       {d.label}
                     </span>
+                    {d.recorded_status && <span className="block text-xs text-muted-foreground">
+                      Recorded · {statusKeyLabel(d.recorded_status.toLowerCase().replaceAll(" ", "_"))}
+                    </span>}
                     <span className={cn("block text-sm font-semibold tabular-nums", d.counted ? "text-foreground" : "text-muted-foreground line-through")}>{d.from_portal && d.annual_premium == null ? "Premium unavailable" : usd(d.annual_premium)}</span>
                   </span>
                 </button>

@@ -81,7 +81,7 @@ export const STANDING_META: Readonly<Record<BookStanding, StandingMeta>> = {
   },
   unknown: {
     label: "No status yet",
-    hint: "The carrier has not reported a status",
+    hint: "No verified policy status on file",
     definition: "Policies the carrier feed sent no status for, and production an agency reported as a total with no client.",
     emptyTitle: "Every policy has a status",
     tone: bookStandingTone("unknown"),
@@ -101,6 +101,8 @@ const STATUS_LABEL: Readonly<Record<string, string>> = {
   issued_not_paid: "Issued, not paid",
   approved_not_issued: "Approved, not issued",
   needs_review: "Needs review",
+  started: "Application started",
+  abandoned: "Abandoned",
   lapse_pending: "Lapse pending",
   lapsed: "Lapsed",
   grace_period: "Grace period",
@@ -134,6 +136,8 @@ export function statusKeyLabel(key: string | null | undefined): string {
 /** The standing the view gives a status key: one of the four, or unknown for anything else. */
 export function standingOfStatusKey(key: string | null | undefined): BookStanding {
   const k = (key ?? "").trim();
+  if (k === "started") return "pending";
+  if (k === "abandoned") return "gone";
   for (const standing of BOOK_STANDINGS) {
     if (STANDING_STATUS_KEYS[standing].includes(k)) return standing;
   }

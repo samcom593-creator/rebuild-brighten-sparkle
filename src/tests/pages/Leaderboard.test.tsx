@@ -143,8 +143,8 @@ describe("Leaderboard", () => {
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Wins & Awards" })).toHaveAttribute("href", "/dashboard/awards");
     expect(screen.getByRole("link", { name: "Hall of Fame" })).toHaveAttribute("href", "/dashboard/hall-of-fame");
-    expect(screen.getByText(/The \$5,000 rule\./)).toBeInTheDocument();
-    expect(screen.getByText(/Only agents with \$5,000 or more in sales in October are ranked\. Anyone under \$5,000 for the month is not ranked or counted\./)).toBeInTheDocument();
+    expect(screen.getByText(/Monthly ranking minimum · \$5,000/)).toBeInTheDocument();
+    expect(screen.getByText(/Only agents with \$5,000 or more in sales in October qualify for ranking\. Rankings use sales in the selected dates\./)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/lead spend|after leads/i);
   });
 

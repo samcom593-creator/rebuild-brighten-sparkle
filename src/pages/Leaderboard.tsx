@@ -55,6 +55,7 @@ import {
   emptyBoardText,
   formatMoney,
   formatTileMoney,
+  fullBoardPremium,
   isBoardWindow,
   isValidCustomRange,
   monthName,
@@ -71,6 +72,8 @@ import {
 } from "@/lib/leaderboardBoard";
 
 type BoardKind = "sales" | RecruitingKind;
+
+const exactPremium = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -339,16 +342,26 @@ function SalesBoardBody({
   }));
   const empty = emptyBoardText(board, window, todayKey);
   const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);
+  const todayPremium = window === "today" ? fullBoardPremium(board) : null;
   const below = board.fullReader && board.belowBarAp !== null && board.belowBarAp > 0 ? board.belowBarAp : null;
 
   return (
     <div className="space-y-4">
+      {todayPremium !== null && (
+        <section aria-label="Today's agency production" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Today’s agency production</h2>
+            <p className="text-sm text-muted-foreground">Annual premium across the agency · Phoenix time</p>
+          </div>
+          <strong className="text-xl tabular-nums text-foreground">{exactPremium.format(todayPremium)}</strong>
+        </section>
+      )}
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 
       <div className="flex items-start gap-3 rounded-xl border border-tone-gold/35 bg-card px-4 py-3">
         <ToneBubble tone="gold" size="sm"><Target /></ToneBubble>
         <p className="min-w-0 text-[15px] leading-6 text-foreground">
-          <span className="font-semibold">The {formatMoney(board.minimum)} rule. </span>
+          <span className="font-semibold">Monthly ranking minimum · {formatMoney(board.minimum)}. </span>
           {boardRule(board, todayKey)}
         </p>
       </div>

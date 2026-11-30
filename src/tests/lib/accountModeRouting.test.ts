@@ -87,7 +87,7 @@ describe("account mode → home screen routing", () => {
     expect(route("/agent-dashboard")).toContain('<LegacyWorkspaceRedirect to="/agent-portal" />');
     expect(route("/dashboard/my-inbox")).toContain('<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/recruiting?queue=overdue" /></ProtectedRoute>');
     expect(legacyRedirectTarget("/dashboard/recruiting?queue=overdue", { search: "?q=Alex", hash: "#nhlb-title" }))
-      .toBe("/dashboard/recruiting?queue=overdue&q=Alex#nhlb-title");
+      .toBe("/dashboard/recruiting?q=Alex&queue=overdue#nhlb-title");
     for (const [suffix, page, staffOnly] of [
       ["", "ApexTrainingEntry", false],
       ["/library", "TrainingHub", false],

@@ -64,13 +64,14 @@ function SupportReply({
   );
 }
 
-export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boolean }) {
+export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false }: { leadPackRequest?: boolean; caseDesignRequest?: boolean }) {
   const { user, isAdmin } = useAuth();
   const brand = useBrand();
   const queryClient = useQueryClient();
-  const [category, setCategory] = useState(leadPackRequest ? "other" : "website");
+  const initialSubject = leadPackRequest ? LEAD_PACK_SUBJECT : caseDesignRequest ? "Case design help" : "";
+  const [category, setCategory] = useState(leadPackRequest ? "other" : caseDesignRequest ? "sales_deals" : "website");
   const [priority, setPriority] = useState("normal");
-  const [subject, setSubject] = useState(leadPackRequest ? LEAD_PACK_SUBJECT : "");
+  const [subject, setSubject] = useState(initialSubject);
   const [details, setDetails] = useState("");
 
   const requests = useQuery({
@@ -91,7 +92,7 @@ export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boo
       if (error) throw error;
     },
     onSuccess: async () => {
-      setSubject(leadPackRequest ? LEAD_PACK_SUBJECT : ""); setDetails(""); setPriority("normal");
+      setSubject(initialSubject); setDetails(""); setPriority("normal");
       await queryClient.invalidateQueries({ queryKey: ["apex-support-requests"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-operations-command-center"] });
       toast.success(`Request sent to ${brand.shortName} support`);
@@ -121,7 +122,7 @@ export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boo
       <Card className="h-fit">
         <CardContent className="space-y-4 p-5">
           <div>
-            <h2 className="text-base font-semibold">{leadPackRequest ? "Request a lead pack" : `Ask ${brand.shortName}`}</h2>
+            <h2 className="text-base font-semibold">{leadPackRequest ? "Request a lead pack" : caseDesignRequest ? "Request case design help" : `Ask ${brand.shortName}`}</h2>
             <p className="text-xs text-muted-foreground">
               {leadPackRequest
                 ? "Tell us what you need. Check My requests for availability and assignment updates."
@@ -138,10 +139,10 @@ export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boo
             </>
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="support-details">{leadPackRequest ? "What pack and how many leads?" : "What happened?"}</Label>
+            <Label htmlFor="support-details">{leadPackRequest ? "What pack and how many leads?" : caseDesignRequest ? "What do you need help designing?" : "What happened?"}</Label>
             <Textarea id="support-details" value={details} maxLength={5000} rows={6}
               onChange={(event) => setDetails(event.target.value)}
-              placeholder={leadPackRequest ? "Example: 25 A leads in Arizona" : "Page, action, expected result, and exact error. Do not include passwords."} />
+              placeholder={leadPackRequest ? "Example: 25 A leads in Arizona" : caseDesignRequest ? "Describe the coverage question. Leave out the client’s contact, bank, and health details." : "Page, action, expected result, and exact error. Do not include passwords."} />
           </div>
           <Button className="w-full" disabled={!canSubmit || submit.isPending} onClick={() => submit.mutate()}>{submit.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Send tracked request</Button>
         </CardContent>

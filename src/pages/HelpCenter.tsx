@@ -91,6 +91,7 @@ export default function HelpCenter() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") === "desk" ? "desk" : "faq";
   const isLeadPackRequest = searchParams.get("topic") === "lead-packs";
+  const isCaseDesignRequest = searchParams.get("topic") === "case-design";
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState("All");
 
@@ -117,7 +118,7 @@ export default function HelpCenter() {
             aria-pressed={activeTab === "desk"} onClick={showDesk}>Support Desk</Button>
         </div>
       </header>
-      {activeTab === "desk" ? <SupportDesk key={isLeadPackRequest ? "lead-packs" : "general"} leadPackRequest={isLeadPackRequest} /> : (
+      {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} /> : (
         <div className="grid gap-5 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] md:gap-8">
           <div className="space-y-2 md:border-r md:border-border md:pr-5">
             <label className="block text-sm font-semibold" htmlFor="help-topic">Topic</label>

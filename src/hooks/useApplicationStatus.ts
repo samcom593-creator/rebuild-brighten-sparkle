@@ -46,8 +46,9 @@ export function useApplicationStatus(applicationId: string | null | undefined) {
         { p_application_id: applicationId },
       );
       if (error) throw error;
-      if (!data || (data as any).error) return null;
-      return data as ApplicationStatusSnapshot;
+      const snapshot = data as (ApplicationStatusSnapshot & { error?: string }) | null;
+      if (snapshot?.error || typeof snapshot?.application_id !== "string" || snapshot.application_id.toLowerCase() !== applicationId.toLowerCase()) return null;
+      return snapshot;
     },
   });
 }

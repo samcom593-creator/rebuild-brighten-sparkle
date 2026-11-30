@@ -140,8 +140,9 @@ export function useMyNextStep(applicationId?: string | null, agentId?: string | 
       if (applicationId) {
         const { data: rpcData, error: rpcErr } = await supabase
           .rpc("landing_next_step_for", { p_application_id: applicationId });
-        if (!rpcErr && rpcData) {
-          return rpcData as unknown as NextStepCandidateRow;
+        if (!rpcErr) {
+          const candidate = rpcData as Partial<NextStepCandidateRow> | null;
+          if (candidate?.stage_display_name) return candidate as NextStepCandidateRow;
         }
       }
       // Fall back to direct view access (admin only).

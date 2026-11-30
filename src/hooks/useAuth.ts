@@ -71,6 +71,8 @@ interface AuthContextValue {
   session: Session | null;
   profile: Profile | null;
   roles: UserRole[];
+  rolesUnavailable: boolean;
+  retryRoles: () => void;
   isLoading: boolean;
   isAdmin: boolean;
   isManager: boolean;
@@ -102,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hasAgentRecord, setHasAgentRecord] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [rolesLoading, setRolesLoading] = useState(true);
+  const [rolesUnavailable, setRolesUnavailable] = useState(false);
 
   // Ref to track the last user ID we fetched data for — prevents duplicate fetches
   const lastFetchedUserId = useRef<string | null>(null);
@@ -147,17 +150,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const fetchRoles = useCallback(async (userId: string, generation = requestGenerationRef.current) => {
     if (!isCurrentUserRequest(userId, generation)) return;
     setRolesLoading(true);
-    const supabase = await getSupabase();
-    if (!isCurrentUserRequest(userId, generation)) return;
-    const { data } = await supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId);
+    try {
+      const supabase = await getSupabase();
+      if (!isCurrentUserRequest(userId, generation)) return;
+      const { data, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId);
 
-    if (!isCurrentUserRequest(userId, generation)) return;
-    setRoles(data || []);
-    setRolesLoading(false);
+      if (!isCurrentUserRequest(userId, generation)) return;
+      if (error) {
+        setRolesUnavailable(true);
+        return;
+      }
+      setRoles(data ?? []);
+      setRolesUnavailable(false);
+    } catch {
+      if (isCurrentUserRequest(userId, generation)) setRolesUnavailable(true);
+    } finally {
+      if (isCurrentUserRequest(userId, generation)) setRolesLoading(false);
+    }
   }, [isCurrentUserRequest]);
+
+  const retryRoles = useCallback(() => {
+    if (user && rolesUnavailable && !rolesLoading) void fetchRoles(user.id);
+  }, [user, rolesUnavailable, rolesLoading, fetchRoles]);
 
   // MP-332: the person's switchable mode. agents.account_mode is granted to
   // authenticated; a login with no agents row (VA staff) reads null and falls
@@ -200,6 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(newSession?.user ?? null);
       setProfile(null);
       setRoles([]);
+      setRolesUnavailable(false);
       setAccountMode(null);
       setHasAgentRecord(false);
       setRolesLoading(Boolean(newUserId));
@@ -241,6 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       lastFetchedUserId.current = null;
       setProfile(null);
       setRoles([]);
+      setRolesUnavailable(false);
       setAccountMode(null);
       setHasAgentRecord(false);
       setRolesLoading(false);
@@ -477,6 +496,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     profile,
     roles,
+    rolesUnavailable,
+    retryRoles,
     isLoading: !isFullyLoaded,
     isAdmin,
     isManager,
@@ -493,7 +514,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     refreshProfile: () => user && fetchProfile(user.id),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [user, session, profile, roles, isFullyLoaded, isAdmin, isManager, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, effectiveMode, signUp, signIn, signOut]);
+  }), [user, session, profile, roles, rolesUnavailable, retryRoles, isFullyLoaded, isAdmin, isManager, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, effectiveMode, signUp, signIn, signOut]);
 
   return React.createElement(
     AuthContext.Provider,

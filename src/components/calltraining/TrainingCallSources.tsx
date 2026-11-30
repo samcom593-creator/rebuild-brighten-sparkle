@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { looseSupabase } from "@/lib/looseSupabase";
 
@@ -130,6 +131,47 @@ const coverageColumns = [
   ["ready_without_activity", "Ready with no activity"],
 ] as const;
 
+function CoverageChart({ rows }: { rows: AssignmentCoverageRow[] }) {
+  const totals = rows.reduce((total, row) => ({
+    eligible: total.eligible + row.eligible,
+    ready: total.ready + row.ready_without_activity,
+    noActivity: total.noActivity + row.no_activity_in_period,
+  }), { eligible: 0, ready: 0, noActivity: 0 });
+  return (
+    <>
+      <dl className="grid grid-cols-3 gap-2">
+        {([
+          ["Eligible assigned", totals.eligible],
+          ["No activity logged", totals.noActivity],
+          ["Ready now with no activity", totals.ready],
+        ] as const).map(([label, value]) => (
+          <div key={label} className="rounded-lg bg-muted/45 p-2.5 sm:p-3">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{value.toLocaleString()}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid gap-3 py-2 sm:grid-cols-2" aria-label="Recorded activity by lead category">
+        {[...rows].sort((a, b) => b.no_activity_in_period - a.no_activity_in_period).map((row) => {
+          const recorded = row.eligible - row.no_activity_in_period;
+          const share = row.eligible ? Math.round(100 * recorded / row.eligible) : 0;
+          return (
+            <div key={row.category}>
+              <p className="flex flex-wrap justify-between gap-x-1 text-xs">
+                <span className="font-medium capitalize">{row.category}</span>
+                <span className="text-muted-foreground">{share}% with recorded activity · {recorded.toLocaleString()}/{row.eligible.toLocaleString()}</span>
+              </p>
+              <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden="true">
+                <div className="h-full rounded-full bg-cyan-500" style={{ width: `${share}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export function TrainingAssignmentCoverage({ days, team, userId }: { days: number; team: boolean; userId?: string }) {
   const [agentId, setAgentId] = useState("");
   const coverage = useQuery({
@@ -172,7 +214,13 @@ export function TrainingAssignmentCoverage({ days, team, userId }: { days: numbe
       {rows?.length === 0 && <p className="text-muted-foreground">No eligible leads are currently assigned.</p>}
       {!!rows?.length && (
         <>
-          <div className="overflow-x-auto">
+          <CoverageChart rows={rows} />
+          {!team && rows.some((row) => row.ready_without_activity > 0) && (
+            <Link className="inline-block text-sm font-medium text-primary underline" to="/dashboard/my-leads">Work ready leads in My Leads</Link>
+          )}
+          <details className="rounded-lg border p-2.5">
+            <summary className="cursor-pointer font-medium">Assignment evidence by category</summary>
+            <div className="mt-2 overflow-x-auto">
             <table className="w-full text-left">
               <thead className="text-muted-foreground"><tr>
                 <th scope="col">Category</th>
@@ -185,7 +233,8 @@ export function TrainingAssignmentCoverage({ days, team, userId }: { days: numbe
                 </tr>
               ))}</tbody>
             </table>
-          </div>
+            </div>
+          </details>
           <p className="text-xs text-muted-foreground">Activity is measured during the selected period for current assignments. A lead is ready during its calling hours when it still needs a call and has no future callback. No activity logged means Galaxy found no app launch, matching outbound Readymode call or logged result.</p>
         </>
       )}

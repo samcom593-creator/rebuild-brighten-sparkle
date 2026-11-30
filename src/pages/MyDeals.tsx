@@ -209,7 +209,7 @@ function DealRowItem({
           <span className="block text-xs opacity-70">posted</span>
         </div>
         <div className="text-right">
-          <p className="font-semibold text-sm tabular-nums">{fmtMoney(d.annual_premium)}</p>
+          <p className="font-semibold text-sm tabular-nums">{d.origin === "carrier_book" && d.annual_premium == null ? "Premium unavailable" : fmtMoney(d.annual_premium)}</p>
           <p className="text-xs text-muted-foreground">annual premium</p>
         </div>
       </button>
@@ -285,7 +285,7 @@ function DealRowItem({
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Source</p>
-              <p className="font-semibold">{d.origin === "apex_native" ? `Posted on ${resolveBrand().platformName}` : "Live production feed"}</p>
+              <p className="font-semibold">{d.origin === "apex_native" ? `Posted on ${resolveBrand().platformName}` : d.origin === "carrier_book" ? "Carrier record" : "Live production feed"}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Last synced</p>

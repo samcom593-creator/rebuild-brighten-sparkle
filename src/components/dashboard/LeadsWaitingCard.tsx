@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
-import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadsWaitingSummary } from "@/lib/myLeads";
+import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadsWaitingSummary, assignedPosSource } from "@/lib/myLeads";
 
 const leads = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
 
@@ -25,6 +25,7 @@ export function LeadsWaitingCard() {
   }
   const w = leadsWaitingSummary(q.data ?? []);
   if (w.open === 0) return null;
+  const posWaiting = leadsWaitingSummary((q.data ?? []).filter(row => assignedPosSource(row) !== null)).toCall;
 
   const detail = [
     w.callbacks > 0 ? `${w.callbacks} follow-up${w.callbacks === 1 ? "" : "s"} due` : null,
@@ -51,9 +52,14 @@ export function LeadsWaitingCard() {
           </p>
         </div>
       </div>
-      <Button asChild className="h-11 w-full sm:h-10 sm:w-auto">
-        <Link to="/dashboard/my-leads">{w.toCall > 0 ? "Work my leads" : "See my leads"} <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" /></Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {posWaiting > 0 && <Button asChild variant="outline" className="h-11 sm:h-10">
+          <Link to="/dashboard/my-leads?category=pos">{posWaiting.toLocaleString()} POS ready</Link>
+        </Button>}
+        <Button asChild className="h-11 sm:h-10">
+          <Link to="/dashboard/my-leads">{w.toCall > 0 ? "Work my leads" : "See my leads"} <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" /></Link>
+        </Button>
+      </div>
     </GlassCard>
   );
 }

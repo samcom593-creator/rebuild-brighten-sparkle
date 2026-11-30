@@ -106,7 +106,7 @@ export const TIER_LEGEND: Record<string, ReadonlyArray<{ tier: string; desc: str
   // The dialer pool is every lead in ReadyMode (MP-LEAD-MANAGER-RM, 2026-11-24), graded by what has
   // happened on the phone so far (v_pool_dialer). F is a lead the dialer has never called.
   dialer: [
-    { tier: "pos", desc: "Sale reported on a dialer call. Active policy standing needs confirmation" },
+    { tier: "pos", desc: "Readymode POS campaign or a reported dialer sale. Verify current policy standing before advising the lead." },
     { tier: "A", desc: "Warm. Booked an appointment, or got to bank or SSN and stopped" },
     { tier: "B", desc: "Talked to an agent, never bought" },
     { tier: "F", desc: "Fresh. Loaded in the dialer, never called yet" },

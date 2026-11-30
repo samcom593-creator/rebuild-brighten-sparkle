@@ -32,6 +32,7 @@ vi.mock("@/integrations/supabase/client", () => {
         return ok({ marketing: { total: 195000, by_tier: { A: 70000, B: 39000, C: 65000, D: 20000 } }, dialer: { total: 380000, by_tier: { pos: 427, A: 1300, B: 430, F: 220000, C: 120000, D: 38000 } }, rewrite: { total: 213, by_tier: { S: 157 } }, winback: { total: 190, by_tier: { A: 62 } } });
       case "lead_pool_counts":
         return ok({ total: 1234, by_tier: { A: 10, F: 900 }, under_9mo: 0, dnc_excluded: 3, resold_excluded: 0, in_bundle_excluded: 0, sample: [], as_of: "2026-11-24T00:20:00Z" });
+      case "lead_pos_carriers": return ok([{ value: "americo", label: "Americo" }]);
       case "lead_pool_assign": return ok({ items: 100, agent: "Chudi" });
       case "lead_bundle_recent": return ok(db.recent);
       case "lead_bundle_export_detail": return ok(db.packRows);
@@ -87,6 +88,23 @@ describe("Lead Manager pools", () => {
   });
   afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   beforeEach(() => { db.calls.length = 0; db.signed.length = 0; db.invoked.length = 0; db.recent = []; db.packRows = []; db.isAdmin = false; vi.mocked(HTMLMediaElement.prototype.play).mockClear(); localStorage.clear(); });
+
+  it("opens separate Readymode and policy-info POS queues with the matching server filters", async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Readymode POS" }));
+    await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
+      fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "dialer", p_filters: expect.objectContaining({ tiers: ["pos"] }) }),
+    })));
+    fireEvent.click(screen.getByRole("button", { name: "Policy-info POS" }));
+    await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
+      fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory"] }) }),
+    })));
+    await screen.findByRole("option", { name: "Americo" });
+    fireEvent.change(screen.getByLabelText("Reported policy carrier"), { target: { value: "pos_carrier:americo" } });
+    await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
+      fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory", "pos_carrier:americo"] }) }),
+    })));
+  });
 
   it("shows what every tier means without a tap, for the pool on screen", async () => {
     renderPage();

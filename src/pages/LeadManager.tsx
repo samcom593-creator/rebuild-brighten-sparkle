@@ -372,13 +372,17 @@ export default function LeadManager() {
     setMinAge(""); setMaxAge(""); setVantageOnly(false); setWorkFilters({ ...EMPTY_WORK_FILTERS }); setSort("tier");
   };
 
-  // reset tier/flag selections when switching pools (they differ per pool)
-  useEffect(() => {
-    setTiers(new Set()); setFlags(new Set()); setVantageOnly(false);
-    setStates(new Set()); setCampaigns(new Set()); setMinAge(""); setMaxAge("");
-    setWorkFilters({ ...EMPTY_WORK_FILTERS });
+  const selectPool = (next: PoolKey) => {
+    setPool(next);
+    resetFilters();
     setAdvancedOpen(false);
-  }, [pool]);
+  };
+  const selectPos = (source: "dialer" | "marketing") => {
+    selectPool(source);
+    if (source === "dialer") setTiers(new Set(["pos"]));
+    else setFlags(new Set(["pos_inventory"]));
+    setAdvancedOpen(true);
+  };
 
   const [agent, setAgent] = useState<AssignableAgent | null>(null);
 
@@ -398,6 +402,18 @@ export default function LeadManager() {
   }, [tiers, flags, states, campaigns, minAge, maxAge, vantageOnly, workFilters, sort]);
 
   const debouncedFilters = useDebounced(filters, 350);
+  const showPosCarriers = pool === "marketing" && flags.has("pos_inventory");
+  const carrierFlag = [...flags].find(flag => flag.startsWith("pos_carrier:")) ?? "";
+  const posCarriers = useQuery<{ value: string; label: string }[]>({
+    queryKey: ["lead-pos-carriers"],
+    enabled: showPosCarriers,
+    queryFn: async () => {
+      const { data, error } = await rpc("lead_pos_carriers");
+      if (error) throw error;
+      return (data ?? []) as { value: string; label: string }[];
+    },
+    staleTime: 5 * 60_000,
+  });
 
   // per-pool switch totals + tier mix (unfiltered). One RPC for all four pools
   // (lead_pool_tiles: reads the 10-min mat_lead_pool snapshot since MP-15, ~1.2s,
@@ -573,6 +589,17 @@ export default function LeadManager() {
         {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
       </div>
 
+      <section aria-label="POS inventory" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card p-3">
+        <div>
+          <h2 className="font-semibold">POS inventory</h2>
+          <p className="text-sm text-muted-foreground">Preview and assign POS leads by source, state and availability.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
+          <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
+        </div>
+      </section>
+
       {/* POOL SWITCH */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {POOLS.map((p) => {
@@ -582,7 +609,7 @@ export default function LeadManager() {
             <button
               key={p.key}
               type="button"
-              onClick={() => setPool(p.key)}
+              onClick={() => { if (pool !== p.key) selectPool(p.key); }}
               aria-pressed={on}
               className={cn(
                 "flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-colors",
@@ -624,6 +651,17 @@ export default function LeadManager() {
           {filterCount > 0 && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}><RotateCcw className="mr-2 h-4 w-4" />Reset filters</Button>}
         </CardHeader>
         <CardContent className="space-y-4">
+          {showPosCarriers && <div className="max-w-xs space-y-1">
+            <Label htmlFor="pos-carrier">Reported policy carrier</Label>
+            <select id="pos-carrier" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={carrierFlag} onChange={event => {
+              const nextCarrier = event.target.value;
+              setFlags(previous => new Set([...previous].filter(flag => !flag.startsWith("pos_carrier:")).concat(nextCarrier ? [nextCarrier] : [])));
+            }}>
+              <option value="">All carriers</option>
+              {posCarriers.data?.map(carrier => <option key={carrier.value} value={`pos_carrier:${carrier.value}`}>{carrier.label}</option>)}
+            </select>
+            {posCarriers.isError && <QueryState status="error" label="POS carrier options" error={posCarriers.error} onRetry={() => void posCarriers.refetch()} compact />}
+          </div>}
           <div className="space-y-2">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Tier</Label>
             <div className="flex flex-wrap gap-2">

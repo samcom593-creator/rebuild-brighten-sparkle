@@ -131,6 +131,7 @@ function buildCompleteLaunchSteps(
   const training = source.get("training");
   const dialer = source.get("dialer");
   const firstDeal = source.get("first_deal");
+  const firstDealComplete = firstDeal?.status === "complete" || Boolean(agent?.first_deal_at);
   const callBooked = originalContracting?.status === "complete"
     || originalContracting?.label.toLowerCase().includes("finish contracting");
   const intakeReceived = localIntakeReceipt || originalContracting?.status === "complete";
@@ -214,18 +215,18 @@ function buildCompleteLaunchSteps(
     {
       key: "dialer",
       label: "Get ReadyMode field-ready",
-      detail: dialer?.detail ?? "Complete the system walkthroughs and have your manager confirm dialer access.",
-      status: dialer?.status === "complete" ? "complete" : training?.status === "complete" ? "available" : "locked",
-      action_label: dialer?.status === "complete" || training?.status !== "complete" ? null : "Review ReadyMode training",
-      action_url: dialer?.status === "complete" || training?.status !== "complete" ? null : TRAINING_ROUTES.fieldCourse,
+      detail: dialer?.status === "complete" ? dialer.detail : "Open My Leads on Day 1. Your manager can help with your first calling block and ReadyMode setup.",
+      status: completeOrAvailable(dialer?.status === "complete"),
+      action_label: dialer?.status === "complete" ? null : "Open My Leads",
+      action_url: dialer?.status === "complete" ? null : "/dashboard/my-leads",
     },
     {
       key: "first_deal",
       label: "Post your first deal",
-      detail: firstDeal?.detail ?? "Launch into the field and post your first submitted policy so production and commissions update.",
-      status: firstDeal?.status === "complete" ? "complete" : dialer?.status === "complete" && carriersReady ? "available" : "locked",
-      action_label: firstDeal?.status === "complete" || dialer?.status !== "complete" || !carriersReady ? null : "Post a deal",
-      action_url: firstDeal?.status === "complete" || dialer?.status !== "complete" || !carriersReady ? null : "/dashboard/production",
+      detail: firstDealComplete ? firstDeal?.detail ?? "Your first deal is recorded." : "Use Post a Deal when you have a submitted policy you wrote.",
+      status: completeOrAvailable(firstDealComplete),
+      action_label: firstDealComplete ? null : "Open deal posting",
+      action_url: firstDealComplete ? null : "/dashboard/production",
     },
   ];
 

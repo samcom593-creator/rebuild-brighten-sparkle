@@ -62,9 +62,8 @@ export function RequireProfilePicture() {
         const until = Number(localStorage.getItem(`avatar-prompt-snooze:${user.id}`) ?? 0);
         if (Number.isFinite(until) && until > Date.now()) return;
       } catch { /* empty-catch-allow:storage-read-optional — blocked storage must not decide whether the prompt shows */ }
-      // One onboarding pop-up per session (src/lib/onboardingPopupGate.ts): give the first-login
-      // guide a head start, then only open if nothing else already covers the page. Stacked
-      // modals froze Post a Deal for new agents.
+      // Give the page time to settle before opening the optional photo prompt.
+      // The agent home excludes this prompt so its calling and deal actions stay reachable.
       await new Promise((resolve) => setTimeout(resolve, PROFILE_PROMPT_DELAY_MS));
       if (cancelled || !claimOnboardingPopup("profile-picture")) return;
       setNeedsPicture(true);

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { APEX_BRAND } from "@/config/brand";
-import { Outlet } from "react-router-dom";
+import { Outlet, useMatch } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionClockBanner } from "@/components/SessionClockBanner";
@@ -91,6 +91,7 @@ function useRetryReadsAfterSessionRefresh() {
 }
 
 export function AuthenticatedShell() {
+  const agentHome = useMatch("/agent-portal");
   useRetryReadsAfterSessionRefresh();
   // Default tab title for every signed-in page. Without it, any /dashboard/*
   // page that doesn't call usePageTitle kept index.html's public recruiting
@@ -118,7 +119,7 @@ export function AuthenticatedShell() {
             <CommandPalette />
             <WelcomeToast />
             <PushNotificationPrompt />
-            <RequireProfilePicture />
+            {!agentHome && <RequireProfilePicture />}
             <AgentCloudSetupChecklist />
             <ComponentErrorBoundary name="page-content">
               <Suspense fallback={<InnerPageLoader />}>

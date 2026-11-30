@@ -189,7 +189,8 @@ describe("FirstLoginGuide — facts from my_activation_state (WP6)", () => {
     db.activation = activation({ onboarding_call_booked: true, training_started: true, contracting_profile_submitted: true });
     renderGuide();
     expect(await screen.findByText(/step 5 of 5/)).toBeInTheDocument();
-    expect(screen.getByText("Start writing")).toBeInTheDocument();
+    expect(screen.getByText("Start calling")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
   });
 
   it("hides once the facts show a first deal", async () => {

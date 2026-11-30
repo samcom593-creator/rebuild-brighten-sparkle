@@ -993,8 +993,6 @@ function BlockerActions({ blocker, onResolve }: { blocker: Blocker; onResolve: (
   } else if (title.includes("handle") || title.includes("rebrand")) {
     actions.push({ label: "Check TT", href: "https://www.tiktok.com/@SamuelJamesHQ", primary: true });
     actions.push({ label: "Check IG", href: "https://instagram.com/SamuelJamesHQ" });
-  } else if (title.includes("stripe") || title.includes("mentorship") || title.includes("payment link")) {
-    actions.push({ label: "Stripe dashboard", href: "https://dashboard.stripe.com/payment-links", primary: true });
   } else if (title.includes("upload gap") || title.includes("youtube")) {
     actions.push({ label: "YT Studio upload", href: "https://studio.youtube.com/", primary: true });
   } else if (title.includes("supabase") || title.includes("pat") || title.includes("readymode")) {

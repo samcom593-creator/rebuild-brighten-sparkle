@@ -49,6 +49,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { getNextBestAction } from "@/lib/nextBestAction";
 import { priorityBadgeClasses } from "@/lib/priority";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
+import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { ApplicantHome } from "@/components/onboarding/ApplicantHome";
 import { RegionPeerCard, UpcomingChargebackCard } from "@/components/dashboard/AgentPeerAndChargebackCards";
 import { LapsesDrilldownModal } from "@/components/dashboard/LapsesDrilldownModal";
@@ -159,7 +160,7 @@ export default function AgentCommandDashboard() {
       if (!resolvedId) return null;
       const { data, error } = await (supabase as any)
         .from("agents")
-        .select("id, license_status, license_progress")
+        .select("id, license_status, license_progress, first_deal_at")
         .eq("id", resolvedId)
         .limit(1);
       if (error) throw error;
@@ -167,7 +168,7 @@ export default function AgentCommandDashboard() {
       if (agent?.id) {
         void queryClient.invalidateQueries({ queryKey: ["scoped-production-scoreboard"] });
       }
-      return agent as { id: string; license_status: string | null; license_progress: string | null } | null;
+      return agent as { id: string; license_status: string | null; license_progress: string | null; first_deal_at: string | null } | null;
     },
   });
 
@@ -365,6 +366,23 @@ export default function AgentCommandDashboard() {
           </Button>
         }
       />
+
+      {agentId && !meAgent?.first_deal_at && !stats?.last_production_date && (
+        <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold">Start calling on Day 1</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Work your assigned leads with your manager. Post the policies you wrote. For a handoff, have your manager confirm who wrote the policy and record the deal under that writer.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 sm:shrink-0">
+            <Button asChild variant="outline" className="h-11">
+              <Link to="/dashboard/my-leads"><Phone className="mr-1.5 h-4 w-4" aria-hidden /> Open My Leads</Link>
+            </Button>
+            <SubmitDealDialog trigger={<Button className="h-11"><FileCheck className="mr-1.5 h-4 w-4" aria-hidden /> Post a Deal</Button>} />
+          </div>
+        </GlassCard>
+      )}
 
       {/* This is the real post-login destination. Keep the complete launch
           roadmap here—not only on the retired legacy portal—so every new

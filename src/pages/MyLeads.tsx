@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -25,7 +25,7 @@ import { LEAD_STATUS_BUTTONS, TIER_STYLE, canDial, flagBadges, formatLabel, isOp
 import { recordDialTap } from "@/lib/leadDialTap";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { holdLabels } from "@/lib/leadManagerFilters";
-import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadHasPhone } from "@/lib/myLeads";
+import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadHasPhone, assignedPosSource } from "@/lib/myLeads";
 import { cn } from "@/lib/utils";
 import { CallCenterVoiceRecorder } from "@/components/callcenter/CallCenterVoiceRecorder";
 import { QueryState } from "@/components/ui/query-state";
@@ -241,6 +241,19 @@ export default function MyLeads() {
   const [schedule, setSchedule] = useState<{ item: string; status: string } | null>(null);
   const [stateFilter, setStateFilter] = useState("");
   const [bundleFilter, setBundleFilter] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const posOnly = searchParams.get("category") === "pos";
+  const [posSourceFilter, setPosSourceFilter] = useState("");
+  const setPosOnly = (enabled: boolean) => {
+    setSearchParams(params => {
+      const next = new URLSearchParams(params);
+      if (enabled) next.set("category", "pos");
+      else next.delete("category");
+      return next;
+    }, { replace: true });
+    setPosSourceFilter("");
+    setActiveId(null);
+  };
   const orderRef = useRef<string[]>([]);
   const openRef = useRef<string | null>(null);
   // MP-LEAD-MANAGER-RM (2026-11-24): a recording is saved against its lead the moment the upload
@@ -372,12 +385,18 @@ export default function MyLeads() {
     : s === "scheduled" ? !heldReason(r) && leadResponsePriority(r, clock).kind === "scheduled"
     : s === "open" ? isOpenLead(r.status) && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled"
     : !isOpenLead(r.status));
-  const matchingRows = rows.filter((r) => (!stateFilter || r.state === stateFilter) && (!bundleFilter || r.bundle_id === bundleFilter)
-    && matchesLeadQuery(search, [r.first_name, r.last_name, r.email, r.state, r.bundle_name], []));
+  const posRows = rows.map(assignedPosSource).filter((source): source is string => source !== null);
+  const posSources = [...new Set(posRows)].sort();
+  const matchingRows = rows.filter(row => {
+    const source = assignedPosSource(row);
+    return (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
+      && (!posOnly || (source !== null && (!posSourceFilter || posSourceFilter === source)))
+      && matchesLeadQuery(search, [row.first_name, row.last_name, row.email, row.state, row.bundle_name, source], []);
+  });
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
   const visible = show === "open" || show === "scheduled" ? [...matched].sort((a, b) => compareLeadResponse(a, b, clock)) : matched;
-  const pagination = useLeadPagination(visible, JSON.stringify([show, search, stateFilter, bundleFilter]));
+  const pagination = useLeadPagination(visible, JSON.stringify([show, search, stateFilter, bundleFilter, posOnly, posSourceFilter]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
@@ -396,8 +415,8 @@ export default function MyLeads() {
   }, [focusLeadId, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
-  const filtersActive = !!(search.trim() || stateFilter || bundleFilter || show !== "open");
-  const resetFilters = () => { setSearch(""); setStateFilter(""); setBundleFilter(""); setShow("open"); setActiveId(null); };
+  const filtersActive = !!(search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
+  const resetFilters = () => { setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
   orderRef.current = visible.map((r) => r.item_id);
   openRef.current = openId;
   const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
@@ -490,8 +509,14 @@ export default function MyLeads() {
       ) : (
         <>
           <section aria-label="Filter your leads" className="space-y-4 rounded-2xl border border-border bg-card p-4">
-            <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, email, state or pack…" testId="lead-search" />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, state, pack or POS source…" testId="lead-search" />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <LeadFilterSelect label="Lead category" value={posOnly ? "pos" : ""} onChange={(value) => setPosOnly(value === "pos")}>
+                <option value="">All categories</option><option value="pos">POS ({posRows.length.toLocaleString()} assigned)</option>
+              </LeadFilterSelect>
+              {posOnly && <LeadFilterSelect label="POS source" value={posSourceFilter} onChange={(value) => { setPosSourceFilter(value); setActiveId(null); }}>
+                <option value="">All POS sources</option>{posSources.map(source => <option key={source}>{source}</option>)}
+              </LeadFilterSelect>}
               <LeadFilterSelect label="Lead state" value={stateFilter} onChange={(value) => { setStateFilter(value); setActiveId(null); }}>
                 <option value="">All states</option>{states.map((state) => <option key={state} value={state}>{state}</option>)}
               </LeadFilterSelect>
@@ -510,7 +535,7 @@ export default function MyLeads() {
           </section>
           {groups.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border p-6 text-center">
-              <p className="font-medium">{search.trim() ? `No lead in this view matches “${search.trim()}”.` : "No leads match this view."}</p>
+              <p className="font-medium">{search.trim() ? `No lead in this view matches “${search.trim()}”.` : posOnly && posRows.length === 0 ? "No POS leads are assigned to you." : "No leads match this view."}</p>
               <p className="mt-1 text-sm text-muted-foreground">Try another search or filter. All includes completed, held and after-hours leads.</p>
               <Button type="button" variant="outline" className="mt-3 h-11" onClick={() => { resetFilters(); setShow("all"); }}>Show all assigned leads</Button>
             </div>
@@ -603,6 +628,8 @@ export default function MyLeads() {
                         )}
                         {(() => {
                           const chips = flagBadges((l.attrs ?? {}) as Record<string, unknown>, l.attrs?.under_9mo === true);
+                          const posSource = assignedPosSource(l);
+                          if (posSource) chips.unshift({ key: "pos-source", label: `POS · ${posSource}`, cls: "bg-primary/10 text-primary" });
                           return chips.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {chips.slice(0, 6).map((b) => (

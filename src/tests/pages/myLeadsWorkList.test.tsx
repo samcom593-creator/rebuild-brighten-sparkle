@@ -50,11 +50,11 @@ const lead = (n: number, over: Record<string, unknown> = {}) => ({
   callable_now: true, callable_at: null, ...over,
 });
 
-function renderPage() {
+function renderPage(path = "/dashboard/my-leads") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <MyLeads />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -81,6 +81,22 @@ describe("My Leads work list", () => {
     expect(screen.getAllByRole("button", { name: "No answer" })).toHaveLength(1);
     // every lead still carries its own call link
     expect(screen.getAllByTestId("lead-reveal-number")).toHaveLength(3);
+  });
+
+  it("opens the POS worklist from the dashboard and filters assigned records by source", async () => {
+    db.leads = [
+      lead(1, { attrs: { pos_source: "Americo" } }),
+      lead(2, { quality_tier: "pos" }),
+      lead(3),
+      lead(4, { format: "pos" }),
+    ];
+    renderPage("/dashboard/my-leads?category=pos");
+    await screen.findAllByTestId("lead-row");
+    expect(rowNames()).toEqual(["Lead1", "Lead2", "Lead4"]);
+    fireEvent.change(screen.getByRole("combobox", { name: "POS source" }), { target: { value: "Americo" } });
+    expect(rowNames()).toEqual(["Lead1"]);
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(rowNames()).toEqual(["Lead1", "Lead2", "Lead3", "Lead4"]));
   });
 
   it("recording a result on the open lead opens the next one down", async () => {

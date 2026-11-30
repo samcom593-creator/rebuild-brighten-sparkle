@@ -13,6 +13,8 @@ import { isDialablePhone } from "@/lib/phone";
 export interface MyLeadRow extends LeadResponseRow {
   item_id: string;
   status: string;
+  format?: string | null;
+  quality_tier?: string | null;
   /** Server verdict: 8 AM to 7 PM in the lead's own time zone. An older server that omits it leaves the lead workable. */
   callable_now?: boolean | null;
   callable_at?: string | null;
@@ -21,6 +23,13 @@ export interface MyLeadRow extends LeadResponseRow {
 
 export function leadHasPhone(row: Pick<MyLeadRow, "attrs" | "phone10">) {
   return typeof row.attrs?.has_phone === "boolean" ? row.attrs.has_phone : isDialablePhone(row.phone10);
+}
+
+export function assignedPosSource(row: Pick<MyLeadRow, "attrs" | "format" | "quality_tier">): string | null {
+  const source = row.attrs?.pos_source;
+  if (typeof source === "string" && source.trim()) return source.trim();
+  if (row.quality_tier?.toLowerCase() === "pos") return "Readymode reported sale";
+  return row.format?.toLowerCase() === "pos" ? "POS pack" : null;
 }
 
 export const MY_LEADS_QUERY_KEY = ["my-leads"] as const;

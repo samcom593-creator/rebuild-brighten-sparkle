@@ -33,13 +33,16 @@ export function HeroSection() {
         </div>
 
         <h1 id="recruiting-headline" className="recruiting-headline">
+          {/* WebKit starts fetching as these attributes are assigned. Set the fallback last. */}
           <img
-            src="/img/recruiting-reference-headline.webp"
             alt="Where winning agencies are built."
             width={1764}
             height={647}
             {...{ fetchpriority: "high" }}
             decoding="async"
+            sizes="(max-width: 639px) calc(100vw - 2rem), (max-height: 800px) 36rem, (max-width: 751px) calc(100vw - 3rem), 44rem"
+            srcSet="/img/recruiting-reference-headline-480.webp 480w, /img/recruiting-reference-headline-768.webp 768w, /img/recruiting-reference-headline-1200.webp 1200w, /img/recruiting-reference-headline.webp 1764w"
+            src="/img/recruiting-reference-headline.webp"
           />
         </h1>
 

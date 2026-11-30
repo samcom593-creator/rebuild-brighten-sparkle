@@ -124,7 +124,7 @@ export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boo
             <h2 className="text-base font-semibold">{leadPackRequest ? "Request a lead pack" : `Ask ${brand.shortName}`}</h2>
             <p className="text-xs text-muted-foreground">
               {leadPackRequest
-                ? "Tell us what you need. Check My requests for availability and Venmo instructions for paid packs."
+                ? "Tell us what you need. Check My requests for availability and assignment updates."
                 : "Send a tracked request to the support team."}
             </p>
           </div>

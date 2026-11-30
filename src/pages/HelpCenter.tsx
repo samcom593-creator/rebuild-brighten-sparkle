@@ -70,7 +70,7 @@ const FAQ: FaqItem[] = [
     a: "Select Get a Dialer in My Leads to request ReadyMode access. Track the request in Support Desk and use My Leads for your assigned leads.",
     links: [{ label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Track my request", to: "/dashboard/help?tab=desk" }] },
   { category: "Tools", q: "How do I request a lead pack?",
-    a: "Send a request with the pack and quantity you need. Galaxy will confirm availability and share Venmo instructions for paid packs in Support Desk.",
+    a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
   { category: "Tools", q: "Where's the AI assistant?",
     a: "There is no in-app AI chat right now. Open the Support Desk tab on this page or message your manager, and we will answer." },

@@ -313,7 +313,6 @@ const ReadyModeIntegration = lazy(() => import("./pages/ReadyModeIntegration"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const ContentWheel = lazy(() => import("./pages/ContentWheel"));
 const ContentCommand = lazy(() => import("./pages/admin/ContentCommand"));
-const LeadPayments = lazy(() => import("./pages/LeadPayments"));
 const OldApplicants = lazy(() => import("./pages/OldApplicants"));
 
 // queryClient now lives in src/shared/api/queryClient.ts (smart retry + global error logging)
@@ -682,7 +681,7 @@ const App = () => (
                         feeds it. Additive: doesn't touch DashboardApplicants. */}
                     <Route path="/dashboard/stale-recovery" element={<ProtectedRoute requireAdmin allowManagers><StaleRecovery /></ProtectedRoute>} />
                     <Route path="/dashboard/accounts" element={<ProtectedRoute requireAdmin><DashboardAccounts /></ProtectedRoute>} />
-                    <Route path="/dashboard/offers" element={<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/lead-payments" /></ProtectedRoute>} />
+                    <Route path="/dashboard/offers" element={<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/help?tab=desk" /></ProtectedRoute>} />
                     <Route path="/dashboard/xcel-pipeline" element={<ProtectedRoute requireAdmin><XcelPipeline /></ProtectedRoute>} />
                     <Route path="/dashboard/settings" element={<Settings />} />
                     <Route path="/dashboard/settings/agency" element={<ProtectedRoute requireAdmin><Settings /></ProtectedRoute>} />
@@ -887,7 +886,7 @@ const App = () => (
                              Redirect kept so old bookmarks land somewhere sane. */}
                            <Route path="/dashboard/charges-audit" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
                            <Route path="/dashboard/admin/charges-audit" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
-                           <Route path="/dashboard/lead-payments" element={<ProtectedRoute requireAdmin><LeadPayments /></ProtectedRoute>} />
+                           <Route path="/dashboard/lead-payments" element={<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/help?tab=desk" /></ProtectedRoute>} />
                            <Route path="/dashboard/old-applicants/managers" element={<ProtectedRoute requireAdmin allowManagers><OldApplicants kind="managers" /></ProtectedRoute>} />
                            <Route path="/dashboard/old-applicants/licensed-recruiters" element={<ProtectedRoute requireAdmin allowManagers><OldApplicants kind="licensedRecruiters" /></ProtectedRoute>} />
                            {/* v9 Wave A complaint #20: conduct command center removed.

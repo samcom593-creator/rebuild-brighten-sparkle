@@ -195,14 +195,6 @@ interface ApplicationDetailClient {
   };
 }
 
-interface LeadPaymentRow {
-  agent_id: string;
-  paid: boolean | null;
-  tier: string;
-  week_start?: string | null;
-  marked_at?: string | null;
-}
-
 const TRACK_LABEL: Record<BuilderTrack, string> = {
   agent: "Agent",
   manager_track: "Manager Track",
@@ -256,14 +248,6 @@ function fmtDate(value: string | null | undefined): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Insufficient data";
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date);
-}
-
-function paymentLabel(rows: LeadPaymentRow[] | undefined): string {
-  if (!rows || rows.length === 0) return "No lead payment";
-  const latest = [...rows].sort((a, b) => String(b.marked_at ?? "").localeCompare(String(a.marked_at ?? "")))[0];
-  const status = latest.paid ? "confirmed" : "pending";
-  const type = latest.tier || "lead";
-  return `${type} · ${status}${latest.week_start ? ` · week of ${latest.week_start}` : ""}`;
 }
 
 function daysAgo(value: string | null | undefined): string {
@@ -450,21 +434,6 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
     },
   });
 
-  const paymentsQ = useQuery({
-    queryKey: ["builder-lead-payments", mode],
-    enabled: mode === "agencyOwners",
-    staleTime: 5 * 60_000,
-    queryFn: async (): Promise<LeadPaymentRow[]> => {
-      const { data, error } = await (supabase as any)
-        .from("lead_payment_tracking")
-        .select("agent_id, paid, tier, week_start, marked_at")
-        .order("marked_at", { ascending: false, nullsFirst: false })
-        .limit(500);
-      if (error) throw error;
-      return (data ?? []) as LeadPaymentRow[];
-    },
-  });
-
   const rows = useMemo(() => buildersQ.data ?? [], [buildersQ.data]);
   const agents = useMemo(() => agentsQ.data ?? [], [agentsQ.data]);
   const applications = useMemo(() => applicationsQ.data ?? [], [applicationsQ.data]);
@@ -583,16 +552,6 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
       return ids.some((id) => selectedDownlineIds.has(id));
     });
   }, [applications, selected, selectedDownlineIds]);
-
-  const paymentsByAgent = useMemo(() => {
-    const map = new Map<string, LeadPaymentRow[]>();
-    for (const row of paymentsQ.data ?? []) {
-      const current = map.get(row.agent_id) ?? [];
-      current.push(row);
-      map.set(row.agent_id, current);
-    }
-    return map;
-  }, [paymentsQ.data]);
 
   const recentActivityCount = useMemo(() => {
     const weekAgo = Date.now() - 7 * 86_400_000;
@@ -865,9 +824,6 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                 <MiniStat label="Activation" value={fmtPct(selected.activation_rate)} />
                 <MiniStat label="Stuck" value={fmtInt(selected.stuck_applicants)} />
                 <MiniStat label="Last 7 days" value={fmtInt(recentActivityCount)} />
-                {mode === "agencyOwners" ? (
-                  <MiniStat label="Lead/payment" value={paymentLabel(paymentsByAgent.get(selected.agent_id))} />
-                ) : null}
               </div>
 
               <div className="rounded-md border border-border/50 bg-background/60 p-3">

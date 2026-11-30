@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,10 +30,15 @@ interface Mine {
 const EMPTY: IntakeValues = { npn: "", first_name: "", last_name: "", email: "", resident_state: "" };
 
 export default function ContractingProfile() {
-  usePageTitle("Complete your contracting profile · Galaxy");
+  usePageTitle("Contracting profile · Galaxy");
+  const { user } = useAuth();
+  return user ? <ContractingProfileForm key={user.id} userId={user.id} /> : null;
+}
+
+function ContractingProfileForm({ userId }: { userId: string }) {
   const qc = useQueryClient();
   const mine = useQuery({
-    queryKey: ["my-contracting-profile"],
+    queryKey: ["my-contracting-profile", userId],
     staleTime: 0,
     retry: 1,
     queryFn: async (): Promise<Mine> => {
@@ -70,7 +76,7 @@ export default function ContractingProfile() {
     setSaving(true);
     try {
       const r = await saveMyProfile(values);
-      if (r.ok) { setProblem(null); setDone(true); void qc.invalidateQueries({ queryKey: ["my-contracting-profile"] }); }
+      if (r.ok) { setProblem(null); setDone(true); void qc.invalidateQueries({ queryKey: ["my-contracting-profile", userId] }); }
       else setProblem({ field: (r.field as IntakeField | "all" | null) ?? null, text: r.error ?? "Not saved. Try again." });
     } finally { setSaving(false); }
   };
@@ -80,9 +86,9 @@ export default function ContractingProfile() {
   return (
     <div className="page-enter mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-6 sm:px-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-foreground">Complete your contracting profile</h1>
+        <h1 className="text-xl font-semibold text-foreground">Your contracting profile</h1>
         <p className="text-sm text-muted-foreground">
-          Add your NPN number, first name, last name, email address and resident state. Our team uses these details to coordinate your contracting through the MGN Agent Hub.
+          Save your details so the team can start your carrier requests in MGN Agent Hub.
         </p>
       </header>
 
@@ -97,7 +103,7 @@ export default function ContractingProfile() {
         <GlassCard className="p-4"><p className="text-sm text-foreground" role="status">{mine.data?.error ?? "We could not find your profile."}</p><p className="mt-1 text-xs text-muted-foreground">Ask the person who invited you to check your account.</p></GlassCard>
       ) : (
         <form onSubmit={submit} noValidate className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Contracting profile">
-          {mine.data.saved ? <p className="text-xs text-muted-foreground">You already saved this once. You can correct it any time.</p> : <p className="text-xs text-muted-foreground">Some fields are filled in from your account. Check each one.</p>}
+          {mine.data.saved ? <p className="text-xs text-muted-foreground">Your saved details are ready to review.</p> : <p className="text-xs text-muted-foreground">Check the details pulled from your account.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="cp-first">{INTAKE_LABEL.first_name}</Label>
@@ -135,13 +141,13 @@ export default function ContractingProfile() {
           {problem && (problem.field === "all" || problem.field === null) ? <p role="alert" className="text-sm text-destructive">{problem.text}</p> : null}
           <Button type="submit" className="h-11 w-full sm:w-auto" disabled={saving}>{saving ? "Saving…" : "Save my profile"}</Button>
           {done ? (
-            <p role="status" className="flex items-start gap-2 text-sm text-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /> Saved. Submitting your information does not mean carrier contracting is complete. Our team will take the next steps in the carrier portals.</p>
+            <p role="status" className="flex items-start gap-2 text-sm text-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /> Profile saved. The team will review your details and continue in the carrier portals.</p>
           ) : (
-            <p className="text-xs text-muted-foreground">Submitting your information does not mean carrier contracting is complete.</p>
+            <p className="text-xs text-muted-foreground">Carrier approval is confirmed separately.</p>
           )}
         </form>
       )}
-      {mine.data?.ok ? <CarrierDetails mine={mine.data} onSaved={() => void qc.invalidateQueries({ queryKey: ["my-contracting-profile"] })} /> : null}
+      {mine.data?.ok ? <CarrierDetails mine={mine.data} onSaved={() => void qc.invalidateQueries({ queryKey: ["my-contracting-profile", userId] })} /> : null}
     </div>
   );
 }
@@ -166,7 +172,7 @@ function CarrierDetails({ mine, onSaved }: { mine: Mine; onSaved: () => void }) 
     <form onSubmit={save} noValidate className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Carrier details">
       <div>
         <h2 className="text-base font-semibold text-foreground">Carrier details</h2>
-        <p className="text-xs text-muted-foreground">Carriers ask for your date of birth and home address on the contracting request. Add them when you can; {mine.details_saved ? "they are on file." : "they are not on file yet."}</p>
+        <p className="text-xs text-muted-foreground">{mine.details_saved ? "Your date of birth and home address are on file." : "Add your date of birth and home address for carrier requests."}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1">

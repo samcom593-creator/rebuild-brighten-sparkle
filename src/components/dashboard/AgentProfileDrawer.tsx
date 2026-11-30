@@ -52,7 +52,6 @@ import {
   Trash2,
   Link as LinkIcon,
   KeyRound,
-  Edit2,
   ListTodo,
 } from "lucide-react";
 import {
@@ -896,53 +895,6 @@ const qnum = (v: number | string | null | undefined): number | null => {
 
 
 
-            {/* One-tap actions */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                disabled={!phone}
-                onClick={() => { if (phone && !startPhoneCall(phone)) toast.error(`Cannot dial ${phone}`); }}
-              >
-                <Phone className="h-3.5 w-3.5" /> Call
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                disabled={!email}
-                onClick={() => email && (window.location.href = `mailto:${email}`)}
-              >
-                <Mail className="h-3.5 w-3.5" /> Email
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                disabled={!phone}
-                onClick={() => { if (phone && !startSmsThread(phone)) toast.error(`Cannot text ${phone}`); }}
-              >
-                <MessageSquare className="h-3.5 w-3.5" /> SMS
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                onClick={() => { close(); navigate(`/dashboard/agent/${agent.id}`); }}
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Full page
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                onClick={() => setQuickEditOpen(true)}
-              >
-                <Edit2 className="h-3.5 w-3.5" /> Edit &amp; access
-              </Button>
-            </div>
-
             {/* MP-233 — Generate Hire Link (admin/manager only). One tap:
                 generate + copy URL to clipboard + toast success. Prospect
                 pastes it wherever the conversation is already happening. */}
@@ -1436,74 +1388,44 @@ const qnum = (v: number | string | null | undefined): number | null => {
           </div>
         )}
 
-        {/* 2026-06-18 Sam directive: 'I want all the UI perfect'.
-            Sticky footer with the four actions Sam taps most: Call · Text ·
-            CRM · Send Course (added 2026-06-18 to re-fire course/discord
-            emails even if license is already set). Always visible. */}
         {agent && (
-          <div className="border-t border-border bg-card/80 backdrop-blur-sm px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border bg-card/80 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-4">
             <Button
               size="sm"
-              className="h-9 gap-1.5"
+              className="h-11 gap-1.5"
               disabled={!phone}
-              onClick={() => { if (phone && !startPhoneCall(phone)) toast.error(`Cannot dial ${phone}`); }}
-              title={phone ? `Call ${phone}` : "No phone on file"}
+              onClick={() => { if (phone && !startPhoneCall(phone)) toast.error("This number could not be opened."); }}
+              title={phone ? undefined : "No phone on file"}
             >
               <Phone className="h-3.5 w-3.5" /> Call
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-9 gap-1.5"
+              className="h-11 gap-1.5"
               disabled={!phone}
-              onClick={() => { if (phone && !startSmsThread(phone)) toast.error(`Cannot text ${phone}`); }}
-              title={phone ? `Text ${phone}` : "No phone on file"}
+              onClick={() => { if (phone && !startSmsThread(phone)) toast.error("This number could not be opened."); }}
+              title={phone ? undefined : "No phone on file"}
             >
               <MessageSquare className="h-3.5 w-3.5" /> Text
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-9 gap-1.5"
-              onClick={() => {
-                if (isAdmin) setQuickEditOpen(true);
-                else {
-                  close();
-                  navigate(`/agent/${agent.id}`);
-                }
-              }}
-              title={isAdmin ? "Manage login, email, password, profile and access" : "Open full CRM page"}
+              className="h-11 gap-1.5"
+              disabled={!email}
+              onClick={() => email && (window.location.href = `mailto:${email}`)}
+              title={email ? undefined : "No email on file"}
             >
-              {isAdmin ? <KeyRound className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
-              {isAdmin ? "Controls" : "CRM"}
+              <Mail className="h-3.5 w-3.5" /> Email
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-9 gap-1.5 border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10"
-              onClick={async () => {
-                if (!agent?.id) return;
-                try {
-                  // Re-fire the licensed training + primary community emails.
-                  await (supabase as any)
-                    .from("agent_onboarding_queue")
-                    .upsert(
-                      [
-                        { agent_id: agent.id, email_kind: "course",          target_send_at: new Date().toISOString(), sent_at: null, attempt_count: 0, last_error: null },
-                        { agent_id: agent.id, email_kind: "discord",         target_send_at: new Date().toISOString(), sent_at: null, attempt_count: 0, last_error: null },
-                      ],
-                      { onConflict: "agent_id,email_kind" },
-                    );
-                  const { data } = await supabase.functions.invoke("send-agent-onboarding-email", { body: {} });
-                  const sent = (data as any)?.sent ?? 0;
-                  toast.success(`Training + Slack re-sent (${sent} delivered)`);
-                } catch (e: any) {
-                  toast.error(`Send failed: ${e?.message?.slice(0, 80) ?? "unknown"}`);
-                }
-              }}
-              title="Re-fire licensed training + Slack onboarding emails (idempotent)"
+              className="h-11 gap-1.5"
+              onClick={() => { close(); navigate(`/dashboard/agent/${agent.id}`); }}
             >
-              <Mail className="h-3.5 w-3.5" /> Onboard
+              <ExternalLink className="h-3.5 w-3.5" /> Full profile
             </Button>
           </div>
         )}

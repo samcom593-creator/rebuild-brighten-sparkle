@@ -102,3 +102,51 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
     </section>
   );
 }
+
+interface LeadCallEvidenceRow {
+  category: string;
+  revealed_leads: number;
+  opened_leads: number;
+  matched_leads: number;
+}
+
+export function TrainingLeadCallEvidence({ days, team, userId }: { days: number; team: boolean; userId?: string }) {
+  const evidence = useQuery({
+    queryKey: ["training-lead-call-evidence", userId, days, team],
+    enabled: Boolean(userId),
+    staleTime: 5 * 60_000,
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await looseSupabase.rpc<LeadCallEvidenceRow[]>("lead_call_evidence_audit", { p_days: days, p_team: team });
+      if (error || !data) throw error ?? new Error("Missing lead call evidence");
+      return data;
+    },
+  });
+  return (
+    <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label="My Leads call evidence">
+      <h3 className="font-semibold">My Leads call evidence</h3>
+      {evidence.isPending && <p role="status" className="text-muted-foreground">Loading lead activity…</p>}
+      {evidence.isError && <p role="alert" className="text-muted-foreground">Lead activity could not be loaded.</p>}
+      {evidence.data?.length === 0 && <p className="text-muted-foreground">No number reveals recorded in this period.</p>}
+      {!!evidence.data?.length && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead className="text-muted-foreground"><tr>
+              <th>Category</th><th className="text-right">Number revealed</th>
+              <th className="text-right">Call app opened</th><th className="text-right">Readymode call matched</th>
+            </tr></thead>
+            <tbody>{evidence.data.map((row) => (
+              <tr key={row.category} className="border-t">
+                <th scope="row" className="py-1.5 font-medium capitalize">{row.category}</th>
+                <td className="text-right tabular-nums">{row.revealed_leads.toLocaleString()}</td>
+                <td className="text-right tabular-nums">{row.opened_leads.toLocaleString()}</td>
+                <td className="text-right tabular-nums">{row.matched_leads.toLocaleString()}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">Counts are per agent and lead. Google Voice and phone-app calls need their own provider log for verification.</p>
+    </section>
+  );
+}

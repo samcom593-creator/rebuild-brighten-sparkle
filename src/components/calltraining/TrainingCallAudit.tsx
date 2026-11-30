@@ -6,7 +6,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { useAuth } from "@/hooks/useAuth";
 import { useCanViewSoldCalls } from "@/hooks/useSoldCallKeys";
 import { looseSupabase } from "@/lib/looseSupabase";
-import { TrainingCallSources } from "@/components/calltraining/TrainingCallSources";
+import { TrainingCallSources, TrainingLeadCallEvidence } from "@/components/calltraining/TrainingCallSources";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 
 interface AuditDay {
@@ -238,6 +238,7 @@ export function TrainingCallAudit() {
             report.rows.map((row) => <PersonalAudit key={row.agent_id} row={row} benchmark={report.benchmark} />)
           )}
           <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
+          <TrainingLeadCallEvidence days={days} team={showTeam} userId={user?.id} />
           <p className="text-xs text-muted-foreground">
             Daily averages use days with logged calls. Close rate uses Completed Sale results on confirmed presentations. Sales on other calls count in total sales. Rounded five-minute calls are excluded from presentations.
           </p>

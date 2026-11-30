@@ -143,7 +143,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     try {
       fireEvent.click(screen.getByRole("button", { name: "Open deal form" }));
       const picker = await screen.findByRole("combobox", { name: "Writing agent" });
-      expect(picker).toHaveTextContent("Myself");
+      await waitFor(() => expect(picker).toHaveTextContent("Myself"));
       fireEvent.keyDown(picker, { key: "ArrowDown" });
       fireEvent.click(await screen.findByRole("option", { name }));
       await waitFor(() => expect(picker).toHaveTextContent(name));

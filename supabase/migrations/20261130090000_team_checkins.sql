@@ -48,7 +48,10 @@ begin
         and (child.canonical_agent_id is null or child.canonical_agent_id = child.id)
     ), relevant as materialized (
       select a.id, coalesce(nullif(btrim(a.display_name), ''), 'Team member') as name,
-             a.next_action_text, a.next_action_due_at
+             a.next_action_text, a.next_action_due_at, a.next_step_stage_key, a.next_step_due_at,
+             a.license_status::text as license,
+             a.status::text in ('active','pending') and not coalesce(a.is_deactivated,false)
+               and not coalesce(a.is_inactive,false) and not public.fn_agent_is_suspended(a.id) as active
       from public.agents a
       where (p_agent_id is null or exists (select 1 from downline d where d.id = a.id))
         and (a.canonical_agent_id is null or a.canonical_agent_id = a.id)
@@ -56,6 +59,12 @@ begin
         and not public.is_placeholder_agent(a.agent_code, a.user_id)
         and not public.fn_agent_is_roster_excluded(a.id)
         and (admin or public.crm_can_read_agent_scope(a.id))
+    ), people_with_sales as materialized (
+      select distinct r.id
+      from public.v_production_canonical sale
+      left join public.v_agent_canonical_map identity on identity.agent_id = sale.agent_id
+      join relevant r on r.id = coalesce(identity.canonical_agent_id,sale.agent_id)
+      where sale.posted_date <= today and sale.origin is distinct from 'external_daily_gap'
     ), commitments as materialized (
       select m.id::text as key, m.agent_id, r.name, m.commitment as action, m.due_on,
              'Check-in' as source, (admin or m.created_by = auth.uid()) as can_complete
@@ -69,6 +78,15 @@ begin
       select 'action:' || r.id::text, r.id, r.name, coalesce(nullif(btrim(r.next_action_text), ''), 'Review planned next action'),
              r.next_action_due_at, 'Agent next action', false
       from relevant r where r.next_action_due_at is not null
+      union all
+      select 'stage:' || r.id::text, r.id, r.name, s.next_action_label,
+             (r.next_step_due_at at time zone 'America/Phoenix')::date, 'Onboarding milestone', false
+      from relevant r
+      join public.next_step_stages s on s.stage_key = r.next_step_stage_key and not s.is_terminal
+      left join people_with_sales sale on sale.id = r.id
+      where r.active and r.next_action_due_at is null and isfinite(r.next_step_due_at)
+        and r.next_step_stage_key <> 'first_deal' and sale.id is null
+        and (r.next_step_stage_key <> 'hired_unlicensed' or r.license is distinct from 'licensed')
     )
     select jsonb_build_object(
       'today', today,

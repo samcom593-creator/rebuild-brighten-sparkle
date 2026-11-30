@@ -22,6 +22,12 @@ describe("lead response priority", () => {
       row("appointment", { callback_at: "2026-11-20T12:00:00Z" }), row("callback", { callback_at: "2026-11-28T12:00:00Z" })];
     expect([...rows].sort((a, b) => compareLeadResponse(a, b, now))).toEqual([rows[5], rows[4], rows[2], rows[3], rows[0], rows[1], rows[6]]);
   });
+  it("puts departed producers first within open work while honoring due callbacks", () => {
+    const regular = row("new", {}, "2026-11-01T12:00:00Z");
+    const departed = row("new", { pos_departed_producer: true }, "2026-11-26T12:00:00Z");
+    const due = row("callback", { callback_at: "2026-11-26T12:00:00Z" });
+    expect([regular, departed, due].sort((a, b) => compareLeadResponse(a, b, now))).toEqual([due, departed, regular]);
+  });
   it("preserves an explicit next action and does not re-open a completed lead because of an old callback date", () => {
     expect(leadResponsePriority(row("sold", { callback_at: "2026-11-01T00:00:00Z", next_action: "Verify carrier status" }), now))
       .toMatchObject({ kind: "closed", nextAction: "Verify carrier status" });

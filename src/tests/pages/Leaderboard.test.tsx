@@ -148,6 +148,24 @@ describe("Leaderboard", () => {
     expect(document.body.textContent).not.toMatch(/lead spend|after leads/i);
   });
 
+  it("shows sub-threshold producers, both new-seller badges, and the no-sale roster", async () => {
+    db.board = payload({
+      minimum: 0,
+      rows: [
+        boardRow({ rank: 1, agent_key: JONTAY, name: "Jordan Producer", ap: 300, first_policy_date: "2026-10-29" }),
+        boardRow({ rank: 2, agent_key: EDWIN, name: "Alex Producer", ap: 250, first_policy_date: "2026-10-24" }),
+      ],
+      roster_without_sales: [{ agent_id: MEJA, name: "Morgan Agent", readable: false }],
+    });
+    renderPage();
+    expect((await screen.findAllByText("Jordan Producer")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Monthly ranking minimum/)).not.toBeInTheDocument();
+    expect(screen.getByText("First day")).toBeInTheDocument();
+    expect(screen.getByText("First week")).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Active roster · 1 without sales/));
+    expect(screen.getByText("Morgan Agent")).toBeVisible();
+  });
+
   it("ranks exactly the rows the server ranked and adds them up for Team sales", async () => {
     renderPage();
     await screen.findByText("Jontay Taylor");

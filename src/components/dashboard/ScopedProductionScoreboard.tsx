@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
 import {
@@ -24,6 +24,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { KPIStat } from "@/components/ui/kpi-stat";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,6 +100,56 @@ export interface ScoreboardAgentRow {
   first_hop_pct: number | null;
   first_hop_pct_provenance: string | null;
   last_sale_date: string | null;
+  first_policy_date?: string | null;
+}
+
+const exactProductionMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+function AgencyProductionBreakdown({ open, onOpenChange, onCloseAutoFocus, rows, total, label, endExclusive, today, hideNames }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
+  rows: ScoreboardAgentRow[];
+  total: number;
+  label: string;
+  endExclusive: string;
+  today: string;
+  hideNames: boolean;
+}) {
+  const ordered = [...rows].sort((a, b) => b.ap - a.ap);
+  const difference = Math.round(total * 100) - rows.reduce((sum, row) => sum + Math.round(row.ap * 100), 0);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="max-h-[85dvh] max-w-xl overflow-y-auto p-4 sm:p-6">
+        <DialogHeader>
+          <DialogTitle>IMO production by producer</DialogTitle>
+          <DialogDescription>{label} · Annual premium · Arizona time</DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3">
+          <span className="text-sm font-semibold">IMO total</span>
+          <strong className="text-xl tabular-nums">{exactProductionMoney.format(total)}</strong>
+        </div>
+        {ordered.length === 0 && difference === 0 && <p className="text-sm text-muted-foreground">No production recorded for these dates.</p>}
+        <ul className="divide-y divide-border">
+          {ordered.map((row) => (
+            <li key={row.agent_id} className="flex items-start justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="break-words text-sm font-semibold"><Reveal on={hideNames}>{row.name}</Reveal></span>
+                  {!row.external && !hideNames && <ProductionMilestone firstDate={row.first_policy_date} endExclusive={endExclusive} today={today} />}
+                </div>
+                <p className="text-xs text-muted-foreground">{row.external ? "Agency-reported production" : row.agency} · {policies(row.policies)}</p>
+              </div>
+              <strong className="shrink-0 text-sm tabular-nums">{exactProductionMoney.format(row.ap)}</strong>
+            </li>
+          ))}
+          {difference !== 0 && <li className="flex justify-between gap-3 py-3 text-sm">
+            <span>Reconciliation difference</span><strong className="tabular-nums">{exactProductionMoney.format(difference / 100)}</strong>
+          </li>}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 interface ExternalGapOverride {
@@ -373,6 +425,8 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
   // Own date (pages that do not pass a control): follows the Phoenix business day until a
   // date is picked, so a tab left open overnight does not keep showing yesterday.
   const businessToday = useBusinessToday(PHOENIX_TZ);
+  const [showProductionBreakdown, setShowProductionBreakdown] = useState(false);
+  const productionBreakdownButton = useRef<HTMLButtonElement>(null);
   const [pickedThroughDate, setPickedThroughDate] = useState<string | null>(null);
   const ownThroughDate = pickedThroughDate ?? businessToday;
   const setOwnThroughDate = (d: string) => setPickedThroughDate(d === businessToday ? null : d);
@@ -645,6 +699,8 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                   detail={`${policies(data.imo.policies)} · ${plural(data.by_agent.filter(row => !row.external).length, "producer")} in this window`}
                   icon={Building2}
                   label="IMO total"
+                  onOpen={() => setShowProductionBreakdown(true)}
+                  openRef={productionBreakdownButton}
                   tone="good"
                   unit="ALP"
                   value={money(data.imo.ap)}
@@ -676,6 +732,16 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 value={data.downline_only ? money(data.downline_only.ap) : "Unavailable"}
               />
             </div>
+
+            {isAdmin && data.imo && <AgencyProductionBreakdown
+              open={showProductionBreakdown} onOpenChange={setShowProductionBreakdown}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                productionBreakdownButton.current?.focus();
+              }}
+              rows={data.by_agent} total={data.imo.ap} label={window.label}
+              endExclusive={window.end} today={businessToday} hideNames={blur.names || presenting}
+            />}
 
             {issuePaidMetrics.isDemo && <ScoreboardIssuePaidStrip metrics={issuePaidMetrics} hidden={presenting || blur.split} />}
             <div className="border-t border-border p-4"><CarrierPolicyCohortCard start={window.start} endExclusive={window.end} hidden={presenting || blur.split} /></div>

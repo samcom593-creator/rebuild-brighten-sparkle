@@ -2,27 +2,22 @@
  * The team leaderboard (OVERHAUL-leaderboards, 2026-10-29): every number the Leaderboard and
  * /board show, as pure functions over one read, leaderboard_team_board().
  *
- * Sam's rules for the board (master prompt 311, item 5):
- *   - No lead spend. Leads are company-funded, so the category only ever printed $0.
- *   - Nobody under $5,000 for the month is ranked or counted, and the board says so.
- *   - Cheers on a teammate's row, visible to the team.
- *
- * The bar is enforced in the database (supabase/migrations/20261029140000_*): a producer under
- * $5,000 for the board's month never leaves the server, except the viewer's own numbers (`me`),
- * so an agent under the bar can see how far they have to go. BOARD_MONTHLY_MINIMUM is the same
- * number, for the words on the page and the "to make the board" tile; a test holds the two
- * together. The board's month is the calendar month of the window's last day: Today, This week
- * and This month are this month's board, Last month is last month's.
+ * The team board ranks anyone with positive production in the selected window and separately
+ * lists active team members with no ranked sales. Older payloads can still carry a ranking minimum.
+ * The board's month is the calendar month of the window's last day.
  *
  * Truth rules kept here: a number counts exactly the rows on the board below it; an unknown
  * number is null (a dash on screen), never zero; a payload this page does not understand is an
  * error, not an empty board.
  */
 import { BUSINESS_TIMEZONE, getBusinessDayBounds, getBusinessDayKey, getBusinessLastMonthBounds, getBusinessMonthBounds, getBusinessWeekBounds } from "@/lib/dateUtils";
+import { BUSINESS_TZ } from "@/lib/calendarTime";
+import { businessDateKey } from "@/lib/businessClock";
+import { scoreboardWindow } from "@/lib/scoreboardPeriod";
 import { fromZonedTime } from "date-fns-tz";
 import type { Tone } from "@/lib/tones";
 
-/** $5,000 of annual premium in the board's month. Must equal v_minimum in leaderboard_team_board. */
+/** Legacy threshold used by older team board payloads. */
 export const BOARD_MONTHLY_MINIMUM = 5000;
 
 export type BoardWindow = "today" | "week" | "month" | "last_month" | "custom";
@@ -52,7 +47,7 @@ export interface TeamBoardRow {
   deals: number;
   /** Annual premium posted in the window. */
   ap: number;
-  /** Annual premium posted in the board's month: at least BOARD_MONTHLY_MINIMUM for every row. */
+  /** Annual premium posted in the board's month. */
   monthAp: number;
   /** Only where the viewer may already read this agent's production; otherwise null. */
   estEarnings: number | null;
@@ -94,6 +89,7 @@ export interface TeamBoard {
   monthEnd: string;
   minimum: number;
   rows: TeamBoardRow[];
+  rosterWithoutSales?: { agentId: string; name: string; readable: boolean }[];
   /** The viewer's own numbers; null when the login has no agent record. */
   me: TeamBoardMe | null;
   /** Full readers only: window premium from producers under the bar. null for everyone else. */
@@ -209,6 +205,9 @@ export function parseTeamBoard(raw: unknown): TeamBoard {
     minimum: requiredNumber(raw, "minimum", "board"),
     rows,
     me,
+    rosterWithoutSales: Array.isArray(raw.roster_without_sales) ? raw.roster_without_sales.flatMap((r) =>
+      isObject(r) && typeof r.agent_id === "string" && typeof r.name === "string"
+        ? [{ agentId: r.agent_id, name: r.name, readable: r.readable === true }] : []) : [],
     belowBarAp: optionalNumber(raw, "below_bar_ap"),
     agencyGap: gap,
   };
@@ -245,17 +244,11 @@ export function withCheer(board: TeamBoard, result: CheerResult): TeamBoard {
   return changed ? { ...board, rows } : board;
 }
 
-/**
- * The window as Chicago business dates, end exclusive: the same day, Monday-start week and
- * month the rest of the production surfaces use (src/lib/dateUtils.ts).
- */
+/** Sales use the same Phoenix business dates as the dashboard, with an exclusive end. */
 export function boardWindowRange(window: BoardWindow, now: Date = new Date()): { start: string; end: string } {
-  const bounds =
-    window === "today" ? getBusinessDayBounds(now)
-    : window === "week" ? getBusinessWeekBounds(now)
-    : window === "last_month" ? getBusinessLastMonthBounds(now)
-    : getBusinessMonthBounds(now);
-  return { start: getBusinessDayKey(bounds.start), end: getBusinessDayKey(bounds.end) };
+  const day = businessDateKey(now.getTime(), BUSINESS_TZ);
+  const { start, end } = scoreboardWindow(window === "today" ? "day" : window, day);
+  return { start, end };
 }
 
 // ── Custom date range ────────────────────────────────────────────────────────
@@ -415,7 +408,7 @@ export function cheerLine(row: Pick<TeamBoardRow, "cheers" | "cheeredByMe" | "ch
 
 /** Whether the viewer can cheer this row: the team board, a teammate on it, not themselves, not departed. */
 export function canCheer(board: Pick<TeamBoard, "access">, row: TeamBoardRow): boolean {
-  return board.access === "team" && !row.isViewer && !row.departed;
+  return board.access === "team" && row.monthAp > 0 && !row.isViewer && !row.departed;
 }
 
 /** The podium tones: first is the gold moment, second quiet silver (slate), third warm bronze. */
@@ -526,7 +519,7 @@ export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: stri
   }
 
   const team: BoardTile = {
-    key: "team", label: window === "today" ? "Ranked sales" : "Team sales", value: totals.sales, kind: "money", tone: "cool",
+    key: "team", label: window === "today" && board.minimum > 0 ? "Ranked sales" : "Team sales", value: totals.sales, kind: "money", tone: "cool",
     hint: window === "today" || window === "week"
       ? `${plural(totals.agents, "agent")} on the board ${sold}`
       : `${plural(totals.agents, "agent")} on the board`,
@@ -645,6 +638,7 @@ export const APPLICATION_READ_CAP = 1000;
 /** Why the board is empty, in words that say it is not broken. */
 export function emptyBoardText(board: Pick<TeamBoard, "monthStart" | "minimum">, window: BoardWindow, todayKey: string = getBusinessDayKey()): { title: string; body: string } {
   const month = monthName(board.monthStart, todayKey);
+  if (board.minimum <= 0) return { title: "No recorded sales", body: "Sales will appear as production is recorded in these dates." };
   const bar = formatMoney(board.minimum);
   if (window === "today" || window === "week") {
     return {

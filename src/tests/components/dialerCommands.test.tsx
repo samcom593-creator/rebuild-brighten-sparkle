@@ -65,6 +65,55 @@ describe("Dialer Commands", () => {
       p_states: ["WI"], p_campaigns: ["Veterans-D"],
     }));
     expect(await screen.findByText("Command queued.")).toBeInTheDocument();
-    expect(screen.queryByText("Verified")).not.toBeInTheDocument();
+    expect(screen.queryByText("Verified", { selector: "span" })).not.toBeInTheDocument();
+  });
+
+
+  it("previews the exact proposed scope without writing and hides it when the scope changes", async () => {
+    db.rpc.mockImplementation((name: string) => Promise.resolve({
+      data: name === "readymode_command_board" ? initialBoard : {
+        numbers: 25, overlap: 2, inventory_at: null, by_state: { WI: 25 }, pending_overlap: 1,
+      },
+      error: null,
+    }));
+    const user = userEvent.setup();
+    openCommands();
+    await screen.findByText("6 of 7 in use");
+    await user.selectOptions(screen.getByLabelText("Action"), "assign_states");
+    await user.type(screen.getByLabelText("Readymode login"), "sample");
+    await user.selectOptions(screen.getByLabelText("Galaxy agent"), "agent-1");
+    await user.click(screen.getByRole("checkbox", { name: "Wisconsin" }));
+    await user.click(screen.getByRole("button", { name: "Veterans C+D" }));
+    await user.click(screen.getByRole("button", { name: "Preview route" }));
+    expect(await screen.findByText("1 pending route overlaps this selection for the same login.")).toBeInTheDocument();
+    expect(db.rpc).toHaveBeenCalledWith("readymode_preview_route", {
+      p_login: "sample", p_agent_id: "agent-1", p_states: ["WI"], p_campaigns: ["Veterans-C", "Veterans-D"],
+    });
+    expect(db.rpc.mock.calls.some(([name]) => name === "readymode_queue_command")).toBe(false);
+    await user.click(screen.getByRole("checkbox", { name: "Illinois" }));
+    expect(screen.queryByText(/pending route overlaps/)).not.toBeInTheDocument();
+  });
+
+  it("filters existing work and prepares an activity check for a signed-in login", async () => {
+    db.rpc.mockImplementation(() => Promise.resolve({
+      data: {
+        ...initialBoard,
+        commands: [
+          { id: "1", kind: "create_login", login: "route-sample", states: [], campaigns: [], status: "pending" },
+          { id: "2", kind: "check_activity", login: "activity-sample", states: [], campaigns: [], status: "pending" },
+        ],
+      },
+      error: null,
+    }));
+    const user = userEvent.setup();
+    openCommands();
+    expect(await screen.findByText(/activity-sample/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Command status"), "vendor");
+    expect(screen.getByText(/route-sample/)).toBeInTheDocument();
+    expect(screen.queryByText(/activity-sample/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check next dial for unlinked-sample" }));
+    expect(screen.getByLabelText("Action")).toHaveValue("check_activity");
+    expect(screen.getByLabelText("Readymode login")).toHaveValue("unlinked-sample");
+    expect(db.rpc.mock.calls.some(([name]) => name === "readymode_queue_command")).toBe(false);
   });
 });

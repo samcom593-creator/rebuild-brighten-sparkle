@@ -118,7 +118,7 @@ function parts(input: WelcomeInput, variant: WelcomeVariant, name: string): Part
     subject: `${name}, your Galaxy application is in`,
     lines: [
       `${name}, I got your application.`,
-      "Your next step is your state life insurance license, and your page walks you through it one step at a time.",
+      "Start with the licensing video on your page, and reply if you get stuck.",
     ],
     primary: { label: "Start my licensing steps", url: statusUrl },
     secondary: questions,

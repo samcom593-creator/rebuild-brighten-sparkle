@@ -19,6 +19,10 @@ export interface MyLeadRow extends LeadResponseRow {
   phone10?: string | null;
 }
 
+export function leadHasPhone(row: Pick<MyLeadRow, "attrs" | "phone10">) {
+  return typeof row.attrs?.has_phone === "boolean" ? row.attrs.has_phone : isDialablePhone(row.phone10);
+}
+
 export const MY_LEADS_QUERY_KEY = ["my-leads"] as const;
 
 export async function fetchMyLeads<T extends MyLeadRow = MyLeadRow>(): Promise<T[]> {
@@ -47,7 +51,7 @@ export function leadsWaitingSummary(rows: ReadonlyArray<MyLeadRow>, now = Date.n
   const open = rows.filter((r) => isOpenLead(r.status));
   const held = (r: MyLeadRow) => r.attrs?.blocked === true || holdLabels({ true_dnc: r.attrs?.true_dnc, dnc: r.attrs?.dnc,
     current_client: r.attrs?.current_client, import_review_required: r.attrs?.import_review_required, invalid_number: r.attrs?.invalid_number }).length > 0
-    || (r.phone10 !== undefined && !isDialablePhone(r.phone10));
+    || ((r.attrs?.has_phone !== undefined || r.phone10 !== undefined) && !leadHasPhone(r));
   const available = open.filter(r => !held(r));
   const unscheduled = available.filter(r => leadResponsePriority(r, now).kind !== "scheduled");
   const callable = unscheduled.filter((r) => r.callable_now !== false);

@@ -31,6 +31,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (fn: string, args?: Record<string, unknown>) => {
       db.calls.push({ fn, args: args ?? {} });
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
+      if (fn === "my_lead_reveal_phone") return Promise.resolve({ data: { phone: "6025550101" }, error: null });
       if (fn === "my_lead_source_history") return Promise.resolve({ data: [{ observation_id: "observation-1", policy_number: "TEST-ONLY-1", carrier: "Synthetic Carrier", ownership_claim: "supplier_reported", supplier_amount: 100, amount_cadence: "unknown" }, { observation_id: "observation-2", policy_number: "TEST-ONLY-2", carrier: "Synthetic Carrier", ownership_claim: "supplier_reported" }], error: null });
       if (fn === "my_lead_to_pipeline") return Promise.resolve({ data: { client_id: "c-1", created: true }, error: null });
       return Promise.resolve({ data: { ok: true }, error: null });
@@ -87,11 +88,14 @@ describe("My Leads recordings and pipeline", () => {
     expect(saved()[0].args.p_summary).toEqual({ briefSummary: "Wants a call back Friday" });
   });
 
-  it("puts a lead into the agent's pipeline with one tap and will not offer it twice", async () => {
+  it("puts a lead into the pipeline after a reveal and does not offer it twice", async () => {
     renderPage();
     await screen.findAllByTestId("lead-row");
     const btn = screen.getByTestId("lead-to-pipeline");
     expect(btn.textContent).toContain("Add to my pipeline");
+    expect(btn).toBeDisabled();
+    fireEvent.click(screen.getAllByTestId("lead-reveal-number")[0]);
+    await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
     await waitFor(() => expect(screen.getByTestId("lead-to-pipeline").textContent).toContain("In your pipeline"));
     expect(db.calls.filter((c) => c.fn === "my_lead_to_pipeline")).toEqual([{ fn: "my_lead_to_pipeline", args: { p_item: "item-1" } }]);
@@ -115,7 +119,7 @@ describe("My Leads recordings and pipeline", () => {
     await screen.findAllByTestId("lead-row");
     expect(screen.queryByTestId("lead-call-link")).toBeNull();
     expect(screen.queryByTestId("lead-to-pipeline")).toBeNull();
-    expect(screen.getByText(/555.*Do not call/)).toBeTruthy();
+    expect(screen.getByText("Do not call", { selector: "span.text-muted-foreground" })).toBeTruthy();
   });
 
   it("shows multiple supplier observations and saves a next action without fabricating policy verification", async () => {

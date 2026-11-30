@@ -22,6 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
+      if (fn === "my_lead_reveal_phone") return Promise.resolve({ data: { phone: "6025550103" }, error: null });
       if (fn === "lead_bundle_item_log" || fn === "my_lead_schedule_outcome") {
         const item = String(args?.p_item), status = String(args?.p_status);
         db.logged.push({ item, status });
@@ -79,7 +80,7 @@ describe("My Leads work list", () => {
     // one set of the seven result buttons on the page, not one per lead
     expect(screen.getAllByRole("button", { name: "No answer" })).toHaveLength(1);
     // every lead still carries its own call link
-    expect(screen.getAllByTestId("lead-call-link")).toHaveLength(3);
+    expect(screen.getAllByTestId("lead-reveal-number")).toHaveLength(3);
   });
 
   it("recording a result on the open lead opens the next one down", async () => {
@@ -94,7 +95,7 @@ describe("My Leads work list", () => {
   it("tapping a lead's number opens that lead so the result buttons are waiting after the call", async () => {
     renderPage();
     await screen.findAllByTestId("lead-row");
-    fireEvent.click(screen.getAllByTestId("lead-call-link")[2]);
+    fireEvent.click(screen.getAllByTestId("lead-reveal-number")[2]);
     await waitFor(() => expect(openRows()[0].textContent).toContain("Lead3"));
   });
 
@@ -164,7 +165,7 @@ describe("My Leads work list", () => {
     renderPage(); await screen.findAllByTestId("lead-row");
     fireEvent.click(screen.getByRole("button", { name: "Work next lead" }));
     await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead5"));
-    expect(screen.getAllByTestId("lead-call-link")).toHaveLength(1);
+    expect(screen.getAllByTestId("lead-reveal-number")).toHaveLength(1);
     expect(db.logged).toEqual([]);
   });
 
@@ -172,7 +173,8 @@ describe("My Leads work list", () => {
     db.leads = [lead(1, { granted_at: null })];
     renderPage(); await screen.findAllByTestId("lead-row");
     expect(screen.getByTestId("lead-response-state")).toHaveTextContent("assignment time unknown");
-    fireEvent.click(screen.getByTestId("lead-call-link"));
+    fireEvent.click(screen.getByTestId("lead-reveal-number"));
+    fireEvent.click(await screen.findByTestId("lead-call-link"));
     expect(screen.getByTestId("first-outcomes-pending")).toHaveTextContent("1 awaiting a first outcome");
     expect(db.logged).toEqual([]);
   });
@@ -196,7 +198,7 @@ describe("My Leads work list", () => {
     expect(rowNames()[0]).toBe("Lead26");
     fireEvent.click(screen.getByRole("button", { name: "Next assigned leads page" }));
     expect(rowNames()).toEqual(["Lead51", "Lead52", "Lead53", "Lead54", "Lead55"]);
-    fireEvent.change(screen.getByLabelText("Find a lead"), { target: { value: "+1 (602) 555-0155" } });
+    fireEvent.change(screen.getByLabelText("Find a lead"), { target: { value: "Lead55" } });
     expect(rowNames()).toEqual(["Lead55"]);
     fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
     await waitFor(() => expect(rowNames()[0]).toBe("Lead1"));
@@ -231,7 +233,7 @@ describe("My Leads work list", () => {
     expect(screen.getByText("0 of 1 worked")).toBeTruthy();
   });
 
-  it("search narrows the list by name, by phone digits and by state", async () => {
+  it("search matches names and states without exposing hidden phone numbers", async () => {
     db.leads = Array.from({ length: 10 }, (_, i) => lead(i + 1, i === 6 ? { first_name: "Marisol", state: "TX" } : {}));
     renderPage();
     await screen.findAllByTestId("lead-row");
@@ -240,7 +242,7 @@ describe("My Leads work list", () => {
     expect(screen.getAllByTestId("lead-row")).toHaveLength(1);
     expect(within(screen.getByTestId("lead-row")).getByText(/Marisol/)).toBeTruthy();
     fireEvent.change(box, { target: { value: "(602) 555-0103" } });
-    expect(rowNames()).toEqual(["Lead3"]);
+    expect(screen.queryByTestId("lead-row")).toBeNull();
     fireEvent.change(box, { target: { value: "tx" } });
     expect(screen.getAllByTestId("lead-row")).toHaveLength(1);
     fireEvent.change(box, { target: { value: "nobody-here" } });

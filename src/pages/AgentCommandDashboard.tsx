@@ -289,6 +289,7 @@ export default function AgentCommandDashboard() {
   // Goal pacing — projection to month end
   const [year, month, dayOfMonth] = businessToday.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
   const monthProgressPct = (dayOfMonth / daysInMonth) * 100;
   const incomeGoal = Number(goal.data?.income_goal ?? 0);
   // An unset personal comp rate cannot support an income projection.
@@ -552,7 +553,7 @@ export default function AgentCommandDashboard() {
         {/* Goal Pace */}
         <GlassCard className="p-4">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Income goal · {format(today, "MMMM")}</p>
+            <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Income goal · {monthLabel}</p>
             <Target className="h-5 w-5 text-muted-foreground" />
           </div>
           {!hasCompSet ? (

@@ -213,8 +213,8 @@ describe("Leaderboard", () => {
 
   it("shows the uniform estimate for all ranked teammates", async () => {
     const appBoard = payload();
-    db.board = { ...appBoard, income_basis: "flat_80", rows: appBoard.rows.map((row) => ({
-      ...row, est_earnings: Number((row.ap * 0.8).toFixed(2)),
+    db.board = { ...appBoard, income_basis: "flat_80", rows: (appBoard.rows as Json[]).map((row) => ({
+      ...row, est_earnings: Number((Number(row.ap) * 0.8).toFixed(2)),
     })) };
     renderPage();
     await screen.findByText("Jontay Taylor");

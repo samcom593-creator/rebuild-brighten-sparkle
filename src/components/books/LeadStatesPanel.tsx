@@ -11,7 +11,7 @@
 // Every number comes from book_state_summary() / lead_state_yield() through src/lib/leadStates.ts. The states
 // add up to the book (the policies with no state are their own row) and the panel says so when they do not.
 // Shown to the full-book readers (Sam's admin logins and the book_readers list) only.
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, ClipboardCopy, MapPin } from "lucide-react";
 import { toast } from "sonner";
 
@@ -156,6 +156,12 @@ export function LeadStatesPanel(props: LeadStatesPanelProps) {
   const [showAll, setShowAll] = useState(false);
   const [showAllAvoid, setShowAllAvoid] = useState(false);
   const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = window.setTimeout(() => setCopied(false), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
+
   const [copyFallback, setCopyFallback] = useState<string | null>(null);
 
   const setOrder = (o: StateOrder) => { setOrderState(o); writePref(PREF.order, o); };
@@ -191,7 +197,6 @@ export function LeadStatesPanel(props: LeadStatesPanelProps) {
       setCopied(true);
       setCopyFallback(null);
       toast.success(`Copied: ${order1}`);
-      window.setTimeout(() => setCopied(false), 2400);
     } catch (err) {
       // The browser refused the clipboard: show the order selected, so a long-press or Cmd+C copies it.
       console.warn("clipboard blocked", err);

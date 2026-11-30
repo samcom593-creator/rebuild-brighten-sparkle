@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { APEX_BRAND } from "@/config/brand";
 import { Outlet } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -68,105 +68,30 @@ function InnerPageLoader() {
  * - ScheduleBar shows upcoming items at the top
  * - ComponentErrorBoundary prevents section crashes from taking down the page
  */
-/**
- * 2026-06-15 v7.8 · GLOBAL SESSION REFRESH
- * Every authenticated page (admin/manager/agent dashboard routes) now gets a
- * silent supabase.auth.refreshSession() on mount AND every 30 minutes while
- * the tab stays open. This kills the entire class of bugs where Sam sees
- * "0 fetched" because his JWT expired and the refresh chain broke silently.
- *
- * Root cause story:
- *   Supabase JWT default lifetime = 1 hour. The client auto-refreshes via
- *   the refresh token chain. If the chain breaks (network hiccup, browser
- *   sleep, tab in background, refresh token rotated invalidly), the client
- *   keeps sending an expired token. Postgres sees auth.uid()=NULL,
- *   has_role(NULL,'admin')=FALSE, RLS rejects every row → fetch returns 0.
- *   useAuth keeps isAdmin=true from previous cache, so the UI lies about
- *   the user's identity.
- *
- * Fix: refresh proactively + invalidate all queries on success so they
- * re-fire with the fresh JWT. If refresh fails, leave it to the
- * per-page diagnostic banner to offer the user a fix path.
- */
-/**
- * MP-366: the floor between refresh attempts. supabase-js already auto-refreshes
- * the steady state; this hook only exists to catch the near-expiry edge, so one
- * attempt a minute is generous. Anything faster is the loop, not the feature.
- */
-const MIN_REFRESH_SPACING_MS = 60_000;
-
-function useGlobalSessionRefresh() {
+function useRetryReadsAfterSessionRefresh() {
   const queryClient = useQueryClient();
-  const onceRef = useRef(false);
-  // MP-366: two guards this loop never had. `inFlight` stops mount, the
-  // interval and a visibilitychange overlapping each other; `lastAttemptMs`
-  // enforces a floor between attempts. Without them the success path below —
-  // invalidateQueries(), which re-fires the 70-90 request first-paint burst
-  // MP-361 documented — could feed the next refresh, and on one agent's machine
-  // it did: 135 POST /token in 55 minutes, ending in Supabase's rate limiter
-  // and a logout he could not explain.
-  const inFlightRef = useRef(false);
-  const lastAttemptRef = useRef(0);
   useEffect(() => {
-    if (onceRef.current) return;
-    onceRef.current = true;
-    let cancelled = false;
-    const refresh = async (label: string) => {
-      if (inFlightRef.current) return;
-      const now = Date.now();
-      if (now - lastAttemptRef.current < MIN_REFRESH_SPACING_MS) return;
-      inFlightRef.current = true;
-      lastAttemptRef.current = now;
-      try {
-        // CRITICAL: never call refreshSession() blindly. On a page reload it
-        // races the client's own init/auto-refresh, and the refresh-token
-        // rotation collision throws "Auth session missing", invalidates the
-        // session, and bounces the user to /login on every reload. Read the
-        // session first (safe, no network, no rotation) and only refresh when
-        // the token is actually near expiry — supabase autoRefreshToken already
-        // covers the steady state.
-        const { data: { session } } = await supabase.auth.getSession();
-        if (cancelled) return;
-        if (!session) return; // nothing to refresh — do NOT wipe/sign out
-        // The auth storage adapter translates the expiry to this tab's
-        // clock before the SDK returns a restored session.
-        if (!session.expires_at || session.expires_at - Date.now() / 1000 > 15 * 60) return;
-        // Pass the explicit session so refresh can never throw "session missing".
-        const { data, error } = await supabase.auth.refreshSession(session);
-        if (cancelled) return;
-        if (error || !data?.session) {
-          console.warn(`[GlobalSessionRefresh:${label}] failed:`, error);
-          return;
-        }
-        // Force every query to re-fire with the fresh JWT
-        queryClient.invalidateQueries();
-      } catch (e) {
-        console.warn(`[GlobalSessionRefresh:${label}] threw:`, e);
-      } finally {
-        inFlightRef.current = false;
-      }
-    };
-    refresh("mount");
-    // Re-refresh every 30 minutes while the tab is open. JWT lifetime is
-    // 1 hour, so 30-min refresh gives 30 minutes of headroom against
-    // network blips.
-    const interval = setInterval(() => refresh("interval"), 30 * 60_000);
-    // Also refresh whenever the tab regains focus (covers laptop-wake
-    // scenarios where Supabase's auto-refresh missed a beat).
-    const onVisible = () => {
-      if (document.visibilityState === "visible") refresh("visibility");
-    };
-    document.addEventListener("visibilitychange", onVisible);
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") clearTimeout(retry);
+      if (event !== "TOKEN_REFRESHED") return;
+      // The SDK owns renewal. Retry active failed reads once the new token is
+      // available, outside the auth callback's lock.
+      clearTimeout(retry);
+      retry = setTimeout(() => void queryClient.refetchQueries({
+        type: "active",
+        predicate: query => query.state.status === "error" || query.state.fetchFailureCount > 0,
+      }, { cancelRefetch: false }), 0);
+    });
     return () => {
-      cancelled = true;
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisible);
+      clearTimeout(retry);
+      subscription.unsubscribe();
     };
   }, [queryClient]);
 }
 
 export function AuthenticatedShell() {
-  useGlobalSessionRefresh();
+  useRetryReadsAfterSessionRefresh();
   // Default tab title for every signed-in page. Without it, any /dashboard/*
   // page that doesn't call usePageTitle kept index.html's public recruiting
   // title ("Galaxy Financial — Start Your Career in Insurance Sales").

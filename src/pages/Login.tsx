@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { motion } from "framer-motion";
@@ -15,6 +15,14 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { useSoundEffects } from "@/hooks/useSoundEffects";
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
+import { homeForRoles } from "@/lib/homeForRoles";
+
+const agentReturnPaths = new Set([
+  "/dashboard", "/agent-portal", "/dashboard/my-leads", "/dashboard/agent-pipeline",
+  "/dashboard/production", "/dashboard/training", "/dashboard/training/library",
+  "/dashboard/training/sales-course", "/dashboard/help", "/dashboard/client-service",
+  "/dashboard/settings", CONTRACTING_PROFILE_PATH,
+]);
 
 const loginSchema = z.object({
   email: z.string().email("Valid email is required"),
@@ -30,8 +38,22 @@ export default function Login() {
   // Return to the page the visitor was trying to open (ProtectedRoute passes it as state.from),
   // instead of always dumping them on /dashboard. Only honor a safe internal path.
   const fromRaw = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
-  const safeFrom = fromRaw?.pathname && /^\/(?!\/)/.test(fromRaw.pathname) && !/^\/(login|agent-login)\b/.test(fromRaw.pathname)
-    ? `${fromRaw.pathname}${fromRaw.search ?? ""}` : null;
+  const pathname = fromRaw?.pathname;
+  const safeFrom = pathname && /^\/(?!\/)/.test(pathname) && !/[\\?#]/.test(pathname)
+    && !pathname.split("/").some(part => part === "." || part === "..")
+    && !/^\/(login|agent-login|magic-login|reset-password)\b/.test(pathname)
+    ? `${pathname}${fromRaw?.search?.startsWith("?") ? fromRaw.search : ""}`
+    : null;
+  const passwordRequest = useRef(false);
+
+  const destinationFor = async (userId: string, fallback: string) => {
+    const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+    const home = homeForRoles((roles ?? []).map(role => role.role as string), fallback);
+    if (home === "admin/recovery-queue" || home === "va-team") return `/${home}`;
+    const isStaffHome = home === "dashboard" && roles?.some(role => role.role === "admin" || role.role === "manager");
+    if (safeFrom && (isStaffHome || (pathname && agentReturnPaths.has(pathname)))) return safeFrom;
+    return `/${home}`;
+  };
   const [isLoading, setIsLoading] = useState(false);
   const { playSound } = useSoundEffects();
   const [showPhoneLogin, setShowPhoneLogin] = useState(false);
@@ -53,68 +75,32 @@ export default function Login() {
   const [linkLoading, setLinkLoading] = useState(false);
 
   const onSubmit = async (data: LoginFormData) => {
-    // The button disables while loading, but Enter in the password field
-    // still submits the form, so one sign-in went out as two password
-    // requests (auth logs, 2026-11-18: pairs 0.6-0.9s apart on every try).
-    if (isLoading) return;
+    if (passwordRequest.current) return;
+    passwordRequest.current = true;
     setIsLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signedIn, error } = await supabase.auth.signInWithPassword({
         email: data.email,
         password: data.password,
       });
-
       if (error) throw error;
+      const user = signedIn?.user;
+      if (!user || !signedIn.session) throw new Error("We couldn't start your session. Please sign in again.");
 
-      // After successful login, determine where to send the user
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        // Check role
-        const { data: roles } = await supabase
-          .from("user_roles")
-          .select("role")
-          .eq("user_id", user.id);
-
-        const isAdmin = roles?.some(r => r.role === "admin");
-        const isManager = roles?.some(r => r.role === "manager");
-        const isVaManager = roles?.some(r => (r.role as string) === "va_manager");
-        const isVa = roles?.some(r => (r.role as string) === "va");
-
-        // Force password change if default password
-        const { data: agent } = await supabase
-          .from("agents")
-          .select("portal_password_set, onboarding_stage")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (data.password === "123456" && agent && !agent.portal_password_set) {
+      if (data.password === "123456") {
+        const { data: agent } = await supabase.from("agents")
+          .select("portal_password_set").eq("user_id", user.id).maybeSingle();
+        if (agent && !agent.portal_password_set) {
           navigate("/dashboard/settings?force_password_change=true");
           return;
         }
-
-        playSound("success");
-        toast.success("Welcome back!");
-
-        // Route by role — NEVER auto-route to course
-        if (isVaManager) {
-          navigate("/va-team");
-        } else if (isAdmin || isManager) {
-          navigate(safeFrom ?? "/dashboard");
-        } else if (isVa) {
-          // Sub-VAs work the calling/recovery queue, not the agent portal.
-          navigate("/admin/recovery-queue");
-        } else {
-          // Licensed-applicant recovery returns to this exact protected next step.
-          // Other ordinary-agent sign-ins keep their existing portal landing.
-          navigate(fromRaw?.pathname === CONTRACTING_PROFILE_PATH ? CONTRACTING_PROFILE_PATH : "/agent-portal");
-        }
-        return;
       }
 
+      const destination = await destinationFor(user.id, "agent-portal");
       playSound("success");
       toast.success("Welcome back!");
-      navigate(safeFrom ?? "/dashboard");
+      navigate(destination);
     } catch (error: any) {
       console.error("Login error:", error);
       playSound("error");
@@ -126,6 +112,7 @@ export default function Login() {
         toast.error(error.message || "Failed to sign in");
       }
     } finally {
+      passwordRequest.current = false;
       setIsLoading(false);
     }
   };
@@ -193,7 +180,7 @@ export default function Login() {
 
     setPhoneLoading(true);
     try {
-      const { error } = await supabase.auth.verifyOtp({
+      const { data, error } = await supabase.auth.verifyOtp({
         phone: norm.phone,
         token: otpCode,
         type: "sms",
@@ -201,8 +188,10 @@ export default function Login() {
 
       if (error) throw error;
 
+      if (!data.user || !data.session) throw new Error("We couldn't start your session. Please sign in again.");
+      const destination = await destinationFor(data.user.id, "dashboard");
       toast.success("Welcome!");
-      navigate("/dashboard");
+      navigate(destination);
     } catch (error: any) {
       console.error("OTP verification error:", error);
       toast.error(error.message || "Invalid code");

@@ -17,6 +17,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useAuth } from "@/hooks/useAuth";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { isSamEmail } from "@/lib/samOnly";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { CommissionsDashboard } from "@/components/finances/CommissionsDashboard";
 import { PersonalPolicyBook } from "@/components/finances/PersonalPolicyBook";
@@ -789,7 +791,52 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
   );
 }
 
-function FinanceManagement({ viewerId }: { viewerId: string }) {
+function OwnerAdvanceForecast({ viewerId }: { viewerId: string }) {
+  const today = useBusinessToday();
+  const forecast = useQuery({
+    queryKey: ["owner-advance-forecast", viewerId, today],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_owner_advance_forecast");
+      if (error) throw error;
+      return data as {
+        posted_ap: number;
+        comp_rate: number;
+        advance_months: number;
+        current_advance: number;
+        prior_advance: number;
+        month_end_advance: number;
+      } | null;
+    },
+  });
+
+  if (forecast.isPending) return <Skeleton className="h-24 rounded-xl" />;
+  if (forecast.isError) return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-4 text-sm">
+      Owner forecast unavailable.
+      <Button variant="outline" size="sm" onClick={() => void forecast.refetch()}>Retry</Button>
+    </div>
+  );
+  const data = forecast.data;
+  if (!data) return null;
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Personal advance forecast</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {data.comp_rate}% planning rate, {data.advance_months}-month advance, based on your posted premium before carrier adjustments.
+        </p>
+      </CardHeader>
+      <CardContent className="grid gap-3 sm:grid-cols-3">
+        <KpiCard label="Estimated advance · this month" value={money(data.current_advance)} sub={`${money(data.posted_ap)} personal posted AP`} />
+        <KpiCard label="Estimated advance · last month" value={money(data.prior_advance)} sub="Full prior Phoenix calendar month" />
+        <KpiCard label="Estimated advance · month-end pace" value={money(data.month_end_advance)} sub="If the current daily pace holds" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function FinanceManagement({ viewerId, showOwnerForecast }: { viewerId: string; showOwnerForecast: boolean }) {
   const [scope, setScope] = useState<FinScope>("agency");
   const [mainTab, setMainTab] = useState<"overview" | "reconciliation">("overview");
 
@@ -821,7 +868,10 @@ function FinanceManagement({ viewerId }: { viewerId: string }) {
           <TabsTrigger value="reconciliation">Reconciliation</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="mt-5 space-y-5">
-          {mainTab === "overview" && <OverviewTab scope={scope} viewerId={viewerId} />}
+          {mainTab === "overview" && <>
+            {showOwnerForecast && scope === "mine" && <OwnerAdvanceForecast viewerId={viewerId} />}
+            <OverviewTab scope={scope} viewerId={viewerId} />
+          </>}
           {/* Vantage + every sub-agency rolled under you, with your estimated
               override per agency (Sam 2026-08-26). Same component the dashboard
               uses, so the numbers cannot disagree between the two surfaces. */}
@@ -904,7 +954,7 @@ export default function Finances() {
   return (
     <FinanceWorkspaceView tab={activeTab} onTabChange={setTab} canManage={canManage}>
       {!user || isLoading ? <QueryState status="loading" label="your finances" /> : activeTab === "management" && canManage ? (
-        <FinanceManagement key={user.id} viewerId={user.id} />
+        <FinanceManagement key={user.id} viewerId={user.id} showOwnerForecast={isSamEmail(user.email)} />
       ) : activeTab === "policies" ? (
         <PersonalPolicyBook key={user.id} onViewPayments={() => setTab("personal")} />
       ) : (

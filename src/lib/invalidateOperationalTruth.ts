@@ -44,6 +44,9 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   // hire or a license change elsewhere in the tab moves these numbers too.
   "home-conversions",
   "daily-standard",
+  "production-targets",
+  "agent-momentum",
+  "owner-advance-forecast",
   "owner-production-worklist",
   "owner-onboarding-dashboard",
 ] as const;

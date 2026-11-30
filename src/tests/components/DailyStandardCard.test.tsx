@@ -24,21 +24,31 @@ const board: DailyStandard = {
 };
 
 const calls: string[] = [];
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "owner" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string) => {
       calls.push(fn);
-      return Promise.resolve({ data: board, error: null });
+      return Promise.resolve({ data: fn === "get_daily_production_targets"
+        ? { per_agent_ap: 1000, target_ap: 14000, agency_baseline_producers: 14 }
+        : board, error: null });
     },
   },
 }));
 
 describe("DailyStandardCard", () => {
+  it("shows the individual premium floor and how many producers cover the agency target", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><DailyStandardCard compact /></QueryClientProvider>);
+    expect(await screen.findByText("14 producers at $1,000 each cover the agency target.")).toBeInTheDocument();
+    expect(calls).toContain("get_daily_production_targets");
+  });
+
   it("renders the three daily floors, the funnel math and the producer lines from fn_daily_standard", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={qc}><DailyStandardCard /></QueryClientProvider>);
     expect(await screen.findByTestId("daily-standard")).toBeInTheDocument();
-    expect(calls).toEqual(["fn_daily_standard"]);
+    expect(calls).toContain("fn_daily_standard");
     // Production tile: actual of goal, with the gap.
     expect(screen.getByText("$4,078")).toBeInTheDocument();
     expect(screen.getByText("of $14,000")).toBeInTheDocument();

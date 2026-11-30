@@ -86,6 +86,7 @@ export interface TeamBoard {
   /** "team": the viewer sees the team board; "none": only their own numbers. */
   access: "team" | "none";
   fullReader: boolean;
+  incomeBasis?: "contract" | "flat_80";
   asOf: string | null;
   windowStart: string;
   windowEnd: string;
@@ -199,6 +200,7 @@ export function parseTeamBoard(raw: unknown): TeamBoard {
   return {
     access,
     fullReader: raw.full_reader === true,
+    incomeBasis: raw.income_basis === "contract" || raw.income_basis === "flat_80" ? raw.income_basis : undefined,
     asOf: text(raw, "as_of"),
     windowStart: dateKey(raw, "window_start", "board"),
     windowEnd: dateKey(raw, "window_end", "board"),

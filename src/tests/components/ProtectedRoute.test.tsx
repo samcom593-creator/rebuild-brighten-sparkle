@@ -84,6 +84,8 @@ beforeEach(() => {
     session: {} as any,
     profile: null,
     roles: [],
+    rolesUnavailable: false,
+    retryRoles: vi.fn(),
     isLoading: false,
     isAdmin: false,
     isManager: false,

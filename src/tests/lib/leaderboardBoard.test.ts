@@ -15,6 +15,7 @@ import {
   boardMonthStart,
   boardRule,
   boardTiles,
+  fullBoardPremium,
   boardTotals,
   boardWindowInstants,
   boardWindowRange,
@@ -109,7 +110,7 @@ describe("the $5,000 bar", () => {
 
   it("is stated on the board in plain words, with the month", () => {
     const rule = boardRule(board(), TODAY);
-    expect(rule).toBe("Only agents with $5,000 or more in sales in October are ranked. Anyone under $5,000 for the month is not ranked or counted.");
+    expect(rule).toBe("Only agents with $5,000 or more in sales in October qualify for ranking. Rankings use sales in the selected dates.");
     expect(boardRule(board({ monthStart: "2026-09-01" }), TODAY)).toContain("in September");
   });
 
@@ -239,6 +240,18 @@ describe("the custom date range", () => {
     expect(customRangePhrase("2026-11-01", "2026-11-10")).toBe("Nov 1 – Nov 10");
     expect(customRangePhrase("2026-11-03", "2026-11-03")).toBe("on Nov 3");
   });
+});
+
+it("includes premium below the ranking minimum and retains full-book visibility", () => {
+  const totals = board({
+    fullReader: true,
+    rows: [{ ...OCTOBER[0], ap: 5843.76 }],
+    belowBarAp: 9786.96,
+  });
+  expect(fullBoardPremium(totals)).toBe(15630.72);
+  expect(fullBoardPremium({ ...totals, agencyGap: [{ agency: "Vantage", ap: 250, deals: 1 }] })).toBe(15880.72);
+  expect(fullBoardPremium({ ...totals, fullReader: false })).toBeNull();
+  expect(fullBoardPremium({ ...totals, belowBarAp: null })).toBeNull();
 });
 
 describe("the four numbers above the board", () => {

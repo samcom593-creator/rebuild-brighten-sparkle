@@ -460,6 +460,14 @@ const windowWords = (window: BoardWindow, month: string): { when: string; sold: 
   }
 };
 
+/** Full-book readers can see all reported premium in the selected window. */
+export function fullBoardPremium(board: TeamBoard): number | null {
+  if (!board.fullReader || board.access !== "team" || board.belowBarAp === null) return null;
+  const ranked = board.rows.reduce((total, row) => total + row.ap, 0);
+  const unattributed = board.agencyGap.reduce((total, agency) => total + agency.ap, 0);
+  return Math.round((ranked + board.belowBarAp + unattributed) * 100) / 100;
+}
+
 /**
  * The four numbers above the board, for the person looking at it.
  *
@@ -518,7 +526,7 @@ export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: stri
   }
 
   const team: BoardTile = {
-    key: "team", label: "Team sales", value: totals.sales, kind: "money", tone: "cool",
+    key: "team", label: window === "today" ? "Ranked sales" : "Team sales", value: totals.sales, kind: "money", tone: "cool",
     hint: window === "today" || window === "week"
       ? `${plural(totals.agents, "agent")} on the board ${sold}`
       : `${plural(totals.agents, "agent")} on the board`,
@@ -530,7 +538,7 @@ export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: stri
 /** The rule, in the words the board shows. */
 export function boardRule(board: Pick<TeamBoard, "monthStart" | "minimum">, todayKey: string = getBusinessDayKey()): string {
   const month = monthName(board.monthStart, todayKey);
-  return `Only agents with ${formatMoney(board.minimum)} or more in sales in ${month} are ranked. Anyone under ${formatMoney(board.minimum)} for the month is not ranked or counted.`;
+  return `Only agents with ${formatMoney(board.minimum)} or more in sales in ${month} qualify for ranking. Rankings use sales in the selected dates.`;
 }
 
 /** The leader's next round $5,000 mark on /board: always above where they are, a goal to chase, never shown as reached. */

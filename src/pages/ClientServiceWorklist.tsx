@@ -19,7 +19,9 @@ const outcomes = {
 };
 type Case = {
   id: string; intent: keyof typeof labels; first_name: string | null; email: string | null;
-  phone: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes; evidence: string | null; due_at: string;
+  phone: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes;
+  source: "callback" | "calendly" | "deal";
+  deal_id: string | null; evidence: string | null; evidence_at: string | null; due_at: string;
   booking: { scheduled_at: string; canceled_at: string | null; no_show: boolean } | null;
 };
 type Deal = {
@@ -39,15 +41,39 @@ function localInput(iso: string) {
   return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
+const filters = { all: "All open", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier" } as const;
+type Filter = keyof typeof filters;
+
+function upcoming(item: Case, now: number) {
+  return Boolean(item.booking && !item.booking.canceled_at && !item.booking.no_show && Date.parse(item.booking.scheduled_at) >= now);
+}
+
+function dueNow(item: Case, now: number) {
+  return Date.parse(item.due_at) <= now && !upcoming(item, now);
+}
+
+function needsCarrier(item: Case) {
+  return item.source === "deal" && !item.evidence_at;
+}
+
+function compareCases(left: Case, right: Case, now: number) {
+  return Number(dueNow(right, now)) - Number(dueNow(left, now)) || Date.parse(left.due_at) - Date.parse(right.due_at);
+}
+
 export default function ClientServiceWorklist() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [editing, setEditing] = useState<string>();
+  const [filter, setFilter] = useState<Filter>("all");
   const queryKey = ["client-service-worklist", user?.id];
   const queue = useQuery({ queryKey, enabled: Boolean(user?.id), queryFn: () => callService<Worklist>({ action: "list" }) });
   const mutation = useMutation({
     mutationFn: (body: Record<string, unknown>) => callService<{ ok: boolean }>(body),
-    onSuccess: () => { setEditing(undefined); void queryClient.invalidateQueries({ queryKey }); },
+    onSuccess: (_receipt, variables) => {
+      if (variables.action === "claim" && typeof variables.id === "string") setFilter("all");
+      setEditing(undefined);
+      void queryClient.invalidateQueries({ queryKey });
+    },
   });
 
   function save(event: FormEvent<HTMLFormElement>, item: Case) {
@@ -58,10 +84,32 @@ export default function ClientServiceWorklist() {
     mutation.mutate({ action: "update", id: item.id, status: data.get("status"), evidence: data.get("evidence"), due_at: due.toISOString() });
   }
 
+  const now = Date.now();
+  const cases = queue.data?.cases ?? [];
+  const deals = queue.data?.deals ?? [];
+  const counts = {
+    all: cases.length,
+    due: cases.filter((item) => dueNow(item, now)).length,
+    booked: cases.filter((item) => upcoming(item, now)).length,
+    verify: cases.filter(needsCarrier).length + deals.length,
+  };
+  const visibleCases = cases.filter((item) => {
+    if (filter === "due") return dueNow(item, now);
+    if (filter === "booked") return upcoming(item, now);
+    if (filter === "verify") return needsCarrier(item);
+    return true;
+  }).sort((left, right) => compareCases(left, right, now));
+  const showUnopened = filter === "all" || filter === "verify";
+
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 pb-24 pt-6">
       <Link className="text-sm text-muted-foreground underline" to="/dashboard/agent-pipeline">Back to My Pipeline</Link>
-      <h1 className="text-3xl font-semibold">Client service and application recovery</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">Client service and application recovery</h1>
+        <Button type="button" variant="outline" disabled={queue.isFetching} onClick={() => void queue.refetch()}>
+          {queue.isFetching ? "Refreshing…" : "Refresh cases"}
+        </Button>
+      </header>
       {queue.isPending && <p role="status">Loading your worklist…</p>}
       {queue.isError && <p role="alert">The worklist could not be loaded.</p>}
       {mutation.isError && <p role="alert">The change could not be saved. Try again.</p>}
@@ -69,17 +117,31 @@ export default function ClientServiceWorklist() {
         <p className="text-sm text-muted-foreground">
           Last 90 days · {queue.data.outcomes.paid_active ?? 0} carrier-confirmed paid and active · {queue.data.outcomes.resolved ?? 0} service cases resolved
         </p>
+        <div className="flex flex-wrap gap-2" aria-label="Filter recovery cases">
+          {Object.entries(filters).map(([id, label]) => (
+            <Button key={id} type="button" variant={filter === id ? "default" : "outline"} aria-pressed={filter === id}
+              onClick={() => { setEditing(undefined); setFilter(id as Filter); }}>
+              {label} <span aria-hidden>·</span> {counts[id as Filter]}
+            </Button>
+          ))}
+        </div>
         <section className="space-y-3">
-          <h2 className="text-xl font-semibold">Open cases</h2>
-          {!queue.data.cases.length && <p className="text-sm text-muted-foreground">No open cases are assigned to you.</p>}
-          {queue.data.cases.map((item) => (
+          <h2 className="text-xl font-semibold">{filter === "all" ? "Open cases" : filters[filter]}</h2>
+          {!visibleCases.length && <p className="text-sm text-muted-foreground">No open cases match this view.</p>}
+          {visibleCases.map((item) => (
             <article key={item.id} className="space-y-2 rounded-lg border border-border p-4">
-              <h3 className="font-semibold">{item.first_name || labels[item.intent]}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold">{item.first_name || labels[item.intent]}</h3>
+                {dueNow(item, now) && <span className="rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">Due now</span>}
+              </div>
               <p className="text-sm text-muted-foreground">{labels[item.intent]} · {outcomes[item.status]} · Due {new Date(item.due_at).toLocaleString()}</p>
+              {needsCarrier(item) && <p className="text-sm font-medium">Confirm the status and deadline with the carrier before client follow-up.</p>}
               {item.reason && reasons[item.reason] && <p className="text-sm font-medium">{reasons[item.reason]}</p>}
               <p className="text-sm">{[item.state, item.email, item.phone && formatPhoneDisplay(item.phone)].filter(Boolean).join(" · ")}</p>
               {item.booking && <p className="text-sm">{item.booking.canceled_at ? "Canceled" : item.booking.no_show ? "No-show" : "Booked"} · {new Date(item.booking.scheduled_at).toLocaleString()}</p>}
-              {item.evidence && <p className="text-sm">{item.evidence}</p>}
+              {item.evidence && <p className="text-sm"><span className="font-medium">Latest case note</span> · {item.evidence}</p>}
+              {item.deal_id && <Link to={`/dashboard/production?deal=${encodeURIComponent(item.deal_id)}`}
+                className="inline-flex min-h-9 items-center text-sm underline underline-offset-4">Open posted deal</Link>}
               {editing === item.id ?
                 <form onSubmit={(event) => save(event, item)} className="grid gap-3">
                   <label className="grid gap-1 text-sm">Outcome
@@ -94,15 +156,17 @@ export default function ClientServiceWorklist() {
                     <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>Cancel edit</Button>
                   </div>
                 </form>
-                : <Button type="button" variant="outline" onClick={() => setEditing(item.id)}>Update case</Button>}
+                : <div><Button type="button" variant="outline" onClick={() => setEditing(item.id)}>
+                  {needsCarrier(item) ? "Record carrier check" : "Update case"}
+                </Button></div>}
             </article>
           ))}
         </section>
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">Verify with the carrier</h2>
+        {showUnopened && <section className="space-y-3">
+          <h2 className="text-xl font-semibold">Deals awaiting a case</h2>
           <p className="text-sm text-muted-foreground">These are website deal labels. Confirm the carrier status before contacting the client.</p>
-          {!queue.data.deals.length && <p className="text-sm text-muted-foreground">No unreviewed deals qualify for this list.</p>}
-          {queue.data.deals.map((deal) => (
+          {!deals.length && <p className="text-sm text-muted-foreground">No unreviewed deals qualify for this list.</p>}
+          {deals.map((deal) => (
             <article key={deal.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4">
               <div>
                 <h3 className="font-semibold">{deal.client_first_name} {deal.client_last_name}</h3>
@@ -111,7 +175,7 @@ export default function ClientServiceWorklist() {
               <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ action: "claim", id: deal.id })}>Open verification case</Button>
             </article>
           ))}
-        </section>
+        </section>}
       </>}
     </main>
   );

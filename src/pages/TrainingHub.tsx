@@ -45,6 +45,7 @@ import {
   hubCourseItems,
   useHubData,
 } from "@/lib/apexResourcesHub";
+import { TrainingCallAudit } from "@/components/calltraining/TrainingCallAudit";
 import { TopCallsTab } from "@/components/training/TopCallsTab";
 import { TrainingJourney } from "@/components/training/TrainingJourney";
 import { ObjectionsTab } from "@/components/training/ObjectionsTab";
@@ -57,7 +58,7 @@ import { TrainingRecordings } from "@/components/training/TrainingRecordings";
  * hub_course_progress instead of the legacy site's localStorage-by-typed-email.
  */
 
-type HubTab = "path" | "calls" | "objections" | "recordings" | "library" | "team";
+type HubTab = "path" | "calls" | "objections" | "recordings" | "library" | "audit" | "team";
 
 const LIBRARY_FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "All" },
@@ -167,7 +168,7 @@ export default function TrainingHub() {
   // "courses" was its own tab; courses now sit under My training, so old links land there.
   const rawTab = searchParams.get("tab") || "";
   const requestedTab = rawTab === "courses" ? "path" : rawTab;
-  const legalTabs = ["path", "calls", "objections", "recordings", "library", ...(isLeader ? ["team"] : [])];
+  const legalTabs = ["path", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
   const tab = (legalTabs.includes(requestedTab) ? requestedTab : "path") as HubTab;
   const setTab = (next: string) => {
     setSearchParams((prev) => {
@@ -278,6 +279,7 @@ export default function TrainingHub() {
             <ListChecks className="h-4 w-4" />
             Start here
           </TabsTrigger>
+          <TabsTrigger value="audit">My call audit</TabsTrigger>
           <TabsTrigger value="calls" className="gap-1.5">
             <Star className="h-4 w-4" />
             Top calls
@@ -306,6 +308,9 @@ export default function TrainingHub() {
           <TrainingJourney onOpenTab={setTab} callsAvailable={callsAvailable} />
         </TabsContent>
 
+        <TabsContent value="audit">
+          <TrainingCallAudit />
+        </TabsContent>
         <TabsContent value="calls">
           <TopCallsTab />
         </TabsContent>

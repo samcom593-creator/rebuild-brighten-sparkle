@@ -11513,6 +11513,17 @@
         "raw": ""
       }
     ],
+    "readymode_training_audit": [
+      {
+        "all": [
+          "p_days",
+          "p_team"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
+      }
+    ],
     "reassign_orphan_lead_managers": [
       {
         "all": [],

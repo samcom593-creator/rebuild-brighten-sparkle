@@ -22,11 +22,16 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
-      if (fn === "lead_bundle_item_log") {
+      if (fn === "lead_bundle_item_log" || fn === "my_lead_schedule_outcome") {
         const item = String(args?.p_item), status = String(args?.p_status);
         db.logged.push({ item, status });
         const row = db.leads.find((l) => l.item_id === item);
-        if (row) row.status = status;
+        if (row) {
+          row.status = status;
+          if (fn === "my_lead_schedule_outcome") {
+            row.attrs = { ...(row.attrs as Record<string, unknown>), callback_at: args?.p_callback_at };
+          }
+        }
         return Promise.resolve({ data: null, error: null });
       }
       return Promise.resolve({ data: { ok: true }, error: null });
@@ -197,15 +202,20 @@ describe("My Leads work list", () => {
     await waitFor(() => expect(rowNames()[0]).toBe("Lead1"));
   });
 
-  it("opens the next lead across a page boundary after logging a result", async () => {
+  it("schedules a callback before moving to the next lead across a page boundary", async () => {
     db.leads = Array.from({ length: 30 }, (_, i) => lead(i + 1));
     renderPage();
     await screen.findAllByTestId("lead-row");
     fireEvent.click(screen.getByRole("button", { name: "Open Lead25 Test" }));
     fireEvent.click(screen.getByRole("button", { name: "Callback" }));
+    expect(db.logged).toEqual([]);
+    expect(screen.getByRole("button", { name: "Save callback" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Callback date and time (your local time)"), { target: { value: "2026-11-29T12:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save callback" }));
     await waitFor(() => expect(db.logged).toEqual([{ item: "item-25", status: "callback" }]));
+    expect(db.leads[24].attrs).toHaveProperty("callback_at", new Date("2026-11-29T12:00").toISOString());
     await waitFor(() => expect(openRows()[0]?.textContent).toContain("Lead26"));
-    expect(screen.getByRole("button", { name: "Previous assigned leads page" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous assigned leads page" })).toBeDisabled();
   });
 
   it("combines state and pack filters and starts work only on the matching leads", async () => {

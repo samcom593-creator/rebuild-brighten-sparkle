@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { CheckCircle2, ArrowRight, Crown, Phone, Mail } from "lucide-react";
+import { ArrowRight, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
@@ -11,7 +10,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
  * 2026-04-29: every Stripe Payment Link in `dialer_payment_link.md`
  * (Gold + Platinum + others) redirects to
  * `galaxyfinancial.org/storefront?paid=1` after checkout. That URL was
- * returning 404. This page renders a celebratory confirmation when
+ * returning 404. This page renders a checkout-return view when
  * `?paid=1` is present and a clean offer-list otherwise.
  */
 const SKUS = [
@@ -32,16 +31,7 @@ const SKUS = [
 export default function Storefront() {
   usePageTitle("Galaxy Storefront · Subscribe");
   const [params] = useSearchParams();
-  const paid = params.get("paid") === "1";
-  const [showConfetti, setShowConfetti] = useState(false);
-
-  useEffect(() => {
-    if (paid) {
-      setShowConfetti(true);
-      const t = setTimeout(() => setShowConfetti(false), 4000);
-      return () => clearTimeout(t);
-    }
-  }, [paid]);
+  const returnedFromCheckout = params.get("paid") === "1";
 
   return (
     <div className="min-h-screen bg-white dark:bg-card text-foreground">
@@ -57,42 +47,32 @@ export default function Storefront() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-12 md:py-16">
-        {paid ? (
+        {returnedFromCheckout ? (
           <Card className="border-emerald-500/40 bg-white dark:bg-card reveal">
             <CardHeader className="text-center">
-              <div className="mx-auto h-16 w-16 rounded-full bg-emerald-500/20 flex items-center justify-center mb-3">
-                <CheckCircle2 className="h-9 w-9 text-emerald-400" />
-              </div>
-              <h1 className="text-3xl font-extrabold text-foreground">Payment received 🎉</h1>
+              <h1 className="text-3xl font-extrabold text-foreground">Check your order status</h1>
             </CardHeader>
             <CardContent className="space-y-5 text-center text-slate-600 dark:text-slate-300">
               <p>
-                Welcome aboard. Your subscription is active — Sam will reach out within the next business hour to onboard
-                you onto the dialer + drop your first batch of leads.
+                Check the email address you used at checkout for your Stripe receipt. Lead assignments appear in My Leads once they are available.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
                 <Button asChild className="bg-emerald-500 hover:bg-emerald-600">
-                  <Link to="/dashboard" className="gap-2">
-                    Go to Dashboard <ArrowRight className="h-4 w-4" />
+                  <Link to="/dashboard/my-leads" className="gap-2">
+                    Open My Leads <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="gap-2">
-                  <a href="tel:+14697676068"><Phone className="h-4 w-4" /> Call Sam</a>
-                </Button>
-                <Button asChild variant="outline" className="gap-2">
-                  <a href="mailto:sam.com593@gmail.com"><Mail className="h-4 w-4" /> Email Sam</a>
+                  <Link to="/contact">Get order help</Link>
                 </Button>
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300 pt-3">
-                Receipt was emailed to the address you used at checkout. If you don't see it, check spam.
-              </p>
             </CardContent>
           </Card>
         ) : (
           <>
             <div className="text-center mb-10">
               <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">Galaxy Storefront</h1>
-              <p className="text-muted-foreground mt-3 text-lg">Pick the package that matches your hustle.</p>
+              <p className="text-muted-foreground mt-3 text-lg">Weekly lead and dialer subscriptions.</p>
             </div>
             <div className="grid gap-5 md:grid-cols-2">
               {SKUS.map((s) => (
@@ -115,28 +95,6 @@ export default function Storefront() {
           </>
         )}
       </main>
-
-      {showConfetti && (
-        <div className="pointer-events-none fixed inset-0 z-50">
-          {/* Lightweight confetti via CSS */}
-          {Array.from({ length: 40 }).map((_, i) => (
-            <div
-              // stable-key-allow:decorative-confetti-particle-fixed-length
-              key={i}
-              className="absolute w-2 h-2 rounded-sm animate-fall"
-              // palette-allow:storefront-confetti-particle-animation — 4-color falling-particle effect on gift purchase
-              style={{
-                left: `${Math.random() * 100}%`,
-                top: `-${Math.random() * 20 + 10}%`,
-                background: ["#e8bb2b", "#a78bfa", "#fbbf24", "#3b82f6"][i % 4],
-                animationDelay: `${Math.random() * 0.6}s`,
-                animationDuration: `${1.4 + Math.random() * 1.6}s`,
-              }}
-            />
-          ))}
-          <style>{`@keyframes fall { to { transform: translateY(110vh) rotate(360deg); } } .animate-fall { animation: fall linear forwards; }`}</style>
-        </div>
-      )}
     </div>
   );
 }

@@ -68,7 +68,7 @@ const PLACEHOLDER_WORD = /(?:\?\?|\|\|)\s*["'`]\s*([A-Za-z][A-Za-z .'-]{1,30})\s
 // ones, and a guard that only knows the old brand word reads that rename as five fixed sites when it fixed none.
 const ROLE_NOUN = /^(?:the\s+|an?\s+|APEX\s+|Galaxy\s+)*(agent|producer|manager|rep|advisor|lead|user|member|apex|galaxy|team\s*member)$/i;
 
-const BASELINE = 19;
+const BASELINE = 18;
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir)) {

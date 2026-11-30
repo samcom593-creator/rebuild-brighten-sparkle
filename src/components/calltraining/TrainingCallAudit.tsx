@@ -6,7 +6,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { useAuth } from "@/hooks/useAuth";
 import { useCanViewSoldCalls } from "@/hooks/useSoldCallKeys";
 import { looseSupabase } from "@/lib/looseSupabase";
-import { TrainingCallSources, TrainingLeadCallEvidence } from "@/components/calltraining/TrainingCallSources";
+import { TrainingAssignmentCoverage, TrainingCallSources, TrainingLeadCallEvidence } from "@/components/calltraining/TrainingCallSources";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 
 interface AuditDay {
@@ -237,6 +237,7 @@ export function TrainingCallAudit() {
           ) : showTeam ? <TeamAudit rows={report.rows} /> : (
             report.rows.map((row) => <PersonalAudit key={row.agent_id} row={row} benchmark={report.benchmark} />)
           )}
+          <TrainingAssignmentCoverage days={days} team={showTeam} userId={user?.id} />
           <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
           <TrainingLeadCallEvidence days={days} team={showTeam} userId={user?.id} />
           <p className="text-xs text-muted-foreground">

@@ -65,7 +65,7 @@ describe("Lead pack support handoff", () => {
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("apex_update_support_request", {
       p_id: request.id,
-      p_status: request.status,
+      p_status: null,
       p_resolution_note: "Please check with your manager for Venmo instructions.",
     }));
   });

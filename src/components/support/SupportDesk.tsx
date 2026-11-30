@@ -100,7 +100,7 @@ export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boo
   });
 
   const updateStatus = useMutation({
-    mutationFn: async ({ id, status, reply }: { id: string; status: string; reply: string | null }) => {
+    mutationFn: async ({ id, status, reply }: { id: string; status: string | null; reply: string | null }) => {
       const { error } = await supabase.rpc("apex_update_support_request" as never, {
         p_id: id, p_status: status, p_resolution_note: reply,
       } as never);
@@ -154,11 +154,11 @@ export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boo
             <CardContent className="p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0"><div className="flex flex-wrap items-center gap-1.5"><Badge variant="outline" className="capitalize">{request.category === "other" && request.subject === LEAD_PACK_SUBJECT ? "Lead packs" : request.category.replaceAll("_", " ")}</Badge><Badge variant="outline" className={cn("capitalize", request.priority === "urgent" && "border-rose-500/40 text-rose-400")}>{request.priority}</Badge></div><h3 className="mt-2 font-semibold">{request.subject}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-foreground/80">{request.details}</p><p className="mt-2 text-[12px] text-muted-foreground">{isAdmin ? `${request.requester_name} · ${request.requester_email} · ` : ""}{new Date(request.created_at).toLocaleString()}</p>{request.resolution_note && <p className="mt-2 rounded-md bg-muted p-2 text-xs"><span className="font-semibold">Support reply</span>{" "}{request.resolution_note}</p>}</div>
-                {isAdmin ? <Select value={request.status} onValueChange={(status) => updateStatus.mutate({ id: request.id, status, reply: request.resolution_note })} disabled={updateStatus.isPending}><SelectTrigger aria-label={`Status for ${request.subject}`} className="w-full sm:w-[190px]"><SelectValue /></SelectTrigger><SelectContent>{STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select> : <Badge className="w-fit capitalize" variant={request.status === "resolved" || request.status === "closed" ? "secondary" : "default"}>{request.status.replaceAll("_", " ")}</Badge>}
+                {isAdmin ? <Select value={request.status} onValueChange={(status) => updateStatus.mutate({ id: request.id, status, reply: null })} disabled={updateStatus.isPending}><SelectTrigger aria-label={`Status for ${request.subject}`} className="w-full sm:w-[190px]"><SelectValue /></SelectTrigger><SelectContent>{STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select> : <Badge className="w-fit capitalize" variant={request.status === "resolved" || request.status === "closed" ? "secondary" : "default"}>{request.status.replaceAll("_", " ")}</Badge>}
               </div>
               {isAdmin && <SupportReply key={request.updated_at}
                 request={request} pending={updateStatus.isPending}
-                onSave={(reply) => updateStatus.mutate({ id: request.id, status: request.status, reply })} />}
+                onSave={(reply) => updateStatus.mutate({ id: request.id, status: null, reply })} />}
             </CardContent>
           </Card>
         ))}

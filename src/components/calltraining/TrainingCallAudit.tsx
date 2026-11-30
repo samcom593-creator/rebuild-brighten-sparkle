@@ -6,6 +6,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { useAuth } from "@/hooks/useAuth";
 import { useCanViewSoldCalls } from "@/hooks/useSoldCallKeys";
 import { looseSupabase } from "@/lib/looseSupabase";
+import { TrainingCallSources } from "@/components/calltraining/TrainingCallSources";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 
 interface AuditDay {
@@ -63,8 +64,6 @@ const count = (n: number) => n.toLocaleString("en-US");
 const dateLabel = (day: string) => new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const length = (seconds: number | null) =>
   seconds === null ? "—" : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-// Readymode uses Not Available on some long calls too. Preserve the label for auditing.
-const auditResultLabel = (result: string) => result === "Not Available" ? result : dispositionLabel(result);
 const closeRate = (row: AuditRow) =>
   row.close_pct === null ? "—" : `${row.close_pct}% (${row.presentation_sales}/${row.presentations})`;
 
@@ -123,7 +122,7 @@ function PersonalAudit({ row, benchmark }: { row: AuditRow; benchmark: AuditBenc
         <p className="font-semibold">What to practice</p>
         <p className="mt-1 text-muted-foreground">{practice}</p>
         {mostCommonOpenResult && (
-          <p className="mt-1 text-muted-foreground">Most common result on presentations without a sale: {auditResultLabel(mostCommonOpenResult.result)} ({count(mostCommonOpenResult.presentations)}). Confirm the reason in the recording.</p>
+          <p className="mt-1 text-muted-foreground">Most common result on presentations without a sale: {dispositionLabel(mostCommonOpenResult.result)} ({count(mostCommonOpenResult.presentations)}). Confirm the reason in the recording.</p>
         )}
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
           <Link className="font-medium text-primary underline" to="/dashboard/call-training">Review calls and coaching</Link>
@@ -139,7 +138,7 @@ function PersonalAudit({ row, benchmark }: { row: AuditRow; benchmark: AuditBenc
             <thead className="text-muted-foreground"><tr><th>Result</th><th className="text-right">Calls</th><th className="text-right">Presentations</th></tr></thead>
             <tbody>
               {row.results?.map((result) => (
-                <tr key={result.result} className="border-t"><td className="py-1">{auditResultLabel(result.result)}</td><td className="text-right">{count(result.calls)}</td><td className="text-right">{count(result.presentations)}</td></tr>
+                <tr key={result.result} className="border-t"><td className="py-1">{dispositionLabel(result.result)}</td><td className="text-right">{count(result.calls)}</td><td className="text-right">{count(result.presentations)}</td></tr>
               ))}
             </tbody>
           </table>
@@ -238,6 +237,7 @@ export function TrainingCallAudit() {
           ) : showTeam ? <TeamAudit rows={report.rows} /> : (
             report.rows.map((row) => <PersonalAudit key={row.agent_id} row={row} benchmark={report.benchmark} />)
           )}
+          <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
           <p className="text-xs text-muted-foreground">
             Daily averages use days with logged calls. Close rate uses Completed Sale results on confirmed presentations. Sales on other calls count in total sales. Rounded five-minute calls are excluded from presentations.
           </p>

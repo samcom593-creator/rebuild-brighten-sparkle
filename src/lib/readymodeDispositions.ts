@@ -9,7 +9,7 @@ const DISPOSITION_LABEL: Record<string, string> = {
   "Do Not Call": "Do not call",
   "&rArr; Appointments": "Appointment",
   "&rArr; Spanish Speaker": "Spanish speaker",
-  "Not Available": "No answer",
+  "Not Available": "Not Available",
 };
 
 export function dispositionLabel(d: string | null | undefined): string {

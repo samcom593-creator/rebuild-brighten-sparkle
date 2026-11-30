@@ -375,11 +375,11 @@ describe("GlobalSidebar · one permanent Add Agent / Post a Deal pair (F37)", ()
     expect(screen.getAllByRole("button", { name: "Add a Deal" })).toHaveLength(1);
   });
 
-  it("gives a plain agent Post a Deal on the desktop rail and no Add Agent", () => {
+  it.each([false, true])("gives a plain agent both quick actions (mobile=%s)", (mobile) => {
     setRoles({ isAgent: true, hasAgentRecord: true });
-    renderSidebar("/dashboard", false);
+    renderSidebar("/dashboard/training/library", mobile);
     expect(screen.getByRole("button", { name: "Add a Deal" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Hire an Agent" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Hire an Agent" })).toHaveLength(1);
   });
 
   it("leaves the top bar with context and utilities only, so the desktop shell has one search entry and one creation pair", () => {

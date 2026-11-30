@@ -130,10 +130,9 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
   if (groupState !== expansion) setExpansion(groupState);
 
   // The shell's one Add Agent / Post a Deal pair lives here, on the desktop rail
-  // and in the phone sheet alike; the top bar carries no copy. Add Agent (hiring
-  // roles) sits above Post a Deal, the order Sam asked for. An applicant has no
-  // agents row to post a deal under, so the pair is absent for them.
-  const canAddAgent = isAdmin || isManager;
+  // and in the phone sheet alike. Agents can hire through their own OneLink.
+  const canAddManually = isAdmin || isManager;
+  const canAddAgent = canAddManually || hasAgentRecord;
   const canPostDeal = !isApplicant;
   // Both quick actions are outline buttons at 44px (screen contract, 2026-10-28): the one gold
   // button on any screen is the page's own primary action, and the rail must never compete
@@ -310,6 +309,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
             {mobile && <div className="nav-section-label px-2 pt-1">Quick actions</div>}
             {canAddAgent && (
               <AddAgentModal
+                inviteOnly={!canAddManually}
                 trigger={(
                   <WinActionButton kind="hire" size="sm" className={quickActionClass} compact={collapsed} />
                 )}

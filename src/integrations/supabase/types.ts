@@ -210279,6 +210279,11 @@ export type Database = {
         Returns: Json
       }
       owner_overview_settings: { Args: never; Returns: Json }
+      owner_log_onboarding_contact: {
+        Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }
+        Returns: undefined
+      }
+      owner_onboarding_dashboard: { Args: never; Returns: Json }
       owner_production_worklist: {
         Args: { p_end: string; p_start: string }
         Returns: Json

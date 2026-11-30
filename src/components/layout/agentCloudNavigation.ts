@@ -279,6 +279,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       { label: "Reports", href: "/dashboard/analytics", icon: BarChart3, adminOnly: true },
       // One front door. The review is the working view; the older pages (requests, operations, Ethos, Aflac sends,
       // documents, audit) are reachable from its "Earlier records" row, as history and reference.
+      { label: "Master onboarding", href: "/dashboard/onboarding-master", icon: ListChecks, adminOnly: true },
       { label: "Contracting", href: "/dashboard/contracting", icon: FileSearch, adminOnly: true },
       { label: "Import", href: "/dashboard/import", icon: Import, adminOnly: true },
       // MP-WIB-ADMIN-NAV-ORPHANS: two requireAdmin owner surfaces were live routes with

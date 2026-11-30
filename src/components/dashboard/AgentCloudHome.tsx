@@ -2,7 +2,7 @@ import { Suspense, lazy, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { ChevronDown, LineChart as LineChartIcon } from "lucide-react";
+import { ArrowUpRight, ChevronDown, LineChart as LineChartIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
@@ -150,6 +150,7 @@ export function AgentCloudHome() {
   // the tree; only the blocks that depend on the RPC change state, and a
   // failed refresh keeps the last loaded numbers on screen under an as-of label.
   const homeState = describeQuery(home);
+  const [view, setView] = useState("overview");
 
   return (
     <div className="space-y-5">
@@ -166,10 +167,23 @@ export function AgentCloudHome() {
           training first — that placement is what moved 92 agents into the
           course. */}
       {!isAdmin && <TrainingNextStep />}
-      {isAdmin && <DailyStandardCard compact today={todayKey}
-        verifiedHires={worklist.data?.licensed_hires_today}
-        verifiedProducers={worklist.data?.producers_at_goal_today}
-      />}
+      {isAdmin && <header className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Production dashboard</h1>
+          <nav aria-label="Production actions" className="flex flex-wrap items-center gap-x-5">
+            <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+              Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <button type="button" onClick={() => setView("operations")} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
+              Roll call and leads
+            </button>
+          </nav>
+        </div>
+        <DailyStandardCard compact today={todayKey}
+          verifiedHires={worklist.data?.licensed_hires_today}
+          verifiedProducers={worklist.data?.producers_at_goal_today}
+        />
+      </header>}
       {isAdmin && (
         <HomeDateBar
           period={period}
@@ -181,15 +195,12 @@ export function AgentCloudHome() {
           onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
         />
       )}
-      {isAdmin && <>
-        <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">Master onboarding</Link>
-        <OwnerProductionWorklist query={worklist} label={win.label} />
-      </>}
-      {isAdmin && <ProducerFollowUp data={worklist.data} />}
+      {isAdmin && view === "overview" && <OwnerProductionWorklist query={worklist} label={win.label} />}
+      {isAdmin && view === "overview" && <ProducerFollowUp data={worklist.data} />}
       {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
       <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
 
-      <Tabs defaultValue="overview" className="space-y-4">
+      <Tabs value={view} onValueChange={setView} className="space-y-4">
         <TabsList aria-label="Dashboard views">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="operations">Operations</TabsTrigger>

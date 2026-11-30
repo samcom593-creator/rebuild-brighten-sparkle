@@ -344,15 +344,19 @@ export default function AgentCommandDashboard() {
           </span>
         }
         accent={isStrong ? "emerald" : "primary"}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link to="/numbers"><Activity className="h-4 w-4 mr-1.5" /> Log numbers</Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link to="/dashboard/crm">Open CRM <ArrowRight className="h-4 w-4 ml-1.5" /></Link>
-            </Button>
-          </div>
+        primaryAction={
+          <Button asChild size="sm">
+            {meAgent?.license_status === "licensed" ? (
+              <Link to="/dashboard/my-leads">Work my leads <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden /></Link>
+            ) : (
+              <Link to="/dashboard/training">Open training <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden /></Link>
+            )}
+          </Button>
+        }
+        secondaryActions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/numbers"><Activity className="mr-1.5 h-4 w-4" aria-hidden /> Log numbers</Link>
+          </Button>
         }
       />
 

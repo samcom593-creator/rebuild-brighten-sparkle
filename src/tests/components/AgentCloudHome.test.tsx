@@ -185,7 +185,8 @@ describe("AgentCloudHome", () => {
       expect(screen.queryByText(gone)).not.toBeInTheDocument();
     }
     for (const id of ["ops-summary", "records"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Operations" }), { button: 0, ctrlKey: false });
+    fireEvent.click(screen.getByRole("button", { name: "Roll call and leads" }));
+    expect(screen.getByRole("tab", { name: "Operations" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("ops-summary")).toBeInTheDocument();
     expect(screen.getByTestId("scoreboard")).toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Reports" }), { button: 0, ctrlKey: false });

@@ -41,10 +41,21 @@ interface AuditRow {
   results: { result: string; calls: number; presentations: number }[] | null;
 }
 
+interface AuditBenchmark {
+  agents: number;
+  calls_per_day: number;
+  unique_numbers_per_day: number;
+  presentations_per_day: number;
+  presentations: number;
+  presentation_sales: number;
+  close_pct: number | null;
+}
+
 interface AuditReport {
   from_day: string;
   through_day: string;
   last_import_at: string | null;
+  benchmark: AuditBenchmark | null;
   rows: AuditRow[];
 }
 
@@ -74,7 +85,7 @@ function AuditMetric({ label, value, detail }: { label: string; value: string; d
   );
 }
 
-function PersonalAudit({ row }: { row: AuditRow }) {
+function PersonalAudit({ row, benchmark }: { row: AuditRow; benchmark: AuditBenchmark | null }) {
   const mostCommonOpenResult = row.results?.filter((result) => result.presentations > 0 && result.result !== "Completed Sale")
     .sort((a, b) => b.presentations - a.presentations)[0];
   const practice = row.presentations === 0
@@ -91,6 +102,15 @@ function PersonalAudit({ row }: { row: AuditRow }) {
         <AuditMetric label="Presentations" value={count(row.presentations)} detail={`${row.presentations_per_day} per dialing day · ${row.presentations_today} today`} />
         <AuditMetric label="Presentation close rate" value={closeRate(row)} detail={`${row.sales} total Completed Sale results`} />
       </dl>
+      {benchmark && (
+        <div className="rounded-lg border p-3 text-sm">
+          <p className="font-semibold">Team benchmark · {benchmark.agents} active agents with linked calls</p>
+          <p className="mt-1 text-muted-foreground">
+            Per dialing day, the average agent logged {benchmark.calls_per_day} calls, {benchmark.unique_numbers_per_day} unique numbers, and {benchmark.presentations_per_day} presentations.
+            {benchmark.close_pct !== null && ` Across the group, ${benchmark.close_pct}% of presentations closed (${benchmark.presentation_sales}/${benchmark.presentations}).`}
+          </p>
+        </div>
+      )}
       <p className="text-sm text-muted-foreground">
         {row.active_days} dialing days · Average call length {length(row.avg_recorded_seconds)} across {count(row.numeric_durations)} calls with a numeric duration · Average presentation {length(row.avg_presentation_seconds)}
       </p>
@@ -216,7 +236,7 @@ export function TrainingCallAudit() {
           {report.rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">{showTeam ? "No call logs in this date range." : "No calls are linked to your Galaxy account in this date range. If you dialed, ask your manager to check your Readymode login link."}</p>
           ) : showTeam ? <TeamAudit rows={report.rows} /> : (
-            report.rows.map((row) => <PersonalAudit key={row.agent_id} row={row} />)
+            report.rows.map((row) => <PersonalAudit key={row.agent_id} row={row} benchmark={report.benchmark} />)
           )}
           <p className="text-xs text-muted-foreground">
             Daily averages use days with logged calls. Close rate uses Completed Sale results on confirmed presentations. Sales on other calls count in total sales. Rounded five-minute calls are excluded from presentations.

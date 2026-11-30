@@ -29,10 +29,9 @@ begin
       c.raw->>'Calltime' as vendor_duration
     from public.readymode_dialer_calls c
     left join public.agents a on a.id = c.agent_id
-    left join public.agents canonical on canonical.id = a.canonical_agent_id
     where c.call_started_at >= ((v_today - (p_days - 1))::timestamp at time zone 'America/Phoenix')
       and c.call_started_at < ((v_today + 1)::timestamp at time zone 'America/Phoenix')
-      and (p_team is true or coalesce(canonical.user_id, a.user_id) = v_user)
+      and (p_team is true or c.agent_id is not null)
   ), classified as (
     select *,
       coalesce(seconds > 300, false) as presentation,
@@ -64,6 +63,24 @@ begin
       round(avg(seconds) filter (where presentation)) as avg_presentation_seconds
     from classified
     group by agent_id
+  ), benchmark as (
+    select case when count(*) >= 5 then jsonb_build_object(
+      'agents', count(*),
+      'calls_per_day', round(avg(s.calls::numeric / s.active_days), 1),
+      'unique_numbers_per_day', round(avg(d.unique_numbers_per_day), 1),
+      'presentations_per_day', round(avg(s.presentations::numeric / s.active_days), 1),
+      'presentation_sales', sum(s.presentation_sales),
+      'presentations', sum(s.presentations),
+      'close_pct', case when sum(s.presentations) >= 20 then
+        round(100.0 * sum(s.presentation_sales) / nullif(sum(s.presentations), 0), 1) end
+    ) end as comparison
+    from summary s
+    join public.agents a on a.id = s.agent_id
+    join (
+      select agent_id, avg(unique_numbers) as unique_numbers_per_day
+      from daily where agent_id is not null group by agent_id
+    ) d on d.agent_id = s.agent_id
+    where a.status::text = 'active' and a.is_inactive is not true and a.is_deactivated is not true
   ), report as (
     select s.*,
       coalesce(a.display_name, 'Unmapped Readymode activity') as agent_name,
@@ -84,9 +101,14 @@ begin
       select jsonb_agg(to_jsonb(result_row) - 'agent_id' order by result_row.calls desc, result_row.result) as breakdown
       from results result_row where p_team is not true and result_row.agent_id is not distinct from s.agent_id
     ) r on true
+    where p_team is true or a.user_id = v_user
   )
   select jsonb_build_object(
     'from_day', v_today - (p_days - 1), 'through_day', v_today,
+    'benchmark', case when p_team is true or (count(*) > 0 and exists (
+      select 1 from public.agents a where a.user_id = v_user
+        and a.status::text = 'active' and a.is_inactive is not true and a.is_deactivated is not true
+    )) then (select comparison from benchmark) end,
     'last_import_at', (select h.live_last_import_at from public.v_readymode_ingest_health h limit 1),
     'rows', coalesce(jsonb_agg(to_jsonb(report) order by report.calls desc, report.agent_name), '[]'::jsonb)
   ) into v_result from report;

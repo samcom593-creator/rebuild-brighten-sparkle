@@ -1,6 +1,6 @@
 -- Workday uptime: preserve the last committed snapshot when a redundant rebuild is requested.
--- The hourly :17 job remains authoritative. A 45-minute minimum leaves room for a
--- scheduled rebuild to finish as much as 15 minutes into its hour.
+-- Reserve the hour before a scheduled refresh for the regular :17 job. Its
+-- shorter threshold leaves room for a rebuild to finish within 15 minutes.
 create or replace function public.refresh_lead_pool_snapshot()
 returns jsonb
 language plpgsql security definer
@@ -14,13 +14,18 @@ declare
   ms integer;
   st jsonb := '{}'::jsonb;
   last_success timestamptz;
+  minimum_age interval := interval '60 minutes';
 begin
+  if current_setting('application_name') = 'pg_cron'
+     and current_setting('apex.lead_pool_scheduled_refresh', true) = 'on' then
+    minimum_age := interval '45 minutes';
+  end if;
   if not pg_try_advisory_xact_lock(hashtextextended('public.refresh_lead_pool_snapshot', 0)) then
     return jsonb_build_object('skipped', 'already_running');
   end if;
 
   select refreshed_at into last_success from public.lead_pool_snapshot_meta where id;
-  if last_success > t0 - interval '45 minutes' then
+  if last_success > t0 - minimum_age then
     return jsonb_build_object('skipped', 'snapshot_recent', 'refreshed_at', last_success);
   end if;
 
@@ -58,3 +63,8 @@ exception when others then
   update public.lead_pool_snapshot_meta set last_error = sqlerrm, error_at = now(), steps = st where id;
   return jsonb_build_object('error', sqlerrm, 'steps', st);
 end $$;
+
+select cron.alter_job(
+  (select jobid from cron.job where jobname = 'apex-lead-pool-snapshot'),
+  command := $job$set statement_timeout = '30min'; set local apex.lead_pool_scheduled_refresh = 'on'; select public.refresh_lead_pool_snapshot();$job$
+);

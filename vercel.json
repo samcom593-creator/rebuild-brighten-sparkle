@@ -2,6 +2,16 @@
   "buildCommand": "vite build",
   "outputDirectory": "dist",
   "framework": "vite",
+  "redirects": [
+    {
+      "source": "/login",
+      "has": [
+        { "type": "query", "key": "_apex_refresh", "value": "^mwveljb8$" }
+      ],
+      "destination": "/apply?ref=SJAMES01",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/healthz",

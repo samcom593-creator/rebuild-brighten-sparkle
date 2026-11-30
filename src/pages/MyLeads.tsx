@@ -223,6 +223,7 @@ export default function MyLeads() {
     return () => window.clearInterval(timer);
   }, []);
   const [search, setSearch] = useState("");
+  const [schedule, setSchedule] = useState<{ item: string; status: string } | null>(null);
   const [stateFilter, setStateFilter] = useState("");
   const [bundleFilter, setBundleFilter] = useState("");
   const orderRef = useRef<string[]>([]);
@@ -274,18 +275,22 @@ export default function MyLeads() {
     },
   });
   const set = useMutation({
-    mutationFn: async ({ item, status }: { item: string; status: string }) => {
+    mutationFn: async ({ item, status, callbackAt }: { item: string; status: string; callbackAt?: string }) => {
       // lead_bundle_item_log is the superset of item_set: same status + note, plus
       // it stores the voice-note path when the agent recorded the call.
-      const { error } = await supabase.rpc("lead_bundle_item_log" as never, {
+      const args = {
         p_item: item, p_status: status,
         p_note: (notes[item] ?? "").trim() || null,
         p_recording_path: recordings[item] ?? null,
-      } as never);
+      };
+      const { error } = callbackAt
+        ? await supabase.rpc("my_lead_schedule_outcome" as never, { ...args, p_callback_at: callbackAt } as never)
+        : await supabase.rpc("lead_bundle_item_log" as never, args as never);
       if (error) throw new Error(error.message);
     },
     onSuccess: (_r, v) => {
       toast.success(`Marked ${leadStatusLabel(v.status).toLowerCase()}.`);
+      setSchedule((current) => current?.item === v.item ? null : current);
       setNotes((n) => ({ ...n, [v.item]: "" }));
       setRecordingFor((cur) => (cur === v.item ? null : cur));
       // A result on the open lead opens the next one down, so a pack is worked without scrolling or hunting.
@@ -302,6 +307,24 @@ export default function MyLeads() {
   const myWorked = rows.filter((r) => !isOpenLead(r.status)).length;
   // Sam (2026-11-10): after 7 PM leads can't be worked, so they leave "To call". Closed
   // leads stay under "All" so a call made at 6:58 can still be logged.
+  function logOutcome(item: string, status: string) {
+    if (status === "callback" || status === "appointment") {
+      setSchedule({ item, status });
+      return;
+    }
+    set.mutate({ item, status });
+  }
+
+  const scheduleOutcome = (item: string) => schedule?.item === item && (
+    <ScheduleLeadOutcome
+      key={`${item}:${schedule.status}`}
+      status={schedule.status}
+      pending={set.isPending}
+      onCancel={() => setSchedule(null)}
+      onSave={(callbackAt) => set.mutate({ item, status: schedule.status, callbackAt })}
+    />
+  );
+
   const inView = (r: MyLead, s: Show) => s === "all" || (s === "held" ? !!heldReason(r)
     : s === "scheduled" ? !heldReason(r) && leadResponsePriority(r, clock).kind === "scheduled"
     : s === "open" ? isOpenLead(r.status) && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled"
@@ -533,7 +556,7 @@ export default function MyLeads() {
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
                             {LEAD_STATUS_BUTTONS.map((b) => (
-                              <Button key={b.key} type="button" size="sm" variant={l.status === b.key ? "default" : "outline"} disabled={set.isPending || (!!heldReason(l) && b.key !== "do_not_call")} onClick={() => set.mutate({ item: l.item_id, status: b.key })}>{b.label}</Button>
+                              <Button key={b.key} type="button" size="sm" variant={l.status === b.key ? "default" : "outline"} disabled={set.isPending || (!!heldReason(l) && b.key !== "do_not_call")} onClick={() => logOutcome(l.item_id, b.key)}>{b.label}</Button>
                             ))}
                             <Button type="button" size="sm" variant={recordingFor === l.item_id ? "default" : "outline"} onClick={() => setRecordingFor((c) => (c === l.item_id ? null : l.item_id))}>
                               <Mic className="mr-1 h-3.5 w-3.5" />{recordingFor === l.item_id ? "Close recorder" : "Record the call"}
@@ -544,6 +567,7 @@ export default function MyLeads() {
                             {pipelineButton(l.item_id, l.status, !!heldReason(l))}
                             <Input value={notes[l.item_id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [l.item_id]: e.target.value }))} placeholder="Note (saved with the next tap)" className="h-8 min-w-[12rem] flex-1" maxLength={300} aria-label="Note" />
                           </div>
+                          {scheduleOutcome(l.item_id)}
                           {recordingFor === l.item_id && (
                             <CallCenterVoiceRecorder key={l.item_id} {...recorderProps(l.item_id)} className="rounded-lg border border-border/60 p-3" />
                           )}
@@ -640,6 +664,7 @@ export default function MyLeads() {
                       {recordingFor === cur.item_id && (
                         <CallCenterVoiceRecorder key={cur.item_id} {...recorderProps(cur.item_id)} className="rounded-lg border border-border/60 p-3" />
                       )}
+                      {scheduleOutcome(cur.item_id)}
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                         {LEAD_STATUS_BUTTONS.map((b) => (
                           <Button
@@ -648,7 +673,7 @@ export default function MyLeads() {
                             variant={b.key === "sold" ? "default" : "outline"}
                             className="h-11"
                             disabled={set.isPending}
-                            onClick={() => set.mutate({ item: cur.item_id, status: b.key })}
+                            onClick={() => logOutcome(cur.item_id, b.key)}
                           >
                             {b.label}
                           </Button>
@@ -709,6 +734,27 @@ function LeadDetailGrid({ itemId, context }: { itemId: string; context: Record<s
         </dl>)}
       </section>}
   </div>;
+}
+
+function ScheduleLeadOutcome({ status, pending, onCancel, onSave }: {
+  status: string;
+  pending: boolean;
+  onCancel: () => void;
+  onSave: (callbackAt: string) => void;
+}) {
+  const [when, setWhen] = useState("");
+  const time = new Date(when).getTime();
+  const label = status === "appointment" ? "Appointment" : "Callback";
+  return (
+    <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3">
+      <label className="space-y-1 text-sm">
+        <span>{label} date and time (your local time)</span>
+        <Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
+      </label>
+      <Button type="button" size="sm" disabled={pending || !(time > Date.now())} onClick={() => onSave(new Date(time).toISOString())}>Save {label.toLowerCase()}</Button>
+      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button>
+    </div>
+  );
 }
 
 function LeadFollowUp({ itemId, context }: { itemId: string; context: Record<string, unknown> | null }) {

@@ -10571,6 +10571,24 @@
         "raw": "p_item_id uuid"
       }
     ],
+    "my_lead_schedule_outcome": [
+      {
+        "all": [
+          "p_item",
+          "p_status",
+          "p_callback_at",
+          "p_note",
+          "p_recording_path"
+        ],
+        "required": [
+          "p_item",
+          "p_status",
+          "p_callback_at"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_status text, p_callback_at timestamp with time zone, p_note text DEFAULT NULL::text, p_recording_path text DEFAULT NULL::text"
+      }
+    ],
     "my_lead_source_history": [
       {
         "all": [
@@ -11539,6 +11557,17 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "readymode_training_sources": [
+      {
+        "all": [
+          "p_days",
+          "p_team"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
       }
     ],
     "readymode_training_audit": [

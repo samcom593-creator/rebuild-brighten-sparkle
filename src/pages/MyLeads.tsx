@@ -22,9 +22,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { LEAD_STATUS_BUTTONS, TIER_STYLE, canDial, flagBadges, formatLabel, isOpenLead, leadStatusLabel, tierLabel, tierLegendFor } from "@/lib/leadBundles";
-import { dialTapHandler } from "@/lib/leadDialTap";
+import { recordDialTap } from "@/lib/leadDialTap";
+import { looseSupabase } from "@/lib/looseSupabase";
 import { holdLabels } from "@/lib/leadManagerFilters";
-import { MY_LEADS_QUERY_KEY, fetchMyLeads } from "@/lib/myLeads";
+import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadHasPhone } from "@/lib/myLeads";
 import { cn } from "@/lib/utils";
 import { CallCenterVoiceRecorder } from "@/components/callcenter/CallCenterVoiceRecorder";
 import { QueryState } from "@/components/ui/query-state";
@@ -40,7 +41,7 @@ interface MyLead {
   bundle_name: string;
   bundle_note: string | null;
   format: string;
-  phone10: string;
+  phone10: string | null;
   first_name: string | null;
   last_name: string | null;
   email: string | null;
@@ -215,6 +216,20 @@ export default function MyLeads() {
   // The one lead whose result buttons are showing. null = the first lead in view (so the page opens ready to
   // work), "" = the agent closed it. Every other lead is a single line until it is opened or its number is tapped.
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState<{ item: string; phone: string; grantAt: string | null } | null>(null);
+  const reveal = useMutation({
+    mutationFn: async (item: Pick<MyLead, "item_id" | "granted_at">) => {
+      const { data, error } = await looseSupabase.rpc<{ phone: string }>("my_lead_reveal_phone", { p_item: item.item_id });
+      if (error) throw error;
+      if (!data || !phoneHref(data.phone)) throw new Error("Phone unavailable.");
+      return { item: item.item_id, phone: data.phone, grantAt: item.granted_at };
+    },
+    onSuccess: (result) => {
+      setRevealed(result);
+      void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
   const leadElements = useRef(new Map<string, HTMLLIElement>());
   const [clock, setClock] = useState(() => Date.now());
@@ -261,7 +276,7 @@ export default function MyLeads() {
     onError: (e: Error) => toast.error(e.message),
   });
   const pipelineButton = (item: string, status: string, held = false) => status === "do_not_call" || held ? null : (
-    <Button type="button" size="sm" variant="outline" disabled={toPipeline.isPending || inPipeline[item]} onClick={() => toPipeline.mutate(item)} data-testid="lead-to-pipeline">
+    <Button type="button" size="sm" variant="outline" disabled={toPipeline.isPending || inPipeline[item] || revealed?.item !== item} onClick={() => toPipeline.mutate(item)} data-testid="lead-to-pipeline">
       {inPipeline[item] ? <><Check className="mr-1 h-3.5 w-3.5" />In your pipeline</> : <><UserPlus className="mr-1 h-3.5 w-3.5" />Add to my pipeline</>}
     </Button>
   );
@@ -325,12 +340,40 @@ export default function MyLeads() {
     />
   );
 
+  function dialControl(lead: MyLead, workMode = false) {
+    const phone = revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at ? revealed.phone : null;
+    const href = phoneHref(phone);
+    if (href && phone) {
+      return (
+        <Button asChild size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"} className={workMode ? "h-12 w-full text-base" : "px-2 text-primary"}>
+          <a href={href} {...contactLinkProps(href)}
+            onClick={() => {
+              setActiveId(lead.item_id);
+              void recordDialTap(lead.item_id).then(() => qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", lead.item_id] }));
+            }}
+            data-testid={workMode ? "work-mode-call-link" : "lead-call-link"}>
+            <Phone className="h-4 w-4" />Call {formatPhoneDisplay(phone)}
+          </a>
+        </Button>
+      );
+    }
+    return (
+      <Button type="button" size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"}
+        className={workMode ? "h-12 w-full text-base" : "px-2 text-primary"}
+        disabled={reveal.isPending}
+        onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
+        data-testid={workMode ? "work-mode-reveal-number" : "lead-reveal-number"}>
+        <Phone className="h-4 w-4" />Reveal number to call
+      </Button>
+    );
+  }
+
   const inView = (r: MyLead, s: Show) => s === "all" || (s === "held" ? !!heldReason(r)
     : s === "scheduled" ? !heldReason(r) && leadResponsePriority(r, clock).kind === "scheduled"
     : s === "open" ? isOpenLead(r.status) && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled"
     : !isOpenLead(r.status));
   const matchingRows = rows.filter((r) => (!stateFilter || r.state === stateFilter) && (!bundleFilter || r.bundle_id === bundleFilter)
-    && matchesLeadQuery(search, [r.first_name, r.last_name, r.email, r.state, r.bundle_name], [r.phone10]));
+    && matchesLeadQuery(search, [r.first_name, r.last_name, r.email, r.state, r.bundle_name], []));
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
   const visible = show === "open" || show === "scheduled" ? [...matched].sort((a, b) => compareLeadResponse(a, b, clock)) : matched;
@@ -357,7 +400,7 @@ export default function MyLeads() {
   const resetFilters = () => { setSearch(""); setStateFilter(""); setBundleFilter(""); setShow("open"); setActiveId(null); };
   orderRef.current = visible.map((r) => r.item_id);
   openRef.current = openId;
-  const actionable = rows.filter((r) => inView(r, "open") && !!phoneHref(r.phone10)).sort((a, b) => compareLeadResponse(a, b, clock));
+  const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
   const nextLead = actionable[0];
   const callbacksDue = actionable.filter((r) => leadResponsePriority(r, clock).kind === "overdue").length;
   const missingPlans = actionable.filter((r) => leadResponsePriority(r, clock).kind === "followup_unplanned").length;
@@ -444,7 +487,7 @@ export default function MyLeads() {
       ) : (
         <>
           <section aria-label="Filter your leads" className="space-y-4 rounded-2xl border border-border bg-card p-4">
-            <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, phone, email, state or pack…" testId="lead-search" />
+            <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, email, state or pack…" testId="lead-search" />
             <div className="grid gap-3 sm:grid-cols-2">
               <LeadFilterSelect label="Lead state" value={stateFilter} onChange={(value) => { setStateFilter(value); setActiveId(null); }}>
                 <option value="">All states</option>{states.map((state) => <option key={state} value={state}>{state}</option>)}
@@ -482,7 +525,7 @@ export default function MyLeads() {
                   {(() => {
                     if (groups.find(group => group.id === g.id) !== g) return null;
                     const selected = visible.filter((r) => r.bundle_id === g.id);
-                    const fresh = selected.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind === "first_outcome" && !!phoneHref(r.phone10));
+                    const fresh = selected.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind === "first_outcome" && leadHasPhone(r));
                     return fresh.length > 0 ? (
                       <Button type="button" size="sm" onClick={() => { setWorkLeadIds(new Set(fresh.map((r) => r.item_id))); setWorkBundle(g.id); }}>
                         <PhoneCall className="mr-1.5 h-3.5 w-3.5" /> Work leads ({fresh.length})
@@ -493,7 +536,7 @@ export default function MyLeads() {
                 <ul className="divide-y divide-border/60 border-t border-border/60 text-sm">
                   {g.leads.map((l) => {
                     const hoursOpen = callableNow(l);
-                    const href = canDial(l.status) && hoursOpen ? phoneHref(l.phone10) : null;
+                    const allowCall = canDial(l.status) && hoursOpen && leadHasPhone(l);
                     const open = openId === l.item_id;
                     const response = leadResponsePriority(l, clock);
                     const leadName = [l.first_name, l.last_name].filter(Boolean).join(" ") || "Name not on file";
@@ -509,12 +552,9 @@ export default function MyLeads() {
                               </span>
                             )}
                           </span>
-                          {href ? (
-                            // PKG2: the tap is the dial record now that the dialer is canceled; never blocks the call
-                            <a href={href} {...contactLinkProps(href)} onClick={dialTapHandler(l.item_id)} onClickCapture={() => setActiveId(l.item_id)} data-testid="lead-call-link" className="inline-flex min-h-[32px] items-center gap-1 font-medium text-primary hover:underline"><Phone className="h-3.5 w-3.5" />{formatPhoneDisplay(l.phone10)}</a>
-                          ) : (
+                          {allowCall ? dialControl(l) : (
                             <span className="text-muted-foreground">
-                              {formatPhoneDisplay(l.phone10)} · {heldReason(l) || (canDial(l.status) && !hoursOpen ? `calling hours closed, opens ${opensLabel(l.callable_at)}` : "phone unavailable")}
+                              {heldReason(l) || (canDial(l.status) && !hoursOpen ? `Calling hours closed, opens ${opensLabel(l.callable_at)}` : "Phone unavailable")}
                             </span>
                           )}
                           {/* A closed row carries the tier as a plain label; the tappable badge that explains the tiers is a
@@ -591,6 +631,7 @@ export default function MyLeads() {
                             <Input value={notes[l.item_id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [l.item_id]: e.target.value }))} placeholder="Note (saved with the next tap)" className="h-8 min-w-[12rem] flex-1" maxLength={300} aria-label="Note" />
                           </div>
                           {scheduleOutcome(l.item_id)}
+                          {revealed?.item === l.item_id && <LeadCallEvidence itemId={l.item_id} />}
                           {recordingFor === l.item_id && (
                             <CallCenterVoiceRecorder key={l.item_id} {...recorderProps(l.item_id)} className="rounded-lg border border-border/60 p-3" />
                           )}
@@ -611,14 +652,14 @@ export default function MyLeads() {
       {workBundle && (() => {
         const pack = rows.filter((r) => r.bundle_id === workBundle && workLeadIds.has(r.item_id));
         if (pack.length === 0) { return null; }
-        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled" && !!phoneHref(r.phone10)).sort((a, b) => compareLeadResponse(a, b, clock));
+        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
         const waiting = pack.filter((r) => r.status === "new" && !heldReason(r) && !callableNow(r));
         const held = pack.filter((r) => !!heldReason(r));
         const cur = queue[0] ?? null;
         const workedN = pack.filter((r) => r.status !== "new").length;
         const soldN = pack.filter((r) => r.status === "sold").length;
         const pool = (pack[0].attrs as Record<string, unknown> | null)?.pool as string | undefined;
-        const href = cur && canDial(cur.status) && callableNow(cur) ? phoneHref(cur.phone10) : null;
+
         return (
           <div className="fixed inset-0 z-50 flex flex-col bg-background">
             <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
@@ -646,18 +687,11 @@ export default function MyLeads() {
                         ))}
                       </div>
                     </div>
-                    {href ? (
-                      <Button asChild size="lg" className="h-12 w-full text-base">
-                        <a href={href} {...contactLinkProps(href)} onClick={dialTapHandler(cur.item_id)} data-testid="work-mode-call-link"><Phone className="mr-2 h-5 w-5" />Call {formatPhoneDisplay(cur.phone10)}</a>
-                      </Button>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">{formatPhoneDisplay(cur.phone10)} · do not call</p>
-                    )}
-                    {typeof cur.attrs?.replaced_phone10 === "string" && cur.attrs.replaced_phone10 && (
-                      // MP-LEAD-PHONE-READYMODE: say which number was replaced so nobody
-                      // falls back to the one in the book that never picked up.
+                    {dialControl(cur, true)}
+                    {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
+                    {cur.attrs?.readymode_number === true && (
                       <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">
-                        This is the number ReadyMode reached them on. The book had {formatPhoneDisplay(cur.attrs.replaced_phone10)}, which never answered.
+                        Galaxy uses the number Readymode reached for this lead.
                       </p>
                     )}
                     {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
@@ -731,6 +765,30 @@ export default function MyLeads() {
   );
 }
 
+
+function LeadCallEvidence({ itemId }: { itemId: string }) {
+  const evidence = useQuery({
+    queryKey: ["my-lead-call-evidence", itemId],
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await looseSupabase.rpc<{
+        revealed_at: string | null; dial_opened_at: string | null; readymode_match_at: string | null;
+      }>("my_lead_call_evidence", { p_item: itemId });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const status = evidence.isError ? "Call status unavailable"
+    : evidence.data?.readymode_match_at ? "Readymode call matched"
+    : evidence.data?.dial_opened_at ? "Call app opened · awaiting a Readymode match"
+    : "Number revealed · call status pending";
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span role="status">{status}</span>
+      <Button type="button" size="sm" variant="ghost" disabled={evidence.isFetching} onClick={() => void evidence.refetch()}>Refresh call status</Button>
+    </div>
+  );
+}
 
 type SourcePolicyObservation = Record<string, unknown> & { observation_id: string };
 

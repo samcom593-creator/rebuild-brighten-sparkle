@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
 import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { getHireIntervention, matchesHireLens, type HireLens, type OwnerProductionWorklist as Worklist } from "@/lib/ownerProductionWorklist";
 import { cn } from "@/lib/utils";
+import { BUSINESS_TZ, zonedWallTimeToUtc } from "@/lib/calendarTime";
+import { shiftDateKey } from "@/lib/businessClock";
 
 const LENSES: ReadonlyArray<readonly [HireLens, string]> = [
   ["all", "Hired"],
@@ -20,6 +23,15 @@ const AGES = [1, 2, 3, 4, 5, 6];
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const displayDate = (day: string) => shortDate.format(new Date(day + "T00:00:00Z"));
 
+function checkpointLabel(day: string, today: string, now: number): string {
+  if (day < today) return `Overdue since ${displayDate(day)}`;
+  if (day !== today) return `Due ${displayDate(day)}`;
+  const end = Date.parse(zonedWallTimeToUtc(shiftDateKey(day, 1), "00:00", BUSINESS_TZ));
+  const minutes = Math.max(0, Math.ceil((end - now) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours}h ${minutes % 60}m left today` : `${minutes}m left today`;
+}
+
 function WorkLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <Link to={href} className="group inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted motion-safe:transition-colors">
@@ -33,6 +45,17 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
   const [age, setAge] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const data = query.data;
+  const [now, setNow] = useState(Date.now);
+  const hasCheckpointToday = data?.hires.some((hire) => !hire.inactive_reason &&
+    ((!hire.field_day && hire.field_due === data.today) ||
+      (hire.field_day && !hire.first_deal && hire.deal_due === data.today))) ?? false;
+  useEffect(() => {
+    if (!hasCheckpointToday) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(timer);
+  }, [hasCheckpointToday]);
   const rows = (data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
     .filter((hire) => age === null || Math.min(hire.hire_age, 6) === age)
     .map((hire) => ({ hire, step: getHireIntervention(hire, data.today, data.production_degraded) })) : [])
@@ -56,22 +79,22 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
         <QueryState {...describeQuery(query)} asOf={query.dataUpdatedAt} label="new agents" onRetry={() => void query.refetch()}>
           {data && (
             <>
-              <div role="group" aria-label="Hire milestones" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              <div role="group" aria-label="Hire milestones" className="grid grid-cols-3 gap-1.5 sm:gap-2 xl:grid-cols-6">
                 {LENSES.map(([value, title]) => (
                   <button key={value} type="button" aria-pressed={lens === value}
-                    className={cn("rounded-xl border p-3 text-left motion-safe:transition-colors",
+                    className={cn("rounded-lg border p-2 text-left motion-safe:transition-colors sm:p-3",
                       lens === value ? "border-primary/60 bg-primary/10" : "border-border hover:bg-muted/70")}
                     onClick={() => { setLens(value); setAge(null); setExpanded(false); }}>
                     <span className="block text-xl font-semibold tabular-nums">{data.hires.filter((hire) => matchesHireLens(hire, value)).length}</span>
-                    <span className="text-xs font-medium text-muted-foreground">{title}</span>
+                    <span className="block text-xs font-medium leading-tight text-muted-foreground">{title}</span>
                   </button>
                 ))}
               </div>
-              <div role="group" aria-label="Days since hire" className="my-3 flex flex-wrap items-center gap-1.5">
+              <div role="group" aria-label="Days since hire" className="my-2 flex items-center gap-1 overflow-x-auto pb-1">
                 {[null, ...AGES].map((day) => (
                   <button key={day ?? "all"} type="button" aria-pressed={age === day}
                     onClick={() => { setAge(day); setExpanded(false); }}
-                    className={cn("min-h-11 rounded-lg px-2.5 text-sm font-medium motion-safe:transition-colors",
+                    className={cn("min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium motion-safe:transition-colors",
                       age === day ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60")}>
                     {day === null ? "All days" : day === 6 ? "Day 6+" : `Day ${day}`}
                   </button>
@@ -105,12 +128,14 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
                         {step.checkpoint && !hire.inactive_reason && (
                           <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", step.urgent ? "text-warning" : "text-muted-foreground")}>
                             <Clock3 className="size-3.5 shrink-0" aria-hidden />
-                            {step.checkpoint < data.today ? "Overdue since" : "Due"} {displayDate(step.checkpoint)}
+                            {checkpointLabel(step.checkpoint, data.today, now)}
                           </p>
                         )}
                       </div>
                       <div>
-                        {step.href && <WorkLink href={step.href}>{step.action}</WorkLink>}
+                        {!hire.manager_name && !hire.inactive_reason ? (
+                          <ReassignManagerButton kind="agent" targetId={hire.agent_id} onReassigned={() => void query.refetch()} />
+                        ) : step.href && <WorkLink href={step.href}>{step.action}</WorkLink>}
                         {!hire.inactive_reason && <ProductionFollowUpEditor id={hire.agent_id} name={hire.name} today={data.today}
                           due={hire.follow_up_on} note={hire.follow_up_note} />}
                       </div>

@@ -107,7 +107,7 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base flex items-center gap-2"><Flag className="h-4 w-4 text-primary" /> Today's standard</CardTitle>
-          <span className="text-xs text-muted-foreground">{m.biz_days_remaining} selling days left this month</span>
+          <span className="text-xs text-muted-foreground">{m.biz_days_remaining} selling {m.biz_days_remaining === 1 ? "day" : "days"} left this month</span>
         </div>
         {!compact && d.label ? <p className="text-xs text-muted-foreground">{d.label}</p> : null}
       </CardHeader>

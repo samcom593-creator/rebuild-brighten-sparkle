@@ -49,7 +49,7 @@ export function ProductionFollowUpEditor({ id, name, today, due, note }: {
         {due ? "Edit follow-up" : "Set follow-up"}
       </button>
       {open && (
-        <form className="space-y-2 rounded-lg border border-border bg-background p-3"
+        <form className="space-y-2 rounded-lg border border-border bg-background p-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
           onSubmit={(event) => { event.preventDefault(); update.mutate(false); }}>
           <label className="block font-medium">
             Follow-up date

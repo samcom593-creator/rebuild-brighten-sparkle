@@ -52,6 +52,9 @@ interface DealForm {
   clientPhone: string;
   clientDob: string;
   carrierId: string;
+  splitPartnerAgentId: string;
+  splitSharePercent: string;
+  splitUsePartnerPortal: boolean;
   product: string;
   policyNumber: string;
   applicationDate: string;
@@ -93,6 +96,7 @@ interface Receipt {
   correlationId: string;
   coverageMatches?: number;
   pipelineLinked?: boolean;
+  compSplit?: boolean;
 }
 
 /** Why this deal is on the device instead of confirmed by the server. The copy
@@ -155,6 +159,9 @@ const EMPTY_FORM: DealForm = {
   clientPhone: "",
   clientDob: "",
   carrierId: "",
+  splitPartnerAgentId: "",
+  splitSharePercent: "",
+  splitUsePartnerPortal: false,
   product: "",
   policyNumber: "",
   applicationDate: TODAY,
@@ -187,7 +194,7 @@ function newIdempotencyKey() {
   return crypto.randomUUID();
 }
 
-type PolicyCheck = { state: "idle" | "checking" | "unused" | "duplicate" | "error"; message?: string };
+type PolicyCheck = { state: "idle" | "checking" | "duplicate" | "error"; message?: string };
 
 // A recovered draft that already used the optional fields opens them, so nothing
 // a person typed is hidden behind the fold.
@@ -280,6 +287,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const [clientSearch, setClientSearch] = useState("");
   const [clientQuery, setClientQuery] = useState("");
   const [linkedClient, setLinkedClient] = useState<ClientHit | null>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitSearch, setSplitSearch] = useState("");
+  const [splitPartnerName, setSplitPartnerName] = useState("");
   const [policyCheck, setPolicyCheck] = useState<PolicyCheck>({ state: "idle" });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -444,6 +454,19 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   }, [agentOptions.data, excludedAgentIds.data, isAdmin, isManager, ownAgent.data]);
 
   const writingAgent = availableAgents.find((agent) => agent.id === selectedAgentId) ?? ownAgent.data ?? null;
+  const splitPartners = useQuery({
+    queryKey: ["deal-split-partners", user?.id, selectedAgentId, splitSearch.trim()],
+    enabled: Boolean(open && splitOpen && selectedAgentId && splitSearch.trim().length >= 2 && !form.splitPartnerAgentId),
+    queryFn: async () => {
+      const { data, error } = await rpc<Array<{ agent_id: string; display_name: string }>>("deal_split_partner_candidates", {
+        p_agent_id: selectedAgentId,
+        p_search: splitSearch.trim(),
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const manager = useQuery({
     queryKey: ["native-deal-manager", writingAgent?.managerId],
     enabled: Boolean(writingAgent?.managerId),
@@ -487,11 +510,15 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         .eq("status", "draft")
         .maybeSingle();
       if (!active) return;
-      const draft = data as unknown as { id: string; current_section: DealSection; payload: Partial<DealForm> } | null;
+      const draft = data as unknown as { id: string; current_section: DealSection; payload: Partial<DealForm> & { splitPartnerName?: string } } | null;
       if (draft) {
         setDraftId(draft.id);
         setForm((current) => ({ ...current, ...draft.payload }));
         if (usesOptionalDetails(draft.payload)) setDetailsOpen(true);
+        if (draft.payload.splitPartnerAgentId) {
+          setSplitOpen(true);
+          setSplitPartnerName(typeof draft.payload.splitPartnerName === "string" ? draft.payload.splitPartnerName : "");
+        }
         const recoveredStep = Math.max(0, SECTIONS.findIndex((section) => section.key === draft.current_section));
         setStep(recoveredStep);
         setRecovered(true);
@@ -541,6 +568,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       if (!form.carrierId || !form.product.trim()) return "Carrier and product are required.";
       if (!form.applicationDate) return "Application date is required.";
       if (!normalizePolicyNumber(form.policyNumber) && !isWithinPolicyNumberGrace(form.applicationDate)) return "An application or policy number is required more than 30 days after the sale date.";
+      if (splitOpen && !form.splitPartnerAgentId) return "Select the agent you split this deal with.";
+      if (splitOpen && form.splitSharePercent && (!/^\d{1,2}(\.\d{1,2})?$/.test(form.splitSharePercent) ||
+        Number(form.splitSharePercent) < 0.01 || Number(form.splitSharePercent) > 99.99)) {
+        return "Enter your agreed production share between 0.01% and 99.99%.";
+      }
       const policyError = carrierPolicyNumberError(form.policyNumber, carrierName);
       if (policyError) return policyError;
     }
@@ -562,12 +594,13 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
 
   const payload = useMemo(() => ({
     ...form,
+    splitPartnerName,
     pipelineClientId: linkedClient?.id ?? initialClient?.id,
     policyNumber: normalizePolicyNumber(form.policyNumber),
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
-  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id]);
+  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id, splitPartnerName]);
 
   const saveSection = async (
     section: DealSection,
@@ -595,7 +628,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // duplicate on its own.
   const checkPolicyNumber = async () => {
     const policyNumber = normalizePolicyNumber(form.policyNumber);
-    if (!policyNumber || !form.carrierId) { setPolicyCheck({ state: "idle" }); return; }
+    if (!policyNumber || !form.carrierId || !selectedAgentId) { setPolicyCheck({ state: "idle" }); return; }
     const formatError = carrierPolicyNumberError(policyNumber, carrierName);
     if (formatError) { setPolicyCheck({ state: "error", message: formatError }); return; }
     setPolicyCheck({ state: "checking" });
@@ -603,11 +636,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       .from("deals")
       .select("id", { count: "exact", head: true })
       .eq("carrier_id", form.carrierId)
+      .eq("agent_id", selectedAgentId)
       .ilike("policy_number", likeLiteral(policyNumber));
     if (error) { setPolicyCheck({ state: "error", message: `The duplicate check could not run: ${error.message}` }); return; }
     setPolicyCheck((count ?? 0) > 0
-      ? { state: "duplicate", message: `${policyNumber} is already recorded with this carrier. Review the existing deal before posting.` }
-      : { state: "unused", message: "No matching site entry found for this carrier." });
+      ? { state: "duplicate", message: `${policyNumber} is already on this agent’s book. You can still add split credit to the existing deal.` }
+      : { state: "idle" });
   };
 
   // What still blocks Post, in the order the form asks for it. Shown live in the
@@ -676,7 +710,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // One receipt, one place. The live RPC answer and a receipt recovered from the
   // ledger both end here, so the celebration, the caller's callback and the cache
   // refresh cannot drift apart.
-  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean }) => {
+  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean; compSplit?: boolean }) => {
     const nextReceipt = {
       dealId: data.dealId,
       status: data.status || "submitted",
@@ -684,6 +718,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       correlationId: data.correlationId || "recorded",
       coverageMatches: Number.isSafeInteger(data.coverageMatches) && (data.coverageMatches ?? 0) > 0 ? data.coverageMatches : undefined,
       pipelineLinked: data.pipelineLinked,
+      compSplit: data.compSplit || data.status === "shared_recorded",
     };
     setReceipt(nextReceipt);
     setCoverageHold(null);
@@ -699,7 +734,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     // remains the cross-device safety net; this closes the same-tab delay.
     invalidateOperationalTruth(queryClient);
     void queryClient.invalidateQueries({ queryKey: [COVERAGE_REVIEW_QUERY_KEY, user?.id] });
-    if (data.status === "already_recorded") {
+    if (nextReceipt.compSplit) {
+      toast.success("Shared deal saved. Both agents receive production credit.");
+    } else if (data.status === "already_recorded") {
       toast.info("That carrier, policy number, and writing NPN are already recorded. Nothing was posted twice.");
     } else {
       toast.success("Deal saved. Delivery is queued independently.");
@@ -710,7 +747,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // (2026-11-27: concurrent retries of one submission convoyed on its idempotency
   // lock and each died at the 8s statement timeout). Never re-call the RPC here;
   // read the ledger for the receipt that attempt will leave.
-  const awaitReceiptByKey = async (): Promise<{ dealId: string; status: string } | null> => {
+  const awaitReceiptByKey = async (): Promise<{ dealId: string; status: string; compSplit?: boolean } | null> => {
     if (!user?.id) return null;
     for (let attempt = 0; attempt < RECEIPT_POLL_ATTEMPTS; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, RECEIPT_POLL_INTERVAL_MS));
@@ -722,7 +759,16 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         .limit(1);
       if (error) continue;
       const row = (rows ?? [])[0];
-      if (row?.id) return { dealId: row.id, status: row.status ?? "submitted" };
+      if (row?.id) return { dealId: row.id, status: row.status ?? "submitted", compSplit: Boolean(form.splitPartnerAgentId) };
+      const { data: draft } = await supabase
+        .from("deal_drafts" as never)
+        .select("deal_id")
+        .eq("idempotency_key", idempotencyKey)
+        .eq("owner_user_id", user.id)
+        .eq("status", "submitted")
+        .maybeSingle();
+      const shared = draft as { deal_id: string | null } | null;
+      if (shared?.deal_id) return { dealId: shared.deal_id, status: "shared_recorded" };
     }
     return null;
   };
@@ -803,6 +849,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         downstreamState?: string;
         correlationId?: string;
         replayed?: boolean;
+        compSplit?: boolean;
         ok?: boolean;
         reviewId?: string;
         reviewVersion?: number;
@@ -830,7 +877,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           toast.info("The server is still saving this deal from an earlier attempt. Checking for its receipt…");
           const recovered = await awaitReceiptByKey();
           if (recovered) {
-            finishWithReceipt({ ...recovered, downstreamState: "queued", correlationId: "recovered" });
+            finishWithReceipt({
+              ...recovered,
+              downstreamState: recovered.status === "shared_recorded" ? "shared_deal_linked" : "queued",
+              correlationId: "recovered",
+            });
             return;
           }
           queueCurrentDeal("still_saving");
@@ -842,7 +893,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         else toast.error(error?.message || "The deal could not be submitted. Your draft remains saved.");
         return;
       }
-      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches, pipelineLinked: data.pipelineLinked });
+      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches, pipelineLinked: data.pipelineLinked, compSplit: data.compSplit });
     } finally {
       release();
       setSaving(false);
@@ -851,6 +902,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
 
   const resetAfterClose = () => {
     if (!receipt && !offlineReceipt) return;
+    setSplitOpen(false);
+    setSplitSearch("");
+    setSplitPartnerName("");
     setForm(EMPTY_FORM);
     setStep(0);
     setDraftId(null);
@@ -919,7 +973,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           <DialogTitle>{receipt ? "Deal saved" : offlineReceipt ? OFFLINE_REASON_COPY[offlineReceipt.reason].dialogTitle : title ?? "Post a Deal"}</DialogTitle>
           <DialogDescription>
             {receipt
-              ? "The deal is durable. Integration delivery continues independently."
+              ? receipt.compSplit
+                ? "Both agents receive production credit for the same carrier application."
+                : "The deal is durable. Integration delivery continues independently."
               : offlineReceipt
                 ? OFFLINE_REASON_COPY[offlineReceipt.reason].description
               : description ?? "Who you sold to, what you sold, and what it costs. Everything else is optional."}
@@ -955,8 +1011,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               </dl>
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Button asChild className="h-11 sm:h-10">
-                  <Link to={`/dashboard/production?deal=${encodeURIComponent(receipt.dealId)}`} onClick={() => setOpen(false)}>
-                    View deal
+                  <Link to={receipt.status === "shared_recorded" ? "/dashboard/production" : `/dashboard/production?deal=${encodeURIComponent(receipt.dealId)}`} onClick={() => setOpen(false)}>
+                    {receipt.status === "shared_recorded" ? "View production" : "View deal"}
                   </Link>
                 </Button>
                 <Button type="button" variant="outline" className="h-11 sm:h-10" onClick={resetAfterClose}>
@@ -1153,6 +1209,62 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                         : policyCheck.message ?? "Optional for 30 days. If it is still missing after 14 days the deal goes back to your leads. Copy any number from the selected carrier portal."}
                     </p>
                   </div>
+                </div>
+                <div className="mt-4 rounded-lg border border-border p-3">
+                  <label className="flex min-h-8 items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" className="size-4 accent-primary" checked={splitOpen}
+                      onChange={(event) => {
+                        setSplitOpen(event.target.checked);
+                        if (!event.target.checked) {
+                          setForm((current) => ({ ...current, splitPartnerAgentId: "", splitSharePercent: "", splitUsePartnerPortal: false }));
+                          setSplitSearch("");
+                          setSplitPartnerName("");
+                        }
+                      }} />
+                    Comp split with another agent
+                  </label>
+                  {splitOpen && (
+                    <div className="mt-2 space-y-3">
+                      <p className="text-xs text-muted-foreground">
+                        Both agents get one deal on their dashboards. When your partner posts the same carrier application, Galaxy links it to the existing deal.
+                      </p>
+                      {form.splitPartnerAgentId ? (
+                        <div className="flex flex-wrap items-center gap-2 text-sm">
+                          <strong>{splitPartnerName || "Selected split partner"}</strong>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => {
+                            update("splitPartnerAgentId", "");
+                            setSplitPartnerName("");
+                          }}>Change partner</Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <Field label="Find split partner" id="deal-split-partner" value={splitSearch}
+                            onChange={setSplitSearch} placeholder="Start typing the agent’s name" autoComplete="off" />
+                          {splitPartners.isFetching && <p role="status" className="text-sm">Searching for agents…</p>}
+                          {splitPartners.isError && <p role="status" className="text-sm text-destructive">
+                            Could not load agents. <button type="button" className="underline" onClick={() => void splitPartners.refetch()}>Retry</button>
+                          </p>}
+                          {splitPartners.isSuccess && splitPartners.data.length === 0 &&
+                            <p role="status" className="text-sm">No eligible agent matches that name.</p>}
+                          {splitPartners.data?.map((agent) => (
+                            <Button key={agent.agent_id} type="button" variant="outline" size="sm" className="mr-2"
+                              onClick={() => {
+                                update("splitPartnerAgentId", agent.agent_id);
+                                setSplitPartnerName(agent.display_name);
+                              }}>{agent.display_name}</Button>
+                          ))}
+                        </div>
+                      )}
+                      <Field label="Your agreed production share (%)" placeholder="Leave blank if pending" id="deal-split-share" value={form.splitSharePercent}
+                        onChange={(value) => update("splitSharePercent", value)} type="number" min="0.01" max="99.99"
+                        step="0.01" inputMode="decimal" />
+                      <label className="flex min-h-8 items-center gap-2 text-sm">
+                        <input type="checkbox" className="size-4 accent-primary" checked={form.splitUsePartnerPortal}
+                          onChange={(event) => update("splitUsePartnerPortal", event.target.checked)} />
+                        The application went through my partner’s carrier portal
+                      </label>
+                    </div>
+                  )}
                 </div>
                 {carrierBook.isError && <p role="status" className="mt-3 text-sm">Carrier history could not refresh. Verify existing coverage in the carrier portal before writing.</p>}
                 {previousPolicies.length > 0 && <aside role="status" className="mt-3 rounded-lg border border-border p-3 text-sm">

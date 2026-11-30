@@ -27,6 +27,10 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   "interviews",
   "deals",
   "deals-count",
+  "deals-self",
+  "cc-self",
+  "lifetime-self",
+  "dashboard-deal-status",
   "news-feed",
   // PL-GALAXY-MAP (2026-10-15): My Team reads its roster through these three keys;
   // a hire added from the shell's Add Agent refreshed them only via the page's own

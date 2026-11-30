@@ -31,6 +31,7 @@ import { HireStageSelect } from "@/components/hires/HireStageControl";
 import { AGENT_NAME_FALLBACK } from "@/shared/api/agentDisplayNames";
 import { ensureCurrentAgentRecord } from "@/lib/ensureCurrentAgentRecord";
 import { useAuth } from "@/hooks/useAuth";
+import { useProductionRealtime } from "@/hooks/useProductionRealtime";
 import { GoalTrackerCard } from "@/components/dashboard/GoalTrackerCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
@@ -135,8 +136,9 @@ interface Goal {
 
 interface Deal {
   id: string; client_first_name: string | null; client_last_name: string | null;
-  product_sold: string | null; annual_premium: number | string;
+  product_sold: string | null; annual_premium: number | string | null;
   posted_at: string | null; status: string | null; pipeline_stage: string | null;
+  shared?: boolean;
 }
 
 // ─── Main ───────────────────────────────────────────────────────────────────
@@ -242,19 +244,62 @@ export default function AgentCommandDashboard() {
     },
   });
 
+  const dialerToday = useQuery({
+    queryKey: ["my-dialer-activity-today", user?.id, businessToday],
+    enabled: !isAdmin && !!agentId,
+    staleTime: 120_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("my_dialer_activity_today");
+      if (error) throw error;
+      if (!data || typeof data !== "object" || Array.isArray(data) ||
+        typeof data.calls !== "number" || typeof data.dialer_calls !== "number") {
+        throw new Error("The dialer activity response was incomplete.");
+      }
+      return { calls: data.calls, dialer_calls: data.dialer_calls };
+    },
+  });
+
   const deals = useQuery({
     queryKey: ["deals-self", agentId],
     enabled: !isAdmin && !!agentId,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("deals")
-        .select("id, client_first_name, client_last_name, product_sold, annual_premium, posted_at, status, pipeline_stage")
-        .eq("agent_id", agentId!)
-        .order("posted_at", { ascending: false, nullsFirst: false })
-        .limit(1000);
-      if (error) throw error;
-      return ((data ?? []) as unknown as Deal[]).slice(0, 8);
+      const [own, shares] = await Promise.all([
+        supabase.from("deals")
+          .select("id, client_first_name, client_last_name, product_sold, annual_premium, posted_at, status, pipeline_stage")
+          .eq("agent_id", agentId!)
+          .order("posted_at", { ascending: false, nullsFirst: false })
+          .limit(8),
+        supabase.from("v_production_unified")
+          .select("row_key, product, annual_premium, posted_date, status")
+          .eq("agent_id", agentId!)
+          .eq("origin", "shared_deal")
+          .order("posted_date", { ascending: false, nullsFirst: false })
+          .limit(8),
+      ]);
+      if (own.error) throw own.error;
+      if (shares.error) throw shares.error;
+      const shared = (shares.data ?? []).flatMap((row): Deal[] => row.row_key ? [{
+        id: row.row_key,
+        client_first_name: null,
+        client_last_name: null,
+        product_sold: row.product,
+        annual_premium: row.annual_premium,
+        posted_at: row.posted_date ? `${row.posted_date}T12:00:00-07:00` : null,
+        status: row.status,
+        pipeline_stage: null,
+        shared: true,
+      }] : []);
+      return [...((own.data ?? []) as unknown as Deal[]), ...shared]
+        .sort((a, b) => Date.parse(b.posted_at ?? "1970-01-01") - Date.parse(a.posted_at ?? "1970-01-01"))
+        .slice(0, 8);
     },
+  });
+
+  useProductionRealtime(() => {
+    void queryClient.invalidateQueries({ queryKey: ["deals-self", agentId] });
+    void queryClient.invalidateQueries({ queryKey: ["cc-self", agentId] });
+    void queryClient.invalidateQueries({ queryKey: ["lifetime-self", agentId] });
+    void queryClient.invalidateQueries({ queryKey: ["agent-momentum", user?.id] });
   });
 
   // ── Derived ─────────────────────────────────────────────────────────────
@@ -372,7 +417,7 @@ export default function AgentCommandDashboard() {
           <div className="min-w-0">
             <h2 className="text-base font-semibold">Start calling on Day 1</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Work your assigned leads with your manager. Post the policies you wrote. For a handoff, have your manager confirm who wrote the policy and record the deal under that writer.
+              Work your assigned leads with your manager. When you close through another agent’s carrier portal, use Comp split in Post a Deal so both agents get credit.
             </p>
           </div>
           <div className="flex flex-wrap gap-2 sm:shrink-0">
@@ -398,6 +443,22 @@ export default function AgentCommandDashboard() {
       {agentId && <NextStepCard agent_id={agentId} />}
 
       <MyDailyStandard />
+
+      {agentId && (
+        <GlassCard className="flex flex-wrap items-center justify-between gap-2 p-4">
+          <h2 className="flex items-center gap-2 text-sm font-bold"><Phone className="h-4 w-4" aria-hidden /> Today’s dialer activity</h2>
+          {dialerToday.isError ? (
+            <p role="status" className="text-sm">Could not load calls.{" "}
+              <button className="font-semibold underline" type="button" onClick={() => void dialerToday.refetch()}>Retry</button>
+            </p>
+          ) : dialerToday.data ? (
+            <p className="text-sm text-muted-foreground">
+              <strong className="text-foreground">{dialerToday.data.dialer_calls.toLocaleString()} dialer calls</strong>
+              {" · "}{dialerToday.data.calls.toLocaleString()} ReadyMode calls synced
+            </p>
+          ) : <p className="text-sm text-muted-foreground">Loading today’s calls…</p>}
+        </GlassCard>
+      )}
 
       {agentId && meAgent?.license_status !== "licensed" ? (
         <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -651,6 +712,10 @@ export default function AgentCommandDashboard() {
           </div>
           {deals.isLoading ? (
             <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 w-full" />)}</div>
+          ) : deals.isError ? (
+            <p role="status" className="text-sm">Recent deals could not load.{" "}
+              <button className="font-semibold underline" type="button" onClick={() => void deals.refetch()}>Retry</button>
+            </p>
           ) : (deals.data ?? []).length === 0 ? (
             <EmptyState
               icon={<Trophy className="h-6 w-6" />}
@@ -664,7 +729,7 @@ export default function AgentCommandDashboard() {
                 <li key={d.id} className="py-2.5 flex items-center justify-between gap-3 hover:bg-primary/[0.04] rounded px-2 -mx-2 transition-colors">
                   <div className="min-w-0">
                     <p className="font-semibold truncate">
-                      {[d.client_first_name, d.client_last_name].filter(Boolean).join(" ") || "—"}
+                      {d.shared ? "Comp split" : [d.client_first_name, d.client_last_name].filter(Boolean).join(" ") || "—"}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
                       {d.product_sold ?? "—"} · {d.pipeline_stage ?? d.status ?? "—"}
@@ -672,7 +737,7 @@ export default function AgentCommandDashboard() {
                   </div>
                   <div className="text-right shrink-0">
                     <p className="font-bold tabular-nums text-emerald-500 dark:text-emerald-400">
-                      {fmtUsd(Number(d.annual_premium ?? 0), true)}
+                      {d.shared && d.annual_premium === null ? "Share pending" : fmtUsd(Number(d.annual_premium ?? 0), true)}
                     </p>
                     <p className="text-[12px] text-muted-foreground">
                       {d.posted_at ? formatDistanceToNow(new Date(d.posted_at), { addSuffix: true }) : "—"}

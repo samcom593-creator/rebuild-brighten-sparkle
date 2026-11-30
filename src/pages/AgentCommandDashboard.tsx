@@ -3869,14 +3869,13 @@ function ParityGapPanels() {
   );
 }
 
-// v6.6 PULSE GROUP — 4 charts Sam wants directly under the agency hero
+// Production and hiring trends for the agency.
 function DashboardPulseGroup() {
   return (
     <div className="grid gap-3 lg:grid-cols-2">
       <WeekOverWeekPanel />
       <HirePace12WPanel />
       <StateProductionPanel />
-      <CommissionProjectionPanel />
     </div>
   );
 }
@@ -4429,123 +4428,6 @@ function TimeOfDayProductionPanel() {
             ))}
             <p className="text-[11px] text-white/40 mt-2 tabular-nums">{h.totalDeals} deal posts · derived from snapshot_at hour-of-day</p>
           </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── PANEL · COMMISSION PROJECTION MTD (emerald) ─────────────────────
-// Unblock: commission_ledger is thin ($0 paid). DERIVE projected commission
-// from agentlink_deals_snapshot.annual_premium × estimated FY% from
-// qe_commission_schedules.
-function CommissionProjectionPanel() {
-  const proj = useQuery({
-    queryKey: ["commission-projection"],
-    refetchInterval: 300_000,
-    queryFn: async () => {
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-      const today = now.toISOString().slice(0, 10);
-      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 10);
-      const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().slice(0, 10);
-
-      const [mtdRes, lmtdRes, schedRes, paidRes] = await Promise.all([
-        supabase.from("agentlink_deals_snapshot" as never)
-          .select("annual_premium")
-          .gte("effective_date", monthStart)
-          .lte("effective_date", today),
-        supabase.from("agentlink_deals_snapshot" as never)
-          .select("annual_premium")
-          .gte("effective_date", lastMonthStart)
-          .lte("effective_date", lastMonthEnd),
-        supabase.from("qe_commission_schedules" as never)
-          .select("first_year_pct"),
-        supabase.from("commission_ledger" as never)
-          .select("amount, status")
-          .gte("created_at", monthStart),
-      ]);
-
-      const sum = (rows: any) => (rows ?? []).reduce((s: number, r: any) => s + Number(r.annual_premium ?? 0), 0);
-      const mtdAp = sum(mtdRes.data);
-      const lmtdAp = sum(lmtdRes.data);
-
-      // Avg FY% across schedules (excluding 0% blacklisted)
-      const scheds = (schedRes.data ?? []) as Array<{ first_year_pct: number | string | null }>;
-      const validPcts = scheds.map(s => Number(s.first_year_pct ?? 0)).filter(p => p > 0);
-      const avgFyPct = validPcts.length > 0 ? validPcts.reduce((s, p) => s + p, 0) / validPcts.length : 100;
-
-      const projectedMtd = mtdAp * (avgFyPct / 100);
-      const projectedLmtd = lmtdAp * (avgFyPct / 100);
-
-      const paidRows = (paidRes.data ?? []) as Array<{ amount: number | string | null; status: string | null }>;
-      const actualPaid = paidRows.filter(r => r.status === "paid").reduce((s, r) => s + Number(r.amount ?? 0), 0);
-      const actualPending = paidRows.filter(r => r.status === "pending").reduce((s, r) => s + Number(r.amount ?? 0), 0);
-
-      const daysIntoMonth = now.getDate();
-      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const eomProjection = daysIntoMonth > 0 ? (projectedMtd / daysIntoMonth) * daysInMonth : 0;
-      const variancePct = projectedLmtd > 0 ? ((eomProjection - projectedLmtd) / projectedLmtd) * 100 : 0;
-
-      return { mtdAp, lmtdAp, projectedMtd, projectedLmtd, eomProjection, actualPaid, actualPending, avgFyPct, variancePct };
-    },
-  });
-
-  const p = proj.data;
-
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-emerald-300">COMMISSION · PROJECTED MTD</p>
-          </div>
-          {p && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-emerald-400/40 bg-emerald-400/10 text-emerald-200">
-              {p.avgFyPct.toFixed(0)}% avg FY rate
-            </Badge>
-          )}
-        </div>
-        {proj.isLoading ? (
-          <div className="space-y-2">{Array.from({length:3}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 bg-white/[0.04]" />)}</div>
-        ) : !p ? (
-          <p className="text-12 text-white/60 italic">Run a deal · the ledger will sing.</p>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3 mb-3">
-              <div className="p-3 rounded-xl bg-emerald-500/[0.08] border border-emerald-500/20">
-                <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">MTD PROJECTED</p>
-                <p className="text-[26px] leading-none font-black tabular-nums text-emerald-300">{fmtUsd(p.projectedMtd, true)}</p>
-                <p className="text-[11px] text-white/40 tabular-nums">from {fmtUsd(p.mtdAp, true)} AP</p>
-              </div>
-              <div className="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/20">
-                <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">EOM PROJECTION</p>
-                <p className="text-[26px] leading-none font-black tabular-nums text-amber-300">{fmtUsd(p.eomProjection, true)}</p>
-                <p className="text-[11px] text-white/40 tabular-nums">
-                  vs LMTD {fmtUsd(p.projectedLmtd, true)} ·
-                  <span className={p.variancePct >= 0 ? "text-emerald-300" : "text-rose-300"}>
-                    {" "}{p.variancePct >= 0 ? "+" : ""}{p.variancePct.toFixed(0)}%
-                  </span>
-                </p>
-              </div>
-            </div>
-            <div className="pt-3 border-t border-white/[0.06] text-[12px] flex items-center justify-between">
-              <span className="text-white/40 uppercase tracking-widest text-[11px]">Ledger actual</span>
-              <span className="tabular-nums">
-                <span className="text-emerald-300 font-bold">{fmtUsd(p.actualPaid)}</span>
-                <span className="text-white/40 mx-1">paid</span>
-                <span className="mx-2 text-white/20">·</span>
-                <span className="text-amber-300 font-bold">{fmtUsd(p.actualPending)}</span>
-                <span className="text-white/40 mx-1">pending</span>
-              </span>
-            </div>
-          </>
         )}
       </div>
     </div>

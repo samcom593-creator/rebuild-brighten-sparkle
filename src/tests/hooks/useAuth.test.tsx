@@ -26,7 +26,7 @@
 
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, waitFor } from "@testing-library/react";
+import { render, fireEvent, screen, act, waitFor } from "@testing-library/react";
 import { isCancelledError, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
@@ -76,7 +76,7 @@ const mockFrom = vi.mocked(supabase.from);
 
 let authStateCallback: ((event: AuthChangeEvent, session: Session | null) => void) | null = null;
 
-type IdentityReply = { data: unknown; error: null };
+type IdentityReply = { data: unknown; error: { message: string } | null };
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>(done => { resolve = done; });
@@ -435,6 +435,40 @@ describe("useAuth — account request isolation", () => {
     expect(screen.getByTestId("profile")).toHaveTextContent("Profile current-admin");
     expect(reset).not.toHaveBeenCalled();
     expect(queryClient.getQueryData(["calendar-agenda", "2026-11-25"])).toBe(cached);
+  });
+
+  it("lets an authenticated user retry an unavailable role check without rendering private content", async () => {
+    const retry = deferred<void>();
+    let roleReads = 0;
+    mockGetSession.mockResolvedValue({ data: { session: sessionFor("current-admin") }, error: null });
+    mockIdentityReads(async (table, userId) => {
+      if (table === "user_roles") {
+        roleReads += 1;
+        if (roleReads === 1) return { data: null, error: { message: "timeout" } };
+        await retry.promise;
+      }
+      return identityReply(table, userId, true);
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/dashboard/onboarding-master"]}>
+        <AuthProvider>
+          <ProtectedRoute requireAdmin allowPresenters>
+            <div>Private onboarding content</div>
+          </ProtectedRoute>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Account access couldn’t be checked")).toBeInTheDocument();
+    expect(screen.queryByText("Private onboarding content")).not.toBeInTheDocument();
+    expect(roleReads).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: "Retry access check" }));
+    expect(screen.getByRole("button", { name: "Checking access…" })).toBeDisabled();
+    expect(screen.queryByText("Private onboarding content")).not.toBeInTheDocument();
+    await act(async () => retry.resolve());
+    expect(await screen.findByText("Private onboarding content")).toBeInTheDocument();
+    expect(roleReads).toBe(2);
   });
 
   it("keeps the first identity load pending when a duplicate event arrives before profile and mode finish", async () => {

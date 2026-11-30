@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { AccessDeniedPanel } from "@/components/AccessDeniedPanel";
 import { describeAccessRequirement, safeHomeHref } from "@/lib/accessRequirement";
@@ -35,7 +36,7 @@ export function ProtectedRoute({
   allowPresenters = false,
   allowRoles,
 }: ProtectedRouteProps) {
-  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole } = useAuth();
+  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole, rolesUnavailable, retryRoles } = useAuth();
   const location = useLocation();
   const [isPresenter, setIsPresenter] = useState(false);
   const [presenterLoading, setPresenterLoading] = useState(false);
@@ -57,7 +58,7 @@ export function ProtectedRoute({
   useEffect(() => {
     let cancelled = false;
 
-    if (authCheckPending || !requireAdmin || !allowPresenters || !user || isAdmin || (allowManagers && isManager) || roleAllowed) {
+    if (authCheckPending || rolesUnavailable || !requireAdmin || !allowPresenters || !user || isAdmin || (allowManagers && isManager) || roleAllowed) {
       setIsPresenter(false);
       setPresenterLoading(false);
       setPresenterCheckedUserId(null);
@@ -94,10 +95,10 @@ export function ProtectedRoute({
     return () => {
       cancelled = true;
     };
-  }, [allowManagers, allowPresenters, authCheckPending, isAdmin, isManager, requireAdmin, roleAllowed, user?.id]);
+  }, [allowManagers, allowPresenters, authCheckPending, isAdmin, isManager, requireAdmin, roleAllowed, rolesUnavailable, user?.id]);
 
   const needsPresenterCheck =
-    requireAdmin && allowPresenters && !!user && !isAdmin && !(allowManagers && isManager) && !roleAllowed;
+    !rolesUnavailable && requireAdmin && allowPresenters && !!user && !isAdmin && !(allowManagers && isManager) && !roleAllowed;
   const presenterCheckPending = needsPresenterCheck && (presenterLoading || presenterCheckedUserId !== user.id);
 
   if (authCheckPending || presenterCheckPending) {
@@ -110,6 +111,22 @@ export function ProtectedRoute({
     const isAgentPage = agentPages.some((page) => location.pathname.startsWith(page));
     const loginPath = isAgentPage ? "/agent-login" : "/login";
     return <Navigate to={loginPath} state={{ from: location }} replace />;
+  }
+
+  if (rolesUnavailable && (requireAdmin || location.pathname === "/dashboard" || location.pathname === "/dashboard/")) {
+    return (
+      <main className="flex min-h-svh items-center justify-center p-6">
+        <section className="w-full max-w-md space-y-4 rounded-xl border bg-card p-6 text-card-foreground">
+          <div role="status">
+            <h1 className="text-xl font-semibold">Account access couldn’t be checked</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Your session is still signed in. Retry to check your access.</p>
+          </div>
+          <Button type="button" onClick={retryRoles} disabled={isLoading}>
+            {isLoading ? "Checking access…" : "Retry access check"}
+          </Button>
+        </section>
+      </main>
+    );
   }
 
   // Admin required but user is not admin (or manager/presenter/allowed-role when opted-in).

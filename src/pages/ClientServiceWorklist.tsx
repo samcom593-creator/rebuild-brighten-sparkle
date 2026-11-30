@@ -8,13 +8,18 @@ import { formatPhoneDisplay } from "@/lib/phone";
 import { useAuth } from "@/hooks/useAuth";
 
 const labels = { policy: "Policy service", application: "Application help", coverage: "Coverage review" };
+const reasons: Record<string, string> = {
+  policy_details: "Policy details or documents", beneficiary: "Beneficiary question", payment: "Payment or lapse concern",
+  claim: "Claim help", finish_application: "Help finishing an application", mortgage: "Mortgage protection",
+  family: "Spouse or family protection", permanent: "Permanent life insurance", other: "Other coverage question",
+};
 const outcomes = {
   open: "Open", waiting_client: "Waiting on client", waiting_carrier: "Waiting on carrier",
   resolved: "Service resolved", paid_active: "Carrier confirmed paid and active", closed: "Closed",
 };
 type Case = {
   id: string; intent: keyof typeof labels; first_name: string | null; email: string | null;
-  phone: string | null; state: string | null; status: keyof typeof outcomes; evidence: string | null; due_at: string;
+  phone: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes; evidence: string | null; due_at: string;
   booking: { scheduled_at: string; canceled_at: string | null; no_show: boolean } | null;
 };
 type Deal = {
@@ -71,6 +76,7 @@ export default function ClientServiceWorklist() {
             <article key={item.id} className="space-y-2 rounded-lg border border-border p-4">
               <h3 className="font-semibold">{item.first_name || labels[item.intent]}</h3>
               <p className="text-sm text-muted-foreground">{labels[item.intent]} · {outcomes[item.status]} · Due {new Date(item.due_at).toLocaleString()}</p>
+              {item.reason && reasons[item.reason] && <p className="text-sm font-medium">{reasons[item.reason]}</p>}
               <p className="text-sm">{[item.state, item.email, item.phone && formatPhoneDisplay(item.phone)].filter(Boolean).join(" · ")}</p>
               {item.booking && <p className="text-sm">{item.booking.canceled_at ? "Canceled" : item.booking.no_show ? "No-show" : "Booked"} · {new Date(item.booking.scheduled_at).toLocaleString()}</p>}
               {item.evidence && <p className="text-sm">{item.evidence}</p>}

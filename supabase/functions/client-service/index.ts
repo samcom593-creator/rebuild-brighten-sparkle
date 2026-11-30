@@ -68,9 +68,12 @@ async function callback(body: Record<string, unknown>, request: Request) {
   if (rateError || allowed !== true) return response({ ok: false }, rateError ? 503 : 429);
   const owner = await ownerId();
   if (!owner) return response({ ok: false }, 503);
+  const requestedAt = new Date();
+  const urgent = reason === "payment" || reason === "claim";
+  const dueAt = new Date(requestedAt.getTime() + (urgent ? 0 : 24 * 60 * 60 * 1000));
   const { data: saved, error } = await database.from("client_service_cases").upsert({
     owner_user_id: owner, intent, source: "callback", first_name, email, phone, state,
-    reason: reason || null, request_key, callback_requested_at: new Date().toISOString(),
+    reason: reason || null, request_key, callback_requested_at: requestedAt.toISOString(), due_at: dueAt.toISOString(),
   }, { onConflict: "request_key", ignoreDuplicates: true }).select("id").maybeSingle();
   if (error) return response({ ok: false }, 503);
   if (!saved) {

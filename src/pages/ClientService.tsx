@@ -16,7 +16,7 @@ const states = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD M
 const reasons: Record<Intent, Record<string, string>> = {
   policy: { policy_details: "Policy details or documents", beneficiary: "Beneficiary question", payment: "Payment or lapse concern", claim: "Claim help" },
   application: { finish_application: "Help with a step on my application" },
-  coverage: { mortgage: "Mortgage protection", family: "Spouse or family protection", permanent: "Permanent life insurance", other: "Something else" },
+  coverage: { mortgage: "Mortgage protection", family: "Spouse or family protection", permanent: "Permanent life insurance (whole life or IUL)", other: "Something else" },
 };
 
 export default function ClientService() {

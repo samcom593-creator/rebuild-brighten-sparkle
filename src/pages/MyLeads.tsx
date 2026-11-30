@@ -435,6 +435,9 @@ export default function MyLeads() {
       <PageHeader
         title="My Leads"
         subtitle="Leads given to you to work. Call, then record what happened."
+        secondaryActions={
+          <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
+        }
         primaryAction={
           dialerRequest.isSuccess ? (
             <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track dialer request</Link></Button>

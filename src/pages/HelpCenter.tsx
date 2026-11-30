@@ -69,6 +69,9 @@ const FAQ: FaqItem[] = [
   { category: "Tools", q: "How do I use the dialer?",
     a: "Select Get a Dialer in My Leads to request ReadyMode access. Track the request in Support Desk and use My Leads for your assigned leads.",
     links: [{ label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Track my request", to: "/dashboard/help?tab=desk" }] },
+  { category: "Tools", q: "How do I request a lead pack?",
+    a: "Send a request with the pack and quantity you need. Galaxy will confirm availability and share Venmo instructions for paid packs in Support Desk.",
+    links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
   { category: "Tools", q: "Where's the AI assistant?",
     a: "There is no in-app AI chat right now. Open the Support Desk tab on this page or message your manager, and we will answer." },
   { category: "Tools", q: "How do I share a Galaxy win on social?",
@@ -87,6 +90,7 @@ export default function HelpCenter() {
   usePageTitle("Help Center · Galaxy");
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") === "desk" ? "desk" : "faq";
+  const isLeadPackRequest = searchParams.get("topic") === "lead-packs";
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState("All");
 
@@ -98,7 +102,9 @@ export default function HelpCenter() {
     });
   }, [search, activeCat]);
 
-  const showDesk = () => setSearchParams({ tab: "desk" });
+  const showDesk = () => {
+    if (activeTab !== "desk") setSearchParams({ tab: "desk" });
+  };
 
   return (
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 px-4 pb-24 pt-2 sm:px-6">
@@ -111,7 +117,7 @@ export default function HelpCenter() {
             aria-pressed={activeTab === "desk"} onClick={showDesk}>Support Desk</Button>
         </div>
       </header>
-      {activeTab === "desk" ? <SupportDesk /> : (
+      {activeTab === "desk" ? <SupportDesk key={isLeadPackRequest ? "lead-packs" : "general"} leadPackRequest={isLeadPackRequest} /> : (
         <div className="grid gap-5 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] md:gap-8">
           <div className="space-y-2 md:border-r md:border-border md:pr-5">
             <label className="block text-sm font-semibold" htmlFor="help-topic">Topic</label>

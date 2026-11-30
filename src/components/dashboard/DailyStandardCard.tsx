@@ -78,7 +78,9 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
     queryFn: async (): Promise<DailyStandard | null> => {
       const { data, error } = await (supabase.rpc as unknown as RpcFn<DailyStandard>)("fn_daily_standard");
       if (error) throw error;
-      if (!data || data.error) return null;
+      if (!data || data.error || !data.goals || !data.today_actual || !data.what_it_takes || !data.mtd || !Array.isArray(data.producers)) {
+        return null;
+      }
       return data;
     },
   });

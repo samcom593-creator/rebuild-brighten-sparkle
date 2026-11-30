@@ -557,7 +557,7 @@ export default function ReadyModeIntegration() {
               </li>
               <li className="flex items-start gap-3">
                 <span className="h-6 w-6 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                <span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
                   Keep <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">readymode_auth_mode=browser_login</span>, <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">readymode_api_base_url=https://apexfinancial.readymode.com</span>, and <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">readymode_sync_enabled=true</span>.
                 </span>
               </li>

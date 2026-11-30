@@ -42,6 +42,7 @@ export const Footer = forwardRef<HTMLElement>((_, ref) => {
               <li><a href="#benefits" className="inline-flex min-h-6 items-center hover:text-[#e8bb2b] transition-colors">Capabilities</a></li>
               <li><a href="#earnings" className="inline-flex min-h-6 items-center hover:text-[#e8bb2b] transition-colors">Growth Paths</a></li>
               <li><a href="#receipts" className="inline-flex min-h-6 items-center hover:text-[#e8bb2b] transition-colors">Receipts</a></li>
+              <li><Link to="/client-service" className="inline-flex min-h-6 items-center hover:text-[#e8bb2b] transition-colors">Client service</Link></li>
               <li><Link to={applyHref} className="inline-flex min-h-6 items-center hover:text-[#e8bb2b] transition-colors">Apply Now</Link></li>
             </ul>
           </div>

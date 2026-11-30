@@ -355,6 +355,8 @@ export default function ClientPipeline() {
         ) : undefined}
       />
 
+      <div className="order-2"><Button asChild variant="outline"><Link to="/dashboard/client-service">Client service and application recovery</Link></Button></div>
+
       {loaded && upNext && (
         <UpNextClient
           key={upNext.id}

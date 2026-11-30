@@ -40,6 +40,7 @@
 
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { clientServiceBooking, clientServiceEventType } from "../_shared/client-service-calendly.ts";
 import { classifyCalendlyEvent, utmApplicationId } from "../_shared/calendly-classify.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -174,6 +175,39 @@ Deno.serve(async (req) => {
   const eventKind: string = payload?.event ?? "";
   const inv = payload?.payload ?? {};
   const scheduled = inv?.scheduled_event ?? {};
+
+  if (clientServiceEventType(scheduled) && (eventKind === "invitee.created" || eventKind === "invitee.canceled")) {
+    if (!SIGNING_KEY && !SHARED_SECRET) return ok({ ok: false, error: "Calendly authentication unavailable" }, 503);
+    const booking = clientServiceBooking(scheduled, inv, eventKind === "invitee.canceled");
+    if (!booking) return ok({ ok: false, error: "incomplete consumer booking" }, 422);
+    const { error } = await sb.rpc("client_service_record_booking", booking);
+    return error ? ok({ ok: false, error: "consumer booking write failed" }, 500) : ok({ ok: true, action: "client_service_booking" });
+  }
+
+  // -------------------------------------------------------------------------
+  // invitee_no_show.created: Calendly's own no-show mark becomes the outcome, through
+  // the one disposition writer (it logs the human touch and moves status). Never
+  // overwrites an outcome a person already recorded.
+  // -------------------------------------------------------------------------
+  if (eventKind === "invitee_no_show.created") {
+    const noShowInvitee: string | null = inv?.invitee ?? inv?.invitee_uri ?? null;
+    if (!noShowInvitee) return ok({ ok: false, error: "no invitee uri on no-show event" }, 422);
+    if (SIGNING_KEY || SHARED_SECRET) {
+      const { data: receipt, error } = await sb.from("client_service_bookings")
+        .update({ no_show: true }).eq("invitee_uri", noShowInvitee).select("invitee_uri").maybeSingle();
+      if (error) return ok({ ok: false, error: "consumer attendance write failed" }, 500);
+      if (receipt) return ok({ ok: true, action: "client_service_no_show" });
+    }
+    // single-row-allow:interview_events_invitee_uri_uniq-is-a-partial-unique-index-on-calendly_invitee_uri-where-not-is_backfill_duplicate-so-at-most-one-row
+    const { data: ev } = await sb.from("interview_events").select("id, outcome").eq("calendly_invitee_uri", noShowInvitee).eq("is_backfill_duplicate", false).maybeSingle();
+    if (!ev?.id) return ok({ ok: true, action: "no_show_unmatched" });
+    if (ev.outcome) return ok({ ok: true, action: "no_show_kept_existing_outcome" });
+    const { error: dispErr } = await sb.rpc("cc_dispose_interview", {
+      p_id: ev.id, p_outcome: "no_show", p_notes: "Calendly no-show mark",
+    });
+    if (dispErr) return ok({ ok: false, error: "no-show store failed", detail: dispErr.message }, 500);
+    return ok({ ok: true, action: "no_show_recorded" });
+  }
 
   const eventName: string | null = scheduled?.name ?? null;
   const eventSlug: string | null = scheduled?.event_type?.slug ?? inv?.event_type?.slug ?? null;
@@ -361,25 +395,6 @@ Deno.serve(async (req) => {
       match_method: matchMethod,
       instagram,
     });
-  }
-
-  // -------------------------------------------------------------------------
-  // invitee_no_show.created: Calendly's own no-show mark becomes the outcome, through
-  // the one disposition writer (it logs the human touch and moves status). Never
-  // overwrites an outcome a person already recorded.
-  // -------------------------------------------------------------------------
-  if (eventKind === "invitee_no_show.created") {
-    const noShowInvitee: string | null = inv?.invitee ?? inv?.invitee_uri ?? null;
-    if (!noShowInvitee) return ok({ ok: false, error: "no invitee uri on no-show event" }, 422);
-    // single-row-allow:interview_events_invitee_uri_uniq-is-a-partial-unique-index-on-calendly_invitee_uri-where-not-is_backfill_duplicate-so-at-most-one-row
-    const { data: ev } = await sb.from("interview_events").select("id, outcome").eq("calendly_invitee_uri", noShowInvitee).eq("is_backfill_duplicate", false).maybeSingle();
-    if (!ev?.id) return ok({ ok: true, action: "no_show_unmatched" });
-    if (ev.outcome) return ok({ ok: true, action: "no_show_kept_existing_outcome" });
-    const { error: dispErr } = await sb.rpc("cc_dispose_interview", {
-      p_id: ev.id, p_outcome: "no_show", p_notes: "Calendly no-show mark",
-    });
-    if (dispErr) return ok({ ok: false, error: "no-show store failed", detail: dispErr.message }, 500);
-    return ok({ ok: true, action: "no_show_recorded" });
   }
 
   // Any other Calendly event kind: acknowledged, nothing to store.

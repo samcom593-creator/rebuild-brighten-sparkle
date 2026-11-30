@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,40 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
 import { formatDistanceToNow } from "date-fns";
-import { filterActionableNotifications } from "@/lib/notificationFilters";
-
-interface NotifRow {
-  id: string;
-  user_id: string;
-  title: string | null;
-  body: string | null;
-  type: string | null;
-  link: string | null;
-  read_at: string | null;
-  created_at: string | null;
-  priority: string | null;
-}
+import { myNotificationsKey, useMyNotifications } from "@/hooks/useUnreadNotifications";
 
 export default function MyNotifications() {
   usePageTitle("My Notifications · Galaxy");
   const { user } = useAuth();
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["my-notifications", user?.id],
-    enabled: !!user?.id,
-    refetchInterval: 300_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("user_id", user!.id)
-        .order("created_at", { ascending: false })
-        .limit(150);
-      if (error) throw error;
-      return filterActionableNotifications((data ?? []) as Array<NotifRow & Record<string, unknown>>) as NotifRow[];
-    },
-  });
+  const { data, isLoading, isError, refetch } = useMyNotifications();
 
   // Mark visible notifications as read on mount (no spam if already read)
   useEffect(() => {
@@ -53,8 +27,9 @@ export default function MyNotifications() {
     supabase
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
+      .eq("user_id", user.id)
       .in("id", unread)
-      .then(() => qc.invalidateQueries({ queryKey: ["my-notifications"] }));
+      .then(({ error }) => { if (!error) void qc.invalidateQueries({ queryKey: myNotificationsKey(user.id) }); });
   }, [data, user?.id, qc]);
 
   if (isLoading) return <PageLoadingSkeleton />;
@@ -70,13 +45,19 @@ export default function MyNotifications() {
         eyebrowIcon={<Bell className="h-3 w-3" />}
         title="My Notifications"
         subtitle={
-          unreadCount > 0
+          isError ? "Inbox unavailable" : unreadCount > 0
             ? `${data?.length ?? 0} total · ${unreadCount} unread`
             : `${data?.length ?? 0} total · all caught up`
         }
       />
 
-      {(!data || data.length === 0) && (
+      {isError && (
+        <Card><CardContent className="p-4" role="alert">
+          <p className="text-sm">Notifications could not load.</p>
+          <Button type="button" variant="outline" className="mt-2 min-h-11" onClick={() => void refetch()}>Retry</Button>
+        </CardContent></Card>
+      )}
+      {!isError && (!data || data.length === 0) && (
         <Card>
           <CardContent className="text-center py-16 text-sm text-muted-foreground">
             <Bell className="h-8 w-8 mx-auto mb-3 opacity-50" />

@@ -32,7 +32,7 @@ import { supabase } from "@/integrations/supabase/client";
 // carried two identical search boxes and two identical creation buttons.
 // Ctrl or Command K still opens search from anywhere.
 export function TopBar() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { user } = useAuth();
   const { theme, setTheme } = useTheme();
   const { toggleSidebar } = useSidebarState();
@@ -62,7 +62,7 @@ export function TopBar() {
     || (emailLocal ? emailLocal[0].toUpperCase() + emailLocal.slice(1) : "");
   const firstName = name.split(/\s+/)[0] || "there";
   const initials = (name || user?.email || "U").split(/[\s@]/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
-  const crumbs = agentCloudBreadcrumb(pathname);
+  const crumbs = agentCloudBreadcrumb(pathname, search);
   const isDark = theme === "dark";
 
   return (
@@ -82,7 +82,7 @@ export function TopBar() {
         ) : (
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[13px] leading-5">
             <Link to="/dashboard" aria-label="Dashboard home" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"><Home className="h-4 w-4" aria-hidden="true" /></Link>
-            {crumbs.map((crumb, index) => <span key={`${crumb}-${index}`} className={index === crumbs.length - 1 ? "font-semibold text-foreground" : "text-muted-foreground"}>{index > 0 && <span className="mr-2 text-muted-foreground">/</span>}{crumb}</span>)}
+            {crumbs.map((crumb, index) => <span key={`${crumb}-${index}`} aria-current={index === crumbs.length - 1 ? "page" : undefined} className={index === crumbs.length - 1 ? "font-semibold text-foreground" : "text-muted-foreground"}>{index > 0 && <span className="mr-2 text-muted-foreground">/</span>}{crumb}</span>)}
           </nav>
         )}
       </div>

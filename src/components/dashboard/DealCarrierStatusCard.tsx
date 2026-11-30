@@ -23,6 +23,9 @@ interface DealStatusRow {
   posted_date: string;
   counted: boolean;
   from_portal: boolean;
+  comp_split?: boolean;
+  portal_agent?: string | null;
+  split_share_pending?: boolean;
   bucket: string;
   label: string;
   status_raw: string | null;
@@ -144,7 +147,9 @@ export function DealCarrierStatusCard() {
                     </span>
                     <span className="block truncate text-[12px] text-muted-foreground">
                       <span className="font-medium text-foreground">{d.carrier ?? "Carrier not set"}</span>
-                      {d.underwriter ? ` (${d.underwriter})` : ""}{d.product ? ` · ${d.product}` : ""} · {d.policy_number ?? "no policy #"} · {day(d.posted_date)}
+                      {d.underwriter ? ` (${d.underwriter})` : ""}{d.product ? ` · ${d.product}` : ""}{d.policy_number ? ` · ${d.policy_number}` : d.comp_split ? "" : " · no policy #"} · {day(d.posted_date)}
+                      {d.comp_split ? ` · Comp split${d.portal_agent ? ` · ${d.portal_agent}’s portal` : ""}` : ""}
+                      {d.split_share_pending ? " · share pending" : ""}
                       {d.from_portal ? " · found in portal, never posted" : ""}
                       {!d.counted ? " · not counted in production" : ""}
                     </span>

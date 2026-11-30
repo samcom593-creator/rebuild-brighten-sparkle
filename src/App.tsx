@@ -136,7 +136,6 @@ const SharePage = lazy(() => import("./pages/SharePage"));
 const BuildersDashboard = lazy(() => import("./pages/BuildersDashboard"));
 const DashboardApplicants = lazy(() => import("./pages/DashboardApplicants"));
 const DashboardAccounts = lazy(() => import("./pages/DashboardAccounts"));
-const OffersPage = lazy(() => import("./pages/OffersPage"));
 const Storefront = lazy(() => import("./pages/Storefront"));
 const XcelPipeline = lazy(() => import("./pages/XcelPipeline"));
 const DashboardCRM = lazy(() => import("./pages/DashboardCRM"));
@@ -683,7 +682,7 @@ const App = () => (
                         feeds it. Additive: doesn't touch DashboardApplicants. */}
                     <Route path="/dashboard/stale-recovery" element={<ProtectedRoute requireAdmin allowManagers><StaleRecovery /></ProtectedRoute>} />
                     <Route path="/dashboard/accounts" element={<ProtectedRoute requireAdmin><DashboardAccounts /></ProtectedRoute>} />
-                    <Route path="/dashboard/offers" element={<ProtectedRoute requireAdmin><OffersPage /></ProtectedRoute>} />
+                    <Route path="/dashboard/offers" element={<ProtectedRoute requireAdmin><LegacyWorkspaceRedirect to="/dashboard/lead-payments" /></ProtectedRoute>} />
                     <Route path="/dashboard/xcel-pipeline" element={<ProtectedRoute requireAdmin><XcelPipeline /></ProtectedRoute>} />
                     <Route path="/dashboard/settings" element={<Settings />} />
                     <Route path="/dashboard/settings/agency" element={<ProtectedRoute requireAdmin><Settings /></ProtectedRoute>} />

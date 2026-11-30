@@ -55,7 +55,7 @@ describe("planOperatorCommand — route shortcuts", () => {
   it("maps 'offers' to /dashboard/offers", () => {
     const r = planOperatorCommand("offers");
     expect(r.executionType).toBe("navigate");
-    expect(r.route).toBe("/dashboard/offers");
+    expect(r.route).toBe("/dashboard/lead-payments");
   });
 
   it("scope is 'website' on navigate responses", () => {

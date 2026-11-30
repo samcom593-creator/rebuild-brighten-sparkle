@@ -4,20 +4,21 @@ import { describe, expect, it } from "vitest";
 import LeadsLanding from "@/pages/LeadsLanding";
 import Storefront from "@/pages/Storefront";
 
-describe("lead entry and checkout return", () => {
-  it("routes existing agents, lead shoppers, and recruits to their own next steps", () => {
+describe("lead access and legacy checkout links", () => {
+  it("routes existing agents, lead pack inquiries, and recruits to their own next steps", () => {
     render(<MemoryRouter><LeadsLanding /></MemoryRouter>);
     const page = within(screen.getByRole("main"));
     expect(page.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
-    expect(page.getByRole("link", { name: "Compare Lead Plans" })).toHaveAttribute("href", "/storefront");
+    expect(page.getByRole("link", { name: "Explore Lead Packs" })).toHaveAttribute("href", "/storefront");
     expect(page.getByRole("link", { name: "Apply Now" })).toHaveAttribute("href", "/apply");
   });
 
-  it("offers receipt and support steps when the checkout return URL has no payment evidence", () => {
+  it("routes old checkout links to current lead access and Venmo instructions", () => {
     render(<MemoryRouter initialEntries={["/storefront?paid=1"]}><Storefront /></MemoryRouter>);
-    expect(screen.getByRole("heading", { name: "Check your order status" })).toBeInTheDocument();
-    expect(screen.queryByText(/payment received|subscription is active/i)).toBeNull();
-    expect(screen.getByRole("link", { name: "Get order help" })).toHaveAttribute("href", "/contact");
+    expect(screen.getByRole("heading", { name: "Lead packs and dialer access" })).toBeInTheDocument();
+    expect(screen.queryByText(/payment received|subscription is active|stripe/i)).toBeNull();
+    expect(screen.getByText(/Venmo payment instructions/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ask about lead packs" })).toHaveAttribute("href", "/contact");
     expect(screen.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
   });
 });

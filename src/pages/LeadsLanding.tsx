@@ -47,7 +47,7 @@ export default function LeadsLanding() {
                 </Link>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link to="/storefront">Compare Lead Plans</Link>
+                <Link to="/storefront">Explore Lead Packs</Link>
               </Button>
             </div>
 

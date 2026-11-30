@@ -100,7 +100,7 @@ describe("Shared people search", () => {
   it("keeps unlinked applicants on their actual onboarding destinations", () => {
     mocks.admin = false; mocks.hasAgentRecord = false;
     mount(); input("purchase");
-    expect(screen.queryByRole("option", { name: "Purchase Leads" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Lead Access" })).not.toBeInTheDocument();
     input("licensed");
     expect(screen.getByRole("option", { name: "Get licensed" })).toBeInTheDocument();
   });

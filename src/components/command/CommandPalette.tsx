@@ -65,7 +65,7 @@ const EXTRA_ROUTES: RouteEntry[] = [
   { label: "My Notifications", path: "/dashboard/notifications/mine", icon: Bell, group: "Navigate" },
   { label: "Notification Hub", path: "/dashboard/notifications", icon: Bell, group: "Navigate", requires: "admin" },
   { label: "Award history", path: "/dashboard/my-plaques", icon: ImageIcon, group: "Navigate" },
-  { label: "Purchase Leads", path: "/purchase-leads", icon: ShoppingCart, group: "Navigate" },
+  { label: "Lead Access", path: "/purchase-leads", icon: ShoppingCart, group: "Navigate" },
   { label: "Automation Hub", path: "/dashboard/automation", icon: Activity, group: "Navigate", requires: "admin" },
   { label: "Deleted Leads Vault", path: "/dashboard/settings/deleted-leads", icon: Trash2, group: "Navigate", requires: "admin" },
   { label: "Seminar Control", path: "/dashboard/seminar", icon: Calendar, group: "Navigate", requires: "manager" },

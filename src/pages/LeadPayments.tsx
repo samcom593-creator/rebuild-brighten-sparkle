@@ -327,7 +327,7 @@ export default function LeadPayments() {
         eyebrow="Finance · Leads"
         eyebrowIcon={<Wallet className="h-3 w-3" />}
         title="Lead Payments"
-        subtitle="Venmo-only payment ledger for A, B, C, and Free lead packs. Stripe is intentionally not an active path here."
+        subtitle="Track Venmo payments and free lead packs."
                 actions={
           <Button
             variant="outline"

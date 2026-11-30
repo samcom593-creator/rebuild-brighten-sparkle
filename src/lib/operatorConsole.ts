@@ -39,7 +39,7 @@ const ROUTE_SHORTCUTS: Array<{ test: RegExp; route: string; action: string }> = 
   { test: /\bcall center\b/i, route: "/dashboard/call-center", action: "Open Call Center" },
   { test: /\bleaderboard\b/i, route: "/dashboard/leaderboard", action: "Open Leaderboard" },
   { test: /\blicensed?\b.*\bguide\b|\bget licensed\b/i, route: "/get-licensed", action: "Open the licensing flow" },
-  { test: /\boffers?\b/i, route: "/dashboard/offers", action: "Open Offers" },
+  { test: /\boffers?\b/i, route: "/dashboard/lead-payments", action: "Open Lead Payments" },
 ];
 
 export function buildImplementationPrompt(command: string): string {

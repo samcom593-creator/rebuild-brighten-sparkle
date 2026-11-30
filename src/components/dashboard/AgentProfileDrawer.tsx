@@ -52,7 +52,6 @@ import {
   Trash2,
   Link as LinkIcon,
   KeyRound,
-  Edit2,
   ListTodo,
 } from "lucide-react";
 import {
@@ -269,7 +268,7 @@ export function AgentProfileDrawer() {
     };
   }, []);
 
-  const { data: agent, isLoading } = useQuery<AgentRow | null>({
+  const { data: agent, isLoading, isError, refetch } = useQuery<AgentRow | null>({
     queryKey: ["agent-profile-drawer", agentId, user?.id],
     enabled: !!agentId,
     queryFn: async () => {
@@ -555,24 +554,29 @@ const qnum = (v: number | string | null | undefined): number | null => {
           // Mobile-first: full-screen on phones (override Sheet primitive's
           // default w-3/4 + sm:max-w-sm). Desktop: ~480px rail.
           // 2026-06-18: flex column so the sticky footer hugs the bottom.
-          "w-full max-w-full p-0 sm:max-w-[480px] flex flex-col h-full",
+          "flex h-dvh w-full max-w-full flex-col gap-0 p-0 sm:max-w-[480px] [&>button]:z-20",
         )}
       >
-        <SheetHeader className="px-4 pt-4 pb-2 border-b border-border bg-card/60 sticky top-0 z-10 backdrop-blur-sm">
-          <SheetTitle className="text-base">Agent profile</SheetTitle>
+        <SheetHeader className="min-h-14 shrink-0 justify-center border-b border-border bg-card/60 px-4 pr-16 text-left">
+          <SheetTitle className="truncate text-base">{agent ? name : "Agent profile"}</SheetTitle>
           <SheetDescription className="sr-only">
-            Deep profile view for the selected agent. License, training stage, contact, manager chain, credentials, notes.
+            Contact information, production, licensing and contracts.
           </SheetDescription>
         </SheetHeader>
 
         {isLoading || !agent ? (
-          <div className="flex-1 flex items-center justify-center py-16">
-            {isLoading ? <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /> : (
-              <p className="text-sm text-muted-foreground">Agent not found.</p>
-            )}
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+            {isLoading ? (
+              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Loading profile…</p>
+            ) : isError ? (
+              <>
+                <p role="alert" className="text-sm text-muted-foreground">The profile could not load.</p>
+                <Button type="button" variant="outline" onClick={() => void refetch()}>Retry profile</Button>
+              </>
+            ) : <p role="status" className="text-sm text-muted-foreground">This profile is unavailable.</p>}
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {/* Identity */}
             <div className="flex items-start gap-3">
               <AgentAvatar avatarUrl={avatarUrl ?? undefined} name={name} size="lg" className="ring-2 ring-background shadow-sm" />
@@ -727,11 +731,11 @@ const qnum = (v: number | string | null | undefined): number | null => {
             {isAdmin && (
               <Button
                 size="sm"
-                className="h-11 w-full gap-2 bg-amber-500 font-bold text-black hover:bg-amber-400"
+                className="h-auto min-h-11 w-full gap-2 whitespace-normal bg-amber-500 py-2.5 text-center font-bold text-black hover:bg-amber-400"
                 onClick={() => setQuickEditOpen(true)}
               >
                 <KeyRound className="h-4 w-4" />
-                Owner controls — login, email, password &amp; profile
+                Edit profile and login
               </Button>
             )}
 
@@ -792,7 +796,7 @@ const qnum = (v: number | string | null | undefined): number | null => {
                 <p className="text-[11px] uppercase tracking-wider text-emerald-500/80 font-semibold flex items-center gap-1">
                   <Calendar className="h-2.5 w-2.5" /> Policies
                 </p>
-                <p className="mt-1 text-3xl font-black tabular-nums leading-none text-emerald-500 dark:text-emerald-400">
+                <p className="mt-1 break-words text-xl font-bold tabular-nums leading-none min-[375px]:text-2xl sm:text-3xl text-emerald-500 dark:text-emerald-400">
                   {monthly?.production_visible && monthly.items_this_month != null ? monthly.items_this_month.toLocaleString() : "—"}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">items · this month</p>
@@ -801,7 +805,7 @@ const qnum = (v: number | string | null | undefined): number | null => {
                 <p className="text-[11px] uppercase tracking-wider text-amber-500/80 font-semibold flex items-center gap-1">
                   <TrendingUp className="h-2.5 w-2.5" /> Posted ALP
                 </p>
-                <p className="mt-1 text-3xl font-black tabular-nums leading-none text-amber-500 dark:text-amber-400">
+                <p className="mt-1 break-words text-xl font-bold tabular-nums leading-none min-[375px]:text-2xl sm:text-3xl text-amber-500 dark:text-amber-400">
                   {monthly?.production_visible ? fmtUSDCompact(monthly.annual_volume_this_month) : "—"}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">premium · this month</p>
@@ -810,7 +814,7 @@ const qnum = (v: number | string | null | undefined): number | null => {
                 <p className="text-[11px] uppercase tracking-wider text-info/80 font-semibold flex items-center gap-1">
                   <Users className="h-2.5 w-2.5" /> Downline
                 </p>
-                <p className="mt-1 text-3xl font-black tabular-nums leading-none text-info dark:text-info">
+                <p className="mt-1 break-words text-xl font-bold tabular-nums leading-none min-[375px]:text-2xl sm:text-3xl text-info dark:text-info">
                   {monthly?.legs == null ? "—" : monthly.legs.toLocaleString()}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">downline</p>
@@ -818,7 +822,7 @@ const qnum = (v: number | string | null | undefined): number | null => {
             </div>
 
             {!isLicensed ? (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-3">
                 <div>
                   <p className="text-sm font-semibold">Licensing progress</p>
                   <p className="text-xs text-muted-foreground">Tap the current official milestone.</p>
@@ -890,53 +894,6 @@ const qnum = (v: number | string | null | undefined): number | null => {
             </div>
 
 
-
-            {/* One-tap actions */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                disabled={!phone}
-                onClick={() => { if (phone && !startPhoneCall(phone)) toast.error(`Cannot dial ${phone}`); }}
-              >
-                <Phone className="h-3.5 w-3.5" /> Call
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                disabled={!email}
-                onClick={() => email && (window.location.href = `mailto:${email}`)}
-              >
-                <Mail className="h-3.5 w-3.5" /> Email
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                disabled={!phone}
-                onClick={() => { if (phone && !startSmsThread(phone)) toast.error(`Cannot text ${phone}`); }}
-              >
-                <MessageSquare className="h-3.5 w-3.5" /> SMS
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                onClick={() => { close(); navigate(`/dashboard/agent/${agent.id}`); }}
-              >
-                <ExternalLink className="h-3.5 w-3.5" /> Full page
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 gap-1.5"
-                onClick={() => setQuickEditOpen(true)}
-              >
-                <Edit2 className="h-3.5 w-3.5" /> Edit &amp; access
-              </Button>
-            </div>
 
             {/* MP-233 — Generate Hire Link (admin/manager only). One tap:
                 generate + copy URL to clipboard + toast success. Prospect
@@ -1431,74 +1388,44 @@ const qnum = (v: number | string | null | undefined): number | null => {
           </div>
         )}
 
-        {/* 2026-06-18 Sam directive: 'I want all the UI perfect'.
-            Sticky footer with the four actions Sam taps most: Call · Text ·
-            CRM · Send Course (added 2026-06-18 to re-fire course/discord
-            emails even if license is already set). Always visible. */}
         {agent && (
-          <div className="border-t border-border bg-card/80 backdrop-blur-sm px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border bg-card/80 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-4">
             <Button
               size="sm"
-              className="h-9 gap-1.5"
+              className="h-11 gap-1.5"
               disabled={!phone}
-              onClick={() => { if (phone && !startPhoneCall(phone)) toast.error(`Cannot dial ${phone}`); }}
-              title={phone ? `Call ${phone}` : "No phone on file"}
+              onClick={() => { if (phone && !startPhoneCall(phone)) toast.error("This number could not be opened."); }}
+              title={phone ? undefined : "No phone on file"}
             >
               <Phone className="h-3.5 w-3.5" /> Call
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-9 gap-1.5"
+              className="h-11 gap-1.5"
               disabled={!phone}
-              onClick={() => { if (phone && !startSmsThread(phone)) toast.error(`Cannot text ${phone}`); }}
-              title={phone ? `Text ${phone}` : "No phone on file"}
+              onClick={() => { if (phone && !startSmsThread(phone)) toast.error("This number could not be opened."); }}
+              title={phone ? undefined : "No phone on file"}
             >
               <MessageSquare className="h-3.5 w-3.5" /> Text
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-9 gap-1.5"
-              onClick={() => {
-                if (isAdmin) setQuickEditOpen(true);
-                else {
-                  close();
-                  navigate(`/agent/${agent.id}`);
-                }
-              }}
-              title={isAdmin ? "Manage login, email, password, profile and access" : "Open full CRM page"}
+              className="h-11 gap-1.5"
+              disabled={!email}
+              onClick={() => email && (window.location.href = `mailto:${email}`)}
+              title={email ? undefined : "No email on file"}
             >
-              {isAdmin ? <KeyRound className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
-              {isAdmin ? "Controls" : "CRM"}
+              <Mail className="h-3.5 w-3.5" /> Email
             </Button>
             <Button
               size="sm"
               variant="outline"
-              className="h-9 gap-1.5 border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10"
-              onClick={async () => {
-                if (!agent?.id) return;
-                try {
-                  // Re-fire the licensed training + primary community emails.
-                  await (supabase as any)
-                    .from("agent_onboarding_queue")
-                    .upsert(
-                      [
-                        { agent_id: agent.id, email_kind: "course",          target_send_at: new Date().toISOString(), sent_at: null, attempt_count: 0, last_error: null },
-                        { agent_id: agent.id, email_kind: "discord",         target_send_at: new Date().toISOString(), sent_at: null, attempt_count: 0, last_error: null },
-                      ],
-                      { onConflict: "agent_id,email_kind" },
-                    );
-                  const { data } = await supabase.functions.invoke("send-agent-onboarding-email", { body: {} });
-                  const sent = (data as any)?.sent ?? 0;
-                  toast.success(`Training + Slack re-sent (${sent} delivered)`);
-                } catch (e: any) {
-                  toast.error(`Send failed: ${e?.message?.slice(0, 80) ?? "unknown"}`);
-                }
-              }}
-              title="Re-fire licensed training + Slack onboarding emails (idempotent)"
+              className="h-11 gap-1.5"
+              onClick={() => { close(); navigate(`/dashboard/agent/${agent.id}`); }}
             >
-              <Mail className="h-3.5 w-3.5" /> Onboard
+              <ExternalLink className="h-3.5 w-3.5" /> Full profile
             </Button>
           </div>
         )}

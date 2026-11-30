@@ -56,7 +56,7 @@ import { MyReferralLinkCard } from "@/components/agent/MyReferralLinkCard";
 import { LicenseProgressSelector } from "@/components/dashboard/LicenseProgressSelector";
 import { FreeLeadsStatusCard } from "@/components/dashboard/FreeLeadsStatusCard";
 import { RecruiterBountyCard } from "@/components/dashboard/RecruiterBountyCard";
-import { SlackJoinCard } from "@/components/recruiting/SlackJoinCard";
+import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { AgentOnboardingStepper } from "@/components/dashboard/AgentOnboardingStepper";
 import { FirstLoginGuide } from "@/components/dashboard/FirstLoginGuide";
 // v26 audit fix: AgentLinkBookTruthCard + CarrierBreakdownCard + BookTrendCard
@@ -362,6 +362,8 @@ export default function AgentCommandDashboard() {
       {/* First login: welcome + the ONE next action, before the full stepper. */}
       {agentId && <FirstLoginGuide agentId={agentId} />}
 
+      {agentId && <JoinYourTeam agentId={agentId} />}
+
       {agentId && <AgentOnboardingStepper agentId={agentId} />}
 
       {/* ── NEXT STEP CARD — what's the next concrete move ───── */}
@@ -395,11 +397,6 @@ export default function AgentCommandDashboard() {
 
       {/* ── P3: MY REFERRAL LINK ─────────────────────────────────── */}
       <MyReferralLinkCard />
-
-      <SlackJoinCard
-        compact
-        licenseStatus={meAgent?.license_status === "licensed" ? "licensed" : "unlicensed"}
-      />
 
       {/* ── 4 KPI TILES ───────────────────────────────────────── */}
       {/* MP-303: this agent's production goal + pace + projected income. */}

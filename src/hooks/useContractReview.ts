@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,15 +26,17 @@ async function fetchRoster(): Promise<ReviewRoster> {
  * Retry. A circle that is saving cannot be submitted twice.
  */
 export function useContractReview(enabled = true) {
-  const { isAdmin, isManager, isVaManager, isVa } = useAuth();
+  const { user, isAdmin, isManager, isVaManager, isVa } = useAuth();
   const canRead = isAdmin || isManager || isVaManager || isVa;
   const canEdit = isAdmin || isManager;
   const qc = useQueryClient();
-  const query = useQuery({ queryKey: CONTRACT_REVIEW_KEY, queryFn: fetchRoster, enabled: enabled && canRead, staleTime: 30_000, retry: 1 });
+  const queryKey = useMemo(() => [...CONTRACT_REVIEW_KEY, user?.id] as const, [user?.id]);
+  const active = enabled && canRead && Boolean(user?.id);
+  const query = useQuery({ queryKey, queryFn: fetchRoster, enabled: active, staleTime: 30_000, retry: 1 });
 
   // A change made in another session reaches this one as an INSERT on the audit table (scoped by row security).
-  useRealtimeTable({ table: "contract_review_events", event: "INSERT", channelSuffix: "contract-review", coalesceMs: 750, enabled: enabled && canRead }, () => {
-    void qc.invalidateQueries({ queryKey: CONTRACT_REVIEW_KEY });
+  useRealtimeTable({ table: "contract_review_events", event: "INSERT", channelSuffix: "contract-review", coalesceMs: 750, enabled: active }, () => {
+    void qc.invalidateQueries({ queryKey });
   });
 
   const inFlight = useRef<Set<string>>(new Set());
@@ -46,16 +48,16 @@ export function useContractReview(enabled = true) {
   const end = (k: string) => { inFlight.current.delete(k); setPending(new Set(inFlight.current)); };
 
   const patchAgent = useCallback((agentId: string, fn: (a: ReviewAgent) => ReviewAgent) => {
-    qc.setQueryData<ReviewRoster>(CONTRACT_REVIEW_KEY, (old) => old ? { ...old, agents: old.agents.map((a) => a.agent_id === agentId ? fn(a) : a) } : old);
-  }, [qc]);
+    qc.setQueryData<ReviewRoster>(queryKey, (old) => old ? { ...old, agents: old.agents.map((a) => a.agent_id === agentId ? fn(a) : a) } : old);
+  }, [qc, queryKey]);
   const agentNow = useCallback((agentId: string): ReviewAgent | undefined =>
-    qc.getQueryData<ReviewRoster>(CONTRACT_REVIEW_KEY)?.agents.find((a) => a.agent_id === agentId), [qc]);
+    qc.getQueryData<ReviewRoster>(queryKey)?.agents.find((a) => a.agent_id === agentId), [qc, queryKey]);
 
   const setCircle = useCallback(async (agentId: string, carrier: ReviewCarrier, confirmed: boolean, opts?: { undo?: boolean }): Promise<boolean> => {
     if (!canEdit) return false;
     const k = `${agentId}:${carrier.key}`;
     const before = agentNow(agentId);
-    const carriers = qc.getQueryData<ReviewRoster>(CONTRACT_REVIEW_KEY)?.carriers ?? [carrier];
+    const carriers = qc.getQueryData<ReviewRoster>(queryKey)?.carriers ?? [carrier];
     if (!before || !begin(k)) return false;
     const name = before.display_name;
     const was = before.marks[carrier.key] ?? null;
@@ -87,10 +89,10 @@ export function useContractReview(enabled = true) {
       });
     } finally {
       end(k);
-      if (inFlight.current.size === 0) void qc.invalidateQueries({ queryKey: CONTRACT_REVIEW_KEY });
+      if (inFlight.current.size === 0) void qc.invalidateQueries({ queryKey });
     }
     return landed;
-  }, [agentNow, canEdit, patchAgent, qc]);
+  }, [agentNow, canEdit, patchAgent, qc, queryKey]);
 
   const setLevel = useCallback(async (agentId: string, pct: number | null): Promise<{ ok: boolean; error: string | null }> => {
     if (!canEdit) return { ok: false, error: "View only." };
@@ -115,9 +117,9 @@ export function useContractReview(enabled = true) {
       return { ok: false, error: "Level did not save. Your previous level is restored; try again." };
     } finally {
       end(k);
-      if (inFlight.current.size === 0) void qc.invalidateQueries({ queryKey: CONTRACT_REVIEW_KEY });
+      if (inFlight.current.size === 0) void qc.invalidateQueries({ queryKey });
     }
-  }, [agentNow, canEdit, patchAgent, qc]);
+  }, [agentNow, canEdit, patchAgent, qc, queryKey]);
 
   const saveProfile = useCallback(async (agentId: string, v: IntakeValues): Promise<ProfileResult> => {
     const k = `${agentId}:profile`;
@@ -131,9 +133,9 @@ export function useContractReview(enabled = true) {
       return { ok: false, field: null, conflict: null, otherName: null, error: "Profile did not save. Your edits are still here; try again." };
     } finally {
       end(k);
-      if (inFlight.current.size === 0) void qc.invalidateQueries({ queryKey: CONTRACT_REVIEW_KEY });
+      if (inFlight.current.size === 0) void qc.invalidateQueries({ queryKey });
     }
-  }, [canEdit, qc]);
+  }, [canEdit, qc, queryKey]);
 
   return {
     query, roster: query.data ?? null, canRead, canEdit,

@@ -50,10 +50,11 @@ describe("dial tap wiring", () => {
   const lib = read("src/lib/leadDialTap.ts");
   const sql = read("supabase/migrations/20261112000210_pkg2_activity_truth.sql");
 
-  it("both call links in My Leads record the tap", () => {
-    expect(page).toContain('import { dialTapHandler } from "@/lib/leadDialTap";');
-    expect(page).toMatch(/<a href=\{href\} \{\.\.\.contactLinkProps\(href\)\} onClick=\{dialTapHandler\(l\.item_id\)\}/);
-    expect(page).toMatch(/<a href=\{href\} \{\.\.\.contactLinkProps\(href\)\} onClick=\{dialTapHandler\(cur\.item_id\)\}/);
+  it("both My Leads views use the shared call link that records the tap", () => {
+    expect(page).toContain('import { recordDialTap } from "@/lib/leadDialTap";');
+    expect(page).toContain("allowCall ? dialControl(l)");
+    expect(page).toContain("dialControl(cur, true)");
+    expect(page).toMatch(/<a href=\{href\}.*?onClick=\{\(\) => \{\s*setActiveId\(lead\.item_id\);\s*void recordDialTap\(lead\.item_id\)/s);
   });
 
   it("the client calls the RPC by name with the argument the function declares", () => {

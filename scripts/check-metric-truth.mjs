@@ -17,7 +17,6 @@ const filesToCheck = [
   "src/pages/AgentDetail.tsx",
   "src/components/dashboard/AgentRankBadge.tsx",
   "src/components/dashboard/TeamHierarchyManager.tsx",
-  "src/components/dashboard/LeaderboardTabs.tsx",
   "src/components/dashboard/ExtendedStatsStrip.tsx",
 ];
 

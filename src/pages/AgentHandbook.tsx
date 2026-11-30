@@ -63,11 +63,11 @@ Full scripts live at /dashboard/scripts.`,
   },
   {
     key: "leads", title: "Lead Sources + Dialer", icon: Users,
-    body: `Inbound: when a lead fills out a form on the public marketing site, they hit ReadyMode dialer. You'll get notified via the Inbound Leads cockpit at /dashboard/inbound-leads.
+    body: `Open My Leads (/dashboard/my-leads) for your assigned leads, calling availability, and follow-ups. Use Get a Dialer on that page if you need ReadyMode access. Track the request in Support Desk (/dashboard/help?tab=desk).
 
-Outbound: only after you've cleared your inbound queue. Always know your contact rate, conversion rate, and avg premium per call.
+Work your due follow-ups and record each outcome. If you expected an assignment and it is missing, open a ticket in Support Desk so the team can trace it.
 
-Don't buy leads from third-party brokers without your manager approving first. Bad leads waste your dial time and contaminate your data.`,
+Get your manager's approval before buying leads from a third-party broker.`,
   },
   {
     key: "recruiting", title: "Recruiting Your Downline", icon: Star,

@@ -7,7 +7,7 @@ const source = (file: string) => fs.readFileSync(path.resolve(__dirname, `../../
 describe("agent onboarding roadmap", () => {
   const migration = source("supabase/migrations/20260827213000_agent_onboarding_roadmap.sql");
   const roadmap = source("src/components/dashboard/AgentOnboardingStepper.tsx");
-  const portal = source("src/pages/AgentPortal.tsx");
+  const app = source("src/App.tsx");
   const command = source("src/pages/AgentCommandDashboard.tsx");
   const agentLogin = source("src/pages/AgentNumbersLogin.tsx");
   const welcome = source("supabase/functions/welcome-new-agent/index.ts");
@@ -27,7 +27,7 @@ describe("agent onboarding roadmap", () => {
   });
 
   it("puts the live roadmap on the real post-login agent dashboard", () => {
-    expect(portal).toContain("<AgentOnboardingStepper agentId={agentId}");
+    expect(app).toContain('path="/agent-portal/legacy" element={<LegacyWorkspaceRedirect to="/agent-portal" />}');
     expect(command).toContain("<AgentOnboardingStepper agentId={agentId}");
     expect(roadmap).toContain("Nothing skipped. You always know what happens next.");
     expect(roadmap).toContain('table: "messaging_identity_links"');

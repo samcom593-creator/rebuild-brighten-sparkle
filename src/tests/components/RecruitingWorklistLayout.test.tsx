@@ -136,6 +136,9 @@ function dataStatus(): HTMLDetailsElement {
 }
 
 beforeEach(() => {
+  // Keep the fixture within the recruiting worklist's rolling 90-day window.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-30T10:00:00Z"));
   window.sessionStorage.clear();
   window.localStorage.clear();
   db.hiddenFromPage = [];
@@ -154,6 +157,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

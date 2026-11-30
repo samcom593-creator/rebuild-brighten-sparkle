@@ -98,6 +98,9 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  // Keep the fixture within the recruiting worklist's rolling 90-day window.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-30T10:00:00Z"));
   // A desktop browser: only the wide query matches, as a real one would report it.
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -113,7 +116,10 @@ beforeEach(() => {
   vi.mocked(playSoundEffect).mockClear();
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("RecruitingWorklist", () => {
   it("shows full-dataset queue counts and keeps assigned-to-me distinct from org-wide", async () => {

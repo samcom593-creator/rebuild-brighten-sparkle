@@ -28,6 +28,7 @@ export const PRIVATE_PATHS = [
   "/dashboard/admin/social-media-bot", // the owner's unpublished posts, approval queue and inbound (MP-302)
   "/dashboard/system-health", // subscriptions, costs and integration accounts (MP-302)
   "/dashboard/carrier-command",
+  "/dashboard/dialer-commands",
   "/dashboard/my-day", // Sam's recurring routine and connected Todoist account
   "/dashboard/sam-todo",
   "/dashboard/admin/sam",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpenCheck, CalendarCheck, Check, Circle, Compass, Phone, ShieldCheck, UserRoundCheck, Building2 } from "lucide-react";
@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { resolveBrand } from "@/config/brand";
 import { supabase } from "@/integrations/supabase/client";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
-import { claimOnboardingPopup } from "@/lib/onboardingPopupGate";
 import { cn } from "@/lib/utils";
 
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
@@ -23,10 +22,9 @@ import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
  * and a way back to that guide. This renders two things while an agent is
  * still getting started:
  *
- *   1. A welcome dialog on their first visit (per browser, per agent), laying
- *      out the phases and one primary button for the current phase.
- *   2. A compact "Start here" card pinned above the stepper: step N of M, one
- *      action, and a button that reopens the full guide.
+ *   1. A compact "Start here" card pinned above the stepper with the next action.
+ *   2. The full guide opens on request so first-day calling and deal posting
+ *      remain reachable on arrival.
  *
  * Both disappear once the agent is settled (live / evaluated) or has closed a
  * deal. Training is deliberately an early step for everyone, licensed or not:
@@ -103,17 +101,6 @@ type ActivationStateRow = {
 
 const CONTRACT_OVERRIDES = ["contracted_with_carriers", "contracted_ahl_sent", "contracted_ethos_sent", "contracted_chubb_sent"] as const;
 const PHASE_COUNT_WORD: Record<number, string> = { 3: "Three", 4: "Four", 5: "Five", 6: "Six" };
-
-function storageKey(agentId: string) {
-  return `apex.first-login-guide.v1.${agentId}`;
-}
-function hasSeen(agentId: string): boolean {
-  try { return window.localStorage.getItem(storageKey(agentId)) === "1"; } catch { return true; }
-}
-function markSeen(agentId: string) {
-  try { window.localStorage.setItem(storageKey(agentId), "1"); }
-  catch (e) { console.warn("[first-login-guide] localStorage unavailable; the card still renders", e); }
-}
 
 /** Primary path: one own-row RPC. Returns null when it cannot answer. */
 async function readFacts(agentId: string): Promise<GuideData | null> {
@@ -252,15 +239,15 @@ function buildPhases(data: GuideData): Phase[] {
 
   list.push({
     key: "writing", icon: Phone,
-    label: "Start writing",
-    detail: "Dial, present, close. Your first deal is the finish line of onboarding.",
-    href: "/dashboard/call-center", cta: "Open the call center",
+    label: "Start calling",
+    detail: "Work your assigned leads with your manager. Record your first submitted policy in Post a Deal.",
+    href: "/dashboard/my-leads", cta: "Open My Leads",
     done: data.firstDeal || Boolean(p.closed_first_deal),
   });
   return list;
 }
 
-function PhaseAction({ phase, onClick, size }: { phase: Phase; onClick: () => void; size?: "sm" }) {
+function PhaseAction({ phase, onClick, size }: { phase: Phase; onClick?: () => void; size?: "sm" }) {
   if (!phase.href) return null;
   if (phase.external) {
     return (
@@ -298,17 +285,12 @@ export function FirstLoginGuide({ agentId }: { agentId: string }) {
   const visible = !settled && current !== null;
 
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    // One onboarding pop-up per session (src/lib/onboardingPopupGate.ts): stacked with the
-    // profile-picture prompt it froze Post a Deal until both were closed.
-    if (visible && !hasSeen(agentId) && claimOnboardingPopup("first-login-guide")) setOpen(true);
-  }, [visible, agentId]);
 
   if (!visible || !current) return null;
 
   const stepIndex = phases.findIndex((ph) => ph.key === current.key) + 1;
   const Icon = current.icon;
-  const close = () => { markSeen(agentId); setOpen(false); };
+  const close = () => setOpen(false);
   const countWord = PHASE_COUNT_WORD[phases.length] ?? String(phases.length);
 
   return (
@@ -324,7 +306,7 @@ export function FirstLoginGuide({ agentId }: { agentId: string }) {
             <p className="text-xs text-muted-foreground">{current.detail}</p>
           </div>
           <div className="flex flex-wrap gap-2 sm:ml-auto">
-            <PhaseAction phase={current} size="sm" onClick={() => markSeen(agentId)} />
+            <PhaseAction phase={current} size="sm" />
             <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
               <Compass className="mr-1.5 h-4 w-4" /> Full guide
             </Button>
@@ -332,12 +314,12 @@ export function FirstLoginGuide({ agentId }: { agentId: string }) {
         </div>
       </Card>
 
-      <Dialog open={open} onOpenChange={(next) => { if (!next) close(); else setOpen(true); }}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Welcome to {BRAND.shortName}, {data?.firstName}.</DialogTitle>
             <DialogDescription>
-              {countWord} phases, in order. You are on step {stepIndex}. Do that one now; the rest unlock as you go.
+              {countWord} setup phases. Your next step is {stepIndex}. Day 1 leads and deal posting are on your dashboard.
             </DialogDescription>
           </DialogHeader>
           <ol className="space-y-2">

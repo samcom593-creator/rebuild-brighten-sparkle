@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { PublicLinkRetry } from "@/components/invitations/PublicLinkRetry";
+import { checkPublicLink } from "@/lib/publicLinkDeadline";
 import { resolveBrand } from "@/config/brand";
 import {
   DEAD_LINK_CODES,
@@ -83,6 +85,7 @@ export default function HireLink() {
   const nav = useNavigate();
 
   const [loadingPrefill, setLoadingPrefill] = useState(true);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const [invalid, setInvalid] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [offeredTerms, setOfferedTerms] = useState<OfferedTerms | null>(null);
@@ -105,6 +108,8 @@ export default function HireLink() {
 
   useEffect(() => {
     let cancelled = false;
+    setInvalid(null);
+    setLoadingPrefill(true);
     async function load() {
       if (!token) {
         setInvalid("missing_token");
@@ -112,9 +117,8 @@ export default function HireLink() {
         return;
       }
       try {
-        const { data, error } = await supabase.rpc("get_invite_token_prefill", {
-          p_token: token,
-        });
+        const { data, error } = await checkPublicLink(signal => supabase
+          .rpc("get_invite_token_prefill", { p_token: token }).abortSignal(signal));
         if (cancelled) return;
         if (error) {
           setInvalid("lookup_failed");
@@ -152,7 +156,7 @@ export default function HireLink() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, lookupAttempt]);
 
   const canSubmit = useMemo(() => {
     return (
@@ -258,6 +262,7 @@ export default function HireLink() {
   if (invalid === "invite_already_used" && token) {
     return <ActivatedLinkResume token={token} />;
   }
+  if (invalid === "lookup_failed") return <PublicLinkRetry onRetry={() => setLookupAttempt(attempt => attempt + 1)} />;
   if (invalid) {
     return <InviteTokenInvalid reason={invalid} />;
   }

@@ -3,7 +3,7 @@
  * Licensed or Not licensed yet shows that path instead of a toggle that would not count (the
  * server reads the path from the claimed row), and a permanent link prints no expiry date.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,7 +12,11 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import JoinLink from "@/pages/JoinLink";
 // Pre-cast for vi.mocked: the generated Functions union (900+ RPCs) trips TS2589 otherwise.
-type SbRpcFnForMock = (fn: string, args?: Record<string, unknown>) => Promise<unknown>;
+type SbRpcFnForMock = (fn: string, args?: Record<string, unknown>) => {
+  abortSignal: (signal: AbortSignal) => Promise<unknown>;
+};
+const mockRpc = vi.mocked(supabase.rpc as unknown as SbRpcFnForMock);
+const mockPrefill = (result: unknown) => ({ abortSignal: () => Promise.resolve(result) });
 
 function renderJoin() {
   return render(
@@ -37,16 +41,31 @@ const prefill = (over: Record<string, unknown>) => ({
 beforeEach(() => {
   // The recipient's own toggle is a Radix Switch, which measures itself with ResizeObserver.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
-  vi.mocked(supabase.rpc as unknown as SbRpcFnForMock).mockReset();
+  mockRpc.mockReset();
   vi.mocked(supabase.functions.invoke).mockReset();
   vi.mocked(supabase.functions.invoke).mockResolvedValue({ data: { ok: true, kind: "join", application_id: "app-1", licensed: false }, error: null } as never);
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("JoinLink", () => {
+  it("offers a retry when the check stalls, then accepts a definitive answer", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    mockRpc.mockReturnValueOnce({ abortSignal: (current) => {
+      signal = current;
+      return new Promise(() => {});
+    } }).mockReturnValueOnce(mockPrefill({ data: { ok: false, reason: "invite_revoked" }, error: null }));
+    renderJoin();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(signal?.aborted).toBe(true);
+    expect(screen.getByRole("heading", { name: "This link could not be checked" })).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Retry link check" })));
+    expect(screen.getByRole("heading", { name: "This link was revoked." })).toBeInTheDocument();
+  });
+
   it("shows the license path the link was made with, not a toggle, and sends it", async () => {
-    vi.mocked(supabase.rpc as unknown as SbRpcFnForMock).mockResolvedValue(prefill({}) as never);
+    mockRpc.mockReturnValue(mockPrefill(prefill({})));
     renderJoin();
     expect(await screen.findByTestId("join-license-locked")).toHaveTextContent("Not licensed yet");
     expect(screen.queryByTestId("join-licensed-toggle")).toBeNull();
@@ -60,7 +79,7 @@ describe("JoinLink", () => {
   });
 
   it("a link made as Licensed sends licensed", async () => {
-    vi.mocked(supabase.rpc as unknown as SbRpcFnForMock).mockResolvedValue(prefill({ prefill: { full_name: "Lic Ensed", phone: "6025550198", email: "lic@example.test", license_status: "licensed", license_status_locked: true } }) as never);
+    mockRpc.mockReturnValue(mockPrefill(prefill({ prefill: { full_name: "Lic Ensed", phone: "6025550198", email: "lic@example.test", license_status: "licensed", license_status_locked: true } })));
     renderJoin();
     expect(await screen.findByTestId("join-license-locked")).toHaveTextContent("Licensed agent");
     fireEvent.click(screen.getByTestId("join-submit"));
@@ -69,10 +88,10 @@ describe("JoinLink", () => {
   });
 
   it("an open link (no license picked) keeps the recipient's own toggle, and a temporary one names its date", async () => {
-    vi.mocked(supabase.rpc as unknown as SbRpcFnForMock).mockResolvedValue(prefill({
+    mockRpc.mockReturnValue(mockPrefill(prefill({
       expires_at: "2026-11-04T15:00:00Z", permanent: false,
       prefill: { full_name: null, phone: null, email: null, license_status: null, license_status_locked: false },
-    }) as never);
+    })));
     renderJoin();
     expect(await screen.findByTestId("join-licensed-toggle")).toBeInTheDocument();
     expect(screen.queryByTestId("join-license-locked")).toBeNull();

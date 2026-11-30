@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
+import { checkPublicLink } from "@/lib/publicLinkDeadline";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +47,7 @@ function ContractJoinForm({ slug }: { slug: string }) {
     setResolving(true); setLookupError(null);
     void (async () => {
       try {
-        const r = await contractingDownlines.resolve(slug);
+        const r = await checkPublicLink(signal => contractingDownlines.resolve(slug, signal));
         if (cancelled) return;
         if (!r.data?.ok && r.status !== 404) {
           setResolved(null);

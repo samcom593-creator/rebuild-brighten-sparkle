@@ -150,3 +150,13 @@ describe("Dashboard.tsx home contract", () => {
     expect(dashboard).not.toMatch(/lazy\(\(\) => import\("@\/pages\/DashboardToday"\)\)/);
   });
 });
+
+it("lets the auth SDK own session renewal across all application routes", () => {
+  const source = path.join(root, "src");
+  const files = fs.readdirSync(source, { recursive: true, encoding: "utf8" });
+  const directRenewals = files.filter(file => (
+    /\.tsx?$/.test(file) && !file.startsWith(`tests${path.sep}`)
+    && /\brefreshSession\s*\(/.test(fs.readFileSync(path.join(source, file), "utf8"))
+  ));
+  expect(directRenewals).toEqual([]);
+});

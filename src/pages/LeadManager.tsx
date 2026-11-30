@@ -156,9 +156,9 @@ function useDebounced<T>(value: T, ms: number): T {
 
 const ROSTER_CACHE_KEY = "lead-agent-roster-v2"; // v2: rows carry is_live
 
-function readRosterCache(): AssignableAgent[] | null {
+function readRosterCache(userId: string): AssignableAgent[] | null {
   try {
-    const raw = localStorage.getItem(ROSTER_CACHE_KEY);
+    const raw = localStorage.getItem(`${ROSTER_CACHE_KEY}:${userId}`);
     if (!raw) return null;
     const rows = JSON.parse(raw) as AssignableAgent[];
     const sound = Array.isArray(rows) && rows.length > 0
@@ -169,56 +169,27 @@ function readRosterCache(): AssignableAgent[] | null {
   }
 }
 
-function writeRosterCache(rows: AssignableAgent[]) {
+function writeRosterCache(userId: string, rows: AssignableAgent[]) {
   try {
-    localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(rows));
+    localStorage.setItem(`${ROSTER_CACHE_KEY}:${userId}`, JSON.stringify(rows));
   } catch {
     return; // storage unavailable (private window) — the roster just won't survive reloads
   }
 }
 
-// The roster both pickers tap from. Design rule after two field failures: the list is
-// NEVER allowed to render dead.
-// (1) An expired tab token THROWS from the rpc, and the old self-heal ran only on the
-//     EMPTY branch — so the one failure Sam actually hits (401 after the tab sat open
-//     overnight) skipped the session refresh entirely and went straight to a red wall.
-//     Both branches heal now: error → refresh → retry; empty-with-session → refresh → retry.
-// (2) The last good roster is cached in localStorage and rendered whenever the live read
-//     has nothing, so mid-flap or mid-heal Sam still sees tappable agents with a quiet
-//     "refreshing" note instead of an error wall. The wall remains only for a cold cache
-//     plus a hard failure, and while in that state the query retries itself every 20s.
+// Both pickers use the last successful roster for the current account when a
+// live read fails. Ordinary reads and retries use the SDK's session lifecycle.
 function useAgentRoster() {
+  const { user } = useAuth();
+  const userId = user?.id;
   const q = useQuery<AssignableAgent[]>({
-    queryKey: ["assignable-agents-all"],
+    queryKey: ["assignable-agents-all", userId],
+    enabled: Boolean(userId),
     queryFn: async () => {
-      const fetchAgents = async () => {
-        const { data, error } = await rpc("lead_assignable_agents", { p_search: null });
-        if (error) throw error;
-        return (data as AssignableAgent[]) ?? [];
-      };
-      let rows: AssignableAgent[];
-      try {
-        rows = await fetchAgents();
-      } catch (firstErr) {
-        // A 401/expired token lands HERE, not in the empty branch. refreshSession
-        // resolves {data,error} (no throw); the retried fetch is the real verdict.
-        await supabase.auth.refreshSession();
-        try {
-          rows = await fetchAgents();
-        } catch {
-          throw firstErr instanceof Error ? firstErr : new Error("Could not load agents");
-        }
-      }
-      if (rows.length === 0) {
-        // The gate returns an empty list WITH NO ERROR when the caller resolves
-        // unauthenticated (documented session-wipe history) — heal that path too.
-        const { data: s } = await supabase.auth.getSession();
-        if (s.session) {
-          await supabase.auth.refreshSession();
-          rows = await fetchAgents();
-        }
-      }
-      if (rows.length > 0) writeRosterCache(rows);
+      const { data, error } = await rpc("lead_assignable_agents", { p_search: null });
+      if (error) throw error;
+      const rows = (data as AssignableAgent[]) ?? [];
+      if (userId && rows.length > 0) writeRosterCache(userId, rows);
       return rows;
     },
     retry: 1,
@@ -231,7 +202,7 @@ function useAgentRoster() {
     refetchOnWindowFocus: true,
     refetchInterval: (query) => (query.state.status === "error" ? 20_000 : false),
   });
-  const fallback = useMemo(() => readRosterCache() ?? [], []);
+  const fallback = useMemo(() => userId ? readRosterCache(userId) ?? [] : [], [userId]);
   const roster = q.data && q.data.length > 0 ? q.data : fallback;
   // True when what's on screen is the cached list, not a confirmed live read.
   const degraded = roster.length > 0 && (q.isError || !q.data || q.data.length === 0);
@@ -491,32 +462,7 @@ export default function LeadManager() {
   // Shared tap-roster (see useAgentRoster above) — the same list BundleManage taps from.
   const agentsRoster = useAgentRoster();
   const agents = agentsRoster.roster;
-  const refreshAgents = async () => {
-    // Always refetch, even if the session refresh itself errors — the refetch
-    // is what repopulates the list once the token is good again.
-    try { await supabase.auth.refreshSession(); } finally { agentsRoster.refetch(); }
-  };
-  // Keep the tab's token alive so the rpcs never fire with a dead one: on every
-  // return to the tab (and on mount) refresh when expiry is inside two minutes.
-  // This is the failure Sam kept hitting — a tab left open overnight, then
-  // "login to this tab may have expired" on the first tap of the day.
-  useEffect(() => {
-    const nudge = async () => {
-      if (document.visibilityState !== "visible") return;
-      const { data } = await supabase.auth.getSession();
-      const expMs = (data.session?.expires_at ?? 0) * 1000;
-      if (!data.session || expMs - Date.now() < 120_000) {
-        await supabase.auth.refreshSession();
-      }
-    };
-    void nudge();
-    document.addEventListener("visibilitychange", nudge);
-    window.addEventListener("focus", nudge);
-    return () => {
-      document.removeEventListener("visibilitychange", nudge);
-      window.removeEventListener("focus", nudge);
-    };
-  }, []);
+  const refreshAgents = () => { void agentsRoster.refetch(); };
   // internal-nav-href-allow:auth-recovery — a dead/stale session needs a full app reboot, not an in-SPA nav that keeps the broken client in memory.
   const goLogin = () => window.location.assign("/login");
 

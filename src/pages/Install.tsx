@@ -120,13 +120,12 @@ export default function Install() {
 
       // Success - verify OTP token to create session instantly
       if (data?.success && data?.tokenHash) {
-        const { error: verifyError } = await supabase.auth.verifyOtp({
-          email: data.email,
+        const { data: verified, error: verifyError } = await supabase.auth.verifyOtp({
           token_hash: data.tokenHash,
           type: "magiclink"
         });
 
-        if (verifyError) {
+        if (verifyError || !verified.session) {
           console.error("OTP verify error:", verifyError);
           toast.error("Login failed. Please try again.");
           return;
@@ -139,7 +138,8 @@ export default function Install() {
 
       // Session returned directly (password login)
       if (data?.session) {
-        await supabase.auth.setSession(data.session);
+        const { data: installed, error: sessionError } = await supabase.auth.setSession(data.session);
+        if (sessionError || !installed.session) throw sessionError ?? new Error("Could not start a session");
         toast.success(`Welcome back${data.name ? `, ${data.name.split(' ')[0]}` : ''}!`);
         navigate("/agent-portal", { replace: true });
         return;

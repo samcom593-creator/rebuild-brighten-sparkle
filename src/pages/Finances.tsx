@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
   DollarSign, AlertTriangle, TrendingUp, TrendingDown, RefreshCw,
-  Activity, ShieldCheck, ShieldAlert, Users, Clock, CheckCircle2,
+  Activity, ShieldCheck, ShieldAlert, Users, Clock, CheckCircle2, BookOpen, ReceiptText,
   ChevronLeft, ChevronRight, Download, Info,
 } from "lucide-react";
 import {
@@ -21,7 +21,6 @@ import { useRolePreview } from "@/hooks/useRolePreview";
 import { CommissionsDashboard } from "@/components/finances/CommissionsDashboard";
 import { PersonalPolicyBook } from "@/components/finances/PersonalPolicyBook";
 import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
-import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -846,23 +845,33 @@ export function FinanceWorkspaceView({ tab, onTabChange, canManage, children }: 
   children: ReactNode;
 }) {
   const visibleTab = tab === "management" && !canManage ? "policies" : tab;
+  const sections = [
+    { id: "policies", label: "Policy book", hint: "Carrier status", icon: BookOpen },
+    { id: "personal", label: "Commissions", hint: "Payments and estimates", icon: ReceiptText },
+    ...(canManage ? [{ id: "management", label: "Management", hint: "Agency reconciliation", icon: Users }] : []),
+  ];
   return (
-    <div className="page-enter mx-auto w-full max-w-7xl space-y-5 px-4 pb-24 sm:px-6">
-      <PageHeader
-        eyebrow="Your business"
-        eyebrowIcon={<DollarSign className="h-3 w-3" />}
-        title="Finances"
-        subtitle="Policy status. Commission payments. Payout rates."
-      />
+    <div className="page-enter mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6">
+      <header className="mb-5 border-b border-border pb-5">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Finances</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Check policy status, then reconcile commission payments against your carrier records.</p>
+      </header>
       <Tabs value={visibleTab} onValueChange={value => {
         if (value === "personal" || value === "policies" || (value === "management" && canManage)) onTabChange(value);
-      }}>
-        <TabsList className={`grid h-auto w-full gap-1 rounded-lg border border-border bg-card p-1 sm:inline-flex sm:w-auto ${canManage ? "grid-cols-3" : "grid-cols-2"}`}>
-          <TabsTrigger className="min-h-11 min-w-0 whitespace-normal px-2 text-sm font-bold leading-tight sm:px-4" value="policies">Policy book</TabsTrigger>
-          <TabsTrigger className="min-h-11 min-w-0 whitespace-normal px-2 text-sm font-bold leading-tight sm:px-4" value="personal">Commissions</TabsTrigger>
-          {canManage && <TabsTrigger className="min-h-11 min-w-0 whitespace-normal px-2 text-sm font-bold leading-tight sm:px-4" value="management">Management</TabsTrigger>}
+      }} className="grid min-w-0 gap-4 lg:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)] lg:gap-7">
+        <TabsList aria-label="Finance sections" className={cn("grid h-auto w-full items-stretch gap-0.5 rounded-none border-b border-border bg-transparent p-0 lg:sticky lg:top-3 lg:self-start lg:grid-cols-1 lg:border-b-0 lg:border-r lg:pr-3", canManage ? "grid-cols-3" : "grid-cols-2")}>
+          {sections.map(({ id, label, hint, icon: Icon }) => (
+            <TabsTrigger key={id} value={id} aria-label={label}
+              className="flex min-h-12 min-w-0 flex-col gap-1 whitespace-normal rounded-none border-b-2 border-transparent p-2 text-center text-xs font-semibold text-muted-foreground shadow-none data-[state=active]:border-info data-[state=active]:bg-info/5 data-[state=active]:text-foreground data-[state=active]:shadow-none sm:text-sm lg:min-h-16 lg:flex-row lg:justify-start lg:gap-3 lg:border-b-0 lg:border-l-2 lg:px-3 lg:text-left">
+              <Icon className="h-4 w-4 shrink-0" aria-hidden />
+              <span>
+                <span className="block">{label}</span>
+                <span className="hidden text-xs font-normal text-muted-foreground lg:block">{hint}</span>
+              </span>
+            </TabsTrigger>
+          ))}
         </TabsList>
-        <TabsContent className="mt-5" value={visibleTab}>{children}</TabsContent>
+        <TabsContent className="mt-0 min-w-0" value={visibleTab}>{children}</TabsContent>
       </Tabs>
     </div>
   );

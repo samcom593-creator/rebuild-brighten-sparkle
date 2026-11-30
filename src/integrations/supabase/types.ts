@@ -211247,6 +211247,21 @@ export type Database = {
       }
       sync_health_summary: { Args: never; Returns: Json }
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
+      team_checkin_workspace: {
+        Args: { p_agent_id?: string | null }
+        Returns: Json
+      }
+      save_team_checkin: {
+        Args: {
+          p_agent_id: string
+          p_meeting_id: string
+          p_commitment: string | null
+          p_complete: boolean
+          p_due_on: string | null
+          p_transcript_url: string | null
+        }
+        Returns: undefined
+      }
       team_carrier_book_summary: { Args: never; Returns: Json }
       team_carrier_contract_status: {
         Args: { p_agent_id: string }

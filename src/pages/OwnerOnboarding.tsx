@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
+import { useTeamCheckins } from "@/components/team/TeamCheckInPanel";
 import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,15 +16,17 @@ import { ageDays, dueForOnboarding, groupOnboardingOwners, needsReconciliation, 
   onboardingStages, phoenixDay, summarizeOnboarding, type OnboardingAgent, type OnboardingDashboard } from "@/lib/ownerOnboarding";
 import { formatMoney } from "@/lib/leaderboardBoard";
 
-const lanes = ["Onboarding", "Follow-ups", "Recovery", "Reconcile", "All agents"] as const;
+const primaryLanes = ["Needs attention", "Get licensed", "Get contracted", "First deal"] as const;
+const moreLanes = ["Owner check-ins", "Bring back", "Reconcile", "All agents"] as const;
+const lanes = [...primaryLanes, ...moreLanes] as const;
 type Lane = typeof lanes[number];
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 12;
 const inputClass = "min-h-11 rounded-md border border-input bg-background px-3 text-sm";
 
 export default function OwnerOnboarding() {
   usePageTitle("Master onboarding");
   const { user } = useAuth();
-  const [lane, setLane] = useState<Lane>("Onboarding");
+  const [lane, setLane] = useState<Lane>("Needs attention");
   const [owner, setOwner] = useState("");
   const [leg, setLeg] = useState("");
   const [stage, setStage] = useState("");
@@ -42,21 +45,42 @@ export default function OwnerOnboarding() {
     },
   });
   const data = query.data;
+  const { data: teamDeadlines } = useTeamCheckins(null, !!user?.id);
   const owners = useMemo(() => groupOnboardingOwners(data?.agents ?? []), [data]);
   const ownerRows = owner ? owners.find((item) => item.id === owner)?.rows ?? [] : data?.agents ?? [];
   const legs = [...new Map(ownerRows.flatMap((row) => row.leg_id ? [[row.leg_id, row.leg_name] as const] : [])).entries()]
     .sort((a, b) => (a[1] ?? "").localeCompare(b[1] ?? ""));
   const scope = leg ? ownerRows.filter((row) => row.leg_id === leg) : ownerRows;
   const find = search.trim().toLowerCase();
+  const today = data?.today ?? "";
+  const leadsTeam = new Set(owners.filter((group) => group.legs > 0).map((group) => group.id));
+  function inLane(agent: OnboardingAgent, selected: Lane) {
+    const onboarding = agent.active && !agent.first_posted && !needsRecovery(agent, today);
+    if (selected === "Needs attention") return agent.active && dueForOnboarding(agent, today);
+    if (selected === "Get licensed") return onboarding && agent.stage === "Licensing";
+    if (selected === "Get contracted") return onboarding && !agent.contracted && agent.stage !== "Licensing";
+    if (selected === "First deal") return onboarding && agent.contracted;
+    if (selected === "Owner check-ins") return agent.active && (agent.leader || leadsTeam.has(agent.id));
+    if (selected === "Bring back") return needsRecovery(agent, today);
+    return selected !== "Reconcile" || needsReconciliation(agent);
+  }
+  function selectLane(selected: Lane) {
+    setLane(selected);
+    setStage("");
+    setLimit(PAGE_SIZE);
+  }
   const rows = data ? scope.filter((agent) => {
     if (stage && agent.stage !== stage) return false;
     if (find && ![agent.name, agent.manager_name, agent.owner_name, agent.leg_name, agent.ethos_agency]
       .some((value) => value?.toLowerCase().includes(find))) return false;
-    if (lane === "Onboarding") return agent.active && !agent.first_posted && !needsRecovery(agent, data.today);
-    if (lane === "Follow-ups") return dueForOnboarding(agent, data.today);
-    if (lane === "Recovery") return needsRecovery(agent, data.today);
-    return lane !== "Reconcile" || needsReconciliation(agent);
-  }).map((agent) => ({ agent, action: nextOnboardingAction(agent, data.today), due: dueForOnboarding(agent, data.today) }))
+    return inLane(agent, lane);
+  }).map((agent) => ({
+    agent,
+    action: lane === "Owner check-ins" && (!agent.follow_up_on || agent.follow_up_on > today)
+      ? { text: "Review their team production, due commitments and next hire.", priority: 3 }
+      : nextOnboardingAction(agent, data.today),
+    due: dueForOnboarding(agent, data.today),
+  }))
     .sort((a, b) => Number(b.due) - Number(a.due) || a.action.priority - b.action.priority ||
       (a.agent.hire_day ?? a.agent.record_day).localeCompare(b.agent.hire_day ?? b.agent.record_day) || a.agent.name.localeCompare(b.agent.name)) : [];
   const metrics = data ? summarizeOnboarding(scope, data.today) : null;
@@ -70,24 +94,63 @@ export default function OwnerOnboarding() {
 
   return (
     <main className="page-enter mx-auto w-full max-w-7xl space-y-6 px-4 pb-24 sm:px-6">
-      <PageHeader title="Master onboarding" subtitle="Owner legs, contracting, first production and agent recovery." accent="emerald" eyebrowIcon={<ClipboardList className="h-4 w-4" />} eyebrow="Agency operations" />
-      <nav aria-label="Onboarding workflows" className="flex flex-wrap gap-2">
-        <Button variant="outline" asChild><Link to="/dashboard/grow">Recruit and invite</Link></Button>
-        <Button variant="outline" asChild><Link to="/dashboard/contracting">Contracting review</Link></Button>
-        <Button variant="outline" asChild><Link to="/dashboard/team-recovery">Recovery calls</Link></Button>
-        <Button variant="outline" asChild><a href={MGN_CONTRACTING_URL} target="_blank" rel="noopener noreferrer">MGN Agent Hub</a></Button>
-      </nav>
+      <PageHeader title="Master onboarding" subtitle="See who needs attention, what they need next, and who is ready to produce." accent="emerald" eyebrowIcon={<ClipboardList className="h-4 w-4" />} eyebrow="Agency operations" />
+      <Button variant="outline" asChild><Link to="/dashboard/team?view=deadlines">{teamDeadlines ? `${teamDeadlines.due_count} due · Team deadlines` : "Team deadlines"}</Link></Button>
       {query.isPending && <p role="status">Loading onboarding and carrier records…</p>}
       {query.isError && <div className="space-y-2 rounded-lg border p-4"><p role="alert">Onboarding records could not be refreshed.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>}
       {data && metrics && <>
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <p>MGN snapshot {phoenixDay(data.mgn_fetched_at) ?? "unavailable"} · Ethos hierarchy {data.ethos_snapshot_on ?? "unavailable"} · Phoenix dates</p>
-          {!data.mgn_fetched_at || (ageDays(data.today, data.mgn_fetched_at) ?? 0) >= 2 ? (
-            <p role="status" className="font-medium text-foreground">MGN data needs a refresh. Check the workbook before escalating a missing handoff.</p>
-          ) : null}
-          {data.production_degraded && <p role="status" className="font-medium text-foreground">Some production feeds are stale. Deal counts and recovery candidates need carrier verification.</p>}
-        </div>
-        <section aria-label="Onboarding metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+        <section aria-labelledby="onboarding-worklist" className="space-y-3">
+          <h2 id="onboarding-worklist" className="text-xl font-semibold">What needs to happen next</h2>
+          <div role="group" aria-label="Onboarding steps" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {primaryLanes.map((item) => <button key={item} type="button" aria-pressed={item === lane}
+              className="rounded-lg border bg-card px-3 py-2 text-left hover:bg-muted/50 aria-pressed:border-primary aria-pressed:bg-primary/10"
+              onClick={() => selectLane(item)}>
+              <span className="block text-xl font-semibold tabular-nums">{scope.filter((agent) => inLane(agent, item)).length}</span>
+              <span className="block text-sm font-medium">{item}</span>
+            </button>)}
+          </div>
+          <div role="group" aria-label="Other queues" className="flex flex-wrap gap-2">
+            {moreLanes.map((item) => <Button key={item} variant={item === lane ? "default" : "outline"} aria-pressed={item === lane}
+              onClick={() => selectLane(item)}>{item}</Button>)}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <Input type="search" aria-label="Search agents or teams" placeholder="Search agents or teams" value={search}
+              onChange={(event) => { setSearch(event.target.value); setLimit(PAGE_SIZE); }} />
+            <select className={inputClass} aria-label="Filter owner" value={owner} onChange={(event) => selectOwner(event.target.value)}>
+              <option value="">All owners</option>
+              {owners.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+            <select className={inputClass} aria-label="Filter leg" value={leg}
+              onChange={(event) => { setLeg(event.target.value); setLimit(PAGE_SIZE); }}>
+              <option value="">All legs</option>
+              {legs.map(([id, name]) => <option key={id} value={id}>{name ?? "Unnamed leg"}</option>)}
+            </select>
+            <select className={inputClass} aria-label="Filter stage" value={stage}
+              onChange={(event) => { setStage(event.target.value); setLimit(PAGE_SIZE); }}>
+              <option value="">All stages</option>
+              {onboardingStages.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </div>
+          {data.production_degraded && (lane === "Bring back" || lane === "First deal") &&
+            <p className="text-sm text-muted-foreground">Some production feeds are stale. Verify the last deal with the carrier.</p>}
+          <p className="text-sm text-muted-foreground">{rows.length} {rows.length === 1 ? "agent" : "agents"}</p>
+          {!rows.length && <p className="rounded-lg border p-4">No agents match these filters.</p>}
+          {rows.slice(0, limit).map(({ agent, action, due }) => <AgentRow key={agent.id} agent={agent} data={data} action={action.text} due={due} />)}
+          {rows.length > limit && <Button variant="outline" onClick={() => setLimit(limit + PAGE_SIZE)}>Show more agents</Button>}
+          {lane === "Reconcile" && unmatched.length > 0 && <details className="rounded-xl border bg-card p-4">
+            <summary className="cursor-pointer font-semibold">Source rows without a Galaxy match ({unmatched.length})</summary>
+            <p className="mt-2 text-sm text-muted-foreground">Verify the NPN and link the existing agent in Galaxy before creating a second record.</p>
+            <ul className="mt-3 divide-y">
+              {unmatched.map((row, index) => <li key={`${row.source}-${row.row_no ?? index}-${row.name}`} className="py-2 text-sm">
+                {row.name} · {row.source}{row.row_no ? ` row ${row.row_no}` : ""}{row.comp ? ` · Comp ${row.comp}` : ""}
+                {row.state ? ` · ${row.source === "MGN" ? `Sent to Ethos: ${row.state}` : row.state}` : ""}
+              </li>)}
+            </ul>
+          </details>}
+        </section>
+        <details className="rounded-xl border bg-card p-4">
+          <summary className="cursor-pointer font-semibold">Onboarding metrics and source dates</summary>
+        <section aria-label="Onboarding metrics" className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
           {[
             ["90-day confirmed hires", metrics.hires],
             ["In field by Day 2", `${metrics.fieldOnTime} / ${metrics.hires}`],
@@ -100,7 +163,15 @@ export default function OwnerOnboarding() {
             <p className="text-2xl font-semibold tabular-nums">{value}</p><p className="text-sm text-muted-foreground">{label}</p>
           </div>)}
         </section>
-        <details className="rounded-xl border bg-card p-4" open>
+        <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+          <p>MGN snapshot {phoenixDay(data.mgn_fetched_at) ?? "unavailable"} · Ethos hierarchy {data.ethos_snapshot_on ?? "unavailable"} · Phoenix dates</p>
+          {!data.mgn_fetched_at || (ageDays(data.today, data.mgn_fetched_at) ?? 0) >= 2 ? (
+            <p role="status" className="font-medium text-foreground">MGN data needs a refresh. Check the workbook before escalating a missing handoff.</p>
+          ) : null}
+          {data.production_degraded && <p role="status" className="font-medium text-foreground">Some production feeds are stale. Deal counts and recovery candidates need carrier verification.</p>}
+        </div>
+        </details>
+        <details className="rounded-xl border bg-card p-4">
           <summary className="cursor-pointer text-base font-semibold">Owner and leg map</summary>
           <p className="mt-2 text-sm text-muted-foreground">Galaxy reporting lines and identified Ethos heads establish legs. Comp shows the recorded rate. Selecting an owner also scopes the metrics and queues.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -121,47 +192,14 @@ export default function OwnerOnboarding() {
             })}
           </div>
         </details>
-        <section aria-labelledby="onboarding-worklist" className="space-y-3">
-          <h2 id="onboarding-worklist" className="text-xl font-semibold">Agent worklist</h2>
-          <div role="group" aria-label="Agent queues" className="flex flex-wrap gap-2">
-            {lanes.map((item) => <Button key={item} variant={item === lane ? "default" : "outline"} aria-pressed={item === lane}
-              onClick={() => { setLane(item); setStage(""); setLimit(PAGE_SIZE); }}>{item}</Button>)}
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <Input type="search" aria-label="Search agents or teams" placeholder="Search agents or teams" value={search}
-              onChange={(event) => { setSearch(event.target.value); setLimit(PAGE_SIZE); }} />
-            <select className={inputClass} aria-label="Filter owner" value={owner} onChange={(event) => selectOwner(event.target.value)}>
-              <option value="">All owners</option>
-              {owners.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-            </select>
-            <select className={inputClass} aria-label="Filter leg" value={leg}
-              onChange={(event) => { setLeg(event.target.value); setLimit(PAGE_SIZE); }}>
-              <option value="">All legs</option>
-              {legs.map(([id, name]) => <option key={id} value={id}>{name ?? "Unnamed leg"}</option>)}
-            </select>
-            <select className={inputClass} aria-label="Filter stage" value={stage}
-              onChange={(event) => { setStage(event.target.value); setLimit(PAGE_SIZE); }}>
-              <option value="">All stages</option>
-              {onboardingStages.map((item) => <option key={item}>{item}</option>)}
-            </select>
-          </div>
-          <p className="text-sm text-muted-foreground">{rows.length} {rows.length === 1 ? "agent" : "agents"}</p>
-          {!rows.length && <p className="rounded-lg border p-4">No agents match these filters.</p>}
-          {rows.slice(0, limit).map(({ agent, action, due }) => <AgentRow key={agent.id} agent={agent} data={data} action={action.text} due={due} />)}
-          {rows.length > limit && <Button variant="outline" onClick={() => setLimit(limit + PAGE_SIZE)}>Show more agents</Button>}
-          {lane === "Reconcile" && unmatched.length > 0 && <details className="rounded-xl border bg-card p-4">
-            <summary className="cursor-pointer font-semibold">Source rows without a Galaxy match ({unmatched.length})</summary>
-            <p className="mt-2 text-sm text-muted-foreground">Verify the NPN and link the existing agent in Galaxy before creating a second record.</p>
-            <ul className="mt-3 divide-y">
-              {unmatched.map((row, index) => <li key={`${row.source}-${row.row_no ?? index}-${row.name}`} className="py-2 text-sm">
-                {row.name} · {row.source}{row.row_no ? ` row ${row.row_no}` : ""}{row.comp ? ` · Comp ${row.comp}` : ""}
-                {row.state ? ` · ${row.source === "MGN" ? `Sent to Ethos: ${row.state}` : row.state}` : ""}
-              </li>)}
-            </ul>
-          </details>}
-        </section>
         <details className="rounded-xl border bg-card p-4">
           <summary className="cursor-pointer font-semibold">Onboarding operating cadence</summary>
+          <nav aria-label="Onboarding workflows" className="mt-3 flex flex-wrap gap-2">
+            <Button variant="outline" asChild><Link to="/dashboard/grow">Recruit and invite</Link></Button>
+            <Button variant="outline" asChild><Link to="/dashboard/contracting">Contracting review</Link></Button>
+            <Button variant="outline" asChild><Link to="/dashboard/team-recovery">Recovery calls</Link></Button>
+            <Button variant="outline" asChild><a href={MGN_CONTRACTING_URL} target="_blank" rel="noopener noreferrer">MGN Agent Hub</a></Button>
+          </nav>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
             <li>Hire day. Verify owner, agent identity, license states and welcome communication. Route licensed hires through the MGN link.</li>
             <li>Within two days. Clear intake holds, confirm MGN handoff, and log a follow-up date. Day 2 field entry uses Phoenix weekdays and activity evidence.</li>
@@ -180,8 +218,9 @@ function AgentRow({ agent, data, action, due }: {agent: OnboardingAgent; data: O
   const contractDay = phoenixDay(agent.contracted_at);
   const contractToDeal = contractDay && agent.first_posted && contractDay <= agent.first_posted
     ? ageDays(agent.first_posted, contractDay) : null;
-  return <details className="rounded-xl border bg-card">
-    <summary className="cursor-pointer p-4">
+  return <article className="rounded-xl border bg-card">
+    <div className="flex flex-wrap items-start justify-between gap-3 p-4">
+      <div className="min-w-0">
       <span className="inline font-semibold">{agent.name}</span>
       <span className="ml-2 rounded-md bg-muted px-2 py-1 text-sm">{agent.stage}</span>
       {due && <span className="ml-2 text-sm font-semibold text-primary">Due</span>}
@@ -189,9 +228,17 @@ function AgentRow({ agent, data, action, due }: {agent: OnboardingAgent; data: O
         {[agent.owner_name, agent.leg_name && agent.leg_name !== agent.owner_name ? agent.leg_name : null,
           hireAge !== null ? `${hireAge} days since hire` : null, agent.days_to_first !== null ? `First deal in ${agent.days_to_first}d` : null].filter(Boolean).join(" · ")}
       </span>
-      <span className="mt-1 block text-sm">{action}</span>
-    </summary>
-    <div className="space-y-3 border-t p-4">
+      <span className="mt-1 block text-sm font-medium">{action}</span>
+      {agent.follow_up_on && <span className="mt-1 block text-sm text-muted-foreground">Follow-up {agent.follow_up_on}</span>}
+      </div>
+      <Button variant="outline" size="sm" className="min-h-11" asChild>
+        {agent.active ? <Link to={`/dashboard/team?person=${encodeURIComponent(agent.id)}`}>Open check-in</Link>
+          : <Link to="/dashboard/team-recovery?tab=recovery">Open recovery</Link>}
+      </Button>
+    </div>
+    <details>
+      <summary className="cursor-pointer border-t px-4 py-2 text-sm text-muted-foreground">Onboarding evidence</summary>
+      <div className="space-y-3 p-4 pt-2">
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <Fact label="Manager and comp" value={`${agent.manager_name ?? "Unassigned"} · ${agent.comp === null ? "Comp unrecorded" : `${agent.comp}%`}`} />
         <Fact label="License" value={`${agent.license || "Unknown"}${agent.license_step ? ` · ${humanize(agent.license_step)}` : ""}${agent.has_states ? " · States on file" : ""}`} />
@@ -238,8 +285,9 @@ function AgentRow({ agent, data, action, due }: {agent: OnboardingAgent; data: O
         {agent.review_reason && <p className="text-sm text-muted-foreground">Intake review: {humanize(agent.review_reason)}</p>}
         {agent.can_follow_up && <ProductionFollowUpEditor id={agent.id} name={agent.name} today={data.today} due={agent.follow_up_on} note={agent.follow_up_note} />}
       </div>
-    </div>
-  </details>;
+      </div>
+    </details>
+  </article>;
 }
 
 function Fact({ label, value }: {label: string; value: string}) {

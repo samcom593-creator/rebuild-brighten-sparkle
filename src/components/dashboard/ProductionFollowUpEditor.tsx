@@ -30,6 +30,7 @@ export function ProductionFollowUpEditor({ id, name, today, due, note }: {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["owner-production-worklist"] }),
         client.invalidateQueries({ queryKey: ["owner-onboarding-dashboard"] }),
+        client.invalidateQueries({ queryKey: ["team-checkins"] }),
       ]);
       setOpen(false);
     },

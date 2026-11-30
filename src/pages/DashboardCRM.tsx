@@ -32,6 +32,7 @@ import { BringBackList } from "@/components/team/BringBackList";
 import { ContractingCallList } from "@/components/team/ContractingCallList";
 import { LicensedHireClockTab } from "@/components/team/LicensedHireClockTab";
 import { TeamList } from "@/components/team/TeamList";
+import { TeamCheckInDeadlines, TeamCheckInPanel, useTeamCheckins } from "@/components/team/TeamCheckInPanel";
 import { TeamPersonDrawer, type TeamPersonManage } from "@/components/team/TeamPersonDrawer";
 
 /**
@@ -56,9 +57,10 @@ interface RosterContact {
   phone: string | null;
 }
 
-type Mode = "team" | "bring_back" | "attendance" | "work" | "link" | "clock" | "logins";
+type Mode = "team" | "deadlines" | "bring_back" | "attendance" | "work" | "link" | "clock" | "logins";
 const VIEWS: Array<{ key: Mode; label: string; param: string; icon: typeof Users; adminOnly?: boolean; adminOrManager?: boolean }> = [
   { key: "team", label: "Team", param: "team", icon: Users },
+  { key: "deadlines", label: "Deadlines", param: "deadlines", icon: Clock, adminOrManager: true },
   // MP-TEAM-BRING-BACK (2026-11-27). Sam: "the ones that I can bring back with contracts and all." Everyone off the roster
   // who holds a contract, wrote business or holds Sam's Ethos contract with no account here (src/components/team/BringBackList.tsx).
   { key: "bring_back", label: "Bring back", param: "bring-back", icon: Undo2 },
@@ -151,7 +153,11 @@ export default function DashboardCRM() {
   useRealtimeTable({ table: "production_external_daily_snapshots", channelSuffix: "crm-production", coalesceMs: CRM_COALESCE_MS }, refreshRoster);
   useRealtimeTable({ table: "production_external_deals", channelSuffix: "crm-production", coalesceMs: CRM_COALESCE_MS }, refreshRoster);
 
+  const { data: checkinWorkspace } = useTeamCheckins(null, canManage);
   const rows = useMemo(() => rosterQuery.data ?? [], [rosterQuery.data]);
+  const checkinByAgent = useMemo(() => new Map(
+    checkinWorkspace?.recent_checkins.map((item) => [item.agent_id, item.last_checkin]),
+  ), [checkinWorkspace]);
   const team = useTeamWorkspace(rows, !rosterQuery.isLoading);
   const facts = useTeamFacts(team.contractingEnabled);
   const factsById = useMemo(() => new Map((facts.facts?.people ?? []).map((p) => [p.agent_id, p] as const)), [facts.facts]);
@@ -159,8 +165,11 @@ export default function DashboardCRM() {
   // Authorised like the roster, so everyone who reads the list reads these; read apart so a failure here cannot hide the list.
   const profiles = useTeamProfiles(!authLoading && !!user);
   const members = useMemo<TeamMember[]>(
-    () => rows.map((row) => ({ row, facts: factsById.get(row.agent_id) ?? null, profile: profiles.data ? profiles.data[row.agent_id] ?? null : null })),
-    [rows, factsById, profiles.data],
+    () => rows.map((row) => ({
+      row, facts: factsById.get(row.agent_id) ?? null, profile: profiles.data?.[row.agent_id] ?? null,
+      lastCheckin: checkinByAgent.get(row.agent_id),
+    })),
+    [rows, factsById, profiles.data, checkinByAgent],
   );
   const factsState = !facts.canRead ? "none" : facts.facts ? "ready" : facts.query.isError ? "error" : "loading";
   const profileState = profiles.data ? "ready" : profiles.isError ? "error" : "loading";
@@ -440,6 +449,7 @@ export default function DashboardCRM() {
             myAgentId={myAgentId}
             showUpline={seesOthers}
             selectedId={team.selectedId}
+            meetingEnabled={canManage}
             onOpenPerson={team.openPerson}
             emptyAction={emptyAction}
             pageActions={moreMenu}
@@ -451,6 +461,8 @@ export default function DashboardCRM() {
             profileState={profileState}
             onRetryProfiles={() => { void profiles.refetch(); }}
           />
+        ) : mode === "deadlines" && canManage ? (
+          <TeamCheckInDeadlines />
         ) : mode === "bring_back" ? (
           <BringBackList onRestored={refreshAll} rosterCount={rows.length} />
         ) : mode === "attendance" ? (
@@ -474,6 +486,11 @@ export default function DashboardCRM() {
         profile={team.selectedId && profiles.data ? profiles.data[team.selectedId] ?? null : null}
         profileState={profileState}
         manage={manage}
+        checkin={canManage && team.row && !team.row.is_sync_only
+          ? <TeamCheckInPanel key={team.row.agent_id} member={{
+            row: team.row, facts: personFacts ?? null, profile: profiles.data?.[team.row.agent_id] ?? null,
+          }} members={members} today={todayKey} openPerson={team.openPerson} />
+          : undefined}
         onOpenContracting={(id) => {
           // Drive the URL: ?view=contracting is what this page reads, ?review= is what the review follows (and what a
           // shared link carries); dropping ?person= closes the drawer.

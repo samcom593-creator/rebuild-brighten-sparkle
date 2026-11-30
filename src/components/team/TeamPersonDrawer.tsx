@@ -148,7 +148,7 @@ function ProfileDetails({ profile, row }: { profile: TeamProfile; row: RosterRow
  * lives in the contracting review, so there is one place to confirm a carrier; this drawer only says where that stands
  * and links to it.
  */
-export function TeamPersonDrawer({ open, onOpenChange, row, onOpenContracting, manage, stage, profile, profileState }: {
+export function TeamPersonDrawer({ open, onOpenChange, row, onOpenContracting, manage, stage, profile, profileState, checkin }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   row: RosterRow | undefined;
@@ -160,6 +160,7 @@ export function TeamPersonDrawer({ open, onOpenChange, row, onOpenContracting, m
   /** Their profile facts (src/hooks/useTeamProfiles.ts); null while loading or when the read failed. */
   profile?: TeamProfile | null;
   profileState?: "loading" | "error" | "ready";
+  checkin?: React.ReactNode;
 }) {
   const review = useContractReview(open);
   // The same read every row's Send links menu makes, so the card and the row send the same links.
@@ -187,6 +188,7 @@ export function TeamPersonDrawer({ open, onOpenChange, row, onOpenContracting, m
         </SheetHeader>
 
         <div className="mt-4 space-y-4">
+          {checkin}
           <div className="flex flex-wrap items-center gap-2">
             {phone ? (
               <Button asChild size="sm" className="h-10 gap-1.5">

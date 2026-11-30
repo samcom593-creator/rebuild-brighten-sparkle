@@ -34,14 +34,43 @@ const CATEGORIES = [
   ["sales_deals", "Sales / post a deal"], ["account_access", "Account / password"], ["other", "Other"],
 ] as const;
 const STATUSES = ["open", "in_progress", "waiting_on_requester", "resolved", "closed"] as const;
+const LEAD_PACK_SUBJECT = "Lead pack request";
 
-export function SupportDesk() {
+function SupportReply({
+  request,
+  pending,
+  onSave,
+}: {
+  request: SupportRequest;
+  pending: boolean;
+  onSave: (reply: string) => void;
+}) {
+  const [reply, setReply] = useState(request.resolution_note ?? "");
+  const unchanged = reply.trim() === (request.resolution_note ?? "");
+
+  return (
+    <details className="mt-3 rounded-md border border-border p-3">
+      <summary className="cursor-pointer text-sm font-semibold">Reply to requester</summary>
+      <form className="mt-3 space-y-2" onSubmit={(event) => {
+        event.preventDefault();
+        if (!unchanged && !pending && reply.trim()) onSave(reply.trim());
+      }}>
+        <Label htmlFor={`reply-${request.id}`}>Reply visible to requester</Label>
+        <Textarea id={`reply-${request.id}`} value={reply} maxLength={5000} rows={3}
+          onChange={(event) => setReply(event.target.value)} />
+        <Button size="sm" type="submit" disabled={pending || unchanged || !reply.trim()}>Save reply</Button>
+      </form>
+    </details>
+  );
+}
+
+export function SupportDesk({ leadPackRequest = false }: { leadPackRequest?: boolean }) {
   const { user, isAdmin } = useAuth();
   const brand = useBrand();
   const queryClient = useQueryClient();
-  const [category, setCategory] = useState("website");
+  const [category, setCategory] = useState(leadPackRequest ? "other" : "website");
   const [priority, setPriority] = useState("normal");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(leadPackRequest ? LEAD_PACK_SUBJECT : "");
   const [details, setDetails] = useState("");
 
   const requests = useQuery({
@@ -62,7 +91,7 @@ export function SupportDesk() {
       if (error) throw error;
     },
     onSuccess: async () => {
-      setSubject(""); setDetails(""); setPriority("normal");
+      setSubject(leadPackRequest ? LEAD_PACK_SUBJECT : ""); setDetails(""); setPriority("normal");
       await queryClient.invalidateQueries({ queryKey: ["apex-support-requests"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-operations-command-center"] });
       toast.success(`Request sent to ${brand.shortName} support`);
@@ -71,16 +100,16 @@ export function SupportDesk() {
   });
 
   const updateStatus = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+    mutationFn: async ({ id, status, reply }: { id: string; status: string | null; reply: string | null }) => {
       const { error } = await supabase.rpc("apex_update_support_request" as never, {
-        p_id: id, p_status: status, p_resolution_note: null,
+        p_id: id, p_status: status, p_resolution_note: reply,
       } as never);
       if (error) throw error;
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["apex-support-requests"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-operations-command-center"] });
-      toast.success("Support status updated");
+      toast.success("Support request updated");
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update request"),
   });
@@ -91,13 +120,29 @@ export function SupportDesk() {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,430px)_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardContent className="space-y-4 p-5">
-          <div><h2 className="text-base font-semibold">Ask {brand.shortName}</h2><p className="text-xs text-muted-foreground">Website, contracting, ReadyMode, recruiting, training, deal, or account problem. This creates a tracked request and alerts admins.</p></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5"><Label>Area</Label><Select value={category} onValueChange={setCategory}><SelectTrigger aria-label="Support request area"><SelectValue /></SelectTrigger><SelectContent>{CATEGORIES.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
-            <div className="space-y-1.5"><Label>Priority</Label><Select value={priority} onValueChange={setPriority}><SelectTrigger aria-label="Support request priority"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent — blocked now</SelectItem></SelectContent></Select></div>
+          <div>
+            <h2 className="text-base font-semibold">{leadPackRequest ? "Request a lead pack" : `Ask ${brand.shortName}`}</h2>
+            <p className="text-xs text-muted-foreground">
+              {leadPackRequest
+                ? "Tell us what you need. Check My requests for availability and Venmo instructions for paid packs."
+                : "Send a tracked request to the support team."}
+            </p>
           </div>
-          <div className="space-y-1.5"><Label htmlFor="support-subject">What do you need?</Label><Input id="support-subject" value={subject} maxLength={160} onChange={(event) => setSubject(event.target.value)} placeholder="Example: carrier contract will not submit" /></div>
-          <div className="space-y-1.5"><Label htmlFor="support-details">What happened?</Label><Textarea id="support-details" value={details} maxLength={5000} rows={6} onChange={(event) => setDetails(event.target.value)} placeholder="Page, person, action, expected result, and exact error. Do not include passwords." /></div>
+          {!leadPackRequest && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5"><Label>Area</Label><Select value={category} onValueChange={setCategory}><SelectTrigger aria-label="Support request area"><SelectValue /></SelectTrigger><SelectContent>{CATEGORIES.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
+                <div className="space-y-1.5"><Label>Priority</Label><Select value={priority} onValueChange={setPriority}><SelectTrigger aria-label="Support request priority"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="normal">Normal</SelectItem><SelectItem value="high">High</SelectItem><SelectItem value="urgent">Urgent — blocked now</SelectItem></SelectContent></Select></div>
+              </div>
+              <div className="space-y-1.5"><Label htmlFor="support-subject">What do you need?</Label><Input id="support-subject" value={subject} maxLength={160} onChange={(event) => setSubject(event.target.value)} placeholder="Example: carrier contract will not submit" /></div>
+            </>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="support-details">{leadPackRequest ? "What pack and how many leads?" : "What happened?"}</Label>
+            <Textarea id="support-details" value={details} maxLength={5000} rows={6}
+              onChange={(event) => setDetails(event.target.value)}
+              placeholder={leadPackRequest ? "Example: 25 A leads in Arizona" : "Page, action, expected result, and exact error. Do not include passwords."} />
+          </div>
           <Button className="w-full" disabled={!canSubmit || submit.isPending} onClick={() => submit.mutate()}>{submit.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Send tracked request</Button>
         </CardContent>
       </Card>
@@ -108,9 +153,12 @@ export function SupportDesk() {
           <Card key={request.id} className={cn(request.priority === "urgent" && request.status !== "resolved" && request.status !== "closed" && "border-rose-500/40")}>
             <CardContent className="p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0"><div className="flex flex-wrap items-center gap-1.5"><Badge variant="outline" className="capitalize">{request.category.replaceAll("_", " ")}</Badge><Badge variant="outline" className={cn("capitalize", request.priority === "urgent" && "border-rose-500/40 text-rose-400")}>{request.priority}</Badge></div><h3 className="mt-2 font-semibold">{request.subject}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-foreground/80">{request.details}</p><p className="mt-2 text-[12px] text-muted-foreground">{isAdmin ? `${request.requester_name} · ${request.requester_email} · ` : ""}{new Date(request.created_at).toLocaleString()}</p>{request.resolution_note && <p className="mt-2 rounded-md bg-muted p-2 text-xs"><span className="font-semibold">Resolution:</span> {request.resolution_note}</p>}</div>
-                {isAdmin ? <Select value={request.status} onValueChange={(status) => updateStatus.mutate({ id: request.id, status })} disabled={updateStatus.isPending}><SelectTrigger aria-label={`Status for ${request.subject}`} className="w-full sm:w-[190px]"><SelectValue /></SelectTrigger><SelectContent>{STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select> : <Badge className="w-fit capitalize" variant={request.status === "resolved" || request.status === "closed" ? "secondary" : "default"}>{request.status.replaceAll("_", " ")}</Badge>}
+                <div className="min-w-0"><div className="flex flex-wrap items-center gap-1.5"><Badge variant="outline" className="capitalize">{request.category === "other" && request.subject === LEAD_PACK_SUBJECT ? "Lead packs" : request.category.replaceAll("_", " ")}</Badge><Badge variant="outline" className={cn("capitalize", request.priority === "urgent" && "border-rose-500/40 text-rose-400")}>{request.priority}</Badge></div><h3 className="mt-2 font-semibold">{request.subject}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-foreground/80">{request.details}</p><p className="mt-2 text-[12px] text-muted-foreground">{isAdmin ? `${request.requester_name} · ${request.requester_email} · ` : ""}{new Date(request.created_at).toLocaleString()}</p>{request.resolution_note && <p className="mt-2 rounded-md bg-muted p-2 text-xs"><span className="font-semibold">Support reply</span>{" "}{request.resolution_note}</p>}</div>
+                {isAdmin ? <Select value={request.status} onValueChange={(status) => updateStatus.mutate({ id: request.id, status, reply: null })} disabled={updateStatus.isPending}><SelectTrigger aria-label={`Status for ${request.subject}`} className="w-full sm:w-[190px]"><SelectValue /></SelectTrigger><SelectContent>{STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select> : <Badge className="w-fit capitalize" variant={request.status === "resolved" || request.status === "closed" ? "secondary" : "default"}>{request.status.replaceAll("_", " ")}</Badge>}
               </div>
+              {isAdmin && <SupportReply key={request.updated_at}
+                request={request} pending={updateStatus.isPending}
+                onSave={(reply) => updateStatus.mutate({ id: request.id, status: null, reply })} />}
             </CardContent>
           </Card>
         ))}

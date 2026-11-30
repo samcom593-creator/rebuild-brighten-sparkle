@@ -18,7 +18,7 @@ describe("lead access and legacy checkout links", () => {
     expect(screen.getByRole("heading", { name: "Lead packs and dialer access" })).toBeInTheDocument();
     expect(screen.queryByText(/payment received|subscription is active|stripe/i)).toBeNull();
     expect(screen.getByText(/Venmo payment instructions/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ask about lead packs" })).toHaveAttribute("href", "/contact");
+    expect(screen.getByRole("link", { name: "Request a lead pack" })).toHaveAttribute("href", "/dashboard/help?tab=desk&topic=lead-packs");
     expect(screen.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
   });
 });

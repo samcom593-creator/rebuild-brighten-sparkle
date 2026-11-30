@@ -141,7 +141,7 @@ export default function PurchaseLeads() {
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button asChild><Link to="/dashboard/my-leads">Open My Leads</Link></Button>
-            <Button asChild variant="outline"><Link to="/contact">Ask about lead packs</Link></Button>
+            <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
           </div>
         </header>
 

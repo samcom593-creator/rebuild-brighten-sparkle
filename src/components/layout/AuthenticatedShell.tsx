@@ -3,7 +3,6 @@ import { APEX_BRAND } from "@/config/brand";
 import { Outlet } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { secondsUntilExpiry } from "@/lib/sessionClock";
 import { SessionClockBanner } from "@/components/SessionClockBanner";
 import { SidebarLayout } from "./SidebarLayout";
 import { PushNotificationPrompt } from "./PushNotificationPrompt";
@@ -129,16 +128,9 @@ function useGlobalSessionRefresh() {
         const { data: { session } } = await supabase.auth.getSession();
         if (cancelled) return;
         if (!session) return; // nothing to refresh — do NOT wipe/sign out
-        // Ask against SERVER time, not the device's. This line used to read
-        // `session.expires_at - Date.now()/1000`, which asks a clock the device
-        // owns how old a token the server stamped is. A device running far
-        // enough ahead makes every fresh token look nearly expired, so this
-        // fired every time it was called. secondsUntilExpiry corrects by the
-        // skew measured from the token's own `iat`, and returns null rather
-        // than a confident wrong number when it cannot measure at all.
-        const secondsLeft = secondsUntilExpiry(session.expires_at, Date.now());
-        if (secondsLeft === null) return; // no expiry to age — nothing to top up
-        if (secondsLeft > 15 * 60) return; // still fresh; skip to avoid the race
+        // The auth storage adapter translates the expiry to this tab's
+        // clock before the SDK returns a restored session.
+        if (!session.expires_at || session.expires_at - Date.now() / 1000 > 15 * 60) return;
         // Pass the explicit session so refresh can never throw "session missing".
         const { data, error } = await supabase.auth.refreshSession(session);
         if (cancelled) return;

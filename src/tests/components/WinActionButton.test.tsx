@@ -30,11 +30,11 @@ describe("deal and hire action handoff", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("turns off interaction transforms and trophy entrance motion when reduced motion is requested", () => {
+  it("turns off interaction transforms and celebration emblem motion when reduced motion is requested", () => {
     const actions = readFileSync(resolve(process.cwd(), "src/components/celebrations/win-actions.css"), "utf8");
-    const trophy = readFileSync(resolve(process.cwd(), "src/components/celebrations/celebration-trophy.css"), "utf8");
+    const spotlight = readFileSync(resolve(process.cwd(), "src/components/celebrations/celebration-spotlight.css"), "utf8");
     expect(actions).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transition: none/);
     expect(actions).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*transform: none/);
-    expect(trophy).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none/);
+    expect(spotlight).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.celebration-spotlight-emblem\s*\{\s*animation: none/);
   });
 });

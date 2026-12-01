@@ -1,0 +1,30 @@
+.galaxy-guide {
+  --guide-accent: 145 66% 27%;
+  background-image: radial-gradient(ellipse at 95% 0%, hsl(var(--guide-accent) / 0.09), transparent 34rem);
+}
+
+.dark .galaxy-guide { --guide-accent: 142 72% 60%; }
+
+.galaxy-guide-intro {
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid hsl(var(--border));
+  border-top: 3px solid hsl(var(--guide-accent));
+  border-radius: 1.125rem;
+  background: linear-gradient(120deg, hsl(var(--guide-accent) / 0.06), transparent 75%), hsl(var(--card));
+}
+
+.galaxy-guide-intro h1 {
+  font-family: "Hanken Grotesk", system-ui, sans-serif;
+  font-size: clamp(1.9rem, 5.8vw, 3.75rem);
+  font-style: normal;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.galaxy-guide-intro .gradient-text {
+  background: none;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+}

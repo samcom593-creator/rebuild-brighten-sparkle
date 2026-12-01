@@ -101,3 +101,118 @@
     scroll-behavior: auto;
   }
 }
+
+/* Operating surfaces use clear light/dark layers and a section accent.
+   Keep these inside the lazy workspace so public landing payload stays small. */
+.galaxy-workspace {
+  --workspace-accent: var(--tone-good);
+  --workspace-canvas: 156 12% 94%;
+  --workspace-panel: 150 12% 99%;
+  --workspace-rule: 155 14% 83%;
+  --galaxy-page-gutter: clamp(0.75rem, 2.4vw, 2.5rem);
+  background: hsl(var(--workspace-canvas));
+}
+.dark .galaxy-workspace,
+.galaxy-workspace.dark {
+  --workspace-canvas: 166 13% 8%;
+  --workspace-panel: 163 13% 12%;
+  --workspace-rule: 158 12% 24%;
+}
+.galaxy-workspace[data-workspace-tone="gold"] { --workspace-accent: var(--tone-gold); }
+.galaxy-workspace[data-workspace-tone="warm"] { --workspace-accent: var(--tone-warm); }
+.galaxy-workspace[data-workspace-tone="cool"] { --workspace-accent: var(--tone-cool); }
+.galaxy-workspace[data-workspace-tone="hot"] { --workspace-accent: var(--tone-hot); }
+.galaxy-workspace[data-workspace-tone="royal"] { --workspace-accent: var(--tone-royal); }
+.galaxy-workspace[data-workspace-tone="slate"] { --workspace-accent: var(--tone-slate); }
+
+.galaxy-workspace .apex-main-canvas {
+  background-color: hsl(var(--workspace-canvas));
+  background-image: radial-gradient(ellipse at 100% 0%, hsl(var(--workspace-accent) / 0.075), transparent 29rem);
+}
+.galaxy-workspace .galaxy-card {
+  border-color: hsl(var(--workspace-rule));
+  border-radius: 0.95rem;
+  background-color: hsl(var(--workspace-panel));
+}
+.galaxy-workspace .apex-page-header.galaxy-page-header,
+.galaxy-workspace .galaxy-production-hero {
+  padding: clamp(0.85rem, 2.15vw, 1.65rem);
+  margin-bottom: 1rem;
+  overflow: visible;
+  border: 1px solid hsl(var(--workspace-rule));
+  border-top: 3px solid hsl(var(--workspace-accent));
+  border-radius: 1rem;
+  background-color: hsl(var(--workspace-panel));
+  background-image: linear-gradient(112deg, hsl(var(--workspace-accent) / 0.09), transparent 70%);
+}
+.galaxy-workspace .apex-page-header.galaxy-page-header h1 {
+  font-size: clamp(1.65rem, 3vw, 2.6rem);
+  line-height: 1.07;
+  letter-spacing: -0.043em;
+  overflow-wrap: anywhere;
+}
+.galaxy-production-hero nav { row-gap: 0.35rem; }
+.galaxy-production-hero nav > :is(a, button) {
+  padding-inline: 0.8rem;
+  border: 1px solid hsl(var(--workspace-rule));
+  border-radius: 0.65rem;
+  background: hsl(var(--workspace-panel));
+  color: hsl(var(--foreground));
+}
+.galaxy-production-hero nav > a { border-color: hsl(var(--workspace-accent) / 0.55); }
+.galaxy-workspace .galaxy-tabs {
+  border: 1px solid hsl(var(--workspace-rule));
+  border-radius: 0.75rem;
+  background: hsl(var(--workspace-panel));
+}
+.galaxy-workspace .galaxy-tab[data-state="active"] {
+  box-shadow: inset 0 -2px hsl(var(--workspace-accent));
+  background: hsl(var(--workspace-accent) / 0.12);
+}
+.galaxy-workspace .galaxy-table thead {
+  background: hsl(var(--workspace-accent) / 0.1);
+}
+.galaxy-workspace .galaxy-table th { border-bottom: 1px solid hsl(var(--workspace-rule)); }
+.galaxy-workspace .galaxy-table tbody tr:hover { background: hsl(var(--workspace-accent) / 0.06); }
+
+.galaxy-workspace .galaxy-topbar {
+  background: hsl(var(--workspace-panel));
+  border-color: hsl(var(--workspace-rule));
+}
+.galaxy-workspace .galaxy-topbar button:hover,
+.galaxy-workspace .galaxy-topbar a:hover { background: hsl(var(--workspace-accent) / 0.12); }
+.galaxy-sidebar {
+  --workspace-rail: 161 15% 97%;
+  --workspace-rail-control: 157 17% 92%;
+  background: hsl(var(--workspace-rail));
+}
+.dark .galaxy-sidebar {
+  --workspace-rail: 160 15% 12%;
+  --workspace-rail-control: 159 13% 17%;
+}
+.galaxy-sidebar-brand,
+.galaxy-sidebar-actions { background: hsl(var(--workspace-rail-control)); }
+.galaxy-sidebar .galaxy-brand-mark {
+  background: hsl(var(--tone-good) / 0.16);
+  color: hsl(var(--tone-good));
+  border: 1px solid hsl(var(--tone-good) / 0.35);
+}
+.galaxy-sidebar .galaxy-wordmark { font-style: normal; letter-spacing: -0.035em; }
+.galaxy-sidebar .galaxy-search-trigger {
+  background: hsl(var(--workspace-rail-control));
+  border-radius: 0.7rem;
+}
+.galaxy-sidebar-nav :is(.galaxy-nav-group-trigger,.galaxy-nav-link)[data-active="true"],
+.galaxy-sidebar-nav .galaxy-nav-link[aria-current="page"] {
+  background-color: hsl(var(--tone-good) / 0.12);
+  font-weight: 750;
+}
+.galaxy-sidebar .galaxy-nav-children { border-color: hsl(var(--tone-good) / 0.27); }
+.galaxy-workspace .galaxy-mobile-nav {
+  background: hsl(var(--workspace-panel));
+  border-top-color: hsl(var(--workspace-rule));
+}
+.galaxy-mobile-nav button[aria-current="page"] {
+  background: hsl(var(--workspace-accent) / 0.12);
+  box-shadow: inset 0 2px hsl(var(--workspace-accent));
+}

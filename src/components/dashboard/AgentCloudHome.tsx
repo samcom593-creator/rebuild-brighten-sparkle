@@ -168,9 +168,9 @@ export function AgentCloudHome() {
           training first — that placement is what moved 92 agents into the
           course. */}
       {!isAdmin && <TrainingNextStep />}
-      {isAdmin && <header className="space-y-3">
+      {isAdmin && <header className="galaxy-production-hero space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Production dashboard</h1>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Production dashboard</h1>
           <nav aria-label="Production actions" className="flex flex-wrap items-center gap-x-5">
             <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
               Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />

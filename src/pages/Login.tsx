@@ -1,3 +1,4 @@
+import "./login-entry.css";
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -262,7 +263,7 @@ export default function Login() {
   };
 
   return (
-    <main className="min-h-[100dvh] flex items-center justify-center px-4 py-8 relative overflow-x-hidden bg-background text-foreground ops-surface ops-fade-in">
+    <main className="galaxy-signin min-h-[100dvh] flex items-center justify-center px-4 py-8 relative overflow-x-hidden bg-background text-foreground">
       {/* PL-013: explicit dark surface — Welcome-back page rendered white in
           some hydration paths. bg-background + text-foreground bind to the
           dark theme tokens regardless of pre-paint state. */}
@@ -270,43 +271,21 @@ export default function Login() {
         initial={{ opacity: 0, y: 20, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-[calc(100vw-2rem)] sm:max-w-md relative z-10"
+        className="galaxy-signin-grid w-full relative z-10"
       >
-        <div className="text-center mb-8">
+        <div className="galaxy-signin-intro">
           <Link to="/" className="inline-flex items-center gap-4 mb-6 group">
-            <motion.span
-              animate={{ rotate: [0, 5, -5, 0] }}
-              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-              className="relative h-12 w-12 rounded-md flex items-center justify-center bg-white dark:bg-card border border-primary/40  "
-            >
-              <Crown className="h-6 w-6 text-primary" />
-              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-primary animate-pulse" />
-            </motion.span>
+            <span className="galaxy-signin-mark grid size-12 place-items-center"><Crown className="size-6" aria-hidden="true" /></span>
             <div className="flex flex-col items-start leading-none">
               <span className="text-2xl font-bold brand-gradient tracking-wider">Galaxy</span>
               <span className="text-[11px] uppercase tracking-[0.3em] text-muted-foreground mt-1">Financial</span>
             </div>
           </Link>
-          <motion.h1
-            className="font-extrabold mb-3 brand-gradient leading-tight tracking-tight max-w-full text-balance"
-            // 2026-08-06: glow was hsl(168 80% 50%) teal behind a gold
-            // brand-gradient wordmark — same leftover as the StickyMobileCTA
-            // and HeroSection glows already retargeted to --primary.
-            style={{ fontSize: "clamp(2rem, 8vw, 3.5rem)", filter: "drop-shadow(0 0 30px hsl(var(--primary) / 0.35))" }}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.15 }}
-          >
-            <span className="block">Welcome</span>
-            <span className="block">back</span>
-          </motion.h1>
-          <p className="text-muted-foreground leading-snug">
-            <span className="block">Sign in to access</span>
-            <span className="block">your operating system</span>
-          </p>
+          <h1 className="galaxy-signin-title">Sign in to Galaxy</h1>
+          <p className="mt-3 text-base text-muted-foreground">Access your leads, training, and production dashboard.</p>
         </div>
 
-        <GlassCard className="p-4 sm:p-8">
+        <GlassCard className="galaxy-signin-form p-4 sm:p-8">
           {showPhoneLogin ? (
             <div className="space-y-4">
               <h3 className="text-lg font-semibold text-center">Sign in with Phone</h3>

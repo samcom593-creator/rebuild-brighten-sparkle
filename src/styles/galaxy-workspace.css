@@ -184,12 +184,12 @@
 .galaxy-workspace .galaxy-topbar a:hover { background: hsl(var(--workspace-accent) / 0.12); }
 .galaxy-sidebar {
   --workspace-rail: 0 0% 96%;
-  --workspace-rail-control: 0 10% 91%;
+  --workspace-rail-control: 220 5% 91%;
   background: hsl(var(--workspace-rail));
 }
 .dark .galaxy-sidebar {
-  --workspace-rail: 0 5% 9%;
-  --workspace-rail-control: 0 8% 13%;
+  --workspace-rail: 220 5% 9%;
+  --workspace-rail-control: 220 5% 13%;
 }
 .galaxy-sidebar-brand,
 .galaxy-sidebar-actions { background: hsl(var(--workspace-rail-control)); }

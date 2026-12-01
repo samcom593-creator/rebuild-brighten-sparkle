@@ -1,7 +1,7 @@
 export type ScoreboardPeriod = "day" | "yesterday" | "week" | "past_week" | "past_30" | "month" | "last_month" | "year" | "custom";
 
 const fromIso = (value: string) => new Date(`${value}T12:00:00Z`);
-const addDays = (value: string, amount: number) => {
+export const addDays = (value: string, amount: number) => {
   const date = fromIso(value);
   date.setUTCDate(date.getUTCDate() + amount);
   return date.toISOString().slice(0, 10);

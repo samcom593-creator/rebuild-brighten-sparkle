@@ -3,21 +3,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { DailyProductionSpotlight } from "@/components/celebrations/DailyProductionSpotlight";
 
-const context = vi.hoisted(() => ({ day: "2026-12-02", userId: "spotlight-agent", calls: 0 }));
+const context = vi.hoisted(() => ({ day: "2026-12-02", userId: "spotlight-agent", calls: 0, available: true }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: context.userId } }) }));
 vi.mock("@/hooks/useBusinessToday", () => ({ useBusinessToday: () => context.day }));
 vi.mock("@/lib/looseSupabase", () => ({
   looseSupabase: { rpc: () => {
     context.calls++;
-    return Promise.resolve({ error: null, data: {
+    return Promise.resolve({ error: null, data: context.available ? {
       show_on: context.day, day: "2026-12-01", producer: { id: "producer", name: "Verified Producer", ap: 8500, deals: 3, photo_url: null },
-    } });
+    } : null });
   } },
 }));
 
-function openSpotlight() {
+function openSpotlight(fallback?: string) {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={cache}><DailyProductionSpotlight /></QueryClientProvider>);
+  return render(<QueryClientProvider client={cache}><DailyProductionSpotlight fallback={fallback} /></QueryClientProvider>);
 }
 
 describe("daily production spotlight", () => {
@@ -37,6 +37,15 @@ describe("daily production spotlight", () => {
     expect(context.calls).toBe(calls);
     second.unmount();
     timeout.mockRestore();
+  });
+
+  it("uses the backup recap only when verified poster data is unavailable", async () => {
+    context.day = "2026-12-04";
+    context.available = false;
+    openSpotlight("Backup recap");
+    expect(await screen.findByText("Backup recap")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    context.available = true;
   });
 
   it("shows again on a new Phoenix day and supports early dismissal", async () => {

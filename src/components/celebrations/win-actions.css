@@ -1,12 +1,11 @@
 .win-action {
-  --win-accent: var(--tone-gold);
+  --win-accent: var(--primary);
   position: relative;
   overflow: hidden;
   isolation: isolate;
   min-height: 44px;
   transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
 }
-.win-action[data-win-action="hire"] { --win-accent: var(--tone-good); }
 .win-action-icon {
   display: grid;
   place-items: center;

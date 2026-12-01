@@ -22,6 +22,7 @@ import { AgentCloudSetupChecklist } from "@/components/layout/AgentCloudSetupChe
 import { OfflineSyncStatus } from "@/components/layout/OfflineSyncStatus";
 // WAVE C1 · AskApex AI assistant docked bottom-right on every dashboard route.
 // Lazy to keep landing chunk clean.
+const DailyProductionSpotlight = lazy(() => import("@/components/celebrations/DailyProductionSpotlight").then(module => ({ default: module.DailyProductionSpotlight })));
 const AskApex = lazy(() => import("@/components/ai/AskApex").then((m) => ({ default: m.AskApex })));
 // wave-18 (2026-06-04): TooltipProvider lives here, not in App.tsx. Every
 // dashboard component that mounts a <Tooltip> is rendered under this shell,
@@ -115,6 +116,9 @@ export function AuthenticatedShell() {
             <OfflineSyncStatus />
             <CelebrationProvider />
             <HireCelebrationProvider />
+            <ComponentErrorBoundary name="daily-production-spotlight">
+              <Suspense fallback={null}><DailyProductionSpotlight /></Suspense>
+            </ComponentErrorBoundary>
             <CommandPalette />
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}

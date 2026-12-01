@@ -1,0 +1,49 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
+import { DailyProductionSpotlight } from "@/components/celebrations/DailyProductionSpotlight";
+
+const context = vi.hoisted(() => ({ day: "2026-12-02", userId: "spotlight-agent", calls: 0 }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: context.userId } }) }));
+vi.mock("@/hooks/useBusinessToday", () => ({ useBusinessToday: () => context.day }));
+vi.mock("@/lib/looseSupabase", () => ({
+  looseSupabase: { rpc: () => {
+    context.calls++;
+    return Promise.resolve({ error: null, data: {
+      show_on: context.day, day: "2026-12-01", producer: { id: "producer", name: "Verified Producer", ap: 8500, deals: 3, photo_url: null },
+    } });
+  } },
+}));
+
+function openSpotlight() {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={cache}><DailyProductionSpotlight /></QueryClientProvider>);
+}
+
+describe("daily production spotlight", () => {
+  it("gives the first visible visit five seconds and remembers it across remounts", async () => {
+    const timeout = vi.spyOn(window, "setTimeout");
+    const view = openSpotlight();
+    expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
+    expect(screen.getByText("$8,500")).toBeInTheDocument();
+    const expiry = timeout.mock.calls.find(([, delay]) => delay === 5000);
+    expect(expiry).toBeDefined();
+    act(() => { (expiry?.[0] as () => void)(); });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    view.unmount();
+    const calls = context.calls;
+    const second = openSpotlight();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(context.calls).toBe(calls);
+    second.unmount();
+    timeout.mockRestore();
+  });
+
+  it("shows again on a new Phoenix day and supports early dismissal", async () => {
+    context.day = "2026-12-03";
+    openSpotlight();
+    expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});

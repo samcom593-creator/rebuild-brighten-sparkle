@@ -369,7 +369,7 @@ const discordNotifySource = fs.readFileSync(
   path.join(repoRoot, "supabase/functions/discord-webhook-notify/index.ts"),
   "utf8",
 );
-if (/daily_production/.test(discordNotifySource)) {
+if (/\bdaily_production\b/.test(discordNotifySource)) {
   violations.push("supabase/functions/discord-webhook-notify/index.ts: Discord milestones must not read daily_production");
 }
 

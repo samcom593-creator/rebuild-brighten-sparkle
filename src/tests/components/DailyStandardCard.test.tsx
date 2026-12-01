@@ -37,11 +37,11 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 describe("DailyStandardCard", () => {
-  it("shows the individual premium floor and how many producers cover the agency target", async () => {
+  it("shows how many producers can cover the agency target at the daily deal goal", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={qc}><DailyStandardCard compact /></QueryClientProvider>);
-    expect(await screen.findByText("14 producers at $1,000 each cover the agency target.")).toBeInTheDocument();
-    expect(calls).toContain("get_daily_production_targets");
+    expect(await screen.findByText("9 producers posting 1 deal each at the recent average cover the agency target.")).toBeInTheDocument();
+    expect(calls).not.toContain("get_daily_production_targets");
   });
 
   it("renders the three daily floors, the funnel math and the producer lines from fn_daily_standard", async () => {

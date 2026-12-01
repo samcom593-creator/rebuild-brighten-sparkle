@@ -784,24 +784,25 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     { key: "team", label: "My team projected", metric: projectionData.team },
                     ...(projectionData.imo ? [{ key: "imo", label: "Full IMO projected", metric: projectionData.imo }] : []),
                   ].map(({ key, label, metric }) => {
-                    const runRate = productionRunRate(metric, projectionData.completed_calendar_days, projectionData.days_in_month);
+                    const evidence = productionRunRate(metric, projectionData.completed_calendar_days, projectionData.days_in_month);
+                    const amount = projectionDemo.isDemo ? evidence.amount : metric.projected_ap ?? null;
                     return (
                     <div className="dashboard-pace-card min-w-0 rounded-lg border border-border/70 bg-card p-3" key={key}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-                        <Badge variant="outline">{runRate.amount === null ? "Insufficient sample" : "Run-rate estimate"}</Badge>
+                        <Badge variant="outline">{amount === null ? "Insufficient sample" : "Run-rate estimate"}</Badge>
                       </div>
-                      <p className="dashboard-pace-card__value mt-3"><Reveal on={blur.projection}>{runRate.amount === null ? "Unavailable" : money(runRate.amount)}</Reveal></p>
+                      <p className="dashboard-pace-card__value mt-3"><Reveal on={blur.projection}>{amount === null ? "Unavailable" : money(amount)}</Reveal></p>
                       <p className="mt-1 text-xs text-muted-foreground">MTD <Reveal on={blur.projection}>{money(metric.mtd_ap)} · {policies(metric.policies)} · {metric.active_days} days with posted production</Reveal></p>
                       <MonthPaceChart
                         actual={metric.mtd_ap}
-                        projected={runRate.amount}
+                        projected={amount}
                         elapsedDays={projectionData.completed_calendar_days ?? 0}
                         completedAP={metric.completed_ap}
                         daysInMonth={projectionData.days_in_month}
                         hidden={blur.projection}
                       />
-                      {runRate.reason && <p className="mt-2 text-xs text-muted-foreground">{runRate.reason}</p>}
+                      {amount === null && evidence.reason && <p className="mt-2 text-xs text-muted-foreground">{evidence.reason}</p>}
                     </div>
                     );
                   })}
@@ -818,8 +819,8 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                             <p className="text-[12px] text-muted-foreground">MTD <Reveal on={blur.projection}>{money(agency.mtd_ap)} · {policies(agency.policies)}</Reveal></p>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className="font-bold tabular-nums text-foreground"><Reveal on={blur.projection}>{(() => { const amount = productionRunRate(agency, projectionData.completed_calendar_days, projectionData.days_in_month).amount; return amount === null ? "Unavailable" : money(amount); })()}</Reveal></p>
-                            <p className="text-[13px] uppercase text-muted-foreground">arithmetic run rate</p>
+                            <p className="font-bold tabular-nums text-foreground"><Reveal on={blur.projection}>{(() => { const amount = projectionDemo.isDemo ? productionRunRate(agency, projectionData.completed_calendar_days, projectionData.days_in_month).amount : agency.projected_ap ?? null; return amount === null ? "Unavailable" : money(amount); })()}</Reveal></p>
+                            <p className="text-[13px] uppercase text-muted-foreground">projected month end</p>
                           </div>
                         </div>
                       ))}

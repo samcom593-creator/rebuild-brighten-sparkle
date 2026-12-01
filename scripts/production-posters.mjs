@@ -1,0 +1,168 @@
+// Scheduled team production graphics. A missing local flag defaults to preview only.
+import { execFileSync } from "node:child_process";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const repo = process.env.GALAXY_POSTER_REPO ?? fileURLToPath(new URL("../", import.meta.url));
+const { chromium } = createRequire(path.join(repo, "package.json"))("playwright");
+const home = process.env.HOME;
+const credentials = path.join(home, ".config", "apex-creds");
+const tz = "America/Phoenix";
+const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+const today = dayKey.format(new Date());
+const priorDay = new Date(`${today}T12:00:00-07:00`);
+priorDay.setUTCDate(priorDay.getUTCDate() - 1);
+const day = dayKey.format(priorDay);
+const publish = process.argv.includes("--publish");
+const sample = process.argv.includes("--sample");
+if (publish && sample) throw new Error("A sample cannot be published");
+const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
+const fixture = {
+  day, total_ap: 31548, hires: { total: 30, licensed: 10 },
+  producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
+    name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null,
+  })),
+};
+
+async function snapshot() {
+  const file = process.env.GALAXY_DB_POOLER_FILE ?? path.join(home, "projects", "rebuild-brighten-sparkle", "supabase", ".temp", "pooler-url");
+  const pooler = (await readFile(file, "utf8")).trim();
+  const psql = process.env.GALAXY_PSQL ?? "/opt/homebrew/opt/libpq/bin/psql";
+  const password = (await readFile(path.join(credentials, "supabase-db-password.token"), "utf8")).trim();
+  const raw = execFileSync(psql, ["-XAtq", pooler, "-v", "ON_ERROR_STOP=1", "-c", `select galaxy_operations.production_spotlight('${day}'::date);`], {
+    encoding: "utf8", timeout: 15_000, env: { ...process.env, PGPASSWORD: password, PGCONNECT_TIMEOUT: "5", PGOPTIONS: "-c statement_timeout=9000" },
+  });
+  return JSON.parse(raw);
+}
+
+const escapeHTML = (value) => String(value).replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[char]);
+const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const fmt = value => dollars.format(Number(value));
+const ordinal = index => String(index + 1).padStart(2, "0");
+const asset = async (name, type) => `data:${type};base64,${(await readFile(path.join(repo, "public", name))).toString("base64")}`;
+const baseUrl = sample ? null : new URL((await readFile(path.join(credentials, "supabase.url"), "utf8")).trim()).origin;
+
+async function profilePhoto(value) {
+  if (typeof value !== "string" || !value || !baseUrl) return null;
+  const url = /^https:\/\//.test(value) ? new URL(value) : new URL(`/storage/v1/object/public/avatars/${value.split("/").map(encodeURIComponent).join("/")}`, baseUrl);
+  if (url.origin !== baseUrl || !url.pathname.startsWith("/storage/v1/object/public/avatars/")) return null;
+  try {
+    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(3500) });
+    const type = response.headers.get("content-type")?.split(";")[0] ?? "";
+    if (!response.ok || !["image/png", "image/jpeg", "image/webp"].includes(type)) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > 6_000_000) return null;
+    return `data:${type};base64,${bytes.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+const graphics = async () => ({
+  logo: await asset("img/galaxy-financial-logo.webp", "image/webp"),
+  artwork: await asset("img/recruiting-reference-background.webp", "image/webp"),
+  emblem: await asset("pwa-192x192.png", "image/png"),
+  font: await asset("fonts/hanken-grotesk.woff2", "font/woff2"),
+});
+
+function poster({ report, producer, photo, art, growth }) {
+  const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
+  const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}</span><strong>${fmt(p.ap)}</strong></li>`).join("");
+  const licensed = Number(report.hires?.licensed ?? 0);
+  const hires = Number(report.hires?.total ?? 0);
+  const hireCopy = `<h1>AGENCY GROWTH</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
+    <p class="amount">${hires}</p><h2 class="ribbon">${hires === licensed ? "LICENSED HIRES IN ONE DAY" : "HIRES IN ONE DAY"}</h2>
+    <p class="growth-sub">${hires === licensed ? "Verified across the agency" : `${licensed} licensed hires in one day`}</p>`;
+  const copy = growth ? hireCopy : producer ? `
+    <h1>${producer.ap >= 10000 ? "$10K PRODUCER" : "TOP PRODUCER"}</h1>
+    <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
+    <h2>${escapeHTML(producer.name)}</h2><p class="amount">${fmt(producer.ap)}</p>
+    <p class="ribbon">${producer.deals} POSTED ${producer.deals === 1 ? "DEAL" : "DEALS"} · ANNUAL PREMIUM</p>` :
+    `<p class="amount">${fmt(report.total_ap)}</p><h1 class="ribbon">ONE DAY PRODUCTION</h1>
+    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">VERIFIED POSTED ANNUAL PREMIUM</p>`;
+  return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
+    @font-face{font-family:Hanken;src:url("${art.font}");font-weight:100 900}
+    *{box-sizing:border-box}body{margin:0;background:#12080c;color:#f2eee8;font-family:Hanken,sans-serif}
+    main{position:relative;height:1030px;width:824px;overflow:hidden;padding:38px 43px 30px;text-align:center;border:10px solid #10090c;background:linear-gradient(160deg,#73051f9e,transparent 30%,#10070cb0 65%,#600512a3),linear-gradient(0deg,#11070aaf,#12080c70),url("${art.artwork}") 60% center / cover}
+    main:before{content:"";position:absolute;inset:13px;border:2px solid #d51c38;box-shadow:inset 0 0 20px #9d1228a9;pointer-events:none}
+    main:after{content:"";position:absolute;right:-102px;bottom:80px;width:430px;height:9px;background:#df2240;transform:rotate(-35deg);box-shadow:0 0 27px #bd1c37;pointer-events:none}
+    .logo{width:258px;height:78px;object-fit:contain;margin:auto;display:block}
+    h1,h2,p,ol{margin:0}h1,h2,.amount,.ribbon,.featured,li{font-style:italic;font-weight:900;letter-spacing:-.045em}
+    h1{font-size:65px;line-height:1;text-shadow:2px 4px 0 #360b13,0 0 23px #ff254969}
+    h2{font-size:42px;text-transform:uppercase;line-height:1.03;overflow-wrap:anywhere}
+    .amount{font-size:clamp(115px,18vw,155px);line-height:1.03;letter-spacing:-.085em;color:#eee9e4;text-shadow:0 6px #480818,0 0 35px #cf163d91;white-space:nowrap}
+    .ribbon{font-size:33px;line-height:1.25;letter-spacing:.014em;border-block:2px solid #ff3350;background:linear-gradient(98deg,#670a17,#b20e29,#750b14);padding:8px 10px;transform:skewX(-8deg)}
+    .featured{margin:37px 0 16px;font-size:42px;border-bottom:2px solid #dd2846;padding-bottom:10px}
+    ol{list-style:none;padding:0;border:1px solid #a82539;background:#080508a8}
+    li{min-height:65px;display:grid;grid-template-columns:54px minmax(0,1fr) 156px;align-items:center;gap:10px;padding:9px 18px;text-align:left;border-bottom:1px solid #a82539;font-size:30px}
+    li:last-child{border:0}li b{color:#ff4862}li span{overflow-wrap:anywhere}li strong{text-align:right;white-space:nowrap}
+    .caption,.date{font-size:20px;letter-spacing:.08em;font-weight:750;text-transform:uppercase;margin-top:19px}
+    .date{position:absolute;bottom:32px;left:0;right:0;color:#ecccce;z-index:3}
+    .photo{height:442px;display:grid;place-items:center;background:radial-gradient(ellipse,#b40f3b78,transparent 65%);margin-block:10px}
+    .photo img{width:265px;height:265px;object-fit:cover;border:2px solid #e32b48;border-radius:14%;box-shadow:0 0 35px #ab1b3e9e}
+    .photo-live img{width:340px;height:420px;object-position:center 32%;mask-image:linear-gradient(#000 83%,transparent)}
+    .single h2{padding:11px 7px;border-block:2px solid #ff3350;background:linear-gradient(100deg,#5c0a20,#0d0a0d)}
+    .single .amount{font-size:138px}
+    .growth .amount{font-size:210px;letter-spacing:-.035em;line-height:1}
+    .growth h1{margin-top:13px}
+    .growth-emblem{height:285px;display:grid;place-items:center;margin-block:20px 3px;background:radial-gradient(ellipse,#b40f3b78,transparent 65%)}
+    .growth-emblem img{width:235px;height:235px;object-fit:contain;border:2px solid #ee2d4a;border-radius:18%}
+    .growth-sub{margin-top:24px;font-size:34px;font-style:italic;font-weight:850;text-transform:uppercase;color:#fff1ed}
+  </style><main class="${growth ? "growth" : producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
+}
+
+const report = sample ? fixture : await snapshot();
+if (report.day !== day || !Array.isArray(report.producers)) throw new Error("Incomplete production report");
+const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
+const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
+if (!hasProduction && !hasGrowth) {
+  console.log(`${day} has no eligible production or agency-growth milestone.`);
+  process.exit(0);
+}
+await mkdir(output, { recursive: true, mode: 0o700 });
+const art = await graphics();
+const qualified = report.producers.filter(producer => producer.ap >= 8000).slice(0, 3);
+const variations = [
+  ...(hasProduction ? [{ producer: null, photo: null, file: "team-production.png" }] : []),
+  ...(hasGrowth ? [{ growth: true, file: "agency-growth.png" }] : []),
+  ...await Promise.all(qualified.map(async (producer, index) => ({
+    producer, photo: await profilePhoto(producer.photo_url), file: `producer-${index + 1}.png`,
+  }))),
+];
+const browser = await chromium.launch();
+const images = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 824, height: 1030 } });
+  for (const variation of variations) {
+    await page.setContent(poster({ report, art, ...variation }));
+    await page.evaluate(() => document.fonts.ready);
+    const file = path.join(output, variation.file);
+    const png = await page.screenshot({ path: file, animations: "disabled" });
+    if (png.length > 1_000_000) throw new Error(`Production artwork exceeds the attachment budget: ${png.length} bytes`);
+    images.push(png.toString("base64"));
+  }
+} finally {
+  await browser.close();
+}
+if (!publish) {
+  console.log(`Rendered ${images.length} poster(s) into ${output}.`);
+} else {
+  const secret = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
+  const response = await fetch(new URL("/functions/v1/discord-webhook-notify", baseUrl), {
+    method: "POST",
+    signal: AbortSignal.timeout(35_000),
+    headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ event_type: "daily_production_poster", production_day: day, posters: images }),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) {
+    throw new Error(`Discord poster has no delivery receipt: HTTP ${response.status} ${result.reason ?? result.error ?? "unknown"}`);
+  }
+  if (!/^\d{16,22}$/.test(String(result.provider_message_id))) throw new Error("Missing provider message ID");
+  await writeFile(path.join(output, "delivery.json"), JSON.stringify({ day, message_id: result.provider_message_id }) + "\n", { mode: 0o600 });
+  console.log(`Published ${images.length} poster(s) for ${day}.`);
+}

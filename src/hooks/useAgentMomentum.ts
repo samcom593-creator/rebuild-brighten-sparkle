@@ -7,6 +7,10 @@ export type DashboardFocus = "production" | "training" | "income";
 export interface AgentMomentum {
   has_agent: boolean;
   deals_today: number;
+  deals_7d?: number;
+  licensed_hires_today?: number;
+  licensed_hire_goal?: number;
+  agency_ap_goal?: number;
   goal: number;
   ap_target: number;
   ap_today: number;

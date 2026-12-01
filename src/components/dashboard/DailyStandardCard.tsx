@@ -13,7 +13,6 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, ChevronRight, Flag, Target, UserPlus, Users } from "lucide-react";
-import { useProductionTargets } from "@/hooks/useAgentMomentum";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -74,7 +73,6 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
   onDetails?: (metric: "hires" | "producers") => void;
   onProduction?: () => void;
 } = {}) {
-  const targets = useProductionTargets("agency", compact);
   const q = useQuery({
     queryKey: [...DAILY_STANDARD_QUERY_KEY, today],
     staleTime: 60_000,
@@ -134,7 +132,7 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
             {onProduction && <button type="button" onClick={onProduction} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:underline">
               View today's production <ChevronRight className="size-4" aria-hidden />
             </button>}
-            {targets.data && <p className="mt-2 text-sm text-muted-foreground">{num(targets.data.agency_baseline_producers)} producers at {money(targets.data.per_agent_ap)} each cover the agency target.</p>}
+            {w.producers_needed > 0 && <p className="mt-2 text-sm text-muted-foreground">{num(w.producers_needed)} producers posting {num(g.deals_per_producer)} {g.deals_per_producer === 1 ? "deal" : "deals"} each at the recent average cover the agency target.</p>}
           </div>
           <dl className="grid grid-cols-2 divide-x divide-border border-t border-border lg:border-l lg:border-t-0">
             <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">

@@ -193,7 +193,9 @@ function CommandWorkspace({ userId }: { userId: string }) {
   const queryKey = ["readymode-command-board", userId];
   const board = useQuery({
     queryKey, queryFn: loadCommandBoard,
-    refetchInterval: 60_000, staleTime: 15_000, gcTime: 0,
+    refetchInterval: (query) => query.state.data?.commands.some(command => command.status === "pending") ? 30_000 : 120_000,
+    staleTime: 30_000,
+    gcTime: 5 * 60_000,
   });
   const refresh = async () => { await cache.invalidateQueries({ queryKey }); };
   const [kind, setKind] = useState<CommandKind>("create_login");
@@ -266,7 +268,7 @@ function CommandWorkspace({ userId }: { userId: string }) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Dialer Commands</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Queue login setups and state routes. Verify activity against the Readymode call log.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Queue login setups and state routes. After vendor setup is verified, Galaxy watches for the first dial automatically.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={board.isFetching}

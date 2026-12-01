@@ -61,3 +61,31 @@ Deno.test("a transient 500 then success returns the message id", async () => {
   assertEquals(r.messageId, "1234567890");
   assertEquals(s.calls(), 2);
 });
+
+Deno.test("poster delivery attaches the PNG and suppresses all mentions", async () => {
+  const blob = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+  const fetchImpl: typeof fetch = (_url, request) => {
+    assert(request?.body instanceof FormData);
+    assertEquals(JSON.parse(String(request.body.get("payload_json"))), {
+      content: "Verified production",
+      allowed_mentions: { parse: [] },
+      attachments: [{ id: 0, filename: "poster.png" }],
+    });
+    const image = request.body.get("files[0]");
+    assert(image instanceof File);
+    assertEquals(image.name, "poster.png");
+    return Promise.resolve(new Response('{"id":"123456789012345678"}'));
+  };
+  const ack = await sendToDiscord(WEBHOOK, { content: "Verified production", allowed_mentions: { parse: [] } }, {
+    fetchImpl, attachments: [{ name: "poster.png", blob }],
+  });
+  assertEquals(ack.messageId, "123456789012345678");
+});
+
+Deno.test("poster upload does not resend after a Discord server error", async () => {
+  const s = stub([() => new Response("unknown", { status: 503 })]);
+  await assertRejects(() => sendToDiscord(WEBHOOK, { content: "x" }, {
+    fetchImpl: s.fetchImpl, sleep: noSleep, attachments: [{ name: "poster.png", blob: new Blob([]) }],
+  }));
+  assertEquals(s.calls(), 1);
+});

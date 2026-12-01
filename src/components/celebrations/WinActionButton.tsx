@@ -25,7 +25,7 @@ export const WinActionButton = forwardRef<HTMLButtonElement, WinActionButtonProp
         className={cn("win-action h-11 gap-2 text-[15px]", compact && "win-action-compact", className)}
       >
         <span className="win-action-icon" aria-hidden="true">
-          <Icon className={cn("h-4 w-4 shrink-0", kind === "hire" ? "text-tone-good" : "text-tone-gold")} />
+          <Icon className="h-4 w-4 shrink-0 text-primary" />
         </span>
         {!compact && <span className="win-action-label">{label}</span>}
       </Button>

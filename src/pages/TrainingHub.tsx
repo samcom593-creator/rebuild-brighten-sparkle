@@ -22,6 +22,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/ui/page-header";
+import { PersonalTrainingBreakdown } from "@/components/training/PersonalTrainingBreakdown";
 import { TrainingWorkspaceNav } from "@/components/training/TrainingWorkspaceNav";
 import { TrainingLeaderPanel } from "@/components/training/TrainingLeaderPanel";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,7 +60,7 @@ import { MyCallRecordings } from "@/components/calltraining/MyCallRecordings";
  * hub_course_progress instead of the legacy site's localStorage-by-typed-email.
  */
 
-type HubTab = "path" | "calls" | "objections" | "recordings" | "library" | "audit" | "team";
+type HubTab = "personal" | "path" | "calls" | "objections" | "recordings" | "library" | "audit" | "team";
 
 const LIBRARY_FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "All" },
@@ -70,7 +71,7 @@ const LIBRARY_FILTERS: { key: string; label: string }[] = [
 ];
 
 // Category tone mapped onto the brand's semantic tokens so the chips read on the
-// black+gold palette instead of arbitrary raw Tailwind hues.
+// shared workspace palette.
 const TYPE_BADGE: Record<string, { label: string; className: string }> = {
   pdf: { label: "PDF", className: "bg-info/15 text-info border-info/30" },
   guide: { label: "Guide", className: "bg-success/15 text-success border-success/30" },
@@ -150,7 +151,6 @@ function HubUnreachable({
 export default function TrainingHub() {
   usePageTitle("Training Hub · Galaxy Financial");
   const { user, isAdmin, isManager, isVaManager, isVa } = useAuth();
-  const { data, isLoading, isError, refetch, isRefetching } = useHubData();
 
   const [searchParams, setSearchParams] = useSearchParams();
   // Mirror the SERVER's gate exactly. Read from pg_get_functiondef, both
@@ -169,8 +169,9 @@ export default function TrainingHub() {
   // "courses" was its own tab; courses now sit under My training, so old links land there.
   const rawTab = searchParams.get("tab") || "";
   const requestedTab = rawTab === "courses" ? "path" : rawTab;
-  const legalTabs = ["path", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
+  const legalTabs = ["personal", "path", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
   const tab = (legalTabs.includes(requestedTab) ? requestedTab : "path") as HubTab;
+  const { data, isLoading, isError, refetch, isRefetching } = useHubData(tab !== "personal");
   const setTab = (next: string) => {
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -202,6 +203,7 @@ export default function TrainingHub() {
   // The journey's step two needs to know how many training calls exist; same cache key as the Top calls tab.
   const { data: callsAvailable = null } = useQuery({
     queryKey: ["call-training-library-count"],
+    enabled: tab === "path",
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data: rows, error } = await supabase.rpc("call_training_library" as never);
@@ -280,6 +282,7 @@ export default function TrainingHub() {
             <ListChecks className="h-4 w-4" />
             Start here
           </TabsTrigger>
+          <TabsTrigger value="personal">My progress</TabsTrigger>
           <TabsTrigger value="audit">My call audit</TabsTrigger>
           <TabsTrigger value="calls" className="gap-1.5">
             <Star className="h-4 w-4" />
@@ -309,6 +312,9 @@ export default function TrainingHub() {
           <TrainingJourney onOpenTab={setTab} callsAvailable={callsAvailable} />
         </TabsContent>
 
+        <TabsContent value="personal">
+          {tab === "personal" && <PersonalTrainingBreakdown progress={progressRows} />}
+        </TabsContent>
         <TabsContent value="audit">
           <TrainingCallAudit />
         </TabsContent>

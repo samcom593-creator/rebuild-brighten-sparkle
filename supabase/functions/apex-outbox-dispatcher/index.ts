@@ -1266,12 +1266,6 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "Contracting intake dispatch requires service role" }, 403);
   }
 
-  // The existing minute dispatcher discovers new production before its normal
-  // claim. A recognition-query outage must not block unrelated notifications.
-  if (!contractingIntakeId && !contactActionId) {
-    const { error } = await sb.rpc("queue_daily_deal_boards");
-    if (error) console.error("Daily leaderboard capture failed", redactError(error.message));
-  }
   const claim = contractingIntakeId
     ? await sb.rpc("claim_contracting_intake_events", { p_intake_id: contractingIntakeId })
     : contactActionId

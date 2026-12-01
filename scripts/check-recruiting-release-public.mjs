@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
 const SITE = "https://galaxyfinancial.org";
-const IMAGE_PATH = "/galaxy-recruiting-orbit.jpg";
+const IMAGE_PATH = "/galaxy-recruiting-20261126.jpg";
 const IMAGE_SHA256 = "207b60ffd25d5c131d93a0ac434062d666fabf9868d748ebcf5be91aad94a92b";
 const IMAGE_BYTES = 69006;
 const TITLE = "Galaxy Financial — Where Winning Agencies Are Built";

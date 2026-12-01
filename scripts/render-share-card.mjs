@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// render-share-card.mjs: public/galaxy-recruit-og.svg -> public/galaxy-recruiting-orbit.jpg
+// render-share-card.mjs: public/galaxy-recruit-og.svg -> public/galaxy-recruiting-20261126.jpg
 //
 // The image is what iMessage, Instagram DMs, Discord, Facebook and X show when a recruiting
 // link is shared. It is a raster, so the 2026-10-08 Galaxy rename (996492ce), which swept
@@ -23,7 +23,7 @@ import { chromium } from "playwright";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SVG = "public/galaxy-recruit-og.svg";
-const OUT = "public/galaxy-recruiting-orbit.jpg";
+const OUT = "public/galaxy-recruiting-20261126.jpg";
 const LOGO = "public/img/galaxy-financial-logo.webp";
 const MANIFEST = "scripts/data/share-card.json";
 
@@ -80,7 +80,6 @@ try {
   await page.locator("svg").screenshot({ path: resolve(ROOT, OUT), type: "jpeg", quality: 90 });
   // Keep existing links to the previous Galaxy image on the current design.
   copyFileSync(resolve(ROOT, OUT), resolve(ROOT, "public/galaxy-recruit-og.jpg"));
-  copyFileSync(resolve(ROOT, OUT), resolve(ROOT, "public/galaxy-recruiting-20261126.jpg"));
   const sha = createHash("sha256").update(svg).digest("hex");
   writeFileSync(resolve(ROOT, MANIFEST), JSON.stringify({ svg: SVG, image: OUT, svg_sha256: sha, logo_sha256: createHash("sha256").update(logo).digest("hex") }, null, 2) + "\n");
   for (const t of report.texts) console.log(`  ${t.x0.toFixed(0).padStart(4)}..${t.x1.toFixed(0).padEnd(4)} ${t.text}`);

@@ -6,6 +6,7 @@ import { AddAgentModal } from "@/components/dashboard/AddAgentModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { GoalBubbles } from "./GoalBubbles";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/hooks/useAuth";
 import { agentMomentumKey, saveMomentumTargets, useAgentMomentum, type DashboardFocus } from "@/hooks/useAgentMomentum";
@@ -50,7 +51,7 @@ export function MyDailyStandard() {
   const premiumHit = d.ap_today >= d.ap_target;
   const best = d.best_day_deals > 0 && d.deals_today === d.best_day_deals;
   return (
-    <section aria-labelledby="my-momentum" data-testid="my-daily-standard" className="space-y-4 rounded-xl border border-border border-t-2 border-t-primary bg-card p-4 sm:p-5">
+    <section aria-labelledby="my-momentum" data-testid="my-daily-standard" className="galaxy-personal-standard space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="my-momentum" className="flex items-center gap-2 text-xl font-bold"><Flag className="h-4 w-4 text-primary" aria-hidden /> Today’s goals</h2>
@@ -82,23 +83,23 @@ export function MyDailyStandard() {
           </div>
         </form>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="galaxy-personal-targets grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <div className="space-y-2">
           <p className="flex justify-between gap-2 text-sm font-semibold">Posted premium <span className={cn("tabular-nums", premiumHit && "text-success")}>{money(d.ap_today)} / {money(d.ap_target)}</span></p>
           <Progress value={Math.min(100, 100 * d.ap_today / d.ap_target)} aria-label="Daily posted premium target" className={cn("h-2", premiumHit && "[&>div]:bg-success")} />
         </div>
         <div className="space-y-2">
           <p className="flex justify-between gap-2 text-sm font-semibold">Personal deal goal <span className={cn("tabular-nums", dealsHit && "text-success")}>{d.deals_today} / {d.personal_deal_goal}</span></p>
-          <Progress value={Math.min(100, 100 * d.deals_today / d.personal_deal_goal)} aria-label="Personal deal goal progress" className={cn("h-2", dealsHit && "[&>div]:bg-success")} />
+          <GoalBubbles actual={d.deals_today} goal={d.personal_deal_goal} label="Personal deal goal progress" />
         </div>
         {hiresKnown && <div className="space-y-2">
           <p className="flex justify-between gap-2 text-sm font-semibold">Licensed hires <span className={cn("tabular-nums", hiresHit && "text-success")}>{d.licensed_hires_today} / {d.licensed_hire_goal}</span></p>
-          <Progress value={Math.min(100, 100 * d.licensed_hires_today! / d.licensed_hire_goal!)} aria-label="Licensed hire goal progress" className={cn("h-2", hiresHit && "[&>div]:bg-success")} />
+          <GoalBubbles actual={d.licensed_hires_today!} goal={d.licensed_hire_goal!} label="Licensed hire goal progress" />
           <AddAgentModal inviteOnly trigger={<Button variant="link" size="sm" className="min-h-9 px-0 text-xs"><UserPlus className="size-4" aria-hidden /> Get my hiring link</Button>} />
         </div>}
         <div className="space-y-2">
           <p className="flex justify-between gap-2 text-sm font-semibold">Call reviews <span className={cn("tabular-nums", reviewsHit && "text-success")}>{d.reviews_today} / {d.review_goal}</span></p>
-          <Progress value={Math.min(100, 100 * d.reviews_today / d.review_goal)} aria-label="Call review goal progress" className={cn("h-2", reviewsHit && "[&>div]:bg-success")} />
+          <GoalBubbles actual={d.reviews_today} goal={d.review_goal} label="Call review goal progress" />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-3 text-sm">

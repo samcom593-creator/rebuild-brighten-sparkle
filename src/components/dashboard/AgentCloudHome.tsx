@@ -9,8 +9,6 @@ import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
 import { TrainingNextStep } from "@/components/dashboard/TrainingNextStep";
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
-import { HomeOperationsSummary } from "@/components/dashboard/HomeOperationsSummary";
-import { RecordsAndBounties } from "@/components/dashboard/RecordsAndBounties";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
 const ManagerGoalBoard = lazy(() =>
   import("@/components/dashboard/ManagerGoalBoard").then((m) => ({ default: m.ManagerGoalBoard })),
@@ -23,15 +21,29 @@ import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
 import type { HomeData } from "@/lib/homeDashboard";
 import { isDayKey, isScoreboardPeriod, scoreboardWindow, windowLastDay, type ScoreboardPeriod } from "@/lib/scoreboardPeriod";
 import { HomeDateBar } from "@/components/dashboard/HomeDateBar";
-import { NeedsAttention } from "@/components/dashboard/NeedsAttention";
-import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
-import { TeamAttendance } from "@/components/team/TeamAttendance";
-import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
+import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
+import { useOwnerDailyRoster } from "@/hooks/useOwnerDailyRoster";
 import { OwnerDailyRoster } from "@/components/dashboard/OwnerDailyRoster";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+
+const HomeOperationsSummary = lazy(() =>
+  import("@/components/dashboard/HomeOperationsSummary").then((m) => ({ default: m.HomeOperationsSummary })),
+);
+const RecordsAndBounties = lazy(() =>
+  import("@/components/dashboard/RecordsAndBounties").then((m) => ({ default: m.RecordsAndBounties })),
+);
+const MondayRollCall = lazy(() =>
+  import("@/components/dashboard/MondayRollCall").then((m) => ({ default: m.MondayRollCall })),
+);
+const TeamAttendance = lazy(() =>
+  import("@/components/team/TeamAttendance").then((m) => ({ default: m.TeamAttendance })),
+);
+const NeedsAttention = lazy(() =>
+  import("@/components/dashboard/NeedsAttention").then((m) => ({ default: m.NeedsAttention })),
+);
 
 // F24: the only Recharts consumer on the Home route. Lazy, and rendered only
 // after the "Trend and policy status" disclosure has been opened once, so a
@@ -101,6 +113,7 @@ export function AgentCloudHome() {
   const win = scoreboardWindow(period, throughDate, customStart);
   // The conversion strip counts inclusive days; the scoreboard window's end is exclusive.
   const range = { start: win.start, end: windowLastDay(win) };
+  const dailyRoster = useOwnerDailyRoster(todayKey, isAdmin ? user?.id : undefined);
   const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin);
   // F24: the analytics panel mounts on the first expansion and stays mounted
   // afterwards, so re-opening does not refetch the chunk or lose chart state.
@@ -190,15 +203,21 @@ export function AgentCloudHome() {
             </button>
           </nav>
         </div>
-        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="grid items-start gap-3 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <DailyStandardCard compact today={todayKey}
+            verifiedProducers={dailyRoster.data?.producersAtGoal} verifiedHires={dailyRoster.data?.licensedHiresToday}
+            onDetails={dailyRoster.data ? (metric) => {
+              const heading = document.getElementById(`daily-roster-${metric}`);
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView?.({ block: "start" });
+            } : undefined}
             onProduction={() => {
               setPeriod("day");
               productionBoard.current?.focus({ preventScroll: true });
               productionBoard.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
             }}
           />
-          <OwnerDailyRoster today={todayKey} viewer={user?.id} />
+          <OwnerDailyRoster query={dailyRoster} />
         </div>
       </header>}
       {isAdmin && (
@@ -260,42 +279,46 @@ export function AgentCloudHome() {
 
         </TabsContent>
         <TabsContent value="operations" className="space-y-4">
-          {isAdmin && (
-            <section aria-labelledby="owner-meeting-attendance" className="space-y-3 rounded-lg border border-border bg-card p-4">
-              <div className="flex flex-wrap items-center justify-between gap-x-4">
-                <h2 id="owner-meeting-attendance" className="font-semibold">Meeting attendance</h2>
-                <Link to="/dashboard/calendar" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-                  Hire onboarding calendar <ArrowUpRight className="size-4" aria-hidden />
+          <Suspense fallback={<QueryState status="loading" label="operations" />}>
+            {isAdmin && (
+              <section aria-labelledby="owner-meeting-attendance" className="space-y-3 rounded-lg border border-border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-x-4">
+                  <h2 id="owner-meeting-attendance" className="font-semibold">Meeting attendance</h2>
+                  <Link to="/dashboard/calendar" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+                    Hire onboarding calendar <ArrowUpRight className="size-4" aria-hidden />
+                  </Link>
+                </div>
+                <TeamAttendance defaultKind="agency_meeting" />
+              </section>
+            )}
+            {isAdmin && <MondayRollCall />}
+            {isAdmin && (
+              <div className="flex flex-wrap items-center gap-x-5 rounded-lg border border-border bg-card px-4">
+                <Link to="/dashboard/lead-manager?view=work" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+                  Lead follow-up <ArrowUpRight className="size-4" aria-hidden />
+                </Link>
+                <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
+                  Send a client referral <ArrowUpRight className="size-4" aria-hidden />
+                </Link>
+                <Link to="/dashboard/my-leads" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
+                  Work my leads <ArrowUpRight className="size-4" aria-hidden />
                 </Link>
               </div>
-              <TeamAttendance defaultKind="agency_meeting" />
-            </section>
-          )}
-          {isAdmin && <MondayRollCall />}
-          {isAdmin && (
-            <div className="flex flex-wrap items-center gap-x-5 rounded-lg border border-border bg-card px-4">
-              <Link to="/dashboard/lead-manager?view=work" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-                Lead follow-up <ArrowUpRight className="size-4" aria-hidden />
-              </Link>
-              <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
-                Send a client referral <ArrowUpRight className="size-4" aria-hidden />
-              </Link>
-              <Link to="/dashboard/my-leads" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
-                Work my leads <ArrowUpRight className="size-4" aria-hidden />
-              </Link>
-            </div>
-          )}
-          {isAdmin && <NeedsAttention />}
-          <HomeOperationsSummary />
+            )}
+            {isAdmin && <NeedsAttention />}
+            <HomeOperationsSummary />
+          </Suspense>
         </TabsContent>
         <TabsContent value="reports" className="space-y-4">
-          {isAdmin && <DailyStandardCard today={todayKey} />}
+          {isAdmin && <DailyStandardCard today={todayKey} verifiedProducers={dailyRoster.data?.producersAtGoal} verifiedHires={dailyRoster.data?.licensedHiresToday} />}
           {isAdmin && (
             <Suspense fallback={null}>
               <ManagerGoalBoard />
             </Suspense>
           )}
-          <RecordsAndBounties />
+          <Suspense fallback={<QueryState status="loading" label="records" />}>
+            <RecordsAndBounties />
+          </Suspense>
 
       {/* MP-338 declutter. Sam: "so much options, that looks kinda cluttery."
           The home stacked ten full-width sections; the bottom two are the

@@ -49,9 +49,20 @@
   background-image:
     linear-gradient(to bottom, transparent 75%, var(--funnel-black)),
     linear-gradient(hsl(0 8% 5% / 0.6), hsl(0 8% 5% / 0.6)),
-    url("/img/recruiting-reference-background.webp");
+    var(--recruiting-backdrop, url("/img/recruiting-reference-background.webp"));
   background-position: center top;
   background-size: cover;
+}
+@supports (background-image: image-set(url("image.avif") type("image/avif"))) {
+  .recruiting-hero {
+    --recruiting-backdrop: image-set(url("/img/recruiting-backdrop.avif") type("image/avif"), url("/img/recruiting-reference-background.webp") type("image/webp"));
+  }
+  /* With cover and center-top alignment, the sides are outside a portrait viewport. */
+  @media (max-width: 639px) and (max-aspect-ratio: 3/4) {
+    .recruiting-hero {
+      --recruiting-backdrop: image-set(url("/img/recruiting-backdrop-portrait.avif") type("image/avif"), url("/img/recruiting-reference-background.webp") type("image/webp"));
+    }
+  }
 }
 .recruiting-hero-intro {
   position: relative;

@@ -1,21 +1,10 @@
-/**
- * DailyStandardCard (MP-DAILY-STANDARD, 2026-11-29): the owner's daily floor on his first screen.
- *
- * Sam: "minimum of 2 licensed hires every day, $14,000 production a day, every producer at least
- * 1 deal a day. Show me how many people should be in the dashboard, in the meetings, and how to get
- * everyone to hit their markers."
- *
- * Contract:
- *   - source: fn_daily_standard() (definer, owner/admin only). Goals come from system_settings
- *     (hire_goal_daily, production_goal_daily, producer_deal_goal_daily), never from this file.
- *   - production truth is v_production_canonical; this card never recomputes money.
- *   - a "licensed hire" is a new licensed agent row that is not an import.
- */
+/** Premium and targets come from the daily report. Completed people match the owner’s drill-downs. */
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, ChevronRight, Flag, Target, UserPlus, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { GoalBubbles } from "./GoalBubbles";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -64,9 +53,12 @@ function Tile({ icon, title, actual, goal, hit, sub }: { icon: React.ReactNode; 
   );
 }
 
-export function DailyStandardCard({ compact = false, today, onProduction }: {
+export function DailyStandardCard({ compact = false, verifiedHires, verifiedProducers, today, onDetails, onProduction }: {
   compact?: boolean;
+  verifiedHires?: number;
+  verifiedProducers?: number;
   today?: string;
+  onDetails?: (metric: "hires" | "producers") => void;
   onProduction?: () => void;
 } = {}) {
   const q = useQuery({
@@ -98,14 +90,16 @@ export function DailyStandardCard({ compact = false, today, onProduction }: {
   const w = d.what_it_takes;
   const m = d.mtd;
   const apPct = Math.max(0, Math.min(100, g.ap_per_day > 0 ? (t.ap / g.ap_per_day) * 100 : 0));
-  const listedProducersHit = d.producers.filter((p) => p.deals_today >= g.deals_per_producer).length;
-  const hiresToday = t.hires;
-  const producersShort = Math.max(0, w.producers_needed - listedProducersHit);
+  const producersHit = verifiedProducers;
+  const hiresToday = verifiedHires;
+  const producersShort = Math.max(0, w.producers_needed - (producersHit ?? 0));
 
   if (compact) {
     const atPremiumTarget = t.ap >= g.ap_per_day;
+    const dealTarget = w.producers_needed * g.deals_per_producer;
     return (
       <section aria-labelledby="owner-daily-targets" data-testid="daily-standard" className="galaxy-production-target overflow-hidden rounded-xl border border-border bg-card">
+        <div className="galaxy-target-board">
           <div className="galaxy-production-target__amount min-w-0 border-l-4 px-5 py-5 sm:px-6"
             data-goal-hit={atPremiumTarget}
             style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
@@ -131,6 +125,28 @@ export function DailyStandardCard({ compact = false, today, onProduction }: {
             </button>}
             {w.producers_needed > 0 && <p className="mt-2 text-sm text-muted-foreground">{num(w.producers_needed)} producers posting {num(g.deals_per_producer)} {g.deals_per_producer === 1 ? "deal" : "deals"} each at the recent average cover the agency target.</p>}
           </div>
+          <dl className="galaxy-target-results">
+            <div className="galaxy-result">
+              <dt>{onProduction ? <button type="button" onClick={onProduction}>Posted deals <ChevronRight aria-hidden /></button> : "Posted deals"}</dt>
+              <dd className="galaxy-result-count">{num(t.deals)} <small>/ {num(dealTarget)}</small></dd>
+              <dd><GoalBubbles actual={t.deals} goal={dealTarget} label="Agency posted deals" /></dd>
+            </div>
+            <div className="galaxy-result">
+              <dt>{onDetails ? <button type="button" onClick={() => onDetails("producers")} aria-controls="daily-roster-producers">
+                Producers at goal <ChevronRight aria-hidden /></button> : "Producers at goal"}</dt>
+              <dd className="galaxy-result-count">{num(producersHit)} <small>/ {num(w.producers_needed)}</small></dd>
+              <dd><GoalBubbles actual={producersHit} goal={w.producers_needed} label="Producers at their deal goal" /></dd>
+              <dd className="galaxy-result-note">{producersHit == null ? "Verifying production" : `${num(g.deals_per_producer)} posted deals per producer`}</dd>
+            </div>
+            <div className="galaxy-result">
+              <dt>{onDetails ? <button type="button" onClick={() => onDetails("hires")} aria-controls="daily-roster-hires">
+                Licensed hires <ChevronRight aria-hidden /></button> : "Licensed hires"}</dt>
+              <dd className="galaxy-result-count">{num(hiresToday)} <small>/ {num(g.hires_per_day)}</small></dd>
+              <dd><GoalBubbles actual={hiresToday} goal={g.hires_per_day} label="Confirmed licensed hires" /></dd>
+              <dd className="galaxy-result-note">{hiresToday == null ? "Verifying hires" : hiresToday >= g.hires_per_day ? "Target reached" : `${num(g.hires_per_day - hiresToday)} to go`}</dd>
+            </div>
+          </dl>
+        </div>
       </section>
     );
   }
@@ -165,10 +181,10 @@ export function DailyStandardCard({ compact = false, today, onProduction }: {
           <Tile
             icon={<Users className="h-3.5 w-3.5" />}
             title={`Producers at ${g.deals_per_producer} ${g.deals_per_producer === 1 ? "deal" : "deals"}`}
-            actual={num(listedProducersHit)}
+            actual={num(producersHit)}
             goal={num(w.producers_needed)}
-            hit={listedProducersHit >= w.producers_needed}
-            sub={producersShort > 0 ? `${num(producersShort)} more producer${producersShort === 1 ? "" : "s"} needed today` : "Floor covered for today"}
+            hit={producersHit != null && producersHit >= w.producers_needed}
+            sub={producersHit == null ? "Verifying production" : producersShort > 0 ? `${num(producersShort)} more producer${producersShort === 1 ? "" : "s"} needed today` : "Floor covered for today"}
           />
         </div>
 
@@ -185,7 +201,7 @@ export function DailyStandardCard({ compact = false, today, onProduction }: {
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
             <div>
               <div className="font-semibold">{num(w.producers_needed)} producers</div>
-              <div className="text-xs text-muted-foreground">at 1 deal × {money(w.avg_deal)} avg = {money(g.ap_per_day)}</div>
+              <div className="text-xs text-muted-foreground">at {g.deals_per_producer} {g.deals_per_producer === 1 ? "deal" : "deals"} each · {money(w.avg_deal)} average per deal</div>
             </div>
             <div>
               <div className="font-semibold">{num(w.interviews_per_day_needed)} interviews</div>
@@ -207,7 +223,7 @@ export function DailyStandardCard({ compact = false, today, onProduction }: {
 
         {d.producers.length > 0 ? (
           <div>
-            <div className="mb-1.5 text-xs font-medium text-muted-foreground">Producers (last 30 days) · today vs the 1-a-day standard</div>
+            <div className="mb-1.5 text-xs font-medium text-muted-foreground">Producers (last 30 days) · today vs the {g.deals_per_producer}-deal standard</div>
             <ul className="divide-y divide-border rounded-lg border border-border">
               {d.producers.slice(0, 12).map((p) => {
                 const hit = p.deals_today >= g.deals_per_producer;
@@ -218,7 +234,7 @@ export function DailyStandardCard({ compact = false, today, onProduction }: {
                       <span>{num(p.deals_7d)} this week</span>
                       <span>{money(p.ap_mtd)} MTD</span>
                       <Badge variant="outline" className={cn("text-[10px]", hit ? "text-primary border-primary/40" : "text-muted-foreground")}>
-                        {hit ? `${num(p.deals_today)} today` : "0 today"}
+                        {num(p.deals_today)} today
                       </Badge>
                     </span>
                   </li>

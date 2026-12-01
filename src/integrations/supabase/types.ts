@@ -210405,6 +210405,11 @@ export type Database = {
         Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }
         Returns: undefined
       }
+      can_edit_award_poster: { Args: never; Returns: boolean }
+      award_poster_amount: { Args: { p_day: string }; Returns: number | null }
+      save_award_poster_amount: { Args: { p_day: string; p_amount: number | null; p_expected: number | null }; Returns: number | null }
+      award_poster_headline: { Args: { p_day: string }; Returns: string | null }
+      save_award_poster_headline: { Args: { p_day: string; p_expected: string | null; p_future: boolean; p_headline: string }; Returns: string }
       owner_daily_roster: { Args: never; Returns: Json }
       owner_hire_followup_roster: { Args: { p_start: string; p_end: string }; Returns: Json }
       owner_onboarding_dashboard: { Args: never; Returns: Json }

@@ -1,0 +1,101 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import DailyAwards from "@/pages/DailyAwards";
+
+const api = vi.hoisted(() => ({ list: vi.fn(), download: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "member" }, isAdmin: true }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: api.rpc, storage: { from: () => api } } }));
+vi.mock("@/lib/productionPosterImage", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/productionPosterImage")>(), withPosterEdits: async () => new Blob(["edited-image"], { type: "image/png" }) }));
+const day = "2026-11-30";
+const path = `artwork/${day}/${"a".repeat(64)}.png`;
+const poster = { title: "Agency Growth", summary: "6 hires · 3 licensed", path };
+let cards: unknown[];
+function mount(studio = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter><DailyAwards studio={studio} /></MemoryRouter></QueryClientProvider>);
+}
+beforeEach(() => {
+  cards = [poster];
+  api.rpc.mockReset().mockResolvedValue({ data: null, error: null });
+  api.list.mockReset().mockResolvedValue({ data: [{ name: day + ".json" }], error: null });
+  api.download.mockReset().mockImplementation(async (key: string) => ({
+    data: key === path ? new Blob(["image"], { type: "image/png" }) :
+      { text: async () => JSON.stringify({ day, cards }) }, error: null,
+  }));
+  URL.createObjectURL = vi.fn().mockReturnValue("blob:verified-poster");
+  URL.revokeObjectURL = vi.fn();
+});
+
+describe("daily recognition", () => {
+  it.each([false, true])("opens the poster edition by default (studio %s) and downloads its preview bytes", async studio => {
+    mount(studio);
+    expect(await screen.findByRole("heading", { name: "Agency Growth" })).toBeVisible();
+    const save = await screen.findByRole("link", { name: "Download PNG" });
+    expect(save.getAttribute("href")).toBe(screen.getByRole("img").getAttribute("src"));
+    expect(save).toHaveAttribute("download", "Galaxy-2026-11-30-Agency-Growth.png");
+    expect(api.download.mock.calls.map(call => call[0])).toEqual([`editions/${day}.json`, path]);
+  });
+  it("saves the owner headline on the production card only, and offers future use", async () => {
+    cards = [{ ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } },
+      { ...poster, path: path.replace("a".repeat(64), "b".repeat(64)) }];
+    api.download.mockImplementation(async (key: string) => ({
+      data: key.endsWith(".png") ? new Blob(["image"], { type: "image/png" }) : { text: async () => JSON.stringify({ day, cards }) }, error: null,
+    }));
+    api.rpc.mockImplementation(async (fn: string, args: { p_headline?: string }) => ({ data: fn === "can_edit_award_poster" ? true : fn === "save_award_poster_headline" ? args.p_headline : null, error: null }));
+    mount(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit headline" }));
+    fireEvent.change(screen.getByLabelText("Production headline"), { target: { value: "Monday production" } });
+    fireEvent.click(screen.getByLabelText("Use for future daily posters"));
+    fireEvent.click(screen.getByRole("button", { name: "Save headline" }));
+    expect(await screen.findByRole("heading", { name: "Monday production" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Agency Growth" })).toBeVisible();
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_headline", { p_day: day, p_headline: "Monday production", p_future: true, p_expected: null });
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Download PNG" }).map(a => a.getAttribute("download"))).toContain("Galaxy-2026-11-30-Monday-production.png"));
+  });
+  it("changes the older edition’s production amount, exports it, and restores its original", async () => {
+    cards = [{ ...poster, title: "One Day Production", summary: "$18,898 posted annual premium · ★ First month: Riley",
+      headlineBox: { x: 66, y: 407, width: 949, height: 87 } }];
+    api.rpc.mockImplementation(async (fn: string, args: { p_amount?: number | null }) => ({
+      data: fn === "can_edit_award_poster" ? true : fn === "save_award_poster_amount" ? args.p_amount : null, error: null,
+    }));
+    mount(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit production amount" }));
+    const input = screen.getByLabelText("Production amount ($)");
+    expect(input).toHaveValue("18898");
+    fireEvent.change(input, { target: { value: "-300" } });
+    expect(screen.getByRole("button", { name: "Save amount" })).toBeDisabled();
+    fireEvent.change(input, { target: { value: "$23,250.75" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save amount" }));
+    const preview = await screen.findByRole("img", { name: /23,250.75 posted annual premium.*First month: Riley/ });
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: 23250.75, p_expected: null });
+    expect(screen.getByRole("link", { name: "Download PNG" })).toHaveAttribute("href", preview.getAttribute("src"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit production amount" }));
+    fireEvent.click(screen.getByRole("button", { name: /Restore original/ }));
+    await screen.findByRole("img", { name: /18,898 posted annual premium/ });
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: null, p_expected: 23250.75 });
+  });
+  it("keeps other studio administrators in read-only mode", async () => {
+    cards = [{ ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } }];
+    api.rpc.mockImplementation(async (fn: string) => ({ data: fn === "can_edit_award_poster" ? false : null, error: null }));
+    mount(true);
+    await screen.findByRole("link", { name: "Download PNG" });
+    expect(api.rpc).toHaveBeenCalledWith("can_edit_award_poster");
+    expect(screen.queryByRole("button", { name: "Edit headline" })).toBeNull();
+  });
+  it("rejects a cross-edition image without downloading it", async () => {
+    cards = [{ ...poster, path: path.replace(day, "2026-10-01") }];
+    mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(api.download).toHaveBeenCalledTimes(1);
+  });
+  it("retries a failed list without showing a false empty gallery", async () => {
+    api.list.mockResolvedValueOnce({ data: null, error: new Error("offline") });
+    mount();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText("No daily posters are available yet.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("img")).toBeVisible());
+  });
+});

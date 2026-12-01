@@ -1233,6 +1233,30 @@
         "raw": ""
       }
     ],
+    "award_poster_amount": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
+    "award_poster_headline": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
     "ayro_book": [
       {
         "all": [],
@@ -1777,6 +1801,14 @@
       }
     ],
     "call_training_objections": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "can_edit_award_poster": [
       {
         "all": [],
         "required": [],
@@ -3609,6 +3641,20 @@
         ],
         "unnamed": false,
         "raw": "p_day date, p_message text"
+      }
+    ],
+    "first_deal_recipient": [
+      {
+        "all": [
+          "p_agent",
+          "p_fingerprint"
+        ],
+        "required": [
+          "p_agent",
+          "p_fingerprint"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p_fingerprint text"
       }
     ],
     "flex_hire": [
@@ -6621,6 +6667,48 @@
         "required": [],
         "unnamed": false,
         "raw": "p_published_only boolean DEFAULT false"
+      }
+    ],
+    "queue_daily_deal_boards": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "save_award_poster_amount": [
+      {
+        "all": [
+          "p_day",
+          "p_amount",
+          "p_expected"
+        ],
+        "required": [
+          "p_day",
+          "p_amount",
+          "p_expected"
+        ],
+        "unnamed": false,
+        "raw": "p_day date, p_amount numeric, p_expected numeric"
+      }
+    ],
+    "save_award_poster_headline": [
+      {
+        "all": [
+          "p_day",
+          "p_headline",
+          "p_future",
+          "p_expected"
+        ],
+        "required": [
+          "p_day",
+          "p_headline",
+          "p_future",
+          "p_expected"
+        ],
+        "unnamed": false,
+        "raw": "p_day date, p_headline text, p_future boolean, p_expected text"
       }
     ],
     "save_my_agent_momentum_targets": [
@@ -14754,6 +14842,18 @@
         ],
         "unnamed": false,
         "raw": "p_value text"
+      }
+    ],
+    "verified_daily_deal_board": [
+      {
+        "all": [
+          "p_event"
+        ],
+        "required": [
+          "p_event"
+        ],
+        "unnamed": false,
+        "raw": "p_event uuid"
       }
     ],
     "void_strike": [

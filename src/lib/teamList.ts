@@ -391,7 +391,7 @@ export const TEAM_TILE_LISTS: readonly TeamListKey[] = ["drop_off", "no_sale", "
 /** The lists in the More lists menu. */
 export const TEAM_MORE_LISTS: readonly TeamListKey[] = [
   "licensing", "ethos", "no_ethos", "no_carriers", "never_signed_in",
-  "new_hires", "free_leads", "free_leads_close", "no_login", "stage_unset", "no_schedule", "not_active", "sync_only",
+  "free_leads", "free_leads_close", "no_login", "stage_unset", "no_schedule", "not_active", "sync_only",
 ];
 
 export function teamListDef(key: TeamListKey): TeamListDef {

@@ -1,26 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
-import { supabase } from "@/integrations/supabase/client";
-
-type RosterPerson = { agent_id: string; name: string };
-type Hire = RosterPerson & {
-  hire_day: string;
-  licensed: boolean;
-  active: boolean;
-  account_state: "no_login" | "email_pending" | "profile_pending" | "complete" | null;
-  has_starter_leads: boolean;
-};
-type Producer = RosterPerson & { deals_today: number; last_deal: string };
-
-export type DailyRoster = {
-  today: string;
-  hires_goal: number;
-  deals_goal: number;
-  production_degraded: boolean;
-  hires: Hire[];
-  producers: Producer[];
-};
+import { GoalBubbles } from "./GoalBubbles";
+import type { Hire, RosterPerson, useOwnerDailyRoster } from "@/hooks/useOwnerDailyRoster";
 
 const accountLabels = {
   no_login: "Login pending",
@@ -59,26 +40,8 @@ function HireList({ hires, label, empty }: { hires: Hire[]; label: string; empty
   );
 }
 
-export function OwnerDailyRoster({ today, viewer }: { today: string; viewer?: string }) {
-  const query = useQuery({
-    queryKey: ["owner-daily-roster", viewer, today],
-    enabled: Boolean(viewer),
-    staleTime: 60_000,
-    retry: false,
-    queryFn: async ({ signal }): Promise<DailyRoster> => {
-      const { data, error } = await supabase.rpc("owner_daily_roster").abortSignal(signal);
-      if (error) throw error;
-      const roster = data as unknown as DailyRoster | null;
-      if (!roster || roster.today !== today || !Array.isArray(roster.hires) || !Array.isArray(roster.producers)) {
-        throw new Error("The daily roster is incomplete.");
-      }
-      return roster;
-    },
-  });
+export function OwnerDailyRoster({ query }: { query: ReturnType<typeof useOwnerDailyRoster> }) {
   const roster = query.data;
-  const hiresToday = roster?.hires.filter((hire) => hire.hire_day === roster.today) ?? [];
-  const licensedThisWeek = roster?.hires.filter((hire) => hire.licensed) ?? [];
-
   return (
     <section aria-labelledby="daily-roster-heading" className="min-w-0 rounded-xl border border-border bg-card p-4">
       <h2 id="daily-roster-heading" className="font-bold">Today’s roster</h2>
@@ -86,9 +49,9 @@ export function OwnerDailyRoster({ today, viewer }: { today: string; viewer?: st
         {roster && (
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-2">
-              <h3 className="text-sm font-semibold">Producers · {roster.producers.length}</h3>
+              <h3 id="daily-roster-producers" tabIndex={-1} className="scroll-mt-20 text-sm font-semibold">Producers · {roster.producers.length}</h3>
               <p className="text-xs text-muted-foreground">
-                {roster.producers.filter((person) => person.deals_today >= roster.deals_goal).length} at goal · {roster.deals_goal} {roster.deals_goal === 1 ? "deal" : "deals"} each
+                {roster.producersAtGoal} at goal · {roster.deals_goal} {roster.deals_goal === 1 ? "deal" : "deals"} each
               </p>
               {roster.production_degraded && <p className="text-xs text-muted-foreground">Production feed incomplete.</p>}
               {roster.producers.length > 0 ? (
@@ -96,7 +59,10 @@ export function OwnerDailyRoster({ today, viewer }: { today: string; viewer?: st
                   {roster.producers.map((producer) => (
                     <li key={producer.agent_id} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-2 text-sm">
                       <PersonLink person={producer} />
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{producer.deals_today} / {roster.deals_goal}</span>
+                      <div className="galaxy-person-deals flex shrink-0 items-center gap-2">
+                        <GoalBubbles actual={producer.deals_today} goal={roster.deals_goal} label={`${producer.name} posted deals`} />
+                        <span className="text-xs tabular-nums text-muted-foreground">{producer.deals_today} / {roster.deals_goal}</span>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -104,11 +70,11 @@ export function OwnerDailyRoster({ today, viewer }: { today: string; viewer?: st
               <p className="text-xs text-muted-foreground">Everyone who posted in the last 30 days and is still active.</p>
             </div>
             <div className="min-w-0 space-y-2">
-              <h3 className="text-sm font-semibold">New agents today · {hiresToday.length}</h3>
-              <p className="text-xs text-muted-foreground">{hiresToday.filter((hire) => hire.licensed).length} / {roster.hires_goal} licensed hires</p>
-              <HireList hires={hiresToday} label="All confirmed hires today" empty="No confirmed hires today." />
-              <h3 className="pt-1 text-sm font-semibold">Licensed hires in the last 7 days · {licensedThisWeek.length}</h3>
-              <HireList hires={licensedThisWeek} label="All licensed hires in the last seven days" empty="No licensed hires in the last seven days." />
+              <h3 id="daily-roster-hires" tabIndex={-1} className="scroll-mt-20 text-sm font-semibold">New agents today · {roster.hiresToday.length}</h3>
+              <p className="text-xs text-muted-foreground">{roster.licensedHiresToday} / {roster.hires_goal} licensed hires</p>
+              <HireList hires={roster.hiresToday} label="All confirmed hires today" empty="No confirmed hires today." />
+              <h3 className="pt-1 text-sm font-semibold">Licensed hires in the last 7 days · {roster.licensedThisWeek.length}</h3>
+              <HireList hires={roster.licensedThisWeek} label="All licensed hires in the last seven days" empty="No licensed hires in the last seven days." />
             </div>
           </div>
         )}

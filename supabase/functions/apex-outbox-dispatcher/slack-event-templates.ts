@@ -15,6 +15,8 @@
 //     (policyholder) names, phones, emails and dates of birth are never read,
 //     so even a payload that smuggles them cannot reach a channel.
 
+import { type DealBoard, slackDealBoard } from "./daily-deal-board.ts";
+
 export const SLACK_TEMPLATED_EVENT_TYPES = [
   "candidate.application_submitted",
   "candidate.licensing_milestone",
@@ -33,6 +35,7 @@ export const SLACK_TEMPLATED_EVENT_TYPES = [
   "production.first_deal",
   "production.mtd_milestone",
   "leaderboard.weekly",
+  "production.daily_leaderboard",
 ] as const;
 
 export type SlackTemplatedEventType = (typeof SLACK_TEMPLATED_EVENT_TYPES)[number];
@@ -51,6 +54,7 @@ export const SLACK_EDGE_EMITTERS: Readonly<Record<string, string>> = {
   "production.first_deal": "cron:apex-production-celebrations-slack",
   "production.mtd_milestone": "cron:apex-production-celebrations-slack",
   "leaderboard.weekly": "cron:apex-weekly-leaderboard-slack",
+  "production.daily_leaderboard": "cron:apex-outbox-dispatcher",
 };
 
 export const SLACK_DEFAULT_URLS = {
@@ -167,6 +171,8 @@ export function renderSlackEventText(
     const icon = p.toBucket === "active" ? ":white_check_mark:" : ":rotating_light:";
     return `${icon} ${label} — *${agent}* · ${carrier} · policy ${policy} · ${usd(p.annualPremium)} AP\n<${url}|open your book>`;
   }
+
+  if (eventType === "production.daily_leaderboard") return slackDealBoard(p as unknown as DealBoard);
 
   if (eventType === "deal.posted") {
     // reads: agentName (the PRODUCER), annualPremium, carrierName, productCategory, openUrl.

@@ -60,6 +60,7 @@ vi.mock("@/components/dashboard/NeedsAttention", () => ({ NeedsAttention: () => 
 vi.mock("@/components/team/TeamAttendance", () => ({ TeamAttendance: ({ defaultKind }: { defaultKind: string }) => <div data-testid="meeting-attendance" data-kind={defaultKind} /> }));
 vi.mock("@/components/dashboard/MondayRollCall", () => ({ MondayRollCall: () => <div data-testid="monday-rollcall" /> }));
 vi.mock("@/components/dashboard/MyDailyStandard", () => ({ MyDailyStandard: () => null }));
+vi.mock("@/hooks/useOwnerDailyRoster", () => ({ useOwnerDailyRoster: () => ({ data: undefined }) }));
 vi.mock("@/components/dashboard/OwnerDailyRoster", () => ({ OwnerDailyRoster: () => null }));
 vi.mock("@/components/dashboard/DailyStandardCard", () => ({ DailyStandardCard: () => <div data-testid="daily-standard" /> }));
 vi.mock("@/components/dashboard/ManagerGoalBoard", () => ({ ManagerGoalBoard: () => <div data-testid="manager-goal-board" /> }));
@@ -169,7 +170,7 @@ describe("AgentCloudHome", () => {
     expect(panel.renders).toBe(rendersAfterOpen);
   });
 
-  it("F23 / OVERHAUL-home: conversions lead, the date bar and every daily block are on screen; no all-time Ayro block and no roster tiles", () => {
+  it("F23 / OVERHAUL-home: conversions lead, the date bar and every daily block are on screen; no all-time Ayro block and no roster tiles", async () => {
     rpc.mockReturnValue(new Promise(() => undefined) as never);
     renderHome();
     expect(screen.getByRole("button", { name: "Year to date" })).toBeInTheDocument();
@@ -188,7 +189,7 @@ describe("AgentCloudHome", () => {
     }
     for (const id of ["ops-summary", "records"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Meeting attendance and leads" }));
-    expect(screen.getByTestId("meeting-attendance")).toHaveAttribute("data-kind", "agency_meeting");
+    expect(await screen.findByTestId("meeting-attendance")).toHaveAttribute("data-kind", "agency_meeting");
     expect(screen.getByRole("link", { name: "Hire onboarding calendar" })).toHaveAttribute("href", "/dashboard/calendar");
     expect(screen.getByRole("link", { name: "Lead follow-up" })).toHaveAttribute("href", "/dashboard/lead-manager?view=work");
     expect(screen.getByRole("tab", { name: "Operations" })).toHaveAttribute("aria-selected", "true");
@@ -199,7 +200,7 @@ describe("AgentCloudHome", () => {
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("region", { name: "New hire reporting" })).toHaveFocus();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Reports" }), { button: 0, ctrlKey: false });
-    expect(screen.getByTestId("records")).toBeInTheDocument();
+    expect(await screen.findByTestId("records")).toBeInTheDocument();
     expect(screen.getByTestId("scoreboard")).toBeInTheDocument();
     expect(screen.getByTestId("conversions")).toBeInTheDocument();
   });

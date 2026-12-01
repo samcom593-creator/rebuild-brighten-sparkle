@@ -52,6 +52,8 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   "agent-momentum",
   "owner-advance-forecast",
   "owner-production-worklist",
+  "owner-daily-roster",
+  "owner-hire-followup-roster",
   "owner-onboarding-dashboard",
 ] as const;
 

@@ -53,12 +53,11 @@ function Tile({ icon, title, actual, goal, hit, sub }: { icon: React.ReactNode; 
   );
 }
 
-export function DailyStandardCard({ compact = false, verifiedHires, verifiedProducers, today, details, onDetails, onProduction }: {
+export function DailyStandardCard({ compact = false, verifiedHires, verifiedProducers, today, onDetails, onProduction }: {
   compact?: boolean;
   verifiedHires?: number;
   verifiedProducers?: number;
   today?: string;
-  details?: "hires" | "producers" | null;
   onDetails?: (metric: "hires" | "producers") => void;
   onProduction?: () => void;
 } = {}) {
@@ -133,14 +132,14 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
               <dd><GoalBubbles actual={t.deals} goal={dealTarget} label="Agency posted deals" /></dd>
             </div>
             <div className="galaxy-result">
-              <dt>{onDetails ? <button type="button" onClick={() => onDetails("producers")} aria-expanded={details === "producers"} aria-controls={details === "producers" ? "owner-daily-details" : undefined}>
+              <dt>{onDetails ? <button type="button" onClick={() => onDetails("producers")} aria-controls="daily-roster-producers">
                 Producers at goal <ChevronRight aria-hidden /></button> : "Producers at goal"}</dt>
               <dd className="galaxy-result-count">{num(producersHit)} <small>/ {num(w.producers_needed)}</small></dd>
               <dd><GoalBubbles actual={producersHit} goal={w.producers_needed} label="Producers at their deal goal" /></dd>
               <dd className="galaxy-result-note">{producersHit == null ? "Verifying production" : `${num(g.deals_per_producer)} posted deals per producer`}</dd>
             </div>
             <div className="galaxy-result">
-              <dt>{onDetails ? <button type="button" onClick={() => onDetails("hires")} aria-expanded={details === "hires"} aria-controls={details === "hires" ? "owner-daily-details" : undefined}>
+              <dt>{onDetails ? <button type="button" onClick={() => onDetails("hires")} aria-controls="daily-roster-hires">
                 Licensed hires <ChevronRight aria-hidden /></button> : "Licensed hires"}</dt>
               <dd className="galaxy-result-count">{num(hiresToday)} <small>/ {num(g.hires_per_day)}</small></dd>
               <dd><GoalBubbles actual={hiresToday} goal={g.hires_per_day} label="Confirmed licensed hires" /></dd>

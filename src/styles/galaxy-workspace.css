@@ -408,3 +408,6 @@
   background-image: linear-gradient(150deg, hsl(var(--foreground) / .07), transparent 65%);
   box-shadow: inset 0 1px hsl(var(--foreground) / .12);
 }
+
+.galaxy-person-deals .galaxy-goal-bubble { width: .9rem; height: .9rem; }
+.galaxy-person-deals .galaxy-goal-bubble svg { width: .65rem; }

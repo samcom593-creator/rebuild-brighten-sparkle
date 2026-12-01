@@ -168,11 +168,15 @@ try {
   for (const variation of variations) {
     await page.setContent(poster({ report, art, ...variation }));
     await page.evaluate(() => document.fonts.ready);
-    let headlineBox;
+    let headlineBox, amountBox;
     if (variation.team) {
       const ribbon = page.locator("#production-headline");
       await ribbon.evaluate(drawProductionHeadline, { text: variation.title });
       const box = await ribbon.boundingBox();
+      const amountTop = await page.locator(".team .logo").evaluate(el => el.getBoundingClientRect().bottom + 4);
+      const y = Math.ceil(amountTop * 1080 / 824);
+      amountBox = { x: 0, y, width: 1080, height: Math.floor(box.y * 1080 / 824) - y };
+
       headlineBox = Object.fromEntries(Object.entries(box).map(([key, value]) => [key, Math.round(value * 1080 / 824)]));
     }
     const file = path.join(output, variation.file);
@@ -191,7 +195,7 @@ try {
     await writeFile(file, png);
     images.push(png.toString("base64"));
     const hash = createHash("sha256").update(png).digest("hex");
-    galleryCards.push({ ...(headlineBox ? { headlineBox } : {}), title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
+    galleryCards.push({ ...(headlineBox ? { headlineBox, amountBox, printedAmount: Math.round(report.total_ap) } : {}), title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
   }
 } finally {
   await browser.close();

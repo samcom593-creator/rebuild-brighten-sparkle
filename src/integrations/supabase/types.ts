@@ -210406,6 +210406,8 @@ export type Database = {
         Returns: undefined
       }
       can_edit_award_poster: { Args: never; Returns: boolean }
+      award_poster_amount: { Args: { p_day: string }; Returns: number | null }
+      save_award_poster_amount: { Args: { p_day: string; p_amount: number | null; p_expected: number | null }; Returns: number | null }
       award_poster_headline: { Args: { p_day: string }; Returns: string | null }
       save_award_poster_headline: { Args: { p_day: string; p_expected: string | null; p_future: boolean; p_headline: string }; Returns: string }
       owner_daily_roster: { Args: never; Returns: Json }

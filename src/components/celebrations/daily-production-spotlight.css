@@ -76,3 +76,32 @@
 .daily-spotlight-ap { font-size: clamp(3rem, 16vw, 5.5rem); line-height: 1.02; }
 .daily-spotlight [id][class*="text-muted-foreground"] { color: hsl(0 0% 83%); }
 .daily-spotlight > button { min-width: 2rem; min-height: 2rem; color: white; }
+
+.daily-spotlight-board {
+  min-height: min(36rem, 86dvh);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.1rem clamp(.85rem, 4vw, 1.35rem);
+  text-align: center;
+}
+.daily-spotlight-board h2 { max-width: 14ch; font-size: clamp(1.7rem, 7vw, 2.6rem); line-height: 1; margin: .65rem 0 .35rem; }
+.daily-spotlight-ranks { display: grid; gap: .45rem; list-style: none; width: 100%; margin: auto 0; padding: .75rem 0; }
+.daily-spotlight-ranks li {
+  display: grid; grid-template-columns: 2ch minmax(0, 1fr) max-content; align-items: center;
+  gap: .65rem; min-height: 2.75rem; padding: .45rem .65rem; text-align: left;
+  border: 1px solid hsl(0 0% 27%); border-radius: .3rem; background: hsl(0 0% 7% / .96);
+  font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.daily-spotlight-ranks b { overflow-wrap: anywhere; }
+.daily-spotlight-ranks li > span { font-weight: 800; color: hsl(0 0% 70%); }
+li.daily-spotlight-rank-first { background: linear-gradient(110deg, hsl(352 72% 25%), hsl(0 0% 8%)); border-color: hsl(352 80% 52%); }
+.daily-spotlight-board-footer { display: flex; align-items: center; justify-content: center; gap: 1rem; font-size: .875rem; }
+.daily-spotlight-board-footer button { min-height: 44px; padding: .35rem .75rem; text-decoration: underline; text-underline-offset: .2em; }
+.daily-spotlight-reveal { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .daily-spotlight-runner { animation: spotlight-drop .42s calc(2.05s + var(--drop-delay)) cubic-bezier(.55,.05,.88,.4) both; }
+  .daily-spotlight-reveal { animation: spotlight-focus .4s ease-out both; }
+  @keyframes spotlight-drop { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(1.8rem) scale(.96); } }
+  @keyframes spotlight-focus { from { opacity: .25; transform: scale(.90); } to { opacity: 1; transform: none; } }
+}

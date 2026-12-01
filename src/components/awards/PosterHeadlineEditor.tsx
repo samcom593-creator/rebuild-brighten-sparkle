@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { supabase } from "@/integrations/supabase/client";
+import { PosterAmountEditor } from "./PosterAmountEditor";
 
-type Props = { day: string; title: string; saved: string | null; userId: string };
+type Props = { day: string; title: string; saved: string | null; userId: string; amount?: { original: number; saved: number | null } };
 
 export function PosterHeadlineEditor(props: Props) {
   const { isPreviewing } = useRolePreview();
@@ -19,7 +20,10 @@ export function PosterHeadlineEditor(props: Props) {
     },
     staleTime: 30_000,
   });
-  return !isPreviewing && permission.data ? <Editor {...props} /> : null;
+  return !isPreviewing && permission.data ? <>
+    {props.amount && <PosterAmountEditor day={props.day} userId={props.userId} {...props.amount} />}
+    <Editor {...props} />
+  </> : null;
 }
 
 function Editor({ day, title, saved, userId }: Props) {

@@ -13,7 +13,7 @@ import { shiftDateKey } from "@/lib/businessClock";
 
 const LENSES: ReadonlyArray<readonly [HireLens, string]> = [
   ["all", "Hired"],
-  ["field", "In field by Day 2"],
+  ["field", "In field by Day 1"],
   ["deal", "First deal"],
   ["paid", "First commission"],
   ["regular", "Regular production"],
@@ -72,7 +72,7 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
           <h2 id="new-agents-heading" className="flex items-center gap-2 text-xl font-semibold tracking-tight">
             <ListChecks className="size-5 text-primary" aria-hidden /> New agents
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">Day 2 field start · Day 3 first-deal review</p>
+          <p className="mt-1 text-sm text-muted-foreground">Day 1 field start · Day 3 first-deal review</p>
         </div>
         <span className="text-sm text-muted-foreground">{label}</span>
       </header>

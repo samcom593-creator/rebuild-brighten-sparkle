@@ -36,8 +36,9 @@ export default function OwnerOnboarding() {
     queryKey: ["owner-onboarding-dashboard", user?.id],
     enabled: !!user?.id,
     staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("owner_onboarding_dashboard");
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("owner_onboarding_dashboard").abortSignal(signal);
       if (error) throw error;
       const payload = data as unknown as OnboardingDashboard;
       if (!payload || !Array.isArray(payload.agents) || !Array.isArray(payload.unmatched)) throw new Error("Onboarding data was incomplete.");
@@ -153,7 +154,7 @@ export default function OwnerOnboarding() {
         <section aria-label="Onboarding metrics" className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
           {[
             ["90-day confirmed hires", metrics.hires],
-            ["In field by Day 2", `${metrics.fieldOnTime} / ${metrics.hires}`],
+            ["In field by Day 1", `${metrics.fieldOnTime} / ${metrics.hires}`],
             ["First posted deal", `${metrics.firstDeals} / ${metrics.hires}`],
             ["Contracted hires", `${metrics.contracted} / ${metrics.hires}`],
             ["Median days to first deal", metrics.median ?? "—"],
@@ -202,7 +203,7 @@ export default function OwnerOnboarding() {
           </nav>
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
             <li>Hire day. Verify owner, agent identity, license states and welcome communication. Route licensed hires through the MGN link.</li>
-            <li>Within two days. Clear intake holds, confirm MGN handoff, and log a follow-up date. Day 2 field entry uses Phoenix weekdays and activity evidence.</li>
+            <li>Day 1. Clear intake and license holds. Schedule the first eligible field block and record verified activity. The checkpoint uses Phoenix weekdays.</li>
             <li>By Day 3. Review field activity and coach the first posted deal. Track the first verified commission and repeat production on Owner Home.</li>
             <li>Recovery. Verify carrier and license standing, determine why the agent stopped, and log a dated return-to-field commitment.</li>
             <li>Growth. Use the owner map to find producing legs with thin onboarding and review their recruiting links and invites in Grow my team.</li>

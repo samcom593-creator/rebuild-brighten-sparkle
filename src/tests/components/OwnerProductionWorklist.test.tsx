@@ -10,7 +10,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 
 const hire: ProductionHire = {
   agent_id: "one", name: "New hire", manager_name: "Coach", licensed: true, has_license_state: true,
-  inactive_reason: null, hire_age: 5, hire_day: "2026-11-25", in_range: true, field_due: "2026-11-26",
+  inactive_reason: null, hire_age: 5, hire_day: "2026-11-25", in_range: true, field_due: "2026-11-25",
   deal_due: "2026-11-27", field_day: null, first_deal: null, paid_day: null, recorded_paid_day: null, statement_ref: null, hit_days: 0, calls_7d: 0,
   contracting_state: "required_complete", lead_grant_at: "2026-11-25", training_complete: false,
   follow_up_on: null, follow_up_note: null,
@@ -21,7 +21,7 @@ function setup(hires: ProductionHire[]) {
     today: "2026-11-29", deals_goal: 1, licensed_hires_today: 0, producers_at_goal_today: 0,
     production_degraded: true, has_verified_payouts: false, hires, producers: [],
   };
-  rpc.mockResolvedValue({ data, error: null });
+  rpc.mockReturnValue({ abortSignal: vi.fn().mockResolvedValue({ data, error: null }) });
   function View() {
     const query = useOwnerProductionWorklist("2026-11-01", "2026-11-29", "owner", true);
     return <OwnerProductionWorklist query={query} label="November" />;
@@ -36,7 +36,7 @@ describe("Owner production worklist", () => {
     const list = await screen.findByRole("list", { name: "Hire worklist" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("New hire");
-    expect(rows[0]).toHaveTextContent("Overdue since Nov 26");
+    expect(rows[0]).toHaveTextContent("Overdue since Nov 25");
     expect(within(rows[0]).getByRole("link", { name: "Review training and field entry" }))
       .toHaveAttribute("href", "/dashboard/training/progress?agentId=one");
     fireEvent.click(screen.getByRole("button", { name: "Day 1" }));
@@ -44,6 +44,34 @@ describe("Owner production worklist", () => {
     expect(screen.queryByText("New hire")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /earlier unresolved/i }));
     expect(screen.getByText("Earlier hire")).toBeVisible();
+  });
+
+  it("puts Day 1 field evidence ahead of a late first call in the conversion count", async () => {
+    setup([
+      { ...hire, field_day: "2026-11-25" },
+      { ...hire, agent_id: "late", name: "Late first call", field_day: "2026-11-26" },
+    ]);
+    const milestone = await screen.findByRole("button", { name: /1 in field by Day 1/i });
+    fireEvent.click(milestone);
+    expect(screen.getByText("New hire")).toBeVisible();
+    expect(screen.queryByText("Late first call")).not.toBeInTheDocument();
+  });
+
+  it("shows a single failed read with a working manual retry", async () => {
+    rpc.mockClear();
+    const abortSignal = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "57014", message: "canceling statement due to statement timeout" },
+    });
+    rpc.mockReturnValueOnce({ abortSignal });
+    setup([hire]);
+
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(abortSignal).toHaveBeenCalledWith(expect.any(AbortSignal));
+    fireEvent.click(retry);
+    expect(await screen.findByText("New hire")).toBeVisible();
+    expect(rpc).toHaveBeenCalledTimes(2);
   });
 
   it("counts a first posted deal and surfaces the missing commission evidence separately", async () => {

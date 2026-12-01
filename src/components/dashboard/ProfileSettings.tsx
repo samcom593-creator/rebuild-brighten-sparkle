@@ -109,7 +109,7 @@ function DiscordWebhookSection() {
 }
 
 export function ProfileSettings() {
-  const { user, profile, refreshProfile, isAdmin } = useAuth();
+  const { user, session, profile, refreshProfile, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const passwordSectionRef = useRef<HTMLDivElement>(null);
@@ -272,14 +272,15 @@ export function ProfileSettings() {
   };
 
   const handlePasswordReset = async () => {
-    if (!user?.email) {
+    const email = session?.user.email ?? user?.email;
+    if (!email) {
       toast.error("This account has no sign-in email.");
       return;
     }
 
     setResetLoading(true);
     try {
-      await requestPasswordReset(user.email);
+      await requestPasswordReset(email);
       toast.success("Reset requested. Check your sign-in email and spam folder.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not request a password reset.");
@@ -340,7 +341,7 @@ export function ProfileSettings() {
             )}
             <div className="text-center mt-4">
               <h3 className="font-semibold">{formData.fullName || "Your Name"}</h3>
-              <p className="text-sm text-muted-foreground">{user?.email}</p>
+              <p className="text-sm text-muted-foreground">{session?.user.email ?? user?.email}</p>
               {formData.instagramHandle && (
                 <a 
                   href={`https://instagram.com/${formData.instagramHandle}`}

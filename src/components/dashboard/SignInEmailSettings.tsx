@@ -10,13 +10,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { ACCOUNT_SECURITY_PATH } from "@/lib/accountRecovery";
 
 export function SignInEmailSettings() {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const [newEmail, setNewEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [requestedEmail, setRequestedEmail] = useState("");
 
   if (!user) return null;
-  const currentEmail = user.email ?? "";
+  const currentEmail = session?.user.email ?? user.email ?? "";
 
   async function requestChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

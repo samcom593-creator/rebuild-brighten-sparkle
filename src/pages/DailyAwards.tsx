@@ -1,0 +1,116 @@
+import { lazy, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Download, Share2 } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import "./daily-awards.css";
+
+const AwardsGallery = lazy(() => import("./AwardsGallery"));
+const WinPostStudio = lazy(() => import("./WinPostStudio"));
+const bucket = () => supabase.storage.from("galaxy-award-posters");
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+const formatDay = (day: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" }).format(new Date(day + "T12:00:00Z"));
+interface Poster { title: string; summary: string; path: string }
+
+async function editionDays() {
+  const { data, error } = await bucket().list("editions", { limit: 31, sortBy: { column: "name", order: "desc" } });
+  if (error) throw error;
+  return data.map(entry => entry.name).filter(name => /^\d{4}-\d{2}-\d{2}\.json$/.test(name)).map(name => name.slice(0, -5));
+}
+
+async function loadEdition(day: string): Promise<Poster[]> {
+  const { data, error } = await bucket().download(`editions/${day}.json`);
+  if (error) throw error;
+  const edition = JSON.parse(await data.text());
+  if (!dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) || !edition.cards.length ||
+    !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
+      typeof card.path === "string" && card.path.startsWith(`artwork/${day}/`) && /^[a-f0-9]{64}\.png$/.test(card.path.slice(`artwork/${day}/`.length)))) {
+    throw new Error("Invalid poster edition");
+  }
+  return edition.cards;
+}
+
+function PosterCard({ poster, userId, day }: { poster: Poster; userId: string; day: string }) {
+  const { data, isError, refetch } = useQuery({
+    queryKey: ["award-poster-image", userId, poster.path],
+    queryFn: async () => {
+      const { data, error } = await bucket().download(poster.path);
+      if (error) throw error;
+      if (!data.size || data.type !== "image/png") throw new Error("Poster image unavailable");
+      return data;
+    }, staleTime: Infinity, retry: 1,
+  });
+  const [src, setSrc] = useState<string>();
+  const [shareError, setShareError] = useState(false);
+  useEffect(() => {
+    if (!data) return;
+    const objectUrl = URL.createObjectURL(data);
+    setSrc(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [data]);
+  const filename = `Galaxy-${day}-${poster.title.replace(/[^\p{L}\p{N}]+/gu, "-")}.png`;
+  const file = data && new File([data], filename, { type: "image/png" });
+  const canShare = Boolean(file && navigator.canShare?.({ files: [file] }));
+  return <figure className="daily-awards__card">
+    {src ? <img src={src} alt={`${poster.title}. ${poster.summary}.`} width="1080" height="1350" /> :
+      <div className="daily-awards__placeholder">{isError
+        ? <Button variant="outline" onClick={() => void refetch()}>Retry image</Button>
+        : <span role="status">Loading poster…</span>}</div>}
+    <figcaption>
+      <h2>{poster.title}</h2><p>{poster.summary}</p>
+      <div className="daily-awards__actions">
+        {src && <Button asChild size="sm" variant="outline"><a href={src} download={filename}><Download /> Download PNG</a></Button>}
+        {canShare && <Button size="sm" variant="outline" onClick={async () => {
+          setShareError(false);
+          try { await navigator.share({ files: [file!], title: poster.title }); }
+          catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setShareError(true); }
+        }}><Share2 /> Share</Button>}
+      </div>
+      {shareError && <p role="alert">Sharing failed. Download the PNG to save your copy.</p>}
+    </figcaption>
+  </figure>;
+}
+
+function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
+  const { isAdmin } = useAuth();
+  const days = useQuery({ queryKey: ["award-poster-days", userId], queryFn: editionDays, staleTime: 60_000 });
+  const [chosen, setChosen] = useState("");
+  const day = days.data?.includes(chosen) ? chosen : days.data?.[0];
+  const edition = useQuery({
+    queryKey: ["award-poster-edition", userId, day], enabled: Boolean(day),
+    queryFn: () => loadEdition(day!), staleTime: 60_000,
+  });
+  return <main className="daily-awards">
+    <header className="daily-awards__header">
+      <div><h1>{studio ? "Win Post Studio" : "Wins & Awards"}</h1>
+      {day && <p>Daily posters · <time dateTime={day}>{formatDay(day)}</time></p>}</div>
+      {(days.data?.length ?? 0) > 1 && <label>Edition <select value={day} onChange={e => setChosen(e.target.value)}>
+        {days.data?.map(d => <option key={d} value={d}>{formatDay(d)}</option>)}
+      </select></label>}
+    </header>
+    {days.isError || edition.isError ? <div role="alert">Daily posters could not be loaded. <Button size="sm" variant="outline" onClick={() => void (days.isError ? days.refetch() : edition.refetch())}>Try again</Button></div>
+      : days.isPending || (day && edition.isPending) ? <p role="status">Loading daily posters…</p>
+      : !day ? <p>No daily posters are available yet.</p> : null}
+    {day && <div className="daily-awards__grid">{edition.data?.map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} />)}</div>}
+    <nav aria-label="More recognition">
+      {studio ? <>
+        <Link to="/awards?view=queue">Posting queue</Link><Link to="/awards?view=cards">Past win cards</Link><Link to="/dashboard/awards">Award wall</Link>
+      </> : <>
+        <Link to="/dashboard/awards?view=milestones">Milestone archive</Link><Link to="/dashboard/my-plaques">Award history</Link>
+        <Link to="/dashboard/leaderboard">Leaderboard</Link>{isAdmin && <Link to="/awards">Win Post Studio</Link>}
+      </>}
+    </nav>
+  </main>;
+}
+
+export default function DailyAwards({ studio = false }: { studio?: boolean }) {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const view = params.get("view");
+  if (!user) return null;
+  if (studio && (view === "cards" || view === "queue")) return <WinPostStudio key={view} initialView={view === "queue" ? "queue" : "studio"} />;
+  if (!studio && view === "milestones") return <AwardsGallery />;
+  return <PosterWall key={user.id} userId={user.id} studio={studio} />;
+}

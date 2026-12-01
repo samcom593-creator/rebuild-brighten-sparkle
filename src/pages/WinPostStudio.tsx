@@ -225,10 +225,10 @@ function QueueGroup({
   );
 }
 
-export default function WinPostStudio() {
+export default function WinPostStudio({ initialView = "studio" }: { initialView?: "studio" | "queue" } = {}) {
   const { user } = useAuth();
   const [filter, setFilter] = useState<FilterKind>("all");
-  const [view, setView] = useState<"studio" | "queue">("studio");
+  const [view, setView] = useState<"studio" | "queue">(initialView);
   const [busyId, setBusyId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const [days, setDays] = useState(14);
@@ -242,7 +242,7 @@ export default function WinPostStudio() {
 
   const { data, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ["win-post-feed", user?.id, days],
-    enabled: Boolean(user?.id),
+    enabled: Boolean(user?.id) && view === "studio",
     queryFn: async (): Promise<WinPostFeed> => {
       const { data, error } = await supabase.rpc("win_post_feed", { p_days: days });
       if (error) throw error;
@@ -346,7 +346,7 @@ export default function WinPostStudio() {
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
             <RefreshCw className={`h-4 w-4 mr-1 ${isRefetching ? "animate-spin" : ""}`} /> Refresh
           </Button>
-          <Button variant="outline" size="sm" asChild><Link to="/dashboard/awards">Award wall</Link></Button>
+          <Button variant="outline" size="sm" asChild><Link to="/awards">Daily posters</Link></Button>
           <Button variant="ghost" size="sm" asChild>
             <Link to="/awards/legacy">
               <History className="h-4 w-4 mr-1" /> Legacy generator
@@ -471,9 +471,7 @@ export default function WinPostStudio() {
               <details className="text-sm text-muted-foreground">
               <summary className="min-h-11 cursor-pointer font-semibold">Queue rules</summary>
               <p>
-                Detection runs itself hourly, 7am–7pm Phoenix, and pings your phone when something new crosses the
-                bar. Caps: 2 feed posts a day, one per agent per week unless Tier S — "Today's pick" is what the caps
-                recommend next. Posted today: {queueQuery.data.posted_today}.
+                This archive keeps earlier posting decisions. Daily posters appear in the studio after each qualifying day.
               </p>
               </details>
               <QueueGroup
@@ -510,7 +508,7 @@ export default function WinPostStudio() {
               />
               {queueQuery.data.queue.length === 0 && (
                 <div className="awards-state">
-                  No cards in the posting queue. New qualifying wins appear after detection.
+                  No cards in the posting queue.
                 </div>
               )}
             </>

@@ -79,7 +79,6 @@
   line-height: 1.2;
   text-transform: uppercase;
 }
-.recruiting-wordmark-crown { width: 2rem; height: 2rem; flex-shrink: 0; }
 .recruiting-headline { width: min(100%, 44rem); margin: 0; line-height: 1; }
 .recruiting-headline img { display: block; width: 100%; height: auto; }
 .recruiting-hero-promise { max-width: 38rem; margin: 0.75rem 0 0; color: var(--funnel-white); font-size: clamp(1rem, 1.7vw, 1.25rem); text-wrap: balance; }
@@ -125,7 +124,6 @@
 @media (max-width: 639px) {
   .recruiting-hero-intro { padding: 5.5rem 1rem 2rem; }
   .recruiting-wordmark { min-height: 2rem; margin-bottom: 0.75rem; font-size: 0.95rem; }
-  .recruiting-wordmark-crown { width: 1.75rem; height: 1.75rem; }
   .recruiting-license-choice { margin-top: 1.25rem; }
   .recruiting-license-choice h2 { margin-bottom: 1.25rem; font-size: 1.35rem; }
   .recruiting-choice-grid { grid-template-columns: 1fr; gap: 0.625rem; }

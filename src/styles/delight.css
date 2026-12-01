@@ -72,9 +72,6 @@
   clip-path: polygon(0 0, 100% 0, 94% 100%, 0 70%);
   pointer-events: none;
 }
-.galaxy-wordmark {
-  letter-spacing: -0.035em;
-}
 .apex-page-header.galaxy-page-header {
   padding-bottom: 0.75rem;
   border-bottom: 1px solid hsl(var(--border));

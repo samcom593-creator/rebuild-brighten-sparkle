@@ -1,3 +1,4 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { useState, useEffect, useRef, useCallback, lazy, Suspense, type ComponentProps } from "react";
 import { EmailTypoHint } from "@/components/ui/email-typo-hint";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -6,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
-import { Crown, User, FileText, Briefcase, CheckCircle2, Loader2, Instagram, Heart, Info } from "lucide-react";
+import { User, FileText, Briefcase, CheckCircle2, Loader2, Instagram, Heart, Info } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { GradientButton } from "@/components/ui/gradient-button";
@@ -1072,8 +1073,7 @@ export default function Apply() {
         <div className="application-header-inner">
           <div className="flex items-center justify-between gap-4">
             <Link to="/" className="application-wordmark flex min-h-11 items-center gap-2">
-              <Crown className="h-6 w-6 text-primary" aria-hidden="true" />
-              <span>Galaxy Financial</span>
+              <GalaxyLogo className="h-10 w-auto" />
             </Link>
             <Link to="/" className="application-back-link inline-flex min-h-11 items-center justify-center text-sm text-muted-foreground hover:text-foreground">
               Back to Home

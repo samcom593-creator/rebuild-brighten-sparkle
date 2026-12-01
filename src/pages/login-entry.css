@@ -10,12 +10,6 @@
   max-width: 30rem;
 }
 .galaxy-signin-intro { text-align: left; }
-.galaxy-signin-mark {
-  border: 1px solid hsl(var(--signin-accent) / 0.5);
-  border-radius: 0.9rem;
-  background: hsl(var(--signin-accent) / 0.1);
-  color: hsl(var(--signin-accent));
-}
 .galaxy-signin-title {
   margin: 0;
   font-family: "Hanken Grotesk", system-ui, sans-serif;

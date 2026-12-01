@@ -1,6 +1,7 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { forwardRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Crown, Mail, Phone, MapPin } from "lucide-react";
+import { Mail, Phone, MapPin } from "lucide-react";
 import { buildPublicRecruitingHref } from "@/lib/publicRecruitingFlow";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -15,8 +16,7 @@ export const Footer = forwardRef<HTMLElement>((_, ref) => {
           {/* Brand */}
           <div className="md:col-span-2 border-b border-[#1e293b]/30 pb-6 md:border-b-0 md:pb-0">
             <Link to="/" className="flex items-center gap-2 mb-4">
-              <Crown className="h-8 w-8 text-[#e8bb2b]" />
-              <span className="text-xl font-extrabold text-[#e8bb2b] font-display">Galaxy Financial</span>
+              <GalaxyLogo className="h-14 w-auto" />
             </Link>
             <p className="text-sm text-[#94a3b8] max-w-sm mb-4">
               One connected operating system for recruiting, contracting, training,

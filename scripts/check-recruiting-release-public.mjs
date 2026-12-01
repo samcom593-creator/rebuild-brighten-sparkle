@@ -6,8 +6,8 @@ import { createHash } from "node:crypto";
 
 const SITE = "https://galaxyfinancial.org";
 const IMAGE_PATH = "/galaxy-recruiting-20261126.jpg";
-const IMAGE_SHA256 = "2f9f804984a742ac820357424e4969e40bcb861a8547cfc363b83471b1086eec";
-const IMAGE_BYTES = 68228;
+const IMAGE_SHA256 = "207b60ffd25d5c131d93a0ac434062d666fabf9868d748ebcf5be91aad94a92b";
+const IMAGE_BYTES = 69006;
 const TITLE = "Galaxy Financial — Where Winning Agencies Are Built";
 const read = path => readFileSync(new URL("../" + path, import.meta.url));
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");

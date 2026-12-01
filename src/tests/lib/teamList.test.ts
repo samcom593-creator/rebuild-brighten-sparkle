@@ -255,13 +255,13 @@ describe("lists: a number always equals the list it opens", () => {
     expect(teamListDef("licensing").match(ghost, TODAY)).toBe(false);
   });
 
-  it("an unknown list in the URL falls back to Everyone; More lists holds every list that is not a tile", () => {
+  it("an unknown list in the URL falls back to Everyone; every list has a visible entry point", () => {
     expect(parseTeamList("selling")).toBe("selling");
     expect(parseTeamList("drop_off")).toBe("drop_off");
     expect(parseTeamList("licensing")).toBe("licensing");
     expect(parseTeamList("nonsense")).toBe("everyone");
     expect(parseTeamList(null)).toBe("everyone");
-    const shown = new Set<string>(["everyone", ...TEAM_TILE_LISTS, ...TEAM_MORE_LISTS]);
+    const shown = new Set<string>(["everyone", "new_hires", ...TEAM_TILE_LISTS, ...TEAM_MORE_LISTS]);
     expect(TEAM_LISTS.every((def) => shown.has(def.key))).toBe(true);
     expect(TEAM_MORE_LISTS).toContain("licensing");
   });

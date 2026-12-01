@@ -293,6 +293,19 @@ describe("My Team: four numbers, one list", () => {
     expect(db.calls).toContain("crm_agent_roster");
   });
 
+  it("opens recent hires directly from the roster and lists the newest first", async () => {
+    renderPage();
+    await screen.findByText("Ann Lee");
+    const recentHires = screen.getByRole("button", { name: /Recent hires.*2/ });
+    fireEvent.click(recentHires);
+    expect(recentHires).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("location")).toHaveTextContent("?list=new_hires");
+    expect(shownNames()).toEqual(["Ann Lee", "Lee Learner"]);
+    fireEvent.click(recentHires);
+    expect(recentHires).toHaveAttribute("aria-pressed", "false");
+    expect(shownNames()).toContain("Bo Chen");
+  });
+
   it("keeps placeholder seats and inactive people off Everyone and under More lists, each list with its count", async () => {
     renderPage();
     await screen.findByText("Ann Lee");
@@ -303,7 +316,7 @@ describe("My Team: four numbers, one list", () => {
     const items = within(menu).getAllByRole("menuitem").map((m) => m.textContent);
     expect(items).toEqual([
       "Getting licensed1", "Ethos contract verified3", "Licensed, Ethos contract unverified3", "Licensed, no carrier contracts3", "Never signed in2",
-      "Joined in the last 30 days2", "Free leads now0", "Close to free leads0", "No login yet1", "Training stage not set2",
+      "Free leads now0", "Close to free leads0", "No login yet1", "Training stage not set2",
       "No work days set5", "Not active1", "Placeholder seats1",
     ]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Placeholder seats/ }));

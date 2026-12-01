@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ClipboardList } from "lucide-react";
+import { CalendarCheck, ClipboardList, UserRoundPlus } from "lucide-react";
 import { useTeamCheckins } from "@/components/team/TeamCheckInPanel";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
@@ -34,6 +34,7 @@ export default function OwnerOnboarding() {
   const [stage, setStage] = useState("");
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [hireRosterSelection, setHireRosterSelection] = useState<boolean | null>(null);
   const query = useQuery({
     queryKey: ["owner-onboarding-dashboard", user?.id],
     enabled: !!user?.id,
@@ -49,6 +50,7 @@ export default function OwnerOnboarding() {
     },
   });
   const data = query.data;
+  const hireRosterOpen = hireRosterSelection ?? (!data && query.isError);
   const { data: teamDeadlines } = useTeamCheckins(null, !!user?.id);
   const owners = useMemo(() => groupOnboardingOwners(data?.agents ?? []), [data]);
   const ownerRows = owner ? owners.find((item) => item.id === owner)?.rows ?? [] : data?.agents ?? [];
@@ -99,47 +101,64 @@ export default function OwnerOnboarding() {
 
   return (
     <main className="page-enter mx-auto w-full max-w-7xl space-y-6 px-4 pb-24 sm:px-6">
-      <PageHeader title="Master onboarding" subtitle="See who needs attention, what they need next, and who is ready to produce." accent="emerald" eyebrowIcon={<ClipboardList className="h-4 w-4" />} eyebrow="Agency operations" />
-      <Button variant="outline" asChild><Link to="/dashboard/team?view=deadlines">{teamDeadlines ? `${teamDeadlines.due_count} due · Team deadlines` : "Team deadlines"}</Link></Button>
-      {!data && query.isError && <HireFollowUpRoster start={currentDay} end={currentDay} viewer={user?.id} />}
+      <PageHeader title="Master onboarding" subtitle="Review the next action for each agent." accent="emerald" tone="good"
+        icon={<ClipboardList className="h-4 w-4" />}
+        viewControls={<Button variant="outline" asChild>
+          <Link to="/dashboard/team?view=deadlines"><CalendarCheck className="size-4" aria-hidden />
+            {teamDeadlines ? `${teamDeadlines.due_count} due · Team deadlines` : "Team deadlines"}
+          </Link>
+        </Button>}
+        primaryAction={<Button type="button" aria-expanded={hireRosterOpen}
+          onClick={() => setHireRosterSelection(!hireRosterOpen)}>
+          <UserRoundPlus className="size-4" aria-hidden /> Today's hires
+        </Button>}
+      />
+      {hireRosterOpen && (
+        <HireFollowUpRoster start={currentDay} end={currentDay} viewer={user?.id} />
+      )}
       {query.isPending && <p role="status">Loading onboarding and carrier records…</p>}
       {query.isError && <div className="space-y-2 rounded-lg border p-4"><p role="alert">Detailed onboarding records could not be refreshed.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>}
       {data && metrics && <>
         <section aria-labelledby="onboarding-worklist" className="space-y-3">
-          <h2 id="onboarding-worklist" className="text-xl font-semibold">What needs to happen next</h2>
-          <div role="group" aria-label="Onboarding steps" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {primaryLanes.map((item) => <button key={item} type="button" aria-pressed={item === lane}
-              className="rounded-lg border bg-card px-3 py-2 text-left hover:bg-muted/50 aria-pressed:border-primary aria-pressed:bg-primary/10"
-              onClick={() => selectLane(item)}>
-              <span className="block text-xl font-semibold tabular-nums">{scope.filter((agent) => inLane(agent, item)).length}</span>
-              <span className="block text-sm font-medium">{item}</span>
-            </button>)}
-          </div>
-          <div role="group" aria-label="Other queues" className="flex flex-wrap gap-2">
-            {moreLanes.map((item) => <Button key={item} variant={item === lane ? "default" : "outline"} aria-pressed={item === lane}
-              onClick={() => selectLane(item)}>{item}</Button>)}
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <Input type="search" aria-label="Search agents or teams" placeholder="Search agents or teams" value={search}
-              onChange={(event) => { setSearch(event.target.value); setLimit(PAGE_SIZE); }} />
-            <select className={inputClass} aria-label="Filter owner" value={owner} onChange={(event) => selectOwner(event.target.value)}>
-              <option value="">All owners</option>
-              {owners.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-            </select>
-            <select className={inputClass} aria-label="Filter leg" value={leg}
-              onChange={(event) => { setLeg(event.target.value); setLimit(PAGE_SIZE); }}>
-              <option value="">All legs</option>
-              {legs.map(([id, name]) => <option key={id} value={id}>{name ?? "Unnamed leg"}</option>)}
-            </select>
-            <select className={inputClass} aria-label="Filter stage" value={stage}
-              onChange={(event) => { setStage(event.target.value); setLimit(PAGE_SIZE); }}>
-              <option value="">All stages</option>
-              {onboardingStages.map((item) => <option key={item}>{item}</option>)}
-            </select>
+          <div className="galaxy-card space-y-3 border p-3 sm:p-4">
+            <h2 id="onboarding-worklist" className="text-xl font-semibold">What needs to happen next</h2>
+            <div role="group" aria-label="Onboarding steps" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {primaryLanes.map((item) => <button key={item} type="button" aria-pressed={item === lane}
+                className="rounded-lg border bg-card px-3 py-2 text-left hover:bg-muted/50 aria-pressed:border-primary aria-pressed:bg-primary/10"
+                onClick={() => selectLane(item)}>
+                <span className="block text-xl font-semibold tabular-nums">{scope.filter((agent) => inLane(agent, item)).length}</span>
+                <span className="block text-sm font-medium">{item}</span>
+              </button>)}
+            </div>
+            <div role="group" aria-label="Other queues" className="flex flex-wrap gap-2">
+              {moreLanes.map((item) => <Button key={item} variant={item === lane ? "default" : "outline"} aria-pressed={item === lane}
+                onClick={() => selectLane(item)}>{item}</Button>)}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              <Input type="search" aria-label="Search agents or teams" placeholder="Search agents or teams" value={search}
+                onChange={(event) => { setSearch(event.target.value); setLimit(PAGE_SIZE); }} />
+              <select className={inputClass} aria-label="Filter owner" value={owner} onChange={(event) => selectOwner(event.target.value)}>
+                <option value="">All owners</option>
+                {owners.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </select>
+              <select className={inputClass} aria-label="Filter leg" value={leg}
+                onChange={(event) => { setLeg(event.target.value); setLimit(PAGE_SIZE); }}>
+                <option value="">All legs</option>
+                {legs.map(([id, name]) => <option key={id} value={id}>{name ?? "Unnamed leg"}</option>)}
+              </select>
+              <select className={inputClass} aria-label="Filter stage" value={stage}
+                onChange={(event) => { setStage(event.target.value); setLimit(PAGE_SIZE); }}>
+                <option value="">All stages</option>
+                {onboardingStages.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </div>
           </div>
           {data.production_degraded && (lane === "Bring back" || lane === "First deal") &&
             <p className="text-sm text-muted-foreground">Some production feeds are stale. Verify the last deal with the carrier.</p>}
-          <p className="text-sm text-muted-foreground">{rows.length} {rows.length === 1 ? "agent" : "agents"}</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
+            <h3 className="font-semibold">{lane}</h3>
+            <p role="status" className="text-sm text-muted-foreground">{rows.length} {rows.length === 1 ? "agent" : "agents"}</p>
+          </div>
           {!rows.length && <p className="rounded-lg border p-4">No agents match these filters.</p>}
           {rows.slice(0, limit).map(({ agent, action, due }) => <AgentRow key={agent.id} agent={agent} data={data} action={action.text} due={due} />)}
           {rows.length > limit && <Button variant="outline" onClick={() => setLimit(limit + PAGE_SIZE)}>Show more agents</Button>}

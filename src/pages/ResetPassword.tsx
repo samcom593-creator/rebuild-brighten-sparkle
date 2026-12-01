@@ -1,3 +1,4 @@
+import "./login-entry.css";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -57,7 +58,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center px-4 py-8 relative bg-background text-foreground">
+    <div className="galaxy-signin min-h-[100dvh] flex items-center justify-center px-4 py-8 relative bg-background text-foreground">
       <motion.div
         initial={{ opacity: 0, y: 20, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -66,25 +67,19 @@ export default function ResetPassword() {
       >
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-4 mb-6">
-            <span className="relative h-12 w-12 rounded-md flex items-center justify-center bg-white dark:bg-card border border-primary/40  ">
-              <Crown className="h-6 w-6 text-primary" />
+            <span className="galaxy-signin-mark relative h-12 w-12 flex items-center justify-center">
+              <Crown className="h-6 w-6" />
             </span>
             <div className="flex flex-col items-start leading-none">
               <span className="text-2xl font-bold brand-gradient tracking-wider">Galaxy</span>
               <span className="text-[11px] uppercase tracking-[0.3em] text-muted-foreground mt-1">Financial</span>
             </div>
           </div>
-          <h1
-            className="font-extrabold mb-3 brand-gradient leading-tight tracking-tight"
-            // 2026-08-06: teal glow behind the gold wordmark, twin of Login.tsx.
-            style={{ fontSize: "clamp(2rem, 7vw, 3.5rem)", filter: "drop-shadow(0 0 30px hsl(var(--primary) / 0.35))" }}
-          >
-            Set new password
-          </h1>
+          <h1 className="galaxy-signin-title galaxy-reset-title">Set new password</h1>
           <p className="text-muted-foreground">Choose something only you would type.</p>
         </div>
 
-        <GlassCard className="p-4 sm:p-8">
+        <GlassCard className="galaxy-signin-form p-4 sm:p-8">
           {linkInvalid && !recoveryUserId && !done ? (
             <div className="text-center space-y-4">
               <p className="text-sm text-destructive">

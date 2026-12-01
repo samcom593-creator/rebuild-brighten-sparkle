@@ -1,3 +1,4 @@
+import "./galaxy-guide.css";
 import { Link } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { motion } from "framer-motion";
@@ -120,7 +121,7 @@ export default function TrainingIndex() {
   usePageTitle("Training · Galaxy Financial");
 
   return (
-    <div className="min-h-screen bg-background py-8 px-4">
+    <div className="galaxy-guide min-h-screen bg-background py-8 px-4">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.08)_0%,transparent_50%)] pointer-events-none" />
 
       <motion.div
@@ -130,7 +131,7 @@ export default function TrainingIndex() {
         className="w-full max-w-5xl mx-auto relative z-10"
       >
         {/* Header */}
-        <div className="mb-8">
+        <div className="galaxy-guide-intro mb-8">
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-4"

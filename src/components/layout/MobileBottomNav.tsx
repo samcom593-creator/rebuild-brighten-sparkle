@@ -152,7 +152,7 @@ export function MobileBottomNav() {
   if (!isMobile) return null;
 
   return (
-    <nav aria-label="Primary mobile navigation" className="safe-area-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background lg:hidden">
+    <nav aria-label="Primary mobile navigation" className="galaxy-mobile-nav safe-area-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background lg:hidden">
       <div className="flex h-16 items-center justify-around px-1">
         {navItems.map((item) => {
           const isActive = bottomNavItemIsActive(location, item);

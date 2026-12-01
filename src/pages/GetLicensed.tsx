@@ -1,3 +1,4 @@
+import "./galaxy-guide.css";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -251,7 +252,7 @@ export default function GetLicensed() {
   };
 
   return (
-    <main className="min-h-screen bg-background py-6 sm:py-10 px-3 sm:px-4">
+    <main className="galaxy-guide min-h-screen bg-background py-6 sm:py-10 px-3 sm:px-4">
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_top,hsl(168_84%_42%/0.08)_0%,transparent_55%)]" />
 
       <motion.div
@@ -261,7 +262,7 @@ export default function GetLicensed() {
         className="w-full max-w-5xl mx-auto relative z-10"
       >
         {/* Header */}
-        <header className="text-center mb-8 sm:mb-10">
+        <header className="galaxy-guide-intro text-center mb-8 sm:mb-10">
           <Link to="/" className="inline-flex items-center gap-2 mb-5">
             <Crown className="h-8 w-8 sm:h-10 sm:w-10 text-primary" />
             <span className="text-xl sm:text-2xl font-bold gradient-text">

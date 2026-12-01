@@ -1,0 +1,42 @@
+.galaxy-signin {
+  --signin-accent: 145 66% 27%;
+  background-color: hsl(var(--background));
+  background-image: radial-gradient(ellipse at 12% 0%, hsl(152 58% 37% / 0.1), transparent 52%);
+}
+.dark .galaxy-signin { --signin-accent: 142 72% 60%; }
+.galaxy-signin-grid {
+  display: grid;
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+  max-width: 30rem;
+}
+.galaxy-signin-intro { text-align: left; }
+.galaxy-signin-mark {
+  border: 1px solid hsl(var(--signin-accent) / 0.5);
+  border-radius: 0.9rem;
+  background: hsl(var(--signin-accent) / 0.1);
+  color: hsl(var(--signin-accent));
+}
+.galaxy-signin-title {
+  margin: 0;
+  font-family: "Hanken Grotesk", system-ui, sans-serif;
+  font-size: clamp(2.25rem, 6vw, 4.75rem);
+  font-weight: 800;
+  line-height: 0.99;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.galaxy-signin .galaxy-signin-form {
+  min-width: 0;
+  border-radius: 1.25rem;
+  border-top: 3px solid hsl(var(--signin-accent));
+  background: hsl(var(--card));
+}
+@media (min-width: 800px) {
+  .galaxy-signin-grid { grid-template-columns: minmax(0,1fr) minmax(0,27rem); max-width: 64rem; }
+}
+
+.galaxy-reset-title {
+  margin-bottom: 0.65rem;
+  font-size: clamp(2rem, 7vw, 3.5rem);
+}

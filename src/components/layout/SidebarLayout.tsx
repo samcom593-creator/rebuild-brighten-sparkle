@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { GlobalSidebar } from "./GlobalSidebar";
 import { TopBar } from "./TopBar";
 import { NotificationBell } from "./NotificationBell";
-import { agentCloudBreadcrumb } from "./agentCloudNavigation";
+import { agentCloudBreadcrumb, navSectionTone } from "./agentCloudNavigation";
 import { AmbientBubbles } from "./AmbientBubbles";
 import { ScrollProgress } from "./ScrollProgress";
 import { PhonePromptBanner } from "@/components/dashboard/PhonePromptBanner";
@@ -62,7 +62,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
   const marginLeft = isDesktop ? (isFullscreen ? 0 : sidebarWidth) : 0;
 
   return (
-    <div className="apex-app-shell agentcloud-parity galaxy-workspace min-h-dvh relative bg-background">
+    <div className="apex-app-shell agentcloud-parity galaxy-workspace min-h-dvh relative bg-background" data-workspace-tone={sectionLabel ? navSectionTone(sectionLabel) : "good"}>
       {/* Skip link — keyboard users otherwise have to tab through the entire
           sidebar nav on every single route change before reaching content.
           Visually hidden until focused, then pinned top-left above the sidebar. */}

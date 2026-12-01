@@ -1,3 +1,4 @@
+import "./galaxy-guide.css";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -93,12 +94,12 @@ export default function CareersIndex() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="galaxy-guide min-h-screen bg-background">
       <JsonLd id="careers-index-itemlist" data={itemList} />
 
       <main className="mx-auto max-w-4xl px-4 py-12 sm:py-16">
         {/* Hero */}
-        <div className="text-center mb-10">
+        <div className="galaxy-guide-intro text-center mb-10">
           <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/40 mb-4">
             <MapPin className="h-3 w-3 mr-1.5" />
             Remote · {STATES.length} states hiring

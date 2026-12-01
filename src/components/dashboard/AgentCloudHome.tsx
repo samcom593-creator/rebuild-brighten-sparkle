@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -152,30 +152,34 @@ export function AgentCloudHome() {
   // failed refresh keeps the last loaded numbers on screen under an as-of label.
   const homeState = describeQuery(home);
   const [view, setView] = useState("overview");
+  const hireQueue = useRef<HTMLDivElement>(null);
+  const dashboardViews = useRef<HTMLDivElement>(null);
+
+  function openDashboardSection(nextView: "overview" | "operations", anchor: HTMLDivElement | null) {
+    setView(nextView);
+    anchor?.focus({ preventScroll: true });
+    anchor?.scrollIntoView?.({ block: "start", behavior: "instant" });
+  }
 
   return (
     <div className="space-y-5">
-      {/* Training first, above production. Sam: "as soon as they log in, the
-          first time, you should see it" — the module course had 92 agents in it
-          and the Training Hub 6, because nothing on the home screen pointed at
-          either. Renders nothing for a viewer with no agent record. */}
-      {/* MP-342: new hires reported they could not find the Discord. Both
-          invites were live; they just were not reachable anywhere in the
-          product. Self-hides once onboarding completes. */}
-      <JoinYourTeam />
-      {/* MP-430 (Sam, 2026-09-04: "zero clutter"): the owner does not need his
-          own course-progress card above the money. Agents and managers keep
-          training first — that placement is what moved 92 agents into the
-          course. */}
-      {!isAdmin && <TrainingNextStep />}
-      {isAdmin && <header className="space-y-3">
+      {!isAdmin && (
+        <>
+          <JoinYourTeam />
+          <TrainingNextStep />
+        </>
+      )}
+      {isAdmin && <header className="galaxy-production-hero space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Production dashboard</h1>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Production dashboard</h1>
           <nav aria-label="Production actions" className="flex flex-wrap items-center gap-x-5">
+            <button type="button" onClick={() => openDashboardSection("overview", hireQueue.current)} className="min-h-11 text-left text-sm font-semibold hover:underline">
+              Review new hires
+            </button>
             <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
               Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
-            <button type="button" onClick={() => setView("operations")} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
+            <button type="button" onClick={() => openDashboardSection("operations", dashboardViews.current)} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
               Roll call and leads
             </button>
           </nav>
@@ -186,23 +190,27 @@ export function AgentCloudHome() {
         />
       </header>}
       {isAdmin && (
-        <HomeDateBar
-          period={period}
-          label={win.label}
-          todayKey={todayKey}
-          throughDate={throughDate}
-          customStart={customStart}
-          onPeriodChange={setPeriod}
-          onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
-        />
+        <div ref={hireQueue} tabIndex={-1} aria-label="New hire reporting" role="region" className="space-y-5 scroll-mt-20">
+          <HomeDateBar
+            period={period}
+            label={win.label}
+            todayKey={todayKey}
+            throughDate={throughDate}
+            customStart={customStart}
+            onPeriodChange={setPeriod}
+            onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
+          />
+          {view === "overview" && (
+            <OwnerProductionWorklist query={worklist} label={win.label}
+              fallback={<HireFollowUpRoster start={range.start} end={range.end} viewer={user?.id} />} />
+          )}
+        </div>
       )}
-      {isAdmin && view === "overview" && <OwnerProductionWorklist query={worklist} label={win.label}
-        fallback={<HireFollowUpRoster start={range.start} end={range.end} viewer={user?.id} />} />}
       {isAdmin && view === "overview" && <ProducerFollowUp data={worklist.data} />}
       {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
       <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
 
-      <Tabs value={view} onValueChange={setView} className="space-y-4">
+      <Tabs ref={dashboardViews} tabIndex={-1} value={view} onValueChange={setView} className="space-y-4 scroll-mt-20">
         <TabsList aria-label="Dashboard views">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="operations">Operations</TabsTrigger>
@@ -290,6 +298,7 @@ export function AgentCloudHome() {
       </details>
         </TabsContent>
       </Tabs>
+      {isAdmin && <JoinYourTeam />}
     </div>
   );
 }

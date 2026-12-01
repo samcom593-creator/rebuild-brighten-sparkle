@@ -54,7 +54,7 @@ export const SLACK_EDGE_EMITTERS: Readonly<Record<string, string>> = {
   "production.first_deal": "cron:apex-production-celebrations-slack",
   "production.mtd_milestone": "cron:apex-production-celebrations-slack",
   "leaderboard.weekly": "cron:apex-weekly-leaderboard-slack",
-  "production.daily_leaderboard": "edge:apex-outbox-dispatcher",
+  "production.daily_leaderboard": "cron:apex-outbox-dispatcher",
 };
 
 export const SLACK_DEFAULT_URLS = {

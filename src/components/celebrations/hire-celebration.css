@@ -1,7 +1,7 @@
 .hire-celebration {
-  --win-accent: hsl(152 76% 69%);
-  --win-edge: hsl(152 68% 63% / 0.46);
-  --win-glow: hsl(152 77% 43% / 0.17);
+  --win-accent: hsl(351 93% 75%);
+  --win-edge: hsl(352 89% 64% / 0.58);
+  --win-glow: hsl(352 86% 44% / 0.23);
   bottom: calc(5.1rem + env(safe-area-inset-bottom, 0px));
   justify-items: center;
 }
@@ -19,7 +19,7 @@
   font-weight: 700;
 }
 .hire-celebration-chip-licensed { border-color: var(--win-edge); color: var(--win-accent); }
-.hire-celebration-chip-prelicense { border-color: hsl(46 89% 63% / 0.48); color: hsl(46 94% 70%); }
+.hire-celebration-chip-prelicense { border-color: hsl(352 77% 71% / 0.44); color: hsl(351 80% 84%); }
 .hire-celebration-recruiter { color: var(--win-muted); font-size: 0.8rem; }
 @media (min-width: 640px) {
   .hire-celebration { bottom: max(1.5rem, env(safe-area-inset-bottom, 0px)); }

@@ -1,11 +1,10 @@
 /**
  * discord-webhook-notify — v3
- * Exactly 8 production-ready event types. No extras.
  *
  * Events:
  *  1. new_application   — state only (anonymous since WP7; never a name)
  *  2. agent_activated   — agent_name, hired_by, referred_by?, @instagram?
- *  3. deal_closed       — agent_name, aop, product_type, @instagram? + milestone auto-check
+ *  3. deal_closed       — agent_name, aop, product_type, @instagram?
  *  4. streak_7day       — agent_name, streak_days, @instagram?
  *  5. deal_milestone    — agent_name, tier (25K/40K/75K/100K), mtd_alp, @instagram?
  *  6. daily_leaderboard — entries[{rank,name,aop,instagram?}], date_label
@@ -17,10 +16,8 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { corsHeaders } from "../_shared/cors.ts";
 import {
   canPostToDiscord,
-  getBusinessMonthBounds,
   isDiscordWebhookUrl,
   resolveDiscordWebhook,
-  VALID_DEAL_STATUSES,
   type DiscordAudience,
 } from "../_shared/apex.ts";
 import { sendToDiscord, WebhookDeadError } from "./send.ts";
@@ -38,7 +35,6 @@ const CLR = {
 } as const;
 
 // ─── Milestone tiers ──────────────────────────────────────────────────────────
-const MILESTONES = [25_000, 40_000, 75_000, 100_000] as const;
 const MILESTONE_LABEL: Record<number, string> = {
   25_000:  "🥈 $25K Club",
   40_000:  "🥇 $40K Club",
@@ -405,65 +401,45 @@ function buildPayload(event_type: string, details: Record<string, unknown>): Rec
 // 404/10015 and 401/50027 throw WebhookDeadError after ONE call.
 
 // ─── Resolve webhook URL ──────────────────────────────────────────────────────
-// ─── Milestone auto-check (fires after deal_closed) ──────────────────────────
-async function checkAndFireMilestone(
-  supabase: ReturnType<typeof createClient>,
-  webhookUrl: string,
-  agentId: string,
-  dealAop: number,
-): Promise<void> {
-  if (!agentId || !dealAop) return;
-
-  const monthBounds = getBusinessMonthBounds();
-
-  // MTD ALP from posted deals truth
-  const { data: rows } = await supabase
-    .from("deals")
-    .select("annual_premium, status")
-    .eq("agent_id", agentId)
-    .in("status", [...VALID_DEAL_STATUSES])
-    .gte("posted_at", monthBounds.startIso)
-    .lt("posted_at", monthBounds.endIso);
-
-  const mtd = ((rows ?? []) as Array<{ annual_premium: number | null }>).reduce(
-    (sum: number, row: { annual_premium: number | null }) => sum + (Number(row.annual_premium) || 0),
-    0,
-  );
-  const prevMtd = mtd - dealAop;
-
-  for (const t of MILESTONES) {
-    if (prevMtd < t && mtd >= t) {
-      // Crossed! Get agent info for instagram handle + avatar
-      const { data: agent } = await supabase
-        .from("agents")
-        .select("profile:profiles!agents_profile_id_fkey(full_name, instagram_handle, avatar_url)")
-        .eq("id", agentId)
-        .maybeSingle();
-
-      const profile = (agent as any)?.profile;
-      const agentName = profile?.full_name ?? "Agent";
-      const instagram = profile?.instagram_handle ?? null;
-      // agents.photo_url does not exist; avatar lives on profiles via profile_id FK
-      const photo_url = profile?.avatar_url ?? null;
-
-      const milestonePayload = buildPayload("deal_milestone", {
-        agent_name: agentName,
-        tier:       t,
-        mtd_alp:    mtd,
-        instagram,
-        photo_url,
-      });
-      if (milestonePayload) {
-        await sendToDiscord(webhookUrl, milestonePayload).catch((err) =>
-          logAnnounceFailure(
-            supabase,
-            `milestone announce failed tier=${t} agent_id=${agentId} mtd=${mtd}: ${String(err)}`,
-          )
-        );
-      }
-      break; // only fire the highest crossed threshold per deal
-    }
+async function publishDailyPosters(sb: SupabaseClient, body: Record<string, unknown>) {
+  const day = body.production_day;
+  const files = body.posters;
+  const headers = { ...corsHeaders, "Content-Type": "application/json" };
+  const reply = (payload: Record<string, unknown>, status = 200) =>
+    new Response(JSON.stringify(payload), { status, headers });
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(files) || files.length < 1 || files.length > 5) {
+    return reply({ ok: false, error: "invalid_poster_request" }, 400);
   }
+  const attachments: Array<{ name: string; blob: Blob }> = [];
+  for (const [index, file] of files.entries()) {
+    if (typeof file !== "string" || file.length > 1_400_000 || !file.startsWith("iVBORw0KGgo")) {
+      return reply({ ok: false, error: "invalid_png" }, 400);
+    }
+    let bytes: Uint8Array<ArrayBuffer>;
+    try {
+      bytes = Uint8Array.from(atob(file), char => char.charCodeAt(0));
+    } catch {
+      return reply({ ok: false, error: "invalid_png" }, 400);
+    }
+    attachments.push({ name: `galaxy-production-${day}-${index + 1}.png`, blob: new Blob([bytes], { type: "image/png" }) });
+  }
+  const switchResult = await sb.from("system_settings").select("value").eq("key", "discord_deal_celebrations_enabled").maybeSingle();
+  if (switchResult.error) throw switchResult.error;
+  if (switchResult.data?.value !== "true") return reply({ ok: false, reason: "paused" });
+  const webhook = Deno.env.get("DISCORD_VERIFIED_DEAL_WEBHOOK_URL")?.trim();
+  if (!isDiscordWebhookUrl(webhook)) throw new Error("Verified Discord celebrations webhook is not configured");
+  const claim = await sb.rpc("claim_daily_production_poster", { p_day: day });
+  if (claim.error) throw claim.error;
+  if (claim.data !== true) return reply({ ok: false, reason: "date_already_claimed_or_invalid" });
+  const { messageId } = await sendToDiscord(webhook, {
+    username: "Galaxy Financial",
+    content: `**Galaxy Financial | One Day Wins** · ${day}\nVerified production and agency milestones.`,
+    allowed_mentions: { parse: [] },
+  }, { attachments });
+  if (!messageId) throw new Error("The production poster has no Discord delivery receipt");
+  const receipt = await sb.rpc("finish_daily_production_poster", { p_day: day, p_message: messageId });
+  if (receipt.error || receipt.data !== true) throw new Error("Discord delivered the poster, but its receipt was not stored");
+  return reply({ ok: true, provider_message_id: messageId });
 }
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
@@ -515,6 +491,12 @@ Deno.serve(async (req: Request) => {
 
     const body        = await req.json();
     const event_type  = body.event_type as string;
+    if (event_type === "daily_production_poster") {
+      if (authedAs !== "bot") return new Response(JSON.stringify({ ok: false, error: "forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+      return await publishDailyPosters(supabase, body);
+    }
     const details     = (body.details ?? {}) as Record<string, unknown>;
     // Agency-owner rule: deal announcements use the primary APEX feed only.
     // Ignore legacy subagency scope requests so no caller can revive the KJ /
@@ -611,21 +593,6 @@ Deno.serve(async (req: Request) => {
         );
       }
       throw err;
-    }
-
-    // After deal_closed: auto-check monthly milestones
-    if (primaryWebhookUrl && event_type === "deal_closed" && details.agent_id && details.aop) {
-      checkAndFireMilestone(
-        supabase as any,
-        primaryWebhookUrl,
-        details.agent_id as string,
-        Number(details.aop),
-      ).catch((err) =>
-        logAnnounceFailure(
-          supabase,
-          `milestone check failed agent_id=${details.agent_id} aop=${details.aop}: ${String(err)}`,
-        )
-      );
     }
 
     return new Response(

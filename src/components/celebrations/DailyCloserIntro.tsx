@@ -9,6 +9,7 @@ import { areDealCelebrationsSuppressed, subscribeDealCelebrationSuppression } fr
 import { isDemoMode, subscribeDemoMode } from "@/lib/demoMode";
 import { parseTeamBoard, type TeamBoardRow } from "@/lib/leaderboardBoard";
 import { addDays } from "@/lib/scoreboardPeriod";
+import { DailyProductionSpotlight } from "./DailyProductionSpotlight";
 import "./daily-closer-intro.css";
 
 const shownInSession = new Set<string>();
@@ -73,6 +74,7 @@ export default function DailyCloserIntro() {
     };
   }, [active]);
 
+  if (eligible && query.isSuccess && query.data.length === 0) return <DailyProductionSpotlight />;
   if (!eligible || !active || active.key !== dayKey) return null;
   const [winner, ...finalists] = active.rows;
   return (

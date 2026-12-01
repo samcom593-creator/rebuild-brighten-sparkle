@@ -26,6 +26,7 @@ export class WebhookDeadError extends Error {
 export type SendDeps = {
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  attachments?: ReadonlyArray<{ name: string; blob: Blob }>;
 };
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -51,10 +52,16 @@ export async function sendToDiscord(
     if (attempt > 0) await sleep(backoff[attempt]);
     const target = new URL(webhookUrl);
     target.searchParams.set("wait", "true");
+    const form = deps.attachments?.length ? new FormData() : null;
+    if (form) {
+      const attachments = deps.attachments!;
+      form.append("payload_json", JSON.stringify({ ...payload, attachments: attachments.map((file, id) => ({ id, filename: file.name })) }));
+      attachments.forEach((file, id) => form.append(`files[${id}]`, file.blob, file.name));
+    }
     const res = await fetchImpl(target.toString(), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: form ? undefined : { "Content-Type": "application/json" },
+      body: form ?? JSON.stringify(payload),
     });
     if (res.status === 429) {
       const body = await res.json().catch(() => ({}));
@@ -78,7 +85,7 @@ export async function sendToDiscord(
       // Terminal. No retry can resurrect a deleted or revoked webhook.
       throw new WebhookDeadError(res.status, expected);
     }
-    if (attempt === 3) throw new Error(`Discord ${res.status}: ${text}`);
+    if (form || attempt === 3) throw new Error(`Discord ${res.status}: ${text}`);
   }
   throw new Error("Discord retry loop exhausted");
 }

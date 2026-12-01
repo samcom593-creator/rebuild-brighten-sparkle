@@ -251,10 +251,11 @@ async function fetchHubTranscripts(): Promise<Record<string, HubTranscript>> {
   return raw && typeof raw === "object" ? raw : {};
 }
 
-export function useHubData() {
+export function useHubData(enabled = true) {
   return useQuery({
     queryKey: ["apex-resources-hub-data"],
     queryFn: fetchHubData,
+    enabled,
     staleTime: 5 * 60 * 1000,
     retry: 2,
   });

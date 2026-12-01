@@ -117,7 +117,9 @@ export function AuthenticatedShell() {
             <OfflineSyncStatus />
             <CelebrationProvider />
             <HireCelebrationProvider />
-            <Suspense fallback={null}><DailyCloserIntro /><StartupVideoDock /></Suspense>
+            <ComponentErrorBoundary name="daily-production-spotlight">
+              <Suspense fallback={null}><DailyCloserIntro /><StartupVideoDock /></Suspense>
+            </ComponentErrorBoundary>
             <CommandPalette />
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}

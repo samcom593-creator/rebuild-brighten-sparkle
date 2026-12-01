@@ -26,6 +26,7 @@ import { HomeDateBar } from "@/components/dashboard/HomeDateBar";
 import { NeedsAttention } from "@/components/dashboard/NeedsAttention";
 import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
 import { TeamAttendance } from "@/components/team/TeamAttendance";
+import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
@@ -238,6 +239,7 @@ export function AgentCloudHome() {
           )}
         </div>
       )}
+      {isAdmin && view === "overview" && <MyDailyStandard />}
       {isAdmin && view === "overview" && <ProducerFollowUp data={worklist.data} />}
       {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
       <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">

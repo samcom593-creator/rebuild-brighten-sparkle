@@ -57,3 +57,17 @@ it("shows four real producers from the previous Phoenix day and plays once per a
   }));
   expect(await screen.findByText("Riley")).toBeVisible();
 });
+
+it("uses a single dated spotlight when the previous day has no recorded production", async () => {
+  fixture.day = "2026-12-03";
+  fixture.rpc.mockImplementation((name: string) => Promise.resolve({
+    data: name === "get_daily_production_spotlight"
+      ? { show_on: "2026-12-03", day: "2026-12-01", producer: { id: "avery", name: "Avery", ap: 1800, deals: 2, photo_url: null } }
+      : { ...payload("2026-12-03"), rows: [] },
+    error: null,
+  }));
+  mount();
+  expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeVisible();
+  expect(screen.getByText(/December 1/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Skip producer intro" })).not.toBeInTheDocument();
+});

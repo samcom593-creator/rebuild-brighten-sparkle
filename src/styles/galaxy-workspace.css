@@ -111,6 +111,9 @@
   --workspace-rule: 0 18% 82%;
   --workspace-sweep: 0.1;
   --workspace-trace: 0.045;
+  --warning: 343 71% 31%;
+  --tone-warm: var(--warning);
+  --warning-foreground: 0 0% 100%;
   --galaxy-page-gutter: clamp(0.75rem, 2.4vw, 2.5rem);
   background: hsl(var(--workspace-canvas));
 }
@@ -121,6 +124,8 @@
   --workspace-rule: 0 17% 24%;
   --workspace-sweep: 0.19;
   --workspace-trace: 0.065;
+  --warning: 345 93% 77%;
+  --warning-foreground: 0 0% 7%;
 }
 
 .galaxy-workspace .apex-main-canvas {

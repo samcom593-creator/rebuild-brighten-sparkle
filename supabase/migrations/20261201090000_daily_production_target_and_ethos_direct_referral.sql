@@ -21,13 +21,15 @@ do $migration$
 declare
   daily text := pg_get_functiondef('public.fn_daily_standard()'::regprocedure);
   targets text := pg_get_functiondef('public.get_daily_production_targets(text)'::regprocedure);
+  momentum text := pg_get_functiondef('public.get_my_agent_momentum()'::regprocedure);
   daily_anchor text := $sql$v_ap_goal numeric := coalesce((select value::numeric from system_settings where key = 'production_goal_daily'), 14000);$sql$;
   target_anchor text := $sql$v_agency numeric := coalesce((select value::numeric from public.system_settings where key='production_goal_daily'),14000);$sql$;
   goals_json text := $sql$'goals', jsonb_build_object('ap_per_day', v_ap_goal,$sql$;
   target_json text := $sql$'target_ap',v_agency,$sql$;
+  momentum_anchor text := $sql$'agency_ap_goal', coalesce((select value::numeric from public.system_settings where key = 'production_goal_daily'),16000),$sql$;
 begin
   if strpos(daily, daily_anchor)=0 or strpos(daily,goals_json)=0
-    or strpos(targets,target_anchor)=0 or strpos(targets,target_json)=0 then
+    or strpos(targets,target_anchor)=0 or strpos(targets,target_json)=0 or strpos(momentum,momentum_anchor)=0 then
     raise exception 'Unexpected goal definition';
   end if;
   daily := replace(daily,daily_anchor,daily_anchor || $sql$
@@ -51,6 +53,8 @@ begin
     return$sql$);
   execute replace(targets,target_json,$sql$'target_ap',v_agency,
       'base_target_ap',v_day_goal.base_ap,'hire_premium_bonus',v_day_goal.hire_bonus_ap,$sql$);
+  execute replace(momentum,momentum_anchor,$sql$'agency_ap_goal', (select g.base_ap+g.hire_bonus_ap
+    from galaxy_operations.agency_daily_production_goal(v_today) g),$sql$);
 end;
 $migration$;
 

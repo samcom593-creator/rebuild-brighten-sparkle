@@ -345,13 +345,16 @@ export default function ApexCareerToolkit() {
         eyebrowIcon={<Route className="h-4 w-4" />}
         title={trainingLabel}
         subtitle={`Move every recruit from licensing through ${trainingLabel}, certification, launch readiness, and first sale. Every completed milestone is saved.`}
-        accent="amber"
+        accent="primary"
         actions={(
           <>
             <Button asChild variant="outline" className="h-10 gap-2 sm:h-9">
               <Link to="/dashboard/recruiting/licensed">
                 <ArrowLeft className="h-4 w-4" /> Licensed Inbox
               </Link>
+            </Button>
+            <Button asChild variant="outline" className="h-10 sm:h-9">
+              <Link to="/dashboard/training/library?tab=personal">My training progress</Link>
             </Button>
             <QuickAddAgentDialog onAgentAdded={handleAdded} />
           </>

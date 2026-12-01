@@ -971,7 +971,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         )}
       </DialogTrigger>
       <DialogContent className="win-dialog win-dialog-deal flex max-h-[96dvh] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:w-full sm:p-0">
-        <DialogHeader className="win-dialog-header">
+        <DialogHeader className="win-dialog-header" style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
           <DialogTitle>{receipt ? "Deal saved" : offlineReceipt ? OFFLINE_REASON_COPY[offlineReceipt.reason].dialogTitle : title ?? "Post a Deal"}</DialogTitle>
           <DialogDescription>
             {receipt

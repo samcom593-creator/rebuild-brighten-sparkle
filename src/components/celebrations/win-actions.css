@@ -39,7 +39,7 @@
   padding: clamp(1rem, 3vw, 1.65rem) 3.4rem 1.1rem clamp(1rem, 3vw, 1.65rem);
   border-bottom: 1px solid hsl(348 75% 41%); color: white;
   background: linear-gradient(98deg, hsl(348 45% 8% / .98) 10%, hsl(345 81% 16% / .8) 65%, hsl(350 70% 14% / .36)),
-    url("/img/recruiting-reference-background.webp") right 50% / cover no-repeat, hsl(345 35% 9%);
+    var(--production-art, none) right 50% / cover no-repeat, hsl(345 35% 9%);
 }
 .win-dialog-header h2 { color: white; font-size: clamp(1.65rem, 4vw, 2.55rem); line-height: 1.04; letter-spacing: -.045em; text-transform: none; font-style: normal; }
 .win-dialog-header :is(p,button) { color: hsl(0 0% 94%); }

@@ -6,7 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { SessionClockBanner } from "@/components/SessionClockBanner";
 import { SidebarLayout } from "./SidebarLayout";
 import { PushNotificationPrompt } from "./PushNotificationPrompt";
-import { WelcomeToast } from "./WelcomeToast";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ComponentErrorBoundary } from "@/components/ComponentErrorBoundary";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
@@ -117,7 +116,6 @@ export function AuthenticatedShell() {
             <CelebrationProvider />
             <HireCelebrationProvider />
             <CommandPalette />
-            <WelcomeToast />
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}
             <AgentCloudSetupChecklist />

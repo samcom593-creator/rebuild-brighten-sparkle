@@ -1,11 +1,10 @@
 .recruiting-funnel {
-  --funnel-black: hsl(163 20% 7%);
-  --funnel-panel: hsl(160 15% 12%);
+  --funnel-black: hsl(0 8% 5%);
+  --funnel-panel: hsl(0 8% 8%);
   --funnel-white: hsl(0 0% 98%);
-  --funnel-muted: hsl(153 10% 75%);
-  --funnel-accent: hsl(149 68% 27%);
-  --funnel-accent-hover: hsl(149 63% 31%);
-  --funnel-accent-light: hsl(146 70% 70%);
+  --funnel-muted: hsl(0 3% 70%);
+  --funnel-accent: hsl(357 83% 48%);
+  --funnel-accent-light: hsl(357 92% 65%);
   --funnel-line: hsl(0 0% 100% / 0.14);
   color: var(--funnel-white);
   background-color: var(--funnel-black);
@@ -28,13 +27,15 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--funnel-accent);
-  border-radius: 0.65rem;
+  border-radius: 0.5rem;
   color: var(--funnel-white);
   background-color: var(--funnel-panel);
   font-size: 0.875rem;
   font-weight: 800;
+  font-style: italic;
   line-height: 1.2;
   text-decoration: none;
+  text-transform: uppercase;
   transition: background-color 160ms ease, border-color 160ms ease;
 }
 .recruiting-login:hover { border-color: var(--funnel-accent-light); background-color: var(--funnel-accent); }
@@ -47,7 +48,7 @@
   content: "";
   background-image:
     linear-gradient(to bottom, transparent 75%, var(--funnel-black)),
-    linear-gradient(hsl(163 20% 7% / 0.7), hsl(163 20% 7% / 0.68)),
+    linear-gradient(hsl(0 8% 5% / 0.6), hsl(0 8% 5% / 0.6)),
     url("/img/recruiting-reference-background.webp");
   background-position: center top;
   background-size: cover;
@@ -82,14 +83,7 @@
 .recruiting-headline { width: min(100%, 44rem); margin: 0; line-height: 1; }
 .recruiting-headline img { display: block; width: 100%; height: auto; }
 .recruiting-hero-promise { max-width: 38rem; margin: 0.75rem 0 0; color: var(--funnel-white); font-size: clamp(1rem, 1.7vw, 1.25rem); text-wrap: balance; }
-.recruiting-license-choice {
-  width: min(100%, 48rem);
-  margin-top: 1.5rem;
-  padding: clamp(0.9rem, 2.8vw, 1.75rem);
-  border: 1px solid var(--funnel-line);
-  border-radius: 1.1rem;
-  background-color: var(--funnel-panel);
-}
+.recruiting-license-choice { width: min(100%, 48rem); margin-top: 1.5rem; }
 .recruiting-license-choice h2 { margin: 0 0 1.5rem; font-size: clamp(1.35rem, 2.25vw, 1.875rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
 .recruiting-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .recruiting-action {
@@ -99,16 +93,17 @@
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 0.75rem;
+  border-radius: 1.25rem;
   font-size: 1rem;
   font-weight: 800;
   line-height: 1.35;
   text-align: center;
   text-decoration: none;
+  text-transform: uppercase;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
-.recruiting-action-primary { border-color: var(--funnel-accent); color: var(--funnel-white); background-color: var(--funnel-accent); }
-.recruiting-action-primary:hover { border-color: var(--funnel-accent-light); color: var(--funnel-white); background-color: var(--funnel-accent-hover); }
+.recruiting-action-primary { border-color: var(--funnel-accent); color: var(--funnel-white); background-color: var(--funnel-accent); box-shadow: 0 0 0 1px hsl(357 83% 48% / 0.12); }
+.recruiting-action-primary:hover { border-color: var(--funnel-accent-light); color: var(--funnel-white); background-color: hsl(357 83% 43%); }
 .recruiting-choice { min-height: 4.125rem; padding: 1rem 0.75rem; }
 .recruiting-funnel a:focus-visible,
 .recruiting-funnel video:focus-visible { outline: 2px solid var(--funnel-accent-light); outline-offset: 4px; }
@@ -116,7 +111,7 @@
 .recruiting-vsl-header { display: flex; width: min(100%, 74rem); min-height: 3.5rem; margin-inline: auto; align-items: center; justify-content: center; }
 .recruiting-vsl-header .recruiting-wordmark { margin-bottom: 0; text-decoration: none; }
 .recruiting-vsl-shell { width: min(100%, 55rem); margin-inline: auto; padding-top: 0.5rem; text-align: center; }
-.recruiting-vsl-heading { max-width: 26ch; margin: 0 auto; font-size: clamp(2.1rem, 4vw, 3rem); font-weight: 800; letter-spacing: -0.045em; line-height: 1.02; text-wrap: balance; }
+.recruiting-vsl-heading { max-width: 26ch; margin: 0 auto; font-size: clamp(2.1rem, 4vw, 3rem); font-weight: 800; font-style: italic; letter-spacing: -0.045em; line-height: 1.02; text-transform: uppercase; text-wrap: balance; }
 .recruiting-vsl-lead { max-width: 45rem; margin: 0.75rem auto 1.25rem; color: var(--funnel-muted); font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
 .recruiting-vsl-player { overflow: hidden; width: min(100%, 47.5rem); margin-inline: auto; border: 1px solid var(--funnel-line); border-radius: 0.75rem; background-color: black; }
 .recruiting-vsl-actions { display: flex; margin-top: 1rem; flex-direction: column; align-items: center; gap: 0.5rem; }

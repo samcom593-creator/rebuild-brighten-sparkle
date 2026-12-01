@@ -1,11 +1,15 @@
 .deal-celebration {
-  --win-accent: hsl(46 94% 70%);
-  --win-edge: hsl(46 89% 63% / 0.48);
-  --win-glow: hsl(42 93% 49% / 0.15);
+  --win-accent: hsl(354 95% 74%);
+  --win-edge: hsl(355 90% 63% / 0.64);
+  --win-glow: hsl(354 93% 50% / 0.25);
+  --win-surface: hsl(0 0% 5%);
   top: calc(4.35rem + env(safe-area-inset-top, 0px));
   justify-items: end;
 }
-.deal-celebration-card { width: min(36rem, 100%); }
+.deal-celebration-card {
+  width: min(36rem, 100%);
+  background: linear-gradient(115deg, var(--win-glow), transparent 60%), var(--win-surface);
+}
 .deal-celebration-amount {
   display: flex;
   flex-wrap: wrap;
@@ -14,7 +18,7 @@
   margin: 0.55rem 0 0;
   color: var(--win-accent);
 }
-.deal-celebration-amount strong { font-size: clamp(1.45rem, 5vw, 2.25rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.deal-celebration-amount strong { font-size: clamp(1.45rem, 5vw, 2.25rem); line-height: 1.1; font-weight: 850; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
 .deal-celebration-amount span { color: var(--win-muted); font-size: 0.8rem; }
 .deal-celebration-agents {
   display: grid;

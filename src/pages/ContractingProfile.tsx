@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -85,12 +86,9 @@ function ContractingProfileForm({ userId }: { userId: string }) {
 
   return (
     <div className="page-enter mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-6 sm:px-6">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-foreground">Your contracting profile</h1>
-        <p className="text-sm text-muted-foreground">
-          Save your details so the team can start your carrier requests in MGN Agent Hub.
-        </p>
-      </header>
+      <PageHeader title="Your contracting profile"
+        subtitle="Save the details your team needs to start carrier requests in MGN Agent Hub."
+        tone="royal" accent="purple" />
 
       {mine.isLoading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading your profile…</div>
@@ -102,7 +100,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
       ) : !mine.data?.ok ? (
         <GlassCard className="p-4"><p className="text-sm text-foreground" role="status">{mine.data?.error ?? "We could not find your profile."}</p><p className="mt-1 text-xs text-muted-foreground">Ask the person who invited you to check your account.</p></GlassCard>
       ) : (
-        <form onSubmit={submit} noValidate className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Contracting profile">
+        <form onSubmit={submit} noValidate className="galaxy-card space-y-4 border p-4 sm:p-5" aria-label="Contracting profile">
           {mine.data.saved ? <p className="text-xs text-muted-foreground">Your saved details are ready to review.</p> : <p className="text-xs text-muted-foreground">Check the details pulled from your account.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">

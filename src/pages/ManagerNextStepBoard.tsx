@@ -4,6 +4,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { AlertTriangle, Compass, Filter } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -68,29 +69,32 @@ export default function ManagerNextStepBoard() {
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-6 max-w-7xl">
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-[12px] uppercase tracking-[0.18em] text-muted-foreground mb-1">
-            <Compass className="h-3.5 w-3.5" /> Next-step board
-          </div>
-          <h1 className="text-3xl font-bold">My Team — Next Step Board</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {totals.totalPeople} people · {totals.totalStalled} stalled · {totals.totalOverWeek} idle &gt; 7d
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant={stalledOnly ? "destructive" : "outline"} size="sm" onClick={() => setStalledOnly((v) => !v)}>
-            <Filter className="h-3.5 w-3.5 mr-1" />
-            {stalledOnly ? "Showing stalled only" : "Stalled only"}
+      <PageHeader title="Next Step Board" subtitle="Find people in your downline who need follow-up."
+        tone="cool" accent="cyan" icon={<Compass className="size-4" aria-hidden />}
+        viewControls={
+          <Button type="button" variant={stalledOnly ? "secondary" : "outline"} aria-pressed={stalledOnly}
+            onClick={() => setStalledOnly((value) => !value)}>
+            <Filter className="size-4" aria-hidden /> Stalled only
           </Button>
-          {isAdmin && overrideManager && (
-            <Button variant="ghost" size="sm" onClick={() => setParams({})}>
-              Back to my board
-            </Button>
-          )}
-        </div>
-      </div>
-
+        }
+        secondaryActions={isAdmin && overrideManager ? (
+          <Button type="button" variant="outline" onClick={() => setParams({})}>Back to my board</Button>
+        ) : undefined}
+      />
+      {!isLoading && !isError && (
+        <dl className="galaxy-card grid grid-cols-3 divide-x divide-border border">
+          {[
+            ["People", totals.totalPeople],
+            ["Stalled", totals.totalStalled],
+            ["Idle over 7 days", totals.totalOverWeek],
+          ].map(([label, count]) => (
+            <div key={label} className="min-w-0 px-2 py-3 sm:px-4">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="galaxy-stat mt-1 text-xl">{count}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {isError ? (
         <QueryState status="error" label="your downline board" error={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
@@ -102,7 +106,7 @@ export default function ManagerNextStepBoard() {
         </div>
       ) : visibleRows.length === 0 ? (
         <Card className="p-8 text-center text-muted-foreground">
-          No active people in your downline. New applicants will appear here automatically.
+          {stalledOnly ? "No stalled people match this view." : "No active people in your downline."}
         </Card>
       ) : (
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

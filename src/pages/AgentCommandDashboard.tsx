@@ -779,7 +779,7 @@ export default function AgentCommandDashboard() {
       </div>
 
       {/* ── QUICK ACTIONS ──────────────────────────────────────── */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <QuickAction icon={Activity}  to="/numbers"                 label="Log production" desc="Calls, presentations, deals" />
         <QuickAction icon={Briefcase} to="/dashboard/agent-pipeline" label="Client pipeline" desc="Active book of business" />
         <QuickAction icon={Users}     to="/dashboard/recruit-pipeline" label="Recruit pipeline" desc="Applicants in progress" />
@@ -879,7 +879,7 @@ function StatRow({ label, value, muted }: StatRowProps) {
 interface QuickActionProps { icon: React.ElementType; to: string; label: string; desc: string; }
 function QuickAction({ icon: Icon, to, label, desc }: QuickActionProps) {
   return (
-    <Link to={to} className="group">
+    <Link to={to} className="group min-w-0">
       <GlassCard className="p-4 h-full group-hover:border-primary/40 transition-colors">
         <div className="flex items-start gap-3">
           <span className="h-10 w-10 rounded-lg flex items-center justify-center bg-primary/10 border border-primary/30 text-primary">
@@ -887,7 +887,7 @@ function QuickAction({ icon: Icon, to, label, desc }: QuickActionProps) {
           </span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold">{label}</p>
-            <p className="text-[12px] text-muted-foreground truncate">{desc}</p>
+            <p className="text-[12px] text-muted-foreground break-words">{desc}</p>
           </div>
           <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
         </div>

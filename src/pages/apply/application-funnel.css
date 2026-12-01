@@ -155,18 +155,18 @@
 
 /* Match the operating workspace while retaining the branded application CTA. */
 .recruiting-application {
-  --background: 162 14% 7%;
-  --card: 158 13% 11%;
-  --muted: 159 11% 18%;
-  --border: 155 13% 25%;
-  background-image: radial-gradient(ellipse at 85% 10%, hsl(151 63% 42% / 0.11), transparent 32rem);
+  --background: 0 0% 5%;
+  --card: 0 9% 10%;
+  --muted: 0 8% 16%;
+  --border: 0 10% 24%;
+  background-image: radial-gradient(ellipse at 85% 10%, hsl(var(--primary) / 0.11), transparent 32rem);
 }
 .application-header { background: hsl(var(--card)); }
 .application-wordmark { font-style: normal; text-transform: none; }
 .application-progress-track { border-radius: 999px; }
-.application-progress-track > span { border-radius: inherit; background: hsl(151 61% 58%); }
+.application-progress-track > span { border-radius: inherit; background: hsl(var(--primary)); }
 .recruiting-application .application-panel {
-  border-top-color: hsl(151 61% 58%);
+  border-top-color: hsl(var(--primary));
   border-radius: 1.15rem;
 }
 .recruiting-application .application-panel h2 {

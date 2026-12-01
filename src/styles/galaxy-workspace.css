@@ -105,18 +105,18 @@
 /* Operating surfaces use clear light/dark layers and a section accent.
    Keep these inside the lazy workspace so public landing payload stays small. */
 .galaxy-workspace {
-  --workspace-accent: var(--tone-good);
-  --workspace-canvas: 156 12% 94%;
-  --workspace-panel: 150 12% 99%;
-  --workspace-rule: 155 14% 83%;
+  --workspace-accent: var(--primary);
+  --workspace-canvas: 0 0% 94%;
+  --workspace-panel: 0 0% 99%;
+  --workspace-rule: 0 5% 82%;
   --galaxy-page-gutter: clamp(0.75rem, 2.4vw, 2.5rem);
   background: hsl(var(--workspace-canvas));
 }
 .dark .galaxy-workspace,
 .galaxy-workspace.dark {
-  --workspace-canvas: 166 13% 8%;
-  --workspace-panel: 163 13% 12%;
-  --workspace-rule: 158 12% 24%;
+  --workspace-canvas: 0 0% 5%;
+  --workspace-panel: 0 7% 10%;
+  --workspace-rule: 0 10% 23%;
 }
 .galaxy-workspace[data-workspace-tone="gold"] { --workspace-accent: var(--tone-gold); }
 .galaxy-workspace[data-workspace-tone="warm"] { --workspace-accent: var(--tone-warm); }
@@ -127,7 +127,7 @@
 
 .galaxy-workspace .apex-main-canvas {
   background-color: hsl(var(--workspace-canvas));
-  background-image: radial-gradient(ellipse at 100% 0%, hsl(var(--workspace-accent) / 0.075), transparent 29rem);
+  background-image: radial-gradient(ellipse at 100% 0%, hsl(var(--primary) / 0.12), transparent 32rem);
 }
 .galaxy-workspace .galaxy-card {
   border-color: hsl(var(--workspace-rule));
@@ -143,7 +143,7 @@
   border-top: 3px solid hsl(var(--workspace-accent));
   border-radius: 1rem;
   background-color: hsl(var(--workspace-panel));
-  background-image: linear-gradient(112deg, hsl(var(--workspace-accent) / 0.09), transparent 70%);
+  background-image: linear-gradient(112deg, hsl(var(--workspace-accent) / 0.16), transparent 70%);
 }
 .galaxy-workspace .apex-page-header.galaxy-page-header h1 {
   font-size: clamp(1.65rem, 3vw, 2.6rem);
@@ -185,20 +185,20 @@
 .galaxy-workspace .galaxy-topbar button:hover,
 .galaxy-workspace .galaxy-topbar a:hover { background: hsl(var(--workspace-accent) / 0.12); }
 .galaxy-sidebar {
-  --workspace-rail: 161 15% 97%;
-  --workspace-rail-control: 157 17% 92%;
+  --workspace-rail: 0 0% 96%;
+  --workspace-rail-control: 0 10% 91%;
   background: hsl(var(--workspace-rail));
 }
 .dark .galaxy-sidebar {
-  --workspace-rail: 160 15% 12%;
-  --workspace-rail-control: 159 13% 17%;
+  --workspace-rail: 0 5% 9%;
+  --workspace-rail-control: 0 8% 13%;
 }
 .galaxy-sidebar-brand,
 .galaxy-sidebar-actions { background: hsl(var(--workspace-rail-control)); }
 .galaxy-sidebar .galaxy-brand-mark {
-  background: hsl(var(--tone-good) / 0.16);
-  color: hsl(var(--tone-good));
-  border: 1px solid hsl(var(--tone-good) / 0.35);
+  background: hsl(var(--primary) / 0.16);
+  color: hsl(var(--primary));
+  border: 1px solid hsl(var(--primary) / 0.42);
 }
 .galaxy-sidebar .galaxy-wordmark { font-style: normal; letter-spacing: -0.035em; }
 .galaxy-sidebar .galaxy-search-trigger {
@@ -207,10 +207,10 @@
 }
 .galaxy-sidebar-nav :is(.galaxy-nav-group-trigger,.galaxy-nav-link)[data-active="true"],
 .galaxy-sidebar-nav .galaxy-nav-link[aria-current="page"] {
-  background-color: hsl(var(--tone-good) / 0.12);
+  background-color: hsl(var(--primary) / 0.12);
   font-weight: 750;
 }
-.galaxy-sidebar .galaxy-nav-children { border-color: hsl(var(--tone-good) / 0.27); }
+.galaxy-sidebar .galaxy-nav-children { border-color: hsl(var(--primary) / 0.27); }
 .galaxy-workspace .galaxy-mobile-nav {
   background: hsl(var(--workspace-panel));
   border-top-color: hsl(var(--workspace-rule));
@@ -218,4 +218,42 @@
 .galaxy-mobile-nav button[aria-current="page"] {
   background: hsl(var(--workspace-accent) / 0.12);
   box-shadow: inset 0 2px hsl(var(--workspace-accent));
+}
+
+.galaxy-production-target__amount {
+  --target-accent: var(--primary);
+  position: relative;
+  isolation: isolate;
+  border-color: hsl(var(--target-accent));
+  background: linear-gradient(115deg, hsl(var(--target-accent) / 0.16), transparent 65%), hsl(var(--card));
+}
+.dark .galaxy-production-target__amount {
+  background:
+    linear-gradient(95deg, hsl(0 9% 8%) 22%, hsl(0 9% 8% / 0.9) 59%, hsl(0 8% 8% / 0.44)),
+    var(--production-art) right 55% / auto 155% no-repeat,
+    hsl(var(--card));
+}
+.galaxy-production-target__amount[data-goal-hit="true"] { --target-accent: var(--success); }
+.galaxy-production-target__amount h2 svg { color: hsl(var(--target-accent)); }
+.galaxy-production-target__number {
+  color: hsl(var(--foreground));
+  font-size: clamp(2.5rem, 7.6vw, 4.7rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.065em;
+  overflow-wrap: anywhere;
+}
+.galaxy-production-target__meter > div {
+  background: linear-gradient(90deg, hsl(var(--target-accent) / 0.65), hsl(var(--target-accent)));
+}
+.galaxy-production-target__meter::after {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(25% - 2px), hsl(var(--card) / 0.85) calc(25% - 2px) 25%);
+  content: "";
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-production-target__meter > div { transition: none; }
 }

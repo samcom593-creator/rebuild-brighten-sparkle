@@ -12,7 +12,7 @@
  *   - a "licensed hire" is a new licensed agent row that is not an import.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Flag, Target, UserPlus, Users } from "lucide-react";
+import { Banknote, Flag, Target, UserPlus, Users } from "lucide-react";
 import { useProductionTargets } from "@/hooks/useAgentMomentum";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -109,18 +109,25 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
   if (compact) {
     const atPremiumTarget = t.ap >= g.ap_per_day;
     return (
-      <section aria-labelledby="owner-daily-targets" data-testid="daily-standard" className="overflow-hidden rounded-xl border border-border bg-card">
+      <section aria-labelledby="owner-daily-targets" data-testid="daily-standard" className="galaxy-production-target overflow-hidden rounded-xl border border-border bg-card">
         <div className="grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-          <div className={cn("min-w-0 border-l-4 px-5 py-5 sm:px-6", atPremiumTarget ? "border-success/70 bg-success/5" : "border-warning/70 bg-warning/5")}>
-            <h2 id="owner-daily-targets" className="text-sm font-semibold text-muted-foreground">Today's posted annual premium</h2>
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-4xl font-bold leading-none tracking-tight tabular-nums sm:text-5xl">{money(t.ap)}</span>
+          <div className="galaxy-production-target__amount min-w-0 border-l-4 px-5 py-5 sm:px-6"
+            data-goal-hit={atPremiumTarget}
+            style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
+            <h2 id="owner-daily-targets" className="relative flex items-center gap-2 text-sm font-semibold">
+              <Banknote className="size-5 shrink-0" aria-hidden /> Today's posted annual premium
+            </h2>
+            <p className="relative mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="galaxy-production-target__number">{money(t.ap)}</span>
               <span className="text-sm text-muted-foreground">of {money(g.ap_per_day)} target</span>
             </p>
-            <Progress value={apPct} className={cn("mt-4 h-2", atPremiumTarget ? "[&>div]:bg-success" : "[&>div]:bg-warning")} aria-label="Progress toward daily posted annual premium target" />
-            <p className={cn("mt-2 text-sm font-medium", atPremiumTarget ? "text-success" : "text-warning")}>
-              {atPremiumTarget ? "Daily premium target reached" : `${money(Math.max(0, g.ap_per_day - t.ap))} remaining today`}
-            </p>
+            <Progress value={apPct} className="galaxy-production-target__meter mt-4 h-3" aria-label="Progress toward daily posted annual premium target" />
+            <div className="relative mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+              <p className="text-base font-extrabold">
+                {atPremiumTarget ? "Daily premium target reached" : `${money(Math.max(0, g.ap_per_day - t.ap))} remaining today`}
+              </p>
+              <p className="text-sm font-bold tabular-nums text-muted-foreground">{Math.round(apPct)}% of target</p>
+            </div>
             {targets.data && <p className="mt-2 text-sm text-muted-foreground">{num(targets.data.agency_baseline_producers)} producers at {money(targets.data.per_agent_ap)} each cover the agency target.</p>}
           </div>
           <dl className="grid grid-cols-2 divide-x divide-border border-t border-border lg:border-l lg:border-t-0">

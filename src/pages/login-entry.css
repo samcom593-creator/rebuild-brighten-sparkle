@@ -1,9 +1,8 @@
 .galaxy-signin {
-  --signin-accent: 145 66% 27%;
+  --signin-accent: var(--primary);
   background-color: hsl(var(--background));
-  background-image: radial-gradient(ellipse at 12% 0%, hsl(152 58% 37% / 0.1), transparent 52%);
+  background-image: radial-gradient(ellipse at 12% 0%, hsl(var(--primary) / 0.1), transparent 52%);
 }
-.dark .galaxy-signin { --signin-accent: 142 72% 60%; }
 .galaxy-signin-grid {
   display: grid;
   align-items: center;

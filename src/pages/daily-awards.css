@@ -12,3 +12,9 @@
 .daily-awards__actions { margin-top:.7rem; }.daily-awards__actions a,.daily-awards__actions button { min-height:44px; }
 .daily-awards nav { margin-top:1.5rem; padding-top:1rem; border-top:1px solid hsl(var(--border)); column-gap:1.25rem; }
 .daily-awards nav a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:.25rem; }
+
+.daily-awards__editor { margin-top:.65rem; }
+.daily-awards__editor form { padding:.8rem; border:1px solid hsl(var(--border)); border-radius:.4rem; }
+.daily-awards__editor label { display:block; font-size:.9rem; font-weight:650; }
+.daily-awards__editor input[type=text],.daily-awards__editor input:not([type]) { margin-top:.3rem; }
+.daily-awards__editor .daily-awards__future { display:flex; align-items:center; gap:.5rem; min-height:44px; }

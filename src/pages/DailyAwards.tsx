@@ -5,6 +5,8 @@ import { Download, Share2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { PosterHeadlineEditor } from "@/components/awards/PosterHeadlineEditor";
+import { type HeadlineBox, isHeadlineBox, withPosterHeadline } from "@/lib/productionPosterImage";
 import "./daily-awards.css";
 
 const AwardsGallery = lazy(() => import("./AwardsGallery"));
@@ -12,7 +14,7 @@ const WinPostStudio = lazy(() => import("./WinPostStudio"));
 const bucket = () => supabase.storage.from("galaxy-award-posters");
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const formatDay = (day: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" }).format(new Date(day + "T12:00:00Z"));
-interface Poster { title: string; summary: string; path: string }
+interface Poster { title: string; summary: string; path: string; headlineBox?: HeadlineBox }
 
 async function editionDays() {
   const { data, error } = await bucket().list("editions", { limit: 31, sortBy: { column: "name", order: "desc" } });
@@ -26,14 +28,25 @@ async function loadEdition(day: string): Promise<Poster[]> {
   const edition = JSON.parse(await data.text());
   if (!dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) || !edition.cards.length ||
     !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
+      (card.headlineBox === undefined || isHeadlineBox(card.headlineBox)) &&
       typeof card.path === "string" && card.path.startsWith(`artwork/${day}/`) && /^[a-f0-9]{64}\.png$/.test(card.path.slice(`artwork/${day}/`.length)))) {
     throw new Error("Invalid poster edition");
   }
   return edition.cards;
 }
 
-function PosterCard({ poster, userId, day }: { poster: Poster; userId: string; day: string }) {
-  const { data, isError, refetch } = useQuery({
+function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: string; day: string; studio: boolean }) {
+  const box = poster.headlineBox;
+  const headline = useQuery({
+    queryKey: ["award-poster-headline", userId, day], enabled: Boolean(box), staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("award_poster_headline", { p_day: day });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const title = box ? headline.data ?? poster.title : poster.title;
+  const original = useQuery({
     queryKey: ["award-poster-image", userId, poster.path],
     queryFn: async () => {
       const { data, error } = await bucket().download(poster.path);
@@ -42,32 +55,46 @@ function PosterCard({ poster, userId, day }: { poster: Poster; userId: string; d
       return data;
     }, staleTime: Infinity, retry: 1,
   });
-  const [src, setSrc] = useState<string>();
+  const edited = Boolean(box && title !== poster.title);
+  const editedImage = useQuery({
+    queryKey: ["award-poster-edited", userId, poster.path, title], enabled: edited && Boolean(original.data),
+    queryFn: () => withPosterHeadline(original.data!, box!, title), staleTime: Infinity, retry: false,
+  });
+  const data = box && !headline.isSuccess ? undefined : edited ? editedImage.data : original.data;
+  const isError = original.isError || (box && headline.isError) || (edited && editedImage.isError);
+  const retry = () => {
+    if (original.isError) void original.refetch();
+    if (headline.isError) void headline.refetch();
+    if (editedImage.isError) void editedImage.refetch();
+  };
+  const [preview, setPreview] = useState<{ blob: Blob; url: string }>();
+  const src = data && preview?.blob === data ? preview.url : undefined;
   const [shareError, setShareError] = useState(false);
   useEffect(() => {
     if (!data) return;
-    const objectUrl = URL.createObjectURL(data);
-    setSrc(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
+    const url = URL.createObjectURL(data);
+    setPreview({ blob: data, url });
+    return () => URL.revokeObjectURL(url);
   }, [data]);
-  const filename = `Galaxy-${day}-${poster.title.replace(/[^\p{L}\p{N}]+/gu, "-")}.png`;
+  const filename = `Galaxy-${day}-${title.replace(/[^\p{L}\p{N}]+/gu, "-")}.png`;
   const file = data && new File([data], filename, { type: "image/png" });
   const canShare = Boolean(file && navigator.canShare?.({ files: [file] }));
   return <figure className="daily-awards__card">
-    {src ? <img src={src} alt={`${poster.title}. ${poster.summary}.`} width="1080" height="1350" /> :
+    {src ? <img src={src} alt={`${title}. ${poster.summary}.`} width="1080" height="1350" /> :
       <div className="daily-awards__placeholder">{isError
-        ? <Button variant="outline" onClick={() => void refetch()}>Retry image</Button>
+        ? <Button variant="outline" onClick={retry}>Retry image</Button>
         : <span role="status">Loading poster…</span>}</div>}
     <figcaption>
-      <h2>{poster.title}</h2><p>{poster.summary}</p>
+      <h2>{title}</h2><p>{poster.summary}</p>
       <div className="daily-awards__actions">
         {src && <Button asChild size="sm" variant="outline"><a href={src} download={filename}><Download /> Download PNG</a></Button>}
         {canShare && <Button size="sm" variant="outline" onClick={async () => {
           setShareError(false);
-          try { await navigator.share({ files: [file!], title: poster.title }); }
+          try { await navigator.share({ files: [file!], title: title }); }
           catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setShareError(true); }
         }}><Share2 /> Share</Button>}
       </div>
+      {studio && box && headline.isSuccess && <PosterHeadlineEditor day={day} title={title} saved={headline.data} userId={userId} />}
       {shareError && <p role="alert">Sharing failed. Download the PNG to save your copy.</p>}
     </figcaption>
   </figure>;
@@ -93,7 +120,7 @@ function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
     {days.isError || edition.isError ? <div role="alert">Daily posters could not be loaded. <Button size="sm" variant="outline" onClick={() => void (days.isError ? days.refetch() : edition.refetch())}>Try again</Button></div>
       : days.isPending || (day && edition.isPending) ? <p role="status">Loading daily posters…</p>
       : !day ? <p>No daily posters are available yet.</p> : null}
-    {day && <div className="daily-awards__grid">{edition.data?.map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} />)}</div>}
+    {day && <div className="daily-awards__grid">{edition.data?.map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} studio={studio} />)}</div>}
     <nav aria-label="More recognition">
       {studio ? <>
         <Link to="/awards?view=queue">Posting queue</Link><Link to="/awards?view=cards">Past win cards</Link><Link to="/dashboard/awards">Award wall</Link>

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
 const repo = process.env.GALAXY_POSTER_REPO ?? fileURLToPath(new URL("../", import.meta.url));
@@ -23,9 +23,9 @@ const galleryOnly = process.argv.includes("--gallery-only");
 if (sample && (publish || preflight || galleryOnly)) throw new Error("A sample cannot use the publishing connection");
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
 const fixture = {
-  day, total_ap: 31548, hires: { total: 30, licensed: 10 },
+  day, headline: "One Day Production", total_ap: 31548, hires: { total: 30, licensed: 10 },
   producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
-    name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null,
+    name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null, first_month: index === 0 || index === 3,
   })),
 };
 
@@ -73,7 +73,9 @@ const graphics = async () => ({
 
 function poster({ report, producer, photo, art, growth }) {
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
-  const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}</span><strong>${fmt(p.ap)}</strong></li>`).join("");
+  const star = '<span class="first-month-star">★</span>';
+  const hasFirstMonth = report.producers.some(person => person.first_month);
+  const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}${p.first_month ? " " + star : ""}</span><strong>${fmt(p.ap)}</strong></li>`).join("");
   const licensed = Number(report.hires?.licensed ?? 0);
   const hires = Number(report.hires?.total ?? 0);
   const hireCopy = `<h1>AGENCY GROWTH</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
@@ -82,22 +84,25 @@ function poster({ report, producer, photo, art, growth }) {
   const copy = growth ? hireCopy : producer ? `
     <h1>${producer.ap >= 10000 ? "$10K PRODUCER" : "TOP PRODUCER"}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
-    <h2>${escapeHTML(producer.name)}</h2><p class="amount">${fmt(producer.ap)}</p>
+    <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${fmt(producer.ap)}</p>
     <p class="ribbon">${producer.deals} POSTED ${producer.deals === 1 ? "DEAL" : "DEALS"} · ANNUAL PREMIUM</p>` :
-    `<p class="amount">${fmt(report.total_ap)}</p><h1 class="ribbon">ONE DAY PRODUCTION</h1>
-    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">VERIFIED POSTED ANNUAL PREMIUM</p>`;
+    `<p class="amount">${fmt(report.total_ap)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(report.headline)}"></canvas>
+    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}VERIFIED POSTED ANNUAL PREMIUM</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
-    @font-face{font-family:Hanken;src:url("${art.font}");font-weight:100 900}
+    @font-face{font-family:"Hanken Grotesk";src:url("${art.font}");font-weight:100 900}
     *{box-sizing:border-box}
-    body{margin:0;background:#12080c;color:#fff3db;font-family:Hanken,sans-serif}
+    body{margin:0;background:#12080c;color:#fff3db;font-family:"Hanken Grotesk",sans-serif}
     main{position:relative;isolation:isolate;height:1030px;width:824px;overflow:hidden;padding:39px 50px 67px;text-align:center;display:flex;flex-direction:column;align-items:stretch;background:#210408 url("${art.artwork}") center / cover}
     .logo{width:280px;height:80px;object-fit:contain;margin:0 auto 15px;display:block;filter:drop-shadow(0 3px 4px black)}
     h1,h2,p,ol{margin:0}
-    h1,h2,.amount,li{font-family:Impact,Hanken,sans-serif;font-weight:900}
+    h1,h2,.amount,li{font-family:Impact,"Hanken Grotesk",sans-serif;font-weight:900}
     h1,h2,.amount{font-style:normal;text-transform:uppercase;line-height:1.02}
     .amount,.single h1,.growth h1,.single h2,.featured{color:transparent;background:linear-gradient(174deg,#fffbea 15%,#bdaa90 37%,#fff9df 49%,#e7d1ac 72%,#b2a18b 94%);background-clip:text;transform:skew(-9deg);filter:drop-shadow(1px 3px 0 #33120c) drop-shadow(0 5px 4px #040102)}
     h1{font-size:90px}.amount{font-size:168px;letter-spacing:-.028em;white-space:nowrap}
     .ribbon{font-size:47px;line-height:1.16;margin:5px auto 0;width:fit-content;max-width:100%;padding:4px 28px 6px;transform:skew(-12deg);background:linear-gradient(90deg,#370007,#a8141c 20%,#5c070e 80%,#250306);border-block:2px solid #f25545;box-shadow:0 5px 6px #0a0001;text-shadow:0 3px 0 #290307}
+    #production-headline{width:100%;height:auto;margin:5px auto 0;display:block}
+    .first-month-star,.first-month-label{color:#ffe094;text-shadow:0 2px 3px #26060a}
+    .first-month-label{font-size:24px;font-weight:800;letter-spacing:.12em}
     .featured{margin:30px 0 10px;font-size:51px}
     ol{list-style:none;padding:5px 16px;border:2px solid #8a2820;border-radius:4px;background:linear-gradient(100deg,#100908eb,#160b0bd9);box-shadow:0 9px 15px #0e0004}
     li{min-height:56px;display:grid;grid-template-columns:52px minmax(0,1fr) 145px;align-items:center;gap:9px;padding:5px 7px;text-align:left;border-bottom:1px solid #972425;font-size:31px;line-height:1.03}
@@ -108,7 +113,7 @@ function poster({ report, producer, photo, art, growth }) {
     .photo img,.growth-emblem img{width:200px;height:200px;object-fit:contain;border-radius:22%;box-shadow:0 12px 45px #0c0102}
     .photo-live img{width:100%;height:100%;min-height:0;object-fit:contain;border-radius:0;box-shadow:none;mask-image:linear-gradient(#000 84%,transparent)}
     .single h2{font-size:66px;padding:4px 5px;overflow-wrap:anywhere}.single .amount{font-size:139px}
-    .single .ribbon{font:italic 850 28px/1.2 Hanken,sans-serif}
+    .single .ribbon{font:italic 850 28px/1.2 "Hanken Grotesk",sans-serif}
     .growth .amount{font-size:185px}.growth .ribbon{font-size:49px}
     .growth-sub{margin:17px 0 10px;font-size:32px;font-style:italic;font-weight:850;text-transform:uppercase}
   </style><main class="${growth ? "growth" : producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
@@ -135,7 +140,7 @@ if (preflight) {
   process.exit(0);
 }
 
-const report = sample ? fixture : JSON.parse(await databaseQuery(`select galaxy_operations.production_spotlight('${day}'::date);`));
+const report = sample ? fixture : JSON.parse(await databaseQuery(`select galaxy_operations.production_poster_report('${day}'::date);`));
 if (report.day !== day || !Array.isArray(report.producers)) throw new Error("Incomplete production report");
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
 const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
@@ -146,13 +151,15 @@ if (!hasProduction && !hasGrowth) {
 await mkdir(output, { recursive: true, mode: 0o700 });
 const art = await graphics();
 const qualified = report.producers.filter(producer => producer.ap >= 8000).slice(0, 3);
+const firstMonthNames = report.producers.filter(person => person.first_month).map(person => person.name);
 const variations = [
-  ...(hasProduction ? [{ title: "One Day Production", summary: fmt(report.total_ap) + " posted annual premium", file: "team-production.png" }] : []),
+  ...(hasProduction ? [{ team: true, title: report.headline, summary: fmt(report.total_ap) + " posted annual premium" + (firstMonthNames.length ? " · ★ First month: " + firstMonthNames.join(", ") : ""), file: "team-production.png" }] : []),
   ...(hasGrowth ? [{ growth: true, title: "Agency Growth", summary: report.hires.total + " hires · " + report.hires.licensed + " licensed", file: "agency-growth.png" }] : []),
   ...await Promise.all(qualified.map(async (producer, index) => ({
-    producer, title: producer.name, summary: fmt(producer.ap) + " posted annual premium · " + producer.deals + " deals", photo: await profilePhoto(producer.photo_url), file: `producer-${index + 1}.png`,
+    producer, title: producer.name, summary: fmt(producer.ap) + " posted annual premium · " + producer.deals + (producer.deals === 1 ? " deal" : " deals") + (producer.first_month ? " · ★ First month" : ""), photo: await profilePhoto(producer.photo_url), file: `producer-${index + 1}.png`,
   }))),
 ];
+const { drawProductionHeadline } = await import(pathToFileURL(path.join(repo, "shared/drawProductionHeadline.mjs")).href);
 const browser = await chromium.launch();
 const images = [];
 const galleryCards = [];
@@ -161,6 +168,13 @@ try {
   for (const variation of variations) {
     await page.setContent(poster({ report, art, ...variation }));
     await page.evaluate(() => document.fonts.ready);
+    let headlineBox;
+    if (variation.team) {
+      const ribbon = page.locator("#production-headline");
+      await ribbon.evaluate(drawProductionHeadline, { text: variation.title });
+      const box = await ribbon.boundingBox();
+      headlineBox = Object.fromEntries(Object.entries(box).map(([key, value]) => [key, Math.round(value * 1080 / 824)]));
+    }
     const file = path.join(output, variation.file);
     const shot = await page.screenshot({ animations: "disabled" });
     // The sender accepts 1 MB per PNG. Quantize the detailed engraving as one palette.
@@ -177,7 +191,7 @@ try {
     await writeFile(file, png);
     images.push(png.toString("base64"));
     const hash = createHash("sha256").update(png).digest("hex");
-    galleryCards.push({ title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
+    galleryCards.push({ ...(headlineBox ? { headlineBox } : {}), title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
   }
 } finally {
   await browser.close();

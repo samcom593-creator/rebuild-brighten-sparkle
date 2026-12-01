@@ -1,15 +1,25 @@
 import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useSamPrivateAccess } from "@/hooks/useSamPrivateAccess";
+import { useRolePreview } from "@/hooks/useRolePreview";
 import { supabase } from "@/integrations/supabase/client";
 
 type Props = { day: string; title: string; saved: string | null; userId: string };
 
 export function PosterHeadlineEditor(props: Props) {
-  const { allowed } = useSamPrivateAccess();
-  return allowed ? <Editor {...props} /> : null;
+  const { isPreviewing } = useRolePreview();
+  const permission = useQuery({
+    queryKey: ["edit-award-poster-access", props.userId],
+    enabled: !isPreviewing,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("can_edit_award_poster");
+      if (error) throw error;
+      return data === true;
+    },
+    staleTime: 30_000,
+  });
+  return !isPreviewing && permission.data ? <Editor {...props} /> : null;
 }
 
 function Editor({ day, title, saved, userId }: Props) {

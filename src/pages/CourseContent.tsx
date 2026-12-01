@@ -19,6 +19,7 @@ import {
 
 import { GlassCard } from "@/components/ui/glass-card";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import {
   Collapsible,
@@ -154,35 +155,19 @@ export default function CourseContent() {
     <>
       <div className="page-enter mx-auto w-full max-w-7xl space-y-6 px-4 pb-24 sm:px-6">
         <TrainingWorkspaceNav />
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon"
-            aria-label="Back to course" onClick={() => navigate(-1)}>
-              <ArrowLeft className="h-5 w-5" />
+        <PageHeader title="Course Content" subtitle="Review the videos and quiz questions."
+          tone="warm" accent="amber" icon={<BookOpen className="size-4" aria-hidden />}
+          primaryAction={<Button type="button" variant="outline" onClick={expandAll} disabled={!modules.length}>Expand All</Button>}
+          secondaryActions={<>
+            <Button type="button" variant="outline" onClick={collapseAll} disabled={!modules.length}>Collapse All</Button>
+            <Button type="button" variant="outline" aria-label="Back to course" onClick={() => navigate(-1)}>
+              <ArrowLeft className="size-4" aria-hidden /> Back to course
             </Button>
-            <div>
-              <h1 className="flex items-center gap-2 text-2xl font-bold">
-                <BookOpen className="h-6 w-6" />
-                Course Content
-              </h1>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                Full curriculum with videos and quiz questions
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">
-              {modules.length} modules • {questions.length} questions
-            </Badge>
-            <Button variant="outline" size="sm" onClick={expandAll}>
-              Expand All
-            </Button>
-            <Button variant="outline" size="sm" onClick={collapseAll}>
-              Collapse All
-            </Button>
-          </div>
-        </div>
+          </>}
+          viewControls={!isLoading && !modulesError && !questionsError ? (
+            <Badge variant="secondary">{modules.length} modules · {questions.length} questions</Badge>
+          ) : undefined}
+        />
 
         {isLoading ? (
           <div className="space-y-4">

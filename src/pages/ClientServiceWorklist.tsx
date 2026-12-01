@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPhoneDisplay } from "@/lib/phone";
@@ -126,13 +127,12 @@ export default function ClientServiceWorklist() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 pb-24 pt-6">
-      <Link className="text-sm text-muted-foreground underline" to="/dashboard/agent-pipeline">Back to My Pipeline</Link>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">Client service and application recovery</h1>
-        <Button type="button" variant="outline" disabled={queue.isFetching} onClick={() => void queue.refetch()}>
+      <PageHeader title="Client service and application recovery" tone="good" accent="emerald"
+        primaryAction={<Button type="button" variant="outline" disabled={queue.isFetching} onClick={() => void queue.refetch()}>
           {queue.isFetching ? "Refreshing…" : "Refresh cases"}
-        </Button>
-      </header>
+        </Button>}
+        secondaryActions={<Button asChild variant="outline"><Link to="/dashboard/agent-pipeline">Back to My Pipeline</Link></Button>}
+      />
       {queue.isPending && <p role="status">Loading your worklist…</p>}
       {queue.isError && <p role="alert">The worklist could not be loaded.</p>}
       {mutation.isError && <p role="alert">The change could not be saved. Try again.</p>}
@@ -140,7 +140,7 @@ export default function ClientServiceWorklist() {
         <p className="text-sm text-muted-foreground">
           Last 90 days · {queue.data.outcomes.paid_active ?? 0} carrier-confirmed paid and active · {queue.data.outcomes.resolved ?? 0} service cases resolved
         </p>
-        <div className="flex flex-wrap gap-2" aria-label="Filter recovery cases">
+        <div role="group" className="galaxy-card flex flex-wrap gap-2 border p-3" aria-label="Filter recovery cases">
           {Object.entries(filters).filter(([id]) => id !== "team" || oversight).map(([id, label]) => (
             <Button key={id} type="button" variant={filter === id ? "default" : "outline"} aria-pressed={filter === id}
               onClick={() => { setEditing(undefined); setFilter(id as Filter); }}>

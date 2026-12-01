@@ -1,7 +1,7 @@
-import { ReactNode, useState, useEffect, useRef, memo } from "react";
-import { Cloud, Menu, Search } from "lucide-react";
+import { ReactNode, useState, useEffect, useRef, memo, lazy, Suspense } from "react";
+import { Menu, Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { GlobalSidebar } from "./GlobalSidebar";
+import { GalaxyLogo } from "./GalaxyLogo";
 import { TopBar } from "./TopBar";
 import { NotificationBell } from "./NotificationBell";
 import { agentCloudBreadcrumb } from "./agentCloudNavigation";
@@ -22,6 +22,10 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
 import { DemoNumberEditorButton } from "@/components/demo/ProductionDemoProvider";
 import "@/styles/galaxy-workspace.css";
+
+const GlobalSidebar = lazy(() =>
+  import("./GlobalSidebar").then((m) => ({ default: m.GlobalSidebar })),
+);
 
 interface SidebarLayoutProps {
   children: ReactNode;
@@ -52,13 +56,13 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
   // Mobile sidebar state (separate from desktop collapse)
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Close mobile sidebar on route change
+  // Close the mobile sheet after navigation or when the desktop sidebar takes over.
   useEffect(() => {
-    if (prevPathRef.current !== location.pathname) {
+    if (isDesktop || prevPathRef.current !== location.pathname) {
       setMobileOpen(false);
       prevPathRef.current = location.pathname;
     }
-  }, [location.pathname]);
+  }, [isDesktop, location.pathname]);
 
   // Calculate margin for main content - ONLY on desktop
   const marginLeft = isDesktop ? (isFullscreen ? 0 : sidebarWidth) : 0;
@@ -82,9 +86,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         <header className="galaxy-topbar fixed inset-x-0 top-0 z-50 border-b border-border bg-background lg:hidden">
           <div className="flex h-[calc(60px+env(safe-area-inset-top,0px))] items-center gap-2 px-3 pt-[env(safe-area-inset-top)]">
             <Link to="/dashboard" aria-label="Dashboard home" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-accent">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-                <Cloud className="h-[18px] w-[18px]" aria-hidden />
-              </span>
+              <GalaxyLogo markOnly alt="" className="size-10 rounded-lg object-contain" />
             </Link>
             <nav aria-label="Current page" className="min-w-0 flex-1 leading-tight">
               {sectionLabel && <span className="block truncate text-xs text-muted-foreground">{sectionLabel}</span>}
@@ -107,29 +109,33 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         <SheetContent side="left" aria-describedby={undefined}
           className="h-dvh w-[min(90vw,320px)] overflow-hidden p-0 sm:max-w-[320px] lg:hidden [&>button]:z-20">
           <SheetTitle className="sr-only">Navigation and quick actions</SheetTitle>
-          <GlobalSidebar
-            mobile
-            isOpen
-            onToggle={() => setMobileOpen(false)}
-            isFullscreen={false}
-            onFullscreenToggle={() => {}}
-            mobileControls={<>
-              <div className="[&>button]:size-11"><ThemeToggle /></div>
-              <SoundToggle />
-              <DemoNumberEditorButton compact />
-            </>}
-          />
+          <Suspense fallback={<span role="status" className="p-3">Loading menu…</span>}>
+            <GlobalSidebar
+              mobile
+              isOpen
+              onToggle={() => setMobileOpen(false)}
+              isFullscreen={false}
+              onFullscreenToggle={() => {}}
+              mobileControls={<>
+                <div className="[&>button]:size-11"><ThemeToggle /></div>
+                <SoundToggle />
+                <DemoNumberEditorButton compact />
+              </>}
+            />
+          </Suspense>
         </SheetContent>
       </Sheet>
 
-      <div className="hidden lg:block">
-        <GlobalSidebar
-          isOpen={isOpen}
-          onToggle={toggleSidebar}
-          isFullscreen={isFullscreen}
-          onFullscreenToggle={toggleFullscreen}
-        />
-      </div>
+      {isDesktop && (
+        <Suspense fallback={null}>
+          <GlobalSidebar
+            isOpen={isOpen}
+            onToggle={toggleSidebar}
+            isFullscreen={isFullscreen}
+            onFullscreenToggle={toggleFullscreen}
+          />
+        </Suspense>
+      )}
 
       {/* Main Content - CSS transitions only, no framer-motion */}
       <ScrollProgress />

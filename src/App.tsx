@@ -34,7 +34,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AuroraBackground } from "@/components/layout/AuroraBackground";
 import { ScrollToTop } from "@/components/ui/scroll-to-top";
 import { SidebarProvider } from "@/hooks/useSidebarState";
-import { AuthProvider } from "@/hooks/useAuth";
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
 // wave-33 (2026-07-12) P0 HOTFIX: ConfirmProvider hoisted to the app root so
 // EVERY route inherits it. Previously it lived only inside AuthenticatedShell,
 // but the global <AgentProfileDrawer /> mounts in QueryShell (covers /login,
@@ -48,11 +48,9 @@ import { useAgentProfileDrawer } from "@/stores/agentProfileDrawer";
 // (`/`) does NOT need. Eager-importing it shipped ~40-60kB of sidebar/command
 // UI on every cold visitor. Lazy means landing only loads the shell once a
 // dashboard route is navigated to.
-const AuthenticatedShell = lazy(() =>
-  import("@/components/layout/AuthenticatedShell").then((m) => ({
-    default: m.AuthenticatedShell,
-  })),
-);
+const loadAuthenticatedShell = () =>
+  import("@/components/layout/AuthenticatedShell").then((m) => ({ default: m.AuthenticatedShell }));
+const AuthenticatedShell = lazy(loadAuthenticatedShell);
 import { RouteTelemetry } from "@/shared/telemetry/useRouteTelemetry";
 import { RouteCanonical } from "@/components/seo/RouteCanonical";
 // SupabaseHealthBanner is lazy: it renders null 99% of the time (only shows when
@@ -126,7 +124,8 @@ const AgentSignup = lazy(() => import("./pages/AgentSignup"));
 const ClaimAccount = lazy(() => import("./pages/ClaimAccount"));
 const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const AgentNumbersLogin = lazy(() => import("./pages/AgentNumbersLogin"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
+const loadDashboard = () => import("./pages/Dashboard");
+const Dashboard = lazy(loadDashboard);
 const VaManagerPortal = lazy(() => import("./pages/VaManagerPortal"));
 const ApexControl = lazy(() => import("./pages/ApexControl"));
 const MoneyInbox = lazy(() => import("./pages/MoneyInbox"));
@@ -397,6 +396,16 @@ function AgentProfileDrawerHost() {
 }
 
 function QueryShell() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  const dashboardHome = pathname === "/dashboard" || pathname === "/dashboard/";
+  useEffect(() => {
+    if (!dashboardHome) return;
+    // Download the home screen alongside its providers. The route still controls access and rendering.
+    // empty-catch-allow:dashboard-prefetch — route rendering handles any chunk failure.
+    loadAuthenticatedShell().catch(() => {});
+    if (user) loadDashboard().catch(() => {}); // empty-catch-allow:dashboard-prefetch
+  }, [dashboardHome, user]);
   return (
     <LazyQueryRoot>
       <Outlet />

@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { GlobalSidebar } from "./GlobalSidebar";
 import { TopBar } from "./TopBar";
 import { NotificationBell } from "./NotificationBell";
-import { agentCloudBreadcrumb, navSectionTone } from "./agentCloudNavigation";
+import { agentCloudBreadcrumb } from "./agentCloudNavigation";
 import { AmbientBubbles } from "./AmbientBubbles";
 import { ScrollProgress } from "./ScrollProgress";
 import { PhonePromptBanner } from "@/components/dashboard/PhonePromptBanner";
@@ -18,6 +18,8 @@ import { useBrand } from "@/hooks/useBrand";
 import { useUIStore } from "@/shared/store/uiStore";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { SoundToggle } from "@/components/ui/delight/SoundToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
 import { DemoNumberEditorButton } from "@/components/demo/ProductionDemoProvider";
 import "@/styles/galaxy-workspace.css";
 
@@ -62,7 +64,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
   const marginLeft = isDesktop ? (isFullscreen ? 0 : sidebarWidth) : 0;
 
   return (
-    <div className="apex-app-shell agentcloud-parity galaxy-workspace min-h-dvh relative bg-background" data-workspace-tone={sectionLabel ? navSectionTone(sectionLabel) : "good"}>
+    <div className="apex-app-shell agentcloud-parity galaxy-workspace min-h-dvh relative bg-background">
       {/* Skip link — keyboard users otherwise have to tab through the entire
           sidebar nav on every single route change before reaching content.
           Visually hidden until focused, then pinned top-left above the sidebar. */}
@@ -112,6 +114,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
             isFullscreen={false}
             onFullscreenToggle={() => {}}
             mobileControls={<>
+              <div className="[&>button]:size-11"><ThemeToggle /></div>
               <SoundToggle />
               <DemoNumberEditorButton compact />
             </>}
@@ -142,6 +145,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         <AmbientBubbles />
         {isDesktop && <TopBar />}
         <div className="apex-content-frame px-3 py-3 sm:p-4 lg:p-5">
+          <DecemberWorkspaceDate />
           <PageContent showPhoneBanner={showPhoneBanner}>
             {children}
           </PageContent>

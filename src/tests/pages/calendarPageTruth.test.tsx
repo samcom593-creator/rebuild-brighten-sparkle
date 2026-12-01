@@ -303,3 +303,23 @@ describe("Add New Applicant", () => {
     expect(await screen.findByText("Scheduler for Synthetic Person")).toBeInTheDocument();
   });
 });
+
+describe("verified hires on the agenda", () => {
+  it("renders hire and check-in markers as all-day roster links without invitation actions", async () => {
+    const markers = [
+      windowRow("verified-hire:agent-fixture", { kind: "verified_hire", event_at: "2026-10-15T07:00:00.000Z", title: "Hired: Fixture Person", ref_id: "agent-fixture", status: "confirmed" }),
+      windowRow("hire-check-in:agent-fixture", { kind: "hire_check_in", event_at: "2026-10-15T07:00:00.000Z", title: "Onboarding check-in: Fixture Person", ref_id: "agent-fixture", status: "pending" }),
+    ];
+    feeds.window = () => Promise.resolve({ rows: markers, truncated: false });
+    feeds.agenda = () => Promise.resolve({ rows: [], truncated: false });
+    countsResult = () => ({ data: [{ kind: "verified_hire", n: 1 }, { kind: "hire_check_in", n: 1 }], error: null });
+    renderPage();
+    const hire = await screen.findByRole("link", { name: "Hired: Fixture Person" });
+    const checkIn = screen.getByRole("link", { name: "Onboarding check-in: Fixture Person" });
+    expect(hire).toHaveAttribute("href", "/dashboard/team?person=agent-fixture");
+    expect(checkIn).toHaveAttribute("href", "/dashboard/team?person=agent-fixture");
+    const checkInRow = within(checkIn.closest("li") as HTMLElement);
+    expect(checkInRow.getByText("All day")).toBeInTheDocument();
+    expect(checkInRow.queryByRole("button", { name: /reschedule|cancel/i })).toBeNull();
+  });
+});

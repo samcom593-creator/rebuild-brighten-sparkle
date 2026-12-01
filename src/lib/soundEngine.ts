@@ -12,6 +12,9 @@ let gestureUsers = 0;
 let removeGestures: (() => void) | null = null;
 let removePreference: (() => void) | null = null;
 const voices = new Set<Voice>();
+const dealCalls = ["Curry!", "Kobe!", "Touchdown!"] as const;
+let lastDealCall = -1;
+let dealAnnouncement: SpeechSynthesisUtterance | null = null;
 const listeners = new Set<() => void>();
 
 function audioConstructor(): typeof AudioContext | undefined {
@@ -43,6 +46,10 @@ function release(voice: Voice): void {
 
 /** Mute also stops a cheer already in progress; scheduled notes cannot survive a suspension. */
 export function stopSoundEffects(kind?: SoundType): void {
+  if (dealAnnouncement && (!kind || kind === "deal")) {
+    dealAnnouncement = null;
+    window.speechSynthesis.cancel();
+  }
   for (const voice of voices) {
     if (kind && voice.kind !== kind) continue;
     voice.gain.gain.cancelScheduledValues(0);
@@ -188,9 +195,29 @@ const RECIPES: Record<Exclude<SoundType, "deal">, Note[]> = {
 };
 RECIPES.celebrate = RECIPES.fanfare;
 
-/** Original, short balloon pop + layered "woo" glides and applause. No downloaded audio. */
+function announceDeal(): void {
+  const speech = window.speechSynthesis;
+  if (!speech || typeof window.SpeechSynthesisUtterance !== "function" || speech.speaking || speech.pending) return;
+  lastDealCall = (lastDealCall + 1) % dealCalls.length;
+  const call = new SpeechSynthesisUtterance(dealCalls[lastDealCall]);
+  call.rate = 1.22;
+  call.pitch = 0.86;
+  call.volume = 0.66;
+  const finished = () => { if (dealAnnouncement === call) dealAnnouncement = null; };
+  call.onend = finished;
+  call.onerror = finished;
+  dealAnnouncement = call;
+  speech.speak(call);
+}
+
+/** Synthesized crowd, percussion and a short announcer call. */
 function playDealCheer(ctx: AudioContext): void {
   playNotes(ctx, RECIPES.pop, "deal");
+  playNotes(ctx, [
+    { freq: 115, to: 49, dur: 0.24, type: "sine", gain: 0.19 },
+    { freq: 450, to: 760, at: 0.1, dur: 0.22, type: "triangle", gain: 0.03 },
+    { freq: 520, to: 930, at: 0.38, dur: 0.36, type: "triangle", gain: 0.025 },
+  ], "deal");
   playNotes(ctx, [
     { freq: 260, to: 540, at: 0.1, dur: 0.65, type: "triangle", gain: 0.035 },
     { freq: 330, to: 690, at: 0.18, dur: 0.75, type: "triangle", gain: 0.03 },
@@ -199,15 +226,16 @@ function playDealCheer(ctx: AudioContext): void {
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
-  for (const at of [0, 0.16, 0.31, 0.47, 0.64, 0.81, 0.97]) {
+  for (const at of [0, 0.12, 0.21, 0.33, 0.44, 0.55, 0.66, 0.81, 0.97]) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.value = at === 0 ? 2100 : 1300;
     filter.Q.value = 0.7;
-    schedule(ctx, source, at, at === 0 ? 0.06 : 0.1, at === 0 ? 0.12 : 0.055, [filter], "deal");
+    schedule(ctx, source, at, at === 0 ? 0.06 : 0.1, at === 0 ? 0.15 : 0.08, [filter], "deal");
   }
+  announceDeal();
 }
 
 /** A blocked or suspended context drops the event. It never queues sound for a later tap. */

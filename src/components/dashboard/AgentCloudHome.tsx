@@ -25,6 +25,7 @@ import { isDayKey, isScoreboardPeriod, scoreboardWindow, windowLastDay, type Sco
 import { HomeDateBar } from "@/components/dashboard/HomeDateBar";
 import { NeedsAttention } from "@/components/dashboard/NeedsAttention";
 import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
+import { TeamAttendance } from "@/components/team/TeamAttendance";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
@@ -169,6 +170,9 @@ export function AgentCloudHome() {
         <>
           <JoinYourTeam />
           <TrainingNextStep />
+          <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+            Send a client referral <ArrowUpRight className="size-4" aria-hidden />
+          </Link>
         </>
       )}
       {isAdmin && <header className="galaxy-production-hero space-y-4">
@@ -182,7 +186,7 @@ export function AgentCloudHome() {
               Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
             <button type="button" onClick={() => openDashboardSection("operations", dashboardViews.current)} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
-              Roll call and leads
+              Meeting attendance and leads
             </button>
           </nav>
         </div>
@@ -277,11 +281,25 @@ export function AgentCloudHome() {
 
         </TabsContent>
         <TabsContent value="operations" className="space-y-4">
+          {isAdmin && (
+            <section aria-labelledby="owner-meeting-attendance" className="space-y-3 rounded-lg border border-border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <h2 id="owner-meeting-attendance" className="font-semibold">Meeting attendance</h2>
+                <Link to="/dashboard/calendar" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+                  Hire onboarding calendar <ArrowUpRight className="size-4" aria-hidden />
+                </Link>
+              </div>
+              <TeamAttendance defaultKind="agency_meeting" />
+            </section>
+          )}
           {isAdmin && <MondayRollCall />}
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-x-5 rounded-lg border border-border bg-card px-4">
               <Link to="/dashboard/lead-manager?view=work" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
                 Lead follow-up <ArrowUpRight className="size-4" aria-hidden />
+              </Link>
+              <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
+                Send a client referral <ArrowUpRight className="size-4" aria-hidden />
               </Link>
               <Link to="/dashboard/my-leads" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
                 Work my leads <ArrowUpRight className="size-4" aria-hidden />

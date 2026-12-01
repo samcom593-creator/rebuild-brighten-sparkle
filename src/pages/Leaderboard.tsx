@@ -22,7 +22,7 @@ import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone"
  */
 import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { DollarSign, PartyPopper, Target, TrendingUp, Trophy, UserPlus, Users } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Building2, DollarSign, Minus, PartyPopper, Target, TrendingUp, Trophy, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
 import { useSetCheer, useTeamBoard } from "@/hooks/useTeamBoard";
-import { useRecruitingBoard } from "@/hooks/useRecruitingBoard";
+import { useAgencyGrowthBoard, useRecruitingBoard } from "@/hooks/useRecruitingBoard";
 import { celebrate } from "@/lib/celebrate";
 import { BUSINESS_TIMEZONE } from "@/lib/dateUtils";
 import { personInitials } from "@/lib/personInitials";
@@ -72,7 +72,9 @@ import {
   type TeamBoardRow,
 } from "@/lib/leaderboardBoard";
 
-type BoardKind = "sales" | RecruitingKind;
+import "@/styles/growth-leaderboard.css";
+
+type BoardKind = "sales" | "agency" | RecruitingKind;
 
 const exactPremium = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -422,17 +424,86 @@ function SalesBoardBody({
   );
 }
 
+function RankMovement({ rank, priorRank }: { rank: number; priorRank: number | null | undefined }) {
+  if (priorRank === undefined) return null;
+  if (priorRank === null) return <span className="growth-board-move" title="First appearance compared with the prior period">New</span>;
+  const change = priorRank - rank;
+  const Icon = change > 0 ? ArrowUp : change < 0 ? ArrowDown : Minus;
+  const label = change === 0 ? "Rank unchanged" : `${change > 0 ? "Up" : "Down"} ${plural(Math.abs(change), "place")} from the prior period`;
+  return <span className="growth-board-move" data-direction={change > 0 ? "up" : change < 0 ? "down" : "same"} aria-label={label} title={label}>
+    <Icon className="h-3.5 w-3.5" aria-hidden="true" />{change !== 0 && <span aria-hidden="true">{Math.abs(change)}</span>}
+  </span>;
+}
+
+function ReferralPrompt() {
+  return (
+    <aside className="growth-board-referral flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-card px-4 py-3">
+      <div className="flex items-center gap-3">
+        <UserPlus aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
+        <div>
+          <p className="font-semibold text-foreground">Know someone we can help?</p>
+          <p className="text-sm text-muted-foreground">Send a referral and track it through closing.</p>
+        </div>
+      </div>
+      <Button asChild size="sm"><Link to="/dashboard/referrals/new">Submit a referral <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link></Button>
+    </aside>
+  );
+}
+
+function AgencyGrowthBoardView({ window, when, customInstants }: { window: BoardWindow; when: string; customInstants?: { startIso: string; endIso: string } | null }) {
+  const query = useAgencyGrowthBoard(window, customInstants);
+  return (
+    <QueryState
+      {...describeQuery({ ...query, isEmpty: query.data ? query.data.length === 0 : undefined })}
+      label="the agency growth board"
+      onRetry={() => void query.refetch()}
+      asOf={query.dataUpdatedAt}
+      title={`No agency growth recorded ${when}`}
+      body="Agency rankings appear when a team has a connected roster or recorded activity."
+    >
+      {query.data?.length ? (
+        <section aria-label="Agency rankings" className="space-y-3">
+          <p className="text-sm text-muted-foreground">Ranked by recruits in these dates. Hires and client referrals break ties. Downline counts show the current active team.</p>
+          <RevealList as="ol" className="growth-board-rows divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+            {query.data.map((row) => (
+              <li key={row.agency_id} className="growth-board-row px-3 py-3 sm:px-5" data-podium={row.rank <= 3 || undefined}>
+                <div className="flex items-center gap-3">
+                  <RankMark rank={row.rank} />
+                  <div className="min-w-0 flex-1">
+                    <PersonName name={row.agency_name} agentId={row.agency_id} linkable />
+                    <div className="mt-1"><RankMovement rank={row.rank} priorRank={row.recruits || row.hires || row.referrals ? row.prior_rank : undefined} /></div>
+                  </div>
+                  <div className="text-right">
+                    <span className="block text-xl font-extrabold tabular-nums text-foreground">{row.recruits.toLocaleString("en-US")}</span>
+                    <span className="block text-xs text-muted-foreground">{row.recruits === 1 ? "recruit" : "recruits"}</span>
+                  </div>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div><dt>Direct downline</dt><dd>{row.direct_count.toLocaleString("en-US")}</dd></div>
+                  <div><dt>Indirect downline</dt><dd>{row.indirect_count.toLocaleString("en-US")}</dd></div>
+                  <div><dt>Verified hires</dt><dd>{row.hires.toLocaleString("en-US")}</dd><small>{row.direct_hires} direct · {row.hires - row.direct_hires} indirect</small></div>
+                  <div><dt>Client referrals</dt><dd>{row.referrals.toLocaleString("en-US")}</dd></div>
+                </dl>
+              </li>
+            ))}
+          </RevealList>
+        </section>
+      ) : null}
+    </QueryState>
+  );
+}
+
 function RecruitingBoardView({ kind, window, when, customInstants }: { kind: RecruitingKind; window: BoardWindow; when: string; customInstants?: { startIso: string; endIso: string } | null }) {
   const query = useRecruitingBoard(kind, window, true, customInstants);
-  const noun = kind === "referrals" ? "referral" : "application";
+  const noun = kind === "referrals" ? "referred applicant" : "recruit";
   return (
     <QueryState
       {...describeQuery({ ...query, isEmpty: query.data ? query.data.rows.length === 0 : undefined })}
-      label={kind === "referrals" ? "the referral board" : "the recruiting board"}
+      label={kind === "referrals" ? "the recruiting referral board" : "the reps board"}
       onRetry={() => void query.refetch()}
       asOf={query.dataUpdatedAt}
-      title={kind === "referrals" ? `No referrals applied ${when}` : `No applications ${when}`}
-      body="The board counts applications created in this window that you can see."
+      title={kind === "referrals" ? `No recruiting referrals applied ${when}` : `No recruits ${when}`}
+      body="Recruits are people credited to each rep from applications created in these dates."
     >
       {query.data ? (
         <div className="space-y-3">
@@ -441,9 +512,9 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
               This window has more applications than one read returns, so these counts may be low.
             </p>
           ) : null}
-          <RevealList as="ol" className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <RevealList as="ol" className="growth-board-rows divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {query.data.rows.map((row) => (
-              <li key={row.ownerId} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-3 sm:gap-x-4 sm:px-5">
+              <li key={row.ownerId} className="growth-board-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-3 sm:gap-x-4 sm:px-5" data-podium={row.rank <= 3 || undefined}>
                 <div className="flex items-center gap-2.5">
                   <RankMark rank={row.rank} />
                   <Face name={row.name} url={row.avatarUrl} />
@@ -451,6 +522,7 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
                 <div className="min-w-0">
                   <PersonName name={row.name} agentId={row.ownerId} linkable />
                   <FactLine facts={recruitingFacts(row, kind)} className="mt-0.5" />
+                  <RankMovement rank={row.rank} priorRank={row.priorRank} />
                 </div>
                 <div className="text-right">
                   <span className="block text-lg font-bold leading-6 tabular-nums text-foreground sm:text-xl">{row.applications.toLocaleString("en-US")}</span>
@@ -472,7 +544,7 @@ export default function Leaderboard() {
   const windowParam = params.get("window");
   const window: BoardWindow = isBoardWindow(windowParam) ? windowParam : DEFAULT_BOARD_WINDOW;
   const boardParam = params.get("board");
-  const board: BoardKind = leads && (boardParam === "recruiting" || boardParam === "referrals") ? boardParam : "sales";
+  const board: BoardKind = leads && (boardParam === "recruiting" || boardParam === "referrals" || boardParam === "agency") ? boardParam : "sales";
   const salesToday = useBusinessToday();
   const otherToday = useBusinessToday(BUSINESS_TIMEZONE);
   const todayKey = board === "sales" ? salesToday : otherToday;
@@ -541,7 +613,8 @@ export default function Leaderboard() {
   };
 
   const subtitle =
-    board === "recruiting" ? `Who brought in the most applications ${when}.`
+    board === "recruiting" ? `Reps ranked by recruits ${when}.`
+    : board === "agency" ? `Agency growth ${when}.`
     : board === "referrals" ? `Whose referrals applied ${when}.`
     : `Top sellers ${when}. Cheer your team on.`;
 
@@ -563,15 +636,19 @@ export default function Leaderboard() {
         <CustomRangePicker start={customStart ?? ""} end={customEnd ?? ""} max={todayKey} error={customError} onChange={setCustomDate} />
       ) : null}
 
+      <ReferralPrompt />
+
       {window === "custom" && !customOk ? null : leads ? (
         <Tabs value={board} onValueChange={(value) => update("board", value, "sales")}>
-          <TabsList aria-label="Board">
-            <TabsTrigger value="sales" className="gap-2"><DollarSign className="h-4 w-4" aria-hidden="true" />Sales</TabsTrigger>
-            <TabsTrigger value="recruiting" className="gap-2"><UserPlus className="h-4 w-4" aria-hidden="true" />Recruiting</TabsTrigger>
-            <TabsTrigger value="referrals" className="gap-2"><Users className="h-4 w-4" aria-hidden="true" />Referrals</TabsTrigger>
+          <TabsList aria-label="Board" className="grid h-auto w-full grid-cols-2 sm:inline-grid sm:w-auto sm:grid-cols-4">
+            <TabsTrigger value="sales" className="min-h-11 gap-2"><DollarSign className="h-4 w-4" aria-hidden="true" />Sales</TabsTrigger>
+            <TabsTrigger value="recruiting" className="min-h-11 gap-2"><UserPlus className="h-4 w-4" aria-hidden="true" />Reps</TabsTrigger>
+            <TabsTrigger value="agency" className="min-h-11 gap-2"><Building2 className="h-4 w-4" aria-hidden="true" />Agency</TabsTrigger>
+            <TabsTrigger value="referrals" className="min-h-11 gap-2"><Users className="h-4 w-4" aria-hidden="true" />Recruiting referrals</TabsTrigger>
           </TabsList>
           <TabsContent value="sales" className="mt-5">{board === "sales" ? <SalesBoard window={window} customRange={customRange} when={when} /> : null}</TabsContent>
           <TabsContent value="recruiting" className="mt-5">{board === "recruiting" ? <RecruitingBoardView kind="recruiting" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
+          <TabsContent value="agency" className="mt-5">{board === "agency" ? <AgencyGrowthBoardView window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
           <TabsContent value="referrals" className="mt-5">{board === "referrals" ? <RecruitingBoardView kind="referrals" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
         </Tabs>
       ) : (

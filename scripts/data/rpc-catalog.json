@@ -6599,6 +6599,20 @@
         "raw": ""
       }
     ],
+    "leaderboard_agency_growth": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start timestamp with time zone, p_end timestamp with time zone"
+      }
+    ],
     "my_readymode_recordings": [
       {
         "all": [
@@ -13221,6 +13235,44 @@
         "raw": "real"
       }
     ],
+    "set_meeting_attendance": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_date",
+          "p_expected",
+          "p_kind",
+          "p_note",
+          "p_status"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_date",
+          "p_kind",
+          "p_status"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_date date, p_kind text, p_status text, p_expected text DEFAULT NULL::text, p_note text DEFAULT NULL::text"
+      }
+    ],
+    "set_meeting_attendance_bulk": [
+      {
+        "all": [
+          "p_agent_ids",
+          "p_date",
+          "p_kind",
+          "p_status"
+        ],
+        "required": [
+          "p_agent_ids",
+          "p_date",
+          "p_kind",
+          "p_status"
+        ],
+        "unnamed": false,
+        "raw": "p_date date, p_kind text, p_agent_ids uuid[], p_status text"
+      }
+    ],
     "set_my_insuracloud_token": [
       {
         "all": [
@@ -13965,6 +14017,20 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "team_meeting_attendance_day": [
+      {
+        "all": [
+          "p_date",
+          "p_kind"
+        ],
+        "required": [
+          "p_date",
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_date date, p_kind text"
       }
     ],
     "team_people_facts": [

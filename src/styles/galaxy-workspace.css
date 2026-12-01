@@ -102,36 +102,37 @@
   }
 }
 
-/* Operating surfaces use clear light/dark layers and a section accent.
-   Keep these inside the lazy workspace so public landing payload stays small. */
+/* Use the brand red across the workspace chrome. Status colors still belong
+   to each control so warnings, progress and successful actions stay distinct. */
 .galaxy-workspace {
   --workspace-accent: var(--primary);
+  --workspace-canvas: 0 20% 97%;
+  --workspace-panel: 0 30% 99%;
+  --workspace-rule: 0 18% 82%;
+  --workspace-sweep: 0.1;
+  --workspace-trace: 0.045;
   --warning: 343 71% 31%;
   --tone-warm: var(--warning);
   --warning-foreground: 0 0% 100%;
-  --workspace-canvas: 0 0% 94%;
-  --workspace-panel: 0 0% 99%;
-  --workspace-rule: 0 0% 82%;
   --galaxy-page-gutter: clamp(0.75rem, 2.4vw, 2.5rem);
   background: hsl(var(--workspace-canvas));
 }
 .dark .galaxy-workspace,
 .galaxy-workspace.dark {
-  --workspace-canvas: 0 0% 5%;
+  --workspace-canvas: 0 19% 5%;
+  --workspace-panel: 0 12% 10%;
+  --workspace-rule: 0 17% 24%;
+  --workspace-sweep: 0.19;
+  --workspace-trace: 0.065;
   --warning: 345 93% 77%;
   --warning-foreground: 0 0% 7%;
-  --workspace-panel: 220 5% 10%;
-  --workspace-rule: 220 5% 23%;
 }
-.galaxy-workspace[data-workspace-tone="gold"] { --workspace-accent: var(--tone-gold); }
-.galaxy-workspace[data-workspace-tone="warm"] { --workspace-accent: var(--tone-warm); }
-.galaxy-workspace[data-workspace-tone="cool"] { --workspace-accent: var(--tone-cool); }
-.galaxy-workspace[data-workspace-tone="hot"] { --workspace-accent: var(--tone-hot); }
-.galaxy-workspace[data-workspace-tone="royal"] { --workspace-accent: var(--tone-royal); }
-.galaxy-workspace[data-workspace-tone="slate"] { --workspace-accent: var(--tone-slate); }
 
 .galaxy-workspace .apex-main-canvas {
-  background-color: hsl(var(--workspace-canvas));
+  background:
+    radial-gradient(ellipse 86% 36rem at 93% 0%, hsl(var(--brand-action) / var(--workspace-sweep)), transparent 83%) no-repeat,
+    linear-gradient(105deg, hsl(var(--brand-action) / var(--workspace-trace)), transparent 38%),
+    hsl(var(--workspace-canvas));
 }
 .galaxy-workspace .galaxy-card {
   border-color: hsl(var(--workspace-rule));
@@ -146,7 +147,9 @@
   border: 1px solid hsl(var(--workspace-rule));
   border-top: 3px solid hsl(var(--workspace-accent));
   border-radius: 1rem;
-  background-color: hsl(var(--workspace-panel));
+  background:
+    linear-gradient(108deg, hsl(var(--brand-action) / var(--workspace-sweep)), transparent 68%),
+    hsl(var(--workspace-panel));
 }
 .galaxy-workspace .apex-page-header.galaxy-page-header h1 {
   font-size: clamp(1.65rem, 3vw, 2.6rem);
@@ -166,6 +169,10 @@
   border-color: hsl(var(--workspace-accent) / 0.55);
   background: hsl(var(--workspace-accent) / 0.12);
 }
+.galaxy-production-hero nav > :is(a, button):hover {
+  border-color: hsl(var(--workspace-accent) / 0.7);
+  background: hsl(var(--workspace-accent) / 0.16);
+}
 .galaxy-workspace .galaxy-tabs {
   border: 1px solid hsl(var(--workspace-rule));
   border-radius: 0.75rem;
@@ -182,19 +189,26 @@
 .galaxy-workspace .galaxy-table tbody tr:hover { background: hsl(var(--workspace-accent) / 0.06); }
 
 .galaxy-workspace .galaxy-topbar {
-  background: hsl(var(--workspace-panel));
-  border-color: hsl(var(--workspace-rule));
+  background:
+    linear-gradient(100deg, hsl(var(--brand-action) / var(--workspace-trace)), transparent 72%),
+    hsl(var(--workspace-panel));
+  border-color: hsl(var(--workspace-accent) / 0.27);
 }
 .galaxy-workspace .galaxy-topbar button:hover,
 .galaxy-workspace .galaxy-topbar a:hover { background: hsl(var(--workspace-accent) / 0.12); }
 .galaxy-sidebar {
-  --workspace-rail: 0 0% 96%;
-  --workspace-rail-control: 220 5% 91%;
-  background: hsl(var(--workspace-rail));
+  --workspace-rail: 0 23% 96%;
+  --workspace-rail-control: 0 27% 93%;
+  --workspace-rail-sweep: 0.07;
+  background:
+    linear-gradient(180deg, hsl(var(--brand-action) / var(--workspace-rail-sweep)), transparent 46%),
+    hsl(var(--workspace-rail));
+  border-color: hsl(var(--primary) / 0.24);
 }
 .dark .galaxy-sidebar {
-  --workspace-rail: 220 5% 9%;
-  --workspace-rail-control: 220 5% 13%;
+  --workspace-rail: 0 18% 8%;
+  --workspace-rail-control: 0 20% 12%;
+  --workspace-rail-sweep: 0.13;
 }
 .galaxy-sidebar-brand,
 .galaxy-sidebar-actions { background: hsl(var(--workspace-rail-control)); }
@@ -210,11 +224,49 @@
 .galaxy-sidebar .galaxy-nav-children { border-color: hsl(var(--primary) / 0.27); }
 .galaxy-workspace .galaxy-mobile-nav {
   background: hsl(var(--workspace-panel));
-  border-top-color: hsl(var(--workspace-rule));
+  border-top-color: hsl(var(--workspace-accent) / 0.32);
 }
 .galaxy-mobile-nav button[aria-current="page"] {
   background: hsl(var(--workspace-accent) / 0.12);
   box-shadow: inset 0 2px hsl(var(--workspace-accent));
+}
+
+.galaxy-december-date {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 1.9rem;
+  margin: 0 0 0.7rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid hsl(var(--workspace-accent) / 0.35);
+  border-radius: 0.55rem;
+  background: hsl(var(--workspace-panel));
+  color: hsl(var(--foreground));
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.galaxy-december-date svg {
+  flex-shrink: 0;
+  color: hsl(var(--workspace-accent));
+}
+.galaxy-december-stripes {
+  flex: 0 0 1.75rem;
+  height: 0.375rem;
+  margin-inline-start: 0.25rem;
+  border: 1px solid hsl(var(--workspace-accent) / 0.45);
+  border-radius: 0.25rem;
+  background: repeating-linear-gradient(135deg, hsl(var(--brand-action)) 0 4px, hsl(0 0% 98%) 4px 8px);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .galaxy-december-stripes { animation: galaxy-december-stripes-in 440ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes galaxy-december-stripes-in {
+    from { opacity: 0; transform: scaleX(0.15); }
+    to { opacity: 1; transform: scaleX(1); }
+  }
 }
 
 .galaxy-production-target__amount {

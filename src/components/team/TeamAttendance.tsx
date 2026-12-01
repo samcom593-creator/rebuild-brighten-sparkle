@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 import { useTeamAttendance } from "@/hooks/useTeamAttendance";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import {
-  MARKS, bulkPreview, dateKeyLabel, expectedLabel, filterAttendance, shiftDateKey, statusLabel,
-  type AttendanceStageFilter, type MarkStatus,
+  MARKS, TEAM_ATTENDANCE_KINDS, bulkPreview, dateKeyLabel, expectedLabel, filterAttendance, shiftDateKey, statusLabel,
+  type AttendanceKind, type AttendanceStageFilter, type MarkStatus,
 } from "@/lib/teamStage";
 import { StageBadge } from "@/components/team/StageBadge";
 
@@ -17,16 +17,25 @@ import { StageBadge } from "@/components/team/StageBadge";
  * in force that day and their start date; marks are one tap with an Undo, corrections keep history, and a bulk mark only
  * ever applies to people you selected and previewed, and never overwrites a mark already made.
  */
-export function TeamAttendance({ className }: { className?: string }) {
+const EXPECTATION_SOURCE = {
+  agency_meeting: "Expected attendees come from recorded weekday schedules.",
+  training: "Expected attendees are scheduled agents in the Training stage.",
+  onboarded_meeting: "Expected attendees come from active onboarding bookings on this date.",
+} as const;
+
+export function TeamAttendance({ className, defaultKind = "workday" }: { className?: string; defaultKind?: AttendanceKind }) {
   // Today follows the Phoenix clock across midnight and laptop wake; a picked day sticks.
   const today = useBusinessToday();
   const [picked, setPicked] = useState<string | null>(null);
-  const date = picked ?? today;
+  const [kind, setKind] = useState<AttendanceKind>(defaultKind);
+  const lastDate = kind === "workday" ? today : shiftDateKey(today, 30);
+  const date = picked && picked <= lastDate ? picked : today;
   const setDate = (next: string | ((d: string) => string)) => {
     const value = typeof next === "function" ? next(date) : next;
     setPicked(value === today ? null : value);
   };
-  const att = useTeamAttendance(date, true);
+  const att = useTeamAttendance(date, true, kind);
+  const canMark = att.canEdit && date <= today;
   const [search, setSearch] = useState("");
   const [stage, setStage] = useState<AttendanceStageFilter>("all");
   const [onlyExpected, setOnlyExpected] = useState(false);
@@ -36,7 +45,7 @@ export function TeamAttendance({ className }: { className?: string }) {
 
   const people = useMemo(() => filterAttendance(att.day?.people ?? [], stage, search, onlyExpected), [att.day, stage, search, onlyExpected]);
   // A selection belongs to the exact date/filter where it was made, never another attendance session.
-  useEffect(() => { setSelected(new Set()); setSelecting(false); }, [date, stage, search, onlyExpected]);
+  useEffect(() => { setSelected(new Set()); setSelecting(false); }, [date, kind, stage, search, onlyExpected]);
 
   const preview = useMemo(() => bulkPreview(att.day?.people ?? [], selected), [att.day, selected]);
 
@@ -44,13 +53,20 @@ export function TeamAttendance({ className }: { className?: string }) {
 
   const header = (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" size="sm" className="h-10 w-10 p-0" aria-label="Previous day" onClick={() => setDate((d) => shiftDateKey(d, -1))}><ChevronLeft className="h-4 w-4" aria-hidden /></Button>
+      <label>
+        <span className="sr-only">Attendance session</span>
+        <select aria-label="Attendance session" value={kind} onChange={(e) => setKind(e.target.value as AttendanceKind)}
+          className="h-10 rounded-md border border-input bg-background px-3 text-sm font-medium">
+          {Object.entries(TEAM_ATTENDANCE_KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
+      <Button type="button" variant="outline" size="sm" className="h-10 w-10 p-0" aria-label="Previous day" disabled={date <= shiftDateKey(today, -400)} onClick={() => setDate((d) => shiftDateKey(d, -1))}><ChevronLeft className="h-4 w-4" aria-hidden /></Button>
       <label className="text-sm">
         <span className="sr-only">Attendance date</span>
-        <input type="date" value={date} max={today} onChange={(e) => { if (e.target.value && e.target.value <= today) setDate(e.target.value); }} aria-label="Attendance date"
+        <input type="date" value={date} min={shiftDateKey(today, -400)} max={lastDate} onChange={(e) => { if (e.target.value && e.target.value <= lastDate && e.target.value >= shiftDateKey(today, -400)) setDate(e.target.value); }} aria-label="Attendance date"
           className="h-10 rounded-md border border-input bg-background px-2 text-sm text-foreground" />
       </label>
-      <Button type="button" variant="outline" size="sm" className="h-10 w-10 p-0" aria-label="Next day" disabled={date >= today} onClick={() => setDate((d) => (shiftDateKey(d, 1) <= today ? shiftDateKey(d, 1) : d))}><ChevronRight className="h-4 w-4" aria-hidden /></Button>
+      <Button type="button" variant="outline" size="sm" className="h-10 w-10 p-0" aria-label="Next day" disabled={date >= lastDate} onClick={() => setDate((d) => shiftDateKey(d, 1))}><ChevronRight className="h-4 w-4" aria-hidden /></Button>
       {date !== today ? <Button type="button" variant="ghost" size="sm" className="h-10" onClick={() => setDate(today)}>Today</Button> : null}
       <span className="text-sm font-medium text-foreground">{dateKeyLabel(date)}{date === today ? " (today, Phoenix)" : ""}</span>
     </div>
@@ -75,10 +91,12 @@ export function TeamAttendance({ className }: { className?: string }) {
   return (
     <section aria-label="Attendance" className={cn("space-y-3", className)}>
       {header}
+      {kind !== "workday" && <p className="text-xs text-muted-foreground">{EXPECTATION_SOURCE[kind]} Attendance is marked by the team.</p>}
+      {date > today && <p className="text-xs text-muted-foreground">Previewing the expected roster. Marks open on the meeting date.</p>}
       <p className="text-sm text-muted-foreground" role="status">
         <span className="font-medium text-foreground">Team totals:</span>{" "}<b className="text-foreground">{s.expected}</b> expected · <b className="text-foreground">{s.present}</b> present · <b className="text-foreground">{s.absent}</b> absent · <b className="text-foreground">{s.excused}</b> excused · <b className="text-foreground">{s.unmarked}</b> unmarked
         {s.not_scheduled ? ` · ${s.not_scheduled} not scheduled` : ""}{s.schedule_not_set ? ` · ${s.schedule_not_set} with no schedule set` : ""}.
-        {weekend ? " Weekend: nobody with a schedule is expected." : ""}
+        {weekend && kind !== "onboarded_meeting" ? " Weekend: nobody with a schedule is expected." : ""}
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -91,7 +109,7 @@ export function TeamAttendance({ className }: { className?: string }) {
           <option value="all">All stages</option><option value="online_training">Online training</option><option value="training">Training</option><option value="released_in_field">Released in field</option><option value="unset">Stage not set</option>
         </select>
         <label className="inline-flex min-h-[40px] items-center gap-2 text-sm text-foreground"><input type="checkbox" className="h-4 w-4" checked={onlyExpected} onChange={(e) => setOnlyExpected(e.target.checked)} /> Expected only</label>
-        {att.canEdit ? (
+        {canMark ? (
           <Button type="button" variant={selecting ? "secondary" : "outline"} size="sm" className="h-10" aria-pressed={selecting} onClick={() => { setSelecting((v) => !v); setSelected(new Set()); }}>
             {selecting ? "Cancel selection" : "Select several"}
           </Button>
@@ -99,7 +117,7 @@ export function TeamAttendance({ className }: { className?: string }) {
       </div>
       {!att.canEdit ? <p className="text-xs text-muted-foreground">View only. Admins and managers take attendance.</p> : null}
 
-      {selecting && att.canEdit ? (
+      {selecting && canMark ? (
         <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3" aria-label="Bulk mark">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-foreground">{selected.size} selected.</span>
@@ -124,7 +142,7 @@ export function TeamAttendance({ className }: { className?: string }) {
           const saving = att.isPending(p.agent_id);
           return (
             <li key={p.agent_id} className={cn("grid rounded-xl border border-border bg-card gap-x-4 gap-y-2 px-4 py-4 md:grid-cols-[auto_minmax(0,1.6fr)_minmax(8rem,0.8fr)_auto] md:items-center", p.expected !== "yes" && "bg-muted/20")}>
-              {selecting && att.canEdit ? (
+              {selecting && canMark ? (
                 <input type="checkbox" className="h-5 w-5" aria-label={`Select ${p.display_name}`} checked={selected.has(p.agent_id)} onChange={(e) => setSelected((s0) => { const n = new Set(s0); if (e.target.checked) n.add(p.agent_id); else n.delete(p.agent_id); return n; })} />
               ) : <span className="hidden md:block" />}
               <div className="min-w-0">
@@ -139,7 +157,7 @@ export function TeamAttendance({ className }: { className?: string }) {
                 {MARKS.map((m) => {
                   const on = p.status === m.key;
                   return (
-                    <button key={m.key} type="button" aria-pressed={on} aria-busy={saving} disabled={!att.canEdit || saving}
+                    <button key={m.key} type="button" aria-pressed={on} aria-busy={saving} disabled={!canMark || saving}
                       aria-label={`${m.label} for ${p.display_name}${on ? " (current)" : ""}`}
                       onClick={() => void att.mark(p.agent_id, on ? "unmarked" : m.key)}
                       className={cn("inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-md border px-3 text-sm font-medium focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] disabled:cursor-default",

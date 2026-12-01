@@ -32,6 +32,9 @@ const REMINDER_TONE: Record<string, string> = {
 function personHref(item: CalendarItem): string | null {
   if (item.agenda?.application_id) return `/dashboard/recruiting?lead=${item.agenda.application_id}`;
   if (item.agenda?.agent_id) return `/dashboard/agents/${item.agenda.agent_id}`;
+  if (item.refId && (item.kind === "verified_hire" || item.kind === "hire_check_in")) {
+    return `/dashboard/team?person=${encodeURIComponent(item.refId)}`;
+  }
   return null;
 }
 
@@ -45,7 +48,8 @@ function ownerText(item: CalendarItem, viewerUserId: string | null, ownerNames: 
 }
 
 function KindLabel({ kind }: { kind: string }) {
-  const label = kind === "onboarding_call" ? "Onboarding" : kind.replace(/_/g, " ");
+  const labels: Record<string, string> = { onboarding_call: "Onboarding", verified_hire: "Confirmed hire", hire_check_in: "Onboarding check-in" };
+  const label = labels[kind] ?? kind.replace(/_/g, " ");
   return <Badge variant="outline" className="shrink-0 text-[11px] capitalize">{label}</Badge>;
 }
 

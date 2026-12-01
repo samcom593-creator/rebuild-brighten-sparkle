@@ -549,6 +549,14 @@ export function boardWindowInstants(window: BoardWindow, now: Date = new Date())
   return { startIso: bounds.start.toISOString(), endIso: bounds.end.toISOString() };
 }
 
+/** Compare the same number of Chicago calendar days, including across a clock change. */
+export function previousGrowthWindow(range: { startIso: string; endIso: string }): { startIso: string; endIso: string } {
+  const start = getBusinessDayKey(new Date(range.startIso));
+  const end = getBusinessDayKey(new Date(range.endIso));
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000);
+  return { startIso: fromZonedTime(`${addDaysKey(start, -days)}T00:00:00`, BUSINESS_TIMEZONE).toISOString(), endIso: range.startIso };
+}
+
 /**
  * The Recruiting and Referrals boards (leaders only). Same rules as before this overhaul, in
  * plain words:
@@ -570,6 +578,16 @@ export interface RecruitingApp {
   license_status?: string | null;
   contracted_at?: string | null;
   first_deal_at?: string | null;
+  source?: string | null;
+  referral_source?: string | null;
+  utm_source?: string | null;
+}
+
+/** The source exclusions used by v_recruit_funnel_applications. */
+export function isRecruitingCohortRow(app: RecruitingApp): boolean {
+  return !/^xcel/i.test(app.referral_source ?? "")
+    && !/xcel|import|backfill/i.test(app.source ?? "")
+    && !/^test/i.test(app.utm_source ?? "");
 }
 
 export interface RecruitingTotal {

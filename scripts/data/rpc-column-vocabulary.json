@@ -978,6 +978,8 @@
   "set_expected_start": "jsonb",
   "set_hire_license_status": "jsonb",
   "set_limit": "real",
+  "set_meeting_attendance": "jsonb",
+  "set_meeting_attendance_bulk": "jsonb",
   "set_my_insuracloud_token": "void",
   "set_my_mgn_link": "jsonb",
   "set_owner_overview_settings": "jsonb",
@@ -1034,6 +1036,7 @@
   "team_carrier_contract_status": "jsonb",
   "team_checkin_workspace": "jsonb",
   "team_contracting_status": "jsonb",
+  "team_meeting_attendance_day": "jsonb",
   "team_people_facts": "jsonb",
   "telegram_autolink_application": "trigger",
   "telegram_broadcast_ica_paid": "trigger",
@@ -20070,6 +20073,46 @@
     "g",
     "public"
    ]
+  },
+  "leaderboard_agency_growth.agency_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.agency_name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.direct_count": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.direct_hires": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.hires": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.indirect_count": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.prior_rank": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.rank": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.recruits": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.referrals": {
+   "candidates": [],
+   "body_literals": []
   },
   "leaderboard_board.agency": {
    "candidates": [

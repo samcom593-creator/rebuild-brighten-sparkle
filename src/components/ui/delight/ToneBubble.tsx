@@ -31,7 +31,7 @@ export function ToneBubble({
   return (
     <span
       aria-hidden="true"
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-full border", t.soft, t.text, t.border, BUBBLE_SIZE[size], pulse && "apex-breathe", className)}
+      className={cn("galaxy-tone-bubble inline-flex shrink-0 items-center justify-center rounded-full border", t.soft, t.text, t.border, BUBBLE_SIZE[size], pulse && "apex-breathe", className)}
     >
       {children}
     </span>

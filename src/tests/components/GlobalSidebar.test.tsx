@@ -507,16 +507,15 @@ describe("GlobalSidebar · section tones (colour layer, 2026-10-28)", () => {
     }
   });
 
-  it("uses red quick-action icons while keeping both controls outlined", () => {
+  it("keeps the deal and hire actions distinct and labeled at touch size", () => {
     setRoles({ isManager: true });
     renderSidebar("/dashboard", true);
-    const addAgent = screen.getByRole("button", { name: "Hire an Agent" });
-    const postDeal = screen.getByRole("button", { name: "Add a Deal" });
-    expect(addAgent.querySelector("svg")?.getAttribute("class")).toContain("text-primary");
-    expect(postDeal.querySelector("svg")?.getAttribute("class")).toContain("text-primary");
-    for (const button of [addAgent, postDeal]) {
-      expect(button.className).toContain("border-input");
-      expect(button.className).not.toContain("bg-primary");
+    const hire = screen.getByRole("button", { name: "Hire an Agent" });
+    const deal = screen.getByRole("button", { name: "Add a Deal" });
+    expect(hire).toHaveAttribute("data-win-action", "hire");
+    expect(deal).toHaveAttribute("data-win-action", "deal");
+    for (const button of [hire, deal]) {
+      expect(button.querySelector(".win-action-icon")).toHaveAttribute("aria-hidden", "true");
       expect(button.className).toContain("h-11");
     }
   });

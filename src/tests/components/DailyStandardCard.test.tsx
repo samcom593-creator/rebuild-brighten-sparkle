@@ -44,9 +44,36 @@ describe("DailyStandardCard", () => {
     expect(calls).not.toContain("get_daily_production_targets");
   });
 
+  it("tints each completed unit independently and keeps unknown hires unscored", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["daily-standard", board.today], {
+      ...board,
+      goals: { ap_per_day: 16000, hires_per_day: 2, deals_per_producer: 2 },
+      today_actual: { ...board.today_actual, deals: 4 },
+      what_it_takes: { ...board.what_it_takes, producers_needed: 5 },
+    });
+    render(<QueryClientProvider client={qc}><DailyStandardCard compact today={board.today} verifiedProducers={1} /></QueryClientProvider>);
+    const deals = screen.getByRole("meter", { name: "Agency posted deals" });
+    const producers = screen.getByRole("meter", { name: "Producers at their deal goal" });
+    expect(deals).toHaveAttribute("aria-valuemax", "10");
+    expect(deals.querySelectorAll('[data-earned="true"]')).toHaveLength(4);
+    expect(producers.querySelectorAll('[data-earned="true"]')).toHaveLength(1);
+    expect(producers.querySelectorAll('[data-earned="false"]')).toHaveLength(4);
+    expect(screen.queryByRole("meter", { name: "Confirmed licensed hires" })).toBeNull();
+    expect(screen.getByText("Verifying hires")).toBeInTheDocument();
+  });
+
+  it("keeps a producer’s first posted deal visible while the second is outstanding", () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["daily-standard", board.today], { ...board, goals: { ...board.goals, deals_per_producer: 2 } });
+    render(<QueryClientProvider client={qc}><DailyStandardCard today={board.today} verifiedProducers={0} verifiedHires={0} /></QueryClientProvider>);
+    expect(screen.getByText("1 today")).toBeInTheDocument();
+    expect(screen.getByText(/today vs the 2-deal standard/)).toBeInTheDocument();
+  });
+
   it("renders the three daily floors, the funnel math and the producer lines from fn_daily_standard", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<QueryClientProvider client={qc}><DailyStandardCard /></QueryClientProvider>);
+    render(<QueryClientProvider client={qc}><DailyStandardCard verifiedProducers={1} verifiedHires={1} /></QueryClientProvider>);
     expect(await screen.findByTestId("daily-standard")).toBeInTheDocument();
     expect(calls).toContain("fn_daily_standard");
     // Production tile: actual of goal, with the gap.

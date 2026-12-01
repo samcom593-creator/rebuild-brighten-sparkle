@@ -306,3 +306,105 @@
 @media (prefers-reduced-motion: reduce) {
   .galaxy-production-target__meter > div { transition: none; }
 }
+
+/* A clear lens keeps its surface transparent. Highlights are painted once;
+   there is no backdrop filter, animation loop or video behind the workspace. */
+:is(.galaxy-workspace, .galaxy-sidebar) .galaxy-tone-bubble,
+.galaxy-goal-bubble {
+  border: 1px solid hsl(var(--foreground) / .31);
+  background: radial-gradient(ellipse at 32% 15%, hsl(0 0% 100% / .38), transparent 40%),
+    linear-gradient(153deg, hsl(var(--foreground) / .06) 8%, transparent 48%, hsl(var(--foreground) / .14));
+  box-shadow: inset 0 1px hsl(0 0% 100% / .6), inset 0 -1px hsl(var(--foreground) / .27);
+}
+.dark .galaxy-workspace {
+  --workspace-canvas: 235 10% 5%;
+  --workspace-panel: 235 8% 10%;
+  --workspace-rule: 230 6% 24%;
+  --workspace-sweep: .12;
+  --workspace-trace: .03;
+}
+.dark .galaxy-sidebar { --workspace-rail: 235 10% 7%; --workspace-rail-control: 235 7% 10%; }
+.galaxy-workspace .galaxy-production-hero {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+.galaxy-production-hero h1 { font-size: clamp(1.9rem, 4vw, 3.3rem); letter-spacing: -.055em; }
+.galaxy-target-board { display: grid; }
+.galaxy-workspace .galaxy-production-target {
+  border-radius: 1.1rem;
+  border-color: hsl(var(--foreground) / .19);
+  box-shadow: 0 9px 30px hsl(0 0% 0% / .1);
+}
+.galaxy-target-board .galaxy-production-target__amount {
+  border: 0;
+  color: white;
+  padding: clamp(1rem, 3vw, 2rem);
+  background:
+    linear-gradient(100deg, hsl(345 40% 6% / .96) 12%, hsl(348 76% 15% / .76) 57%, hsl(350 100% 14% / .12)),
+    var(--production-art) right 52% / cover no-repeat, hsl(345 30% 8%);
+}
+.galaxy-target-board .galaxy-production-target__amount :is(.text-muted-foreground, button) { color: hsl(0 0% 94%); }
+.galaxy-target-board .galaxy-production-target__number { color: white; font-size: clamp(3rem, 7vw, 5.5rem); }
+.galaxy-target-board .galaxy-production-target__meter { background-color: hsl(0 0% 100% / .22); max-width: 44rem; }
+.galaxy-target-results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: linear-gradient(108deg, hsl(var(--foreground) / .035), transparent 65%), hsl(var(--card));
+}
+.galaxy-result { display: grid; align-content: start; gap: .4rem; min-width: 0; padding: .65rem clamp(.8rem, 2vw, 1.5rem) 1rem; }
+.galaxy-result + .galaxy-result { border-inline-start: 1px solid hsl(var(--border)); }
+.galaxy-result dt { font-weight: 700; font-size: .9375rem; }
+.galaxy-result dt button { display: flex; min-height: 44px; width: 100%; gap: .5rem; align-items: center; justify-content: space-between; text-align: start; }
+.galaxy-result dt button:hover { text-decoration: underline; }
+.galaxy-result dt svg { width: 1rem; flex: none; }
+.galaxy-result-count { font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1; font-weight: 750; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.galaxy-result-count small { color: hsl(var(--muted-foreground)); font-size: 1rem; letter-spacing: 0; }
+.galaxy-result-note { font-size: .8125rem; color: hsl(var(--muted-foreground)); }
+.galaxy-goal-bubbles { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .25rem 0; }
+.galaxy-goal-bubble { display: grid; flex: none; place-items: center; width: 1.13rem; height: 1.13rem; border-radius: 50%; }
+.galaxy-goal-bubble[data-earned="true"] {
+  color: white;
+  border-color: hsl(350 91% 61%);
+  background: radial-gradient(ellipse at 32% 12%, hsl(0 0% 100% / .7), transparent 42%),
+    linear-gradient(145deg, hsl(350 95% 52%), hsl(350 84% 33%));
+  box-shadow: inset 0 1px hsl(0 0% 100% / .7), 0 1px 5px hsl(350 90% 42% / .25);
+}
+.galaxy-goal-bubble svg { width: .75rem; height: .75rem; }
+.galaxy-personal-standard { background: linear-gradient(110deg, hsl(var(--primary) / .09), transparent 60%), hsl(var(--card)); }
+.galaxy-personal-targets > div, .galaxy-hire-milestone {
+  border: 1px solid hsl(var(--foreground) / .17);
+  border-radius: .8rem;
+  background: linear-gradient(145deg, hsl(var(--foreground) / .06), transparent 65%);
+  box-shadow: inset 0 1px hsl(var(--foreground) / .12);
+}
+.galaxy-personal-targets > div { padding: .85rem; }
+.galaxy-hire-milestone[data-earned="true"] { background: linear-gradient(135deg, hsl(var(--success) / .16), transparent); }
+.galaxy-hire-milestone[aria-pressed="true"] { outline: 2px solid hsl(var(--primary)); outline-offset: -2px; }
+@media (max-width: 639px) {
+  .galaxy-target-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .galaxy-result:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; gap: 0 .75rem; border-bottom: 1px solid hsl(var(--border)); }
+  .galaxy-result:first-child .galaxy-result-count { align-self: center; }
+  .galaxy-result:first-child dd:last-child { grid-column: 1 / -1; }
+  .galaxy-result:nth-child(2) { border-inline-start: 0; }
+  .galaxy-production-hero nav > :is(a, button) { padding-inline: .55rem; }
+}
+@media (forced-colors: active) {
+  .galaxy-goal-bubble { border-color: CanvasText; }
+  .galaxy-goal-bubble[data-earned="true"] { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+}
+
+.galaxy-workspace .apex-page-header.galaxy-page-header {
+  border: 1px solid hsl(var(--foreground) / .18);
+  border-inline-start: 3px solid hsl(var(--brand-action));
+  background:
+    radial-gradient(ellipse at 100% 0%, hsl(var(--brand-action) / .16), transparent 62%),
+    linear-gradient(150deg, hsl(var(--foreground) / .045), transparent 58%), hsl(var(--workspace-panel));
+  box-shadow: inset 0 1px hsl(var(--foreground) / .11);
+}
+.galaxy-workspace .galaxy-tabs,
+.galaxy-production-hero nav > :is(a, button) {
+  background-image: linear-gradient(150deg, hsl(var(--foreground) / .07), transparent 65%);
+  box-shadow: inset 0 1px hsl(var(--foreground) / .12);
+}

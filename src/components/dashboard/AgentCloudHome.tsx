@@ -310,7 +310,7 @@ export function AgentCloudHome() {
           <HomeOperationsSummary />
         </TabsContent>
         <TabsContent value="reports" className="space-y-4">
-          {isAdmin && <DailyStandardCard today={todayKey} />}
+          {isAdmin && <DailyStandardCard today={todayKey} verifiedProducers={worklist.data?.producers_at_goal_today} verifiedHires={worklist.data?.licensed_hires_today} />}
           {isAdmin && (
             <Suspense fallback={null}>
               <ManagerGoalBoard />

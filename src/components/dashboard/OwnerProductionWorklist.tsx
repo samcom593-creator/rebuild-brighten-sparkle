@@ -84,9 +84,9 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
               <div role="group" aria-label="Hire milestones" className="grid grid-cols-3 gap-1.5 sm:gap-2 xl:grid-cols-6">
                 {LENSES.map(([value, title]) => {
                   const count = data.hires.filter((hire) => matchesHireLens(hire, value)).length;
-                  const achieved = count > 0 && value !== "all" && value !== "carryover";
-                  return <button key={value} type="button" aria-pressed={lens === value}
-                    className={cn("rounded-lg border p-2 text-left motion-safe:transition-colors sm:p-3",
+                  const achieved = count > 0 && value !== "carryover";
+                  return <button key={value} type="button" data-earned={achieved} aria-pressed={lens === value}
+                    className={cn("galaxy-hire-milestone rounded-lg border p-2 text-left motion-safe:transition-colors sm:p-3",
                       lens === value ? "border-primary/60 bg-primary/10" : "border-border hover:bg-muted/70")}
                     onClick={() => { setLens(value); setAge(null); setExpanded(false); }}>
                     <span className={cn("block text-xl font-semibold tabular-nums", achieved && "text-success")}>{count}</span>

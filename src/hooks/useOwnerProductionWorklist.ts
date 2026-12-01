@@ -1,10 +1,12 @@
+import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { OwnerProductionWorklist as Worklist } from "@/lib/ownerProductionWorklist";
 
 export function useOwnerProductionWorklist(start: string, end: string, viewer: string | undefined, enabled: boolean) {
+  const today = useBusinessToday();
   return useQuery({
-    queryKey: ["owner-production-worklist", start, end, viewer],
+    queryKey: ["owner-production-worklist", start, end, viewer, today],
     enabled,
     staleTime: 60_000,
     retry: false,

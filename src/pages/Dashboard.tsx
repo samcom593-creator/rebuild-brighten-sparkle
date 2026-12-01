@@ -1,5 +1,5 @@
 import { parseHealthReport, summarizeHealth } from "../../supabase/functions/_shared/system-health-report";
-import { lazy, Suspense, useMemo, useState, type ElementType, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ElementType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { APEX_BRAND } from "@/config/brand";
@@ -67,7 +67,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ensureCurrentAgentRecord } from "@/lib/ensureCurrentAgentRecord";
 import { loadDashboardCurrentAgent, type DashboardCurrentAgent } from "@/lib/dashboardCurrentAgent";
 import { useAuth } from "@/hooks/useAuth";
-import { useMyDownline } from "@/hooks/useMyDownline";
+import { QueryState } from "@/components/ui/query-state";
 import { useRolePreview, type RolePreview } from "@/hooks/useRolePreview";
 import { getBusinessDayBounds, getBusinessMonthBounds, getBusinessWeekBounds, getMatchedPriorWeekBounds } from "@/lib/dateUtils";
 import { DEAL_TRUTH_STATUS_FILTER, dealTruthWindowOr, liveDealWindowOr } from "@/lib/dealTruth";
@@ -895,35 +895,22 @@ function ExecutiveDashboard({
 
 export default function Dashboard() {
   usePageTitle(`Dashboard ${APEX_BRAND.titleSuffix}`);
-  const { user, isLoading, isAdmin, isVaManager, isVa } = useAuth();
+  const { user, isLoading, hasAgentRecord, isAdmin, isVaManager, isVa } = useAuth();
   const { effectiveRole, actualRole, isPreviewing, previewRole } = useRolePreview();
   const shouldRenderDefaultAdminCommand = isAdmin && !previewRole && effectiveRole === "admin";
   // VA ops staff get their own /dashboard home (VaOpsCommandCenter) — the
   // agent/manager snapshot below scopes to an `agents` row they don't have.
   const isVaOps = !isAdmin && (isVaManager || isVa);
 
-  const currentAgent = useCurrentAgent(user?.id);
-  const downline = useMyDownline();
+  // A missing agent link may need provisioning. Each role home resolves its own
+  // data and can render while the shared identity resolver finishes.
+  useCurrentAgent(!isLoading && !hasAgentRecord ? user?.id : undefined);
   const [runningSystemCheck, setRunningSystemCheck] = useState(false);
 
-  const scopedAgentIds = useMemo(() => {
-    if (effectiveRole === "admin") return undefined;
-    const ids = new Set<string>();
-    if (currentAgent.data?.id) ids.add(currentAgent.data.id);
-    if (effectiveRole === "manager" || effectiveRole === "agency_owner") {
-      for (const id of downline.data ?? []) ids.add(id);
-    }
-    return Array.from(ids);
-  }, [currentAgent.data?.id, downline.data, effectiveRole]);
-
   const snapshotQuery = useQuery({
-    queryKey: ["launch-dashboard-snapshot", user?.id, effectiveRole, scopedAgentIds ? [...scopedAgentIds].sort() : "agency"],
-    queryFn: () => loadDashboardSnapshot(effectiveRole, user!.id, scopedAgentIds),
-    // MP-332: the legacy snapshot only backs the agent/manager/preview-admin
-    // homes. Recruiter, agency-owner and VA homes fetch their own scoped data.
-    enabled: Boolean(user?.id) && !shouldRenderDefaultAdminCommand && !isVaOps
-      && !["recruiter", "agency_owner", "va", "va_manager"].includes(effectiveRole)
-      && !currentAgent.isLoading && !downline.isLoading,
+    queryKey: ["launch-dashboard-snapshot", user?.id, effectiveRole, "agency"],
+    queryFn: () => loadDashboardSnapshot("admin", user!.id, undefined),
+    enabled: Boolean(user?.id) && !isLoading && effectiveRole === "admin" && !shouldRenderDefaultAdminCommand && !isVaOps,
     staleTime: 60_000,
     refetchInterval: 300_000,
   });
@@ -998,10 +985,6 @@ export default function Dashboard() {
     );
   }
 
-  if (currentAgent.isLoading || downline.isLoading) {
-    return <PageLoadingSkeleton />;
-  }
-
   if (effectiveRole === "agent") {
     return (
       <div className="space-y-5">
@@ -1071,7 +1054,11 @@ export default function Dashboard() {
     );
   }
 
-  if (snapshotQuery.isLoading || !snapshotQuery.data) {
+  if (!snapshotQuery.data && snapshotQuery.isError) {
+    return <QueryState status="error" label="dashboard" error={snapshotQuery.error} onRetry={() => void snapshotQuery.refetch()} />;
+  }
+
+  if (!snapshotQuery.data) {
     return <PageLoadingSkeleton />;
   }
 

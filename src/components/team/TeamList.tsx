@@ -291,6 +291,10 @@ export function TeamList({
               Everyone
               <span className="tabular-nums text-muted-foreground">{known ? onTeamCount.toLocaleString() : "—"}</span>
             </button>
+            <button type="button" aria-pressed={list === "new_hires"} title={teamListDef("new_hires").rule} onClick={() => pickTile("new_hires")} className={chipClass(list === "new_hires")}>
+              Recent hires
+              <span className="tabular-nums text-muted-foreground">{known?.new_hires?.toLocaleString() ?? "—"}</span>
+            </button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" aria-label={moreActive ? `More lists: ${def.label}` : "More lists"} className={chipClass(moreActive)}>

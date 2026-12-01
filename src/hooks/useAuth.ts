@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, createContext, useContext, ReactNode } from "react";
 import type { User, Session } from "@supabase/supabase-js";
+import { withRequestDeadline } from "@/lib/requestDeadline";
 import { setDeploymentDraftUser } from "@/lib/deploymentDrafts";
 import { useIdleSession } from "@/shared/auth/useIdleSession";
 
@@ -147,23 +148,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [isCurrentUserRequest]);
 
-  const fetchRoles = useCallback(async (userId: string, generation = requestGenerationRef.current) => {
+  const fetchAccess = useCallback(async (userId: string, generation = requestGenerationRef.current) => {
     if (!isCurrentUserRequest(userId, generation)) return;
     setRolesLoading(true);
     try {
       const supabase = await getSupabase();
       if (!isCurrentUserRequest(userId, generation)) return;
-      const { data, error } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId);
-
+      const [roleRead, modeRead] = await withRequestDeadline(8_000, "Account access check timed out.", signal =>
+        Promise.all([
+          supabase.from("user_roles").select("role").eq("user_id", userId).abortSignal(signal),
+          supabase.from("agents").select("account_mode").eq("user_id", userId)
+            .order("created_at", { ascending: false }).limit(1).abortSignal(signal).maybeSingle(),
+        ]),
+      );
       if (!isCurrentUserRequest(userId, generation)) return;
-      if (error) {
+      if (roleRead.error || modeRead.error) {
         setRolesUnavailable(true);
         return;
       }
-      setRoles(data ?? []);
+      setRoles(roleRead.data ?? []);
+      setAccountMode(modeRead.data?.account_mode ?? null);
+      setHasAgentRecord(modeRead.data != null);
       setRolesUnavailable(false);
     } catch {
       if (isCurrentUserRequest(userId, generation)) setRolesUnavailable(true);
@@ -173,27 +178,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [isCurrentUserRequest]);
 
   const retryRoles = useCallback(() => {
-    if (user && rolesUnavailable && !rolesLoading) void fetchRoles(user.id);
-  }, [user, rolesUnavailable, rolesLoading, fetchRoles]);
-
-  // MP-332: the person's switchable mode. agents.account_mode is granted to
-  // authenticated; a login with no agents row (VA staff) reads null and falls
-  // back to roles in effectiveMode below. Never throws — a failed read is
-  // "unknown", which resolves to the role-derived mode, never to admin.
-  const fetchAccountMode = useCallback(async (userId: string, generation = requestGenerationRef.current) => {
-    const supabase = await getSupabase();
-    if (!isCurrentUserRequest(userId, generation)) return;
-    const { data } = await supabase
-      .from("agents")
-      .select("account_mode")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (!isCurrentUserRequest(userId, generation)) return;
-    setAccountMode((data as { account_mode?: string } | null)?.account_mode ?? null);
-    setHasAgentRecord(data !== null && data !== undefined);
-  }, [isCurrentUserRequest]);
+    if (user && rolesUnavailable && !rolesLoading) void fetchAccess(user.id);
+  }, [user, rolesUnavailable, rolesLoading, fetchAccess]);
 
   // Consolidated handler: fetches profile+roles only if userId changed
   const handleSession = useCallback(async (
@@ -249,11 +235,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       lastFetchedUserId.current = newUserId;
 
-      await Promise.all([
-        fetchProfile(newUserId, newSession!.user.email, generation),
-        fetchRoles(newUserId, generation),
-        fetchAccountMode(newUserId, generation),
-      ]);
+      // Profile fields can fill in after the access checks have opened the workspace.
+      void fetchProfile(newUserId, newSession!.user.email, generation).catch(() => {
+        if (isCurrentUserRequest(newUserId, generation)) console.warn("Profile could not be loaded.");
+      });
+      await fetchAccess(newUserId, generation);
       if (isMounted() && isCurrentUserRequest(newUserId, generation)) setIsLoading(false);
     } else {
       lastFetchedUserId.current = null;
@@ -265,7 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRolesLoading(false);
       setIsLoading(false);
     }
-  }, [fetchProfile, fetchRoles, fetchAccountMode, isCurrentUserRequest]);
+  }, [fetchProfile, fetchAccess, isCurrentUserRequest]);
 
   useEffect(() => {
     let isMounted = true;

@@ -253,6 +253,23 @@ describe("ProtectedRoute — presenter bypass", () => {
 });
 
 describe("ProtectedRoute — loading state", () => {
+  it("offers recovery when the session stays pending and opens the route when it resolves", async () => {
+    vi.useFakeTimers();
+    try {
+      const ready = { ...mockUseAuth(), user: { id: "late-session" } as any, isLoading: false };
+      mockUseAuth.mockReturnValue({ ...ready, isLoading: true });
+      const view = render(<MemoryRouter><ProtectedRoute>Verified workspace</ProtectedRoute></MemoryRouter>);
+      await act(async () => vi.advanceTimersByTime(10_000));
+      expect(screen.getByRole("button", { name: "Retry this page" })).toBeInTheDocument();
+      expect(screen.queryByText("Verified workspace")).not.toBeInTheDocument();
+      mockUseAuth.mockReturnValue(ready);
+      view.rerender(<MemoryRouter><ProtectedRoute>Verified workspace</ProtectedRoute></MemoryRouter>);
+      expect(screen.getByText("Verified workspace")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows skeleton during initial auth load", () => {
     mockUseAuth.mockReturnValue({
       ...mockUseAuth(),

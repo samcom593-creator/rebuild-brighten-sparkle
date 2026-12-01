@@ -97,6 +97,7 @@ function mockIdentityReads(reply: (table: string, userId: string) => Promise<Ide
       eq: vi.fn((_column: string, value: string) => { userId = value; return chain; }),
       order: vi.fn(() => chain),
       limit: vi.fn(() => chain),
+      abortSignal: vi.fn(() => chain),
       maybeSingle: vi.fn(read),
       then: (fulfilled: (value: IdentityReply) => unknown, rejected?: (error: unknown) => unknown) => read().then(fulfilled, rejected),
     };
@@ -471,6 +472,21 @@ describe("useAuth — account request isolation", () => {
     expect(roleReads).toBe(2);
   });
 
+  it("opens the verified workspace while a slow profile finishes in the background", async () => {
+    const profile = deferred<void>();
+    mockGetSession.mockResolvedValue({ data: { session: sessionFor("current-admin") }, error: null });
+    mockIdentityReads(async (table, userId) => {
+      if (table === "profiles") await profile.promise;
+      return identityReply(table, userId, true);
+    });
+    mountAuth();
+    await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("ready"));
+    expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes");
+    expect(screen.getByTestId("profile")).toHaveTextContent("none");
+    await act(async () => profile.resolve());
+    expect(screen.getByTestId("profile")).toHaveTextContent("Profile current-admin");
+  });
+
   it("keeps the first identity load pending when a duplicate event arrives before profile and mode finish", async () => {
     const pending = deferred<void>();
     mockGetSession.mockResolvedValue({ data: { session: sessionFor("current-admin") }, error: null });
@@ -478,7 +494,7 @@ describe("useAuth — account request isolation", () => {
       ? Promise.resolve(identityReply(table, userId, true))
       : pending.promise.then(() => identityReply(table, userId, true)));
     mountAuth();
-    await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"));
+    await waitFor(() => expect(calls).toHaveLength(3));
     await act(async () => {
       authStateCallback?.("SIGNED_IN", sessionFor("current-admin"));
       await new Promise(resolve => setTimeout(resolve, 0));

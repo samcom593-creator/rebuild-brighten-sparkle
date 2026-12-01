@@ -34,14 +34,14 @@ function mount(withPoster = false) {
   return render(<QueryClientProvider client={client}>{withPoster ? <DailyProductionSpotlight fallback={<DailyCloserIntro />} /> : <DailyCloserIntro />}</QueryClientProvider>);
 }
 
-it("shows four real producers from the previous Phoenix day and plays once per account and day", async () => {
+it("shows every real producer from the previous Phoenix day and plays once per account and day", async () => {
   fixture.rpc.mockResolvedValue({ data: payload("2026-12-01"), error: null });
   const first = mount();
   expect(await screen.findByText("Riley")).toBeVisible();
   expect(screen.getByText("Blair")).toBeVisible();
-  expect(screen.queryByText("Taylor")).not.toBeInTheDocument();
+  expect(screen.getByText("Taylor")).toBeVisible();
   expect(fixture.rpc).toHaveBeenCalledWith("leaderboard_team_board", { p_start: "2026-11-30", p_end: "2026-12-01" });
-  fireEvent.click(screen.getByRole("button", { name: "Skip producer intro" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(screen.queryByText("Riley")).not.toBeInTheDocument();
   first.unmount();
 

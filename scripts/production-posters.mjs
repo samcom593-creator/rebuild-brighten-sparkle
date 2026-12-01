@@ -20,7 +20,7 @@ const sample = process.argv.includes("--sample");
 if (publish && sample) throw new Error("A sample cannot be published");
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
 const fixture = {
-  day, total_ap: 31548,
+  day, total_ap: 31548, hires: { total: 30, licensed: 10 },
   producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
     name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null,
   })),
@@ -69,10 +69,15 @@ const graphics = async () => ({
   font: await asset("fonts/hanken-grotesk.woff2", "font/woff2"),
 });
 
-function poster({ report, producer, photo, art }) {
+function poster({ report, producer, photo, art, growth }) {
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
   const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}</span><strong>${fmt(p.ap)}</strong></li>`).join("");
-  const copy = producer ? `
+  const licensed = Number(report.hires?.licensed ?? 0);
+  const hires = Number(report.hires?.total ?? 0);
+  const hireCopy = `<h1>AGENCY GROWTH</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
+    <p class="amount">${hires}</p><h2 class="ribbon">${hires === licensed ? "LICENSED HIRES IN ONE DAY" : "HIRES IN ONE DAY"}</h2>
+    <p class="growth-sub">${hires === licensed ? "Verified across the agency" : `${licensed} licensed hires in one day`}</p>`;
+  const copy = growth ? hireCopy : producer ? `
     <h1>${producer.ap >= 10000 ? "$10K PRODUCER" : "TOP PRODUCER"}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
     <h2>${escapeHTML(producer.name)}</h2><p class="amount">${fmt(producer.ap)}</p>
@@ -102,29 +107,40 @@ function poster({ report, producer, photo, art }) {
     .photo-live img{width:340px;height:420px;object-position:center 32%;mask-image:linear-gradient(#000 83%,transparent)}
     .single h2{padding:11px 7px;border-block:2px solid #ff3350;background:linear-gradient(100deg,#5c0a20,#0d0a0d)}
     .single .amount{font-size:138px}
-  </style><main class="${producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
+    .growth .amount{font-size:210px;letter-spacing:-.035em;line-height:1}
+    .growth h1{margin-top:13px}
+    .growth-emblem{height:285px;display:grid;place-items:center;margin-block:20px 3px;background:radial-gradient(ellipse,#b40f3b78,transparent 65%)}
+    .growth-emblem img{width:235px;height:235px;object-fit:contain;border:2px solid #ee2d4a;border-radius:18%}
+    .growth-sub{margin-top:24px;font-size:34px;font-style:italic;font-weight:850;text-transform:uppercase;color:#fff1ed}
+  </style><main class="${growth ? "growth" : producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
 }
 
 const report = sample ? fixture : await snapshot();
 if (report.day !== day || !Array.isArray(report.producers)) throw new Error("Incomplete production report");
-if (report.producers.length === 0 || Number(report.total_ap) <= 0) {
-  console.log(`${day} has no eligible posted production.`);
+const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
+const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
+if (!hasProduction && !hasGrowth) {
+  console.log(`${day} has no eligible production or agency-growth milestone.`);
   process.exit(0);
 }
 await mkdir(output, { recursive: true, mode: 0o700 });
 const art = await graphics();
 const qualified = report.producers.filter(producer => producer.ap >= 8000).slice(0, 3);
-const variations = [{ producer: null, photo: null }, ...await Promise.all(qualified.map(async producer => ({
-  producer, photo: await profilePhoto(producer.photo_url),
-})))];
+const variations = [
+  ...(hasProduction ? [{ producer: null, photo: null, file: "team-production.png" }] : []),
+  ...(hasGrowth ? [{ growth: true, file: "agency-growth.png" }] : []),
+  ...await Promise.all(qualified.map(async (producer, index) => ({
+    producer, photo: await profilePhoto(producer.photo_url), file: `producer-${index + 1}.png`,
+  }))),
+];
 const browser = await chromium.launch();
 const images = [];
 try {
   const page = await browser.newPage({ viewport: { width: 824, height: 1030 } });
-  for (const [index, variation] of variations.entries()) {
+  for (const variation of variations) {
     await page.setContent(poster({ report, art, ...variation }));
     await page.evaluate(() => document.fonts.ready);
-    const file = path.join(output, index === 0 ? "team-production.png" : `producer-${index}.png`);
+    const file = path.join(output, variation.file);
     const png = await page.screenshot({ path: file, animations: "disabled" });
     if (png.length > 1_000_000) throw new Error(`Production artwork exceeds the attachment budget: ${png.length} bytes`);
     images.push(png.toString("base64"));

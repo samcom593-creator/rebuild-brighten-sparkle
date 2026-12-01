@@ -64,7 +64,7 @@ end;
 $migration$;
 
 -- Posted AP only, with canonical roster attribution, and no customer data.
-create or replace function galaxy_operations.production_spotlight(p_day date)
+create or replace function galaxy_operations.production_spotlight(p_day date, p_include_hires boolean default true)
 returns jsonb language sql stable security definer set search_path = '' as $fn$
   with canonical_deals as materialized (
     select coalesce(m.canonical_agent_id, p.agent_id) as person_id,
@@ -91,14 +91,25 @@ returns jsonb language sql stable security definer set search_path = '' as $fn$
     group by a.id, a.display_name, pr.avatar_url, pr.photo_url
     order by ap desc, deals desc, a.id limit 7
   )
+  , hires as (
+    select count(*)::integer as total,
+           count(*) filter (where a.license_status::text = 'licensed')::integer as licensed
+    from galaxy_operations.verified_agent_hire_dates h
+    join public.agents a on a.id = h.agent_id
+    where p_include_hires and h.hire_day = p_day
+      and coalesce(a.account_mode, 'agent') = 'agent'
+      and not public.is_placeholder_agent(a.agent_code, a.user_id)
+      and not public.fn_agent_is_roster_excluded(a.id)
+  )
   select jsonb_build_object(
     'day', p_day,
+    'hires', (select to_jsonb(hires) from hires),
     'total_ap', coalesce((select round(sum(annual_premium),2) from canonical_deals),0),
     'producers', coalesce((select jsonb_agg(to_jsonb(p) order by p.ap desc,p.deals desc,p.id) from producers p),'[]'::jsonb)
   );
 $fn$;
-revoke all on function galaxy_operations.production_spotlight(date) from public, anon, authenticated;
-grant execute on function galaxy_operations.production_spotlight(date) to service_role;
+revoke all on function galaxy_operations.production_spotlight(date,boolean) from public, anon, authenticated;
+grant execute on function galaxy_operations.production_spotlight(date,boolean) to service_role;
 
 create or replace function public.get_daily_production_spotlight()
 returns jsonb language plpgsql stable security definer set search_path = '' set statement_timeout = '5s' as $fn$
@@ -113,7 +124,7 @@ begin
   where posted_date >= v_today - 7 and posted_date < v_today
     and annual_premium > 0 and agent_id is not null and origin is distinct from 'external_daily_gap';
   if v_day is null then return null; end if;
-  v_snapshot := galaxy_operations.production_spotlight(v_day);
+  v_snapshot := galaxy_operations.production_spotlight(v_day, false);
   if jsonb_array_length(v_snapshot->'producers') = 0 then return null; end if;
   return jsonb_build_object('show_on',v_today,'day',v_day,'producer',v_snapshot->'producers'->0);
 end;

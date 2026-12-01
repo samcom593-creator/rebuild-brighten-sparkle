@@ -107,7 +107,7 @@ export function MyDailyStandard() {
           <Target className="h-4 w-4" aria-hidden />{best ? d.deals_today > d.previous_best_day_deals ? "New personal best" : "Personal best matched" : "Best day"} · {d.best_day_deals} {d.best_day_deals === 1 ? "deal" : "deals"} in 90 days
         </span>}
         {d.streak > 0 && <span className="text-muted-foreground">{d.streak}-day agency standard streak</span>}
-        <Link to="/dashboard/call-training" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">Review my calls</Link>
+        <Link to="/dashboard/training/library?tab=audit" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">Review my calls</Link>
       </div>
     </section>
   );

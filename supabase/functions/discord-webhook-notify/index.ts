@@ -407,7 +407,7 @@ async function publishDailyPosters(sb: SupabaseClient, body: Record<string, unkn
   const headers = { ...corsHeaders, "Content-Type": "application/json" };
   const reply = (payload: Record<string, unknown>, status = 200) =>
     new Response(JSON.stringify(payload), { status, headers });
-  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(files) || files.length < 1 || files.length > 4) {
+  if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(files) || files.length < 1 || files.length > 5) {
     return reply({ ok: false, error: "invalid_poster_request" }, 400);
   }
   const attachments: Array<{ name: string; blob: Blob }> = [];
@@ -433,7 +433,7 @@ async function publishDailyPosters(sb: SupabaseClient, body: Record<string, unkn
   if (claim.data !== true) return reply({ ok: false, reason: "date_already_claimed_or_invalid" });
   const { messageId } = await sendToDiscord(webhook, {
     username: "Galaxy Financial",
-    content: `**Galaxy Financial | One Day Production** · ${day}\nVerified posted annual premium.`,
+    content: `**Galaxy Financial | One Day Wins** · ${day}\nVerified production and agency milestones.`,
     allowed_mentions: { parse: [] },
   }, { attachments });
   if (!messageId) throw new Error("The production poster has no Discord delivery receipt");

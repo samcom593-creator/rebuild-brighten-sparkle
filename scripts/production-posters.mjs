@@ -17,7 +17,8 @@ priorDay.setUTCDate(priorDay.getUTCDate() - 1);
 const day = dayKey.format(priorDay);
 const publish = process.argv.includes("--publish");
 const sample = process.argv.includes("--sample");
-if (publish && sample) throw new Error("A sample cannot be published");
+const preflight = process.argv.includes("--preflight");
+if (sample && (publish || preflight)) throw new Error("A sample cannot use the publishing connection");
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
 const fixture = {
   day, total_ap: 31548, hires: { total: 30, licensed: 10 },
@@ -26,15 +27,14 @@ const fixture = {
   })),
 };
 
-async function snapshot() {
+async function databaseQuery(sql) {
   const file = process.env.GALAXY_DB_POOLER_FILE ?? path.join(home, "projects", "rebuild-brighten-sparkle", "supabase", ".temp", "pooler-url");
   const pooler = (await readFile(file, "utf8")).trim();
   const psql = process.env.GALAXY_PSQL ?? "/opt/homebrew/opt/libpq/bin/psql";
   const password = (await readFile(path.join(credentials, "supabase-db-password.token"), "utf8")).trim();
-  const raw = execFileSync(psql, ["-XAtq", pooler, "-v", "ON_ERROR_STOP=1", "-c", `select galaxy_operations.production_spotlight('${day}'::date);`], {
+  return execFileSync(psql, ["-XAtq", pooler, "-v", "ON_ERROR_STOP=1", "-c", sql], {
     encoding: "utf8", timeout: 15_000, env: { ...process.env, PGPASSWORD: password, PGCONNECT_TIMEOUT: "5", PGOPTIONS: "-c statement_timeout=9000" },
-  });
-  return JSON.parse(raw);
+  }).trim();
 }
 
 const escapeHTML = (value) => String(value).replace(/[&<>"']/g, char => ({
@@ -115,7 +115,28 @@ function poster({ report, producer, photo, art, growth }) {
   </style><main class="${growth ? "growth" : producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
 }
 
-const report = sample ? fixture : await snapshot();
+async function requestDelivery(posters) {
+  const serviceToken = await databaseQuery("select value from public.system_settings where key = 'apex_bot_token';");
+  if (!serviceToken) throw new Error("The approved Galaxy bot token is missing");
+  const response = await fetch(new URL("/functions/v1/discord-webhook-notify", baseUrl), {
+    method: "POST",
+    signal: AbortSignal.timeout(35_000),
+    headers: { Authorization: `Bearer ${serviceToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ event_type: "daily_production_poster", production_day: day, posters }),
+  });
+  return { response, result: await response.json() };
+}
+
+if (preflight) {
+  const { response, result } = await requestDelivery([]);
+  if (response.status !== 400 || result.error !== "invalid_poster_request") {
+    throw new Error(`The poster publisher authorization check failed: HTTP ${response.status}`);
+  }
+  console.log("The scheduled publisher reached the authorized Discord handler. No asset was submitted.");
+  process.exit(0);
+}
+
+const report = sample ? fixture : JSON.parse(await databaseQuery(`select galaxy_operations.production_spotlight('${day}'::date);`));
 if (report.day !== day || !Array.isArray(report.producers)) throw new Error("Incomplete production report");
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
 const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
@@ -151,14 +172,7 @@ try {
 if (!publish) {
   console.log(`Rendered ${images.length} poster(s) into ${output}.`);
 } else {
-  const secret = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
-  const response = await fetch(new URL("/functions/v1/discord-webhook-notify", baseUrl), {
-    method: "POST",
-    signal: AbortSignal.timeout(35_000),
-    headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ event_type: "daily_production_poster", production_day: day, posters: images }),
-  });
-  const result = await response.json();
+  const { response, result } = await requestDelivery(images);
   if (!response.ok || !result.ok) {
     throw new Error(`Discord poster has no delivery receipt: HTTP ${response.status} ${result.reason ?? result.error ?? "unknown"}`);
   }

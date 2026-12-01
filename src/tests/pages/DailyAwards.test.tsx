@@ -1,0 +1,52 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import DailyAwards from "@/pages/DailyAwards";
+
+const api = vi.hoisted(() => ({ list: vi.fn(), download: vi.fn() }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "member" }, isAdmin: true }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: () => api } } }));
+const day = "2026-11-30";
+const path = `artwork/${day}/${"a".repeat(64)}.png`;
+const poster = { title: "Agency Growth", summary: "6 hires · 3 licensed", path };
+let cards: unknown[];
+function mount(studio = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter><DailyAwards studio={studio} /></MemoryRouter></QueryClientProvider>);
+}
+beforeEach(() => {
+  cards = [poster];
+  api.list.mockReset().mockResolvedValue({ data: [{ name: day + ".json" }], error: null });
+  api.download.mockReset().mockImplementation(async (key: string) => ({
+    data: key === path ? new Blob(["image"], { type: "image/png" }) :
+      { text: async () => JSON.stringify({ day, cards }) }, error: null,
+  }));
+  URL.createObjectURL = vi.fn().mockReturnValue("blob:verified-poster");
+  URL.revokeObjectURL = vi.fn();
+});
+
+describe("daily recognition", () => {
+  it.each([false, true])("opens the poster edition by default (studio %s) and downloads its preview bytes", async studio => {
+    mount(studio);
+    expect(await screen.findByRole("heading", { name: "Agency Growth" })).toBeVisible();
+    const save = await screen.findByRole("link", { name: "Download PNG" });
+    expect(save.getAttribute("href")).toBe(screen.getByRole("img").getAttribute("src"));
+    expect(save).toHaveAttribute("download", "Galaxy-2026-11-30-Agency-Growth.png");
+    expect(api.download.mock.calls.map(call => call[0])).toEqual([`editions/${day}.json`, path]);
+  });
+  it("rejects a cross-edition image without downloading it", async () => {
+    cards = [{ ...poster, path: path.replace(day, "2026-10-01") }];
+    mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
+    expect(api.download).toHaveBeenCalledTimes(1);
+  });
+  it("retries a failed list without showing a false empty gallery", async () => {
+    api.list.mockResolvedValueOnce({ data: null, error: new Error("offline") });
+    mount();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText("No daily posters are available yet.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("img")).toBeVisible());
+  });
+});

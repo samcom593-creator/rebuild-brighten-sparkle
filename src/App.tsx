@@ -201,7 +201,7 @@ const InterviewRecovery = lazy(() => import("./pages/InterviewRecovery"));
 const ProducerReactivation = lazy(() => import("./pages/ProducerReactivation"));
 const AdminBoardAccess = lazy(() => import("./pages/AdminBoardAccess"));
 const AwardGraphics = lazy(() => import("./pages/AwardGraphics"));
-const WinPostStudio = lazy(() => import("./pages/WinPostStudio"));
+const DailyAwards = lazy(() => import("./pages/DailyAwards"));
 const ApplicantCheckin = lazy(() => import("./pages/ApplicantCheckin"));
 const AgentFlow = lazy(() => import("./pages/AgentFlow"));
 const InboxPage = lazy(() => import("./pages/InboxPage"));
@@ -230,7 +230,6 @@ const MyLandingPage = lazy(() => import("./pages/MyLandingPage"));
 const PublicAgentLanding = lazy(() => import("./pages/PublicAgentLanding"));
 const NeedsAnalysis = lazy(() => import("./pages/NeedsAnalysis"));
 const Quoter = lazy(() => import("./pages/Quoter"));
-const AwardsGallery = lazy(() => import("./pages/AwardsGallery"));
 const HallOfFame = lazy(() => import("./pages/HallOfFame"));
 const DataDeletion = lazy(() => import("./pages/DataDeletion"));
 const Contact = lazy(() => import("./pages/Contact"));
@@ -544,12 +543,8 @@ const App = () => (
                   <Route path="/daily-checkin" element={<ApplicantCheckin />} />
                   {/* field-checkin route removed */}
                   <Route path="/agent-flow" element={<AgentFlow />} />
-                  {/* /awards exposes Instagram-ready award graphics generation.
-                      Admin-only — was publicly accessible. */}
-                  {/* MP-WIN-POSTS: /awards is the Win Post Studio (approved Galaxy card
-                      design, code-decided trophies, tap-to-save PNGs). The old SVG
-                      generator stays reachable at /awards/legacy. */}
-                  <Route path="/awards" element={<ProtectedRoute requireAdmin><WinPostStudio /></ProtectedRoute>} />
+                  {/* Studio shares the daily poster editions with the signed-in award wall. */}
+                  <Route path="/awards" element={<ProtectedRoute requireAdmin><DailyAwards studio /></ProtectedRoute>} />
                   <Route path="/awards/legacy" element={<ProtectedRoute requireAdmin><AwardGraphics /></ProtectedRoute>} />
                   {/* Public plaque share — no auth required */}
                   <Route path="/plaque/:slug" element={<PlaqueShare />} />
@@ -819,7 +814,7 @@ const App = () => (
                        <Route path="/dashboard/needs-analysis" element={<ProtectedRoute><NeedsAnalysis /></ProtectedRoute>} />
                        <Route path="/dashboard/quoter" element={<ProtectedRoute><Quoter /></ProtectedRoute>} />
                        <Route path="/dashboard/team-analytics" element={<LegacyWorkspaceRedirect to="/dashboard/admin" />} />
-                       <Route path="/dashboard/awards" element={<ProtectedRoute><AwardsGallery /></ProtectedRoute>} />
+                       <Route path="/dashboard/awards" element={<ProtectedRoute><DailyAwards /></ProtectedRoute>} />
                        <Route path="/dashboard/hall-of-fame" element={<ProtectedRoute><HallOfFame /></ProtectedRoute>} />
                        <Route path="/hall-of-fame" element={<LegacyWorkspaceRedirect to="/dashboard/hall-of-fame" />} />
                        <Route path="/bot-token" element={<ProtectedRoute requireAdmin><BotToken /></ProtectedRoute>} />
@@ -854,8 +849,8 @@ const App = () => (
                        <Route path="/dashboard/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
                        <Route path="/leaderboard" element={<ProtectedRoute><LegacyWorkspaceRedirect to="/dashboard/leaderboard" /></ProtectedRoute>} />
                        <Route path="/board" element={<ProtectedRoute><BoardLive /></ProtectedRoute>} />
-                       <Route path="/dashboard/rewards" element={<ProtectedRoute><LegacyWorkspaceRedirect to="/dashboard/my-plaques?source=reward" /></ProtectedRoute>} />
-                       <Route path="/rewards" element={<ProtectedRoute><LegacyWorkspaceRedirect to="/dashboard/my-plaques?source=reward" /></ProtectedRoute>} />
+                       <Route path="/dashboard/rewards" element={<ProtectedRoute><LegacyWorkspaceRedirect to="/dashboard/awards" /></ProtectedRoute>} />
+                       <Route path="/rewards" element={<ProtectedRoute><LegacyWorkspaceRedirect to="/dashboard/awards" /></ProtectedRoute>} />
                        <Route path="/dashboard/automation-health" element={<ProtectedRoute requireAdmin><AutomationHealth /></ProtectedRoute>} />
                         {/* /dashboard/hierarchy = Hierarchy (line 473) per Sam's 2026-06-15 directive. Pre-existing TeamHierarchy retired here to kill duplicate-route landmine. */}
                         <Route path="/dashboard/pipeline-simple" element={<AgentPipelineSimple />} />

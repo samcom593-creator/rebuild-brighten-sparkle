@@ -1,0 +1,14 @@
+.daily-awards { max-width: 80rem; margin: 0 auto; padding: clamp(.9rem, 3vw, 2.25rem); }
+.daily-awards__header { display:flex; align-items:end; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-bottom:1.4rem; }
+.daily-awards h1 { font-size:clamp(2rem,5vw,3.5rem); line-height:1; font-weight:900; letter-spacing:-.055em; }
+.daily-awards__header p,.daily-awards__card p { color:hsl(var(--muted-foreground)); margin-top:.4rem; }
+.daily-awards select { margin-left:.5rem; background:hsl(var(--card)); border:1px solid hsl(var(--border)); padding:.55rem; border-radius:.35rem; }
+.daily-awards__grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 17rem), 23rem)); gap:clamp(.9rem,2vw,1.6rem); }
+.daily-awards__card { min-width:0; margin:0; }
+.daily-awards__card img,.daily-awards__placeholder { width:100%; aspect-ratio:4/5; height:auto; border-radius:4px; background:#20080b; }
+.daily-awards__placeholder { display:grid; place-items:center; color:#fff; }
+.daily-awards__card figcaption { padding:.7rem 0; }.daily-awards__card h2 { font-size:1.15rem; font-weight:800; }
+.daily-awards__actions,.daily-awards nav { display:flex; flex-wrap:wrap; gap:.6rem; }
+.daily-awards__actions { margin-top:.7rem; }.daily-awards__actions a,.daily-awards__actions button { min-height:44px; }
+.daily-awards nav { margin-top:1.5rem; padding-top:1rem; border-top:1px solid hsl(var(--border)); column-gap:1.25rem; }
+.daily-awards nav a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:.25rem; }

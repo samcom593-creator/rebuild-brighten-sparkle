@@ -1,4 +1,5 @@
 // Scheduled team production graphics. A missing local flag defaults to preview only.
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -18,7 +19,8 @@ const day = dayKey.format(priorDay);
 const publish = process.argv.includes("--publish");
 const sample = process.argv.includes("--sample");
 const preflight = process.argv.includes("--preflight");
-if (sample && (publish || preflight)) throw new Error("A sample cannot use the publishing connection");
+const galleryOnly = process.argv.includes("--gallery-only");
+if (sample && (publish || preflight || galleryOnly)) throw new Error("A sample cannot use the publishing connection");
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
 const fixture = {
   day, total_ap: 31548, hires: { total: 30, licensed: 10 },
@@ -64,7 +66,7 @@ async function profilePhoto(value) {
 
 const graphics = async () => ({
   logo: await asset("img/galaxy-financial-logo.webp", "image/webp"),
-  artwork: await asset("img/recruiting-reference-background.webp", "image/webp"),
+  artwork: await asset("img/galaxy-award-engraving.webp", "image/webp"),
   emblem: await asset("pwa-192x192.png", "image/png"),
   font: await asset("fonts/hanken-grotesk.woff2", "font/woff2"),
 });
@@ -86,32 +88,29 @@ function poster({ report, producer, photo, art, growth }) {
     <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">VERIFIED POSTED ANNUAL PREMIUM</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
     @font-face{font-family:Hanken;src:url("${art.font}");font-weight:100 900}
-    *{box-sizing:border-box}body{margin:0;background:#12080c;color:#f2eee8;font-family:Hanken,sans-serif}
-    main{position:relative;height:1030px;width:824px;overflow:hidden;padding:38px 43px 30px;text-align:center;border:10px solid #10090c;background:linear-gradient(160deg,#73051f9e,transparent 30%,#10070cb0 65%,#600512a3),linear-gradient(0deg,#11070aaf,#12080c70),url("${art.artwork}") 60% center / cover}
-    main:before{content:"";position:absolute;inset:13px;border:2px solid #d51c38;box-shadow:inset 0 0 20px #9d1228a9;pointer-events:none}
-    main:after{content:"";position:absolute;right:-102px;bottom:80px;width:430px;height:9px;background:#df2240;transform:rotate(-35deg);box-shadow:0 0 27px #bd1c37;pointer-events:none}
-    .logo{width:258px;height:78px;object-fit:contain;margin:auto;display:block}
-    h1,h2,p,ol{margin:0}h1,h2,.amount,.ribbon,.featured,li{font-style:italic;font-weight:900;letter-spacing:-.045em}
-    h1{font-size:65px;line-height:1;text-shadow:2px 4px 0 #360b13,0 0 23px #ff254969}
-    h2{font-size:42px;text-transform:uppercase;line-height:1.03;overflow-wrap:anywhere}
-    .amount{font-size:clamp(115px,18vw,155px);line-height:1.03;letter-spacing:-.085em;color:#eee9e4;text-shadow:0 6px #480818,0 0 35px #cf163d91;white-space:nowrap}
-    .ribbon{font-size:33px;line-height:1.25;letter-spacing:.014em;border-block:2px solid #ff3350;background:linear-gradient(98deg,#670a17,#b20e29,#750b14);padding:8px 10px;transform:skewX(-8deg)}
-    .featured{margin:37px 0 16px;font-size:42px;border-bottom:2px solid #dd2846;padding-bottom:10px}
-    ol{list-style:none;padding:0;border:1px solid #a82539;background:#080508a8}
-    li{min-height:65px;display:grid;grid-template-columns:54px minmax(0,1fr) 156px;align-items:center;gap:10px;padding:9px 18px;text-align:left;border-bottom:1px solid #a82539;font-size:30px}
-    li:last-child{border:0}li b{color:#ff4862}li span{overflow-wrap:anywhere}li strong{text-align:right;white-space:nowrap}
-    .caption,.date{font-size:20px;letter-spacing:.08em;font-weight:750;text-transform:uppercase;margin-top:19px}
-    .date{position:absolute;bottom:32px;left:0;right:0;color:#ecccce;z-index:3}
-    .photo{height:442px;display:grid;place-items:center;background:radial-gradient(ellipse,#b40f3b78,transparent 65%);margin-block:10px}
-    .photo img{width:265px;height:265px;object-fit:cover;border:2px solid #e32b48;border-radius:14%;box-shadow:0 0 35px #ab1b3e9e}
-    .photo-live img{width:340px;height:420px;object-position:center 32%;mask-image:linear-gradient(#000 83%,transparent)}
-    .single h2{padding:11px 7px;border-block:2px solid #ff3350;background:linear-gradient(100deg,#5c0a20,#0d0a0d)}
-    .single .amount{font-size:138px}
-    .growth .amount{font-size:210px;letter-spacing:-.035em;line-height:1}
-    .growth h1{margin-top:13px}
-    .growth-emblem{height:285px;display:grid;place-items:center;margin-block:20px 3px;background:radial-gradient(ellipse,#b40f3b78,transparent 65%)}
-    .growth-emblem img{width:235px;height:235px;object-fit:contain;border:2px solid #ee2d4a;border-radius:18%}
-    .growth-sub{margin-top:24px;font-size:34px;font-style:italic;font-weight:850;text-transform:uppercase;color:#fff1ed}
+    *{box-sizing:border-box}
+    body{margin:0;background:#12080c;color:#fff3db;font-family:Hanken,sans-serif}
+    main{position:relative;isolation:isolate;height:1030px;width:824px;overflow:hidden;padding:39px 50px 67px;text-align:center;display:flex;flex-direction:column;align-items:stretch;background:#210408 url("${art.artwork}") center / cover}
+    .logo{width:280px;height:80px;object-fit:contain;margin:0 auto 15px;display:block;filter:drop-shadow(0 3px 4px black)}
+    h1,h2,p,ol{margin:0}
+    h1,h2,.amount,li{font-family:Impact,Hanken,sans-serif;font-weight:900}
+    h1,h2,.amount{font-style:normal;text-transform:uppercase;line-height:1.02}
+    .amount,.single h1,.growth h1,.single h2,.featured{color:transparent;background:linear-gradient(174deg,#fffbea 15%,#bdaa90 37%,#fff9df 49%,#e7d1ac 72%,#b2a18b 94%);background-clip:text;transform:skew(-9deg);filter:drop-shadow(1px 3px 0 #33120c) drop-shadow(0 5px 4px #040102)}
+    h1{font-size:90px}.amount{font-size:168px;letter-spacing:-.028em;white-space:nowrap}
+    .ribbon{font-size:47px;line-height:1.16;margin:5px auto 0;width:fit-content;max-width:100%;padding:4px 28px 6px;transform:skew(-12deg);background:linear-gradient(90deg,#370007,#a8141c 20%,#5c070e 80%,#250306);border-block:2px solid #f25545;box-shadow:0 5px 6px #0a0001;text-shadow:0 3px 0 #290307}
+    .featured{margin:30px 0 10px;font-size:51px}
+    ol{list-style:none;padding:5px 16px;border:2px solid #8a2820;border-radius:4px;background:linear-gradient(100deg,#100908eb,#160b0bd9);box-shadow:0 9px 15px #0e0004}
+    li{min-height:56px;display:grid;grid-template-columns:52px minmax(0,1fr) 145px;align-items:center;gap:9px;padding:5px 7px;text-align:left;border-bottom:1px solid #972425;font-size:31px;line-height:1.03}
+    li:last-child{border:0}li b{color:#dcc7a4}li span{overflow-wrap:anywhere}li strong{text-align:right;white-space:nowrap}
+    .caption,.date{font-size:18px;letter-spacing:.10em;font-weight:850;text-transform:uppercase;text-shadow:0 2px 5px #000}
+    .caption{margin-top:14px}.date{position:absolute;bottom:31px;left:40px;right:40px;color:#f2dec8}
+    .photo,.growth-emblem{flex:1;min-height:0;display:grid;place-items:center;margin:10px 0}
+    .photo img,.growth-emblem img{width:200px;height:200px;object-fit:contain;border-radius:22%;box-shadow:0 12px 45px #0c0102}
+    .photo-live img{width:100%;height:100%;min-height:0;object-fit:contain;border-radius:0;box-shadow:none;mask-image:linear-gradient(#000 84%,transparent)}
+    .single h2{font-size:66px;padding:4px 5px;overflow-wrap:anywhere}.single .amount{font-size:139px}
+    .single .ribbon{font:italic 850 28px/1.2 Hanken,sans-serif}
+    .growth .amount{font-size:185px}.growth .ribbon{font-size:49px}
+    .growth-sub{margin:17px 0 10px;font-size:32px;font-style:italic;font-weight:850;text-transform:uppercase}
   </style><main class="${growth ? "growth" : producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
 }
 
@@ -148,26 +147,56 @@ await mkdir(output, { recursive: true, mode: 0o700 });
 const art = await graphics();
 const qualified = report.producers.filter(producer => producer.ap >= 8000).slice(0, 3);
 const variations = [
-  ...(hasProduction ? [{ producer: null, photo: null, file: "team-production.png" }] : []),
-  ...(hasGrowth ? [{ growth: true, file: "agency-growth.png" }] : []),
+  ...(hasProduction ? [{ title: "One Day Production", summary: fmt(report.total_ap) + " posted annual premium", file: "team-production.png" }] : []),
+  ...(hasGrowth ? [{ growth: true, title: "Agency Growth", summary: report.hires.total + " hires · " + report.hires.licensed + " licensed", file: "agency-growth.png" }] : []),
   ...await Promise.all(qualified.map(async (producer, index) => ({
-    producer, photo: await profilePhoto(producer.photo_url), file: `producer-${index + 1}.png`,
+    producer, title: producer.name, summary: fmt(producer.ap) + " posted annual premium · " + producer.deals + " deals", photo: await profilePhoto(producer.photo_url), file: `producer-${index + 1}.png`,
   }))),
 ];
 const browser = await chromium.launch();
 const images = [];
+const galleryCards = [];
 try {
-  const page = await browser.newPage({ viewport: { width: 824, height: 1030 } });
+  const page = await browser.newPage({ viewport: { width: 824, height: 1030 }, deviceScaleFactor: 1080 / 824 });
   for (const variation of variations) {
     await page.setContent(poster({ report, art, ...variation }));
     await page.evaluate(() => document.fonts.ready);
     const file = path.join(output, variation.file);
-    const png = await page.screenshot({ path: file, animations: "disabled" });
+    const shot = await page.screenshot({ animations: "disabled" });
+    // The sender accepts 1 MB per PNG. Quantize the detailed engraving as one palette.
+    let png = shot;
+    for (const colors of [256, 128, 64, 32]) {
+      if (png.length <= 1_000_000) break;
+      png = execFileSync(process.env.GALAXY_FFMPEG ?? "/opt/homebrew/bin/ffmpeg", [
+        "-v", "error", "-i", "pipe:0", "-filter_complex",
+        `split[a][b];[a]palettegen=max_colors=${colors}[p];[b][p]paletteuse=dither=bayer:bayer_scale=3`,
+        "-frames:v", "1", "-compression_level", "9", "-f", "image2pipe", "-c:v", "png", "pipe:1",
+      ], { input: shot, maxBuffer: 8_000_000 });
+    }
     if (png.length > 1_000_000) throw new Error(`Production artwork exceeds the attachment budget: ${png.length} bytes`);
+    await writeFile(file, png);
     images.push(png.toString("base64"));
+    const hash = createHash("sha256").update(png).digest("hex");
+    galleryCards.push({ title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
   }
 } finally {
   await browser.close();
+}
+if (publish || galleryOnly) {
+  const key = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
+  async function store(objectPath, type, bytes) {
+    const response = await fetch(`${baseUrl}/storage/v1/object/galaxy-award-posters/${objectPath}`, {
+      method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": type, "x-upsert": "true", "cache-control": type === "image/png" ? "31536000" : "0" },
+      body: bytes, signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error(`Could not save ${objectPath} (HTTP ${response.status})`);
+  }
+  for (const [index, card] of galleryCards.entries()) {
+    await store(card.path, "image/png", Buffer.from(images[index], "base64"));
+  }
+  // Readers discover an edition only after every referenced image is in storage.
+  await store(`editions/${day}.json`, "application/json", JSON.stringify({ day, cards: galleryCards }));
+  console.log(`Saved ${galleryCards.length} verified gallery posters for ${day}.`);
 }
 if (!publish) {
   console.log(`Rendered ${images.length} poster(s) into ${output}.`);

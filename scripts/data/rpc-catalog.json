@@ -1233,6 +1233,18 @@
         "raw": ""
       }
     ],
+    "award_poster_headline": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
     "ayro_book": [
       {
         "all": [],
@@ -6621,6 +6633,24 @@
         "required": [],
         "unnamed": false,
         "raw": "p_published_only boolean DEFAULT false"
+      }
+    ],
+    "save_award_poster_headline": [
+      {
+        "all": [
+          "p_day",
+          "p_headline",
+          "p_future",
+          "p_expected"
+        ],
+        "required": [
+          "p_day",
+          "p_headline",
+          "p_future",
+          "p_expected"
+        ],
+        "unnamed": false,
+        "raw": "p_day date, p_headline text, p_future boolean, p_expected text"
       }
     ],
     "save_my_agent_momentum_targets": [

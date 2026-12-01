@@ -4,9 +4,11 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DailyAwards from "@/pages/DailyAwards";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), download: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), download: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "member" }, isAdmin: true }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: () => api } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: api.rpc, storage: { from: () => api } } }));
+vi.mock("@/hooks/useSamPrivateAccess", () => ({ useSamPrivateAccess: () => ({ allowed: true }) }));
+vi.mock("@/lib/productionPosterImage", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/productionPosterImage")>(), withPosterHeadline: async () => new Blob(["edited-image"], { type: "image/png" }) }));
 const day = "2026-11-30";
 const path = `artwork/${day}/${"a".repeat(64)}.png`;
 const poster = { title: "Agency Growth", summary: "6 hires · 3 licensed", path };
@@ -17,6 +19,7 @@ function mount(studio = false) {
 }
 beforeEach(() => {
   cards = [poster];
+  api.rpc.mockReset().mockResolvedValue({ data: null, error: null });
   api.list.mockReset().mockResolvedValue({ data: [{ name: day + ".json" }], error: null });
   api.download.mockReset().mockImplementation(async (key: string) => ({
     data: key === path ? new Blob(["image"], { type: "image/png" }) :
@@ -34,6 +37,23 @@ describe("daily recognition", () => {
     expect(save.getAttribute("href")).toBe(screen.getByRole("img").getAttribute("src"));
     expect(save).toHaveAttribute("download", "Galaxy-2026-11-30-Agency-Growth.png");
     expect(api.download.mock.calls.map(call => call[0])).toEqual([`editions/${day}.json`, path]);
+  });
+  it("saves the owner headline on the production card only, and offers future use", async () => {
+    cards = [{ ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } },
+      { ...poster, path: path.replace("a".repeat(64), "b".repeat(64)) }];
+    api.download.mockImplementation(async (key: string) => ({
+      data: key.endsWith(".png") ? new Blob(["image"], { type: "image/png" }) : { text: async () => JSON.stringify({ day, cards }) }, error: null,
+    }));
+    api.rpc.mockImplementation(async (fn: string, args: { p_headline?: string }) => ({ data: fn === "save_award_poster_headline" ? args.p_headline : null, error: null }));
+    mount(true);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit headline" }));
+    fireEvent.change(screen.getByLabelText("Production headline"), { target: { value: "Monday production" } });
+    fireEvent.click(screen.getByLabelText("Use for future daily posters"));
+    fireEvent.click(screen.getByRole("button", { name: "Save headline" }));
+    expect(await screen.findByRole("heading", { name: "Monday production" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Agency Growth" })).toBeVisible();
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_headline", { p_day: day, p_headline: "Monday production", p_future: true, p_expected: null });
+    await waitFor(() => expect(screen.getAllByRole("link", { name: "Download PNG" }).map(a => a.getAttribute("download"))).toContain("Galaxy-2026-11-30-Monday-production.png"));
   });
   it("rejects a cross-edition image without downloading it", async () => {
     cards = [{ ...poster, path: path.replace(day, "2026-10-01") }];

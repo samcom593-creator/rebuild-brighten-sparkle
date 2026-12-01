@@ -1,6 +1,7 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Clock, Crown } from "lucide-react";
+import { Clock } from "lucide-react";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { resolveBrand } from "@/config/brand";
 import { track as trackRecruitingEvent } from "@/lib/analytics";
@@ -30,8 +31,7 @@ export default function Vsl() {
       <script id="galaxy-vsl-schema" type="application/ld+json">{JSON.stringify(schema)}</script>
       <header className="recruiting-vsl-header">
         <Link to={buildPublicRecruitingHref("/", searchParams)} className="recruiting-wordmark" aria-label={`${BRAND.legalName} home`}>
-          <Crown className="recruiting-wordmark-crown" aria-hidden="true" strokeWidth={1.5} />
-          <span>{BRAND.legalName}</span>
+          <GalaxyLogo alt="" className="h-11 w-auto" />
         </Link>
       </header>
 

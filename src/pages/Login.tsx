@@ -1,3 +1,4 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import "./login-entry.css";
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -6,7 +7,7 @@ import { motion } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Crown, Mail, Lock, Loader2, Phone } from "lucide-react";
+import { Mail, Lock, Loader2, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { GradientButton } from "@/components/ui/gradient-button";
@@ -275,11 +276,7 @@ export default function Login() {
       >
         <div className="galaxy-signin-intro">
           <Link to="/" className="inline-flex items-center gap-4 mb-6 group">
-            <span className="galaxy-signin-mark grid size-12 place-items-center"><Crown className="size-6" aria-hidden="true" /></span>
-            <div className="flex flex-col items-start leading-none">
-              <span className="text-2xl font-bold brand-gradient tracking-wider">Galaxy</span>
-              <span className="text-[11px] uppercase tracking-[0.3em] text-muted-foreground mt-1">Financial</span>
-            </div>
+            <GalaxyLogo className="h-14 w-auto" />
           </Link>
           <h1 className="galaxy-signin-title">Sign in to Galaxy</h1>
           <p className="mt-3 text-base text-muted-foreground">Access your leads, training, and production dashboard.</p>

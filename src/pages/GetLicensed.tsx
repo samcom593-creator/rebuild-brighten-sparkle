@@ -1,3 +1,4 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import "./galaxy-guide.css";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -264,10 +265,7 @@ export default function GetLicensed() {
         {/* Header */}
         <header className="galaxy-guide-intro text-center mb-8 sm:mb-10">
           <Link to="/" className="inline-flex items-center gap-2 mb-5">
-            <Crown className="h-8 w-8 sm:h-10 sm:w-10 text-primary" />
-            <span className="text-xl sm:text-2xl font-bold gradient-text">
-              Galaxy Financial
-            </span>
+            <GalaxyLogo className="h-12 w-auto" />
           </Link>
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-3 leading-tight">
             {firstName ? (

@@ -195,12 +195,6 @@
 }
 .galaxy-sidebar-brand,
 .galaxy-sidebar-actions { background: hsl(var(--workspace-rail-control)); }
-.galaxy-sidebar .galaxy-brand-mark {
-  background: hsl(var(--tone-good) / 0.16);
-  color: hsl(var(--tone-good));
-  border: 1px solid hsl(var(--tone-good) / 0.35);
-}
-.galaxy-sidebar .galaxy-wordmark { font-style: normal; letter-spacing: -0.035em; }
 .galaxy-sidebar .galaxy-search-trigger {
   background: hsl(var(--workspace-rail-control));
   border-radius: 0.7rem;

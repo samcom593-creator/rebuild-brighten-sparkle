@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
-  <!-- Link-share card (og:image / twitter:image). Rendered to galaxy-recruiting-20261126.jpg by
+  <!-- Link-share card (og:image / twitter:image). Rendered to galaxy-recruiting-orbit.jpg by
        scripts/render-share-card.mjs; check:share-card fails if this file changes without a
-       re-render, or if #wordmark stops matching platformName in src/config/brand.ts. -->
+       re-render, or if #wordmark stops matching legalName in src/config/brand.ts. -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#0a0a0a"/>
@@ -22,8 +22,9 @@
   <rect width="1200" height="630" fill="url(#bg)"/>
   <rect width="1200" height="630" fill="url(#glow)"/>
 
-  <text id="wordmark" x="600" y="175" font-family="Syne, sans-serif" font-weight="800" font-size="112" fill="#ffffff" text-anchor="middle" letter-spacing="8">GALAXY</text>
-  <text x="600" y="236" font-family="Hanken Grotesk, sans-serif" font-weight="700" font-size="38" fill="#ef3340" text-anchor="middle" letter-spacing="14">FINANCIAL</text>
+  <image href="/img/galaxy-financial-logo.webp" x="327" y="40" width="546" height="211">
+    <title id="wordmark">GALAXY FINANCIAL</title>
+  </image>
 
   <text x="600" y="330" font-family="Hanken Grotesk, sans-serif" font-weight="800" font-size="52" fill="#ffffff" text-anchor="middle">WHERE WINNING</text>
   <text x="600" y="390" font-family="Hanken Grotesk, sans-serif" font-weight="800" font-size="52" fill="#ffffff" text-anchor="middle">AGENCIES ARE BUILT.</text>

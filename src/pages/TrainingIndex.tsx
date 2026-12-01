@@ -1,9 +1,9 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import "./galaxy-guide.css";
 import { Link } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { motion } from "framer-motion";
 import {
-  Crown,
   BookOpen,
   GraduationCap,
   Headphones,
@@ -141,8 +141,7 @@ export default function TrainingIndex() {
           </Link>
 
           <div className="flex items-center gap-2 mb-4">
-            <Crown className="h-8 w-8 text-primary" />
-            <span className="text-xl font-bold gradient-text">Galaxy Financial</span>
+            <GalaxyLogo className="h-12 w-auto" />
           </div>
 
           <div className="flex items-center gap-2 mb-3">

@@ -1,6 +1,7 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, Cloud, Loader2, LogOut, Search, Star } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Loader2, LogOut, Search, Star } from "lucide-react";
 import { isSamEmail } from "@/lib/samOnly";
 import { useAuth } from "@/hooks/useAuth";
 import { useRolePreview } from "@/hooks/useRolePreview";
@@ -259,17 +260,10 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
           <Link
             to="/dashboard"
             onClick={mobile ? onToggle : undefined}
-            aria-label={collapsed ? brand.legalName : undefined}
+            aria-label={brand.legalName}
             className="galaxy-brand-link flex min-w-0 items-center gap-3"
           >
-            <span className="galaxy-brand-mark grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-              <Cloud className="h-[18px] w-[18px]" strokeWidth={2.25} />
-            </span>
-            {!collapsed && (
-              <span className="min-w-0 leading-none">
-                <span className="galaxy-wordmark block truncate text-[15px] font-extrabold italic uppercase tracking-tight text-foreground">{brand.legalName}</span>
-              </span>
-            )}
+            <GalaxyLogo alt="" markOnly={collapsed} className={collapsed ? "size-9 rounded-lg" : "h-11 w-auto"} />
           </Link>
         </div>
 

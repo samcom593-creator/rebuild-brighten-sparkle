@@ -1,6 +1,5 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Link, useSearchParams } from "react-router-dom";
-import { Crown } from "lucide-react";
-import { resolveBrand } from "@/config/brand";
 import { track } from "@/lib/analytics";
 import { buildPublicRecruitingHref } from "@/lib/publicRecruitingFlow";
 import "./recruiting-funnel.css";
@@ -21,15 +20,13 @@ const partnerPaths = [
 
 export function HeroSection() {
   const [searchParams] = useSearchParams();
-  const brand = resolveBrand();
 
   return (
     <section className="dark recruiting-funnel recruiting-hero" aria-labelledby="recruiting-headline">
       <Link to="/login" className="recruiting-login">Agent Login</Link>
       <div className="recruiting-hero-intro">
-        <div className="recruiting-wordmark" aria-label={brand.legalName}>
-          <Crown className="recruiting-wordmark-crown" aria-hidden="true" strokeWidth={1.5} />
-          <span>{brand.legalName}</span>
+        <div className="recruiting-wordmark">
+          <GalaxyLogo className="h-12 w-auto" />
         </div>
 
         <h1 id="recruiting-headline" className="recruiting-headline">

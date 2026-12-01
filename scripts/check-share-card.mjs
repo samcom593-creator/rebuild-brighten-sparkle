@@ -12,7 +12,7 @@
 //     scripts/data/share-card.json, and that file exists at a size chat apps will preview.
 //  2. The SVG's sha256 matches the one recorded at render time. An SVG edited without
 //     re-rendering means the image people see is not the SVG anyone reads.
-//  3. The SVG's #wordmark equals platformName in src/config/brand.ts, uppercased. The next
+//  3. The SVG's #wordmark equals legalName in src/config/brand.ts, uppercased. The next
 //     rename changes brand.ts, and this goes red until the card is re-rendered.
 //
 // Fix for any failure: edit public/galaxy-recruit-og.svg if needed, then
@@ -63,10 +63,17 @@ else {
 }
 
 const brandSrc = read("src/config/brand.ts");
-const platform = brandSrc.slice(brandSrc.indexOf("export const APEX_BRAND")).match(/platformName:\s*"([^"]+)"/)?.[1];
-const wordmark = svg.match(/<text\b[^>]*\bid="wordmark"[^>]*>([^<]*)<\/text>/)?.[1]?.trim();
-if (!platform) problems.push("could not read platformName from src/config/brand.ts");
-else if (wordmark !== platform.toUpperCase()) problems.push(`share card #wordmark is ${JSON.stringify(wordmark ?? null)}, brand.ts platformName is "${platform}"`);
+const brandName = brandSrc.slice(brandSrc.indexOf("export const APEX_BRAND")).match(/legalName:\s*"([^"]+)"/)?.[1];
+const wordmark = svg.match(/<title\b[^>]*\bid="wordmark"[^>]*>([^<]*)<\/title>/)?.[1]?.trim();
+if (!brandName) problems.push("could not read legalName from src/config/brand.ts");
+else if (wordmark !== brandName.toUpperCase()) problems.push(`share card #wordmark is ${JSON.stringify(wordmark ?? null)}, brand.ts legalName is "${brandName}"`);
+
+const logo = "public/img/galaxy-financial-logo.webp";
+if (!svg.includes('href="/img/galaxy-financial-logo.webp"') || !existsSync(resolve(ROOT, logo))) {
+  problems.push("share card must reference the website logo");
+} else if (createHash("sha256").update(readFileSync(resolve(ROOT, logo))).digest("hex") !== manifest.logo_sha256) {
+  problems.push("website logo changed since the share card was rendered");
+}
 
 if (problems.length) {
   console.error("check:share-card FAILED\n  " + problems.join("\n  ") + "\n  Fix: node scripts/render-share-card.mjs, then commit the SVG, image and scripts/data/share-card.json together.");

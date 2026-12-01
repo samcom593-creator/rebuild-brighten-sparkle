@@ -1,7 +1,8 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { CheckCircle2, Crown, Calendar, Sparkles } from "lucide-react";
+import { CheckCircle2, Calendar, Sparkles } from "lucide-react";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { CalendlyEmbed } from "@/components/landing/CalendlyEmbed";
@@ -150,8 +151,7 @@ export function ApplicationConfirmationV2({
               <CheckCircle2 className="h-8 w-8 text-primary" />
             </div>
             <div className="flex items-center justify-center gap-2">
-              <Crown className="h-5 w-5 text-primary" />
-              <span className="text-base font-semibold gradient-text">Galaxy Financial</span>
+              <GalaxyLogo className="h-11 w-auto" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold leading-tight">
               {snap ? firstName ? <>{firstName}, your application is <span className="gradient-text">in.</span></> : <>Application <span className="gradient-text">received.</span></> : <>Your application <span className="gradient-text">next step.</span></>}

@@ -28,7 +28,6 @@
 }
 .galaxy-sidebar-brand { border-color: hsl(var(--border) / 0.6); }
 .galaxy-brand-link { min-height: var(--galaxy-control-height); }
-.galaxy-brand-mark { border-radius: var(--apex-r-md); }
 .galaxy-sidebar-search { padding: 0.875rem 0.75rem 0; }
 .galaxy-sidebar .galaxy-search-trigger {
   background: hsl(var(--background));

@@ -1,11 +1,11 @@
 .recruiting-funnel {
-  --funnel-black: hsl(163 20% 7%);
-  --funnel-panel: hsl(160 15% 12%);
+  --funnel-black: hsl(0 0% 4%);
+  --funnel-panel: hsl(0 11% 8%);
   --funnel-white: hsl(0 0% 98%);
-  --funnel-muted: hsl(153 10% 75%);
-  --funnel-accent: hsl(149 68% 27%);
-  --funnel-accent-hover: hsl(149 63% 31%);
-  --funnel-accent-light: hsl(146 70% 70%);
+  --funnel-muted: hsl(0 4% 77%);
+  --funnel-accent: hsl(354 85% 44%);
+  --funnel-accent-hover: hsl(354 90% 40%);
+  --funnel-accent-light: hsl(354 92% 69%);
   --funnel-line: hsl(0 0% 100% / 0.14);
   color: var(--funnel-white);
   background-color: var(--funnel-black);
@@ -47,10 +47,17 @@
   content: "";
   background-image:
     linear-gradient(to bottom, transparent 75%, var(--funnel-black)),
-    linear-gradient(hsl(163 20% 7% / 0.7), hsl(163 20% 7% / 0.68)),
+    linear-gradient(hsl(0 0% 3% / 0.42), hsl(0 0% 3% / 0.66)),
     url("/img/recruiting-reference-background.webp");
   background-position: center top;
   background-size: cover;
+}
+.recruiting-hero::before {
+  background-image:
+    linear-gradient(to bottom, transparent 65%, hsl(0 0% 4% / 0.82)),
+    linear-gradient(90deg, hsl(0 0% 3% / 0.7), hsl(0 0% 3% / 0.35) 70%, hsl(0 0% 3% / 0.15)),
+    url("/img/galaxy-scarlet-hundreds.webp");
+  background-position: center, center, right center;
 }
 .recruiting-hero-intro {
   position: relative;
@@ -78,7 +85,7 @@
   line-height: 1.2;
   text-transform: uppercase;
 }
-.recruiting-wordmark-crown { width: 2rem; height: 2rem; flex-shrink: 0; }
+.recruiting-wordmark-crown { color: var(--funnel-accent-light); width: 2rem; height: 2rem; flex-shrink: 0; }
 .recruiting-headline { width: min(100%, 44rem); margin: 0; line-height: 1; }
 .recruiting-headline img { display: block; width: 100%; height: auto; }
 .recruiting-hero-promise { max-width: 38rem; margin: 0.75rem 0 0; color: var(--funnel-white); font-size: clamp(1rem, 1.7vw, 1.25rem); text-wrap: balance; }
@@ -89,6 +96,7 @@
   border: 1px solid var(--funnel-line);
   border-radius: 1.1rem;
   background-color: var(--funnel-panel);
+  border-top-color: var(--funnel-accent);
 }
 .recruiting-license-choice h2 { margin: 0 0 1.5rem; font-size: clamp(1.35rem, 2.25vw, 1.875rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; text-wrap: balance; }
 .recruiting-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
@@ -101,8 +109,10 @@
   border: 1px solid transparent;
   border-radius: 0.75rem;
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 850;
   line-height: 1.35;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   text-align: center;
   text-decoration: none;
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
@@ -128,6 +138,12 @@
   .recruiting-hero-intro { padding-block: 5.5rem 1.5rem; }
 }
 @media (max-width: 639px) {
+  .recruiting-hero::before {
+    background-image:
+      linear-gradient(to bottom, hsl(0 0% 4% / 0.74), hsl(0 0% 4% / 0.45) 58%, hsl(0 0% 4% / 0.8)),
+      url("/img/galaxy-scarlet-hundreds-mobile.webp");
+    background-position: center, right center;
+  }
   .recruiting-hero-intro { padding: 5.5rem 1rem 2rem; }
   .recruiting-wordmark { min-height: 2rem; margin-bottom: 0.75rem; font-size: 0.95rem; }
   .recruiting-wordmark-crown { width: 1.75rem; height: 1.75rem; }

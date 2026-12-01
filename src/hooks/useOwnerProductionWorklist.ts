@@ -7,9 +7,9 @@ export function useOwnerProductionWorklist(start: string, end: string, viewer: s
     queryKey: ["owner-production-worklist", start, end, viewer],
     enabled,
     staleTime: 60_000,
-    retry: 1,
-    queryFn: async (): Promise<Worklist> => {
-      const { data, error } = await supabase.rpc("owner_production_worklist", { p_start: start, p_end: end });
+    retry: false,
+    queryFn: async ({ signal }): Promise<Worklist> => {
+      const { data, error } = await supabase.rpc("owner_production_worklist", { p_start: start, p_end: end }).abortSignal(signal);
       if (error) throw error;
       if (!data) throw new Error("No worklist received");
       return data as unknown as Worklist;

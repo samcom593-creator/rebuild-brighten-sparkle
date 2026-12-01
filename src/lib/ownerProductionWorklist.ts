@@ -63,10 +63,10 @@ export function matchesHireLens(hire: ProductionHire, lens: HireLens): boolean {
 
 export function getHireIntervention(hire: ProductionHire, today: string, degraded: boolean) {
   const person = `/dashboard/team?person=${encodeURIComponent(hire.agent_id)}`;
-  const fieldLate = !hire.field_day && today > hire.field_due;
+  const fieldDue = !hire.field_day && today >= hire.field_due;
   const dealLate = !hire.first_deal && today > hire.deal_due;
   const followUpDue = !!hire.follow_up_on && hire.follow_up_on <= today;
-  const urgent = !hire.inactive_reason && (fieldLate || dealLate || !hire.manager_name || followUpDue);
+  const urgent = !hire.inactive_reason && (fieldDue || dealLate || !hire.manager_name || followUpDue);
   const checkpoint = !hire.field_day ? hire.field_due : !hire.first_deal ? hire.deal_due : null;
   const result = (action: string, detail: string, href: string | null = person) => ({ action, detail, href, urgent, checkpoint });
 

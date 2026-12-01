@@ -501,7 +501,6 @@
   "get_daily_production_targets": "jsonb",
   "get_owner_advance_forecast": "jsonb",
   "get_my_agent_momentum": "jsonb",
-  "leaderboard_agency_growth": "jsonb",
   "my_readymode_recordings": "jsonb",
   "save_my_agent_momentum_targets": "jsonb",
   "record_my_agent_call_review": "jsonb",
@@ -20074,6 +20073,46 @@
     "g",
     "public"
    ]
+  },
+  "leaderboard_agency_growth.agency_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.agency_name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.direct_count": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.direct_hires": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.hires": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.indirect_count": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.prior_rank": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.rank": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.recruits": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "leaderboard_agency_growth.referrals": {
+   "candidates": [],
+   "body_literals": []
   },
   "leaderboard_board.agency": {
    "candidates": [

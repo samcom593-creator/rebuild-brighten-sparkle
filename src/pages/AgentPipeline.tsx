@@ -14,6 +14,7 @@ import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -620,50 +621,35 @@ export default function AgentPipeline() {
 
   return (
     <>
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-md bg-primary/10">
-              <Users className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold">My Pipeline</h1>
-              <p className="text-muted-foreground text-sm">
-                Track recruits through licensing — live, real-time
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {(isManager || isAdmin) && (
-              <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
-                <Button variant={teamMode === "mine" ? "secondary" : "ghost"} size="sm"
-                  onClick={() => { setTeamMode("mine"); playSound("click"); }} className="h-8 gap-1.5">
-                  <User className="h-3.5 w-3.5" />My Recruits
-                </Button>
-                <Button variant={teamMode === "team" ? "secondary" : "ghost"} size="sm"
-                  onClick={() => { setTeamMode("team"); playSound("click"); }} className="h-8 gap-1.5">
-                  <UsersRound className="h-3.5 w-3.5" />Full Team
-                </Button>
-              </div>
-            )}
-            <Button variant="ghost" size="sm" onClick={() => { setShowFunnel((v) => !v); playSound("click"); }}
-              className={cn("h-8 gap-1.5", showFunnel && "bg-primary/10 text-primary")}>
-              <TrendingUp className="h-3.5 w-3.5" />
-              Funnel
+      <PageHeader title="My Pipeline" subtitle="Follow recruits through licensing and reach out when they stall."
+        icon={<Users className="size-4" aria-hidden />} tone="royal" accent="purple" />
+      <div className="galaxy-card mb-6 flex flex-wrap items-center gap-2 border p-3">
+        {(isManager || isAdmin) && (
+          <div role="group" aria-label="Recruit scope" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+            <Button variant={teamMode === "mine" ? "secondary" : "ghost"} aria-pressed={teamMode === "mine"} size="sm"
+              onClick={() => { setTeamMode("mine"); playSound("click"); }} className="min-h-11 gap-1.5">
+              <User className="size-4" aria-hidden />My Recruits
             </Button>
-            <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
-              <Button variant={viewMode === "list" ? "secondary" : "ghost"} size="sm"
-                onClick={() => { setViewMode("list"); playSound("click"); }} className="h-8">
-                <List className="h-4 w-4 mr-1" />List
-              </Button>
-              <Button variant={viewMode === "kanban" ? "secondary" : "ghost"} size="sm"
-                onClick={() => { setViewMode("kanban"); playSound("click"); }} className="h-8">
-                <LayoutGrid className="h-4 w-4 mr-1" />Kanban
-              </Button>
-            </div>
+            <Button variant={teamMode === "team" ? "secondary" : "ghost"} aria-pressed={teamMode === "team"} size="sm"
+              onClick={() => { setTeamMode("team"); playSound("click"); }} className="min-h-11 gap-1.5">
+              <UsersRound className="size-4" aria-hidden />Full Team
+            </Button>
           </div>
+        )}
+        <div role="group" aria-label="Pipeline view" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+          <Button variant={viewMode === "list" ? "secondary" : "ghost"} aria-pressed={viewMode === "list"} size="sm"
+            onClick={() => { setViewMode("list"); playSound("click"); }} className="min-h-11">
+            <List className="mr-1 size-4" aria-hidden />List
+          </Button>
+          <Button variant={viewMode === "kanban" ? "secondary" : "ghost"} aria-pressed={viewMode === "kanban"} size="sm"
+            onClick={() => { setViewMode("kanban"); playSound("click"); }} className="min-h-11">
+            <LayoutGrid className="mr-1 size-4" aria-hidden />Kanban
+          </Button>
         </div>
+        <Button variant="outline" size="sm" aria-expanded={showFunnel} onClick={() => { setShowFunnel((v) => !v); playSound("click"); }}
+          className={cn("min-h-11 gap-1.5 sm:ml-auto", showFunnel && "bg-primary/10 text-primary")}>
+          <TrendingUp className="size-4" aria-hidden />Funnel
+        </Button>
       </div>
 
       {/* ── At-risk banner ──────────────────────────────────────────────────── */}

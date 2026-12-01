@@ -1233,6 +1233,18 @@
         "raw": ""
       }
     ],
+    "award_poster_amount": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
     "award_poster_headline": [
       {
         "all": [
@@ -6641,6 +6653,22 @@
         "required": [],
         "unnamed": false,
         "raw": "p_published_only boolean DEFAULT false"
+      }
+    ],
+    "save_award_poster_amount": [
+      {
+        "all": [
+          "p_day",
+          "p_amount",
+          "p_expected"
+        ],
+        "required": [
+          "p_day",
+          "p_amount",
+          "p_expected"
+        ],
+        "unnamed": false,
+        "raw": "p_day date, p_amount numeric, p_expected numeric"
       }
     ],
     "save_award_poster_headline": [

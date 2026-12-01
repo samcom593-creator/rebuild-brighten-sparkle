@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { PosterHeadlineEditor } from "@/components/awards/PosterHeadlineEditor";
-import { type HeadlineBox, isHeadlineBox, withPosterHeadline } from "@/lib/productionPosterImage";
+import { type HeadlineBox, isHeadlineBox, withPosterEdits, posterDollars } from "@/lib/productionPosterImage";
 import "./daily-awards.css";
 
 const AwardsGallery = lazy(() => import("./AwardsGallery"));
@@ -14,7 +14,7 @@ const WinPostStudio = lazy(() => import("./WinPostStudio"));
 const bucket = () => supabase.storage.from("galaxy-award-posters");
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const formatDay = (day: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" }).format(new Date(day + "T12:00:00Z"));
-interface Poster { title: string; summary: string; path: string; headlineBox?: HeadlineBox }
+interface Poster { title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; printedAmount?: number }
 
 async function editionDays() {
   const { data, error } = await bucket().list("editions", { limit: 31, sortBy: { column: "name", order: "desc" } });
@@ -29,6 +29,7 @@ async function loadEdition(day: string): Promise<Poster[]> {
   if (!dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) || !edition.cards.length ||
     !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
       (card.headlineBox === undefined || isHeadlineBox(card.headlineBox)) &&
+      (card.amountBox === undefined || (isHeadlineBox(card.amountBox) && Number.isFinite(card.printedAmount) && card.printedAmount! >= 0)) &&
       typeof card.path === "string" && card.path.startsWith(`artwork/${day}/`) && /^[a-f0-9]{64}\.png$/.test(card.path.slice(`artwork/${day}/`.length)))) {
     throw new Error("Invalid poster edition");
   }
@@ -37,6 +38,21 @@ async function loadEdition(day: string): Promise<Poster[]> {
 
 function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: string; day: string; studio: boolean }) {
   const box = poster.headlineBox;
+  // Older team editions already printed the total and recorded the position of the ribbon below it.
+  const printed = poster.summary.match(/^(\$[\d,]+) posted annual premium(?: · ★ First month:|$)/);
+  const originalAmount = poster.printedAmount ?? (printed ? Number(printed[1].replace(/[$,]/g, "")) : undefined);
+  const amountBox = poster.amountBox ?? (box && printed && box.y > 162
+    ? { x: 0, y: 162, width: 1080, height: box.y - 162 } : undefined);
+  const amount = useQuery({
+    queryKey: ["award-poster-amount", userId, day], enabled: Boolean(amountBox), staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("award_poster_amount", { p_day: day });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const summary = amountBox && amount.data != null
+    ? poster.summary.replace(/^\$[\d,.]+/, posterDollars(amount.data)) : poster.summary;
   const headline = useQuery({
     queryKey: ["award-poster-headline", userId, day], enabled: Boolean(box), staleTime: 30_000,
     queryFn: async () => {
@@ -55,15 +71,19 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
       return data;
     }, staleTime: Infinity, retry: 1,
   });
-  const edited = Boolean(box && title !== poster.title);
+  const headlineEdit = box && title !== poster.title ? { box, text: title } : undefined;
+  const amountEdit = amountBox && amount.data != null && amount.data !== originalAmount ? { box: amountBox, value: amount.data } : undefined;
+  const edited = Boolean(headlineEdit || amountEdit);
   const editedImage = useQuery({
-    queryKey: ["award-poster-edited", userId, poster.path, title], enabled: edited && Boolean(original.data),
-    queryFn: () => withPosterHeadline(original.data!, box!, title), staleTime: Infinity, retry: false,
+    queryKey: ["award-poster-edited", userId, poster.path, title, amount.data ?? null], enabled: edited && Boolean(original.data),
+    queryFn: () => withPosterEdits(original.data!, { headline: headlineEdit, amount: amountEdit }), staleTime: Infinity, retry: false,
   });
-  const data = box && !headline.isSuccess ? undefined : edited ? editedImage.data : original.data;
-  const isError = original.isError || (box && headline.isError) || (edited && editedImage.isError);
+  const waiting = (box && !headline.isSuccess) || (amountBox && !amount.isSuccess);
+  const data = waiting ? undefined : edited ? editedImage.data : original.data;
+  const isError = original.isError || (box && headline.isError) || (amountBox && amount.isError) || (edited && editedImage.isError);
   const retry = () => {
     if (original.isError) void original.refetch();
+    if (amount.isError) void amount.refetch();
     if (headline.isError) void headline.refetch();
     if (editedImage.isError) void editedImage.refetch();
   };
@@ -80,12 +100,12 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
   const file = data && new File([data], filename, { type: "image/png" });
   const canShare = Boolean(file && navigator.canShare?.({ files: [file] }));
   return <figure className="daily-awards__card">
-    {src ? <img src={src} alt={`${title}. ${poster.summary}.`} width="1080" height="1350" /> :
+    {src ? <img src={src} alt={`${title}. ${summary}.`} width="1080" height="1350" /> :
       <div className="daily-awards__placeholder">{isError
         ? <Button variant="outline" onClick={retry}>Retry image</Button>
         : <span role="status">Loading poster…</span>}</div>}
     <figcaption>
-      <h2>{title}</h2><p>{poster.summary}</p>
+      <h2>{title}</h2><p>{summary}</p>
       <div className="daily-awards__actions">
         {src && <Button asChild size="sm" variant="outline"><a href={src} download={filename}><Download /> Download PNG</a></Button>}
         {canShare && <Button size="sm" variant="outline" onClick={async () => {
@@ -94,7 +114,8 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
           catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setShareError(true); }
         }}><Share2 /> Share</Button>}
       </div>
-      {studio && box && headline.isSuccess && <PosterHeadlineEditor day={day} title={title} saved={headline.data} userId={userId} />}
+      {studio && box && headline.isSuccess && <PosterHeadlineEditor day={day} title={title} saved={headline.data} userId={userId}
+        amount={amountBox && amount.isSuccess && originalAmount !== undefined ? { original: originalAmount, saved: amount.data } : undefined} />}
       {shareError && <p role="alert">Sharing failed. Download the PNG to save your copy.</p>}
     </figcaption>
   </figure>;

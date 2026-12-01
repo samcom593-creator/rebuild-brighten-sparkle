@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { ProductionSpotlightSequence } from "@/components/celebrations/ProductionSpotlightSequence";
 import { DailyProductionSpotlight } from "@/components/celebrations/DailyProductionSpotlight";
 
 const context = vi.hoisted(() => ({ day: "2026-12-02", userId: "spotlight-agent", calls: 0, available: true }));
@@ -37,6 +38,28 @@ describe("daily production spotlight", () => {
     expect(context.calls).toBe(calls);
     second.unmount();
     timeout.mockRestore();
+  });
+
+  it("pages through all nine producers, drops the runners, then focuses the winning card for five seconds", () => {
+    vi.useFakeTimers();
+    try {
+      const leaders = Array.from({ length: 9 }, (_, i) => ({ id: String(i), name: "Producer " + (i + 1), ap: 9000 - i * 1000, deals: 9 - i }));
+      const close = vi.fn();
+      render(<ProductionSpotlightSequence result={{ day: "2026-11-30", producer: { ...leaders[0], photo_url: null }, leaders }} onClose={close} />);
+      expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
+      expect(screen.getByText("Producer 5")).toBeVisible();
+      act(() => vi.advanceTimersByTime(2800));
+      expect(screen.getByText("Producer 9")).toBeVisible();
+      expect(screen.getByText("Producer 1")).toBeVisible();
+      act(() => vi.advanceTimersByTime(2800));
+      expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
+      expect(screen.queryByText("Producer 9")).toBeNull();
+      expect(screen.getByText("Producer 1")).toBeVisible();
+      act(() => vi.advanceTimersByTime(4999));
+      expect(close).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(1));
+      expect(close).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
   });
 
   it("uses the backup recap only when verified poster data is unavailable", async () => {

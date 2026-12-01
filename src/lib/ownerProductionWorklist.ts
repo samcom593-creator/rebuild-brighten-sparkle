@@ -41,6 +41,7 @@ export interface OwnerProductionWorklist {
   deals_goal: number;
   licensed_hires_today: number;
   producers_at_goal_today: number;
+  producers_at_goal?: Array<Pick<ProductionFollowUp, "agent_id" | "name" | "deals_today">>;
   production_degraded: boolean;
   has_verified_payouts: boolean;
   hires: ProductionHire[];

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { useMyRecruitingLink } from "@/components/invitations/invitationApi";
 import { ownLinkUrl, PUBLIC_SITE } from "@/lib/recruitLinks";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -145,25 +146,37 @@ export default function ContractingDownlines() {
 
   // ── 4. Board + edit ────────────────────────────────────────────────────────────────────────
   const [editing, setEditing] = useState<BoardRow | null>(null);
+  const [editMode, setEditMode] = useState<"comp" | "request">("request");
   const [edit, setEdit] = useState<Record<Field, string> & { comp_pct: string; reason: string }>({ ...EMPTY, comp_pct: "", reason: "" });
   const [editBusy, setEditBusy] = useState(false);
   const [editProblem, setEditProblem] = useState<{ field: string; text: string; suggestion?: string } | null>(null);
-  const openEdit = (r: BoardRow) => { setEditing(r); setEditProblem(null); setEdit({ first_name: r.first_name ?? "", last_name: r.last_name ?? "", email: r.email ?? "", phone: r.phone ? maskUsPhoneInput(formatPhoneDisplay(r.phone)) : "", npn: r.npn ?? "", comp_pct: r.comp_pct != null ? String(r.comp_pct) : "", reason: "" }); };
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const openEdit = (r: BoardRow, mode: "comp" | "request", trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditMode(mode); setEditing(r); setEditProblem(null); setEdit({ first_name: r.first_name ?? "", last_name: r.last_name ?? "", email: r.email ?? "", phone: r.phone ? maskUsPhoneInput(formatPhoneDisplay(r.phone)) : "", npn: r.npn ?? "", comp_pct: r.comp_pct != null ? String(r.comp_pct) : "", reason: "" }); };
+  const compChanged = Boolean(edit.comp_pct && Number(edit.comp_pct) !== editing?.comp_pct);
   const saveEdit = async () => {
     if (!editing?.agent_id) return;
+    if ((editMode === "comp" && !compChanged) || (compChanged && !edit.reason.trim())) {
+      setEditProblem({ field: "comp_pct", text: compChanged ? "Enter a reason for changing compensation." : "Choose a different compensation rate." });
+      return;
+    }
+    setEditProblem(null);
     setEditBusy(true);
     try {
       const payload: Record<string, unknown> = { agent_id: editing.agent_id };
-      if (edit.first_name !== (editing.first_name ?? "")) payload.first_name = edit.first_name;
-      if (edit.last_name !== (editing.last_name ?? "")) payload.last_name = edit.last_name;
-      if (edit.email.trim().toLowerCase() !== (editing.email ?? "")) payload.email = edit.email.trim();
-      if (edit.phone.replace(/\D/g, "") !== (editing.phone ?? "").replace(/\D/g, "").replace(/^1/, "")) payload.phone = edit.phone;
-      if (edit.npn.replace(/\D/g, "") !== (editing.npn ?? "")) payload.npn = edit.npn;
-      if (edit.comp_pct && Number(edit.comp_pct) !== editing.comp_pct) payload.comp_pct = Number(edit.comp_pct);
+      if (editMode === "request") {
+        if (edit.first_name !== (editing.first_name ?? "")) payload.first_name = edit.first_name;
+        if (edit.last_name !== (editing.last_name ?? "")) payload.last_name = edit.last_name;
+        if (edit.email.trim().toLowerCase() !== (editing.email ?? "")) payload.email = edit.email.trim();
+        if (edit.phone.replace(/\D/g, "") !== (editing.phone ?? "").replace(/\D/g, "").replace(/^1/, "")) payload.phone = edit.phone;
+        if (edit.npn.replace(/\D/g, "") !== (editing.npn ?? "")) payload.npn = edit.npn;
+      }
+      if (compChanged) payload.comp_pct = Number(edit.comp_pct);
       if (edit.reason.trim()) payload.reason = edit.reason.trim();
       const r = await contractingDownlines.update(payload);
       if (r.data?.ok) { toast.success(r.data.queued ? `Saved. Update queued for MGN's "Update Agent" tab (${(r.data.changes ?? []).join(", ")}).` : r.data.message ?? "Saved on the roster."); setEditing(null); void qc.invalidateQueries({ queryKey: ["contracting-downlines"] }); }
       else setEditProblem({ field: r.data?.field ?? "form", text: r.data?.message ?? r.error ?? "Not saved.", suggestion: r.data?.suggestion });
+    } catch {
+      setEditProblem({ field: "form", text: "The update could not be confirmed. Refresh the board before retrying." });
     } finally { setEditBusy(false); }
   };
   const addRowToSheet = async (r: BoardRow) => {
@@ -303,13 +316,13 @@ export default function ContractingDownlines() {
         </div>
         {ignored.length ? <p className="text-xs text-muted-foreground">Ignored columns (not read): {ignored.join(", ")}.</p> : null}
         {grid.length ? (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-xs">
-              <thead className="bg-muted/40 text-left"><tr><th className="p-2">Name</th><th className="p-2">NPN</th><th className="p-2">Email</th><th className="p-2">Mobile</th><th className="p-2">Comp</th><th className="p-2">Verdict</th></tr></thead>
+          <div className="rounded-lg border border-border md:overflow-x-auto">
+            <table className="block w-full text-sm md:table md:text-xs">
+              <thead className="sr-only bg-muted/40 text-left md:not-sr-only md:table-header-group"><tr><th className="p-2">Name</th><th className="p-2">NPN</th><th className="p-2">Email</th><th className="p-2">Mobile</th><th className="p-2">Comp</th><th className="p-2">Verdict</th></tr></thead>
               <tbody>
                 {grid.map((r) => { const key = String(r.row_key); const v = gridVerdicts[key]; return (
-                  <tr key={key} className="border-t border-border align-top">
-                    <td className="p-2 whitespace-nowrap">{r.first_name} {r.last_name}{r.request_type === "transfer" ? <span className="ml-1 text-muted-foreground">(transfer)</span> : null}</td>
+                  <tr key={key} className="grid grid-cols-[minmax(0,1fr)_auto] border-t border-border align-top first:border-t-0 md:table-row">
+                    <td className="order-1 min-w-0 break-words p-2 md:table-cell">{r.first_name} {r.last_name}{r.request_type === "transfer" ? <span className="ml-1 text-muted-foreground">(transfer)</span> : null}</td>
                     <td className="p-2 font-mono">{r.npn}</td>
                     <td className="p-2">{r.email}</td>
                     <td className="p-2 whitespace-nowrap">{r.phone}</td>
@@ -346,17 +359,21 @@ export default function ContractingDownlines() {
         </div>
         <p className="text-xs text-muted-foreground">A sheet receipt confirms submission to MGN. Carrier approval is confirmed separately on the agent&apos;s contracting review.</p>
         {boardQ.isLoading ? <p className="text-sm text-muted-foreground" role="status">Loading…</p> : boardQ.isError ? <p className="text-sm text-destructive" role="alert">The board did not load. <button type="button" className="underline" onClick={() => void boardQ.refetch()}>Try again</button></p> : !board.length ? <p className="text-sm text-muted-foreground">No downlines yet.</p> : (
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full text-xs">
-              <thead className="bg-muted/40 text-left"><tr><th className="p-2">Name</th><th className="p-2">Status</th><th className="p-2">NPN</th><th className="p-2">Comp</th><th className="p-2"></th></tr></thead>
-              <tbody>
+          <div className="rounded-lg border border-border md:overflow-x-auto">
+            <table className="block w-full text-sm md:table md:text-xs">
+              <thead className="sr-only bg-muted/40 text-left md:not-sr-only md:table-header-group"><tr><th className="p-2">Name</th><th className="p-2">Status</th><th className="p-2">NPN</th><th className="p-2">Comp</th><th className="p-2"></th></tr></thead>
+              <tbody className="block md:table-row-group">
                 {[...board].sort((a, b) => STAGE_ORDER[downlineStage(a).key] - STAGE_ORDER[downlineStage(b).key] || a.display_name.localeCompare(b.display_name)).map((r) => { const st = downlineStage(r); const rowKey = r.agent_id ?? r.intake_id ?? r.display_name; return (
-                  <tr key={rowKey} className="border-t border-border align-top">
-                    <td className="p-2 whitespace-nowrap">{r.display_name}<div className="text-muted-foreground">{r.email}</div></td>
-                    <td className="p-2 min-w-48"><span className={cn("font-medium", st.tone === "ok" && "text-emerald-500", st.tone === "warn" && "text-amber-500", st.tone === "pending" && "text-sky-500", st.tone === "muted" && "text-muted-foreground")}>{st.label}</span><div className="text-muted-foreground">{st.hint}</div></td>
-                    <td className="p-2 font-mono">{r.npn ?? "—"}</td>
-                    <td className="p-2 whitespace-nowrap">{r.comp_pct != null ? `${r.comp_pct}%` : `${actor.default_pct}%`}</td>
-                    <td className="p-2 whitespace-nowrap">
+                  <tr key={rowKey} className="grid grid-cols-[minmax(0,1fr)_auto] border-t border-border align-top first:border-t-0 md:table-row">
+                    <td className="order-1 min-w-0 break-words p-2 md:table-cell">{r.display_name}<div className="text-muted-foreground">{r.email}</div></td>
+                    <td className="order-3 col-span-2 min-w-0 p-2 md:table-cell md:min-w-48"><span className={cn("font-medium", st.tone === "ok" && "text-emerald-500", st.tone === "warn" && "text-amber-500", st.tone === "pending" && "text-sky-500", st.tone === "muted" && "text-muted-foreground")}>{st.label}</span><div className="text-muted-foreground">{st.hint}</div></td>
+                    <td className="order-4 p-2 font-mono md:table-cell"><span className="md:sr-only">NPN </span>{r.npn ?? "—"}</td>
+                    <td className="order-2 whitespace-nowrap p-2 text-right md:table-cell md:text-left">
+                      <span className="block font-semibold tabular-nums">{r.comp_pct != null ? `${r.comp_pct}%` : "Comp not set"}</span>
+                      {r.agent_id && <Button type="button" size="sm" variant="link" className="min-h-11 px-0" aria-label={`Edit comp for ${r.display_name}`} onClick={(event) => openEdit(r, "comp", event.currentTarget)}>Edit comp</Button>}
+                    </td>
+                    <td className="order-5 col-span-2 p-2 md:table-cell">
+                      <div className="flex flex-wrap gap-2">
                       {st.key === "ready" && r.agent_id ? (
                         confirmAdd === r.agent_id ? (
                           <Button type="button" size="sm" className="h-9" disabled={adding === r.agent_id} onClick={() => void addRowToSheet(r)}>{adding === r.agent_id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Yes, licensed — add"}</Button>
@@ -364,30 +381,47 @@ export default function ContractingDownlines() {
                           <Button type="button" size="sm" className="h-9" onClick={() => setConfirmAdd(r.agent_id)}>Add to sheet</Button>
                         )
                       ) : null}
-                      {r.agent_id ? <><Button asChild type="button" size="sm" variant="outline" className="ml-2 h-9"><Link to={`/dashboard/team?view=contracting&review=${r.agent_id}`}>Review agent</Link></Button><Button type="button" size="sm" variant="ghost" className="ml-2 h-9" onClick={() => openEdit(r)}>Edit request</Button></> : <Button asChild type="button" size="sm" variant="outline" className="ml-2 h-9"><Link to="/dashboard/team">Resolve account setup</Link></Button>}
+                      {r.agent_id ? <><Button asChild type="button" size="sm" variant="outline" className="min-h-11"><Link to={`/dashboard/team?view=contracting&review=${r.agent_id}`}>Review agent</Link></Button><Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={(event) => openEdit(r, "request", event.currentTarget)}>Edit request</Button></> : <Button asChild type="button" size="sm" variant="outline" className="min-h-11"><Link to="/dashboard/team">Resolve account setup</Link></Button>}
+                      </div>
                     </td>
                   </tr>); })}
               </tbody>
             </table>
           </div>
         )}
-        {editing ? (
-          <div className="space-y-3 rounded-lg border border-border bg-card p-4" role="dialog" aria-label={`Update ${editing.display_name}`}>
-            <h3 className="text-sm font-semibold">Update {editing.display_name}</h3>
-            <p className="text-xs text-muted-foreground">Identity changes and comp changes go to Ethos' "Agent Updates" tab. A comp change needs a reason. The login email is not changed here.</p>
+        <Dialog open={Boolean(editing)} onOpenChange={(open) => { if (!open && !editBusy) setEditing(null); }}>
+          {editing && <DialogContent className="max-h-[85dvh] overflow-y-auto" onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            editTrigger.current?.focus();
+          }}>
+            <DialogHeader>
+              <DialogTitle>{editMode === "comp" ? "Edit comp for" : "Update"} {editing.display_name}</DialogTitle>
+              <DialogDescription>
+                {editMode === "comp"
+                  ? `Current roster comp: ${editing.comp_pct == null ? "Not set" : pctLabel(editing.comp_pct)}. Ethos confirms carrier approval separately.`
+                  : "Updates are sent to the Ethos contracting queue. The agent keeps their current login email."}
+              </DialogDescription>
+            </DialogHeader>
             <div className="grid gap-3 sm:grid-cols-2">
+              {editMode === "request" && <>
               <div className="space-y-1"><Label htmlFor="e-first">Legal first name</Label><Input id="e-first" className="h-11" value={edit.first_name} onChange={(e) => setEdit((s) => ({ ...s, first_name: e.target.value }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-last">Legal last name</Label><Input id="e-last" className="h-11" value={edit.last_name} onChange={(e) => setEdit((s) => ({ ...s, last_name: e.target.value }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-email">Email</Label><Input id="e-email" type="email" className="h-11" value={edit.email} onChange={(e) => setEdit((s) => ({ ...s, email: e.target.value }))} /><EmailTypoHint value={edit.email} onAccept={(n) => setEdit((s) => ({ ...s, email: n }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-phone">Mobile</Label><Input id="e-phone" type="tel" className="h-11" value={edit.phone} onChange={(e) => setEdit((s) => ({ ...s, phone: maskUsPhoneInput(e.target.value) }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-npn">NPN</Label><Input id="e-npn" inputMode="numeric" className="h-11" value={edit.npn} onChange={(e) => setEdit((s) => ({ ...s, npn: e.target.value.replace(/[^0-9]/g, "").slice(0, 10) }))} /></div>
-              <div className="space-y-1"><Label htmlFor="e-comp">Comp</Label><select id="e-comp" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={edit.comp_pct} onChange={(e) => setEdit((s) => ({ ...s, comp_pct: e.target.value }))}><option value="">Keep {editing.comp_pct != null ? `${editing.comp_pct}%` : "(not set)"}</option>{options.map((o) => <option key={o.pct} value={o.pct}>{o.label}</option>)}</select></div>
-              <div className="space-y-1 sm:col-span-2"><Label htmlFor="e-reason">Reason</Label><Input id="e-reason" className="h-11" placeholder="Required for a comp change" value={edit.reason} onChange={(e) => setEdit((s) => ({ ...s, reason: e.target.value }))} /></div>
+              </>}
+              <div className="space-y-1"><Label htmlFor="e-comp">New Ethos comp</Label><select id="e-comp" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={edit.comp_pct} onChange={(e) => setEdit((s) => ({ ...s, comp_pct: e.target.value }))}><option value="">Keep {editing.comp_pct != null ? `${editing.comp_pct}%` : "(not set)"}</option>{options.map((o) => <option key={o.pct} value={o.pct}>{o.label}</option>)}</select></div>
+              <div className="space-y-1 sm:col-span-2"><Label htmlFor="e-reason">Reason</Label><Input id="e-reason" className="h-11" placeholder="Required for a comp change" aria-required={compChanged} value={edit.reason} onChange={(e) => setEdit((s) => ({ ...s, reason: e.target.value }))} /></div>
             </div>
             {editProblem ? <p role="alert" className="text-sm text-destructive">{editProblem.text}{editProblem.suggestion ? <> Did you mean <button type="button" className="underline" onClick={() => setEdit((s) => ({ ...s, email: editProblem.suggestion as string }))}>{editProblem.suggestion}</button>?</> : null}</p> : null}
-            <div className="flex gap-2"><Button type="button" className="h-11" disabled={editBusy} onClick={() => void saveEdit()}>{editBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Save & send update"}</Button><Button type="button" variant="ghost" className="h-11" onClick={() => setEditing(null)}>Cancel</Button></div>
-          </div>
-        ) : null}
+            <DialogFooter>
+              <Button type="button" variant="outline" className="h-11" disabled={editBusy} onClick={() => setEditing(null)}>Cancel</Button>
+              <Button type="button" className="h-11" disabled={editBusy} onClick={() => void saveEdit()}>
+                {editBusy ? "Saving…" : editMode === "comp" ? "Save comp change" : "Save & send update"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>}
+        </Dialog>
       </GlassCard>
     </div>
   );

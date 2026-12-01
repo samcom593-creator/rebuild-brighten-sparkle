@@ -46,9 +46,9 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("unified Finances permissions", () => {
-  it("opens commission bookmarks and preserves unrelated filters when switching views", () => {
+  it("opens commission bookmarks and preserves unrelated filters when switching views", async () => {
     mount("/dashboard/finances?tab=commissions&month=2026-11");
-    expect(screen.getByText("Personal ledger embedded")).toBeInTheDocument();
+    expect(await screen.findByText("Personal ledger embedded")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Commissions" })).toHaveAttribute("data-state", "active");
     selectTab("Policy book");
     expect(screen.getByText("Personal carrier policy book")).toBeInTheDocument();
@@ -57,22 +57,22 @@ describe("unified Finances permissions", () => {
     expect(screen.getByTestId("finance-location")).toHaveTextContent("/dashboard/finances?tab=commissions&month=2026-11");
   });
 
-  it("resolves an unauthorized management bookmark to the personal policy book without querying management", () => {
-    mount("/dashboard/finances?tab=management&month=2026-11");
+  it.each(["management", "overrides"])("resolves an unauthorized %s bookmark to policies without querying management", (tab) => {
+    mount(`/dashboard/finances?tab=${tab}&month=2026-11`);
     expect(screen.getByText("Personal carrier policy book")).toBeInTheDocument();
     expect(screen.getByTestId("finance-location")).toHaveTextContent("/dashboard/finances?tab=policies&month=2026-11");
     expect(supabase.rpc).not.toHaveBeenCalled();
     expect(supabase.from).not.toHaveBeenCalled();
   });
 
-  it("renders one header and personal sections without mounting any management query for an agent", () => {
+  it("renders one header and personal sections without mounting any management query for an agent", async () => {
     mount();
     expect(screen.getAllByRole("heading", { level: 1, name: "Finances" })).toHaveLength(1);
     expect(screen.getByText("Personal carrier policy book")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Management" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Policy book" })).toHaveAttribute("data-state", "active");
     selectTab("Commissions");
-    expect(screen.getByText("Personal ledger embedded")).toBeInTheDocument();
+    expect(await screen.findByText("Personal ledger embedded")).toBeInTheDocument();
     expect(screen.queryByText("Personal carrier policy book")).not.toBeInTheDocument();
     expect(supabase.rpc).not.toHaveBeenCalled();
     expect(supabase.from).not.toHaveBeenCalled();
@@ -105,6 +105,27 @@ describe("unified Finances permissions", () => {
     expect(screen.getByText("Personal carrier policy book")).toBeInTheDocument();
     expect(screen.getByTestId("finance-location")).toHaveTextContent("/dashboard/finances?tab=policies");
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts monthly override entries and producer estimates in one admin tab", async () => {
+    state.auth.isAdmin = true;
+    const data = overview();
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: {
+      ...data,
+      breakdown: { ...data.breakdown, by_agent_overrides: [{ name: "Producer A", deals: 1, ap: 1200, est: 240 }] },
+      payouts: { ...data.payouts, rows: [
+        { date: "2026-11-25", agent: "Agency A", client: null, carrier: null, product: null, ap: 1000, est: 120, component: "gap" },
+        { date: "2026-11-25", agent: "Direct producer", client: null, carrier: null, product: null, ap: 1000, est: 100, component: "direct" },
+      ] },
+    }, error: null } as never);
+    mount();
+    selectTab("Overrides");
+    expect(await screen.findByText("Producer A")).toBeInTheDocument();
+    expect(screen.getByText("Agency A")).toBeInTheDocument();
+    expect(screen.queryByText("Direct producer")).not.toBeInTheDocument();
+    expect(screen.getByTestId("finance-location")).toHaveTextContent("?tab=overrides");
+    fireEvent.click(screen.getByRole("button", { name: "Previous override month" }));
+    await waitFor(() => expect(supabase.rpc).toHaveBeenCalledTimes(2));
   });
 
   it("reports malformed management financial payload as unavailable rather than fake zeros", async () => {

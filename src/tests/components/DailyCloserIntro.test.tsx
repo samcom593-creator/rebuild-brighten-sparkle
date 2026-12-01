@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
+import { DailyProductionSpotlight } from "@/components/celebrations/DailyProductionSpotlight";
 import DailyCloserIntro from "@/components/celebrations/DailyCloserIntro";
 
 const fixture = vi.hoisted(() => ({
@@ -28,9 +29,9 @@ function payload(end: string) {
   };
 }
 
-function mount() {
+function mount(withPoster = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><DailyCloserIntro /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}>{withPoster ? <DailyProductionSpotlight fallback={<DailyCloserIntro />} /> : <DailyCloserIntro />}</QueryClientProvider>);
 }
 
 it("shows four real producers from the previous Phoenix day and plays once per account and day", async () => {
@@ -58,16 +59,18 @@ it("shows four real producers from the previous Phoenix day and plays once per a
   expect(await screen.findByText("Riley")).toBeVisible();
 });
 
-it("uses a single dated spotlight when the previous day has no recorded production", async () => {
+it("uses the dated poster first and leaves the recap unopened when production is available", async () => {
+  fixture.rpc.mockClear();
   fixture.day = "2026-12-03";
   fixture.rpc.mockImplementation((name: string) => Promise.resolve({
     data: name === "get_daily_production_spotlight"
       ? { show_on: "2026-12-03", day: "2026-12-01", producer: { id: "avery", name: "Avery", ap: 1800, deals: 2, photo_url: null } }
-      : { ...payload("2026-12-03"), rows: [] },
+      : payload("2026-12-03"),
     error: null,
   }));
-  mount();
+  mount(true);
   expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeVisible();
   expect(screen.getByText(/December 1/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Skip producer intro" })).not.toBeInTheDocument();
+  expect(fixture.rpc.mock.calls.map(([name]) => name)).toEqual(["get_daily_production_spotlight"]);
 });

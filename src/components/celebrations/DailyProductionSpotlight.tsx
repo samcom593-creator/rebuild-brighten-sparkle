@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
@@ -26,7 +26,7 @@ function alreadyShown(key: string) {
   }
 }
 
-export function DailyProductionSpotlight() {
+export function DailyProductionSpotlight({ fallback = null }: { fallback?: ReactNode } = {}) {
   const { user } = useAuth();
   const today = useBusinessToday();
   const seenKey = user && `galaxy.daily-production-spotlight:${user.id}:${today}`;
@@ -73,7 +73,11 @@ export function DailyProductionSpotlight() {
     return () => window.clearTimeout(timeout);
   }, [active]);
 
-  if (!active || !user) return null;
+  if (!user) return null;
+  if (!active) {
+    const unavailable = query.isError || (query.isSuccess && !query.data);
+    return unavailable && seenKey && !alreadyShown(seenKey) ? fallback : null;
+  }
   const producer = active.producer;
   const avatar = photoFailed ? null : getAvatarUrl(producer.photo_url);
   return (

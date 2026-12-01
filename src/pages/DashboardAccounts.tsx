@@ -585,10 +585,6 @@ export default function DashboardAccounts() {
           <Edit className="mr-2 h-4 w-4" />
           Edit Account
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleEditAccount(account, true)}>
-          <Key className="mr-2 h-4 w-4" />
-          Recover account
-        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={!hasReachableEmail(account)}
           onClick={async () => {

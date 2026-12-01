@@ -10,6 +10,15 @@ BEGIN
   UPDATE public.profiles
   SET email = NEW.email
   WHERE user_id = NEW.id AND email IS DISTINCT FROM NEW.email;
+  -- Existing portal login links sent to the previous inbox end with the email change.
+  UPDATE public.magic_login_tokens AS token
+  SET expires_at = statement_timestamp() - interval '1 second'
+  FROM public.agents AS agent
+  WHERE token.agent_id = agent.id
+    AND agent.user_id = NEW.id
+    AND lower(token.email) = lower(OLD.email)
+    AND token.expires_at >= statement_timestamp();
+
   RETURN NEW;
 END;
 $$;

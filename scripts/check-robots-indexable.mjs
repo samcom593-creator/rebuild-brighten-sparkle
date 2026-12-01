@@ -92,7 +92,11 @@ const PROD_HOST = "galaxyfinancial.org";
 //     string literal displays as literal characters and never reaches the DOM
 //     head. This guard's own ship-note documents the noindex attack here, so
 //     the file names the token without ever being able to perform it.
-const ALLOWLIST = new Set(["src/data/shipped-data.ts"]);
+const ALLOWLIST = new Set([
+  "src/data/shipped-data.ts",
+  // Test-only fixture verifies that isolated Vercel previews opt out of indexing.
+  "src/tests/lib/previewAnonKey.test.ts",
+]);
 
 // ── pure extractors ─────────────────────────────────────────────────────────
 // sitemapPaths / parseRobots / isBlocked / noindexMetas are imported from

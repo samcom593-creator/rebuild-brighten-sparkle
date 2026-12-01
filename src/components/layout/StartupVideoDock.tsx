@@ -24,7 +24,7 @@ export default function StartupVideoDock() {
 
   useEffect(() => {
     if (!eligible || !userId || shown.has(userId)) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: number | undefined;
     const start = () => {
       window.clearTimeout(timer);
       if (document.visibilityState !== "visible") return;

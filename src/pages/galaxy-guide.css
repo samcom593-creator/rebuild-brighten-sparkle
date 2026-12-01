@@ -1,9 +1,8 @@
 .galaxy-guide {
-  --guide-accent: 145 66% 27%;
+  --guide-accent: var(--primary);
   background-image: radial-gradient(ellipse at 95% 0%, hsl(var(--guide-accent) / 0.09), transparent 34rem);
 }
 
-.dark .galaxy-guide { --guide-accent: 142 72% 60%; }
 
 .galaxy-guide-intro {
   padding: clamp(1.25rem, 4vw, 3rem);

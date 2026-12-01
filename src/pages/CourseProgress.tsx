@@ -23,6 +23,7 @@ import {
 
 import { GlassCard } from "@/components/ui/glass-card";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -429,55 +430,29 @@ export default function CourseProgress() {
     <>
       <div className="page-enter mx-auto w-full max-w-7xl space-y-4 px-4 pb-24 sm:px-6">
         <TrainingWorkspaceNav />
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-md bg-white dark:bg-card border border-primary/20">
-              <GraduationCap className="h-4 w-4 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold">
-                Course Progress Monitor
-              </h1>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Track agent coursework completion and send reminders
-              </p>
-              {/* Who this table covers. An empty table means "nobody in your
-                  scope", not "nobody has started", and the two are only
-                  distinguishable if the scope is stated. */}
-              {scoped && (
-                <p className="mt-1 text-[12px] text-muted-foreground">
-                  {scoped.scope === "none"
-                    ? scoped.scopeLabel
-                    : `${scoped.scopeLabel} · ${scoped.agents.length} on the course`}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            <AddAgentToCourseDialog onSuccess={() => refetch()} />
-            <Button variant="outline" size="sm" onClick={() => navigate(TRAINING_ROUTES.courseContent)} className="gap-1.5">
-              <Eye className="h-3.5 w-3.5" />
-              View Full Course
+        <PageHeader title="Course Progress Monitor" tone="warm" accent="amber"
+          icon={<GraduationCap className="size-4" aria-hidden />}
+          subtitle={scoped ? (scoped.scope === "none" ? scoped.scopeLabel : `${scoped.scopeLabel} · ${scoped.agents.length} on the course`) : undefined}
+          primaryAction={<AddAgentToCourseDialog onSuccess={() => refetch()} />}
+          secondaryActions={<>
+            <Button variant="outline" size="sm" onClick={() => navigate(TRAINING_ROUTES.courseContent)}>
+              <Eye className="size-4" aria-hidden /> View Full Course
             </Button>
-            <Button variant="outline" size="sm" onClick={copyToClipboard} className="gap-1.5">
-              <Copy className="h-3.5 w-3.5" />
-              Copy
+            <Button variant="outline" size="sm" onClick={copyToClipboard}>
+              <Copy className="size-4" aria-hidden /> Copy
             </Button>
-            <Button variant="outline" size="sm" onClick={sendBulkReminders} className="gap-1.5">
-              <Send className="h-3.5 w-3.5" />
-              Remind All Stalled
+            <Button variant="outline" size="sm" onClick={sendBulkReminders}>
+              <Send className="size-4" aria-hidden /> Remind All Stalled
             </Button>
-            <Button onClick={() => refetch()} variant="outline" size="sm" className="gap-1.5">
-              <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
+            <Button onClick={() => refetch()} variant="outline" size="sm">
+              <RefreshCw className="size-4" aria-hidden /> Refresh
             </Button>
-          </div>
-        </div>
+          </>}
+        />
 
         {/* Progress Summary Bar */}
         {stats.total > 0 && (
-          <div className="space-y-1.5">
+          <div className="galaxy-card space-y-2 border p-3" role="group" aria-label="Course completion breakdown">
             <div className="flex h-3 w-full rounded-full overflow-hidden bg-muted/30">
               {progressBarSegments.map((seg, i) => (
                 seg.pct > 0 && (

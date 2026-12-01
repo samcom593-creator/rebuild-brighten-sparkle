@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { QueryState } from "@/components/ui/query-state";
@@ -902,10 +903,8 @@ export function FinanceWorkspaceView({ tab, onTabChange, canManage, children }: 
   ];
   return (
     <div className="page-enter mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6">
-      <header className="mb-5 border-b border-border pb-5">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Finances</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Check policy status, then reconcile commission payments against your carrier records.</p>
-      </header>
+      <PageHeader title="Finances" subtitle="Review policy status, commission payments, and estimates."
+        accent="blue" tone="cool" icon={<ReceiptText className="size-4" aria-hidden />} />
       <Tabs value={visibleTab} onValueChange={value => {
         if (value === "personal" || value === "policies" || (value === "management" && canManage)) onTabChange(value);
       }} className="grid min-w-0 gap-4 lg:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)] lg:gap-7">

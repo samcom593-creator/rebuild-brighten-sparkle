@@ -9,6 +9,7 @@ import { ArrowRight, ChevronDown, Search } from "lucide-react";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { SupportDesk } from "@/components/support/SupportDesk";
 import { cn } from "@/lib/utils";
 
@@ -109,18 +110,19 @@ export default function HelpCenter() {
 
   return (
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 px-4 pb-24 pt-2 sm:px-6">
-      <header className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3 border-b border-border pb-4">
-        <h1 className="text-3xl font-bold tracking-tight">{activeTab === "desk" ? "Support Desk" : "Help Center"}</h1>
-        <div className="flex gap-2" role="group" aria-label="Help views">
-          <Button type="button" variant={activeTab === "faq" ? "default" : "outline"} className="min-h-11"
-            aria-pressed={activeTab === "faq"} onClick={() => setSearchParams({})}>Find an answer</Button>
-          <Button type="button" variant={activeTab === "desk" ? "default" : "outline"} className="min-h-11"
-            aria-pressed={activeTab === "desk"} onClick={showDesk}>Support Desk</Button>
-        </div>
-      </header>
+      <PageHeader title={activeTab === "desk" ? "Support Desk" : "Help Center"} tone="cool" accent="cyan"
+        viewControls={
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Help views">
+            <Button type="button" variant={activeTab === "faq" ? "default" : "outline"}
+              aria-pressed={activeTab === "faq"} onClick={() => setSearchParams({})}>Find an answer</Button>
+            <Button type="button" variant={activeTab === "desk" ? "default" : "outline"}
+              aria-pressed={activeTab === "desk"} onClick={showDesk}>Support Desk</Button>
+          </div>
+        }
+      />
       {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} /> : (
         <div className="grid gap-5 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] md:gap-8">
-          <div className="space-y-2 md:border-r md:border-border md:pr-5">
+          <div className="galaxy-card h-fit space-y-2 border p-3 sm:p-4">
             <label className="block text-sm font-semibold" htmlFor="help-topic">Topic</label>
             <select id="help-topic" value={activeCat} onChange={(event) => setActiveCat(event.target.value)}
               className="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3">
@@ -128,7 +130,7 @@ export default function HelpCenter() {
               {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
             </select>
           </div>
-          <section aria-label="Answers" className="min-w-0 space-y-4">
+          <section aria-label="Answers" className="galaxy-card min-w-0 space-y-4 border p-3 sm:p-4">
             <label className="block space-y-2 text-sm font-semibold" htmlFor="help-search">
               <span>What do you need help with?</span>
               <span className="relative block">

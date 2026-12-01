@@ -34,8 +34,12 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
   }, [onBoard, page]);
   const date = dayLabel.format(new Date(result.day));
   const offset = page * runnersPerPage;
-  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="daily-spotlight p-0">
+  return <Dialog open modal={false} onOpenChange={open => { if (!open) onClose(); }}>
+    <DialogContent
+      className="daily-spotlight p-0"
+      onOpenAutoFocus={event => event.preventDefault()}
+      onCloseAutoFocus={event => event.preventDefault()}
+    >
       {onBoard ? <div className="daily-spotlight-board">
         <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
         <DialogTitle>Production leaderboard</DialogTitle>
@@ -53,7 +57,7 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         </div>
       </div> : <div className="daily-spotlight-reveal">
         <div className="daily-spotlight-portrait" aria-hidden="true">
-          {avatar && <img src={avatar} alt="" onError={() => setPhotoFailed(true)} referrerPolicy="no-referrer" />}
+          {avatar && <img src={avatar} alt="" decoding="async" fetchPriority="low" onError={() => setPhotoFailed(true)} referrerPolicy="no-referrer" />}
         </div>
         <div className="daily-spotlight-copy">
           <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />

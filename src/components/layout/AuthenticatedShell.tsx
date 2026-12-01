@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
 import { APEX_BRAND } from "@/config/brand";
 import { Outlet, useMatch } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -61,6 +61,25 @@ function InnerPageLoader() {
   return <PageSkeleton />;
 }
 
+function StartupProductionSpotlight() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    // Let the destination page and its critical requests start before the
+    // once-a-day recap downloads and fetches its own data.
+    const timer = window.setTimeout(() => setReady(true), 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!ready) return null;
+
+  return (
+    <ComponentErrorBoundary name="daily-production-spotlight">
+      <Suspense fallback={null}>
+        <DailyProductionSpotlight fallback={<DailyCloserIntro />} />
+      </Suspense>
+    </ComponentErrorBoundary>
+  );
+}
+
 /**
  * Authenticated shell that wraps all protected routes.
  * - Mounts the sidebar ONCE at the route level
@@ -117,11 +136,6 @@ export function AuthenticatedShell() {
             <OfflineSyncStatus />
             <CelebrationProvider />
             <HireCelebrationProvider />
-            <ComponentErrorBoundary name="daily-production-spotlight">
-              <Suspense fallback={null}>
-                <DailyProductionSpotlight fallback={<DailyCloserIntro />} />
-              </Suspense>
-            </ComponentErrorBoundary>
             <CommandPalette />
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}
@@ -131,6 +145,7 @@ export function AuthenticatedShell() {
                 <Outlet />
               </Suspense>
             </ComponentErrorBoundary>
+            <StartupProductionSpotlight />
             <Suspense fallback={null}>
               <AskApex />
             </Suspense>

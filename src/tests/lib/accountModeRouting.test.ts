@@ -28,7 +28,8 @@ describe("account mode → home screen routing", () => {
     expect(d).toContain("<AgencyOwnerHome />");
     expect(d).toContain('effectiveRole === "va" || effectiveRole === "va_manager"');
     // the legacy snapshot must not fire for the new homes
-    expect(d).toContain('!["recruiter", "agency_owner", "va", "va_manager"].includes(effectiveRole)');
+    expect(d).toContain('effectiveRole === "admin" && !shouldRenderDefaultAdminCommand');
+    expect(d).not.toContain("downline.isLoading");
   });
 
   it("the Agency Owner home carries no money of its own (scoreboard above it is the single source)", () => {

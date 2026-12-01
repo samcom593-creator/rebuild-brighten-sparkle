@@ -101,8 +101,26 @@ export function ProtectedRoute({
     !rolesUnavailable && requireAdmin && allowPresenters && !!user && !isAdmin && !(allowManagers && isManager) && !roleAllowed;
   const presenterCheckPending = needsPresenterCheck && (presenterLoading || presenterCheckedUserId !== user.id);
 
-  if (authCheckPending || presenterCheckPending) {
-    return <PageSkeleton fullScreen />;
+  const pendingAccess = authCheckPending || presenterCheckPending;
+  const [slowAccess, setSlowAccess] = useState(false);
+  useEffect(() => {
+    setSlowAccess(false);
+    if (!pendingAccess) return;
+    const timer = window.setTimeout(() => setSlowAccess(true), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [pendingAccess, userId]);
+
+  if (pendingAccess) {
+    if (!slowAccess) return <PageSkeleton fullScreen />;
+    return (
+      <main className="grid min-h-svh place-items-center p-6">
+        <section className="max-w-md space-y-3">
+          <h1 className="text-xl font-semibold">Your workspace is taking longer to open</h1>
+          <p role="status" className="text-sm text-muted-foreground">Galaxy is still checking your session.</p>
+          <Button onClick={() => window.location.reload()}>Retry this page</Button>
+        </section>
+      </main>
+    );
   }
 
   // Not authenticated - redirect to appropriate login

@@ -59,7 +59,6 @@ vi.mock("@/hooks/useOwnerProductionWorklist", () => ({
 vi.mock("@/components/dashboard/NeedsAttention", () => ({ NeedsAttention: () => <div data-testid="needs-attention" /> }));
 vi.mock("@/components/dashboard/MondayRollCall", () => ({ MondayRollCall: () => <div data-testid="monday-rollcall" /> }));
 vi.mock("@/components/dashboard/DailyStandardCard", () => ({ DailyStandardCard: () => <div data-testid="daily-standard" /> }));
-vi.mock("@/components/dashboard/LicensedLeadsBoard", () => ({ LicensedLeadsBoard: () => <div data-testid="licensed-leads" /> }));
 vi.mock("@/components/dashboard/ManagerGoalBoard", () => ({ ManagerGoalBoard: () => <div data-testid="manager-goal-board" /> }));
 vi.mock("@/components/dashboard/OperationsCommandCenter", () => ({ OperationsCommandCenter: () => <div data-testid="ops" /> }));
 vi.mock("@/components/dashboard/HomeOperationsSummary", () => ({ HomeOperationsSummary: () => <div data-testid="ops-summary" /> }));
@@ -186,6 +185,7 @@ describe("AgentCloudHome", () => {
     }
     for (const id of ["ops-summary", "records"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Roll call and leads" }));
+    expect(screen.getByRole("link", { name: "Lead follow-up" })).toHaveAttribute("href", "/dashboard/lead-manager?view=work");
     expect(screen.getByRole("tab", { name: "Operations" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("ops-summary")).toBeInTheDocument();
     expect(screen.getByTestId("scoreboard")).toBeInTheDocument();

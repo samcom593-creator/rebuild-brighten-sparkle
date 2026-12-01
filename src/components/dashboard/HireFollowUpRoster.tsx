@@ -10,6 +10,7 @@ interface HireFollowUp {
   manager_name: string | null;
   hire_day: string;
   licensed: boolean;
+  account_state?: "no_login" | "email_pending" | "profile_pending" | "complete";
   active: boolean;
   follow_up_on: string | null;
   follow_up_note: string | null;
@@ -20,7 +21,14 @@ interface HireRoster {
   hires: HireFollowUp[];
 }
 
-export function HireFollowUpRoster({ start, end, viewer }: { start: string; end: string; viewer?: string }) {
+const accountLabels = {
+  no_login: "Login not created",
+  email_pending: "Email confirmation pending",
+  profile_pending: "Account form incomplete",
+  complete: "Account form complete",
+} satisfies Record<NonNullable<HireFollowUp["account_state"]>, string>;
+
+export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false }: { start: string; end: string; viewer?: string; licensedOnly?: boolean }) {
   const query = useQuery({
     queryKey: ["owner-hire-followup-roster", viewer, start, end],
     enabled: Boolean(viewer),
@@ -40,13 +48,16 @@ export function HireFollowUpRoster({ start, end, viewer }: { start: string; end:
     },
   });
 
+  const hires = query.data?.hires.filter((hire) => !licensedOnly || hire.licensed) ?? [];
+  const title = licensedOnly ? "Today's licensed hires" : "Hire follow-ups";
+
   return (
-    <section aria-label="Hire follow-ups" className="mb-4 space-y-2 rounded-lg border border-border p-3">
-      <h3 className="font-semibold">Hire follow-ups</h3>
+    <section aria-label={title} className="mb-4 space-y-2 rounded-lg border border-border p-3">
+      <h3 className="font-semibold">{title}</h3>
       <QueryState {...describeQuery(query)} label="hire follow-ups" onRetry={() => void query.refetch()}>
         {query.data && (
           <ul className="divide-y divide-border" aria-label="Confirmed hires">
-            {query.data.hires.map((hire) => (
+            {hires.map((hire) => (
               <li key={hire.agent_id} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                 <div className="min-w-0 break-words text-sm">
                   <Link className="font-semibold underline-offset-4 hover:underline" to={`/dashboard/team?person=${encodeURIComponent(hire.agent_id)}`}>
@@ -56,6 +67,7 @@ export function HireFollowUpRoster({ start, end, viewer }: { start: string; end:
                     {hire.hire_day} · {hire.manager_name ?? "Manager unassigned"} · {hire.licensed ? "Licensed" : "License pending"}
                     {!hire.active && " · Inactive"}
                   </p>
+                  {hire.account_state && <p className="mt-1 font-medium">{accountLabels[hire.account_state]}</p>}
                   {hire.follow_up_on && <p className="mt-1">{hire.follow_up_on} · {hire.follow_up_note}</p>}
                 </div>
                 {hire.active && (
@@ -64,7 +76,7 @@ export function HireFollowUpRoster({ start, end, viewer }: { start: string; end:
                 )}
               </li>
             ))}
-            {query.data.hires.length === 0 && <li className="py-2 text-sm text-muted-foreground">No confirmed hires in this date range.</li>}
+            {hires.length === 0 && <li className="py-2 text-sm text-muted-foreground">{licensedOnly ? "No confirmed licensed hires today." : "No confirmed hires in this date range."}</li>}
           </ul>
         )}
       </QueryState>

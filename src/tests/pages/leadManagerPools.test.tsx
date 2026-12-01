@@ -73,9 +73,9 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import LeadManager from "@/pages/LeadManager";
 
-function renderPage() {
+function renderPage(entry = "/dashboard/lead-manager") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}><MemoryRouter><LeadManager /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[entry]}><LeadManager /></MemoryRouter></QueryClientProvider>);
 }
 const lastCounts = () => [...db.calls].reverse().find((c) => c.fn === "lead_pool_counts");
 
@@ -149,8 +149,9 @@ describe("Lead Manager pools", () => {
   });
 
   it("lists who is sitting on untouched leads, worst first, and takes them back only after a second tap", async () => {
-    renderPage();
+    renderPage("/dashboard/lead-manager?view=work");
     const board = await screen.findByTestId("holder-board");
+    expect(db.calls.some((c) => c.fn === "lead_bundle_recent" || c.fn === "lead_pool_counts")).toBe(false);
     const rows = await within(board).findAllByTestId("holder-row");
     // Chudi has touched everything, so only Danon is listed until "show everyone" is tapped
     expect(rows).toHaveLength(1);

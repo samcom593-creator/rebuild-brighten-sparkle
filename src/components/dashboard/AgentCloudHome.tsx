@@ -26,7 +26,6 @@ import { HomeDateBar } from "@/components/dashboard/HomeDateBar";
 import { NeedsAttention } from "@/components/dashboard/NeedsAttention";
 import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
-import { LicensedLeadsBoard } from "@/components/dashboard/LicensedLeadsBoard";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
@@ -152,6 +151,8 @@ export function AgentCloudHome() {
   // failed refresh keeps the last loaded numbers on screen under an as-of label.
   const homeState = describeQuery(home);
   const [view, setView] = useState("overview");
+  const [dailyDetails, setDailyDetails] = useState<"hires" | "producers" | null>(null);
+  const productionBoard = useRef<HTMLDivElement>(null);
   const hireQueue = useRef<HTMLDivElement>(null);
   const dashboardViews = useRef<HTMLDivElement>(null);
 
@@ -187,7 +188,34 @@ export function AgentCloudHome() {
         <DailyStandardCard compact today={todayKey}
           verifiedHires={worklist.data?.licensed_hires_today}
           verifiedProducers={worklist.data?.producers_at_goal_today}
+          details={dailyDetails}
+          onDetails={(metric) => setDailyDetails((current) => current === metric ? null : metric)}
+          onProduction={() => {
+            setPeriod("day");
+            productionBoard.current?.focus({ preventScroll: true });
+            productionBoard.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+          }}
         />
+        {dailyDetails && <div id="owner-daily-details">
+          {dailyDetails === "hires" ? <HireFollowUpRoster start={todayKey} end={todayKey} viewer={user?.id} licensedOnly /> : (
+            <section aria-label="Today's producers at goal" className="space-y-2 rounded-lg border border-border bg-card p-4">
+              <h3 className="font-semibold">Today's producers at goal</h3>
+              <QueryState {...describeQuery(worklist)} label="producers at goal" onRetry={() => void worklist.refetch()}>
+                {worklist.data?.producers_at_goal ? (
+                  <ul className="divide-y divide-border">
+                    {worklist.data.producers_at_goal.map((producer) => (
+                      <li key={producer.agent_id} className="flex items-center justify-between gap-3 text-sm">
+                        <Link className="flex min-h-11 items-center font-semibold underline-offset-4 hover:underline" to={`/dashboard/team?person=${encodeURIComponent(producer.agent_id)}`}>{producer.name}</Link>
+                        <span className="shrink-0 tabular-nums">{producer.deals_today} posted {producer.deals_today === 1 ? "deal" : "deals"}</span>
+                      </li>
+                    ))}
+                    {!worklist.data.producers_at_goal.length && <li className="py-2 text-sm text-muted-foreground">No producers have reached today's deal goal.</li>}
+                  </ul>
+                ) : worklist.data && <p className="text-sm text-muted-foreground">Producer details are temporarily unavailable.</p>}
+              </QueryState>
+            </section>
+          )}
+        </div>}
       </header>}
       {isAdmin && (
         <div ref={hireQueue} tabIndex={-1} aria-label="New hire reporting" role="region" className="space-y-5 scroll-mt-20">
@@ -208,7 +236,9 @@ export function AgentCloudHome() {
       )}
       {isAdmin && view === "overview" && <ProducerFollowUp data={worklist.data} />}
       {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
-      <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
+      <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
+        <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
+      </div>
 
       <Tabs ref={dashboardViews} tabIndex={-1} value={view} onValueChange={setView} className="space-y-4 scroll-mt-20">
         <TabsList aria-label="Dashboard views">
@@ -246,7 +276,16 @@ export function AgentCloudHome() {
         </TabsContent>
         <TabsContent value="operations" className="space-y-4">
           {isAdmin && <MondayRollCall />}
-          {isAdmin && <LicensedLeadsBoard />}
+          {isAdmin && (
+            <div className="flex flex-wrap items-center gap-x-5 rounded-lg border border-border bg-card px-4">
+              <Link to="/dashboard/lead-manager?view=work" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+                Lead follow-up <ArrowUpRight className="size-4" aria-hidden />
+              </Link>
+              <Link to="/dashboard/my-leads" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
+                Work my leads <ArrowUpRight className="size-4" aria-hidden />
+              </Link>
+            </div>
+          )}
           {isAdmin && <NeedsAttention />}
           <HomeOperationsSummary />
         </TabsContent>

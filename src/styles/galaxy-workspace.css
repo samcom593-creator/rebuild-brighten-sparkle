@@ -108,15 +108,15 @@
   --workspace-accent: var(--primary);
   --workspace-canvas: 0 0% 94%;
   --workspace-panel: 0 0% 99%;
-  --workspace-rule: 0 5% 82%;
+  --workspace-rule: 0 0% 82%;
   --galaxy-page-gutter: clamp(0.75rem, 2.4vw, 2.5rem);
   background: hsl(var(--workspace-canvas));
 }
 .dark .galaxy-workspace,
 .galaxy-workspace.dark {
   --workspace-canvas: 0 0% 5%;
-  --workspace-panel: 0 7% 10%;
-  --workspace-rule: 0 10% 23%;
+  --workspace-panel: 220 5% 10%;
+  --workspace-rule: 220 5% 23%;
 }
 .galaxy-workspace[data-workspace-tone="gold"] { --workspace-accent: var(--tone-gold); }
 .galaxy-workspace[data-workspace-tone="warm"] { --workspace-accent: var(--tone-warm); }
@@ -127,7 +127,6 @@
 
 .galaxy-workspace .apex-main-canvas {
   background-color: hsl(var(--workspace-canvas));
-  background-image: radial-gradient(ellipse at 100% 0%, hsl(var(--primary) / 0.12), transparent 32rem);
 }
 .galaxy-workspace .galaxy-card {
   border-color: hsl(var(--workspace-rule));
@@ -143,7 +142,6 @@
   border-top: 3px solid hsl(var(--workspace-accent));
   border-radius: 1rem;
   background-color: hsl(var(--workspace-panel));
-  background-image: linear-gradient(112deg, hsl(var(--workspace-accent) / 0.16), transparent 70%);
 }
 .galaxy-workspace .apex-page-header.galaxy-page-header h1 {
   font-size: clamp(1.65rem, 3vw, 2.6rem);
@@ -223,7 +221,7 @@
 }
 .dark .galaxy-production-target__amount {
   background:
-    linear-gradient(95deg, hsl(0 9% 8%) 22%, hsl(0 9% 8% / 0.9) 59%, hsl(0 8% 8% / 0.44)),
+    linear-gradient(95deg, hsl(0 0% 7%) 22%, hsl(0 0% 7% / 0.9) 59%, hsl(0 0% 7% / 0.44)),
     var(--production-art) right 55% / auto 155% no-repeat,
     hsl(var(--card));
 }

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -314,6 +314,26 @@ function AgentDropdown({
 }
 
 export default function LeadManager() {
+  const [params] = useSearchParams();
+  return params.get("view") === "work" ? <LeadWorkQueue /> : <LeadAssignmentWorkspace />;
+}
+
+function LeadWorkQueue() {
+  const queryClient = useQueryClient();
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+      <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
+      <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
+      <HolderBoard onChange={() => {
+        void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool-tiles"] });
+      }} />
+    </div>
+  );
+}
+
+function LeadAssignmentWorkspace() {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [pool, setPool] = useState<PoolKey>("marketing");
@@ -540,6 +560,7 @@ export default function LeadManager() {
         subtitle="Pick a pool, filter it, tap an agent in the drop-down, drop the pack into their portal."
       />
       <div className="flex flex-wrap gap-2">
+        <Button asChild className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/consumer-import">Import consumers</Link></Button>
         {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
       </div>
@@ -855,13 +876,6 @@ export default function LeadManager() {
         </CardContent>
       </Card>
 
-      {/* WHO IS SITTING ON LEADS */}
-      <HolderBoard onChange={() => {
-        queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
-        queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
-        queryClient.invalidateQueries({ queryKey: ["lead-pool-tiles"] });
-      }} />
-
       {/* CLOSERS LEADERBOARD */}
       <Card>
         <CardHeader className="pb-3">
@@ -915,10 +929,12 @@ export default function LeadManager() {
         </div>
         {recentQuery.isError ? (
           <Card><CardContent className="p-6"><QueryState status="error" label="recent drops" error={recentQuery.error} onRetry={() => void recentQuery.refetch()} compact /></CardContent></Card>
+        ) : recentQuery.isPending ? (
+          <QueryState status="loading" label="recent drops" compact />
         ) : recent.length === 0 ? (
           <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Nothing dropped yet. Build a pack above and it shows up here.</CardContent></Card>
         ) : notWorkedOnly && shown.length === 0 ? (
-          <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">Every dropped pack has been touched — nobody's sitting on their leads right now.</CardContent></Card>
+          <Card><CardContent className="p-6 text-center text-sm text-muted-foreground">None of the recent drops are completely untouched. Open Lead follow-up for all assigned leads that still need work.</CardContent></Card>
         ) : (
           shown.map((b) => (
             <Card key={b.bundle_id} className={cn(b.archived_at && "opacity-60")}>
@@ -1281,7 +1297,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
     <Card data-testid="holder-board">
       <CardHeader className="pb-3">
         <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">
-          <span className="flex items-center gap-2"><Hourglass className="h-4 w-4 text-primary" /> Who is sitting on leads</span>
+          <span className="flex items-center gap-2"><Hourglass className="h-4 w-4 text-primary" /> Assigned leads by agent</span>
           {rows.length > 0 && (
             <Button type="button" size="sm" variant="outline" onClick={() => setEveryone((v) => !v)}>
               {everyone ? "Only people with untouched leads" : `Show everyone holding leads (${rows.length})`}

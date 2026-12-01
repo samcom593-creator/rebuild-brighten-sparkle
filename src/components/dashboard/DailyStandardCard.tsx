@@ -12,7 +12,7 @@
  *   - a "licensed hire" is a new licensed agent row that is not an import.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Banknote, Flag, Target, UserPlus, Users } from "lucide-react";
+import { Banknote, ChevronRight, Flag, Target, UserPlus, Users } from "lucide-react";
 import { useProductionTargets } from "@/hooks/useAgentMomentum";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,11 +65,14 @@ function Tile({ icon, title, actual, goal, hit, sub }: { icon: React.ReactNode; 
   );
 }
 
-export function DailyStandardCard({ compact = false, verifiedHires, verifiedProducers, today }: {
+export function DailyStandardCard({ compact = false, verifiedHires, verifiedProducers, today, details, onDetails, onProduction }: {
   compact?: boolean;
   verifiedHires?: number;
   verifiedProducers?: number;
   today?: string;
+  details?: "hires" | "producers" | null;
+  onDetails?: (metric: "hires" | "producers") => void;
+  onProduction?: () => void;
 } = {}) {
   const targets = useProductionTargets("agency", compact);
   const q = useQuery({
@@ -102,9 +105,9 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
   const m = d.mtd;
   const apPct = Math.max(0, Math.min(100, g.ap_per_day > 0 ? (t.ap / g.ap_per_day) * 100 : 0));
   const listedProducersHit = d.producers.filter((p) => p.deals_today >= g.deals_per_producer).length;
-  const producersHit = compact ? verifiedProducers ?? listedProducersHit : listedProducersHit;
+  const producersHit = compact ? verifiedProducers : listedProducersHit;
   const hiresToday = compact ? verifiedHires : t.hires;
-  const producersShort = Math.max(0, w.producers_needed - producersHit);
+  const producersShort = Math.max(0, w.producers_needed - (producersHit ?? 0));
 
   if (compact) {
     const atPremiumTarget = t.ap >= g.ap_per_day;
@@ -128,18 +131,29 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
               </p>
               <p className="text-sm font-bold tabular-nums text-muted-foreground">{Math.round(apPct)}% of target</p>
             </div>
+            {onProduction && <button type="button" onClick={onProduction} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:underline">
+              View today's production <ChevronRight className="size-4" aria-hidden />
+            </button>}
             {targets.data && <p className="mt-2 text-sm text-muted-foreground">{num(targets.data.agency_baseline_producers)} producers at {money(targets.data.per_agent_ap)} each cover the agency target.</p>}
           </div>
           <dl className="grid grid-cols-2 divide-x divide-border border-t border-border lg:border-l lg:border-t-0">
             <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
-              <dt className="text-sm font-semibold text-muted-foreground">Licensed hires</dt>
+              <dt className="text-sm font-semibold text-muted-foreground">
+                {onDetails ? <button type="button" onClick={() => onDetails("hires")} aria-expanded={details === "hires"} aria-controls={details === "hires" ? "owner-daily-details" : undefined} className="flex min-h-11 w-full items-center justify-between gap-1 text-left font-semibold text-foreground underline-offset-4 hover:underline">
+                  Licensed hires <ChevronRight className="size-4 shrink-0" aria-hidden />
+                </button> : "Licensed hires"}
+              </dt>
               <dd className="mt-1 font-semibold tabular-nums"><span className="text-2xl">{num(hiresToday)}</span> <span className="text-xs text-muted-foreground">/ {num(g.hires_per_day)}</span></dd>
               <dd className="mt-1 text-xs text-muted-foreground">{hiresToday == null ? "Verifying hires" : hiresToday >= g.hires_per_day ? "Target reached" : `${num(g.hires_per_day - hiresToday)} to go`}</dd>
             </div>
             <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
-              <dt className="text-sm font-semibold text-muted-foreground">Producers at goal</dt>
+              <dt className="text-sm font-semibold text-muted-foreground">
+                {onDetails ? <button type="button" onClick={() => onDetails("producers")} aria-expanded={details === "producers"} aria-controls={details === "producers" ? "owner-daily-details" : undefined} className="flex min-h-11 w-full items-center justify-between gap-1 text-left font-semibold text-foreground underline-offset-4 hover:underline">
+                  Producers at goal <ChevronRight className="size-4 shrink-0" aria-hidden />
+                </button> : "Producers at goal"}
+              </dt>
               <dd className="mt-1 font-semibold tabular-nums"><span className="text-2xl">{num(producersHit)}</span> <span className="text-xs text-muted-foreground">/ {num(w.producers_needed)}</span></dd>
-              <dd className="mt-1 text-xs text-muted-foreground">{producersShort === 0 ? "Target reached" : `${num(producersShort)} more at ${num(g.deals_per_producer)} ${g.deals_per_producer === 1 ? "deal" : "deals"} each`}</dd>
+              <dd className="mt-1 text-xs text-muted-foreground">{producersHit == null ? "Verifying production" : producersShort === 0 ? "Target reached" : `${num(producersShort)} more at ${num(g.deals_per_producer)} ${g.deals_per_producer === 1 ? "deal" : "deals"} each`}</dd>
             </div>
           </dl>
         </div>
@@ -177,9 +191,9 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
           <Tile
             icon={<Users className="h-3.5 w-3.5" />}
             title={`Producers at ${g.deals_per_producer} ${g.deals_per_producer === 1 ? "deal" : "deals"}`}
-            actual={num(producersHit)}
+            actual={num(listedProducersHit)}
             goal={num(w.producers_needed)}
-            hit={producersHit >= w.producers_needed}
+            hit={listedProducersHit >= w.producers_needed}
             sub={producersShort > 0 ? `${num(producersShort)} more producer${producersShort === 1 ? "" : "s"} needed today` : "Floor covered for today"}
           />
         </div>

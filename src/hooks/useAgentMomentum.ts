@@ -9,6 +9,7 @@ export interface AgentMomentum {
   deals_today: number;
   licensed_hires_today?: number;
   licensed_hire_goal?: number;
+  agency_ap_goal?: number;
   goal: number;
   ap_target: number;
   ap_today: number;

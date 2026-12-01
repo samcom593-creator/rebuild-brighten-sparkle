@@ -55,6 +55,7 @@ export function MyDailyStandard() {
         <div>
           <h2 id="my-momentum" className="flex items-center gap-2 text-xl font-bold"><Flag className="h-4 w-4 text-primary" aria-hidden /> Today’s goals</h2>
           <p className="mt-1 text-sm text-muted-foreground">Agency standard · {d.goal} posted {d.goal === 1 ? "deal" : "deals"} per day</p>
+          {d.agency_ap_goal != null && <p className="mt-1 text-sm font-semibold text-foreground">{money(d.agency_ap_goal)} agency premium goal per day</p>}
         </div>
         {!draft && <Button type="button" variant="outline" size="sm" className="min-h-11"
           onClick={() => setDraft({ deals: String(d.personal_deal_goal), reviews: String(d.review_goal), focus: d.focus })}>

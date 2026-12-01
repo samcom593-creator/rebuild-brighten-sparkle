@@ -53,7 +53,8 @@ begin
   end if;
   execute replace(v_momentum, v_momentum_anchor, $new$'personal_deal_goal', greatest(coalesce(v_target.deal_goal, 0), (v_daily->>'goal')::integer),
     'licensed_hires_today', galaxy_operations.personal_licensed_hires(v_user, v_today),
-    'licensed_hire_goal', coalesce((select value::integer from public.system_settings where key = 'producer_licensed_hire_goal_daily'),1),$new$);
+    'licensed_hire_goal', coalesce((select value::integer from public.system_settings where key = 'producer_licensed_hire_goal_daily'),1),
+    'agency_ap_goal', coalesce((select value::numeric from public.system_settings where key = 'production_goal_daily'),16000),$new$);
   execute replace(v_standard, v_standard_anchor, 'ceil(v_ap_goal / (greatest(v_avg, 1) * greatest(v_deal_goal, 1)))');
   execute replace(replace(v_save, v_save_anchor, $new$p_deal_goal not between coalesce((
     select value::integer from public.system_settings where key = 'producer_deal_goal_daily'), 2) and 50$new$),

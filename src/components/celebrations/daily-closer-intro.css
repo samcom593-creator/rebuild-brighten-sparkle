@@ -1,0 +1,92 @@
+.daily-closer-intro {
+  position: fixed;
+  z-index: 88;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  padding: max(4.8rem, env(safe-area-inset-top)) 0.85rem 0;
+  pointer-events: none;
+}
+.daily-closer-panel {
+  position: relative;
+  width: min(100%, 33rem);
+  border: 1px solid hsl(var(--primary) / 0.65);
+  border-top: 3px solid hsl(var(--primary));
+  border-radius: 1rem;
+  padding: clamp(0.85rem, 3vw, 1.4rem);
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+  box-shadow: 0 0.9rem 2.25rem hsl(0 0% 0% / 0.4);
+  animation: closer-intro-in 240ms ease-out both;
+}
+.daily-closer-panel header {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.25rem 2.5rem 0.8rem 0;
+  color: hsl(var(--primary));
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+}
+.daily-closer-panel header svg { width: 1rem; height: 1rem; }
+.daily-closer-panel button {
+  position: absolute;
+  inset: 0.25rem 0.25rem auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 0.5rem;
+  pointer-events: auto;
+}
+.daily-closer-panel button:focus-visible { outline: 2px solid hsl(var(--primary)); }
+.daily-closer-panel button svg { width: 1.1rem; height: 1.1rem; }
+.daily-closer-winner,
+.daily-closer-panel li {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.55rem;
+  padding: 0.55rem;
+}
+.daily-closer-winner {
+  background: linear-gradient(105deg, hsl(var(--primary) / 0.2), hsl(var(--muted)));
+  animation: closer-winner 480ms 1320ms ease-out both;
+}
+.daily-closer-winner span,
+.daily-closer-panel li span { color: hsl(var(--primary)); font-weight: 850; font-variant-numeric: tabular-nums; }
+.daily-closer-winner b, .daily-closer-panel li b { overflow-wrap: anywhere; line-height: 1.15; }
+.daily-closer-winner small { display: block; color: hsl(var(--muted-foreground)); }
+.daily-closer-winner strong { font-size: clamp(1rem, 4.25vw, 1.45rem); font-weight: 850; }
+.daily-closer-panel ol {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  list-style: none;
+  animation: closer-lineup-collapse 320ms 1390ms ease-out both;
+}
+.daily-closer-panel li {
+  background: hsl(var(--muted));
+  animation: closer-finalist-drop 430ms 950ms cubic-bezier(0.5, 0, 0.85, 0.5) both;
+}
+.daily-closer-panel li:nth-child(2) { animation-delay: 1040ms; }
+.daily-closer-panel li:nth-child(3) { animation-delay: 1120ms; }
+.daily-closer-panel li svg { width: 0.9rem; height: 0.9rem; color: hsl(var(--muted-foreground)); }
+@keyframes closer-intro-in { from { opacity: 0; transform: translateY(-0.8rem); } }
+@keyframes closer-finalist-drop { 65% { opacity: 0.5; } to { opacity: 0; transform: translateY(2.4rem) rotate(4deg); } }
+@keyframes closer-lineup-collapse {
+  from { max-height: 14rem; }
+  to { max-height: 0; margin-top: 0; visibility: hidden; }
+}
+@keyframes closer-winner {
+  18%, 50% { transform: translateX(-0.23rem); }
+  34%, 65% { transform: translateX(0.23rem); }
+  80% { transform: scale(1.018); }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daily-closer-panel, .daily-closer-winner, .daily-closer-panel li, .daily-closer-panel ol { animation: none; }
+}

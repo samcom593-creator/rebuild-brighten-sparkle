@@ -93,6 +93,8 @@ const KINDS: KindMeta[] = [
   { key: "appointment", label: "Appointment", dot: "bg-primary", source: "calendar_events" },
   { key: "interview", label: "Interview", dot: "bg-sky-500", source: "interview_events" },
   { key: "onboarding_call", label: "Onboarding call", dot: "bg-primary", source: "interview_events" },
+  { key: "verified_hire", label: "Confirmed hire", dot: "bg-red-500", source: "Verified hires" },
+  { key: "hire_check_in", label: "Onboarding check-in", dot: "bg-orange-500", source: "Hire follow-ups" },
   { key: "birthday", label: "Birthday", dot: "bg-pink-500", source: "agentlink_clients.date_of_birth" },
   // `emerald`/`teal` are remapped onto the brand gold ramp in tailwind.config.ts;
   // `green-*` is left alone, which is why it is used here.

@@ -184,7 +184,7 @@ export default function ContractingDownlines() {
     setAdding(r.agent_id);
     try {
       const res = await contractingDownlines.submit([{
-        row_key: r.agent_id, first_name: r.first_name ?? r.display_name.split(" ")[0], last_name: r.last_name ?? r.display_name.split(" ").slice(1).join(" "),
+        row_key: r.agent_id, roster_agent_id: r.agent_id, first_name: r.first_name ?? r.display_name.split(" ")[0], last_name: r.last_name ?? r.display_name.split(" ").slice(1).join(" "),
         email: r.email ?? "", phone: r.phone ?? "", npn: r.npn ?? "", comp_pct: r.comp_pct, license_attested: true, eo_attested: false,
       }]);
       const v = res.data?.results?.[0];
@@ -365,7 +365,7 @@ export default function ContractingDownlines() {
               <tbody className="block md:table-row-group">
                 {[...board].sort((a, b) => STAGE_ORDER[downlineStage(a).key] - STAGE_ORDER[downlineStage(b).key] || a.display_name.localeCompare(b.display_name)).map((r) => { const st = downlineStage(r); const rowKey = r.agent_id ?? r.intake_id ?? r.display_name; return (
                   <tr key={rowKey} className="grid grid-cols-[minmax(0,1fr)_auto] border-t border-border align-top first:border-t-0 md:table-row">
-                    <td className="order-1 min-w-0 break-words p-2 md:table-cell">{r.display_name}<div className="text-muted-foreground">{r.email}</div></td>
+                    <td className="order-1 min-w-0 break-words p-2 md:table-cell">{r.display_name}<div className="text-muted-foreground">{r.email}</div>{r.ethos_note?.startsWith("Direct referral") && <span className="mt-1 inline-block rounded border border-primary/40 px-2 py-0.5 text-xs font-medium text-primary">Direct referral</span>}</td>
                     <td className="order-3 col-span-2 min-w-0 p-2 md:table-cell md:min-w-48"><span className={cn("font-medium", st.tone === "ok" && "text-emerald-500", st.tone === "warn" && "text-amber-500", st.tone === "pending" && "text-sky-500", st.tone === "muted" && "text-muted-foreground")}>{st.label}</span><div className="text-muted-foreground">{st.hint}</div></td>
                     <td className="order-4 p-2 font-mono md:table-cell"><span className="md:sr-only">NPN </span>{r.npn ?? "—"}</td>
                     <td className="order-2 whitespace-nowrap p-2 text-right md:table-cell md:text-left">

@@ -1,0 +1,85 @@
+.growth-board-referral {
+  background-image: linear-gradient(110deg, hsl(var(--primary) / 0.11), transparent 64%);
+}
+
+.growth-board-row {
+  position: relative;
+  transition: background-color 180ms ease;
+}
+
+.growth-board-row[data-podium] {
+  background-image: linear-gradient(105deg, hsl(var(--primary) / 0.10), transparent 62%);
+}
+
+.growth-board-row:hover,
+.growth-board-row:focus-within {
+  background-color: hsl(var(--primary) / 0.07);
+}
+
+.growth-board-row dl {
+  color: hsl(var(--foreground));
+}
+
+.growth-board-row dl > div {
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.6rem;
+  background: hsl(var(--background) / 0.66);
+  padding: 0.55rem 0.65rem;
+}
+
+.growth-board-row dt,
+.growth-board-row small {
+  display: block;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.73rem;
+}
+
+.growth-board-row dd {
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.growth-board-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  padding: 0.05rem 0.3rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.growth-board-move[data-direction="up"] {
+  color: hsl(var(--tone-good));
+}
+
+.growth-board-move[data-direction="down"] {
+  color: hsl(var(--tone-hot));
+}
+
+.growth-board-move[data-direction="up"] svg {
+  animation: growth-rank-arrow 430ms 160ms ease-out both;
+}
+
+.growth-board-move[data-direction="down"] svg {
+  animation: growth-rank-arrow-down 430ms 160ms ease-out both;
+}
+
+@keyframes growth-rank-arrow {
+  from { opacity: 0.5; transform: translateY(0.22rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes growth-rank-arrow-down {
+  from { opacity: 0.5; transform: translateY(-0.22rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .growth-board-row { transition: none; }
+  .growth-board-move svg { animation: none !important; }
+}

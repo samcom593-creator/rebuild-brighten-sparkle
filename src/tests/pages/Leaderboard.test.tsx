@@ -25,6 +25,7 @@ const db = vi.hoisted(() => ({
   calls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
   cheers: new Map<string, { cheers: number; mine: boolean }>(),
   apps: [] as Array<Record<string, unknown>>,
+  agencies: [] as Array<Record<string, unknown>>,
 }));
 const auth = vi.hoisted(() => ({ effectiveMode: "agent" as string }));
 
@@ -44,6 +45,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         db.cheers.set(key, { cheers, mine });
         return Promise.resolve({ data: { agent_key: key, month_start: "2026-10-01", cheers, cheered_by_me: mine }, error: null });
       }
+      if (fn === "leaderboard_agency_growth") return Promise.resolve({ data: db.agencies, error: null });
       if (fn === "get_leaderboard_profiles") return Promise.resolve({ data: [], error: null });
       return Promise.resolve({ data: null, error: null });
     },
@@ -53,7 +55,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         : table === "v_agent_canonical_map" ? [{ agent_id: "sam-id", canonical_agent_id: "sam-id" }]
         : [];
       const q: Record<string, unknown> = {};
-      for (const k of ["select", "gte", "lt", "is", "not", "in", "eq", "order"]) q[k] = () => q;
+      for (const k of ["select", "gte", "lt", "is", "not", "in", "eq", "or", "order"]) q[k] = () => q;
       q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve);
       return q;
     },
@@ -129,6 +131,7 @@ beforeEach(() => {
   db.calls = [];
   db.cheers = new Map([[JONTAY, { cheers: 2, mine: false }]]);
   db.apps = [];
+  db.agencies = [];
   auth.effectiveMode = "agent";
   vi.mocked(celebrate).mockClear();
   vi.mocked(toast.error).mockClear();
@@ -329,7 +332,7 @@ describe("Leaderboard", () => {
   it("gives agents the sales board only, even when the URL asks for another", async () => {
     renderPage("/dashboard/leaderboard?board=recruiting");
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: /Recruiting/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Reps" })).not.toBeInTheDocument();
     expect(db.calls.some((c) => c.fn === "leaderboard_team_board")).toBe(true);
   });
 
@@ -340,7 +343,22 @@ describe("Leaderboard", () => {
     expect(await screen.findByText("Sam Owner")).toBeInTheDocument();
     expect(screen.getByText("1 contracted ·")).toBeInTheDocument();
     expect(screen.getByText("1 moving forward")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Recruiting/ })).toHaveAttribute("data-state", "active");
-    expect(screen.getByRole("tab", { name: /Referrals/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Reps" })).toHaveAttribute("data-state", "active");
+    expect(screen.getByRole("tab", { name: "Recruiting referrals" })).toBeInTheDocument();
+  });
+
+  it("shows ranked agency growth using recorded hires, downlines and client referrals", async () => {
+    auth.effectiveMode = "admin";
+    db.agencies = [{
+      agency_id: EDWIN, agency_name: "Example agency", rank: 1, prior_rank: 3,
+      recruits: 12, direct_count: 8, indirect_count: 4, hires: 3, direct_hires: 2, referrals: 6,
+    }];
+    renderPage("/dashboard/leaderboard?board=agency");
+    const board = await screen.findByRole("region", { name: "Agency rankings" });
+    expect(within(board).getByText("Example agency")).toBeInTheDocument();
+    expect(within(board).getByLabelText("Up 2 places from the prior period")).toBeInTheDocument();
+    expect(within(board).getByText("2 direct · 1 indirect")).toBeInTheDocument();
+    expect(within(board).getByText("Client referrals").parentElement).toHaveTextContent("6");
+    expect(screen.getByRole("link", { name: "Submit a referral" })).toHaveAttribute("href", "/dashboard/referrals/new");
   });
 });

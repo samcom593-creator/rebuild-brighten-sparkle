@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Trophy, UserRoundPlus, X } from "lucide-react";
 import "./celebration-spotlight.css";
 
@@ -12,8 +13,18 @@ interface CelebrationSpotlightProps {
 export function CelebrationSpotlight({ kind, title, children, onDismiss }: CelebrationSpotlightProps) {
   const isHire = kind === "hire";
   const Icon = isHire ? UserRoundPlus : Trophy;
+  useEffect(() => {
+    if (typeof navigator.vibrate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    navigator.vibrate(isHire ? 45 : [60, 55, 130]);
+  }, [isHire]);
   return (
     <aside className={`celebration-spotlight ${kind}-celebration`} aria-label={isHire ? "New hire celebration" : "Production celebration"}>
+      {typeof document !== "undefined" && createPortal(
+        <div className={`celebration-screen-burst celebration-screen-burst--${kind}`} aria-hidden="true">
+          <span /><span /><span />
+        </div>,
+        document.body,
+      )}
       <div className={`celebration-spotlight-card ${kind}-celebration-card`}>
         <div className="celebration-spotlight-sparks" aria-hidden="true">
           {/* stable-key-allow:fixed-decorative-sparks */}

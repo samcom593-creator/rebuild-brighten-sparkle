@@ -5,7 +5,7 @@
 // good, and the number never goes into another bundle.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X } from "lucide-react";
+import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +34,7 @@ import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { compareLeadResponse, leadResponsePriority } from "@/lib/leadResponsePriority";
 import { formatRelativeFromNow } from "@/lib/dateUtils";
+import "@/styles/lead-phone-reveal.css";
 
 interface MyLead {
   item_id: string;
@@ -362,7 +363,7 @@ export default function MyLeads() {
     const href = phoneHref(phone);
     if (href && phone) {
       return (
-        <Button asChild size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"} className={workMode ? "h-12 w-full text-base" : "px-2 text-primary"}>
+        <Button asChild size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"} className={cn("lead-phone-reveal", workMode ? "h-12 w-full text-base" : "px-2 text-primary")}>
           <a href={href} {...contactLinkProps(href)}
             onClick={() => {
               setActiveId(lead.item_id);
@@ -370,17 +371,20 @@ export default function MyLeads() {
             }}
             data-testid={workMode ? "work-mode-call-link" : "lead-call-link"}>
             <Phone className="h-4 w-4" />Call {formatPhoneDisplay(phone)}
+            <span className="lead-phone-reveal-sticker" aria-hidden="true"><LockKeyhole />Number unlocked</span>
           </a>
         </Button>
       );
     }
+    const unlocking = reveal.isPending && reveal.variables?.item_id === lead.item_id;
     return (
       <Button type="button" size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"}
-        className={workMode ? "h-12 w-full text-base" : "px-2 text-primary"}
+        className={cn("lead-phone-lock", workMode ? "h-12 w-full text-base" : "px-2 text-primary")}
+        aria-busy={unlocking}
         disabled={reveal.isPending}
         onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
         data-testid={workMode ? "work-mode-reveal-number" : "lead-reveal-number"}>
-        <Phone className="h-4 w-4" />Reveal number to call
+        <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : "Reveal number to call"}
       </Button>
     );
   }
@@ -487,7 +491,7 @@ export default function MyLeads() {
           )}
           {missingPlans > 0 && <Badge variant="outline" data-testid="followups-unplanned">{missingPlans} follow-up{missingPlans === 1 ? " needs" : "s need"} an agreed time</Badge>}
           {firstOutcomes > 0 && <Badge variant="outline" data-testid="first-outcomes-pending">{firstOutcomes} awaiting a first outcome</Badge>}
-          {nextLead && <Button type="button" size="sm" onClick={workNextLead}>Work next lead</Button>}
+          {nextLead && <Button type="button" size="sm" onClick={workNextLead}>Work next lead <ArrowRight className="size-4" aria-hidden="true" /></Button>}
           <span className="text-muted-foreground">
             Open the call, then save the actual outcome. Opening the phone app alone does not record a result.
           </span>

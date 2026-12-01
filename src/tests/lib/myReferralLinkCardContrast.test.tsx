@@ -21,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -155,7 +156,7 @@ function renderCard(result: Promise<unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MyReferralLinkCard />
+      <MemoryRouter><MyReferralLinkCard /></MemoryRouter>
     </QueryClientProvider>,
   );
 }

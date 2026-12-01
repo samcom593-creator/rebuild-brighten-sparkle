@@ -141,3 +141,40 @@
   .celebration-spotlight-emblem { animation: none; }
   .celebration-spotlight-sparks { display: none; }
 }
+
+.celebration-screen-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 89;
+  overflow: hidden;
+  pointer-events: none;
+  color: hsl(var(--primary));
+  box-shadow: inset 0 0 8rem hsl(var(--primary) / 0.42);
+  animation: celebration-screen-impact 770ms ease-out both;
+}
+.celebration-screen-burst--hire { color: hsl(var(--tone-cool)); box-shadow: inset 0 0 7rem hsl(var(--tone-cool) / 0.25); }
+.celebration-screen-burst span {
+  position: absolute;
+  inset: 8%;
+  opacity: 0.6;
+  border: 2px solid currentColor;
+  border-radius: 18%;
+  animation: celebration-screen-ring 710ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.celebration-screen-burst span:nth-child(2) { animation-delay: 55ms; }
+.celebration-screen-burst span:nth-child(3) { animation-delay: 110ms; }
+
+@keyframes celebration-screen-impact {
+  0% { opacity: 0; transform: scale(1.03); }
+  16% { opacity: 1; transform: translate(-3px, 2px) scale(1.02); }
+  26% { transform: translate(3px, -2px) scale(1.02); }
+  41% { transform: translate(-1px, 1px) scale(1.01); }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes celebration-screen-ring {
+  from { transform: scale(0.62) rotate(-5deg); }
+  to { transform: scale(1.55) rotate(5deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebration-screen-burst { display: none; }
+}

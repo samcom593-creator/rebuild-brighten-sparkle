@@ -25,7 +25,7 @@ export type DailyStandard = {
   error?: string;
   today: string;
   label: string | null;
-  goals: { ap_per_day: number; hires_per_day: number; deals_per_producer: number };
+  goals: { ap_per_day: number; base_ap_per_day?: number; hire_premium_bonus?: number; hires_per_day: number; deals_per_producer: number };
   today_actual: { ap: number; deals: number; hires: number; producers_hit: number };
   mtd: {
     ap: number; deals: number; hires: number;
@@ -124,6 +124,9 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
               <span className="galaxy-production-target__number">{money(t.ap)}</span>
               <span className="text-sm text-muted-foreground">of {money(g.ap_per_day)} target</span>
             </p>
+            {(g.hire_premium_bonus ?? 0) > 0 && <p className="relative mt-1 text-xs text-muted-foreground">
+              {money(g.base_ap_per_day ?? (g.ap_per_day - (g.hire_premium_bonus ?? 0)))} base + {money(g.hire_premium_bonus ?? 0)} from today’s hires
+            </p>}
             <Progress value={apPct} className="galaxy-production-target__meter mt-4 h-3" aria-label="Progress toward daily posted annual premium target" />
             <div className="relative mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <p className="text-base font-extrabold">

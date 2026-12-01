@@ -28,6 +28,7 @@ export type DownlineRow = {
   confirm_near_duplicate?: boolean;
   reason?: string;
   upline_agent_id?: string | null;
+  roster_agent_id?: string;
 };
 
 export type VerdictCode = "ok" | "needs_fix" | "would_downgrade_comp" | "npn_near_duplicate" | "npn_belongs_to_other_team" | "email_belongs_to_other" | "ambiguous_upline" | "error";

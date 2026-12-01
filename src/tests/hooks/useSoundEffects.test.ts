@@ -56,6 +56,7 @@ afterEach(() => {
   const release = engine.registerSoundGestures();
   release();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "userActivation");
   Reflect.deleteProperty(window, "AudioContext");
   Reflect.deleteProperty(document, "visibilityState");
@@ -106,14 +107,32 @@ describe("gesture-unlocked sound", () => {
     preference.setSoundEnabled(true);
     await engine.unlockSoundFromGesture();
     engine.playSoundEffect("deal");
-    expect(nodes.filter((node) => node.kind === "buffer")).toHaveLength(7);
-    expect(nodes.filter((node) => node.kind === "oscillator")).toHaveLength(5);
+    expect(nodes.filter((node) => node.kind === "buffer")).toHaveLength(9);
+    expect(nodes.filter((node) => node.kind === "oscillator")).toHaveLength(8);
     const count = nodes.length;
     preference.setSoundEnabled(false);
     expect(nodes.every((node) => node.disconnect.mock.calls.length === 1)).toBe(true);
     expect(gains.every((gain) => gain.gain.cancelScheduledValues.mock.calls.length === 1)).toBe(true);
     engine.playSoundEffect("deal");
     expect(nodes).toHaveLength(count);
+  });
+
+  it("announces three different wins after activation and stops speech when muted", async () => {
+    const speech = { speak: vi.fn(), cancel: vi.fn(), speaking: false, pending: false };
+    vi.stubGlobal("speechSynthesis", speech);
+    vi.stubGlobal("SpeechSynthesisUtterance", class {
+      constructor(public text: string) {}
+    });
+    engine.playSoundEffect("deal");
+    expect(speech.speak).not.toHaveBeenCalled();
+    activation(true);
+    await engine.unlockSoundFromGesture();
+    engine.playSoundEffect("deal");
+    engine.playSoundEffect("deal");
+    engine.playSoundEffect("deal");
+    expect(speech.speak.mock.calls.map(([voice]) => voice.text)).toEqual(["Curry!", "Kobe!", "Touchdown!"]);
+    preference.setSoundEnabled(false);
+    expect(speech.cancel).toHaveBeenCalledOnce();
   });
 
   it("disconnects finished voices and cuts off pending notes on suspension", async () => {

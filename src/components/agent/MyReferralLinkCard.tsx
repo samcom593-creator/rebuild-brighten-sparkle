@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Check, QrCode, ExternalLink } from "lucide-react";
+import { ArrowRight, Copy, Check, QrCode, ExternalLink, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -117,6 +118,12 @@ export function MyReferralLinkCard() {
         ) : (
           <p className="text-sm text-muted-foreground">Generating your link…</p>
         )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+          <p className="text-sm text-muted-foreground">Know someone who needs coverage?</p>
+          <Button asChild size="sm" variant="outline">
+            <Link to="/dashboard/referrals/new"><UserPlus className="h-4 w-4" aria-hidden="true" /> Refer a client <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

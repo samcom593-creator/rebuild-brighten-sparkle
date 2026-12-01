@@ -159,16 +159,31 @@ export async function saveWorkdays(agentId: string, weekdays: number[], expected
   return { ok: r.ok === true, conflict: r.conflict === true, weekdays: Array.isArray(r.weekdays) ? (r.weekdays as number[]) : null, changed: r.changed === true, error: r.ok === true || r.conflict === true ? null : "The save was not accepted." };
 }
 
-export async function saveMark(agentId: string, date: string, status: MarkStatus, expected: MarkStatus, note?: string): Promise<MarkResult> {
-  const { data, error } = await supabase.rpc("set_workday_attendance", { p_agent_id: agentId, p_date: date, p_status: status, p_expected: expected, ...(note ? { p_note: note } : {}) });
+export const TEAM_ATTENDANCE_KINDS = {
+  workday: "Workday",
+  agency_meeting: "Agency meeting",
+  training: "Training meeting",
+  onboarded_meeting: "Onboarding calls",
+} as const;
+
+export type AttendanceKind = keyof typeof TEAM_ATTENDANCE_KINDS;
+
+export async function saveMark(agentId: string, date: string, status: MarkStatus, expected: MarkStatus, note?: string, kind: AttendanceKind = "workday"): Promise<MarkResult> {
+  const args = { p_agent_id: agentId, p_date: date, p_status: status, p_expected: expected, ...(note ? { p_note: note } : {}) };
+  const { data, error } = kind === "workday"
+    ? await supabase.rpc("set_workday_attendance", args)
+    : await supabase.rpc("set_meeting_attendance" as never, { ...args, p_kind: kind } as never);
   const r = data as unknown as Json;
   if (error) return { ok: false, conflict: false, status: expected, changed: false, error: msg(error) };
   if (!r) return { ok: false, conflict: false, status: expected, changed: false, error: "The save did not come back." };
   return { ok: r.ok === true, conflict: r.conflict === true, status: (r.status as MarkStatus) ?? expected, changed: r.changed === true, error: r.ok === true || r.conflict === true ? null : "The save was not accepted." };
 }
 
-export async function saveBulk(date: string, agentIds: string[], status: Exclude<MarkStatus, "unmarked">): Promise<BulkResult> {
-  const { data, error } = await supabase.rpc("set_workday_attendance_bulk", { p_date: date, p_agent_ids: agentIds, p_status: status });
+export async function saveBulk(date: string, agentIds: string[], status: Exclude<MarkStatus, "unmarked">, kind: AttendanceKind = "workday"): Promise<BulkResult> {
+  const args = { p_date: date, p_agent_ids: agentIds, p_status: status };
+  const { data, error } = kind === "workday"
+    ? await supabase.rpc("set_workday_attendance_bulk", args)
+    : await supabase.rpc("set_meeting_attendance_bulk" as never, { ...args, p_kind: kind } as never);
   const r = data as unknown as Json;
   if (error) return { ok: false, applied: 0, skipped: 0, denied: 0, error: msg(error) };
   if (!r || r.ok !== true) return { ok: false, applied: 0, skipped: 0, denied: 0, error: "The save was not accepted." };

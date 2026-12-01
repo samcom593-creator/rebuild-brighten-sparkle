@@ -149,3 +149,33 @@ describe("attendance selection belongs to its date", () => {
     expect(fb.calls("set_workday_attendance_bulk")).toHaveLength(0);
   });
 });
+
+describe("meeting attendance", () => {
+  it("keeps Agency meeting marks separate from the workday and shows future expected attendees without opening marks", async () => {
+    const work = fakeTeamBackend([], [attPerson({ id: "ann", display_name: "Ann Lee" })]);
+    const meetings = fakeTeamBackend([], [attPerson({ id: "ann", display_name: "Ann Lee", status: "present" })]);
+    const meetingCalls: Record<string, unknown>[] = [];
+    backend.current = {
+      rpc: (name, args) => {
+        if (name === "team_meeting_attendance_day") {
+          meetingCalls.push(args ?? {});
+          return meetings.rpc("team_attendance_day", args);
+        }
+        return work.rpc(name, args);
+      },
+    };
+    wrap(<TeamAttendance defaultKind="agency_meeting" />);
+    await screen.findByText("Ann Lee");
+    expect(screen.getByLabelText("Attendance session")).toHaveValue("agency_meeting");
+    expect(row("Ann Lee").getByRole("button", { name: "Present for Ann Lee (current)" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next day" }));
+    expect(await screen.findByText(/Previewing the expected roster/)).toBeInTheDocument();
+    expect(row("Ann Lee").getByRole("button", { name: "Present for Ann Lee (current)" })).toBeDisabled();
+    expect(meetingCalls).toContainEqual({ p_date: "2026-10-10", p_kind: "agency_meeting" });
+    fireEvent.change(screen.getByLabelText("Attendance session"), { target: { value: "workday" } });
+    await waitFor(() => expect(row("Ann Lee").getByRole("button", { name: "Present for Ann Lee" })).toBeEnabled());
+    expect(screen.getByLabelText("Attendance date")).toHaveValue("2026-10-09");
+    expect(work.calls("team_attendance_day")).toHaveLength(1);
+    expect(work.calls("set_workday_attendance")).toHaveLength(0);
+  });
+});

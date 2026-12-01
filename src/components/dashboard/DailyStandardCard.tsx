@@ -112,7 +112,8 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
       <section aria-labelledby="owner-daily-targets" data-testid="daily-standard" className="galaxy-production-target overflow-hidden rounded-xl border border-border bg-card">
         <div className="grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
           <div className="galaxy-production-target__amount min-w-0 border-l-4 px-5 py-5 sm:px-6"
-            data-goal-hit={atPremiumTarget}>
+            data-goal-hit={atPremiumTarget}
+            style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
             <h2 id="owner-daily-targets" className="relative flex items-center gap-2 text-sm font-semibold">
               <Banknote className="size-5 shrink-0" aria-hidden /> Today's posted annual premium
             </h2>

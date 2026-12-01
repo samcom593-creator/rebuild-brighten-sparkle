@@ -230,7 +230,7 @@
 .dark .galaxy-production-target__amount {
   background:
     linear-gradient(95deg, hsl(0 9% 8%) 22%, hsl(0 9% 8% / 0.9) 59%, hsl(0 8% 8% / 0.44)),
-    url("/img/galaxy-scarlet-hundreds-mobile.webp") right 55% / auto 155% no-repeat,
+    var(--production-art) right 55% / auto 155% no-repeat,
     hsl(var(--card));
 }
 .galaxy-production-target__amount[data-goal-hit="true"] { --target-accent: var(--success); }

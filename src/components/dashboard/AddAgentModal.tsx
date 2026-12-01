@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, type ReactNode } from "react";
 import { EmailTypoHint } from "@/components/ui/email-typo-hint";
-import { ArrowLeft, Check, Copy, Crown, ExternalLink, GraduationCap, Link2, Loader2, ShieldCheck, User, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Check, Copy, Crown, ExternalLink, GraduationCap, Link2, Loader2, ShieldCheck, User, Users, type LucideIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -452,67 +452,42 @@ export function AddAgentModal({ onAgentAdded, trigger, inviteOnly = false }: Add
           <WinActionButton kind="hire" />
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[460px]">
-        <DialogHeader>
+      <DialogContent className="win-dialog win-dialog-hire max-h-[92dvh] gap-0 overflow-y-auto p-0 sm:max-w-[520px] sm:p-0">
+        <DialogHeader className="win-dialog-header">
           <DialogTitle>
-            {!licenseStatus ? "Add Agent" : licenseStatus === "licensed" ? "Add Licensed Agent" : "Add Unlicensed Recruit"}
+            {!licenseStatus ? "Hire an Agent" : licenseStatus === "licensed" ? "Add Licensed Agent" : "Add Unlicensed Recruit"}
           </DialogTitle>
           <DialogDescription>
             {!licenseStatus
-              ? "First choose the correct journey. Galaxy will run the matching onboarding process inside this window."
+              ? "Choose the path that matches your recruit’s license."
               : licenseStatus === "licensed"
                 ? "Send one link. Their completed intake starts contracting and the support desk immediately."
                 : "Create portal access, send the XCEL course, and add the recruit to the licensing tracker."}
           </DialogDescription>
         </DialogHeader>
         {!licenseStatus ? (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Agent license path">
+          <div className="win-paths" role="radiogroup" aria-label="Agent license path">
               <button
                 type="button"
                 role="radio"
                 aria-checked="false"
                 data-testid="add-agent-path-licensed"
                 onClick={() => setLicenseStatus("licensed")}
-                className="rounded-xl border border-border bg-background p-4 text-left transition hover:border-emerald-500 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]"
+                className="win-path"
               >
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-emerald-500/15">
-                  <ShieldCheck className="h-5 w-5 text-emerald-500" />
-                </span>
-                <span className="mt-3 block text-base font-bold">Licensed Agent</span>
-                <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">Has an NPN. Start contracting now.</span>
-                <span className="mt-4 block text-xs font-semibold text-emerald-500">Choose licensed →</span>
+                <span className="win-path-icon"><ShieldCheck aria-hidden /></span>
+                <span><strong>Licensed Agent</strong><small>Has an NPN. Start contracting.</small></span>
+                <ArrowUpRight aria-hidden className="win-path-arrow" />
               </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-testid="add-agent-path-unlicensed"
-                onClick={() => setLicenseStatus("unlicensed")}
-                className="rounded-xl border border-border bg-background p-4 text-left transition hover:border-amber-500 hover:bg-amber-500/10 focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]"
-              >
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-500/15">
-                  <GraduationCap className="h-5 w-5 text-amber-500" />
-                </span>
-                <span className="mt-3 block text-base font-bold">Unlicensed Recruit</span>
-                <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">Needs the course. Start licensing now.</span>
-                <span className="mt-4 block text-xs font-semibold text-amber-500">Choose unlicensed →</span>
+              <button type="button" role="radio" aria-checked="false"
+                data-testid="add-agent-path-unlicensed" onClick={() => setLicenseStatus("unlicensed")} className="win-path">
+                <span className="win-path-icon"><GraduationCap aria-hidden /></span>
+                <span><strong>Unlicensed Recruit</strong><small>Start the licensing course and track the exam.</small></span>
+                <ArrowUpRight aria-hidden className="win-path-arrow" />
               </button>
-              <div className="rounded-xl border border-primary/35 bg-primary/5 p-4 sm:col-span-2">
-                <div className="flex items-start gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/15 text-primary">
-                    <Link2 className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold">One-link intake is built into both paths</p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Choose Licensed or Unlicensed above. The next screen creates the correct locked link for you to copy and send.
-                    </p>
-                  </div>
-                </div>
-              </div>
           </div>
         ) : (
-        <div className="mt-3 space-y-4">
+        <div className="win-path-body space-y-4">
           <button
             type="button"
             disabled={pathLinkLoading}
@@ -520,7 +495,7 @@ export function AddAgentModal({ onAgentAdded, trigger, inviteOnly = false }: Add
               setLicenseStatus(null);
               setPathLink(null);
             }}
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Change licensed status
           </button>
@@ -604,13 +579,9 @@ export function AddAgentModal({ onAgentAdded, trigger, inviteOnly = false }: Add
           </div>
 
           {!inviteOnly && (
-          <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center gap-3 text-[12px] uppercase tracking-wider text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            Or add manually
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
+          <details className="win-manual-entry">
+            <summary>Enter recruit details manually</summary>
+            <form onSubmit={handleSubmit} className="space-y-4">
           {/* Name Row */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
@@ -868,7 +839,8 @@ export function AddAgentModal({ onAgentAdded, trigger, inviteOnly = false }: Add
               licenseStatus === "licensed" ? "Add Licensed Agent" : "Add Unlicensed Recruit"
             )}
           </Button>
-          </form>
+            </form>
+          </details>
           )}
         </div>
         )}

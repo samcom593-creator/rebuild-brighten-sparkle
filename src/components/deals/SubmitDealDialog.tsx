@@ -278,6 +278,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const queryClient = useQueryClient();
   const fileInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const clientSection = useRef<HTMLElement>(null);
+  const policySection = useRef<HTMLElement>(null);
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<DealForm>(EMPTY_FORM);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(newIdempotencyKey);
@@ -968,8 +970,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           <WinActionButton kind="deal" />
         )}
       </DialogTrigger>
-      <DialogContent className="flex max-h-[96dvh] w-[calc(100vw-1rem)] max-w-3xl flex-col overflow-hidden p-0 sm:w-full">
-        <DialogHeader className="border-b border-border px-5 py-4 pr-12">
+      <DialogContent className="win-dialog win-dialog-deal flex max-h-[96dvh] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:w-full sm:p-0">
+        <DialogHeader className="win-dialog-header" style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
           <DialogTitle>{receipt ? "Deal saved" : offlineReceipt ? OFFLINE_REASON_COPY[offlineReceipt.reason].dialogTitle : title ?? "Post a Deal"}</DialogTitle>
           <DialogDescription>
             {receipt
@@ -978,7 +980,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                 : "The deal is durable. Integration delivery continues independently."
               : offlineReceipt
                 ? OFFLINE_REASON_COPY[offlineReceipt.reason].description
-              : description ?? "Who you sold to, what you sold, and what it costs. Everything else is optional."}
+              : description ?? "Enter the client and policy details to post production."}
           </DialogDescription>
           {secondaryAction && !receipt && !offlineReceipt && (
             <button
@@ -988,6 +990,16 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
             >
               {secondaryAction.label}
             </button>
+          )}
+          {!receipt && !offlineReceipt && (
+            <nav aria-label="Deal form sections" className="win-form-nav">
+              <button type="button" onClick={() => clientSection.current?.focus()} data-complete={!validateStep(0)}>
+                {validateStep(0) ? <UserCheck aria-hidden /> : <CheckCircle2 aria-hidden />} Client
+              </button>
+              <button type="button" onClick={() => policySection.current?.focus()} data-complete={!validateStep(1) && !validateStep(2)}>
+                <FileCheck2 aria-hidden /> Policy
+              </button>
+            </nav>
           )}
         </DialogHeader>
         <TeamLookupError className="mx-5 mt-3 w-auto" />
@@ -1084,7 +1096,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                 </p>
               )}
 
-              <Section
+              <Section sectionRef={clientSection}
                 title="Who you sold to"
                 description="Kept private. Client details never appear in community posts."
                 action={
@@ -1159,7 +1171,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                   </div>
                 </Section>
 
-              <Section title="What you sold" description="Carrier, product and price. The server checks these again before the deal is created.">
+              <Section sectionRef={policySection} title="What you sold" description="Enter the carrier, coverage and premium from the application.">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="deal-carrier">Carrier</Label>
@@ -1292,8 +1304,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     ))}
                   </div>
                 </div>
-                <p className="mt-4 text-sm text-muted-foreground">
-                  Annual premium <strong className="text-base text-success">{formatMoney(calculatedAnnualPaid)}</strong> / year
+                <p className="win-policy-total mt-4 text-sm text-muted-foreground">
+                  Annual premium <strong className="text-base text-foreground">{formatMoney(calculatedAnnualPaid)}</strong> / year
                 </p>
               </Section>
 
@@ -1406,7 +1418,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               <p className="min-w-0 text-xs text-muted-foreground" aria-live="polite">
                 {missing.length > 0
                   ? <>Still needed: {missing.join(", ")}.</>
-                  : "Everything required is filled in. The deal saves first; Discord and analytics follow on their own."}
+                  : validateStep(0) || validateStep(1) || validateStep(2) || "Ready to post."}
               </p>
               <Button type="submit" className="h-11 shrink-0 gap-2 sm:h-10" disabled={saving || recovering}>
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />} Post Deal
@@ -1419,9 +1431,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   );
 }
 
-function Section({ title, description, action, children }: { title: string; description: string; action?: ReactNode; children: ReactNode }) {
+function Section({ title, description, action, children, sectionRef }: { sectionRef?: React.RefObject<HTMLElement>; title: string; description: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-border bg-card/40 p-4">
+    <section ref={sectionRef} tabIndex={sectionRef ? -1 : undefined} aria-label={title} className="win-form-section rounded-lg border border-border bg-card/40 p-4">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold">{title}</h3>

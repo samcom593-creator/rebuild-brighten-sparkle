@@ -135,7 +135,6 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
   const canAddManually = isAdmin || isManager;
   const canAddAgent = canAddManually || hasAgentRecord;
   const canPostDeal = !isApplicant;
-  // Outline controls reserve the filled action for the current page.
   const quickActionClass = cn(
     "w-full gap-2 text-[15px]",
     mobile ? "h-11 justify-start gap-3 px-3" : collapsed ? "h-11 px-0" : "h-11 justify-start px-3",

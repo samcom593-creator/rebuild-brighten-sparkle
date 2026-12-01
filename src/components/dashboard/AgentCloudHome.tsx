@@ -28,6 +28,7 @@ import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
 import { TeamAttendance } from "@/components/team/TeamAttendance";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
+import { useOwnerDailyRoster } from "@/hooks/useOwnerDailyRoster";
 import { OwnerDailyRoster } from "@/components/dashboard/OwnerDailyRoster";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
@@ -101,6 +102,7 @@ export function AgentCloudHome() {
   const win = scoreboardWindow(period, throughDate, customStart);
   // The conversion strip counts inclusive days; the scoreboard window's end is exclusive.
   const range = { start: win.start, end: windowLastDay(win) };
+  const dailyRoster = useOwnerDailyRoster(todayKey, isAdmin ? user?.id : undefined);
   const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin);
   // F24: the analytics panel mounts on the first expansion and stays mounted
   // afterwards, so re-opening does not refetch the chunk or lose chart state.
@@ -190,15 +192,21 @@ export function AgentCloudHome() {
             </button>
           </nav>
         </div>
-        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        <div className="grid items-start gap-3 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <DailyStandardCard compact today={todayKey}
+            verifiedProducers={dailyRoster.data?.producersAtGoal} verifiedHires={dailyRoster.data?.licensedHiresToday}
+            onDetails={dailyRoster.data ? (metric) => {
+              const heading = document.getElementById(`daily-roster-${metric}`);
+              heading?.focus({ preventScroll: true });
+              heading?.scrollIntoView?.({ block: "start" });
+            } : undefined}
             onProduction={() => {
               setPeriod("day");
               productionBoard.current?.focus({ preventScroll: true });
               productionBoard.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
             }}
           />
-          <OwnerDailyRoster today={todayKey} viewer={user?.id} />
+          <OwnerDailyRoster query={dailyRoster} />
         </div>
       </header>}
       {isAdmin && (
@@ -289,7 +297,7 @@ export function AgentCloudHome() {
           <HomeOperationsSummary />
         </TabsContent>
         <TabsContent value="reports" className="space-y-4">
-          {isAdmin && <DailyStandardCard today={todayKey} />}
+          {isAdmin && <DailyStandardCard today={todayKey} verifiedProducers={dailyRoster.data?.producersAtGoal} verifiedHires={dailyRoster.data?.licensedHiresToday} />}
           {isAdmin && (
             <Suspense fallback={null}>
               <ManagerGoalBoard />

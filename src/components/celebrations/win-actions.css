@@ -1,40 +1,84 @@
-.win-action {
-  --win-accent: var(--primary);
+.galaxy-button.win-action {
   position: relative;
-  overflow: hidden;
-  isolation: isolate;
   min-height: 44px;
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+  border: 1px solid hsl(345 55% 38%);
+  border-radius: .8rem;
+  color: white;
+  background: linear-gradient(110deg, hsl(348 85% 37%), hsl(350 72% 26%));
+  box-shadow: inset 0 1px hsl(0 0% 100% / .23);
 }
-.win-action-icon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  background: hsl(var(--win-accent) / 0.1);
-  transition: background-color 180ms ease, transform 180ms ease;
+.galaxy-button.win-action[data-win-action="hire"] {
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--foreground) / .29);
+  background: linear-gradient(135deg, hsl(var(--foreground) / .09), transparent 75%), hsl(var(--card));
 }
-.win-action-label { position: relative; font-weight: 650; }
-.win-action::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 1px solid hsl(var(--win-accent) / 0);
-  pointer-events: none;
-  transition: border-color 180ms ease;
+.win-action-icon, .win-path-icon {
+  display: grid; place-items: center; flex: none;
+  width: 1.85rem; height: 1.85rem; border-radius: 50%;
+  border: 1px solid currentColor;
+  background: radial-gradient(ellipse at 32% 15%, hsl(0 0% 100% / .43), transparent 45%),
+    linear-gradient(150deg, hsl(0 0% 100% / .1), transparent 65%);
+  box-shadow: inset 0 1px hsl(0 0% 100% / .4);
 }
-.win-action:not(:disabled):focus-visible::after { border-color: hsl(var(--win-accent) / 0.65); }
-.win-action:not(:disabled):active { transform: scale(0.98); }
-.win-action:not(:disabled):active .win-action-icon { transform: scale(0.94); }
+.win-action-label { font-weight: 720; }
+.win-action-arrow { margin-inline-start: auto; opacity: .8; }
+.win-action:focus-visible, .win-path:focus-visible, .win-form-nav button:focus-visible, .win-form-section:focus-visible {
+  outline: 2px solid hsl(var(--ring)); outline-offset: -3px;
+}
 @media (hover: hover) {
-  .win-action:not(:disabled):hover { border-color: hsl(var(--win-accent) / 0.55); background: hsl(var(--win-accent) / 0.07); transform: translateY(-1px); }
-  .win-action:not(:disabled):hover .win-action-icon { background: hsl(var(--win-accent) / 0.18); transform: rotate(-7deg) scale(1.08); }
+  .galaxy-button.win-action:not(:disabled):hover { filter: brightness(1.14); }
+  .win-path:hover, .win-form-nav button:hover { border-color: currentColor; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .win-action, .win-action::after, .win-action-icon { transition: none; }
-  .win-action:not(:disabled):hover, .win-action:not(:disabled):active,
-  .win-action:not(:disabled):hover .win-action-icon, .win-action:not(:disabled):active .win-action-icon { transform: none; }
+  .win-action, .win-path { transition: none; }
+  .win-action:active, .win-path:active { transform: none; }
+}
+.win-dialog[role="dialog"] { border-radius: 1rem; border-color: hsl(var(--foreground) / .22); }
+.win-dialog-header {
+  position: relative; flex: none; text-align: start;
+  padding: clamp(1rem, 3vw, 1.65rem) 3.4rem 1.1rem clamp(1rem, 3vw, 1.65rem);
+  border-bottom: 1px solid hsl(348 75% 41%); color: white;
+  background: linear-gradient(98deg, hsl(348 45% 8% / .98) 10%, hsl(345 81% 16% / .8) 65%, hsl(350 70% 14% / .36)),
+    var(--production-art, none) right 50% / cover no-repeat, hsl(345 35% 9%);
+}
+.win-dialog-header h2 { color: white; font-size: clamp(1.65rem, 4vw, 2.55rem); line-height: 1.04; letter-spacing: -.045em; text-transform: none; font-style: normal; }
+.win-dialog-header :is(p,button) { color: hsl(0 0% 94%); }
+.win-dialog[role="dialog"] > button:last-child { color: white; background: hsl(0 0% 0% / .5); border-radius: 50%; opacity: 1; }
+.win-form-nav { display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .4rem; }
+.win-form-nav button {
+  display: inline-flex; min-height: 44px; align-items: center; gap: .4rem;
+  border-radius: 2rem; padding-inline: .85rem; border: 1px solid hsl(0 0% 100% / .38);
+  background: linear-gradient(135deg, hsl(0 0% 100% / .15), transparent); font-size: .8125rem; font-weight: 650;
+}
+.win-form-nav button[data-complete="true"] { background-color: hsl(350 85% 33%); }
+.win-form-nav svg { width: 1rem; }
+.win-form-section { scroll-margin-block: 1rem; border-inline-start: 3px solid hsl(var(--primary) / .75); }
+.win-policy-total { display: flex; align-items: baseline; justify-content: space-between; border-top: 1px solid hsl(var(--border)); padding-top: .8rem; }
+.win-policy-total strong { margin-inline-start: auto; margin-inline-end: .2rem; font-variant-numeric: tabular-nums; }
+.win-dialog-hire .win-dialog-header {
+  background: radial-gradient(ellipse at 93% 140%, hsl(348 93% 41% / .7), transparent 62%),
+    repeating-radial-gradient(ellipse at 105% 145%, transparent 0 13px, hsl(350 92% 55% / .2) 14px, transparent 15px 22px),
+    linear-gradient(115deg, hsl(238 9% 7%), hsl(349 44% 14%));
+}
+.win-paths { display: grid; gap: .65rem; padding: 1rem; }
+.win-path {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; text-align: start; gap: .85rem;
+  padding: 1.05rem; min-width: 0; border-radius: .85rem; border: 1px solid hsl(var(--border));
+  background: linear-gradient(120deg, hsl(var(--foreground) / .065), transparent), hsl(var(--card));
+}
+.win-path:first-child { border-color: hsl(var(--primary) / .5); background: linear-gradient(120deg, hsl(var(--primary) / .15), transparent), hsl(var(--card)); }
+.win-path strong, .win-path small { display: block; }
+.win-path strong { font-size: 1.12rem; }
+.win-path small { color: hsl(var(--muted-foreground)); font-size: .85rem; }
+.win-path-icon { width: 2.55rem; height: 2.55rem; color: hsl(var(--foreground)); border-color: hsl(var(--foreground) / .4); }
+.win-path-icon svg { width: 1.25rem; }
+.win-path-arrow { width: 1.05rem; }
+.win-path-body { padding: .55rem 1rem 1rem; }
+.win-manual-entry { border-top: 1px solid hsl(var(--border)); }
+.win-manual-entry summary { cursor: pointer; padding-block: .9rem; font-size: .9375rem; font-weight: 650; }
+.win-dialog-deal footer { flex: none; }
+@media (max-height: 540px) {
+  .win-dialog-header { padding-block: .5rem; }
+  .win-form-nav { padding-top: 0; }
+  .win-dialog-deal .win-dialog-header > p { display: none; }
 }

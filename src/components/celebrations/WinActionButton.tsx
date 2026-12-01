@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { HandCoins, UserPlus } from "lucide-react";
+import { ArrowUpRight, Banknote, UserPlus } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import "./win-actions.css";
@@ -13,7 +13,7 @@ interface WinActionButtonProps extends Omit<ButtonProps, "children"> {
 export const WinActionButton = forwardRef<HTMLButtonElement, WinActionButtonProps>(
   ({ kind, compact = false, className, ...props }, ref) => {
     const label = kind === "hire" ? "Hire an Agent" : "Add a Deal";
-    const Icon = kind === "hire" ? UserPlus : HandCoins;
+    const Icon = kind === "hire" ? UserPlus : Banknote;
     return (
       <Button
         ref={ref}
@@ -25,9 +25,9 @@ export const WinActionButton = forwardRef<HTMLButtonElement, WinActionButtonProp
         className={cn("win-action h-11 gap-2 text-[15px]", compact && "win-action-compact", className)}
       >
         <span className="win-action-icon" aria-hidden="true">
-          <Icon className="h-4 w-4 shrink-0 text-primary" />
+          <Icon className="h-4 w-4 shrink-0" />
         </span>
-        {!compact && <span className="win-action-label">{label}</span>}
+        {!compact && <><span className="win-action-label">{label}</span><ArrowUpRight aria-hidden="true" className="win-action-arrow" /></>}
       </Button>
     );
   },

@@ -22,7 +22,6 @@ import { AgentCloudSetupChecklist } from "@/components/layout/AgentCloudSetupChe
 import { OfflineSyncStatus } from "@/components/layout/OfflineSyncStatus";
 // WAVE C1 · AskApex AI assistant docked bottom-right on every dashboard route.
 // Lazy to keep landing chunk clean.
-const StartupVideoDock = lazy(() => import("./StartupVideoDock"));
 const DailyProductionSpotlight = lazy(() => import("@/components/celebrations/DailyProductionSpotlight").then(module => ({ default: module.DailyProductionSpotlight })));
 const DailyCloserIntro = lazy(() => import("@/components/celebrations/DailyCloserIntro"));
 const AskApex = lazy(() => import("@/components/ai/AskApex").then((m) => ({ default: m.AskApex })));
@@ -122,9 +121,6 @@ export function AuthenticatedShell() {
               <Suspense fallback={null}>
                 <DailyProductionSpotlight fallback={<DailyCloserIntro />} />
               </Suspense>
-            </ComponentErrorBoundary>
-            <ComponentErrorBoundary name="startup-video">
-              <Suspense fallback={null}><StartupVideoDock /></Suspense>
             </ComponentErrorBoundary>
             <CommandPalette />
             <PushNotificationPrompt />

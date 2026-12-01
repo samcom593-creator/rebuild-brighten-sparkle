@@ -1,3 +1,5 @@
+import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { businessDateKey } from "@/lib/businessClock";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { looseSupabase } from "@/lib/looseSupabase";
@@ -25,12 +27,13 @@ export interface AgentMomentum {
   previous_best_day_deals: number;
 }
 
-export const agentMomentumKey = (userId?: string) => ["agent-momentum", userId] as const;
+export const agentMomentumKey = (userId?: string, day = businessDateKey()) => ["agent-momentum", userId, day] as const;
 
 export function useAgentMomentum(enabled = true) {
   const { user } = useAuth();
+  const today = useBusinessToday();
   return useQuery({
-    queryKey: agentMomentumKey(user?.id),
+    queryKey: agentMomentumKey(user?.id, today),
     enabled: enabled && Boolean(user?.id),
     staleTime: 60_000,
     queryFn: async () => {
@@ -74,8 +77,9 @@ type ProductionTargets = {
 
 export function useProductionTargets(scope: "agency" | "team", enabled = true) {
   const { user } = useAuth();
+  const today = useBusinessToday();
   return useQuery({
-    queryKey: ["production-targets", scope, user?.id],
+    queryKey: ["production-targets", scope, user?.id, today],
     enabled: enabled && Boolean(user?.id),
     staleTime: 60_000,
     queryFn: async () => {

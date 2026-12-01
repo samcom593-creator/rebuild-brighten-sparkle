@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { ManagerPostCounter } from "@/components/dashboard/ManagerPostCounter";
 import { MyReferralLinkCard } from "@/components/agent/MyReferralLinkCard";
 import { TeamLookupError } from "@/components/shared/TeamLookupError";
@@ -79,6 +80,7 @@ export default function ManagerCommandView() {
         subtitle="Track production and see which producers need help today."
       />
       <TeamLookupError />
+      <MyDailyStandard />
 
       <Card>
         <CardHeader className="pb-3">

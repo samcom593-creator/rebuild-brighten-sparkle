@@ -106,6 +106,9 @@
    Keep these inside the lazy workspace so public landing payload stays small. */
 .galaxy-workspace {
   --workspace-accent: var(--primary);
+  --warning: 343 71% 31%;
+  --tone-warm: var(--warning);
+  --warning-foreground: 0 0% 100%;
   --workspace-canvas: 0 0% 94%;
   --workspace-panel: 0 0% 99%;
   --workspace-rule: 0 0% 82%;
@@ -115,6 +118,8 @@
 .dark .galaxy-workspace,
 .galaxy-workspace.dark {
   --workspace-canvas: 0 0% 5%;
+  --warning: 345 93% 77%;
+  --warning-foreground: 0 0% 7%;
   --workspace-panel: 220 5% 10%;
   --workspace-rule: 220 5% 23%;
 }

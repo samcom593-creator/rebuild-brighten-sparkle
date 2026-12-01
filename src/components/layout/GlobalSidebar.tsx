@@ -135,11 +135,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
   const canAddManually = isAdmin || isManager;
   const canAddAgent = canAddManually || hasAgentRecord;
   const canPostDeal = !isApplicant;
-  // Both quick actions are outline buttons at 44px (screen contract, 2026-10-28): the one gold
-  // button on any screen is the page's own primary action, and the rail must never compete
-  // with it. Before this the rail put a second gold button beside every page's primary. Their
-  // icons carry a tone instead (Add Agent good, Post a Deal gold): colour on the glyph, never
-  // a second gold fill.
+  // Outline controls reserve the filled action for the current page.
   const quickActionClass = cn(
     "w-full gap-2 text-[15px]",
     mobile ? "h-11 justify-start gap-3 px-3" : collapsed ? "h-11 px-0" : "h-11 justify-start px-3",

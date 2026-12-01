@@ -2058,6 +2058,18 @@
         "raw": "p_intake_id uuid"
       }
     ],
+    "claim_daily_production_poster": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
     "claim_ethos_consumer_deliveries": [
       {
         "all": [
@@ -3583,6 +3595,20 @@
         "required": [],
         "unnamed": false,
         "raw": "p_scope text DEFAULT 'agency'::text, p_month date DEFAULT NULL::date"
+      }
+    ],
+    "finish_daily_production_poster": [
+      {
+        "all": [
+          "p_day",
+          "p_message"
+        ],
+        "required": [
+          "p_day",
+          "p_message"
+        ],
+        "unnamed": false,
+        "raw": "p_day date, p_message text"
       }
     ],
     "flex_hire": [
@@ -6539,6 +6565,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_dry_run boolean DEFAULT true, p_days integer DEFAULT NULL::integer"
+      }
+    ],
+    "get_daily_production_spotlight": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "get_daily_production_targets": [

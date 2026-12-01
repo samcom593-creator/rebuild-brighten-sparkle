@@ -507,13 +507,13 @@ describe("GlobalSidebar · section tones (colour layer, 2026-10-28)", () => {
     }
   });
 
-  it("colours the quick-action icons (Add Agent good, Post a Deal gold) and keeps both outline, never a second gold fill", () => {
+  it("uses red quick-action icons while keeping both controls outlined", () => {
     setRoles({ isManager: true });
     renderSidebar("/dashboard", true);
     const addAgent = screen.getByRole("button", { name: "Hire an Agent" });
     const postDeal = screen.getByRole("button", { name: "Add a Deal" });
-    expect(addAgent.querySelector("svg")?.getAttribute("class")).toContain(TONE_CLASS.good.text);
-    expect(postDeal.querySelector("svg")?.getAttribute("class")).toContain(TONE_CLASS.gold.text);
+    expect(addAgent.querySelector("svg")?.getAttribute("class")).toContain("text-primary");
+    expect(postDeal.querySelector("svg")?.getAttribute("class")).toContain("text-primary");
     for (const button of [addAgent, postDeal]) {
       expect(button.className).toContain("border-input");
       expect(button.className).not.toContain("bg-primary");

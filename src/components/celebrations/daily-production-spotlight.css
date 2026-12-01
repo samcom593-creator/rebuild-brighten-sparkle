@@ -1,0 +1,78 @@
+.daily-spotlight {
+  width: min(93vw, 28rem);
+  max-height: 90dvh;
+  overflow: auto;
+  display: block;
+  isolation: isolate;
+  border: 1px solid hsl(352 94% 51%);
+  border-radius: 0.85rem;
+  color: hsl(38 20% 94%);
+  background:
+    linear-gradient(150deg, hsl(350 84% 18% / 0.7), transparent 45%),
+    linear-gradient(0deg, hsl(0 0% 5%), hsl(0 0% 5% / 0.54) 64%, hsl(0 0% 5%)),
+    url("/img/recruiting-reference-background.webp") 70% center / cover;
+  box-shadow: 0 0 3.5rem hsl(352 94% 38% / 0.42);
+}
+.daily-spotlight::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0.45rem;
+  border: 1px solid hsl(352 94% 51% / 0.3);
+  z-index: 2;
+}
+.daily-spotlight-portrait {
+  position: absolute;
+  inset: 23% 12% 22%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse, hsl(353 95% 30% / 0.42), transparent 69%),
+    url("/pwa-192x192.png") center / 55% auto no-repeat;
+}
+.daily-spotlight-portrait img {
+  width: min(100%, 14rem);
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: center 35%;
+  border: 1px solid hsl(352 75% 43% / 0.6);
+  border-radius: 10% 10% 22% 22%;
+  mask-image: linear-gradient(black 80%, transparent);
+}
+.daily-spotlight-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-height: min(36rem, 86dvh);
+  padding: 1.1rem 1.2rem;
+}
+.daily-spotlight-brand { width: 8.5rem; height: 2.7rem; object-fit: contain; }
+.daily-spotlight [role="heading"],
+.daily-spotlight h2,
+.daily-spotlight-name,
+.daily-spotlight-ap {
+  font-family: "Hanken Grotesk", sans-serif;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  text-wrap: balance;
+  letter-spacing: -0.04em;
+  text-shadow: 0 3px 0 hsl(0 0% 7%), 0 0 1rem hsl(352 93% 60% / 0.34);
+}
+.daily-spotlight h2 { margin-block: 0.25rem 0; font-size: clamp(1.55rem, 8vw, 3rem); }
+.daily-spotlight-name {
+  margin-top: auto;
+  padding: 0.4rem 0.55rem;
+  border-top: 2px solid hsl(352 94% 51%);
+  border-bottom: 2px solid hsl(352 94% 51%);
+  width: 100%;
+  background: linear-gradient(115deg, hsl(350 84% 17%), hsl(0 0% 5% / 0.92));
+  font-size: clamp(1.2rem, 6vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.daily-spotlight-ap { font-size: clamp(3rem, 16vw, 5.5rem); line-height: 1.02; }
+.daily-spotlight [id][class*="text-muted-foreground"] { color: hsl(0 0% 83%); }
+.daily-spotlight > button { min-width: 2rem; min-height: 2rem; color: white; }

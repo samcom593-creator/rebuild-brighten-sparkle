@@ -1796,6 +1796,14 @@
         "raw": ""
       }
     ],
+    "can_edit_award_poster": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "can_play_call_audio": [
       {
         "all": [

@@ -7,7 +7,6 @@ import DailyAwards from "@/pages/DailyAwards";
 const api = vi.hoisted(() => ({ list: vi.fn(), download: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "member" }, isAdmin: true }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: api.rpc, storage: { from: () => api } } }));
-vi.mock("@/hooks/useSamPrivateAccess", () => ({ useSamPrivateAccess: () => ({ allowed: true }) }));
 vi.mock("@/lib/productionPosterImage", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/productionPosterImage")>(), withPosterHeadline: async () => new Blob(["edited-image"], { type: "image/png" }) }));
 const day = "2026-11-30";
 const path = `artwork/${day}/${"a".repeat(64)}.png`;
@@ -44,7 +43,7 @@ describe("daily recognition", () => {
     api.download.mockImplementation(async (key: string) => ({
       data: key.endsWith(".png") ? new Blob(["image"], { type: "image/png" }) : { text: async () => JSON.stringify({ day, cards }) }, error: null,
     }));
-    api.rpc.mockImplementation(async (fn: string, args: { p_headline?: string }) => ({ data: fn === "save_award_poster_headline" ? args.p_headline : null, error: null }));
+    api.rpc.mockImplementation(async (fn: string, args: { p_headline?: string }) => ({ data: fn === "can_edit_award_poster" ? true : fn === "save_award_poster_headline" ? args.p_headline : null, error: null }));
     mount(true);
     fireEvent.click(await screen.findByRole("button", { name: "Edit headline" }));
     fireEvent.change(screen.getByLabelText("Production headline"), { target: { value: "Monday production" } });
@@ -54,6 +53,14 @@ describe("daily recognition", () => {
     expect(screen.getByRole("heading", { name: "Agency Growth" })).toBeVisible();
     expect(api.rpc).toHaveBeenCalledWith("save_award_poster_headline", { p_day: day, p_headline: "Monday production", p_future: true, p_expected: null });
     await waitFor(() => expect(screen.getAllByRole("link", { name: "Download PNG" }).map(a => a.getAttribute("download"))).toContain("Galaxy-2026-11-30-Monday-production.png"));
+  });
+  it("keeps other studio administrators in read-only mode", async () => {
+    cards = [{ ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } }];
+    api.rpc.mockImplementation(async (fn: string) => ({ data: fn === "can_edit_award_poster" ? false : null, error: null }));
+    mount(true);
+    await screen.findByRole("link", { name: "Download PNG" });
+    expect(api.rpc).toHaveBeenCalledWith("can_edit_award_poster");
+    expect(screen.queryByRole("button", { name: "Edit headline" })).toBeNull();
   });
   it("rejects a cross-edition image without downloading it", async () => {
     cards = [{ ...poster, path: path.replace(day, "2026-10-01") }];

@@ -141,6 +141,7 @@
   "calendar_is_scheduling_staff": "boolean",
   "calendar_valid_tz": "boolean",
   "call_training_digest": "jsonb",
+  "can_edit_award_poster": "boolean",
   "can_play_call_audio": "boolean",
   "can_view_sold_calls": "boolean",
   "can_work_application": "boolean",

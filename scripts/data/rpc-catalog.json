@@ -3643,6 +3643,20 @@
         "raw": "p_day date, p_message text"
       }
     ],
+    "first_deal_recipient": [
+      {
+        "all": [
+          "p_agent",
+          "p_fingerprint"
+        ],
+        "required": [
+          "p_agent",
+          "p_fingerprint"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p_fingerprint text"
+      }
+    ],
     "flex_hire": [
       {
         "all": [
@@ -6653,6 +6667,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_published_only boolean DEFAULT false"
+      }
+    ],
+    "queue_daily_deal_boards": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "save_award_poster_amount": [
@@ -14820,6 +14842,18 @@
         ],
         "unnamed": false,
         "raw": "p_value text"
+      }
+    ],
+    "verified_daily_deal_board": [
+      {
+        "all": [
+          "p_event"
+        ],
+        "required": [
+          "p_event"
+        ],
+        "unnamed": false,
+        "raw": "p_event uuid"
       }
     ],
     "void_strike": [

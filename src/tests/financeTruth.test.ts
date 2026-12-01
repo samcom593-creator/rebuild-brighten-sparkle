@@ -25,7 +25,7 @@ describe("unified finance truth", () => {
     // and the not.toContain guard there. The 'imo'/team_kpis scopes are unchanged.
     expect(migration).toContain("'team_kpis', v_team_kpis");
 
-    const finances = source("pages/Finances.tsx");
+    const finances = source("components/finances/FinanceManagement.tsx");
     expect(finances).toContain("p_scope: scope");
     expect(finances).toContain("My + overrides");
     expect(finances).toContain("Team gross");

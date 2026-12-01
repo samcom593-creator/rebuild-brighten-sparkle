@@ -151,7 +151,7 @@
   letter-spacing: -0.043em;
   overflow-wrap: anywhere;
 }
-.galaxy-production-hero nav { row-gap: 0.35rem; }
+.galaxy-production-hero nav { gap: 0.4rem 0.5rem; }
 .galaxy-production-hero nav > :is(a, button) {
   padding-inline: 0.8rem;
   border: 1px solid hsl(var(--workspace-rule));
@@ -159,7 +159,10 @@
   background: hsl(var(--workspace-panel));
   color: hsl(var(--foreground));
 }
-.galaxy-production-hero nav > a { border-color: hsl(var(--workspace-accent) / 0.55); }
+.galaxy-production-hero nav > :first-child {
+  border-color: hsl(var(--workspace-accent) / 0.55);
+  background: hsl(var(--workspace-accent) / 0.12);
+}
 .galaxy-workspace .galaxy-tabs {
   border: 1px solid hsl(var(--workspace-rule));
   border-radius: 0.75rem;

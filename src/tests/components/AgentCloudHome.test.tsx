@@ -189,6 +189,10 @@ describe("AgentCloudHome", () => {
     expect(screen.getByRole("tab", { name: "Operations" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("ops-summary")).toBeInTheDocument();
     expect(screen.getByTestId("scoreboard")).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Dashboard views" }).parentElement).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Review new hires" }));
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("region", { name: "New hire reporting" })).toHaveFocus();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Reports" }), { button: 0, ctrlKey: false });
     expect(screen.getByTestId("records")).toBeInTheDocument();
     expect(screen.getByTestId("scoreboard")).toBeInTheDocument();

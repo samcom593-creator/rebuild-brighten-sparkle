@@ -11210,6 +11210,14 @@
         "raw": "p_monday date DEFAULT NULL::date"
       }
     ],
+    "owner_daily_roster": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "owner_hire_followup_roster": [
       {
         "all": [

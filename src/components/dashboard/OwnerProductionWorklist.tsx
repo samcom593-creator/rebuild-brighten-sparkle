@@ -44,7 +44,6 @@ function WorkLink({ href, children }: { href: string; children: React.ReactNode 
 export function OwnerProductionWorklist({ query, label, fallback }: { query: ReturnType<typeof useOwnerProductionWorklist>; label: string; fallback?: React.ReactNode }) {
   const [lens, setLens] = useState<HireLens>("all");
   const [age, setAge] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState(false);
   const data = query.data;
   const [now, setNow] = useState(Date.now);
   const hasCheckpointToday = data?.hires.some((hire) => !hire.inactive_reason &&
@@ -88,7 +87,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
                   return <button key={value} type="button" aria-pressed={lens === value}
                     className={cn("rounded-lg border p-2 text-left motion-safe:transition-colors sm:p-3",
                       lens === value ? "border-primary/60 bg-primary/10" : "border-border hover:bg-muted/70")}
-                    onClick={() => { setLens(value); setAge(null); setExpanded(false); }}>
+                    onClick={() => { setLens(value); setAge(null); }}>
                     <span className={cn("block text-xl font-semibold tabular-nums", achieved && "text-success")}>{count}</span>
                     <span className="block text-xs font-medium leading-tight text-muted-foreground">{title}</span>
                   </button>;
@@ -97,7 +96,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
               <div role="group" aria-label="Days since hire" className="my-2 flex items-center gap-1 overflow-x-auto pb-1">
                 {[null, ...AGES].map((day) => (
                   <button key={day ?? "all"} type="button" aria-pressed={age === day}
-                    onClick={() => { setAge(day); setExpanded(false); }}
+                    onClick={() => { setAge(day); }}
                     className={cn("min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium motion-safe:transition-colors",
                       age === day ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60")}>
                     {day === null ? "All days" : day === 6 ? "Day 6+" : `Day ${day}`}
@@ -112,7 +111,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
               )}
               {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
-                  {rows.slice(0, expanded ? rows.length : 6).map(({ hire, step }) => (
+                  {rows.map(({ hire, step }) => (
                     <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",
                       step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
                       <div className="min-w-0">
@@ -148,8 +147,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
                   ))}
                 </ul>
               )}
-              {rows.length > 6 && <button type="button" aria-expanded={expanded} className="mt-2 min-h-11 px-2 text-sm font-semibold text-primary"
-                onClick={() => setExpanded(!expanded)}>{expanded ? "Show fewer agents" : `Show all ${rows.length} agents`}</button>}
+
             </>
           )}
         </QueryState>

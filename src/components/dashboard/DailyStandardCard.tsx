@@ -64,13 +64,9 @@ function Tile({ icon, title, actual, goal, hit, sub }: { icon: React.ReactNode; 
   );
 }
 
-export function DailyStandardCard({ compact = false, verifiedHires, verifiedProducers, today, details, onDetails, onProduction }: {
+export function DailyStandardCard({ compact = false, today, onProduction }: {
   compact?: boolean;
-  verifiedHires?: number;
-  verifiedProducers?: number;
   today?: string;
-  details?: "hires" | "producers" | null;
-  onDetails?: (metric: "hires" | "producers") => void;
   onProduction?: () => void;
 } = {}) {
   const q = useQuery({
@@ -103,15 +99,13 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
   const m = d.mtd;
   const apPct = Math.max(0, Math.min(100, g.ap_per_day > 0 ? (t.ap / g.ap_per_day) * 100 : 0));
   const listedProducersHit = d.producers.filter((p) => p.deals_today >= g.deals_per_producer).length;
-  const producersHit = compact ? verifiedProducers : listedProducersHit;
-  const hiresToday = compact ? verifiedHires : t.hires;
-  const producersShort = Math.max(0, w.producers_needed - (producersHit ?? 0));
+  const hiresToday = t.hires;
+  const producersShort = Math.max(0, w.producers_needed - listedProducersHit);
 
   if (compact) {
     const atPremiumTarget = t.ap >= g.ap_per_day;
     return (
       <section aria-labelledby="owner-daily-targets" data-testid="daily-standard" className="galaxy-production-target overflow-hidden rounded-xl border border-border bg-card">
-        <div className="grid lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
           <div className="galaxy-production-target__amount min-w-0 border-l-4 px-5 py-5 sm:px-6"
             data-goal-hit={atPremiumTarget}
             style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
@@ -137,27 +131,6 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
             </button>}
             {w.producers_needed > 0 && <p className="mt-2 text-sm text-muted-foreground">{num(w.producers_needed)} producers posting {num(g.deals_per_producer)} {g.deals_per_producer === 1 ? "deal" : "deals"} each at the recent average cover the agency target.</p>}
           </div>
-          <dl className="grid grid-cols-2 divide-x divide-border border-t border-border lg:border-l lg:border-t-0">
-            <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
-              <dt className="text-sm font-semibold text-muted-foreground">
-                {onDetails ? <button type="button" onClick={() => onDetails("hires")} aria-expanded={details === "hires"} aria-controls={details === "hires" ? "owner-daily-details" : undefined} className="flex min-h-11 w-full items-center justify-between gap-1 text-left font-semibold text-foreground underline-offset-4 hover:underline">
-                  Licensed hires <ChevronRight className="size-4 shrink-0" aria-hidden />
-                </button> : "Licensed hires"}
-              </dt>
-              <dd className="mt-1 font-semibold tabular-nums"><span className="text-2xl">{num(hiresToday)}</span> <span className="text-xs text-muted-foreground">/ {num(g.hires_per_day)}</span></dd>
-              <dd className="mt-1 text-xs text-muted-foreground">{hiresToday == null ? "Verifying hires" : hiresToday >= g.hires_per_day ? "Target reached" : `${num(g.hires_per_day - hiresToday)} to go`}</dd>
-            </div>
-            <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
-              <dt className="text-sm font-semibold text-muted-foreground">
-                {onDetails ? <button type="button" onClick={() => onDetails("producers")} aria-expanded={details === "producers"} aria-controls={details === "producers" ? "owner-daily-details" : undefined} className="flex min-h-11 w-full items-center justify-between gap-1 text-left font-semibold text-foreground underline-offset-4 hover:underline">
-                  Producers at goal <ChevronRight className="size-4 shrink-0" aria-hidden />
-                </button> : "Producers at goal"}
-              </dt>
-              <dd className="mt-1 font-semibold tabular-nums"><span className="text-2xl">{num(producersHit)}</span> <span className="text-xs text-muted-foreground">/ {num(w.producers_needed)}</span></dd>
-              <dd className="mt-1 text-xs text-muted-foreground">{producersHit == null ? "Verifying production" : producersShort === 0 ? "Target reached" : `${num(producersShort)} more at ${num(g.deals_per_producer)} ${g.deals_per_producer === 1 ? "deal" : "deals"} each`}</dd>
-            </div>
-          </dl>
-        </div>
       </section>
     );
   }

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 import type { OwnerProductionWorklist as Worklist, ProductionHire } from "@/lib/ownerProductionWorklist";
@@ -16,15 +17,15 @@ const hire: ProductionHire = {
   follow_up_on: null, follow_up_note: null,
 };
 
-function setup(hires: ProductionHire[]) {
+function setup(hires: ProductionHire[], withFallback = false) {
   const data: Worklist = {
     today: "2026-11-29", deals_goal: 1, licensed_hires_today: 0, producers_at_goal_today: 0,
     production_degraded: true, has_verified_payouts: false, hires, producers: [],
   };
-  rpc.mockReturnValue({ abortSignal: vi.fn().mockResolvedValue({ data, error: null }) });
+  if (!withFallback) rpc.mockReturnValue({ abortSignal: vi.fn().mockResolvedValue({ data, error: null }) });
   function View() {
     const query = useOwnerProductionWorklist("2026-11-01", "2026-11-29", "owner", true);
-    return <OwnerProductionWorklist query={query} label="November" />;
+    return <OwnerProductionWorklist query={query} label="November" fallback={withFallback && <HireFollowUpRoster start="2026-11-01" end="2026-11-29" viewer="owner" />} />;
   }
   render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><View /></QueryClientProvider></MemoryRouter>);
 }
@@ -72,6 +73,36 @@ describe("Owner production worklist", () => {
     fireEvent.click(retry);
     expect(await screen.findByText("New hire")).toBeVisible();
     expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves a hire follow-up when production milestones time out", async () => {
+    const savedNote = "Confirm the first calling block.";
+    let followUpNote: string | null = null;
+    rpc.mockImplementation((name, args) => {
+      if (name === "owner_record_production_followup") {
+        followUpNote = args.p_note;
+        return Promise.resolve({ error: null });
+      }
+      if (name === "owner_hire_followup_roster") {
+        return { abortSignal: vi.fn().mockResolvedValue({
+          data: { today: "2026-11-29", hires: [{
+            ...hire, active: true, follow_up_note: followUpNote, follow_up_on: followUpNote ? "2026-11-29" : null,
+          }] }, error: null,
+        }) };
+      }
+      return { abortSignal: vi.fn().mockResolvedValue({ data: null, error: { code: "57014" } }) };
+    });
+    setup([], true);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Set follow-up for New hire" }));
+    fireEvent.change(screen.getByLabelText("What happens next"), { target: { value: savedNote } });
+    fireEvent.click(screen.getByRole("button", { name: "Save follow-up" }));
+    expect(await screen.findByRole("button", { name: "Edit follow-up for New hire" })).toBeVisible();
+    expect(screen.getByText(savedNote, { exact: false })).toBeVisible();
+    expect(rpc).toHaveBeenCalledWith("owner_record_production_followup", {
+      p_agent_id: "one", p_next_on: "2026-11-29", p_note: savedNote,
+    });
+    expect(screen.getByText("Production milestones could not load.")).toBeVisible();
   });
 
   it("counts a first posted deal and surfaces the missing commission evidence separately", async () => {

@@ -210405,6 +210405,7 @@ export type Database = {
         Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }
         Returns: undefined
       }
+      owner_hire_followup_roster: { Args: { p_start: string; p_end: string }; Returns: Json }
       owner_onboarding_dashboard: { Args: never; Returns: Json }
       owner_production_worklist: {
         Args: { p_end: string; p_start: string }

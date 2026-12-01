@@ -27,6 +27,7 @@ import { NeedsAttention } from "@/components/dashboard/NeedsAttention";
 import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
 import { LicensedLeadsBoard } from "@/components/dashboard/LicensedLeadsBoard";
+import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 
@@ -195,7 +196,8 @@ export function AgentCloudHome() {
           onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
         />
       )}
-      {isAdmin && view === "overview" && <OwnerProductionWorklist query={worklist} label={win.label} />}
+      {isAdmin && view === "overview" && <OwnerProductionWorklist query={worklist} label={win.label}
+        fallback={<HireFollowUpRoster start={range.start} end={range.end} viewer={user?.id} />} />}
       {isAdmin && view === "overview" && <ProducerFollowUp data={worklist.data} />}
       {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
       <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />

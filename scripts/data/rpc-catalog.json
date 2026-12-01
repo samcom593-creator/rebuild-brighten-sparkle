@@ -11162,6 +11162,20 @@
         "raw": "p_monday date DEFAULT NULL::date"
       }
     ],
+    "owner_hire_followup_roster": [
+      {
+        "all": [
+          "p_start",
+          "p_end"
+        ],
+        "required": [
+          "p_start",
+          "p_end"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
+      }
+    ],
     "owner_onboarding_dashboard": [
       {
         "all": [],

@@ -847,6 +847,7 @@
   "owner_monday_rollcall_mark": "jsonb",
   "owner_monday_rollcall_set_states": "jsonb",
   "owner_monday_rollcall_uncached": "jsonb",
+  "owner_hire_followup_roster": "jsonb",
   "owner_onboarding_dashboard": "jsonb",
   "owner_overview_settings": "jsonb",
   "owner_production_worklist": "jsonb",

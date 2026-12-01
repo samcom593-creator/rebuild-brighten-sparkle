@@ -41,7 +41,7 @@ function WorkLink({ href, children }: { href: string; children: React.ReactNode 
   );
 }
 
-export function OwnerProductionWorklist({ query, label }: { query: ReturnType<typeof useOwnerProductionWorklist>; label: string }) {
+export function OwnerProductionWorklist({ query, label, fallback }: { query: ReturnType<typeof useOwnerProductionWorklist>; label: string; fallback?: React.ReactNode }) {
   const [lens, setLens] = useState<HireLens>("all");
   const [age, setAge] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -77,7 +77,8 @@ export function OwnerProductionWorklist({ query, label }: { query: ReturnType<ty
         <span className="text-sm text-muted-foreground">{label}</span>
       </header>
       <div className="p-4 sm:px-6">
-        <QueryState {...describeQuery(query)} asOf={query.dataUpdatedAt} label="new agents" onRetry={() => void query.refetch()}>
+        {!data && query.isError && fallback}
+        <QueryState {...describeQuery(query)} asOf={query.dataUpdatedAt} label={fallback ? "production milestones" : "new agents"} onRetry={() => void query.refetch()}>
           {data && (
             <>
               <div role="group" aria-label="Hire milestones" className="grid grid-cols-3 gap-1.5 sm:gap-2 xl:grid-cols-6">

@@ -8,6 +8,7 @@ export function useOwnerProductionWorklist(start: string, end: string, viewer: s
     enabled,
     staleTime: 60_000,
     retry: false,
+    refetchOnWindowFocus: false,
     queryFn: async ({ signal }): Promise<Worklist> => {
       const { data, error } = await supabase.rpc("owner_production_worklist", { p_start: start, p_end: end }).abortSignal(signal);
       if (error) throw error;

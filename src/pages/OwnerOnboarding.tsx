@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
 import { useTeamCheckins } from "@/components/team/TeamCheckInPanel";
+import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +39,7 @@ export default function OwnerOnboarding() {
     enabled: !!user?.id,
     staleTime: 60_000,
     retry: false,
+    refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.rpc("owner_onboarding_dashboard").abortSignal(signal);
       if (error) throw error;
@@ -54,6 +57,7 @@ export default function OwnerOnboarding() {
   const scope = leg ? ownerRows.filter((row) => row.leg_id === leg) : ownerRows;
   const find = search.trim().toLowerCase();
   const today = data?.today ?? "";
+  const currentDay = useBusinessToday();
   const leadsTeam = new Set(owners.filter((group) => group.legs > 0).map((group) => group.id));
   function inLane(agent: OnboardingAgent, selected: Lane) {
     const onboarding = agent.active && !agent.first_posted && !needsRecovery(agent, today);
@@ -97,8 +101,9 @@ export default function OwnerOnboarding() {
     <main className="page-enter mx-auto w-full max-w-7xl space-y-6 px-4 pb-24 sm:px-6">
       <PageHeader title="Master onboarding" subtitle="See who needs attention, what they need next, and who is ready to produce." accent="emerald" eyebrowIcon={<ClipboardList className="h-4 w-4" />} eyebrow="Agency operations" />
       <Button variant="outline" asChild><Link to="/dashboard/team?view=deadlines">{teamDeadlines ? `${teamDeadlines.due_count} due · Team deadlines` : "Team deadlines"}</Link></Button>
+      {!data && query.isError && <HireFollowUpRoster start={currentDay} end={currentDay} viewer={user?.id} />}
       {query.isPending && <p role="status">Loading onboarding and carrier records…</p>}
-      {query.isError && <div className="space-y-2 rounded-lg border p-4"><p role="alert">Onboarding records could not be refreshed.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>}
+      {query.isError && <div className="space-y-2 rounded-lg border p-4"><p role="alert">Detailed onboarding records could not be refreshed.</p><Button variant="outline" onClick={() => void query.refetch()}>Retry</Button></div>}
       {data && metrics && <>
         <section aria-labelledby="onboarding-worklist" className="space-y-3">
           <h2 id="onboarding-worklist" className="text-xl font-semibold">What needs to happen next</h2>

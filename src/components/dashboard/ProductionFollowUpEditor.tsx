@@ -26,13 +26,14 @@ export function ProductionFollowUpEditor({ id, name, today, due, note }: {
       });
       if (error) throw error;
     },
-    onSuccess: async () => {
-      await Promise.all([
+    onSuccess: () => {
+      setOpen(false);
+      void Promise.all([
+        client.invalidateQueries({ queryKey: ["owner-hire-followup-roster"] }),
         client.invalidateQueries({ queryKey: ["owner-production-worklist"] }),
         client.invalidateQueries({ queryKey: ["owner-onboarding-dashboard"] }),
         client.invalidateQueries({ queryKey: ["team-checkins"] }),
       ]);
-      setOpen(false);
     },
   });
 

@@ -28,6 +28,7 @@ import { MondayRollCall } from "@/components/dashboard/MondayRollCall";
 import { TeamAttendance } from "@/components/team/TeamAttendance";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
+import { OwnerDailyRoster } from "@/components/dashboard/OwnerDailyRoster";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
@@ -153,7 +154,6 @@ export function AgentCloudHome() {
   // failed refresh keeps the last loaded numbers on screen under an as-of label.
   const homeState = describeQuery(home);
   const [view, setView] = useState("overview");
-  const [dailyDetails, setDailyDetails] = useState<"hires" | "producers" | null>(null);
   const productionBoard = useRef<HTMLDivElement>(null);
   const hireQueue = useRef<HTMLDivElement>(null);
   const dashboardViews = useRef<HTMLDivElement>(null);
@@ -190,37 +190,16 @@ export function AgentCloudHome() {
             </button>
           </nav>
         </div>
-        <DailyStandardCard compact today={todayKey}
-          verifiedHires={worklist.data?.licensed_hires_today}
-          verifiedProducers={worklist.data?.producers_at_goal_today}
-          details={dailyDetails}
-          onDetails={(metric) => setDailyDetails((current) => current === metric ? null : metric)}
-          onProduction={() => {
-            setPeriod("day");
-            productionBoard.current?.focus({ preventScroll: true });
-            productionBoard.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
-          }}
-        />
-        {dailyDetails && <div id="owner-daily-details">
-          {dailyDetails === "hires" ? <HireFollowUpRoster start={todayKey} end={todayKey} viewer={user?.id} licensedOnly /> : (
-            <section aria-label="Today's producers at goal" className="space-y-2 rounded-lg border border-border bg-card p-4">
-              <h3 className="font-semibold">Today's producers at goal</h3>
-              <QueryState {...describeQuery(worklist)} label="producers at goal" onRetry={() => void worklist.refetch()}>
-                {worklist.data?.producers_at_goal ? (
-                  <ul className="divide-y divide-border">
-                    {worklist.data.producers_at_goal.map((producer) => (
-                      <li key={producer.agent_id} className="flex items-center justify-between gap-3 text-sm">
-                        <Link className="flex min-h-11 items-center font-semibold underline-offset-4 hover:underline" to={`/dashboard/team?person=${encodeURIComponent(producer.agent_id)}`}>{producer.name}</Link>
-                        <span className="shrink-0 tabular-nums">{producer.deals_today} posted {producer.deals_today === 1 ? "deal" : "deals"}</span>
-                      </li>
-                    ))}
-                    {!worklist.data.producers_at_goal.length && <li className="py-2 text-sm text-muted-foreground">No producers have reached today's deal goal.</li>}
-                  </ul>
-                ) : worklist.data && <p className="text-sm text-muted-foreground">Producer details are temporarily unavailable.</p>}
-              </QueryState>
-            </section>
-          )}
-        </div>}
+        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <DailyStandardCard compact today={todayKey}
+            onProduction={() => {
+              setPeriod("day");
+              productionBoard.current?.focus({ preventScroll: true });
+              productionBoard.current?.scrollIntoView?.({ block: "start", behavior: "instant" });
+            }}
+          />
+          <OwnerDailyRoster today={todayKey} viewer={user?.id} />
+        </div>
       </header>}
       {isAdmin && (
         <div ref={hireQueue} tabIndex={-1} aria-label="New hire reporting" role="region" className="space-y-5 scroll-mt-20">

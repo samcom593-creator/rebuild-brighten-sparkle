@@ -60,6 +60,7 @@ vi.mock("@/components/dashboard/NeedsAttention", () => ({ NeedsAttention: () => 
 vi.mock("@/components/team/TeamAttendance", () => ({ TeamAttendance: ({ defaultKind }: { defaultKind: string }) => <div data-testid="meeting-attendance" data-kind={defaultKind} /> }));
 vi.mock("@/components/dashboard/MondayRollCall", () => ({ MondayRollCall: () => <div data-testid="monday-rollcall" /> }));
 vi.mock("@/components/dashboard/MyDailyStandard", () => ({ MyDailyStandard: () => null }));
+vi.mock("@/components/dashboard/OwnerDailyRoster", () => ({ OwnerDailyRoster: () => null }));
 vi.mock("@/components/dashboard/DailyStandardCard", () => ({ DailyStandardCard: () => <div data-testid="daily-standard" /> }));
 vi.mock("@/components/dashboard/ManagerGoalBoard", () => ({ ManagerGoalBoard: () => <div data-testid="manager-goal-board" /> }));
 vi.mock("@/components/dashboard/OperationsCommandCenter", () => ({ OperationsCommandCenter: () => <div data-testid="ops" /> }));

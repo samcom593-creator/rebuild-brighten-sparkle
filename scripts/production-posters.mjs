@@ -182,7 +182,7 @@ try {
 } finally {
   await browser.close();
 }
-if (publish || galleryOnly) {
+async function saveGalleryEdition() {
   const key = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
   async function store(objectPath, type, bytes) {
     const response = await fetch(`${baseUrl}/storage/v1/object/galaxy-award-posters/${objectPath}`, {
@@ -198,9 +198,7 @@ if (publish || galleryOnly) {
   await store(`editions/${day}.json`, "application/json", JSON.stringify({ day, cards: galleryCards }));
   console.log(`Saved ${galleryCards.length} verified gallery posters for ${day}.`);
 }
-if (!publish) {
-  console.log(`Rendered ${images.length} poster(s) into ${output}.`);
-} else {
+async function deliverToDiscord() {
   const { response, result } = await requestDelivery(images);
   if (!response.ok || !result.ok) {
     throw new Error(`Discord poster has no delivery receipt: HTTP ${response.status} ${result.reason ?? result.error ?? "unknown"}`);
@@ -209,3 +207,12 @@ if (!publish) {
   await writeFile(path.join(output, "delivery.json"), JSON.stringify({ day, message_id: result.provider_message_id }) + "\n", { mode: 0o600 });
   console.log(`Published ${images.length} poster(s) for ${day}.`);
 }
+
+// Each destination can complete independently. A failed gallery write is safe to retry with --gallery-only.
+const deliveries = [];
+if (publish || galleryOnly) deliveries.push(saveGalleryEdition());
+if (publish) deliveries.push(deliverToDiscord());
+const results = await Promise.allSettled(deliveries);
+const failures = results.filter(result => result.status === "rejected").map(result => result.reason);
+if (failures.length) throw new AggregateError(failures, "Poster delivery incomplete");
+if (!publish) console.log(`Rendered ${images.length} poster(s) into ${output}.`);

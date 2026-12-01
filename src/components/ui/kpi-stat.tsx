@@ -1,4 +1,5 @@
-import type { LucideIcon } from "lucide-react";
+import type { Ref } from "react";
+import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { ToneBubble } from "@/components/ui/delight/ToneBubble";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { TONE_CLASS, type Tone } from "@/lib/tones";
@@ -18,6 +19,8 @@ export function KPIStat({
   accent,
   prominent = false,
   unit,
+  onOpen,
+  openRef,
   tone = "gold",
 }: {
   icon: LucideIcon;
@@ -27,12 +30,14 @@ export function KPIStat({
   accent?: boolean;
   prominent?: boolean;
   unit?: string;
+  onOpen?: () => void;
+  openRef?: Ref<HTMLButtonElement>;
   tone?: Tone;
 }) {
   const numeric = /^-?\d[\d,]*$/.test(value.trim()) ? Number(value.replace(/,/g, "")) : null;
   const valueClass = cn("dashboard-kpi__value", value.length > 10 && "dashboard-kpi__value--long", accent ? TONE_CLASS[tone].text : "text-foreground");
   return (
-    <div className={cn("dashboard-kpi", prominent && "dashboard-kpi--prominent")} data-tone={tone}>
+    <div className={cn("dashboard-kpi", prominent && "dashboard-kpi--prominent", onOpen && "relative hover:bg-muted/35")} data-tone={tone}>
       <p className="dashboard-kpi__label">
         <ToneBubble tone={tone} size="sm"><Icon /></ToneBubble>
         {label}
@@ -46,6 +51,13 @@ export function KPIStat({
         {unit && <span className="dashboard-kpi__unit">{unit}</span>}
       </div>
       <p className="dashboard-kpi__detail">{detail}</p>
+      {onOpen && <>
+        <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary" aria-hidden="true">
+          View producers <ArrowUpRight className="size-4" />
+        </span>
+        <button ref={openRef} type="button" aria-label={`View producers for ${label}`} aria-haspopup="dialog" onClick={onOpen}
+          className="absolute inset-0 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary" />
+      </>}
     </div>
   );
 }

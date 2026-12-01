@@ -1,3 +1,4 @@
+import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
 /**
  * Leaderboard (/dashboard/leaderboard, OVERHAUL-leaderboards 2026-10-29).
  *
@@ -206,7 +207,7 @@ function SalesRow({
   pending: boolean;
   onCheer: (row: TeamBoardRow, cheer: boolean, from: HTMLElement) => void;
 }) {
-  const facts = rowFacts(board.incomeBasis ? row : { ...row, estEarnings: null }, todayKey);
+  const facts = rowFacts(board.incomeBasis ? row : { ...row, estEarnings: null }, todayKey).filter((fact) => fact !== "First day");
   const cheers = cheerLine(row);
   const can = canCheer(board, row);
   const shownName = row.name ?? "this agent";
@@ -226,6 +227,7 @@ function SalesRow({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <PersonName name={row.name} agentId={row.agentId} linkable={row.readable} />
+          <ProductionMilestone firstDate={row.firstPolicyDate} endExclusive={board.windowEnd} today={todayKey} />
           {row.isViewer ? <TonePill tone="gold">You</TonePill> : null}
           {row.departed ? <TonePill tone="slate">Left the team</TonePill> : null}
           {row.agency && !/^apex financial$/i.test(row.agency) ? <TonePill tone="royal">{row.agency}</TonePill> : null}
@@ -358,13 +360,13 @@ function SalesBoardBody({
       )}
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 
-      <div className="flex items-start gap-3 rounded-xl border border-tone-gold/35 bg-card px-4 py-3">
+      {board.minimum > 0 && <div className="flex items-start gap-3 rounded-xl border border-tone-gold/35 bg-card px-4 py-3">
         <ToneBubble tone="gold" size="sm"><Target /></ToneBubble>
         <p className="min-w-0 text-[15px] leading-6 text-foreground">
           <span className="font-semibold">Monthly ranking minimum · {formatMoney(board.minimum)}. </span>
           {boardRule(board, todayKey)}
         </p>
-      </div>
+      </div>}
 
       {board.rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-8 text-center">
@@ -381,6 +383,18 @@ function SalesBoardBody({
         </section>
       )}
 
+      {!!board.rosterWithoutSales?.length && (
+        <details className="rounded-xl border border-border bg-card">
+          <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
+            Active roster · {board.rosterWithoutSales.length} without sales in these dates
+          </summary>
+          <ul className="grid gap-3 border-t border-border p-4 sm:grid-cols-2 lg:grid-cols-3">
+            {board.rosterWithoutSales.map((r) => (
+              <li key={r.agentId}><PersonName name={r.name} agentId={r.agentId} linkable={r.readable} /></li>
+            ))}
+          </ul>
+        </details>
+      )}
       {below !== null || board.agencyGap.length > 0 || anyEstimate ? (
         <div className="space-y-1.5 px-1 text-sm leading-5 text-muted-foreground">
           {below !== null ? (
@@ -459,7 +473,9 @@ export default function Leaderboard() {
   const window: BoardWindow = isBoardWindow(windowParam) ? windowParam : DEFAULT_BOARD_WINDOW;
   const boardParam = params.get("board");
   const board: BoardKind = leads && (boardParam === "recruiting" || boardParam === "referrals") ? boardParam : "sales";
-  const todayKey = useBusinessToday(BUSINESS_TIMEZONE);
+  const salesToday = useBusinessToday();
+  const otherToday = useBusinessToday(BUSINESS_TIMEZONE);
+  const todayKey = board === "sales" ? salesToday : otherToday;
 
   // Custom range (inclusive day keys) lives in the URL, so a shared or reopened link lands on the
   // same board. The range is only read once both dates are valid; until then the board waits.

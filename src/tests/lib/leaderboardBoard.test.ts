@@ -2,7 +2,7 @@
  * The team leaderboard's numbers and rules (src/lib/leaderboardBoard.ts, OVERHAUL-leaderboards).
  *
  * Pinned here: the $5,000 bar is the database's bar; a payload the page does not understand is
- * an error, never an empty board; the windows are Chicago business days with a Monday week;
+ * an error, never an empty board; the windows are Phoenix business days with a Monday week;
  * every scoreboard number is computed from exactly the rows on the board; an unknown number is
  * null (a dash), never zero; cheers are worded from the server's names, never the viewer's own.
  */
@@ -177,16 +177,17 @@ describe("windows", () => {
   // 1 pm in Chicago on Thursday 2026-10-29.
   const now = new Date("2026-10-29T18:00:00Z");
 
-  it("are Chicago business days, end exclusive, with a Monday week", () => {
+  it("are Phoenix business days, end exclusive, with a Monday week", () => {
     expect(boardWindowRange("today", now)).toEqual({ start: "2026-10-29", end: "2026-10-30" });
     expect(boardWindowRange("week", now)).toEqual({ start: "2026-10-26", end: "2026-10-30" });
     expect(boardWindowRange("month", now)).toEqual({ start: "2026-10-01", end: "2026-10-30" });
     expect(boardWindowRange("last_month", now)).toEqual({ start: "2026-09-01", end: "2026-10-01" });
   });
 
-  it("roll over at Chicago midnight, so the 1st is a new month's board", () => {
+  it("roll over at Phoenix midnight, so the 1st is a new month's board", () => {
     // 00:30 in Chicago on Sunday 2026-11-01 is still Saturday evening in Phoenix.
-    const justAfter = new Date("2026-11-01T05:30:00Z");
+    expect(boardWindowRange("today", new Date("2026-11-01T05:30:00Z"))).toEqual({ start: "2026-10-31", end: "2026-11-01" });
+    const justAfter = new Date("2026-11-01T07:30:00Z");
     expect(boardWindowRange("month", justAfter)).toEqual({ start: "2026-11-01", end: "2026-11-02" });
     expect(boardWindowRange("week", justAfter)).toEqual({ start: "2026-10-26", end: "2026-11-02" });
     expect(boardWindowRange("last_month", justAfter)).toEqual({ start: "2026-10-01", end: "2026-11-01" });

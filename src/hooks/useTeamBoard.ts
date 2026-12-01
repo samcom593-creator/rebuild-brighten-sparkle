@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
-import { BUSINESS_TIMEZONE } from "@/lib/dateUtils";
 import {
   boardWindowRange,
   parseCheerResult,
@@ -23,10 +22,10 @@ export const TEAM_BOARD_KEY = ["leaderboard", "team-board"] as const;
  * cheers from teammates show up without a reload.
  */
 export function useTeamBoard(window: BoardWindow, customRange?: { start: string; end: string } | null) {
-  // Production windows are Chicago business days (src/lib/dateUtils.ts). Re-keyed when that day
+  // Production windows use Phoenix business days. Re-keyed when that day
   // changes, so a page left open overnight moves to the new day. A "custom" window carries its
   // own range (null until the picked dates are valid), so the query waits instead of guessing.
-  const todayKey = useBusinessToday(BUSINESS_TIMEZONE);
+  const todayKey = useBusinessToday();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- todayKey is the trigger: the range is "now", read again on a new day
   const range = useMemo(
     () => (window === "custom" ? customRange ?? null : boardWindowRange(window)),

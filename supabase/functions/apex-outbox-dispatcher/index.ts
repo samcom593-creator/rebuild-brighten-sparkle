@@ -16,6 +16,7 @@ import {
 import { emailPattern } from "../_shared/like-escape.ts";
 import { resolveOne } from "../_shared/resolve-one.ts";
 import { renderSlackEventText } from "./slack-event-templates.ts";
+import { firstDealEmail } from "./daily-deal-board.ts";
 import { renderHireEmail } from "./hire-email-template.ts";
 import { policySlackTarget } from "./slack-policy-routing.ts";
 import { nanpRefusalReason, nanpTenDigits } from "../_shared/nanp-phone.ts";
@@ -428,6 +429,13 @@ async function callDiscordNotify(body: Record<string, unknown>, label: string): 
 }
 
 async function deliverDiscord(sb: any, event: any): Promise<string | undefined> {
+  if (event.event_type === "production.daily_leaderboard" && event.aggregate_type === "production_board") {
+    const response = await callDiscordNotify({ event_type: "verified_deal_leaderboard", production_outbox_id: event.id }, "daily leaderboard");
+    if (response.ok !== true || typeof response.provider_message_id !== "string" || !response.provider_message_id) {
+      throw new Error("Discord did not return a leaderboard message receipt");
+    }
+    return response.provider_message_id;
+  }
   // MP-337: licensing milestones (XCEL course progress, exam, license) — the
   // Slack leg was live; this is the Discord half the directive asked for. The
   // payload is the milestone row (no candidate contact details), so no DB read.
@@ -1170,6 +1178,21 @@ async function dispatch(sb: any, event: any): Promise<DispatchResult> {
   if (event.destination === "email" && event.event_type === "agent.hired") {
     return await deliverHireEmail(sb, event);
   }
+  if (event.destination === "email" && event.event_type === "production.day_opened" && event.aggregate_type === "agent") {
+    const { day, sale, fingerprint } = event.payload;
+    const { data: recipient, error } = await sb.rpc("first_deal_recipient", {
+      p_agent: event.aggregate_id, p_fingerprint: fingerprint,
+    });
+    if (error) throw error;
+    const message = firstDealEmail(day, sale);
+    if (!recipient || !dropOwnerMuted(await loadOwnerMute(), [recipient], message.subject).length) {
+      throw new TerminalDispatchError("cancelled_retired", "Recipient is no longer eligible for the first-deal email");
+    }
+    if (CONTACT_DRY_RUN) throw new Error("First-deal team email is in dry-run mode");
+    const providerMessageId = await resendEmail({ from: CONTACT_FROM, to: recipient, reply_to: RECRUIT_REPLY_TO,
+      ...message, tags: [{ name: "source", value: "first-deal-of-day" }] }, event.idempotency_key);
+    return { state: "delivered", providerMessageId, deliveryConfirmed: false };
+  }
   if (event.destination === "email" && event.event_type === "deal.posted") {
     return await deliverDealWinEmail(sb, event);
   }
@@ -1243,6 +1266,12 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "Contracting intake dispatch requires service role" }, 403);
   }
 
+  // The existing minute dispatcher discovers new production before its normal
+  // claim. A recognition-query outage must not block unrelated notifications.
+  if (!contractingIntakeId && !contactActionId) {
+    const { error } = await sb.rpc("queue_daily_deal_boards");
+    if (error) console.error("Daily leaderboard capture failed", redactError(error.message));
+  }
   const claim = contractingIntakeId
     ? await sb.rpc("claim_contracting_intake_events", { p_intake_id: contractingIntakeId })
     : contactActionId

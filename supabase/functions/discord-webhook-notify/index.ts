@@ -20,6 +20,7 @@ import {
   resolveDiscordWebhook,
   type DiscordAudience,
 } from "../_shared/apex.ts";
+import { discordDealBoard } from "../apex-outbox-dispatcher/daily-deal-board.ts";
 import { sendToDiscord, WebhookDeadError } from "./send.ts";
 
 // ─── Discord embed colors ─────────────────────────────────────────────────────
@@ -491,6 +492,27 @@ Deno.serve(async (req: Request) => {
 
     const body        = await req.json();
     const event_type  = body.event_type as string;
+    if (event_type === "verified_deal_leaderboard") {
+      const reply = (data: Record<string, unknown>, status = 200) => Response.json(data, { status, headers: corsHeaders });
+      if (authedAs !== "bot") return reply({ ok: false, error: "forbidden" }, 403);
+      const { data: board, error } = await supabase.rpc("verified_daily_deal_board", { p_event: body.production_outbox_id });
+      if (error) throw error;
+      if (!board) return reply({ ok: false, error: "no_verified_board" }, 409);
+      const hook = Deno.env.get("DISCORD_VERIFIED_DEAL_WEBHOOK_URL")?.trim();
+      if (!isDiscordWebhookUrl(hook)) throw new Error("Verified Discord celebrations webhook is not configured");
+      if (!(await canPostToDiscord(supabase, "deal_closed", 1_000, true))) {
+        return reply({ ok: false, error: "leaderboard_rate_limited" });
+      }
+      const { payload, attachments } = discordDealBoard(board);
+      try {
+        const { messageId } = await sendToDiscord(hook, payload, { attachments });
+        if (!messageId) throw new Error("Discord returned no leaderboard receipt");
+        return reply({ ok: true, provider_message_id: messageId });
+      } catch (err) {
+        if (err instanceof WebhookDeadError) return reply({ ok: false, terminal: "webhook_dead", http_status: err.httpStatus, discord_code: err.discordCode });
+        throw err;
+      }
+    }
     if (event_type === "daily_production_poster") {
       if (authedAs !== "bot") return new Response(JSON.stringify({ ok: false, error: "forbidden" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },

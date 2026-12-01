@@ -42,6 +42,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { stripComments } from "./lib/strip-comments.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const SCAN_DIRS = ["src"];
@@ -67,16 +68,13 @@ function walk(dir, acc = []) {
   return acc;
 }
 
-// Strip block + line comments WITHOUT blanking string bodies (string contents
-// are exactly where live-code hex literals live). Same intent as the shared
-// lexer used by check-brand-literals; kept inline + simple because we only need
-// comment removal, and a full lexer is overkill for a two-literal ban.
-function stripComments(src) {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");
-}
-
+// Comment removal uses the shared lexer (scripts/lib/strip-comments.mjs): it
+// blanks comment bytes to spaces WITHOUT touching string bodies — string
+// contents are exactly where live-code hex literals live — and preserves
+// newlines, so the line-by-line scan below reports accurate line numbers even
+// after a multi-line block comment. Held to ground truth by
+// scripts/tests/strip-comments.test.mjs; check:strip-comments-copies bans a
+// hand-rolled copy.
 const hits = [];
 for (const rel of walk(SCAN_DIRS[0])) {
   if (EXCLUDED_FILES.has(rel)) continue;

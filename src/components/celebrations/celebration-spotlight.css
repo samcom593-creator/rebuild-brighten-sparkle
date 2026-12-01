@@ -1,0 +1,143 @@
+.celebration-spotlight {
+  --win-surface: hsl(226 26% 10%);
+  --win-ink: hsl(45 28% 96%);
+  --win-muted: hsl(222 17% 76%);
+  --win-rule: hsl(0 0% 100% / 0.14);
+  position: fixed;
+  z-index: 90;
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
+  display: grid;
+  pointer-events: none;
+}
+
+.celebration-spotlight-card {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(0.65rem, 2.8vw, 1.25rem);
+  max-height: calc(50vh - 4.85rem - max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)));
+  max-height: calc(50dvh - 4.85rem - max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)));
+  overflow: hidden;
+  pointer-events: auto;
+  padding: clamp(0.85rem, 3vw, 1.5rem);
+  padding-right: 2.8rem;
+  border: 1px solid var(--win-edge);
+  border-top: 3px solid var(--win-accent);
+  border-radius: 1.15rem;
+  background: radial-gradient(ellipse at 5% 0%, var(--win-glow), transparent 62%), var(--win-surface);
+  box-shadow: 0 1rem 2.5rem hsl(226 50% 4% / 0.45);
+  color: var(--win-ink);
+  animation: celebration-spotlight-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.celebration-spotlight-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(2.7rem, 10vw, 4.5rem);
+  aspect-ratio: 1;
+  border-radius: 25%;
+  color: var(--win-accent);
+  border: 1px solid var(--win-edge);
+  background: var(--win-glow);
+  box-shadow: inset 0 0 0 0.25rem var(--win-surface);
+  animation: celebration-emblem-in 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.celebration-spotlight-emblem svg { width: 52%; height: 52%; }
+
+.celebration-spotlight-content {
+  position: relative;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.celebration-spotlight-label {
+  margin: 0 0 0.3rem;
+  color: var(--win-accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.celebration-spotlight-title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1.25rem, 5.4vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+.celebration-spotlight-note { margin: 0.55rem 0 0; color: var(--win-muted); font-size: 0.8rem; }
+.celebration-spotlight-dismiss {
+  position: absolute;
+  inset: 0.25rem 0.2rem auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 0.6rem;
+  color: var(--win-muted);
+}
+.celebration-spotlight-dismiss:hover { background: var(--win-rule); color: var(--win-ink); }
+.celebration-spotlight-dismiss:focus-visible { outline: 2px solid var(--win-accent); outline-offset: -4px; }
+
+.celebration-spotlight-sparks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.celebration-spotlight-sparks span {
+  position: absolute;
+  top: 75%;
+  left: var(--spark-x);
+  width: 0.32rem;
+  height: 0.65rem;
+  border-radius: 0.14rem;
+  background: var(--win-accent);
+  opacity: 0;
+  animation: celebration-spark-rise 900ms cubic-bezier(0.13, 0.64, 0.42, 1) var(--spark-delay, 0ms) both;
+}
+.celebration-spotlight-sparks span:nth-child(1) { --spark-x: 5%; --spark-drift: -0.4rem; }
+.celebration-spotlight-sparks span:nth-child(2) { --spark-x: 14%; --spark-drift: 1rem; --spark-delay: 75ms; }
+.celebration-spotlight-sparks span:nth-child(3) { --spark-x: 23%; --spark-drift: -0.7rem; --spark-delay: 140ms; }
+.celebration-spotlight-sparks span:nth-child(4) { --spark-x: 68%; --spark-drift: 1.5rem; --spark-delay: 40ms; }
+.celebration-spotlight-sparks span:nth-child(5) { --spark-x: 76%; --spark-drift: -1.3rem; --spark-delay: 100ms; }
+.celebration-spotlight-sparks span:nth-child(6) { --spark-x: 85%; --spark-drift: 1.4rem; --spark-delay: 175ms; }
+.celebration-spotlight-sparks span:nth-child(7) { --spark-x: 91%; --spark-drift: -0.5rem; --spark-delay: 25ms; }
+.celebration-spotlight-sparks span:nth-child(8) { --spark-x: 98%; --spark-drift: -0.9rem; --spark-delay: 130ms; }
+.celebration-spotlight-sparks span:nth-child(even) { border-radius: 50%; aspect-ratio: 1; height: auto; background: var(--win-ink); }
+
+@keyframes celebration-spotlight-in {
+  from { opacity: 0; transform: translateY(0.5rem) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes celebration-emblem-in {
+  from { transform: scale(0.7) rotate(-12deg); }
+  65% { transform: scale(1.09) rotate(4deg); }
+  to { transform: scale(1) rotate(0); }
+}
+@keyframes celebration-spark-rise {
+  20% { opacity: 0.6; }
+  to { opacity: 0; transform: translate(var(--spark-drift), -9rem) rotate(150deg); }
+}
+
+@media (min-width: 640px) {
+  .celebration-spotlight-card { max-height: calc(50dvh - 3.25rem - max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px))); }
+  .celebration-spotlight-dismiss { inset: 0.5rem 0.5rem auto auto; }
+}
+@media (max-height: 380px) {
+  .celebration-spotlight-card { max-height: calc(50dvh - 1rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebration-spotlight-card { animation: none; }
+  .celebration-spotlight-emblem { animation: none; }
+  .celebration-spotlight-sparks { display: none; }
+}

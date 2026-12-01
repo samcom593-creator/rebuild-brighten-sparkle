@@ -353,9 +353,9 @@ describe("authorized production celebrations", () => {
   });
 
   it("retains a static readable receipt with reduced motion and nonblocking decoration", () => {
-    const css = readFileSync(resolve(process.cwd(), "src/components/celebrations/deal-celebration.css"), "utf8");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.deal-celebration-card\s*\{\s*animation: none/);
-    expect(css).toMatch(/\.deal-celebration-balloons\s*\{\s*display: none/);
+    const css = readFileSync(resolve(process.cwd(), "src/components/celebrations/celebration-spotlight.css"), "utf8");
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*\.celebration-spotlight-card\s*\{\s*animation: none/);
+    expect(css).toMatch(/\.celebration-spotlight-sparks\s*\{\s*display: none/);
     expect(css).toContain("pointer-events: none");
     expect(css).not.toContain("infinite");
     expect(css).not.toMatch(/transition:\s*all|filter:|backdrop-filter:/);

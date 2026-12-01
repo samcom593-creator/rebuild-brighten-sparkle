@@ -71,7 +71,7 @@ const LIBRARY_FILTERS: { key: string; label: string }[] = [
 ];
 
 // Category tone mapped onto the brand's semantic tokens so the chips read on the
-// black+gold palette instead of arbitrary raw Tailwind hues.
+// shared workspace palette.
 const TYPE_BADGE: Record<string, { label: string; className: string }> = {
   pdf: { label: "PDF", className: "bg-info/15 text-info border-info/30" },
   guide: { label: "Guide", className: "bg-success/15 text-success border-success/30" },

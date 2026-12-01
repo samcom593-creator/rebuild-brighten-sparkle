@@ -388,7 +388,7 @@ export default function AgentCommandDashboard() {
               <span className="text-foreground font-medium">{stats?.onboarding_stage?.replaceAll("_", " ") ?? "—"}</span>
             </span>
             {stats?.activity_state && stats.activity_state !== "active" && (
-              <Badge variant="outline" className="text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/40">
+              <Badge variant="outline" className="text-xs bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/40">
                 {stats.activity_state.replaceAll("_", " ")}
               </Badge>
             )}
@@ -508,7 +508,7 @@ export default function AgentCommandDashboard() {
           label="MTD Deals"
           value={fmtNum(stats?.deals_mtd ?? 0)}
           subValue={`${fmtNum(stats?.deals_wtd ?? 0)} this week`}
-          color="text-amber-500 dark:text-amber-400"
+          color="text-rose-500 dark:text-rose-400"
           loading={cc.isLoading}
         />
         <KpiTile
@@ -586,7 +586,7 @@ export default function AgentCommandDashboard() {
               { label: "Assigned", value: stats?.apps_assigned ?? 0, color: "bg-primary" },
               { label: "Open", value: stats?.apps_open ?? 0, color: "bg-emerald-500" },
               { label: "Need contact", value: stats?.apps_needing_contact ?? 0, color: "bg-rose-500" },
-              { label: "New (7d)", value: stats?.apps_new_7d ?? 0, color: "bg-amber-500" },
+              { label: "New (7d)", value: stats?.apps_new_7d ?? 0, color: "bg-rose-500" },
             ]}
           />
           <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between text-sm">
@@ -859,7 +859,7 @@ function RankCell({ label, rank }: RankCellProps) {
   return (
     <div className="rounded-md border border-border/40 p-2 text-center">
       <p className="text-[11px] uppercase text-muted-foreground">{label}</p>
-      <p className={`text-xl font-bold tabular-nums mt-0.5 ${isTop ? "text-amber-500 dark:text-amber-400" : ""}`}>
+      <p className={`text-xl font-bold tabular-nums mt-0.5 ${isTop ? "text-rose-500 dark:text-rose-400" : ""}`}>
         {rank != null ? `#${rank}` : "—"}
       </p>
     </div>
@@ -2380,7 +2380,7 @@ function AgencyCommandView() {
       <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         {/* glow accents */}
         <div className="absolute -top-32 -right-32 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,hsl(168_70%_45%/0.06),transparent_60%)] pointer-events-none" />
 
         <div className="relative p-5 sm:p-6">
@@ -2394,7 +2394,7 @@ function AgencyCommandView() {
               <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-emerald-300">GALAXY AGENCY · LIVE</p>
             </div>
             {periodSummary.totalAp > 0 && (
-              <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-amber-400/40 bg-amber-400/10 text-amber-200">
+              <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
                 {periodBounds.label}
               </Badge>
             )}
@@ -2420,7 +2420,7 @@ function AgencyCommandView() {
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Producers</p>
-              <p className="text-[32px] sm:text-[40px] leading-none font-black tabular-nums text-amber-300">
+              <p className="text-[32px] sm:text-[40px] leading-none font-black tabular-nums text-rose-300">
                 {fmtNum(periodSummary.producingAgents)}
               </p>
               <p className="text-[11px] text-white/50 mt-1 tabular-nums">{fmtNum(tight.data?.active10d ?? 0)} active 10d</p>
@@ -2450,14 +2450,14 @@ function AgencyCommandView() {
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">Uncontacted</p>
-              <p className={`text-[22px] leading-none font-bold tabular-nums ${(depth?.uncontacted_48h ?? 0) > 50 ? "text-rose-400" : "text-amber-300"}`}>
+              <p className={`text-[22px] leading-none font-bold tabular-nums ${(depth?.uncontacted_48h ?? 0) > 50 ? "text-rose-400" : "text-rose-300"}`}>
                 {fmtNum(depth?.uncontacted_total ?? 0)}
               </p>
               <p className="text-[11px] text-rose-300/80 tabular-nums">{fmtNum(depth?.uncontacted_48h ?? 0)} stale 48h+</p>
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">Idle agents</p>
-              <p className="text-[22px] leading-none font-bold tabular-nums text-amber-300">{fmtNum((leak?.idle_active_agents ?? 0) as number)}</p>
+              <p className="text-[22px] leading-none font-bold tabular-nums text-rose-300">{fmtNum((leak?.idle_active_agents ?? 0) as number)}</p>
               <p className="text-[11px] text-white/40 tabular-nums">no deal in 30d</p>
             </div>
           </div>
@@ -2470,7 +2470,7 @@ function AgencyCommandView() {
                 {fmtNum(tight.data?.pleInCourse ?? 0)} in course
               </Badge>
               <span className="text-white/30">→</span>
-              <Badge variant="outline" className="text-[11px] border-amber-400/40 bg-amber-400/10 text-amber-200">
+              <Badge variant="outline" className="text-[11px] border-rose-400/40 bg-rose-400/10 text-rose-200">
                 {fmtNum(tight.data?.pleExamScheduled ?? 0)} exam scheduled
               </Badge>
               <span className="text-white/30">→</span>
@@ -2511,7 +2511,7 @@ function AgencyCommandView() {
         }: { title: string; count: number; tone: "rose" | "amber" | "emerald" | "slate"; items: typeof apps; tip: string; href: string }) => {
           const tones: Record<typeof tone, { border: string; bg: string; text: string; chip: string }> = {
             rose:    { border: "border-rose-500/30",    bg: "bg-rose-500/[0.06]",    text: "text-rose-700 dark:text-rose-300",       chip: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30" },
-            amber:   { border: "border-amber-500/30",   bg: "bg-amber-500/[0.06]",   text: "text-amber-700 dark:text-amber-300",     chip: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30" },
+            amber:   { border: "border-rose-500/30",   bg: "bg-rose-500/[0.06]",   text: "text-rose-700 dark:text-rose-300",     chip: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30" },
             emerald: { border: "border-emerald-500/30", bg: "bg-emerald-500/[0.06]", text: "text-emerald-700 dark:text-emerald-300", chip: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30" },
             slate:   { border: "border-slate-500/30",   bg: "bg-slate-500/[0.06]",   text: "text-slate-700 dark:text-slate-300",     chip: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30" },
           };
@@ -2572,7 +2572,7 @@ function AgencyCommandView() {
           <div className="space-y-2">
             <div className="flex items-center justify-between px-1">
               <h3 className="text-13 font-bold flex items-center gap-2">
-                <Briefcase className="h-3.5 w-3.5 text-amber-500" />
+                <Briefcase className="h-3.5 w-3.5 text-rose-500" />
                 Active Applications
                 <Badge variant="outline" className="text-11">{apps.length}</Badge>
               </h3>
@@ -2593,7 +2593,7 @@ function AgencyCommandView() {
       {/* MP-255 · §5 PipelineHealthCard — full 12-stage funnel from
           v_next_step_funnel_health with per-stage in_stage / stalled / median
           days-in-stage / conversion-to-next %. Worst-conversion stage flagged
-          amber as the bottleneck. Data-driven — no invented stages. */}
+          scarlet as the bottleneck. Data-driven — no invented stages. */}
       <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div className="flex items-center gap-2">
@@ -2601,7 +2601,7 @@ function AgencyCommandView() {
             <h3 className="text-14 font-bold text-slate-100">Pipeline Health · 12-Stage Funnel</h3>
           </div>
           {bottleneckStage && (
-            <Badge variant="outline" className="text-11 border-amber-500/50 bg-[rgba(245,158,11,0.08)] text-amber-400">
+            <Badge variant="outline" className="text-11 border-rose-500/50 bg-primary/10 text-rose-400">
               Bottleneck: {bottleneckStage.display_name} · {fmtPct(bottleneckStage.conversion_to_next_pct)} conversion
             </Badge>
           )}
@@ -2625,13 +2625,13 @@ function AgencyCommandView() {
               return (
                 <div
                   key={s.stage_key}
-                  className={`rounded-lg border p-3 transition-colors ${isBottleneck ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-background hover:bg-muted/60"}`}
+                  className={`rounded-lg border p-3 transition-colors ${isBottleneck ? "border-rose-500/50 bg-rose-500/10" : "border-border bg-background hover:bg-muted/60"}`}
                 >
                   <p className="text-[11px] uppercase tracking-widest font-bold text-muted-foreground truncate">{s.display_name}</p>
-                  <p className={`mt-1 text-2xl font-black tabular-nums ${isBottleneck ? "text-amber-400" : "text-slate-100"}`}>{fmtNum(s.in_stage)}</p>
+                  <p className={`mt-1 text-2xl font-black tabular-nums ${isBottleneck ? "text-rose-400" : "text-slate-100"}`}>{fmtNum(s.in_stage)}</p>
                   <div className="mt-1 flex items-center gap-1 text-[11px] tabular-nums">
                     {conv !== null && conv !== undefined && (
-                      <span className={isBottleneck ? "text-amber-400" : "text-emerald-400"}>{fmtPct(conv)} →</span>
+                      <span className={isBottleneck ? "text-rose-400" : "text-emerald-400"}>{fmtPct(conv)} →</span>
                     )}
                     {s.stalled > 0 && <span className="text-rose-500">{fmtNum(s.stalled)} stall</span>}
                   </div>
@@ -2648,7 +2648,7 @@ function AgencyCommandView() {
       {/* §C · LEAKS · PREMIUM GLASS BAND (Sam: 'make leaks way better, way more appealing, more understandable') */}
       <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
         <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
 
         <div className="relative p-5">
           <div className="flex items-center justify-between mb-4">
@@ -2724,7 +2724,7 @@ function AgencyCommandView() {
             4 inner glass tiles above the chart for context. */}
         <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm lg:col-span-2">
           <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
 
           <div className="relative p-5">
             <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
@@ -2754,9 +2754,9 @@ function AgencyCommandView() {
                 <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">Avg / deal</p>
                 <p className="text-[24px] leading-none font-black tabular-nums text-white">{fmtUsd(periodSummary.dealCount ? periodSummary.totalAp / periodSummary.dealCount : 0, true)}</p>
               </div>
-              <div className="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/20">
+              <div className="p-3 rounded-xl bg-rose-500/[0.08] border border-rose-500/20">
                 <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">Daily pace</p>
-                <p className="text-[24px] leading-none font-black tabular-nums text-amber-300">{fmtUsd(periodSummary.totalAp / Math.max(1, (Math.ceil((new Date(periodBounds.endIso).getTime() - new Date(periodBounds.startIso).getTime()) / 86400000))), true)}</p>
+                <p className="text-[24px] leading-none font-black tabular-nums text-rose-300">{fmtUsd(periodSummary.totalAp / Math.max(1, (Math.ceil((new Date(periodBounds.endIso).getTime() - new Date(periodBounds.startIso).getTime()) / 86400000))), true)}</p>
               </div>
             </div>
 
@@ -2814,16 +2814,16 @@ function AgencyCommandView() {
           </div>
         </div>
 
-        {/* Leaderboard promoted to amber-gradient glass to match the new Daily AP card */}
+        {/* Leaderboard promoted to scarlet-accented glass to match the new Daily AP card */}
         <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-          <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+          <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -left-24 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
 
           <div className="relative p-5">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2.5">
-                <Crown className="h-4 w-4 text-amber-400" />
-                <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-amber-300">TOP PRODUCERS · {periodBounds.label.toUpperCase()}</p>
+                <Crown className="h-4 w-4 text-rose-400" />
+                <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">TOP PRODUCERS · {periodBounds.label.toUpperCase()}</p>
               </div>
             </div>
 
@@ -2842,14 +2842,14 @@ function AgencyCommandView() {
                     key={a.agent_id}
                     className={`flex items-center gap-3 rounded-xl px-2.5 py-2 border transition-all ${
                       i === 0
-                        ? "border-amber-400/40 bg-amber-400/[0.06] shadow-sm"
+                        ? "border-rose-400/40 bg-rose-400/[0.06] shadow-sm"
                         : "border-white/[0.06] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.04]"
                     }`}
                   >
                     <span className={`h-7 w-7 rounded-lg text-[13px] font-black flex items-center justify-center shrink-0 ${
-                      i === 0 ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40" :
+                      i === 0 ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/40" :
                       i === 1 ? "bg-slate-400/15 text-slate-200" :
-                      i === 2 ? "bg-amber-700/20 text-amber-400" :
+                      i === 2 ? "bg-rose-700/20 text-rose-400" :
                       "bg-white/[0.04] text-white/50"
                     }`}>
                       {i + 1}
@@ -2907,7 +2907,7 @@ function AgencyCommandView() {
                   steps={[
                     { label: "Active applications", value: c?.total_applications ?? 0, color: "bg-slate-500" },
                     { label: "Contracts signed · MTD", value: c?.paid_mtd ?? 0,        color: "bg-emerald-500" },
-                    { label: "Apps this week",      value: c?.apps_wtd ?? 0,           color: "bg-amber-500" },
+                    { label: "Apps this week",      value: c?.apps_wtd ?? 0,           color: "bg-rose-500" },
                     { label: "Uncontacted >24h",    value: c?.uncontacted_24h ?? 0,    color: "bg-rose-500" },
                     { label: "Stale 3 days+",       value: c?.stale_new_3d ?? 0,       color: "bg-rose-500" },
                   ]}
@@ -3177,7 +3177,7 @@ function AgencyCommandView() {
       <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-amber-400" />
+            <Trophy className="h-4 w-4 text-rose-400" />
             <h3 className="text-14 font-bold text-slate-100">Leaderboard · Top 5 · {periodBounds.label}</h3>
           </div>
           <Button asChild variant="ghost" size="sm">
@@ -3191,9 +3191,9 @@ function AgencyCommandView() {
             {periodSummary.producers.slice(0, 5).map((a, i) => (
               <li key={a.agent_id} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/60">
                 <span className={`h-6 w-6 rounded-md text-[12px] font-black flex items-center justify-center shrink-0 ${
-                  i === 0 ? "bg-amber-500/20 text-amber-400 border border-amber-500/50"
+                  i === 0 ? "bg-rose-500/20 text-rose-400 border border-rose-500/50"
                     : i === 1 ? "bg-slate-400/20 text-muted-foreground"
-                    : i === 2 ? "bg-amber-500/10 text-amber-400"
+                    : i === 2 ? "bg-rose-500/10 text-rose-400"
                     : "bg-white/5 text-muted-foreground"
                 }`}>
                   {i + 1}
@@ -3497,7 +3497,7 @@ function CarrierMixPanel({ data, loading }: {
                 </Link>
               ))}
               {topConcentration && topConcentration.pct >= 50 && (
-                <p className="text-[11px] text-amber-300/80 mt-2 flex items-center gap-1">
+                <p className="text-[11px] text-rose-300/80 mt-2 flex items-center gap-1">
                   <AlertTriangle className="h-3 w-3" /> {topConcentration.name} = {topConcentration.pct.toFixed(0)}% concentration risk
                 </p>
               )}
@@ -3516,18 +3516,18 @@ function TopMoversPanel({ data, loading }: {
 }) {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
             </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-amber-300">TOP MOVERS · WoW</p>
+            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">TOP MOVERS · WoW</p>
           </div>
-          <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-amber-400/40 bg-amber-400/10 text-amber-200">
+          <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
             Week vs prior week
           </Badge>
         </div>
@@ -3551,7 +3551,7 @@ function TopMoversPanel({ data, loading }: {
                 <li key={m.agentId} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-[11px] w-4 text-white/40 tabular-nums">{i + 1}</span>
-                    <span className="h-7 w-7 rounded-full bg-amber-500/20 border border-amber-400/30 grid place-items-center text-[11px] font-bold text-amber-200 shrink-0">
+                    <span className="h-7 w-7 rounded-full bg-rose-500/20 border border-rose-400/30 grid place-items-center text-[11px] font-bold text-rose-200 shrink-0">
                       {initials || "—"}
                     </span>
                     <div className="min-w-0">
@@ -3607,7 +3607,7 @@ function ConversionFunnelPanel({ data, loading }: {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
@@ -3659,7 +3659,7 @@ function ConversionFunnelPanel({ data, loading }: {
               );
             })}
             <p className="text-[11px] text-white/40 mt-3 flex items-center gap-1.5">
-              <AlertTriangle className="h-3 w-3 text-amber-400" />
+              <AlertTriangle className="h-3 w-3 text-rose-400" />
               Licensed-stage data thin — backfill licensed_at to trust the bottom.
             </p>
           </div>
@@ -3747,18 +3747,18 @@ function SourceRoiPanel({ data, loading }: {
 
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
             </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-amber-300">SOURCE ATTRIBUTION · 180d</p>
+            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">SOURCE ATTRIBUTION · 180d</p>
           </div>
-          <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-amber-400/40 bg-amber-400/10 text-amber-200">
+          <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
             ROI by source
           </Badge>
         </div>
@@ -3780,7 +3780,7 @@ function SourceRoiPanel({ data, loading }: {
                   <div className="col-span-3 truncate text-white/80 font-medium">{TITLE_CASE(r.source)}</div>
                   <div className="col-span-5 h-2 rounded-full bg-white/5 overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${isWinner ? "bg-emerald-400" : "bg-amber-500/60"}`}
+                      className={`h-full rounded-full ${isWinner ? "bg-emerald-400" : "bg-rose-500/60"}`}
                       style={{ width: `${Math.max(3, widthPct)}%` }}
                     />
                   </div>
@@ -3842,7 +3842,7 @@ function MoneyFlowPanel({ data, loading }: {
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Pending</p>
-                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-amber-300">
+                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-rose-300">
                   {fmtUsd(data.pending, true)}
                 </p>
                 <p className="text-[11px] text-white/50 mt-1">Awaiting carrier pay</p>
@@ -3867,7 +3867,7 @@ function MoneyFlowPanel({ data, loading }: {
               <span className="text-white font-bold tabular-nums">{fmtUsd(data.total)}</span>
             </div>
             {data.count < 20 && (
-              <p className="text-[11px] text-amber-300/80 mt-2 flex items-center gap-1">
+              <p className="text-[11px] text-rose-300/80 mt-2 flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" /> Ledger thin ({data.count} rows) — pipeline reconciliation needed.
               </p>
             )}
@@ -3892,7 +3892,7 @@ function PipelineStat({
 }) {
   const valueColor =
     tone === "success" ? "text-emerald-500 dark:text-emerald-400" :
-    tone === "warning" ? "text-amber-500 dark:text-amber-400" :
+    tone === "warning" ? "text-rose-500 dark:text-rose-400" :
     "text-foreground";
   return (
     <div className="rounded-lg border border-border/40 bg-muted/20 p-3">
@@ -4002,7 +4002,7 @@ function ProductMixPanel() {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
@@ -4095,7 +4095,7 @@ function WeekOverWeekPanel() {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
@@ -4221,7 +4221,7 @@ function RecruiterContactSlaPanel() {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm lg:col-span-2">
       <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
@@ -4259,7 +4259,7 @@ function RecruiterContactSlaPanel() {
               <tbody className="divide-y divide-white/[0.04]">
                 {d.list.map((r) => {
                   const sla48Pct = r.total > 0 ? (r.stale48 / r.total) * 100 : 0;
-                  const tone = sla48Pct >= 50 ? "text-rose-300" : sla48Pct >= 25 ? "text-amber-300" : "text-white/80";
+                  const tone = sla48Pct >= 50 ? "text-rose-300" : sla48Pct >= 25 ? "text-rose-300" : "text-white/80";
                   return (
                     <tr key={r.id} className="hover:bg-white/[0.02]">
                       <td className="py-2">
@@ -4267,10 +4267,10 @@ function RecruiterContactSlaPanel() {
                         <p className="text-[11px] text-white/40 tabular-nums">{r.code}</p>
                       </td>
                       <td className="text-right tabular-nums font-bold text-white">{r.total}</td>
-                      <td className="text-right tabular-nums font-bold text-amber-300">{r.uncontacted}</td>
+                      <td className="text-right tabular-nums font-bold text-rose-300">{r.uncontacted}</td>
                       <td className={`text-right tabular-nums font-bold ${tone}`}>{r.stale48}</td>
                       <td className="text-right tabular-nums">
-                        <span className={`font-bold ${r.firstTouchRate >= 30 ? "text-emerald-300" : r.firstTouchRate >= 10 ? "text-amber-300" : "text-rose-300"}`}>
+                        <span className={`font-bold ${r.firstTouchRate >= 30 ? "text-emerald-300" : r.firstTouchRate >= 10 ? "text-rose-300" : "text-rose-300"}`}>
                           {r.firstTouchRate.toFixed(0)}%
                         </span>
                       </td>
@@ -4370,7 +4370,7 @@ function StateProductionPanel() {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
@@ -4459,19 +4459,19 @@ function TimeOfDayProductionPanel() {
 
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
             </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-amber-300">TIME-OF-DAY HEAT · 30d</p>
+            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">TIME-OF-DAY HEAT · 30d</p>
           </div>
           {h && h.totalDeals > 0 && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-amber-400/40 bg-amber-400/10 text-amber-200">
+            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
               peak: {h.peakLabel}
             </Badge>
           )}
@@ -4565,16 +4565,16 @@ function HirePace12WPanel() {
 
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
             </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-amber-300">HIRE PACE · 12 WEEKS</p>
+            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">HIRE PACE · 12 WEEKS</p>
           </div>
           {d && (
             <Badge variant="outline" className={`text-[11px] uppercase tracking-widest ${d.wow >= 0 ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-rose-400/40 bg-rose-400/10 text-rose-200"}`}>
@@ -4595,7 +4595,7 @@ function HirePace12WPanel() {
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">AVG / WEEK</p>
-                <p className="text-[24px] leading-none font-black tabular-nums text-amber-300">{d.avg.toFixed(1)}</p>
+                <p className="text-[24px] leading-none font-black tabular-nums text-rose-300">{d.avg.toFixed(1)}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">THIS WEEK</p>
@@ -4669,16 +4669,16 @@ function AgedLeadsPanel() {
 
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
+      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
             </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-amber-300">LICENSED RECRUIT BANK · LIVE</p>
+            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">LICENSED RECRUIT BANK · LIVE</p>
           </div>
           {d && (
             <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-emerald-400/40 bg-emerald-400/10 text-emerald-200">
@@ -4700,9 +4700,9 @@ function AgedLeadsPanel() {
                 <p className="text-[24px] leading-none font-black tabular-nums text-emerald-300">{d.licensed}</p>
                 <p className="text-[11px] text-white/40 tabular-nums">already licensed</p>
               </div>
-              <div className="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/20">
+              <div className="p-3 rounded-xl bg-rose-500/[0.08] border border-rose-500/20">
                 <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">UNWORKED</p>
-                <p className="text-[24px] leading-none font-black tabular-nums text-amber-300">{d.unworkedLicensed}</p>
+                <p className="text-[24px] leading-none font-black tabular-nums text-rose-300">{d.unworkedLicensed}</p>
                 <p className="text-[11px] text-white/40 tabular-nums">licensed · untouched</p>
               </div>
               <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.06]">
@@ -4745,7 +4745,7 @@ function AgedLeadRowClickable({ l }: { l: AgedLeadRow }) {
   const name = [l.first_name, l.last_name].filter(Boolean).join(" ") || "—";
   const stat = (l.status ?? "new").toLowerCase();
   const tone = stat === "hired" ? "text-emerald-300"
-    : stat === "licensing" ? "text-amber-300"
+    : stat === "licensing" ? "text-rose-300"
     : (l.dial_count ?? 0) > 0 ? "text-white/80"
     : "text-emerald-300";
   const phoneClean = (l.phone ?? "").replace(/[^0-9+]/g, "");
@@ -4830,7 +4830,7 @@ function LowProducersPanel() {
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
       <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/20 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
       <div className="relative p-5">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2.5">

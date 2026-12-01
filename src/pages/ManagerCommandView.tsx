@@ -127,7 +127,7 @@ export default function ManagerCommandView() {
         <Card>
           <CardContent className="p-4">
             <p className="text-12 text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-              <Trophy className="h-3 w-3 text-amber-500" /> Top 3 this month
+              <Trophy className="h-3 w-3 text-primary" /> Top 3 this month
             </p>
             {production.isPending ? (
               <Skeleton className="h-20 w-full mt-2" />

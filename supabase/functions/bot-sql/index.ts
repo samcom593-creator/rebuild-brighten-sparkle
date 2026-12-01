@@ -78,12 +78,52 @@ async function resolveBotTokens(sb: ReturnType<typeof createClient>, force = fal
 }
 
 // ─── Direct Postgres execution (for DDL / arbitrary queries) ───────────────
+// RESILIENCE (2026-12-01): the 1 GB Micro DB box flaps under load (its own
+// token-cache comment above records it "crashed twice in 34h"). A single
+// `client.connect()` with no retry meant one transient
+// "ConnectionRefused (os error 111)" turned into a hard 500 — and every bot
+// (social / CFO / website) reads+writes ALL its Supabase state through this
+// one endpoint, so a momentary refusal blinded a whole fire (fake-fail,
+// dropped dashboard write, skipped SQL check). We now retry ONLY the connect
+// phase (bounded, fast-capped). The query itself still runs exactly once, so
+// a write is never re-applied — connect failures happen before any SQL is
+// sent, so they are always safe to retry.
+const CONNECT_TIMEOUT_MS = 4000; // cap a hung connect so it fails fast → retry
+const CONNECT_MAX_ATTEMPTS = 3;
+const CONNECT_BACKOFF_MS = [250, 700]; // between attempts 1→2 and 2→3
+
+async function connectWithRetry(
+  // deno-lint-ignore no-explicit-any
+  ClientCtor: any,
+  dbUrl: string,
+  // deno-lint-ignore no-explicit-any
+): Promise<any> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < CONNECT_MAX_ATTEMPTS; attempt++) {
+    const client = new ClientCtor(dbUrl);
+    try {
+      await Promise.race([
+        client.connect(),
+        new Promise((_, rej) =>
+          setTimeout(() => rej(new Error(`connect timeout (${CONNECT_TIMEOUT_MS}ms)`)), CONNECT_TIMEOUT_MS)
+        ),
+      ]);
+      return client;
+    } catch (err) {
+      lastErr = err;
+      try { await client.end(); } catch { /* empty-catch-allow:closing a never-connected client; nothing to recover */ }
+      const backoff = CONNECT_BACKOFF_MS[attempt];
+      if (backoff !== undefined) await new Promise(r => setTimeout(r, backoff));
+    }
+  }
+  throw lastErr;
+}
+
 async function execViaPostgres(query: string): Promise<{ rows: unknown[]; rowCount: number | null }> {
   const { Client } = await import("https://deno.land/x/postgres@v0.19.3/mod.ts");
   const dbUrl = Deno.env.get("SUPABASE_DB_URL");
   if (!dbUrl) throw new Error("SUPABASE_DB_URL not available in this runtime");
-  const client = new Client(dbUrl);
-  await client.connect();
+  const client = await connectWithRetry(Client, dbUrl);
   try {
     const result = await client.queryObject(query);
     return { rows: result.rows, rowCount: result.rowCount ?? null };

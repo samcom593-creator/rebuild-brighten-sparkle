@@ -89,6 +89,21 @@ describe("Lead Manager pools", () => {
   afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   beforeEach(() => { db.calls.length = 0; db.signed.length = 0; db.invoked.length = 0; db.recent = []; db.packRows = []; db.isAdmin = false; vi.mocked(HTMLMediaElement.prototype.play).mockClear(); localStorage.clear(); });
 
+  it("loads inventory navigation without running the exact assignment preview until requested", async () => {
+    renderPage();
+    const preview = await screen.findByRole("button", { name: "Load exact preview" });
+    await waitFor(() => expect(db.calls.some((c) => c.fn === "lead_pool_tiles")).toBe(true));
+    expect(db.calls.some((c) => c.fn === "lead_pool_counts")).toBe(false);
+    fireEvent.click(preview);
+    await waitFor(() => expect(lastCounts()?.args).toMatchObject({
+      p_source: "marketing", p_filters: { exclude_dnc: true, exclude_resold: true, sort: "tier" },
+    }));
+    expect(await screen.findByText("1,234")).toBeInTheDocument();
+    const snapshot = screen.getByTestId("pool-snapshot-age");
+    expect(snapshot).toHaveTextContent(/The full inventory rebuild runs overnight/);
+    expect(within(snapshot).getByText(/Nov 23, 2026.*5:20 PM Arizona time/)).toHaveAttribute("datetime", "2026-11-24T00:20:00Z");
+  });
+
   it("opens separate Readymode and policy-info POS queues with the matching server filters", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Readymode POS" }));
@@ -207,7 +222,7 @@ describe("Lead Manager pools", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("combobox", { name: /Pick an agent/ }));
     fireEvent.click(await screen.findByRole("option", { name: "Chudi" }));
-    const drop = screen.getByRole("button", { name: /Drop 100 into Chudi/ });
+    const drop = await screen.findByRole("button", { name: /Drop 100 into Chudi/ });
     await waitFor(() => expect(drop).not.toBeDisabled());
     fireEvent.change(screen.getByLabelText("Min age"), { target: { value: "65" } });
     fireEvent.change(screen.getByLabelText("Max age"), { target: { value: "40" } });

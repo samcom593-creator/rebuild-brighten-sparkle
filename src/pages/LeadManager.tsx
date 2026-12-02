@@ -110,6 +110,16 @@ type PoolCounts = {
     flags: Record<string, unknown>; lead_age_days: number; under_9mo: boolean;
   }>;
 };
+
+const poolSnapshotPhoenix = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Phoenix", dateStyle: "medium", timeStyle: "short",
+});
+
+function inventorySnapshotLabel(asOf: string): string {
+  const date = new Date(asOf);
+  return Number.isNaN(date.getTime()) ? "Time unavailable" : `${poolSnapshotPhoenix.format(date)} Arizona time`;
+}
+
 /** What a pool can be filtered by, with how many leads each choice holds (lead_pool_facets). */
 type Facet = { k: string; n: number };
 type PoolFacets = { states: Facet[]; no_state: number; campaigns: Facet[] };
@@ -348,6 +358,7 @@ function LeadAssignmentWorkspace() {
   const [vantageOnly, setVantageOnly] = useState(false);
   const [workFilters, setWorkFilters] = useState<LeadWorkFilters>({ ...EMPTY_WORK_FILTERS });
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [previewRequested, setPreviewRequested] = useState(false);
   const [sort, setSort] = useState("tier");
   const [limit, setLimit] = useState(100);
   const [note, setNote] = useState("");
@@ -367,6 +378,7 @@ function LeadAssignmentWorkspace() {
     setPool(next);
     resetFilters();
     setAdvancedOpen(false);
+    setPreviewRequested(false);
   };
   const selectPos = (source: "dialer" | "marketing") => {
     selectPool(source);
@@ -437,9 +449,13 @@ function LeadAssignmentWorkspace() {
   });
   const totals = totalsQuery.data ?? {};
 
+  // The inventory tiles and filters are available immediately. Exact eligibility and
+  // sample rows are read when someone starts building a pack or asks for a preview.
+  const shouldPreview = previewRequested || filterCount > 0 || !!agent;
+  const previewFiltersSettled = filters === debouncedFilters;
   const countsQuery = useQuery<PoolCounts>({
     queryKey: ["lead-pool", pool, debouncedFilters],
-    enabled: filterProblems.length === 0,
+    enabled: shouldPreview && previewFiltersSettled && filterProblems.length === 0,
     queryFn: async () => {
       const { data, error } = await rpc("lead_pool_counts", { p_source: pool, p_filters: debouncedFilters });
       if (error) throw error;
@@ -455,9 +471,9 @@ function LeadAssignmentWorkspace() {
   });
 
   const { data: counts, isFetching } = countsQuery;
-  const previewCurrent = filterProblems.length === 0 && !!counts && filters === debouncedFilters && !isFetching && !countsQuery.isPlaceholderData && !countsQuery.isError;
+  const previewCurrent = shouldPreview && filterProblems.length === 0 && !!counts && previewFiltersSettled && !isFetching && !countsQuery.isPlaceholderData && !countsQuery.isError;
   const countValue = (key: keyof PoolCounts) => {
-    if (filterProblems.length || countsQuery.isError) return "—";
+    if (!shouldPreview || filterProblems.length || countsQuery.isError) return "—";
     if (!previewCurrent) return "…";
     const value = counts?.[key];
     return typeof value === "number" ? value.toLocaleString() : "—";
@@ -750,8 +766,14 @@ function LeadAssignmentWorkspace() {
             </div>
           </div>
 
+          {!shouldPreview && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 p-3">
+              <p className="text-sm text-muted-foreground">Check assignable totals, hold counts, and a sample from this pool.</p>
+              <Button type="button" variant="outline" className="h-11" onClick={() => setPreviewRequested(true)}>Load exact preview</Button>
+            </div>
+          )}
           {/* STAT TILES */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {shouldPreview && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <StatTile label="Ready to drop" value={countValue("total")} accent />
             <StatTile label="Lead age under 9 months" value={countValue("under_9mo")} warn={!!counts?.under_9mo} />
             <StatTile label="Held: Do-Not-Call" value={countValue("dnc_excluded")} />
@@ -759,22 +781,22 @@ function LeadAssignmentWorkspace() {
             <StatTile label="Held: assigned" value={countValue("in_bundle_excluded")} />
             <StatTile label="Held: distributed" value={countValue("resold_excluded")} />
             <StatTile label="Held: import review" value={countValue("review_excluded")} />
-          </div>
-          {!previewCurrent && filterProblems.length === 0 && !countsQuery.isError && <p role="status" className="text-sm text-muted-foreground">Updating the matching leads preview…</p>}
+          </div>}
+          {shouldPreview && !previewCurrent && filterProblems.length === 0 && !countsQuery.isError && <p role="status" className="text-sm text-muted-foreground">Updating the matching leads preview…</p>}
           {previewCurrent && counts?.total === 0 && <div className="rounded-lg border border-dashed border-border p-4 text-sm">
             <p className="font-medium">No assignable leads match these filters.</p><p className="mt-1 text-muted-foreground">Broaden the filters or inspect the hold totals above.</p>
             {filterCount > 0 && <Button type="button" variant="outline" className="mt-3 h-11" onClick={resetFilters}>Clear pool filters</Button>}
           </div>}
-          {countsQuery.isError && <QueryState status="error" label="matching leads" error={countsQuery.error} onRetry={() => void countsQuery.refetch()} compact />}
+          {shouldPreview && countsQuery.isError && <QueryState status="error" label="matching leads" error={countsQuery.error} onRetry={() => void countsQuery.refetch()} compact />}
           {facetsQuery.isError && (
             <QueryState status="error" label="the state and campaign lists" error={facetsQuery.error} onRetry={() => void facetsQuery.refetch()} compact />
           )}
           {(minAge || maxAge) && pool !== "marketing" && (
             <p className="text-xs text-muted-foreground">An age filter leaves out leads with no age on file.</p>
           )}
-          {counts?.as_of && (
+          {previewCurrent && counts?.as_of && (
             <p className="text-xs text-muted-foreground" data-testid="pool-snapshot-age">
-              Pool counts come from a snapshot refreshed {formatTimeAgo(counts.as_of)}. The ReadyMode lead list itself is pulled every night. Do-not-call records and leads already assigned or distributed are excluded live. Hold totals may overlap for the same phone.
+              Inventory snapshot as of <time dateTime={counts.as_of}>{inventorySnapshotLabel(counts.as_of)}</time>. The full inventory rebuild runs overnight. Assignments use this inventory and check current do-not-call, active assignment, and previous distribution records before assigning. Hold totals may overlap for the same phone.
             </p>
           )}
 
@@ -870,8 +892,8 @@ function LeadAssignmentWorkspace() {
             onClick={() => assign.mutate()}>
             <Send className="mr-1.5 h-4 w-4" />
             {assign.isPending ? "Dropping…"
-              : agent ? `Drop ${dropCount.toLocaleString()} into ${agent.display_name}'s portal`
-                : "Tap an agent above"}
+              : agent && counts ? `Drop ${dropCount.toLocaleString()} into ${agent.display_name}'s portal`
+                : agent ? `Checking leads for ${agent.display_name}…` : "Tap an agent above"}
           </Button>
         </CardContent>
       </Card>
@@ -884,7 +906,9 @@ function LeadAssignmentWorkspace() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {closersQuery.isError ? (
+          {closersQuery.isPending ? (
+            <QueryState status="loading" label="the closers leaderboard" compact />
+          ) : closersQuery.isError ? (
             <QueryState status="error" label="the closers leaderboard" error={closersQuery.error} onRetry={() => void closersQuery.refetch()} compact />
           ) : closers.length === 0 ? (
             <p className="text-sm text-muted-foreground">No closes yet. Drop some packs and the leaderboard lights up as agents sell.</p>

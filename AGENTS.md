@@ -57,6 +57,10 @@ external actions or bypass failed tests.
 
 Before any large analysis task, Claude pauses and drafts a copy-paste analysis prompt scoped to ONE system, ONE bug, or ONE decision, runs it in a fresh Claude session (or hands it to Sam to run on Claude), saves the written decision under `docs/audits/`, and implements from it.
 
+## Galaxy production timing
+
+Prepare routine changes on isolated branches and queue their tested commits using the [Galaxy release rubric](docs/operations-runbook.md#galaxy-release-rubric). Promote during the Phoenix night window. An owner-authorized active incident can use the verified emergency path.
+
 ## Project Context: APEX-OS Website
 
 ### Repository & Deployment

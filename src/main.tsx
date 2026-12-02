@@ -23,10 +23,11 @@ initDemoMode();
 installDeploymentDrafts();
 installChunkRecovery();
 
-initWebVitals();
+const hostedPreview = Boolean(import.meta.env.VITE_GALAXY_PREVIEW_MODE);
+if (!hostedPreview) initWebVitals();
 installRippleOrigin();
 installRevealObserver();
-bootAnalytics();
+if (!hostedPreview) bootAnalytics();
 
 // ── PWA: autoUpdate + clientsClaim means new SW takes over IMMEDIATELY
 // on deploy. We still hard-reload ONCE when the controller changes so
@@ -40,7 +41,13 @@ bootAnalytics();
 // long task on the main thread — by the time idle fires, LCP is paid and
 // the SW install runs in dead time. Subsequent visits remain instant
 // because the precached shell + content-hashed bundles are already cached.
-if ("serviceWorker" in navigator) {
+if (hostedPreview && "serviceWorker" in navigator) {
+  // Existing browser visits can carry a worker from an older preview build.
+  // empty-catch-allow:preview-sw-unregister — it must not block the preview from opening.
+  void navigator.serviceWorker.getRegistrations()
+    .then(registrations => Promise.allSettled(registrations.map(registration => registration.unregister())))
+    .catch(error => console.warn("Unable to clear the preview service worker.", error));
+} else if ("serviceWorker" in navigator) {
   const register = () =>
     // empty-catch-allow:sw-register — service worker registration is opportunistic; failure just means no offline shell.
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});

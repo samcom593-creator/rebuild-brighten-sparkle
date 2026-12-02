@@ -14,6 +14,7 @@ import { trackPasswordRecovery } from '@/lib/passwordRecoverySession';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const ISOLATED_FIXTURE = import.meta.env.VITE_GALAXY_PREVIEW_MODE === "fixture";
 const AUTH_STORAGE_KEY = `sb-${new URL(SUPABASE_URL).hostname.split(".")[0]}-auth-token`;
 
 // Import the supabase client like this:
@@ -25,10 +26,18 @@ export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABL
   auth: {
     storageKey: AUTH_STORAGE_KEY,
     storage: sessionStorageForAuth(localStorage, AUTH_STORAGE_KEY),
-    persistSession: true,
-    autoRefreshToken: true,
+    persistSession: !ISOLATED_FIXTURE,
+    autoRefreshToken: !ISOLATED_FIXTURE,
+    detectSessionInUrl: !ISOLATED_FIXTURE,
   },
-  global: { fetch: demoFetch },
+  global: {
+    fetch: ISOLATED_FIXTURE
+      ? async () => new Response(JSON.stringify({ message: "Live data is unavailable in the isolated preview." }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      })
+      : demoFetch,
+  },
 });
 
 supabase.auth.onAuthStateChange((event, session) => {

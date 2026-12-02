@@ -6,7 +6,7 @@ import { Footer } from "@/components/landing/Footer";
 import { usePageTitle } from "@/hooks/usePageTitle";
 
 export default function Disclosures() {
-  usePageTitle("Disclosures · APEX Financial");
+  usePageTitle("Disclosures · Galaxy Financial");
   return (
     <div className="min-h-screen bg-background">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.1)_0%,transparent_50%)]" />
@@ -29,7 +29,7 @@ export default function Disclosures() {
             <AlertCircle className="h-12 w-12 text-primary mx-auto mb-4" />
             <h1 className="text-4xl font-bold mb-2">Disclosures</h1>
             <p className="text-muted-foreground">
-              Important information about APEX Financial and our services
+              Important information about Galaxy Financial and our services
             </p>
           </div>
 
@@ -52,7 +52,7 @@ export default function Disclosures() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">Independent Contractor Status</h2>
               <p className="text-muted-foreground leading-relaxed mb-4">
-                APEX Financial agents are independent contractors, not employees. As an independent contractor:
+                Galaxy Financial agents are independent contractors, not employees. As an independent contractor:
               </p>
               <ul className="list-disc list-inside text-muted-foreground space-y-2">
                 <li>You are responsible for your own federal, state, and local taxes</li>
@@ -77,7 +77,7 @@ export default function Disclosures() {
                 <li>License renewal fees</li>
               </ul>
               <p className="text-muted-foreground leading-relaxed">
-                APEX Financial may provide resources and guidance for obtaining insurance licenses, 
+                Galaxy Financial may provide resources and guidance for obtaining insurance licenses, 
                 but we do not guarantee that any applicant will qualify for or obtain licensing.
               </p>
             </GlassCard>
@@ -85,7 +85,7 @@ export default function Disclosures() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">Carrier Relationships</h2>
               <p className="text-muted-foreground leading-relaxed">
-                APEX Financial works with multiple insurance carriers. Product availability, commission 
+                Galaxy Financial works with multiple insurance carriers. Product availability, commission 
                 rates, and underwriting requirements vary by carrier and are subject to change without notice. 
                 Carrier appointments are subject to carrier approval and may require additional certifications 
                 or training.
@@ -95,7 +95,7 @@ export default function Disclosures() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">No Employment Guarantee</h2>
               <p className="text-muted-foreground leading-relaxed">
-                Submitting an application to APEX Financial does not guarantee acceptance into our agency. 
+                Submitting an application to Galaxy Financial does not guarantee acceptance into our agency. 
                 All applications are reviewed based on various criteria including background, experience, 
                 licensing status, and fit with our organization. We reserve the right to decline any 
                 application at our discretion.
@@ -105,10 +105,10 @@ export default function Disclosures() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">Product Information</h2>
               <p className="text-muted-foreground leading-relaxed">
-                Insurance products sold through APEX Financial agents are issued by independent insurance 
+                Insurance products sold through Galaxy Financial agents are issued by independent insurance 
                 companies. Product features, benefits, limitations, and costs vary by product and carrier. 
                 Clients should carefully review all product documentation before making a purchase decision. 
-                APEX Financial agents are not authorized to modify or waive any terms of insurance contracts.
+                Galaxy Financial agents are not authorized to modify or waive any terms of insurance contracts.
               </p>
             </GlassCard>
 

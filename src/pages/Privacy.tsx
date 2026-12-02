@@ -6,7 +6,7 @@ import { Footer } from "@/components/landing/Footer";
 import { usePageTitle } from "@/hooks/usePageTitle";
 
 export default function Privacy() {
-  usePageTitle("Privacy Policy · APEX Financial");
+  usePageTitle("Privacy Policy · Galaxy Financial");
   return (
     <div className="min-h-screen bg-background">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.1)_0%,transparent_50%)]" />
@@ -37,7 +37,7 @@ export default function Privacy() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">Information We Collect</h2>
               <p className="text-muted-foreground leading-relaxed">
-                When you apply to join APEX Financial or use our agent portal, we collect information 
+                When you apply to join Galaxy Financial or use our agent portal, we collect information 
                 you provide directly, including your name, email address, phone number, and professional 
                 background information. We also collect information about your production metrics and 
                 performance data as part of our agent management system.

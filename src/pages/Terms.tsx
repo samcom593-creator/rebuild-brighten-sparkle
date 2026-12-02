@@ -6,7 +6,7 @@ import { Footer } from "@/components/landing/Footer";
 import { usePageTitle } from "@/hooks/usePageTitle";
 
 export default function Terms() {
-  usePageTitle("Terms of Service · APEX Financial");
+  usePageTitle("Terms of Service · Galaxy Financial");
   return (
     <div className="min-h-screen bg-background">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,hsl(var(--primary)/0.1)_0%,transparent_50%)]" />
@@ -37,7 +37,7 @@ export default function Terms() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">Acceptance of Terms</h2>
               <p className="text-muted-foreground leading-relaxed">
-                By accessing or using the APEX Financial website and services, you agree to be bound 
+                By accessing or using the Galaxy Financial website and services, you agree to be bound 
                 by these Terms of Service. If you do not agree to these terms, please do not use our services.
               </p>
             </GlassCard>
@@ -45,7 +45,7 @@ export default function Terms() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">Agent Relationship</h2>
               <p className="text-muted-foreground leading-relaxed">
-                APEX Financial agents are independent contractors, not employees. As an independent contractor, 
+                Galaxy Financial agents are independent contractors, not employees. As an independent contractor, 
                 you are responsible for your own taxes, insurance, and business expenses. Your income is 
                 directly tied to your production and is not guaranteed. Past performance examples are for 
                 illustration purposes only.
@@ -57,7 +57,7 @@ export default function Terms() {
               <p className="text-muted-foreground leading-relaxed">
                 To sell insurance products, you must hold valid state insurance licenses in the states 
                 where you conduct business. You are responsible for obtaining and maintaining all required 
-                licenses and certifications. APEX Financial may provide resources to help you obtain licensing 
+                licenses and certifications. Galaxy Financial may provide resources to help you obtain licensing 
                 but does not guarantee licensing approval.
               </p>
             </GlassCard>
@@ -75,7 +75,7 @@ export default function Terms() {
               <h2 className="text-xl font-semibold mb-3 text-primary">Intellectual Property</h2>
               <p className="text-muted-foreground leading-relaxed">
                 All content on this website, including logos, text, graphics, and software, is the property 
-                of APEX Financial and protected by intellectual property laws. You may not use, reproduce, 
+                of Galaxy Financial and protected by intellectual property laws. You may not use, reproduce, 
                 or distribute this content without prior written permission.
               </p>
             </GlassCard>
@@ -83,7 +83,7 @@ export default function Terms() {
             <GlassCard className="p-6">
               <h2 className="text-xl font-semibold mb-3 text-primary">Limitation of Liability</h2>
               <p className="text-muted-foreground leading-relaxed">
-                APEX Financial and its affiliates shall not be liable for any indirect, incidental, special, 
+                Galaxy Financial and its affiliates shall not be liable for any indirect, incidental, special, 
                 consequential, or punitive damages arising from your use of our services. Our total liability 
                 shall not exceed the amounts paid to you in commissions over the preceding twelve months.
               </p>
@@ -93,7 +93,7 @@ export default function Terms() {
               <h2 className="text-xl font-semibold mb-3 text-primary">Termination</h2>
               <p className="text-muted-foreground leading-relaxed">
                 Either party may terminate the agent relationship at any time with or without cause. 
-                Upon termination, you must cease all use of APEX Financial materials and return any 
+                Upon termination, you must cease all use of Galaxy Financial materials and return any 
                 company property in your possession.
               </p>
             </GlassCard>

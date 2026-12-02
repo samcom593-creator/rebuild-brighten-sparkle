@@ -43,7 +43,7 @@ const requirements = [
   [production, ".limit(3000)", "full AgentLink/Vantage book query"],
   [production, "deals.slice(0, visible)", "large-book DOM windowing"],
   [production, "Vantage live feed", "canonical source label"],
-  [legacyPost, 'source = "apex"', "legacy source constraint compatibility"],
+  [legacyPost, 'source: "apex"', "legacy posts use the native source on insert"],
   [dialog, 'title="Beneficiaries (Optional)"', "beneficiary form controls"],
   [dialog, 'id="deal-payment-method"', "payment method control"],
   [dialog, 'id="deal-policy-status"', "policy status control"],

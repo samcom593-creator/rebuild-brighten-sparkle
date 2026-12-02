@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
 import { announcePostedDealReceipt } from "@/lib/dealCelebrations";
 import { WinActionButton } from "@/components/celebrations/WinActionButton";
-import { normalizePolicyNumber, sanitizePolicyInput, isWithinPolicyNumberGrace, carrierPolicyNumberError } from "@/lib/policyNumber";
+import { normalizePolicyNumber, sanitizePolicyInput, carrierPolicyNumberError } from "@/lib/policyNumber";
 import { parseFinancePolicyBook, policyNameKey } from "@/lib/financePolicyBook";
 import { LEAD_TYPES } from "@/lib/leadTypes";
 import { FIRST_RETRY_DELAY_MS, IN_PROGRESS_RETRY_MS, enqueue, isInFlight, isOffline, isTransportError, markInFlight } from "@/lib/offlineQueue";
@@ -57,6 +57,7 @@ interface DealForm {
   splitUsePartnerPortal: boolean;
   product: string;
   policyNumber: string;
+  policyNumberPending: boolean;
   applicationDate: string;
   effectiveDate: string;
   leadSource: string;
@@ -164,6 +165,7 @@ const EMPTY_FORM: DealForm = {
   splitUsePartnerPortal: false,
   product: "",
   policyNumber: "",
+  policyNumberPending: false,
   applicationDate: TODAY,
   effectiveDate: "",
   leadSource: "",
@@ -295,6 +297,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const [policyCheck, setPolicyCheck] = useState<PolicyCheck>({ state: "idle" });
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [recovered, setRecovered] = useState(false);
@@ -543,6 +546,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const calculatedAlp = safeNumber(form.annualizedCommissionablePremium) || calculatedAnnualPaid;
 
   const update = <K extends keyof DealForm>(key: K, value: DealForm[K]) => {
+    setPostError(null);
     setForm((current) => ({ ...current, [key]: value }));
   };
 
@@ -569,7 +573,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       if (!selectedAgentId) return "A writing agent must be linked before the deal can be saved.";
       if (!form.carrierId || !form.product.trim()) return "Carrier and product are required.";
       if (!form.applicationDate) return "Application date is required.";
-      if (!normalizePolicyNumber(form.policyNumber) && !isWithinPolicyNumberGrace(form.applicationDate)) return "An application or policy number is required more than 30 days after the sale date.";
+      if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) return "Enter the carrier number or select Pending policy number.";
       if (splitOpen && !form.splitPartnerAgentId) return "Select the agent you split this deal with.";
       if (splitOpen && form.splitSharePercent && (!/^\d{1,2}(\.\d{1,2})?$/.test(form.splitSharePercent) ||
         Number(form.splitSharePercent) < 0.01 || Number(form.splitSharePercent) > 99.99)) {
@@ -659,6 +663,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     if (safeNumber(form.modalPremium) <= 0) out.push("premium");
     if (factor === null && safeNumber(form.annualizedPaidPremium) <= 0) out.push("annual paid premium");
     if (safeNumber(form.faceAmount) <= 0) out.push("face amount");
+    if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) out.push("policy number or pending");
     if (!form.leadSource.trim()) out.push("lead type");
     return out;
   }, [factor, form]);
@@ -777,6 +782,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    setPostError(null);
     // 2026-08-19 (Sam, exact Agent Cloud Post-a-Deal): single page, and evidence
     // is OPTIONAL there — validate only client / policy / premium (0,1,2), never
     // the evidence step. submit_apex_deal already accepts a deal with no files.
@@ -892,7 +898,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       }
       if (error || !data?.dealId) {
         if (error && isTransportError(error)) queueCurrentDeal(transportReason());
-        else toast.error(error?.message || "The deal could not be submitted. Your draft remains saved.");
+        else {
+          const message = error?.message || "The deal could not be submitted. Your draft remains saved.";
+          setPostError(message);
+          toast.error(message);
+        }
         return;
       }
       finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches, pipelineLinked: data.pipelineLinked, compSplit: data.compSplit });
@@ -951,7 +961,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         clientPhone: current.clientPhone || initialClient?.phone || "",
         clientDob: current.clientDob || initialClient?.dob || "",
         product: current.product || initialDeal?.product || "",
-        policyNumber: current.policyNumber || initialDeal?.policyNumber || "",
+        policyNumber: current.policyNumberPending ? "" : current.policyNumber || initialDeal?.policyNumber || "",
         modalPremium: current.modalPremium || money(initialDeal?.monthlyPremium),
         premiumMode: current.modalPremium || !money(initialDeal?.monthlyPremium) ? current.premiumMode : "monthly",
         faceAmount: current.faceAmount || money(initialDeal?.faceAmount),
@@ -1209,17 +1219,27 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                       value={form.policyNumber}
                       onChange={(value) => { update("policyNumber", sanitizePolicyInput(value)); setPolicyCheck({ state: "idle" }); }}
                       onBlur={() => { void checkPolicyNumber(); }}
-                      placeholder="Leave blank until the carrier issues it"
+                      disabled={form.policyNumberPending}
+                      placeholder="Copy from the carrier portal"
                       autoComplete="off"
                     />
-                    <p
-                      className={cn("mt-1 text-xs", policyCheck.state === "duplicate" || policyCheck.state === "error" ? "text-destructive" : "text-muted-foreground")}
-                      role={policyCheck.state === "duplicate" ? "alert" : undefined}
-                    >
-                      {policyCheck.state === "checking"
-                        ? "Checking for a duplicate…"
-                        : policyCheck.message ?? "Optional for 30 days. If it is still missing after 14 days the deal goes back to your leads. Copy any number from the selected carrier portal."}
-                    </p>
+                    <label className="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" className="size-4 accent-primary" checked={form.policyNumberPending}
+                        onChange={(event) => {
+                          const pending = event.target.checked;
+                          setForm((current) => ({ ...current, policyNumberPending: pending, policyNumber: pending ? "" : current.policyNumber }));
+                          setPolicyCheck({ state: "idle" });
+                          setPostError(null);
+                        }} />
+                      Pending policy number
+                    </label>
+                    {form.policyNumberPending ? (
+                      <p className="text-sm text-muted-foreground">You have seven days from posting to add the number in Book of Business. After that, the deal is eligible to return as a POS lead.</p>
+                    ) : policyCheck.state !== "idle" && (
+                      <p className={cn("text-xs", policyCheck.state === "checking" ? "text-muted-foreground" : "text-destructive")} role={policyCheck.state === "checking" ? "status" : "alert"}>
+                        {policyCheck.state === "checking" ? "Checking for a duplicate…" : policyCheck.message}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="mt-4 rounded-lg border border-border p-3">
@@ -1414,6 +1434,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               </Collapsible>
             </div>
 
+            {postError && <p role="alert" className="px-5 pt-2 text-sm text-destructive">{postError}</p>}
             <DialogFooter className="flex-row items-center justify-between gap-3 border-t border-border px-5 py-4 sm:justify-between">
               <p className="min-w-0 text-xs text-muted-foreground" aria-live="polite">
                 {missing.length > 0

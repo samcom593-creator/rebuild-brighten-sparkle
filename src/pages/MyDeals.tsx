@@ -8,6 +8,7 @@ import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { NativePaymentReconcile } from "@/components/deals/NativePaymentReconcile";
+import { PendingPolicyNumbers } from "@/components/deals/PendingPolicyNumbers";
 import { DealCoverageReviewQueue } from "@/components/deals/DealCoverageReviewQueue";
 import { SoldCallPanel } from "@/components/clients/SoldCallPanel";
 import { ClientContactLine } from "@/components/clients/ClientContactLine";
@@ -780,6 +781,7 @@ export default function MyDeals() {
         }
       />
 
+      <PendingPolicyNumbers />
       <DealCoverageReviewQueue />
 
       {/* OVERHAUL-book: the money flow Sam asked to remove (the premium totals, the "not counted"

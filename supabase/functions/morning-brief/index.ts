@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
 🏆 Top 5 This Week:
 ${desc}
 
-${leaderboardScore(weekAlp, Object.values(totals).filter(alp => alp > 0).length).summary}
+${leaderboardScore(weekAlp, Object.values(totals).filter(alp => alp > 0).length, "week").summary}
 
 Pipeline: ${(pipeline as any) ?? 0} live · ${(uncontacted as any) ?? 0} uncontacted · ${(contractedWeek as any) ?? 0} new contracts last 7 days.
 

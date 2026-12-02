@@ -290,8 +290,8 @@ export function renderSlackEventText(
     // Label that subtotal explicitly when the original snapshot hit its five-row cap.
     const complete = typeof p.teamAP === "number" && typeof p.agentCount === "number";
     const score = complete
-      ? leaderboardScore(Number(p.teamAP), Number(p.agentCount)).summary
-      : leaderboardScore(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length).summary
+      ? leaderboardScore(Number(p.teamAP), Number(p.agentCount), "week").summary
+      : leaderboardScore(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length, "week").summary
           .replace("team score", entries.length === 5 ? "top 5 score" : "team score");
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.productionDashboard);
     return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n${score}\n<${url}|Open production dashboard>`;

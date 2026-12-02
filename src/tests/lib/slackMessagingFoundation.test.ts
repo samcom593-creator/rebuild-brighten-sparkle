@@ -244,7 +244,7 @@ describe("Slack delivery lease + interview no-show (20260826053000)", () => {
     expect(tier).not.toContain("LEAK");
 
     const board = renderSlackEventText("leaderboard.weekly", {
-      weekLabel: "Nov 9 – Nov 15", teamAP: 37590, agentCount: 8,
+      weekLabel: "Nov 9 – Nov 15", teamAP: 58977.72, agentCount: 13,
       entries: [
         { firstName: "Edwin Ramirez", alp: 9000, clientName: "LEAK" },
         { firstName: "Jontay", alp: 5000 },
@@ -255,7 +255,7 @@ describe("Slack delivery lease + interview no-show (20260826053000)", () => {
       ],
     })!;
     expect(board).toContain(":first_place_medal: Edwin");
-    expect(board).toContain("47,590 team score · 8 agents on the board");
+    expect(board).toContain("68,978 team score · 13 agents on the board sold this week");
     expect(board).not.toMatch(/\$|annual premium|\bAP\b/);
     expect(board).toContain("5. Morgan");
     expect(board).not.toContain("Sixth");

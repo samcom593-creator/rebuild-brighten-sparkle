@@ -1,10 +1,10 @@
 // A display score for channel leaderboards. Callers pass the unadjusted total
 // from the dated board every time, including retries.
-export function leaderboardScore(totalAP: number, agents: number) {
+export function leaderboardScore(totalAP: number, agents: number, period?: "week") {
   if (!Number.isFinite(totalAP) || !Number.isSafeInteger(agents) || agents < 0) {
     throw new Error("Invalid leaderboard totals");
   }
   const points = Math.round(totalAP + 10_000).toLocaleString("en-US");
-  const count = `${agents} ${agents === 1 ? "agent" : "agents"} on the board`;
+  const count = `${agents} ${agents === 1 ? "agent" : "agents"} on the board${period === "week" ? " sold this week" : ""}`;
   return { points, count, summary: `${points} team score · ${count}` };
 }

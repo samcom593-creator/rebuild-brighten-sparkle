@@ -338,7 +338,7 @@ function embedWeeklyLeaderboard(d: Record<string, unknown>) {
       title:       `🏆 Weekly Leaderboard — ${weekRange}`,
       description: desc,
       color:       CLR.purple,
-      footer:      { text: leaderboardScore(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.weekly_alp), 0)), Number(d.agentCount ?? entries.length)).summary },
+      footer:      { text: leaderboardScore(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.weekly_alp), 0)), Number(d.agentCount ?? entries.length), "week").summary },
       timestamp:   new Date().toISOString(),
     }],
   };

@@ -11,6 +11,8 @@ export interface DealBoard {
   opener?: Sale;
   totalDeals: number;
   totalAP: number;
+  /** Present on sale snapshots captured with week-to-date scoring. */
+  week?: { totalAP: number; agentCount: number };
   leaders: Leader[];
 }
 
@@ -29,19 +31,20 @@ function boardParts(board: DealBoard) {
   const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)}`;
   const title = `Daily leaderboard · ${dateLabel(board.day)}`;
   const { summary } = leaderboardScore(board.totalAP, board.leaders.length);
+  const weekly = board.week ? leaderboardScore(board.week.totalAP, board.week.agentCount, "week").summary : "";
   const ranks = board.leaders.map((row, i) =>
     `${i + 1}. ${clean(row.name)} · ${dealCount(row.deals)}`);
-  return { opening, latest, title, summary, ranks };
+  return { opening, latest, title, summary, weekly, ranks };
 }
 
 export function slackDealBoard(board: DealBoard): string {
-  const { opening, latest, title, summary, ranks } = boardParts(board);
-  return [escapeHtml(opening), escapeHtml(latest), `*${title}*`, ...ranks.map(escapeHtml), summary,
+  const { opening, latest, title, summary, weekly, ranks } = boardParts(board);
+  return [escapeHtml(opening), escapeHtml(latest), `*${title}*`, ...ranks.map(escapeHtml), summary, weekly,
     `<${dashboard}|Open production dashboard>`].filter(Boolean).join("\n");
 }
 
 export function discordDealBoard(board: DealBoard) {
-  const { opening, latest, title, summary, ranks } = boardParts(board);
+  const { opening, latest, title, summary, weekly, ranks } = boardParts(board);
   const literal = (s: string) => s.replace(/([\\*_`~|<>\[\]])/g, "\\$1");
   const lines = [opening, latest, "", ...ranks].map(literal);
   const rankedText = lines.join("\n").trim();
@@ -49,10 +52,10 @@ export function discordDealBoard(board: DealBoard) {
   const description = long ? [opening, latest, "Full rankings are attached."].filter(Boolean).map(literal).join("\n") : rankedText;
   const payload = {
     username: "Galaxy Financial", allowed_mentions: { parse: [] },
-    embeds: [{ title, description, color: 0xc92030, url: dashboard, footer: { text: summary } }],
+    embeds: [{ title, description, color: 0xc92030, url: dashboard, ...(weekly ? { fields: [{ name: "Week to date", value: weekly }] } : {}), footer: { text: summary } }],
   };
   const attachments = long ? [{ name: `galaxy-leaderboard-${board.day}.txt`,
-    blob: new Blob([[title, opening, latest, ...ranks, summary].filter(Boolean).join("\n")], { type: "text/plain" }) }] : undefined;
+    blob: new Blob([[title, opening, latest, ...ranks, summary, weekly].filter(Boolean).join("\n")], { type: "text/plain" }) }] : undefined;
   return { payload, attachments };
 }
 

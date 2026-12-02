@@ -4,21 +4,34 @@ import { discordDealBoard, firstDealEmail, slackDealBoard } from "./daily-deal-b
 const sale = { name: "Jordan <A>", ap: 1400.24 };
 const board = { day: "2026-12-01", first: true, sale, totalDeals: 1, totalAP: sale.ap, leaders: [{ ...sale, deals: 1 }] };
 
-Deno.test("opening and subsequent boards preserve cents and rank and prevent team pings", () => {
-  assert(slackDealBoard(board).includes("First deal of the day: Jordan &lt;A&gt; · $1,400.24 AP"));
+Deno.test("daily boards show one team bonus and keep premium figures out of both channels", () => {
+  assert(slackDealBoard(board).includes("First deal of the day: Jordan &lt;A&gt;"));
+  assert(slackDealBoard(board).includes("11,400 team score · 1 agent on the board"));
   assert(!slackDealBoard(board).includes("Just posted"));
-  const later = { ...board, first: false, sale: { name: "Taylor", ap: 30 }, totalAP: 1430.24, totalDeals: 2 };
-  assert(!slackDealBoard(later).includes("First deal"));
-  assert(slackDealBoard({ ...later, opener: sale }).includes("Just posted: Taylor · $30.00 AP"));
-  const discord = discordDealBoard(board);
+  const leaders = Array.from({ length: 8 }, (_, i) => ({ name: `Producer ${i + 1}`, ap: i === 7 ? 2590.07 : 4999.99, deals: 2 }));
+  const later = { ...board, first: false, opener: sale, sale: { name: "Taylor", ap: 30 }, totalAP: 37590, totalDeals: 16, leaders };
+  const slack = slackDealBoard(later);
+  const discord = discordDealBoard(later);
+  const summary = "47,590 team score · 8 agents on the board";
+  assert(slack.includes(summary) && slack.includes("Just posted: Taylor"));
+  assertEquals(discord.payload.embeds[0].footer.text, summary);
   assertEquals(discord.payload.allowed_mentions.parse, []);
-  assert(discord.payload.embeds[0].footer.text.includes("$1,400.24 annual premium · 1 deal"));
+  assertEquals(slackDealBoard(later), slack);
+  assertEquals(later.totalAP, 37590);
+  for (const output of [slack, JSON.stringify(discord.payload)]) {
+    assert(!/\$|annual premium|\bAP\b|37,590/.test(output));
+    assert(output.includes("8. Producer 8"));
+  }
+  assert(slackDealBoard({ ...board, totalAP: 0, leaders: [] }).includes("10,000 team score · 0 agents on the board"));
   assert(firstDealEmail(board.day, sale).html.includes("Jordan &lt;A&gt;"));
+  assert(firstDealEmail(board.day, sale).text.includes("$1,400.24"));
 });
 
-Deno.test("a long Discord leaderboard includes the last producer in the attachment", async () => {
-  const leaders = Array.from({ length: 170 }, (_, i) => ({ name: "Producer " + (i + 1), ap: 100, deals: 1 }));
-  const result = discordDealBoard({ ...board, leaders });
+Deno.test("a long Discord attachment includes the last producer and only the team score", async () => {
+  const leaders = Array.from({ length: 220 }, (_, i) => ({ name: "Sample Producer " + (i + 1), ap: 100, deals: 1 }));
+  const result = discordDealBoard({ ...board, leaders, totalAP: 22000, totalDeals: 220 });
   assert(result.payload.embeds[0].description.length <= 4096);
-  assert((await result.attachments![0].blob.text()).includes("170. Producer 170"));
+  const attachment = await result.attachments![0].blob.text();
+  assert(attachment.includes("220. Sample Producer 220") && attachment.includes("32,000 team score · 220 agents on the board"));
+  assert(!/\$|annual premium|\bAP\b/.test(attachment));
 });

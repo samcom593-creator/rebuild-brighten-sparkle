@@ -1,3 +1,5 @@
+import { leaderboardScore } from "./leaderboard-score.ts";
+
 // The same dated snapshot is rendered for both team channels. Only producer
 // names, credited annual premium and counts are read from it.
 interface Sale { name: string; ap: number }
@@ -23,12 +25,12 @@ const dateLabel = (day: string) => new Intl.DateTimeFormat("en-US", {
 
 function boardParts(board: DealBoard) {
   const opener = board.opener ?? (board.first ? board.sale : null);
-  const opening = opener ? `🏆 First deal of the day: ${clean(opener.name)} · ${dollars.format(opener.ap)} AP` : "";
-  const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)} · ${dollars.format(board.sale.ap)} AP`;
+  const opening = opener ? `🏆 First deal of the day: ${clean(opener.name)}` : "";
+  const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)}`;
   const title = `Daily leaderboard · ${dateLabel(board.day)}`;
-  const summary = `Team total: ${dollars.format(board.totalAP)} annual premium · ${dealCount(board.totalDeals)}`;
+  const { summary } = leaderboardScore(board.totalAP, board.leaders.length);
   const ranks = board.leaders.map((row, i) =>
-    `${i + 1}. ${clean(row.name)} · ${dollars.format(row.ap)} AP · ${dealCount(row.deals)}`);
+    `${i + 1}. ${clean(row.name)} · ${dealCount(row.deals)}`);
   return { opening, latest, title, summary, ranks };
 }
 

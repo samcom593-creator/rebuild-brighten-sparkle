@@ -15,6 +15,7 @@
 //     (policyholder) names, phones, emails and dates of birth are never read,
 //     so even a payload that smuggles them cannot reach a channel.
 
+import { leaderboardScore } from "./leaderboard-score.ts";
 import { type DealBoard, slackDealBoard } from "./daily-deal-board.ts";
 
 export const SLACK_TEMPLATED_EVENT_TYPES = [
@@ -276,17 +277,24 @@ export function renderSlackEventText(
   }
 
   if (eventType === "leaderboard.weekly") {
-    // reads: weekLabel, entries[{ firstName, alp }] (top 5), openUrl.
+    // New weekly snapshots carry the whole ranked team total and count before the top-five cut.
     const week = slackText(p.weekLabel, 40);
-    const entries = Array.isArray(p.entries) ? p.entries.slice(0, 5) : [];
-    const lines = entries.map((raw, i) => {
+    const entries = Array.isArray(p.entries) ? p.entries : [];
+    const lines = entries.slice(0, 5).map((raw, i) => {
       const e = (raw ?? {}) as Record<string, unknown>;
       const medal = LEADERBOARD_MEDALS[i] ?? `${i + 1}.`;
-      return `${medal} ${firstNameOnly(e.firstName, "Galaxy producer")} — ${usd(e.alp)}`;
+      return `${medal} ${firstNameOnly(e.firstName, "Galaxy producer")}`;
     });
     const body = lines.length ? lines.join("\n") : "No posted production this week.";
+    // An older queued event only contains the displayed producers, rounded per rep.
+    // Label that subtotal explicitly when the original snapshot hit its five-row cap.
+    const complete = typeof p.teamAP === "number" && typeof p.agentCount === "number";
+    const score = complete
+      ? leaderboardScore(Number(p.teamAP), Number(p.agentCount)).summary
+      : leaderboardScore(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length).summary
+          .replace("team score", entries.length === 5 ? "top 5 score" : "team score");
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.productionDashboard);
-    return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n<${url}|Open production dashboard>`;
+    return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n${score}\n<${url}|Open production dashboard>`;
   }
 
   if (eventType === "free_leads.weekly_summary") {

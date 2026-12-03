@@ -15,7 +15,7 @@ begin
     'public.lead_bundle_item_set(uuid,text,text)'::regprocedure,
     'public.lead_bundle_item_log(uuid,text,text,text)'::regprocedure,
     'public.lead_bundle_followup_set(uuid,timestamptz,text)'::regprocedure,
-    'public.lead_item_add_recording(uuid,text,text)'::regprocedure
+    'public.lead_item_add_recording(uuid,text,jsonb)'::regprocedure
   ] loop
     original := pg_get_functiondef(action);
     if (length(original)-length(replace(original,old_check,''))) <> length(old_check) then

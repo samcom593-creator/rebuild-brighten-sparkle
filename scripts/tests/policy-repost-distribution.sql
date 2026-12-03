@@ -66,7 +66,7 @@ begin
       'public.lead_bundle_item_set(uuid,text,text)'::regprocedure,
       'public.lead_bundle_item_log(uuid,text,text,text)'::regprocedure,
       'public.lead_bundle_followup_set(uuid,timestamptz,text)'::regprocedure,
-      'public.lead_item_add_recording(uuid,text,text)'::regprocedure
+      'public.lead_item_add_recording(uuid,text,jsonb)'::regprocedure
     ]) and (p.prosrc like '%policy_repost_blocked_items%' or p.prosrc not like '%website_lead_book_held%')
   ),'single-card actions screen only the selected lead');
   set local role authenticated;

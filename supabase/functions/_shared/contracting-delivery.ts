@@ -39,7 +39,7 @@ export class ProviderRejectedError extends Error {
   readonly definite = true;
 }
 
-export type IntakeRow = EthosIntake & { id: string; status: string; agent_id?: string | null };
+export type IntakeRow = EthosIntake & { id: string; status: string; agent_id?: string | null; profile_hold?: string | null };
 
 export type DeliveryState =
   | "accepted" | "delivered" | "manual_review" | "not_configured";
@@ -319,6 +319,7 @@ export async function deliverEthosSheet(
   const config = JSON.parse(rawConfig) as EthosSheetConfig;
   const tab = config.tab || SIGNUP_TAB.title;
   const intake = await deps.loadIntake(intakeId);
+  if (intake.profile_hold) return { state: "manual_review", receipt: { hold: "contract_profile" }, note: intake.profile_hold };
   if (intake.status === "needs_review") {
     return { state: "manual_review", receipt: null, note: "Held: the submitted email is already on a different NPN." };
   }

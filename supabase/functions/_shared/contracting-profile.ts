@@ -27,11 +27,11 @@ export function contractingProfileEmailText(firstName: string, link: string = CO
   return [
     `Hi ${name},`,
     "",
-    `Carrier contracting runs through the MGN Agent Hub. Start here: ${mgnLink}`,
-    "",
-    "Then complete your contracting profile with your NPN number, first name, last name, email address, and resident state.",
-    "",
     `Complete contracting profile: ${link}`,
+    "",
+    "Enter your NPN number, first name, last name, email address, and resident state. List any carriers you need releases from.",
+    "",
+    `After you save, you will continue to the MGN Agent Hub. Return to MGN: ${mgnLink}`,
     "",
     "Our team will use this information to coordinate your contracting through the MGN Agent Hub and record verified contract receipts on your profile.",
     "",
@@ -47,9 +47,9 @@ const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;"
 export function contractingProfileEmailHtml(firstName: string, link: string = CONTRACTING_PROFILE_URL, mgnLink: string = MGN_CONTRACTING_URL): string {
   const name = esc(firstName.trim() || "there");
   return `<p>Hi ${name},</p>
-<p>Carrier contracting runs through the MGN Agent Hub. <a href="${esc(mgnLink)}">Start contracting in the MGN Agent Hub</a></p>
-<p>Then complete your contracting profile with your NPN number, first name, last name, email address, and resident state.</p>
 <p><a href="${esc(link)}">Complete contracting profile</a></p>
+<p>Enter your NPN number, first name, last name, email address, and resident state. List any carriers you need releases from.</p>
+<p>After you save, you will continue to the MGN Agent Hub. <a href="${esc(mgnLink)}">Return to the MGN Agent Hub</a></p>
 <p>Our team will use this information to coordinate your contracting through the MGN Agent Hub and record verified contract receipts on your profile.</p>
 <p>${NOT_CONTRACTED_YET}</p>
 <p>Thank you,<br>${CONTRACTING_TEAM_NAME}</p>`;

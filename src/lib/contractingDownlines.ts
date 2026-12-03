@@ -76,6 +76,7 @@ export type BoardRow = {
   comp_pct: number | null; comp_source: string | null; ethos_level: string | null;
   intake_status: string | null; ethos_state: string | null; ethos_note: string | null; ethos_delivered_at: string | null;
   on_sheet: boolean; sheet_level: string | null; sheet_sub_agency: string | null; sheet_row: number | null;
+  ethos_listed?: boolean; licensed_once?: boolean; galaxy_profile_ok?: boolean; hub_id?: string | null; hub_status?: string | null; hub_checked_at?: string | null; release_carriers?: string[] | null;
   last_update_status: string | null; last_update_at: string | null;
 };
 
@@ -106,6 +107,7 @@ export const contractingDownlines = {
   submit: (rows: DownlineRow[]) => call<{ ok: boolean; results: Verdict[]; total: number; written: number; held: number }>({ action: "submit", rows }),
   update: (payload: Record<string, unknown>) => call<{ ok: boolean; field?: string; message?: string; suggestion?: string; update_id?: string | null; changes?: string[]; queued?: boolean; level?: string | null }>({ action: "update", ...payload }),
   setMgnLink: (url: string) => call<{ ok: boolean; url?: string | null; join_path?: string; error?: string; field?: string }>({ action: "mgn_link", url }),
+  confirmHub: (agent_id: string, hub_id: string, status: string) => call<{ ok: boolean }>({ action: "confirm_hub", agent_id, hub_id, status }),
   downlines: () => call<{ ok: boolean; rows: BoardRow[] }>({ action: "downlines" }),
   refreshSheet: () => call<{ ok: boolean; refreshed: boolean; mirror_at?: string; note?: string }>({ action: "refresh_sheet" }),
 };

@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 // Every string on the Instagram desk. Screen words are plain sentence case, like the rest of the app
 // (OVERHAUL-instagram, 2026-10-28): the old desk spoke in lowercase fragments ("do", "tag it",
 // "of prev 238%") that read as notes to self. The words that leave the building are different: the
@@ -284,7 +285,7 @@ export const EMAIL = {
   tag: "ig-command-center",
   applyUrl: (handle: string | null) =>
     `https://galaxyfinancial.org/apply?utm_source=instagram&utm_medium=dm&utm_campaign=command_center${handle ? `&ig=${encodeURIComponent(handle)}` : ""}`,
-  licensedUrl: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
+  licensedUrl: SCHEDULING_LINKS.licensed,
 };
 
 export const CONFIRM = {

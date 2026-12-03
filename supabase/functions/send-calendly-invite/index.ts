@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 // send-calendly-invite edge function (MP-224)
 // Sends a personal Calendly invite to unlicensed applicants via Resend.
 //
@@ -36,7 +37,7 @@ const corsHeaders = {
 const SOURCE_RUN = "calendly-invite";
 const FROM = "Sam James <sam@galaxyfinancial.org>";
 const SUBJECT = "Personal invite from Samuel James — let's talk about your career";
-const CALENDLY_URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const CALENDLY_URL = SCHEDULING_LINKS.licensed;
 const RESEND_SEND_URL = "https://api.resend.com/emails";
 const DEFAULT_BATCH = 25;
 const MAX_BATCH = 200;

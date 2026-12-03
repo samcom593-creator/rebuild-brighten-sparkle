@@ -411,3 +411,42 @@
 
 .galaxy-person-deals .galaxy-goal-bubble { width: .9rem; height: .9rem; }
 .galaxy-person-deals .galaxy-goal-bubble svg { width: .65rem; }
+
+.galaxy-workspace .galaxy-home-tabs {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 30rem);
+  height: auto;
+  padding: .25rem;
+  border: 1px solid hsl(var(--primary) / .27);
+  background: hsl(var(--primary) / .07);
+}
+.galaxy-home-tabs [role="tab"] { min-height: 2.75rem; }
+.galaxy-workspace .galaxy-home-tabs [aria-selected="true"] {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.galaxy-operations-links a {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem;
+  padding: .5rem .85rem; border: 1px solid hsl(var(--primary) / .28); border-radius: .7rem;
+  background: hsl(var(--primary) / .08); color: hsl(var(--foreground)); font-weight: 650; font-size: .875rem;
+}
+.galaxy-operations-links a:hover { background: hsl(var(--primary) / .15); }
+.galaxy-operations-links svg { width: 1rem; height: 1rem; color: hsl(var(--primary)); }
+.galaxy-operations-panels {
+  overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: .85rem;
+  background: linear-gradient(120deg, hsl(var(--primary) / .09), transparent 70%), hsl(var(--card));
+}
+.galaxy-operations-panels > :last-child { border-bottom: none; }
+
+.galaxy-operations-panels [data-panel="attendance"] { --operation-tone: var(--tone-cool); }
+.galaxy-operations-panels [data-panel="roll-call"] { --operation-tone: var(--tone-royal); }
+.galaxy-operations-panels [data-panel="follow-up"] { --operation-tone: var(--tone-warm); }
+.galaxy-operations-panels [data-panel="worklists"] { --operation-tone: var(--tone-good); }
+.galaxy-operations-panels [data-panel] > h3 > button {
+  background: linear-gradient(104deg, hsl(var(--operation-tone) / .11), transparent 77%);
+}
+.galaxy-operation-icon {
+  display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: .6rem;
+  color: hsl(var(--operation-tone)); background: hsl(var(--operation-tone) / .15);
+}

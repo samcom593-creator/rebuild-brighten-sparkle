@@ -83,7 +83,7 @@ describe("agent onboarding roadmap", () => {
     expect(welcome).toContain("Join the Galaxy Slack");
     expect(welcome).toContain("Book Your Onboarding Call");
     expect(welcome).not.toContain("Milver");
-    expect(welcome).toContain("apex-onboarding-call");
+    expect(welcome).toContain("SCHEDULING_LINKS.onboarding");
     expect(welcome).not.toContain("Join Our Team Discord");
   });
 

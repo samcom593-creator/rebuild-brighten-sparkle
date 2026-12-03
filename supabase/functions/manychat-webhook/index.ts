@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 // manychat-webhook — the INBOUND ROUTING BRAIN for every DM/comment transport.
 //
 // One classifier, one source of truth for tone, shared by every channel that
@@ -32,10 +33,10 @@ const corsHeaders = {
 // Funnel destinations — where each intent is driven.
 const APPLY_URL = "https://galaxyfinancial.org/apply";
 // Licensed prospects book straight onto Sam's schedule.
-const LICENSED_CALL_URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const LICENSED_CALL_URL = SCHEDULING_LINKS.licensed;
 // Licensed prospect who is bringing a team / runs an agency. Same link until
 // Sam sends the team-specific one — swap this constant only, nothing else moves.
-const TEAM_CALL_URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const TEAM_CALL_URL = SCHEDULING_LINKS.licensed;
 const FITNESS_URL = "https://kingofsales-brand.vercel.app/fitness";
 // Sam's four other lanes (2026-09-27): every DM gets ONE message + ONE link to
 // the landing page that converts it. Nothing is answered in-thread.

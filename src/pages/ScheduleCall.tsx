@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Crown, CheckCircle2, Calendar, ArrowLeft } from "lucide-react";
+import { CheckCircle2, Calendar, ArrowLeft } from "lucide-react";
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { CalendlyEmbed } from "@/components/landing/CalendlyEmbed";
@@ -35,8 +36,7 @@ export default function ScheduleCall() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
               <Link to="/" className="flex items-center gap-2">
-                <Crown className="h-8 w-8 text-primary" />
-                <span className="text-xl font-bold gradient-text">Galaxy Financial</span>
+                <GalaxyLogo className="h-12 w-auto" />
               </Link>
               <Button variant="ghost" size="sm" onClick={() => { setHasLicense(null); setLeaderQualified(null); }} className="gap-2">
                 <ArrowLeft className="h-4 w-4" /> Back
@@ -80,8 +80,7 @@ export default function ScheduleCall() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
               <Link to="/" className="flex items-center gap-2">
-                <Crown className="h-8 w-8 text-primary" />
-                <span className="text-xl font-bold gradient-text">Galaxy Financial</span>
+                <GalaxyLogo className="h-12 w-auto" />
               </Link>
               <Button variant="ghost" size="sm" onClick={() => { setHasLicense(null); setLeaderQualified(null); }} className="gap-2">
                 <ArrowLeft className="h-4 w-4" /> Back
@@ -130,8 +129,7 @@ export default function ScheduleCall() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
               <Link to="/" className="flex items-center gap-2">
-                <Crown className="h-8 w-8 text-primary" />
-                <span className="text-xl font-bold gradient-text">Galaxy Financial</span>
+                <GalaxyLogo className="h-12 w-auto" />
               </Link>
               <Button variant="ghost" size="sm" onClick={() => setLeaderQualified(null)} className="gap-2">
                 <ArrowLeft className="h-4 w-4" /> Back
@@ -156,7 +154,7 @@ export default function ScheduleCall() {
                     <p className="text-[12px] text-muted-foreground mt-0.5">
                       {leaderQualified
                         ? "Reserved for 5+ agents or $50K+ monthly production"
-                        : "15-minute interview with Sam James. Your onboarding call is booked separately once you're hired."}
+                        : "10-minute interview with Sam James. Your onboarding call is booked separately once you're hired."}
                     </p>
                   </div>
                 </div>
@@ -177,8 +175,7 @@ export default function ScheduleCall() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <Link to="/" className="flex items-center gap-2">
-              <Crown className="h-8 w-8 text-primary" />
-              <span className="text-xl font-bold gradient-text">Galaxy Financial</span>
+              <GalaxyLogo className="h-12 w-auto" />
             </Link>
           </div>
         </div>

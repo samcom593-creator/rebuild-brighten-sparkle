@@ -1,3 +1,5 @@
+import { AgentTrainingVideo } from "@/components/onboarding/AgentTrainingVideo";
+import { FIELD_GUIDE } from "@/lib/onboardingMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveTrainingIdentity } from "@/lib/trainingIdentity";
 import { emailPattern } from "@/lib/like-escape";
@@ -311,6 +313,10 @@ export default function CourseCatalog() {
         </Link>
       </Button>
 
+      <details id="field-guide" open={window.location.hash === "#field-guide" || undefined} className="scroll-mt-24 rounded-xl border border-primary/25 bg-card p-4">
+        <summary className="cursor-pointer font-semibold">{FIELD_GUIDE.title} · {FIELD_GUIDE.durationLabel}</summary>
+        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">Galaxy, Discord meeting notes, ReadyMode, Ethos and posting a deal.</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
+      </details>
       <motion.section
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}

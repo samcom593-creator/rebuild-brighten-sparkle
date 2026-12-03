@@ -26,7 +26,7 @@ beforeEach(() => {
 });
 
 describe("focused public video page", () => {
-  it("renders the canonical 5:46 native video with controls and one immediately usable Apply CTA", () => {
+  it("renders the canonical 0:52 native video with controls and one immediately usable Apply CTA", () => {
     const { container } = renderVsl("?ref=synthetic-agent&track=licensed-producer");
     const video = screen.getByLabelText(VSL_VIDEO.title);
     expect(video.tagName).toBe("VIDEO");
@@ -37,10 +37,10 @@ describe("focused public video page", () => {
     expect(video.querySelector("source")).toHaveAttribute("src", VSL_VIDEO.src);
     expect(video.querySelector('track[kind="captions"][srclang="en"]')).toHaveAttribute("src", VSL_VIDEO.captions);
     expect(video).not.toHaveAttribute("autoplay");
-    expect(screen.getByText("5:46")).toBeInTheDocument();
+    expect(screen.getByText("0:52")).toBeInTheDocument();
     expect(container.querySelectorAll(".recruiting-action-primary")).toHaveLength(1);
     fireEvent.play(video);
-    expect(track).toHaveBeenCalledWith("hero_vsl_play", { video: "vsl-2026-09-02", position: "vsl" });
+    expect(track).toHaveBeenCalledWith("hero_vsl_play", { video: "vsl-2026-12-02", position: "vsl" });
     expect(screen.getByRole("heading", { level: 1, name: "The unfair advantage for serious producers" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "I’m ready to scale & earn more" }));
     expect(screen.getByTestId("destination")).toHaveTextContent("/apply?ref=synthetic-agent&track=licensed-producer");
@@ -65,7 +65,11 @@ describe("focused public video page", () => {
     const video = screen.getByLabelText(VSL_VIDEO.title) as HTMLVideoElement;
     const load = vi.spyOn(video, "load").mockImplementation(() => undefined);
     const play = vi.spyOn(video, "play").mockResolvedValue(undefined);
-    fireEvent.error(video.querySelector("source")!);
+    const sources = video.querySelectorAll("source");
+    expect(sources[1]).toHaveAttribute("src", VSL_VIDEO.backupSrc);
+    fireEvent.error(sources[0]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.error(sources[1]);
     expect(screen.getByRole("alert")).toHaveTextContent("This video could not load");
     expect(screen.getByRole("link", { name: "Open recording" })).toHaveAttribute("href", VSL_VIDEO.src);
     fireEvent.click(screen.getByRole("button", { name: "Retry video" }));
@@ -95,19 +99,19 @@ describe("focused public video page", () => {
     expect(video).toHaveAttribute("controls");
     expect(video).toHaveAttribute("playsinline");
     expect(video).not.toHaveAttribute("autoplay");
-    expect(screen.getByText("5:18")).toBeInTheDocument();
-    expect(screen.queryByText("5:46")).not.toBeInTheDocument();
+    expect(screen.getByText("1:54")).toBeInTheDocument();
+    expect(screen.queryByText("0:52")).not.toBeInTheDocument();
     expect(container.querySelectorAll("video")).toHaveLength(1);
     expect(JSON.parse(container.querySelector("#galaxy-vsl-schema")!.textContent!)).toMatchObject({
       name: LICENSING_VIDEO.title,
       contentUrl: LICENSING_VIDEO.src,
       thumbnailUrl: LICENSING_VIDEO.poster,
-      duration: "PT5M18S",
-      uploadDate: "2026-09-15",
+      duration: "PT1M54S",
+      uploadDate: "2026-12-03",
       embedUrl: "https://galaxyfinancial.org/vsl?track=licensing-roadmap",
     });
     fireEvent.play(video);
-    expect(track).toHaveBeenCalledWith("hero_vsl_play", { video: "licensing-2026-09-15", position: "vsl" });
+    expect(track).toHaveBeenCalledWith("hero_vsl_play", { video: "licensing-2026-12-03", position: "vsl" });
   });
 
   it("replaces the media element when the audience changes on the mounted route", () => {

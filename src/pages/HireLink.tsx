@@ -1,3 +1,4 @@
+import { LicensedHandoff } from "@/components/onboarding/AgentTrainingVideo";
 /**
  * /hire/:token — MP-233 magic hire link.
  *
@@ -107,6 +108,7 @@ export default function HireLink() {
   const [licensedHire, setLicensedHire] = useState<boolean | null>(null);
   const [lockedLicenseStatus, setLockedLicenseStatus] = useState<"licensed" | "unlicensed" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [licensedDestination, setLicensedDestination] = useState<string | null>(null);
   const onboardingPlayerRef = useRef<PostSubmitOnboardingVideoHandle>(null);
 
   useEffect(() => {
@@ -184,7 +186,7 @@ export default function HireLink() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!token || !canSubmit || submitting) return;
-    const onboardingPrepared = onboardingPlayerRef.current?.prepare() ?? false;
+    const onboardingPrepared = licensedHire !== true && (onboardingPlayerRef.current?.prepare() ?? false);
     setSubmitting(true);
     try {
       const { data, error } = await supabase.functions.invoke(
@@ -255,6 +257,9 @@ export default function HireLink() {
       if (data.license_path === "licensed") {
         const hub = safeMgnUrl(data.mgn_url) ?? MGN_CONTRACTING_URL;
         nextUrl = loginToken && nextUrl === redirect ? `${nextUrl}&mgn=${encodeURIComponent(hub)}` : hub;
+        if (onboardingPrepared) await onboardingPlayerRef.current?.cancel();
+        setLicensedDestination(nextUrl);
+        return;
       }
       if (onboardingPrepared) {
         await onboardingPlayerRef.current?.start(nextUrl);
@@ -277,6 +282,9 @@ export default function HireLink() {
   const offerExceptions = offeredTerms?.carrier_exceptions ?? [];
   const showOffer = offerComp != null || offerExceptions.length > 0 || !!offeredTerms?.upline_name;
 
+  if (licensedDestination) {
+    return <main className="mx-auto max-w-2xl px-4 py-10"><LicensedHandoff onContinue={() => finishHire(licensedDestination)} /></main>;
+  }
   if (invalid === "invite_already_used" && token) {
     return <ActivatedLinkResume token={token} />;
   }

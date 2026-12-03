@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -239,7 +238,7 @@ function ProductionTab() {
       {agentsError && <NameMapNotice />}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile label="Deals posted (30d)" value={closed.length} color="text-emerald-300" />
-        <StatTile label="Team score (30d)" value={formatTeamScore(monthAmt)} color="text-emerald-300" />
+        <StatTile label="$ ALP posted (30d)" value={`$${Math.round(monthAmt).toLocaleString()}`} color="text-emerald-300" />
         <StatTile label="Active producers (30d)" value={Object.keys(byAgent).length} color="text-info" />
         <StatTile label="Avg deal" value={closed.length ? `$${Math.round(monthAmt / closed.length).toLocaleString()}` : "—"} color="text-slate-600 dark:text-slate-300" />
       </div>

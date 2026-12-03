@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDownRight,
@@ -196,8 +195,8 @@ export function ExtendedStatsStrip({ agentId, title = "More numbers" }: Props) {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         <StatCard
-          title={agentId ? "Today's ALP" : "Today’s team score"}
-          value={agentId ? fmtMoney(data.todayALP) : formatTeamScore(data.todayALP)}
+          title="Today's ALP"
+          value={fmtMoney(data.todayALP)}
           icon={CalendarDays}
           variant="primary"
           hint={`${data.todayDeals} deals · ${sourceHint}`}
@@ -231,8 +230,8 @@ export function ExtendedStatsStrip({ agentId, title = "More numbers" }: Props) {
         {data.team && (
           <>
             <StatCard
-              title="Weekly team score"
-              value={formatTeamScore(data.weekALP)}
+              title="Agency Production"
+              value={fmtMoney(data.weekALP)}
               icon={Trophy}
               variant="success"
               hint={`${data.team.closeRate}% close rate · WTD`}

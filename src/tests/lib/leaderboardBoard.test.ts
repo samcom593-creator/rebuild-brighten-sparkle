@@ -8,7 +8,6 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { formatTeamScore } from "@/lib/teamScore";
 import { describe, expect, it } from "vitest";
 import {
   BOARD_MONTHLY_MINIMUM,
@@ -263,24 +262,14 @@ describe("the four numbers above the board", () => {
     expect(totals.deals).toBe(94);
     expect(totals.sales).toBeCloseTo(156669.92, 2);
     const team = boardTiles(board({ rows: OCTOBER }), "month", TODAY)[3];
-    expect(team).toMatchObject({ label: "Team score", kind: "points", value: 166670, hint: "10 agents on the board" });
+    expect(team).toMatchObject({ label: "Team sales", value: totals.sales, hint: "10 agents on the board" });
   });
 
-  it("formats database totals and keeps missing figures out of the score", () => {
-    expect(formatTeamScore("58977.72")).toBe("68,978");
-    expect(formatTeamScore(0)).toBe("10,000");
-    for (const unknown of [undefined, null, "", "  ", "pending", NaN]) {
-      expect(formatTeamScore(unknown)).toBe("—");
-    }
-  });
-
-  it.each(["today", "week", "month", "last_month", "custom"] as const)("adds the starting points once on the %s board", (period) => {
+  it.each(["today", "week", "month", "last_month", "custom"] as const)("uses posted premium for private %s totals", (period) => {
     const rows = [row({ rank: 1, agentKey: "a", ap: 12000 }), row({ rank: 2, agentKey: "b", ap: 7310.88 })];
-    const selected = board({ rows });
-    for (let refresh = 0; refresh < 2; refresh++) {
-      expect(boardTiles(selected, period, TODAY)[3]).toMatchObject({ value: 29311, kind: "points" });
-    }
-    expect(boardTotals(rows)).toMatchObject({ agents: 2, sales: 19310.88 });
+    const privateTeam = boardTiles(board({ rows }), period, TODAY)[3];
+    expect(privateTeam).toMatchObject({ kind: "money", value: 19310.88 });
+    expect(boardTiles(board({ rows: [] }), period, TODAY)[3].value).toBe(0);
   });
 
   it("show the viewer's rank, sales and the gap to the person above", () => {
@@ -329,9 +318,9 @@ describe("the four numbers above the board", () => {
     expect(staff[2]).toMatchObject({ label: "Leader", value: 41307.32 });
   });
 
-  it("include the starting points for an empty board and a dash where nothing is known", () => {
+  it("are a true zero for an empty board and a dash only where nothing is known", () => {
     const tiles = boardTiles(board({ rows: [], me: { monthAp: 0, monthDeals: 0, ap: 0, deals: 0, estEarnings: 0 } }), "month", TODAY);
-    expect(tiles[3]).toMatchObject({ value: 10000, hint: "0 agents on the board" });
+    expect(tiles[3]).toMatchObject({ value: 0, hint: "0 agents on the board" });
     expect(tiles[2]).toMatchObject({ label: "To make the board", value: 5000 });
     const leaderless = boardTiles(board({ rows: [] }), "week", TODAY)[2];
     expect(leaderless).toMatchObject({ label: "Leader", value: null, hint: "Nobody on the board yet" });

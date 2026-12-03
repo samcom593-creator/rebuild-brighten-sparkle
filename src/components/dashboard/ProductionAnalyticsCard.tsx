@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { DollarSign, TrendingUp } from "lucide-react";
@@ -76,6 +75,11 @@ export function ProductionAnalyticsCard() {
     };
   }, [attempt]);
 
+  const fmt = (n: number) =>
+    n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M`
+    : n >= 1_000   ? `$${(n / 1_000).toFixed(1)}K`
+    : `$${Math.round(n).toLocaleString()}`;
+
   // Explicit calendar-month + year labels (Phoenix TZ, Sam 2026-07-05):
   // MTD = calendar month (e.g. "Jul"), YTD = calendar year (e.g. "2026").
   // The RPC windows on Phoenix dates too, so label and number agree.
@@ -84,7 +88,7 @@ export function ProductionAnalyticsCard() {
   const yearLabel = now.toLocaleDateString("en-US", { year: "numeric", timeZone: "America/Phoenix" });
 
   const show = (value: number | undefined) =>
-    loading ? "…" : failed || value === undefined ? "—" : formatTeamScore(value);
+    loading ? "…" : failed || value === undefined ? "—" : fmt(value);
 
   return (
     <Card className="stat-card group overflow-hidden border-border/70 bg-card/95 shadow-sm transition-all .5 hover:border-foreground/20 hover:shadow-md">
@@ -94,7 +98,7 @@ export function ProductionAnalyticsCard() {
             <div className="p-2 rounded-md bg-primary/10 ring-1 ring-primary/15">
               <DollarSign className="h-5 w-5 text-primary" />
             </div>
-            <p className="text-xs text-muted-foreground uppercase tracking-wide">Team score</p>
+            <p className="text-xs text-muted-foreground uppercase tracking-wide">Production</p>
           </div>
           <TrendingUp className="h-4 w-4 text-emerald-400/80" />
         </div>

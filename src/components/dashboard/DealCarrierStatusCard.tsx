@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { postedDealId } from "@/lib/productionBook";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -178,6 +180,11 @@ export function DealCarrierStatusCard() {
                     <span className={cn("block text-sm font-semibold tabular-nums", d.counted ? "text-foreground" : "text-muted-foreground line-through")}>{d.from_portal && d.annual_premium == null ? "Premium unavailable" : usd(d.annual_premium)}</span>
                   </span>
                 </button>
+                {d.carrier?.trim().toLowerCase() === "ethos" && postedDealId(d.key) && (
+                  <Link className="mb-2 inline-block px-3 text-xs font-semibold underline" to={`/dashboard/production?deal=${encodeURIComponent(d.key)}`}>
+                    View policy review
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

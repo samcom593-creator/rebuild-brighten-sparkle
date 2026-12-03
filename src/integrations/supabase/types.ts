@@ -210713,6 +210713,11 @@ export type Database = {
         }
         Returns: Json
       }
+      posted_ethos_policy_review: { Args: { p_deal_id: string }; Returns: Json }
+      record_ethos_deal_review: {
+        Args: { p_deal_id: string; p_request_id: string; p_policy_revision: string; p_source: string; p_status: string; p_note: string }
+        Returns: string
+      }
       record_apex_licensed_disposition: {
         Args: {
           p_outcome: string

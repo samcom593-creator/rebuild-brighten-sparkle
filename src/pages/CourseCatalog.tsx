@@ -54,7 +54,7 @@ function FieldGuide({ expanded = false }: { expanded?: boolean }) {
   return (
       <details id="field-guide" open={expanded || undefined} className="scroll-mt-24 rounded-xl border border-primary/25 bg-card p-4">
         <summary className="cursor-pointer font-semibold">{FIELD_GUIDE.title} · {FIELD_GUIDE.durationLabel}</summary>
-        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">Galaxy, Discord meeting notes, ReadyMode, Ethos and posting a deal.</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
+        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">{FIELD_GUIDE.description}</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
       </details>
   );
 }

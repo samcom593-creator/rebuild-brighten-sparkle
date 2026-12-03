@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/command";
 import { useUIStore } from "@/shared/store/uiStore";
 import { supabase } from "@/integrations/supabase/client";
+import { FIELD_GUIDE } from "@/lib/onboardingMedia";
+import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 import { isSamEmail } from "@/lib/samOnly";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgentProfileDrawer } from "@/stores/agentProfileDrawer";
@@ -17,6 +19,7 @@ import { useRolePreview } from "@/hooks/useRolePreview";
 import { useNavGrants } from "@/hooks/useNavGrants";
 import { AGENT_CLOUD_ACCOUNT_NAV, AGENT_CLOUD_PRIMARY_NAV, APPLICANT_NAV, filterAgentCloudNav, flattenAgentCloudNav, isApplicantViewer } from "@/components/layout/agentCloudNavigation";
 import {
+  PlayCircle,
   LayoutDashboard,
   Users,
   Calendar,
@@ -127,7 +130,10 @@ export function CommandPalette() {
       if (req === "admin") return isAdmin && !isPreviewing;
       return true;
     });
-    return [...navRoutes, ...extras];
+    const fieldGuide: RouteEntry[] = navPaths.has(TRAINING_ROUTES.home) || navPaths.has(TRAINING_ROUTES.fieldCourse)
+      ? [{ label: `${FIELD_GUIDE.title} · ${FIELD_GUIDE.featuredAgent}`, path: FIELD_GUIDE.path, icon: PlayCircle, group: "Training" }]
+      : [];
+    return [...navRoutes, ...fieldGuide, ...extras];
   }, [authLoading, effectiveRole, hasAgentRecord, isAdmin, isAgent, isManager, isPreviewing, navRoutes]);
 
   // Cmd+K shortcut

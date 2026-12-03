@@ -48,6 +48,7 @@ describe("new-agent onboarding video placement", () => {
 
   it("keeps the video discoverable from the training index", () => {
     const training = read("src/pages/TrainingIndex.tsx");
-    expect(training).toContain('/dashboard/training/sales-course#field-guide');
+    expect(training).toContain('href: FIELD_GUIDE.path');
+    expect(read('src/lib/onboardingMedia.ts')).toContain('/dashboard/training/sales-course#field-guide');
   });
 });

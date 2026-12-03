@@ -954,6 +954,11 @@ async function deliverContractingIntake(sb: any, event: any): Promise<DispatchRe
         .eq("id", id)
         .single();
       if (error || !data) throw new Error(error?.message ?? "Contracting intake no longer exists");
+      if (destination === "ethos_sheet") {
+        const gate = await sb.rpc("contract_ethos_profile_hold", { p_intake: id });
+        if (gate.error) throw gate.error;
+        return { ...data, profile_hold: gate.data };
+      }
       return data;
     },
     sendEmail: (payload, idempotencyKey) =>
@@ -992,6 +997,7 @@ async function deliverContractingIntake(sb: any, event: any): Promise<DispatchRe
         state: outcome.state,
         last_error_redacted: outcome.note,
       };
+      if (outcome.state === "manual_review") patch.receipt = outcome.receipt;
       if (outcome.state === "accepted") {
         patch.receipt = outcome.receipt;
         patch.accepted_at = new Date().toISOString();

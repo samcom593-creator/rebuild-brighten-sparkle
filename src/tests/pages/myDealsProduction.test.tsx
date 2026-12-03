@@ -1,9 +1,8 @@
 /**
  * Book of Business (src/pages/MyDeals.tsx) rendered against a stubbed book.
  *
- * F09: the server answers fewer rows than .limit() asks (1,000 of 1,373 live),
- * so "Load more" must follow the server's count, not the page length. Here
- * the stub cuts page 1 short at 30 of 45 rows the same way.
+ * F09: keep the full book reachable below the server’s 1,000-row response cap.
+ * Each page asks for 60 policies and a lookahead row, then continues by stable key.
  * F10 / F17: a manager whose team list fails sees that error, never their own
  * deals as the team's and never an empty book.
  * F37: the header's Post a Deal hides at lg, where the shell rail carries one.
@@ -142,7 +141,7 @@ const deal = (i: number) => {
   };
 };
 const book = Array.from({ length: 45 }, (_, i) => deal(i));
-const PAGE_ONE = 30; // the stub's server cap, standing in for PostgREST's 1,000
+const PAGE_ONE = 60;
 
 /** The rows a chain's standing / status filters select, the way PostgREST would. */
 function filtered(chain: Chain) {
@@ -174,9 +173,7 @@ function bookResponder(overrides: { pages?: (chain: Chain) => Answer } = {}) {
         if (chain.options?.head) return { count: rows.length };
         if (chain.eqs.some(([c]) => c === "row_key")) return { data: rows };
         if (overrides.pages) return overrides.pages(chain);
-        const isPageTwo = chain.ors.some((f) => f.includes("posted_date.lt."));
-        if (isPageTwo) return { data: rows.slice(PAGE_ONE), count: Math.max(0, rows.length - PAGE_ONE) };
-        return { data: rows.slice(0, PAGE_ONE), count: rows.length };
+        return { data: rows.slice(0, chain.limit) };
       }
       default:
         return { error: { message: `no stub for ${chain.table}` } };
@@ -246,22 +243,33 @@ beforeEach(() => {
 });
 
 describe("Book of Business", () => {
-  it("offers Load more when the server cut the first page short, and the next page continues after the last row (F09)", async () => {
+  it("shows 60 policies from one bounded mobile or desktop list read and resumes after the 60th row", async () => {
+    const policies = Array.from({ length: 65 }, (_, i) => deal(i));
+    rpcOverride = fn => fn === "book_of_business_counts" ? Promise.resolve({ data: countsOf(policies), error: null }) : undefined;
+    respond = bookResponder({ pages: chain => {
+      const cursor = dealsPageCursorFilter(policies[PAGE_ONE - 1]);
+      const start = chain.ors.includes(cursor) ? PAGE_ONE : 0;
+      return { data: policies.slice(start, start + (chain.limit ?? 1000)) };
+    } });
     renderPage();
     expect(await screen.findByText("Client0 Last0")).toBeInTheDocument();
-    expect(await screen.findByText(`Showing ${PAGE_ONE} of 45 · ${PAGE_ONE} loaded`)).toBeInTheDocument();
-
+    expect(await screen.findByText(`Showing ${PAGE_ONE} of 65 · ${PAGE_ONE} loaded`)).toBeInTheDocument();
+    expect(screen.queryByText("Client60 Last60")).not.toBeInTheDocument();
     const pageOne = requests.find((c) => c.table === "v_book_of_business" && c.select === "*");
-    expect(pageOne?.options).toEqual({ count: "exact" });
+    expect(pageOne?.options).toBeUndefined();
+    expect(pageOne?.limit).toBe(61);
     expect(lastHeadCount()).toBeUndefined();
-    expect(pageOne?.limit).toBe(3000);
 
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
-    expect(await screen.findByText("Client44 Last44")).toBeInTheDocument();
-
-    const pageTwo = requests.filter((c) => c.table === "v_book_of_business" && c.select === "*").at(-1);
-    const last = book[PAGE_ONE - 1];
-    expect(pageTwo?.ors).toContain(dealsPageCursorFilter({ posted_date: last.posted_date, row_key: last.row_key }));
+    const more = screen.getByRole("button", { name: "Load more" });
+    fireEvent.click(more);
+    fireEvent.click(more);
+    expect(await screen.findByText("Client64 Last64")).toBeInTheDocument();
+    expect(screen.getAllByText("Client60 Last60")).toHaveLength(1);
+    const pageTwo = lastListRead();
+    expect(pageTwo?.ors).toContain(dealsPageCursorFilter(policies[PAGE_ONE - 1]));
+    expect(pageTwo?.options).toBeUndefined();
+    expect(pageTwo?.limit).toBe(61);
+    expect(lastHeadCount()).toBeUndefined();
     // Everything is loaded and shown: the footer is gone, no further page is asked for.
     await waitFor(() => expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument());
     expect(screen.queryByText(/loaded$/)).not.toBeInTheDocument();
@@ -269,9 +277,9 @@ describe("Book of Business", () => {
   });
 
   it("says so when the count is higher than the rows loaded and no next page is known (F09)", async () => {
-    respond = bookResponder({ pages: () => ({ data: book.slice(0, PAGE_ONE), count: PAGE_ONE }) });
+    respond = bookResponder({ pages: () => ({ data: book.slice(0, 30) }) });
     renderPage();
-    expect(await screen.findByText(`Showing ${PAGE_ONE} of 45 · ${PAGE_ONE} loaded`)).toBeInTheDocument();
+    expect(await screen.findByText("Showing 30 of 45 · 30 loaded")).toBeInTheDocument();
     expect(screen.getByText("The count is higher than the rows loaded.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload list" })).toBeInTheDocument();
   });

@@ -1,4 +1,4 @@
-import { formatPoints, teamScore } from "../_shared/team-score.ts";
+import { formatPoints, teamScore } from "./team-score.ts";
 
 // A display score for channel leaderboards. Callers pass the unadjusted total
 // from the dated board every time, including retries.

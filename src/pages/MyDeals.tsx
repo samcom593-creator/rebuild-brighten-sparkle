@@ -425,27 +425,6 @@ export default function MyDeals() {
   // have failed since; the rows on hand still answer "is that deal loaded?".
   const dealsLoaded = dealsQuery.data !== undefined;
 
-  // Exact total for the list heading, independent of how many rows the list holds.
-  // head:true fetches no rows, only the Content-Range count. Same scope and the
-  // same filters as the list, so "loaded N of M" compares like with like.
-  const countQuery = useQuery({
-    queryKey: ["deals-count", scopeKey, filterKey],
-    enabled,
-    queryFn: async () => {
-      let query = supabase.from("v_book_of_business").select("row_key", { count: "exact", head: true });
-      if (!fullBook) query = query.in("agent_id", scopedAgentIds);
-      if (standing === "unknown") query = query.not("standing", "in", KNOWN_STANDINGS_IN_LIST);
-      else if (standing) query = query.eq("standing", standing);
-      if (statusKey) query = query.eq("status_key", statusKey);
-      if (stateFilter === STATE_NOT_KNOWN) query = query.is("client_state", null);
-      else if (stateFilter) query = query.eq("client_state", stateFilter);
-      const { count, error } = await query;
-      if (error) throw error;
-      if (count === null) throw new Error("The server did not return a policy count.");
-      return count;
-    },
-  });
-
   // OVERHAUL-book (Sam, 2026-10-28: "it should be breakdown of people who are here and not people
   // who aren't here"): the four tiles. book_of_business_counts() counts v_book_of_business by
   // standing and status inside the caller's scope, and a manager or agent passes the same agent
@@ -462,6 +441,34 @@ export default function MyDeals() {
     },
   });
   const standingSummary = standingQuery.data ?? null;
+
+  // The standing totals already count every policy in this viewer's scope.
+  // Only request a separate count for other filters or if the totals fail.
+  const useStandingCount = !stateFilter && !statusKey;
+  const fallbackCountQuery = useQuery({
+    queryKey: ["deals-count", scopeKey, filterKey],
+    enabled: enabled && (!useStandingCount || standingQuery.isError),
+    queryFn: async () => {
+      let query = supabase.from("v_book_of_business").select("row_key", { count: "exact", head: true });
+      if (!fullBook) query = query.in("agent_id", scopedAgentIds);
+      if (standing === "unknown") query = query.not("standing", "in", KNOWN_STANDINGS_IN_LIST);
+      else if (standing) query = query.eq("standing", standing);
+      if (statusKey) query = query.eq("status_key", statusKey);
+      if (stateFilter === STATE_NOT_KNOWN) query = query.is("client_state", null);
+      else if (stateFilter) query = query.eq("client_state", stateFilter);
+      const { count, error } = await query;
+      if (error) throw error;
+      if (count === null) throw new Error("The server did not return a policy count.");
+      return count;
+    },
+  });
+
+  const standingCount = useStandingCount && standingSummary
+    ? (standing ? standingSummary.byStanding[standing] : standingSummary.total)
+    : undefined;
+  const countQuery = standingCount === undefined || (standingQuery.isError && fallbackCountQuery.data !== undefined)
+    ? fallbackCountQuery
+    : { data: standingCount, isError: standingQuery.isError, error: standingQuery.error, refetch: standingQuery.refetch };
 
   // OVERHAUL-states (Sam, 2026-10-30: "show what states I should get, in order"): the book by client state,
   // for the full-book readers, who buy the leads. book_state_summary() counts v_book_of_business by

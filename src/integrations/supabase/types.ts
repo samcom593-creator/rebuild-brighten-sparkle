@@ -114468,6 +114468,11 @@ export type Database = {
       }
       owner_priority_items: {
         Row: {
+          callback_source: string | null
+          callback_url: string | null
+          callback_verified: boolean
+          callback_appointment_at: string | null
+          callback_application_id: string | null
           agent_id: string | null
           carrier: string | null
           deal_id: string | null
@@ -114487,6 +114492,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          callback_source?: string | null
+          callback_url?: string | null
+          callback_verified?: boolean
+          callback_appointment_at?: string | null
+          callback_application_id?: string | null
           agent_id?: string | null
           carrier?: string | null
           deal_id?: string | null
@@ -114506,6 +114516,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          callback_source?: string | null
+          callback_url?: string | null
+          callback_verified?: boolean
+          callback_appointment_at?: string | null
+          callback_application_id?: string | null
           agent_id?: string | null
           carrier?: string | null
           deal_id?: string | null
@@ -114524,7 +114539,7 @@ export type Database = {
           transcript_count?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [{ foreignKeyName: "owner_priority_items_callback_application_id_fkey"; columns: ["callback_application_id"]; isOneToOne: false; referencedRelation: "applications"; referencedColumns: ["id"] }]
       }
       owner_sms_outbox: {
         Row: {
@@ -207715,6 +207730,8 @@ export type Database = {
     Functions: {
       galaxy_workspace_admitted: { Args: never; Returns: boolean }
       galaxy_require_workspace: { Args: never; Returns: undefined }
+      record_owner_recruit_call: { Args: { p_id: string }; Returns: string }
+      sync_owner_recruit_callbacks: { Args: { p_checked_at: string; p_rows: Json }; Returns: boolean }
       owner_priority_resolve: { Args: { p_id: string; p_note: string; p_outcome: string }; Returns: boolean }
       owner_carrier_debt: { Args: never; Returns: Json }
       owner_pos_transcripts: { Args: { p_id: string }; Returns: { source: string; call_at: string; transcript: string }[] }

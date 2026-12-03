@@ -15123,6 +15123,32 @@
         "raw": "p_id uuid"
       }
     ],
+    "record_owner_recruit_call": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "sync_owner_recruit_callbacks": [
+      {
+        "all": [
+          "p_checked_at",
+          "p_rows"
+        ],
+        "required": [
+          "p_checked_at",
+          "p_rows"
+        ],
+        "unnamed": false,
+        "raw": "p_checked_at timestamp with time zone, p_rows jsonb"
+      }
+    ],
     "owner_priority_resolve": [
       {
         "all": [

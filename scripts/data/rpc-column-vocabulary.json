@@ -1137,6 +1137,8 @@
   "zz_money": "numeric",
   "owner_carrier_debt": "jsonb",
   "galaxy_workspace_admitted": "boolean",
+  "record_owner_recruit_call": "timestamp with time zone",
+  "sync_owner_recruit_callbacks": "boolean",
   "owner_priority_resolve": "boolean"
  },
  "columns": {

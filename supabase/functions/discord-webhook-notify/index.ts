@@ -23,6 +23,7 @@ import {
 import { leaderboardScore } from "../apex-outbox-dispatcher/leaderboard-score.ts";
 import { discordDealBoard } from "../apex-outbox-dispatcher/daily-deal-board.ts";
 import { sendToDiscord, WebhookDeadError } from "./send.ts";
+import { DiscordReceiptMissingError } from "../_shared/discord-message-receipt.ts";
 
 // ─── Discord embed colors ─────────────────────────────────────────────────────
 const CLR = {
@@ -623,6 +624,9 @@ Deno.serve(async (req: Request) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
+    if (err instanceof DiscordReceiptMissingError) {
+      return Response.json({ ok: false, terminal: "receipt_missing" }, { headers: corsHeaders });
+    }
     return new Response(
       JSON.stringify({ error: String(err) }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }

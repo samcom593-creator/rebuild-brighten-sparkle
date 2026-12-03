@@ -319,7 +319,6 @@ serve(async (req) => {
     : typeof body.licensed === "boolean"
       ? body.licensed
       : targetRole === "hired_licensed";
-  if (licensed && !validReleaseAnswer(body)) return json({ ok: false, error: "carrier_release_answer_required" }, 422);
   const npnMissingReason = String(body.npn_missing_reason ?? "").trim().slice(0, 300);
   // MP-MONDAY-ROLLCALL (2026-11-22): the state a licensed hire is licensed in. Before this the hire branch read no
   // state at all, so agents.license_states stayed null and fn_starter_pack_candidates skipped every hire-link hire
@@ -476,6 +475,8 @@ serve(async (req) => {
       existingAgent = { ...existingAgent, user_id: null };
     }
   }
+
+  if (licensed && !validReleaseAnswer(body)) return json({ ok: false, error: "carrier_release_answer_required" }, 422);
 
   // 3. Create an auth user only when no existing identity can be reused.
   if (!authUserId) {
@@ -733,10 +734,8 @@ serve(async (req) => {
 
   let mgnUrl: string | null = null;
   if (licensed) {
-    if (validReleaseAnswer(body)) {
-      const { error } = await admin.rpc("record_hire_release", { p_agent: agentId, p: { needs_release: body.needs_release, release_carriers: body.release_carriers } });
-      if (error) return json({ ok: false, error: "carrier_release_save_failed" }, 503);
-    }
+    const { error: releaseError } = await admin.rpc("record_hire_release", { p_agent: agentId, p: { needs_release: body.needs_release, release_carriers: body.release_carriers } });
+    if (releaseError) return json({ ok: false, error: "carrier_release_save_failed" }, 503);
     mgnUrl = "https://mgnagenthub.com/dashboard";
     if (resolvedManagerId) {
       const { data: link, error } = await admin.from("contracting_links").select("url").eq("manager_id", resolvedManagerId).eq("name", "mgn_referral").maybeSingle();

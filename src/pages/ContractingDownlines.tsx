@@ -200,6 +200,17 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   if (actorQ.isError || !actor) return <div className="page-enter mx-auto max-w-5xl px-4 pt-6" role="alert"><p className="text-sm font-semibold">This page did not load.</p><Button size="sm" variant="outline" className="mt-2 h-10" onClick={() => void actorQ.refetch()}>Try again</Button></div>;
   if (!actor.ok || !actor.is_manager) return <div className="page-enter mx-auto max-w-5xl px-4 pt-6"><GlassCard className="p-4"><p className="text-sm">{actor.error ?? "Managers and admins only."}</p></GlassCard></div>;
 
+  const mgnLinkEditor = (
+    <div className="space-y-1">
+      <Label htmlFor="mgn-url" className="text-xs">Your MGN Agent Hub link (paste once)</Label>
+      <div className="flex gap-2">
+        <Input id="mgn-url" placeholder={MGN_DEFAULT} value={mgnValue} onChange={(e) => setMgn(e.target.value)} className="h-10 font-mono text-xs" />
+        <Button type="button" className="h-10" disabled={savingLink || mgn === null} onClick={() => void saveLink()}>{savingLink ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Save"}</Button>
+      </div>
+      <p className="text-xs text-muted-foreground">Where your Join link sends licensed people after Galaxy. Must start with https://mgnagenthub.com/.</p>
+    </div>
+  );
+
   const rows = boardQ.data ?? [];
   const needsCheck = (row: BoardRow) => (row.licensed_once || (row.intake_id && row.npn) || row.on_sheet || row.ethos_listed) &&
     (!row.galaxy_profile_ok || !row.hub_id || row.hub_status === "inactive");
@@ -255,14 +266,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">3</span><ListChecks className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Track submission receipts</h2></div>
           <p className="text-sm text-muted-foreground">Use the board below to resolve account setup, missing details and delivery holds. A queued request is waiting for delivery; a sheet receipt confirms submission to MGN.</p>
-          <div className="space-y-1">
-            <Label htmlFor="mgn-url" className="text-xs">Your MGN Agent Hub link (paste once)</Label>
-            <div className="flex gap-2">
-              <Input id="mgn-url" placeholder={MGN_DEFAULT} value={mgnValue} onChange={(e) => setMgn(e.target.value)} className="h-10 font-mono text-xs" />
-              <Button type="button" className="h-10" disabled={savingLink || mgn === null} onClick={() => void saveLink()}>{savingLink ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Save"}</Button>
-            </div>
-            <p className="text-xs text-muted-foreground">Where your Join link sends licensed people after Galaxy. Must start with https://mgnagenthub.com/.</p>
-          </div>
+          {mgnLinkEditor}
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -276,6 +280,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
         <Input readOnly aria-label="Your contracting join link" value={joinUrl} className="max-w-lg" />
         <Button variant="outline" onClick={() => void copy(joinUrl, "Contracting link")}>Copy contracting link</Button>
       </div>}
+      {contracts && mgnLinkEditor}
       {checkingHub && <MgnProfileCheck key={checkingHub.agent_id} row={checkingHub} onClose={() => setCheckingHub(null)}
         onSaved={() => { setCheckingHub(null); void boardQ.refetch(); }} />}
 

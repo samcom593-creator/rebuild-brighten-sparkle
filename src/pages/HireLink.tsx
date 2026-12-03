@@ -222,6 +222,10 @@ export default function HireLink() {
         if (DEAD_LINK_CODES.has(code)) {
           setInvalid(code);
         } else {
+          if (code === "carrier_release_answer_required") {
+            setLicensedHire(true);
+            setLockedLicenseStatus("licensed");
+          }
           toast.error(acceptanceRefusalMessage(code, parsed?.email_hint));
         }
         if (onboardingPrepared) await onboardingPlayerRef.current?.cancel();
@@ -410,7 +414,7 @@ export default function HireLink() {
                   </span>
                   <span className="mt-0.5 block text-[12px] text-muted-foreground">
                     {lockedLicenseStatus === "licensed"
-                      ? "Your manager selected the fast-track contracting path."
+                      ? "Your licensed profile follows the fast-track contracting path."
                       : "Your manager selected the course → exam → fingerprints roadmap."}
                   </span>
                 </div>

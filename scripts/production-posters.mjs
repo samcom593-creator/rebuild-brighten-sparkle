@@ -241,9 +241,9 @@ if (!eligible) {
 await mkdir(output, { recursive: true, mode: 0o700 });
 const art = await graphics();
 const { drawProductionHeadline } = await import(pathToFileURL(path.join(repo, "shared/drawProductionHeadline.mjs")).href);
-const { leaderboardScore } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/leaderboard-score.ts")).href);
+const { leaderboardAward } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/leaderboard-score.ts")).href);
 const { teamScore } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/team-score.ts")).href);
-const channelScore = leaderboardScore(report.total_ap, report.agent_count);
+const channelScore = leaderboardAward(report.total_ap, report.agent_count);
 // Existing owner overrides already store the final poster amount.
 const teamAward = report.saved_award_total ?? teamScore(report.total_ap);
 const priorChannelRoster = new Set(report.producers.filter(p => p.ap >= 8000).slice(0, 3).map(p => p.id));

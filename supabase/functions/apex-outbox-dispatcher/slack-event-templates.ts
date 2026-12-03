@@ -15,7 +15,7 @@
 //     (policyholder) names, phones, emails and dates of birth are never read,
 //     so even a payload that smuggles them cannot reach a channel.
 
-import { leaderboardScore } from "./leaderboard-score.ts";
+import { leaderboardAward } from "./leaderboard-score.ts";
 import { type DealBoard, slackDealBoard } from "./daily-deal-board.ts";
 
 export const SLACK_TEMPLATED_EVENT_TYPES = [
@@ -290,8 +290,8 @@ export function renderSlackEventText(
     // Label that subtotal explicitly when the original snapshot hit its five-row cap.
     const complete = typeof p.teamAP === "number" && typeof p.agentCount === "number";
     const score = complete
-      ? leaderboardScore(Number(p.teamAP), Number(p.agentCount), "week").summary
-      : leaderboardScore(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length, "week").summary
+      ? leaderboardAward(Number(p.teamAP), Number(p.agentCount), "week").summary
+      : leaderboardAward(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length, "week").summary
           .replace("team award", entries.length === 5 ? "top 5 award" : "team award");
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.productionDashboard);
     return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n${score}\n<${url}|Open production dashboard>`;

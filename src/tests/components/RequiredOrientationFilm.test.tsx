@@ -31,6 +31,7 @@ describe("required onboarding playback", () => {
     expect(video.currentTime).toBe(19);
     video.currentTime = 138;
     fireEvent.seeking(video);
+    fireEvent.seeked(video);
     expect(video.currentTime).toBe(19);
     fireEvent.ended(video);
     expect(saveOrientation).not.toHaveBeenCalled();

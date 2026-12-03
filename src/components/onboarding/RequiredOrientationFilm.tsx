@@ -88,7 +88,8 @@ export function RequiredOrientationFilm({ film, start, autoPlay = false, onAdvan
           if (failedSave.current) { currentTarget.pause(); return; }
           void checkpoint(saved.current);
         }}
-        onSeeking={({ currentTarget }) => {
+        onSeeked={({ currentTarget }) => {
+          // Let the native seek settle before restoring the furthest watched position.
           if (currentTarget.currentTime > watched.current + 0.3) currentTarget.currentTime = watched.current;
         }}
         onRateChange={({ currentTarget }) => { if (currentTarget.playbackRate > 2) currentTarget.playbackRate = 2; }}

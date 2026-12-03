@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useConfirm } from "@/hooks/useConfirm";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +12,86 @@ import { looseSupabase } from "@/lib/looseSupabase";
 type Candidate = { agent_id: string; display_name: string };
 type PendingShare = { deal_id: string; writer_name: string; carrier_name: string | null; product: string | null; sale_date: string | null; partner_percent: number | null };
 
+type Split = {
+  deal_id: string; viewer_role: "writer" | "partner" | "manager"; writer_name: string;
+  partner_agent_id: string; partner_name: string; partner_initiated: boolean; used_partner_portal?: boolean;
+  partner_posted_at: string | null; writer_share_percent: number | null;
+  partner_proposed_share_percent: number | null; client_name: string | null; policy_number: string | null;
+};
+
+const otherShare = (percent: number) => Math.round(10000 - percent * 100) / 100;
+
+function usePostedSplit(dealId: string, viewerId: string) {
+  return useQuery({
+    queryKey: ["posted-deal-partner", viewerId, dealId],
+    queryFn: async () => {
+      const { data, error } = await looseSupabase.rpc<Split[]>("posted_deal_split", { p_deal_id: dealId });
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length > 1 || (data[0] && data[0].deal_id !== dealId)) {
+        throw new Error("Could not verify the split on this policy.");
+      }
+      return data[0] ?? null;
+    },
+  });
+}
+
+function SplitReadError({ retry }: { retry: () => void }) {
+  return <p role="alert" className="text-sm">Could not load the split. <button type="button" className="underline" onClick={retry}>Retry</button></p>;
+}
+
+export function SharedDealDetails({ dealId, viewerId, status }: { dealId: string; viewerId: string; status: string }) {
+  const split = usePostedSplit(dealId, viewerId);
+  if (split.isPending) return <p role="status" className="text-sm">Checking split…</p>;
+  if (split.isError) return <SplitReadError retry={() => void split.refetch()} />;
+  if (!split.data || split.data.viewer_role !== "partner") return <p className="text-sm">No shared deal is available.</p>;
+  const row = split.data;
+  return <section aria-label="Partner’s share" className="space-y-1 text-sm">
+    <p className="font-semibold">Shared with {row.writer_name}</p>
+    {row.client_name && <p>Insured: {row.client_name}</p>}
+    {row.policy_number && <p>Policy number: {row.policy_number}</p>}
+    <p>Recorded book status: {status}</p>
+    <Link className="inline-block underline" to="/dashboard#deal-carrier-status">Check carrier status on your dashboard</Link>
+    <p>Your share: {row.writer_share_percent == null ? `pending until ${row.writer_name} confirms` : `${otherShare(row.writer_share_percent)}%`}</p>
+  </section>;
+}
+
+function WriterSplit({ row }: { row: Split }) {
+  const queryClient = useQueryClient();
+  const askConfirm = useConfirm();
+  const [share, setShare] = useState(row.partner_proposed_share_percent == null ? "" : String(otherShare(row.partner_proposed_share_percent)));
+  const change = useMutation({
+    mutationFn: async (action: "confirm" | "remove") => {
+      const result = action === "remove"
+        ? await looseSupabase.rpc<string>("remove_partner_claim", { p_deal_id: row.deal_id })
+        : await looseSupabase.rpc<string>("attach_posted_deal_partner", {
+          p_deal_id: row.deal_id, p_partner_id: row.partner_agent_id, p_writer_share: Number(share), p_used_partner_portal: row.used_partner_portal ?? false,
+        });
+      if (result.error) throw result.error;
+      if (result.data !== row.deal_id) throw new Error("The split update could not be confirmed. Refresh to check the policy.");
+    },
+    onSuccess: () => invalidateOperationalTruth(queryClient),
+  });
+  const remove = async () => {
+    if (await askConfirm({ title: "Remove this assist?", description: `${row.partner_name} will be removed from this deal. Your original policy stays on your book.`, confirmText: "Remove assist", tone: "danger" })) {
+      change.mutate("remove");
+    }
+  };
+  return <section className="max-w-md space-y-2 text-sm" aria-label="Production split">
+    <p className="font-semibold">Shared with {row.partner_name}</p>
+    <p>{row.partner_posted_at ? "Partner posted their share." : "Split saved. Waiting for the partner to post their share."}</p>
+    {row.writer_share_percent != null ? <p>You {row.writer_share_percent}% · {row.partner_name} {otherShare(row.writer_share_percent)}%</p> : <>
+      <p className="font-medium">Production split pending</p>
+      {row.partner_proposed_share_percent != null && <p>{row.partner_name} proposed {row.partner_proposed_share_percent}% for themselves.</p>}
+      <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (!change.isPending) change.mutate("confirm"); }}>
+        <label className="block">Your production share (%)<Input required type="number" min="0.01" max="99.99" step="0.01" value={share} onChange={e => setShare(e.target.value)} /></label>
+        <Button type="submit" disabled={change.isPending || !share}>Confirm split</Button>
+      </form>
+      {row.partner_initiated && <Button type="button" variant="ghost" disabled={change.isPending} onClick={() => void remove()}>This agent was not on this sale</Button>}
+      {change.isError && <p role="alert">{errorMessage(change.error)}</p>}
+    </>}
+  </section>;
+}
+
 export function AddPostedDealPartner({ dealId, writerId }: { dealId: string; writerId: string }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -17,16 +99,7 @@ export function AddPostedDealPartner({ dealId, writerId }: { dealId: string; wri
   const [partner, setPartner] = useState<Candidate | null>(null);
   const [share, setShare] = useState("");
   const [partnerPortal, setPartnerPortal] = useState(false);
-  const splitKey = ["posted-deal-partner", writerId, dealId];
-  const split = useQuery({
-    queryKey: splitKey,
-    queryFn: async () => {
-      const { data, error } = await looseSupabase.from<{partner_posted_at: string | null}>("deal_comp_splits")
-        .select("partner_posted_at").eq("deal_id", dealId).eq("posting_agent_id", writerId).maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-  });
+  const split = usePostedSplit(dealId, writerId);
   const matches = useQuery({
     queryKey: ["deal-split-partners", writerId, search.trim()],
     enabled: open && !partner && search.trim().length >= 2,
@@ -48,13 +121,14 @@ export function AddPostedDealPartner({ dealId, writerId }: { dealId: string; wri
     },
     onSuccess: () => {
       toast.success("Partner added. They can post their share from Post a Deal.");
-      queryClient.setQueryData(splitKey, { partner_posted_at: null });
+      setOpen(false);
       invalidateOperationalTruth(queryClient);
     },
   });
   if (split.isPending) return <p role="status" className="text-sm">Checking split…</p>;
-  if (split.isError) return <p role="alert" className="text-sm">Could not load the split. <button type="button" className="underline" onClick={() => void split.refetch()}>Retry</button></p>;
-  if (split.data) return <p className="text-sm">{split.data.partner_posted_at ? "Partner posted their share." : "Split saved. Waiting for the partner to post their share."}</p>;
+  if (split.isError) return <SplitReadError retry={() => void split.refetch()} />;
+  if (split.data) return split.data.viewer_role === "writer"
+    ? <WriterSplit key={split.data.partner_agent_id} row={split.data} /> : null;
   if (!open) return <Button type="button" variant="outline" onClick={() => setOpen(true)}>Add split partner</Button>;
   return (
     <form className="max-w-md space-y-3 rounded-lg border p-3 text-sm" onSubmit={event => { event.preventDefault(); if (!attach.isPending && partner) attach.mutate(); }}>

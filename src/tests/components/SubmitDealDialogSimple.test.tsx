@@ -17,26 +17,27 @@ import path from "node:path";
 // a thenable builder that returns itself for any method and resolves empty: an
 // empty list, or null once .maybeSingle()/.single() has been called, the way
 // PostgREST answers a filter that matches no row.
-function chain(single = false): unknown {
-  const target = () => chain(single);
+const fixture = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, rpc: vi.fn() }));
+function chain(single = false, table = ""): unknown {
+  const target = () => chain(single, table);
   return new Proxy(target, {
     get(_t, prop) {
       if (prop === "then") {
-        return (resolve: (value: unknown) => void) => resolve({ data: single ? null : [], error: null, count: 0 });
+        return (resolve: (value: unknown) => void) => resolve({ data: single ? null : fixture.rows[table] ?? [], error: null, count: 0 });
       }
-      if (prop === "maybeSingle" || prop === "single") return () => chain(true);
-      return () => chain(single);
+      if (prop === "maybeSingle" || prop === "single") return () => chain(true, table);
+      return () => chain(single, table);
     },
     apply() {
-      return chain(single);
+      return chain(single, table);
     },
   });
 }
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => chain(),
-    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+    from: (table: string) => chain(false, table),
+    rpc: fixture.rpc.mockResolvedValue({ data: null, error: null }),
     storage: { from: () => ({ upload: vi.fn().mockResolvedValue({ error: null }), remove: vi.fn().mockResolvedValue({}) }) },
     auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) },
   },
@@ -45,6 +46,8 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" }, isAdmi
 vi.mock("@/hooks/useMyDownline", () => ({ useMyDownline: () => ({ data: [], isSuccess: true, isLoading: false }) }));
 vi.mock("@/lib/offlineQueue", () => ({
   enqueue: vi.fn(() => ({ ok: true, entry: { id: "local-1" } })),
+  markInFlight: () => () => {},
+  isInFlight: () => false,
   isOffline: () => false,
   isTransportError: () => false,
 }));
@@ -157,6 +160,62 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     fireEvent.click(split);
     expect(screen.getByLabelText("Your agreed production share (%)")).toHaveValue(null);
     expect(screen.getByRole("checkbox", { name: /partner’s carrier portal/ })).not.toBeChecked();
+  });
+
+  it.each([true, false])("submits the same policy through the form when the optional hint is available: %s", async (hintAvailable) => {
+    localStorage.clear();
+    fixture.rows.agents = [{ id: "assist", display_name: "Assist Example" }];
+    fixture.rows.carriers = [{ id: "carrier", name: "Fixture Life" }];
+    let wrongPartner = true;
+    fixture.rpc.mockImplementation(async (fn, args) => {
+      if (fn === "deal_policy_split_hint") return hintAvailable ? { data: true } : { error: { message: "Lookup unavailable" } };
+      if (fn === "deal_split_partner_candidates") return { data: [{ agent_id: "writer", display_name: "Writer Example" }] };
+      if (fn === "save_apex_deal_draft") return { data: { draftId: "draft" } };
+      if (fn !== "submit_apex_deal") return { data: null };
+      if (!args.p_payload.splitPartnerAgentId) return { error: { message: "This client or policy belongs to an active agent." } };
+      if (wrongPartner) return { error: { message: "This policy is already posted by a different agent than the one you selected." } };
+      return { data: { dealId: "original", status: "shared_recorded", partnerInitiated: true, sharePending: true } };
+    });
+    const onPosted = vi.fn();
+    renderDialog(<SubmitDealDialog trigger={<button>Open sale</button>} onPosted={onPosted}
+      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6025550100" }}
+      initialDeal={{ carrierName: "Fixture Life", product: "Term", policyNumber: "AP789123", monthlyPremium: 100, faceAmount: 100000 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open sale" }));
+    await screen.findByText("Fixture Life");
+    fireEvent.click(screen.getByRole("button", { name: "Referral" }));
+    await screen.findByText("Ready to post.");
+    fireEvent.blur(screen.getByLabelText("Policy number"));
+    await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith("deal_policy_split_hint", {
+      p_agent_id: "assist", p_carrier_id: "carrier", p_policy_number: "AP789123",
+    }));
+    if (!hintAvailable) {
+      await waitFor(() => expect(screen.queryByText(/Checking for a duplicate/)).toBeNull());
+      expect(screen.queryByRole("button", { name: "This was a comp split" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+      expect(await screen.findByText(/already on another active agent’s book/)).toBeInTheDocument();
+    }
+    fireEvent.click(await screen.findByRole("button", { name: "This was a comp split" }));
+    expect(screen.getByRole("checkbox", { name: "Comp split with another agent" })).toBeChecked();
+    const choosePartner = async () => {
+      fireEvent.change(screen.getByLabelText("Find split partner"), { target: { value: "Writer" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Writer Example" }));
+    };
+    await choosePartner();
+    fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+    expect(await screen.findByText(/different agent than the one you selected/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Find split partner")).toHaveValue("");
+    expect(onPosted).not.toHaveBeenCalled();
+    wrongPartner = false;
+    await choosePartner();
+    fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+    expect(await screen.findByText(/linked to your partner’s original deal/)).toBeInTheDocument();
+    expect(screen.getByText(/share is pending until the writing agent confirms/)).toBeInTheDocument();
+    expect(onPosted).toHaveBeenCalledTimes(1);
+    expect(fixture.rpc).toHaveBeenCalledWith("submit_apex_deal", expect.objectContaining({
+      p_agent_id: "assist", p_payload: expect.objectContaining({ policyNumber: "AP789123", splitPartnerAgentId: "writer" }),
+    }));
+    fixture.rows = {};
+    fixture.rpc.mockClear().mockResolvedValue({ data: null, error: null });
   });
 
   it("source: optional controls live inside the disclosure, the guard's pins survive, and there is one submit", () => {

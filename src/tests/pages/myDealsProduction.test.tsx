@@ -553,6 +553,17 @@ describe("Book of Business", () => {
     await waitFor(() => expect(requests.some((c) => c.table === "v_book_row_call_summary")).toBe(true));
   });
 
+  it("reads lead yield while the state breakdown is still loading", async () => {
+    let finishSummary!: () => void;
+    rpcOverride = (fn) => fn === "book_state_summary"
+      ? new Promise((resolve) => { finishSummary = () => resolve({ data: [], error: null }); })
+      : undefined;
+    renderPage();
+    await waitFor(() => expect(finishSummary).toBeTypeOf("function"));
+    await waitFor(() => expect(rpcCalls().some((call) => call.fn === "lead_state_yield")).toBe(true));
+    finishSummary();
+  });
+
   it("shows the carrier review from the deal link even when the full book times out", async () => {
     const dealId = "10000000-0000-4000-8000-000000000001";
     respond = bookResponder({ pages: () => ({ error: { message: "canceling statement due to statement timeout", code: "57014" } }) });

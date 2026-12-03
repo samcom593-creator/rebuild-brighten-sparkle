@@ -1,0 +1,403 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.045
+Welcome to Galaxy.
+
+00:00:01.160 --> 00:00:07.193
+By the end of this walkthrough, you’ll know where to find an assigned lead, how to connect your headset, what to do when a client wants a quote, and how to record a sale.
+
+00:00:07.308 --> 00:00:09.079
+Follow along with Galaxy open in one tab.
+
+00:00:09.194 --> 00:00:12.389
+Use your own ReadyMode login and your own Ethos agent portal in two more.
+
+00:00:12.767 --> 00:00:16.027
+Sign in at Galaxy Financial dot org with the same email you gave your manager.
+
+00:00:16.142 --> 00:00:17.358
+Home is your starting point.
+
+00:00:17.473 --> 00:00:21.824
+Open My Leads for your assigned work, Training for the field course, and Post a Deal when you have a written application.
+
+00:00:21.939 --> 00:00:23.390
+Your manager may see extra controls.
+
+00:00:23.505 --> 00:00:25.313
+The steps here follow the agent’s side of the site.
+
+00:00:25.700 --> 00:00:28.175
+Open My Leads and choose the assigned lead you’re actually working.
+
+00:00:28.290 --> 00:00:30.228
+Check the state and the contact information shown.
+
+00:00:30.343 --> 00:00:32.135
+Use the number Galaxy reveals for that record.
+
+00:00:32.250 --> 00:00:34.319
+If the number is unavailable, read the reason on the screen.
+
+00:00:34.434 --> 00:00:36.098
+Calling hours follow the lead’s local time.
+
+00:00:36.213 --> 00:00:38.560
+Seven-day access lets you plan a block on any day of the week.
+
+00:00:38.933 --> 00:00:40.443
+Before you dial, set up a short note.
+
+00:00:40.558 --> 00:00:42.708
+In My Leads, find the Note field beside the call result.
+
+00:00:42.823 --> 00:00:46.066
+Use three pieces: what the person needs, what happened, and what you agreed to do next.
+
+00:00:46.181 --> 00:00:47.184
+Here’s an example.
+
+00:00:47.299 --> 00:00:48.749
+Wants to compare two coverage amounts.
+
+00:00:48.864 --> 00:00:50.443
+Requested a call Friday at two Central.
+
+00:00:50.558 --> 00:00:53.496
+Save the note with the result, then open the record again and verify it’s there.
+
+00:00:53.867 --> 00:00:57.173
+For meeting notes, join a regular Galaxy Discord voice room with at least one other person.
+
+00:00:57.288 --> 00:01:00.083
+Each participant types slash room recording, chooses allow, and submits it.
+
+00:01:00.198 --> 00:01:01.670
+You’ll see the command written on screen.
+
+00:01:01.785 --> 00:01:03.833
+The recorder waits until everyone in the room has opted in.
+
+00:01:03.948 --> 00:01:05.713
+Once it joins, the bot transcribes the meeting.
+
+00:01:05.828 --> 00:01:07.386
+Audio stays on the Galaxy recorder.
+
+00:01:07.501 --> 00:01:10.018
+Only the text goes into the meeting owner’s private Fireflies Notebook.
+
+00:01:10.400 --> 00:01:12.851
+Type slash room recording and choose status to check the recorder.
+
+00:01:12.966 --> 00:01:15.247
+If someone new joins, capture pauses until they consent.
+
+00:01:15.362 --> 00:01:16.491
+To withdraw, choose stop.
+
+00:01:16.606 --> 00:01:17.950
+That discards the current segment.
+
+00:01:18.065 --> 00:01:20.539
+This does not remove notes already saved from an earlier segment.
+
+00:01:20.654 --> 00:01:23.080
+Completed notes appear in the meeting owner’s Fireflies Notebook.
+
+00:01:23.195 --> 00:01:26.139
+Ask the owner for access if you need an agreed action from the conversation.
+
+00:01:26.500 --> 00:01:28.418
+Sign in with the ReadyMode login assigned to you.
+
+00:01:28.532 --> 00:01:29.450
+Start on Break.
+
+00:01:29.565 --> 00:01:32.806
+Select the headset you intend to use in your browser and allow microphone access.
+
+00:01:32.920 --> 00:01:34.028
+Look at Phone Status.
+
+00:01:34.143 --> 00:01:35.310
+It needs to say Connected.
+
+00:01:35.424 --> 00:01:38.262
+Make a microphone test so you know the correct device is picking up sound.
+
+00:01:38.377 --> 00:01:41.641
+Plugging the headphones in tells you very little about which microphone the browser selected.
+
+00:01:42.000 --> 00:01:43.472
+Check that you are assigned to the right queue.
+
+00:01:43.587 --> 00:01:46.552
+Click the dialer status at the top if you need to review your queue availability.
+
+00:01:46.667 --> 00:01:48.865
+Move from Break to Ready when you can take a live conversation.
+
+00:01:48.980 --> 00:01:49.982
+Watch the countdown.
+
+00:01:50.097 --> 00:01:51.868
+Background Dialing means the dialer is working.
+
+00:01:51.983 --> 00:01:53.519
+Keep your headset on and the script open.
+
+00:01:53.634 --> 00:01:56.428
+When a call connects, read the lead details and listen before moving forward.
+
+00:01:56.800 --> 00:01:59.806
+If Phone Status drops or you get a phone connection error, go back to Break first.
+
+00:01:59.921 --> 00:02:02.673
+Open the wrench beside Phone Status and run the phone network test.
+
+00:02:02.788 --> 00:02:06.990
+Check the microphone permission, refresh once, and watch the status go from Initialized to Connecting to Connected.
+
+00:02:07.105 --> 00:02:08.129
+Then return to Ready.
+
+00:02:08.244 --> 00:02:10.967
+If it still fails, give your manager the error message and the time it occurred.
+
+00:02:11.333 --> 00:02:12.997
+Record the outcome before taking the next call.
+
+00:02:13.112 --> 00:02:15.587
+A requested callback gets the agreed date, time and time zone.
+
+00:02:15.702 --> 00:02:18.027
+A missed connection gets the matching unsuccessful-call result.
+
+00:02:18.142 --> 00:02:20.274
+An explicit request to stop contact gets Do Not Call.
+
+00:02:20.389 --> 00:02:22.885
+Confirm the result so the system can return to background dialing.
+
+00:02:23.000 --> 00:02:24.280
+When you step away, select Break.
+
+00:02:24.395 --> 00:02:26.223
+At the end of the shift, sign out to release your seat.
+
+00:02:26.600 --> 00:02:28.072
+Stay on Break while reviewing calls.
+
+00:02:28.187 --> 00:02:30.977
+In ReadyMode, open Reports, then Call Logs if your role has access.
+
+00:02:31.092 --> 00:02:33.289
+Set the date first, then select the agent and campaign.
+
+00:02:33.404 --> 00:02:36.516
+Narrow by duration, call type, source or file if you still have several matches.
+
+00:02:36.631 --> 00:02:38.995
+Match the time, result and contact before opening a recording.
+
+00:02:39.110 --> 00:02:41.329
+That matters when the same person has had several conversations.
+
+00:02:41.700 --> 00:02:43.107
+Play the matched recording from the row.
+
+00:02:43.222 --> 00:02:46.785
+Choose one behavior to listen for: the opener, discovery question, objection, or close.
+
+00:02:46.900 --> 00:02:50.164
+Write the time where the conversation changed, what you said, and the line you’ll try next.
+
+00:02:50.279 --> 00:02:53.628
+In Galaxy Training you can also use Top calls or your own graded calls when available.
+
+00:02:53.743 --> 00:02:55.635
+Rehearse that one change before returning to Ready.
+
+00:02:56.000 --> 00:03:00.373
+Before quoting, confirm the client’s state, coverage need and budget, and which products you are authorized to offer.
+
+00:03:00.488 --> 00:03:03.112
+In a multi-carrier quoter, restrict the carrier list to your appointments.
+
+00:03:03.227 --> 00:03:05.553
+For final expense select the F E X category.
+
+00:03:05.668 --> 00:03:08.953
+Enter the face amount, date of birth, state, build and nicotine details as asked.
+
+00:03:09.068 --> 00:03:11.324
+Different answers can change the available products and premiums.
+
+00:03:11.700 --> 00:03:15.455
+If a client mentions a health condition, use the health or drug lookup and read the follow-up questions.
+
+00:03:15.570 --> 00:03:20.946
+For example, if they disclose C O P D, the tool may ask about diagnosis, treatment, oxygen use or medications.
+
+00:03:21.061 --> 00:03:22.060
+Use their answers.
+
+00:03:22.174 --> 00:03:25.865
+Compare the actual product, coverage, premium and eligibility before opening the application.
+
+00:03:25.980 --> 00:03:27.175
+A quote is an estimate.
+
+00:03:27.290 --> 00:03:28.463
+The carrier makes the decision.
+
+00:03:28.833 --> 00:03:32.247
+In Ethos, sign in to your appointed agent account and open Quote and application.
+
+00:03:32.362 --> 00:03:34.298
+Select an available product and click Create quote.
+
+00:03:34.413 --> 00:03:37.613
+Enter the client’s information and coverage amount, then review the illustrated payment.
+
+00:03:37.728 --> 00:03:39.412
+Read the coverage and frequency back together.
+
+00:03:39.527 --> 00:03:45.415
+If they want to complete it themselves, use Share website or the quote-sharing option from your account so the application stays connected to the right agent.
+
+00:03:45.800 --> 00:03:49.362
+For an assisted application, choose Start application on the right product or continue from a quote.
+
+00:03:49.477 --> 00:03:52.890
+For a client already in the system, open Customers and find their existing application.
+
+00:03:53.005 --> 00:03:55.501
+Ask each question as presented and enter what the client tells you.
+
+00:03:55.616 --> 00:03:59.648
+The client handles their own signature and any payment or activation steps requested by Ethos.
+
+00:03:59.763 --> 00:04:02.555
+If the call drops, reopen the same customer and choose Resume Application.
+
+00:04:02.670 --> 00:04:04.056
+This keeps one application history.
+
+00:04:04.433 --> 00:04:07.057
+Back in Customers, open the application and read its actual status.
+
+00:04:07.172 --> 00:04:09.640
+Look for an outstanding signature, payment step, or carrier request.
+
+00:04:09.755 --> 00:04:11.206
+Record the next action in Galaxy.
+
+00:04:11.321 --> 00:04:14.563
+A submitted application, an approval and an in-force policy are different milestones.
+
+00:04:14.678 --> 00:04:17.004
+Before giving the client an update, check the carrier record again.
+
+00:04:17.119 --> 00:04:19.060
+Now take the written application back into Galaxy.
+
+00:04:19.433 --> 00:04:21.673
+Open Pipeline and search for the client before adding anyone.
+
+00:04:21.788 --> 00:04:23.260
+Match more than the name when necessary.
+
+00:04:23.375 --> 00:04:26.149
+If you find them, open that record and update the stage and next action.
+
+00:04:26.264 --> 00:04:28.800
+If they are new, use Add Client and verify their contact information.
+
+00:04:28.915 --> 00:04:31.645
+For a callback, record the time zone and what the client asked you to bring.
+
+00:04:31.760 --> 00:04:33.830
+Reopen the saved record to confirm the next action.
+
+00:04:34.200 --> 00:04:35.239
+Open Post a Deal.
+
+00:04:35.354 --> 00:04:37.722
+Select the existing client when the person is already in Galaxy.
+
+00:04:37.837 --> 00:04:39.181
+Confirm who you are posting for.
+
+00:04:39.296 --> 00:04:42.624
+Copy the carrier, product and policy or application identifier from the written record.
+
+00:04:42.739 --> 00:04:45.124
+A similar name or a remembered number can attach the wrong case.
+
+00:04:45.238 --> 00:04:48.481
+Enter the face amount and the premium per payment, then select the matching frequency.
+
+00:04:48.867 --> 00:04:50.081
+Here’s a practice example.
+
+00:04:50.196 --> 00:04:53.524
+A client pays seventy-five dollars monthly for twenty-five thousand dollars of coverage.
+
+00:04:53.639 --> 00:04:57.198
+Enter seventy-five as the monthly premium and twenty-five thousand as the face amount.
+
+00:04:57.313 --> 00:04:58.912
+Annual premium is nine hundred dollars.
+
+00:04:59.027 --> 00:05:02.077
+Entering nine hundred into the monthly field would multiply the production again.
+
+00:05:02.192 --> 00:05:03.920
+Match the sale and effective dates to the file.
+
+00:05:04.035 --> 00:05:05.719
+The sale date determines the production period.
+
+00:05:06.100 --> 00:05:10.047
+Check the lead source, payment details, draft day and policy status wherever the form requests them.
+
+00:05:10.162 --> 00:05:15.218
+If another agent shares the case, turn on Comp split with another agent, find the actual partner, and enter your agreed share if known.
+
+00:05:15.333 --> 00:05:17.167
+Mark whose carrier portal submitted the application.
+
+00:05:17.282 --> 00:05:20.993
+Read the client, carrier, identifier and amount back against the file once more before posting.
+
+00:05:21.367 --> 00:05:22.939
+Select Post and wait for Deal saved.
+
+00:05:23.054 --> 00:05:25.038
+Read the receipt and verify the case in My Deals.
+
+00:05:25.153 --> 00:05:29.073
+If the page says the submission is queued offline, reconnect and verify what saved before trying again.
+
+00:05:29.188 --> 00:05:32.064
+A board celebration or a delayed notification is separate from your receipt.
+
+00:05:32.179 --> 00:05:35.781
+Keep the carrier’s current status attached to the case, and put any follow-up in the client record.
+
+00:05:36.167 --> 00:05:37.888
+At the end of the block, sign out of ReadyMode.
+
+00:05:38.003 --> 00:05:41.861
+Check that each requested callback has a time and that each written case has one Galaxy record.
+
+00:05:41.976 --> 00:05:44.131
+For your next shift, pick one recording and one thing to improve.
+
+00:05:44.246 --> 00:05:47.041
+Open My Leads, set up your note, and take your first authorized call.
+
+00:05:47.156 --> 00:05:48.116
+Hold the standard.

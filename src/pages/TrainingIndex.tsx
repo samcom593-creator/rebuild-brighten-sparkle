@@ -28,12 +28,12 @@ import { Badge } from "@/components/ui/badge";
 
 const DESTINATIONS = [
   {
-    title: "Start Here: Galaxy Onboarding",
-    subtitle: "The official new-agent briefing for licensing, communication, meetings, and your next steps.",
-    href: "/get-licensed#apex-onboarding",
+    title: "Your first Galaxy shift",
+    subtitle: "Set up Discord meeting notes, connect ReadyMode, use Ethos and post a deal.",
+    href: "/dashboard/training/sales-course#field-guide",
     icon: PlayCircle,
     highlight: true,
-    badge: "New agent · 1:45",
+    badge: "Licensed agents · 5:49",
     external: false,
   },
   {

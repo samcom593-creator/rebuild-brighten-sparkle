@@ -76,6 +76,17 @@ describe("My Leads work list", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("shows a newly dropped pack after refreshing an already-open empty inbox", async () => {
+    db.leads = [];
+    renderPage();
+    await screen.findByText("No leads assigned to you yet.");
+    db.leads = [lead(4, { bundle_name: "Fresh pack" })];
+    fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
+    const row = await screen.findByTestId("lead-row");
+    expect(row).toHaveTextContent("Lead4");
+    expect(screen.getByRole("option", { name: "Fresh pack" })).toBeInTheDocument();
+  });
+
   it("opens only the first lead; every other lead is one line with no result buttons", async () => {
     renderPage();
     await screen.findAllByTestId("lead-row");

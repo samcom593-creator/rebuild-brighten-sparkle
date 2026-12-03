@@ -19,6 +19,7 @@ import { renderSlackEventText } from "./slack-event-templates.ts";
 import { firstDealEmail } from "./daily-deal-board.ts";
 import { renderHireEmail } from "./hire-email-template.ts";
 import { policySlackTarget } from "./slack-policy-routing.ts";
+import { checkDiscordNotificationReceipt, DiscordReceiptMissingError } from "../_shared/discord-message-receipt.ts";
 import { nanpRefusalReason, nanpTenDigits } from "../_shared/nanp-phone.ts";
 import { DEPARTED_AGENT_COLUMNS, isDepartedAgent } from "../_shared/departed.ts";
 import { dropOwnerMuted, loadOwnerMute } from "../_shared/owner-mute.ts";
@@ -422,6 +423,7 @@ async function callDiscordNotify(body: Record<string, unknown>, label: string): 
       `Discord webhook is dead (HTTP ${String(response.http_status ?? "?")}, code ${String(response.discord_code ?? "?")}); ${label} skipped`,
     );
   }
+  checkDiscordNotificationReceipt(response);
   if (response.ok === false || response.error) {
     throw new Error(`discord-webhook-notify: ${String(response.error ?? "reported failure")}`);
   }
@@ -1175,8 +1177,15 @@ async function dispatch(sb: any, event: any): Promise<DispatchResult> {
   }
   if (event.destination === "review") return { state: "delivered" };
   if (event.destination === "discord" || event.destination === "discord_subagency") {
-    const providerMessageId = await deliverDiscord(sb, event);
-    return { state: "delivered", providerMessageId, deliveryConfirmed: true };
+    try {
+      const providerMessageId = await deliverDiscord(sb, event);
+      return { state: "delivered", providerMessageId, deliveryConfirmed: true };
+    } catch (error) {
+      if (error instanceof DiscordReceiptMissingError) {
+        return { state: "manual_action_required", manualReason: error.message };
+      }
+      throw error;
+    }
   }
   // MP-HIRE-CELEBRATION: the hire email leg. Only agent.hired has an email
   // template; any other event_type on 'email' falls through to Unsupported

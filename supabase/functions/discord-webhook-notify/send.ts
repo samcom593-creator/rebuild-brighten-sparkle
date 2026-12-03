@@ -10,6 +10,8 @@
 //
 // Pure module (no Deno.serve, no Supabase client) so the deno test can drive it.
 
+import { DiscordReceiptMissingError, isDiscordMessageId } from "../_shared/discord-message-receipt.ts";
+
 export const DEAD_WEBHOOK_CODES: Readonly<Record<number, number>> = {
   404: 10015, // Unknown Webhook
   401: 50027, // Invalid Webhook Token
@@ -44,7 +46,7 @@ export async function sendToDiscord(
   webhookUrl: string,
   payload: Record<string, unknown>,
   deps: SendDeps = {},
-): Promise<{ httpStatus: number; messageId: string | null }> {
+): Promise<{ httpStatus: number; messageId: string }> {
   const fetchImpl = deps.fetchImpl ?? fetch;
   const sleep = deps.sleep ?? defaultSleep;
   const backoff = [0, 800, 2000, 5000];
@@ -69,14 +71,14 @@ export async function sendToDiscord(
       await sleep(wait);
       continue;
     }
-    if (res.ok || res.status === 204) {
-      const body = await res.text();
-      let messageId: string | null = null;
+    if (res.ok) {
+      let messageId: unknown;
       try {
-        messageId = String(JSON.parse(body)?.id ?? "") || null;
-      } catch { // empty-catch-allow:discord-204-has-no-json-body
-        // Discord may return 204 without a response body.
+        messageId = (await res.json())?.id;
+      } catch {
+        throw new DiscordReceiptMissingError();
       }
+      if (!isDiscordMessageId(messageId)) throw new DiscordReceiptMissingError();
       return { httpStatus: res.status, messageId };
     }
     const text = await res.text().catch(() => "");

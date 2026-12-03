@@ -17,7 +17,7 @@ Deno.serve(async req => {
   if (textbelt && /^[2-9]\d{2}[2-9]\d{6}$/.test(digits)) {
     try {
       const response = await fetch("https://textbelt.com/text", { method: "POST", signal: AbortSignal.timeout(15000),
-        body: new URLSearchParams({ key: textbelt, phone: "+1" + digits, message: `Galaxy priority inbox: ${pos} non-Ethos deals and ${rows.length-pos} recruiting handoffs need review. Open your Galaxy dashboard.` }) });
+        body: new URLSearchParams({ key: textbelt, sender: "Galaxy Financial", phone: "+1" + digits, message: `Galaxy Financial: ${pos} non-Ethos deals and ${rows.length-pos} recruiting handoffs need review. Open your Galaxy dashboard. Reply STOP to opt out.` }) });
       const body = await response.json();
       if (response.ok && body.success === true && body.textId) receipt = "textbelt:" + String(body.textId);
       else failure = "Textbelt refused SMS: " + String(body.error ?? response.status).slice(0,120);
@@ -37,7 +37,7 @@ Deno.serve(async req => {
   }
   for (const row of rows) {
     const { error: saveError } = await db.from("owner_sms_outbox").update({ provider_id: receipt, last_error: receipt ? null : failure,
-      available_at: new Date(Date.now() + (sid && from && secret ? 10 : 60) * 60000).toISOString() }).eq("item_id", row.item_id).eq("attempt", row.attempt);
+      available_at: new Date(Date.now() + (textbelt || (sid && from && secret) ? 10 : 60) * 60000).toISOString() }).eq("item_id", row.item_id).eq("attempt", row.attempt);
     if (saveError) return new Response("Unable to save delivery receipt", { status: 503 });
   }
   return Response.json({ claimed: rows.length, accepted: !!receipt, reason: receipt ? undefined : failure });

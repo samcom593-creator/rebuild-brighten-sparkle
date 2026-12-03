@@ -862,6 +862,16 @@ async function decide(text: string, rawSource: string, firstName: string | undef
   if (privateMessage && recruiting && (st.booked || history.some(h => h.intent === "sam_manual" || h.intent === "sam_thread"))) {
     return { ...silent(licensed ? "licensed" : "opportunity"), lead_score: 95 };
   }
+  const needsLicense = base.reply_path === "license_explain" ||
+    /\b(unlicensed|not (?:yet )?licensed|no (?:life insurance )?licen[cs]e|(?:do not|don't|dont) (?:yet )?have (?:a |my )?(?:life insurance )?licen[cs]e)\b/i.test(text) ||
+    (st.licenseAsked && NO_PATTERNS.some(pattern => pattern.test(text)));
+  if (privateMessage && needsLicense) {
+    const guide = "https://galaxyfinancial.org/get-licensed#licensing-video";
+    const shared = history.some(h => h.direction === "outbound" && h.body?.includes(guide));
+    const message = LINKS_OK ? `Galaxy’s state-by-state licensing guide walks through the steps: ${guide}`
+      : "Start with the life insurance licensing requirements for your state. Sam can help with the next step.";
+    return { intent: "opportunity", lead_score: 60, urgent: false, reply_path: "license_explain", auto_reply: shared ? null : message };
+  }
   if (privateMessage && recruiting && (PHONE_RE.test(text) || st.phone)) {
     return { ...base, intent: licensed ? "licensed" : "opportunity", lead_score: 98, urgent: true, reply_path: "llm",
       auto_reply: st.phone ? null : "Thanks, I’ve got your number. I’ll pass it to Sam." };
@@ -1182,7 +1192,12 @@ Deno.serve(async (req) => {
     const businessAsk = !!bc.reply_path && ["apply", "licensed", "licensed_team", "fitness", "mentorship", "rentals", "partnership", "license_explain"].includes(bc.reply_path) &&
       /\?|\b(how|what|where|when|can i|could i|do i|i want|i need|interested|sign me up|put me on|teach me|licen[cs]\w*)\b/i.test(text);
     if ((manual?.length || claimed?.length) && !businessAsk) {
-      if (!dryRun) try { await supabase.from("inbox_messages").insert({ source, direction: "inbound", external_id: subscriberId, sender_handle: senderHandle, body: text, intent: "sam_thread", auto_replied: false, raw_payload: { muted: "sam_manual" } }); } catch (e) { console.error("[manychat-webhook] muted inbound log failed", e); }
+      const prior = await fetchHistory(subscriberId, senderHandle);
+      const state = threadState(prior);
+      const recruitingThread = ["opportunity", "licensed", "licensed_team"].includes(state.threadIntent ?? "") || state.licenseAnswer === "yes" ||
+        prior.some(h => h.direction === "outbound" && /(?:number|call).{0,45}(?:join|galaxy|contract|part.time)|(?:join|galaxy|contract|part.time).{0,45}(?:number|call)/i.test(h.body ?? ""));
+      const handoff = recruitingThread && (PHONE_RE.test(text) || state.booked || state.licenseAnswer === "yes");
+      if (!dryRun) try { await supabase.from("inbox_messages").insert({ source, direction: "inbound", external_id: subscriberId, sender_handle: senderHandle, sender_name: senderName, body: text, intent: "sam_thread", auto_replied: false, raw_payload: { muted: "sam_manual", owner_handoff: handoff } }); } catch (e) { console.error("[manychat-webhook] muted inbound log failed", e); }
       return new Response(JSON.stringify({ ok: true, intent: "sam_thread", auto_reply: null, reply_path: null, muted: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
   }

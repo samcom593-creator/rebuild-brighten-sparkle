@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { RequiredSalesCourse } from "@/components/course/RequiredSalesCourse";
+import { readSalesCourse } from "@/lib/requiredSalesCourse";
 import { AgentTrainingVideo } from "@/components/onboarding/AgentTrainingVideo";
 import { FIELD_GUIDE } from "@/lib/onboardingMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -70,10 +73,39 @@ export default function CourseCatalog() {
       </div>
     );
   }
-  return <CourseLessons />;
+  return <AdmittedCatalog />;
 }
 
-function CourseLessons() {
+function AdmittedCatalog() {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const curriculum = useQuery({ queryKey: ["required-sales-course", user?.id], queryFn: readSalesCourse, enabled: !!user, staleTime: 60_000 });
+  const ids = useMemo(() => curriculum.data?.modules.map(m => m.id) ?? [], [curriculum.data]);
+  const extra = useQuery({
+    queryKey: ["additional-sales-modules", user?.id, ids],
+    enabled: !!user && ids.length === 6,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("onboarding_modules").select("id").eq("is_active", true);
+      if (error) throw new Error(error.message);
+      return (data ?? []).map(module => module.id).filter(id => !ids.includes(id));
+    },
+  });
+  const requested = params.get("module") ?? "";
+  const additional = params.get("curriculum") === "additional" || (requested && extra.data?.includes(requested));
+  if (additional && extra.data?.length) return <><div className="mx-auto max-w-7xl px-4 pt-3"><Button asChild variant="outline">
+    <Link to={TRAINING_ROUTES.fieldCourse}>Return to required sales course</Link></Button></div><CourseLessons requiredIds={ids} /></>;
+  return <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6">
+    <TrainingWorkspaceNav />
+    <h1 className="text-3xl font-bold">Free sales course</h1>
+    {!!extra.data?.length && <Button asChild variant="outline"><Link to="?curriculum=additional">Additional sales lessons</Link></Button>}
+    {extra.isError && <p role="alert">Additional sales lessons couldn’t load. <Button variant="ghost" onClick={() => void extra.refetch()}>Retry</Button></p>}
+    <RequiredSalesCourse />
+    <FieldGuide />
+  </main>;
+}
+
+function CourseLessons({ requiredIds }: { requiredIds: string[] }) {
   const brand = resolveBrand();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -229,7 +261,7 @@ function CourseLessons() {
     canReviewCourse,
     reviewMode,
     setReviewMode,
-  } = useOnboardingCourse(agentId);
+  } = useOnboardingCourse(agentId, requiredIds);
 
   useEffect(() => {
     if (identityLoading || loading || loadError || resumeSelectedRef.current || modules.length === 0) return;

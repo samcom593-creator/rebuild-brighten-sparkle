@@ -62,19 +62,19 @@ describe("daily recognition", () => {
     }));
     mount(true);
     fireEvent.click(await screen.findByRole("button", { name: "Edit production amount" }));
-    const input = screen.getByLabelText("Production amount ($)");
+    const input = screen.getByLabelText("Production before team bonus ($)");
     expect(input).toHaveValue("18898");
     fireEvent.change(input, { target: { value: "-300" } });
     expect(screen.getByRole("button", { name: "Save amount" })).toBeDisabled();
     fireEvent.change(input, { target: { value: "$23,250.75" } });
     fireEvent.click(screen.getByRole("button", { name: "Save amount" }));
-    const preview = await screen.findByRole("img", { name: /23,250.75 posted annual premium.*First month: Riley/ });
-    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: 23250.75, p_expected: null });
+    const preview = await screen.findByRole("img", { name: /33,251 team award.*First month: Riley/ });
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: 33251, p_expected: null });
     expect(screen.getByRole("link", { name: "Download PNG" })).toHaveAttribute("href", preview.getAttribute("src"));
     fireEvent.click(screen.getByRole("button", { name: "Edit production amount" }));
     fireEvent.click(screen.getByRole("button", { name: /Restore original/ }));
-    await screen.findByRole("img", { name: /18,898 posted annual premium/ });
-    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: null, p_expected: 23250.75 });
+    await screen.findByRole("img", { name: /28,898 team award/ });
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: null, p_expected: 33251 });
   });
   it("keeps other studio administrators in read-only mode", async () => {
     cards = [{ ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } }];
@@ -83,6 +83,35 @@ describe("daily recognition", () => {
     await screen.findByRole("link", { name: "Download PNG" });
     expect(api.rpc).toHaveBeenCalledWith("can_edit_award_poster");
     expect(screen.queryByRole("button", { name: "Edit headline" })).toBeNull();
+  });
+  it("marks a live edition in progress and reserves owner edits for settled posters", async () => {
+    const live = { ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } };
+    api.rpc.mockImplementation(async (fn: string) => ({ data: fn === "can_edit_award_poster" ? true : null, error: null }));
+    api.download.mockImplementation(async (key: string) => ({
+      data: key === path ? new Blob(["image"], { type: "image/png" }) :
+        { text: async () => JSON.stringify({ day, stage: "live", cards: [live] }) }, error: null,
+    }));
+    mount(true);
+    expect(await screen.findByText(/Day in progress/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Edit headline" })).toBeNull();
+  });
+  it("shows the cleared edition when a qualifying result is withdrawn", async () => {
+    api.download.mockResolvedValue({ data: { text: async () => JSON.stringify({ day, stage: "live", cards: [] }) }, error: null });
+    mount();
+    expect(await screen.findByText("No qualifying awards for this date.")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+  it("shows the team bonus exactly once on newly printed posters", async () => {
+    cards = [{ ...poster, summary: "$30,766 team award · includes $10,000 team bonus",
+      headlineBox: { x: 65, y: 400, width: 950, height: 88 }, amountBox: { x: 0, y: 160, width: 1080, height: 240 },
+      printedAmount: 30766, baseAmount: 20765.88 }];
+    mount();
+    expect(await screen.findByRole("img", { name: /30,766 team award/ })).toBeVisible();
+  });
+  it("rejects a video from another award date", async () => {
+    cards = [{ ...poster, videoPath: path.replace(day, "2026-10-01").replace(".png", ".mp4") }];
+    mount();
+    expect(await screen.findByRole("alert")).toHaveTextContent("could not be loaded");
   });
   it("rejects a cross-edition image without downloading it", async () => {
     cards = [{ ...poster, path: path.replace(day, "2026-10-01") }];

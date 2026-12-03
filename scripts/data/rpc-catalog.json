@@ -15383,6 +15383,18 @@
         "unnamed": false,
         "raw": "p_module_id uuid, p_answers jsonb, p_attempt_id uuid"
       }
+    ],
+    "galaxy_worker_workspace_admitted": [
+      {
+        "all": [
+          "p_user"
+        ],
+        "required": [
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid"
+      }
     ]
   }
 }

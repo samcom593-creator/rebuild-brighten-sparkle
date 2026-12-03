@@ -25,18 +25,24 @@ begin
   end if;
 end $$;
 
--- An existing calendar subscription is bound to one login. Restore the request context on return.
-create or replace function public.galaxy_calendar_feed_owner(p_token text)
-returns uuid language plpgsql security definer set search_path='' set "request.jwt.claim.sub"='' set "request.jwt.claims"='{}' as $$
-declare feed_owner uuid;
+-- Provider callbacks have their own credentials. Bind their work to the
+-- established owner and restore both supported JWT subject settings on exit.
+create or replace function public.galaxy_worker_workspace_admitted(p_user uuid)
+returns boolean language plpgsql security definer set search_path='' set "request.jwt.claim.sub"='' set "request.jwt.claims"='{}' as $$
 begin
-  select user_id into feed_owner from public.ics_feed_tokens where token=p_token;
-  if feed_owner is null then return null; end if;
-  perform set_config('request.jwt.claim.sub', feed_owner::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub',feed_owner,'role','authenticated')::text, true);
-  if public.galaxy_workspace_admitted() then return feed_owner; end if;
-  return null;
+  if p_user is null then return false; end if;
+  perform set_config('request.jwt.claim.sub', p_user::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',p_user,'role','authenticated')::text, true);
+  return public.galaxy_workspace_admitted();
 end $$;
+revoke all on function public.galaxy_worker_workspace_admitted(uuid) from public,anon,authenticated;
+grant execute on function public.galaxy_worker_workspace_admitted(uuid) to service_role;
+
+create or replace function public.galaxy_calendar_feed_owner(p_token text)
+returns uuid language sql stable security definer set search_path='' as $$
+  select t.user_id from public.ics_feed_tokens t
+  where t.token=p_token and public.galaxy_worker_workspace_admitted(t.user_id)
+$$;
 revoke all on function public.galaxy_calendar_feed_owner(text) from public,anon,authenticated;
 grant execute on function public.galaxy_calendar_feed_owner(text) to service_role;
 

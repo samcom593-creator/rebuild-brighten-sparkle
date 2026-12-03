@@ -66,15 +66,22 @@ export async function verifyCourseServices({db,id,signIn,value,migration}) {
     }
     await assert.rejects(()=>value("select public.galaxy_calendar_feed_owner('complete-token')"),/permission denied/);
     await assert.rejects(()=>value("select public.run_readymode_sync_if_due()"),/permission denied/);
+    await assert.rejects(()=>value("select public.galaxy_worker_workspace_admitted($1)",[id(2)]),/permission denied/);
+    await assert.rejects(()=>value("select public.galaxy_course_delivery_receipt('fixture','sent')"),/permission denied/);
   }
 
   // PostgREST may set an individual subject, a JWT claims document, or both.
   // The credential invokes the RPC with no human privilege of its own.
   await db.exec("reset role; set role service_role");
+  assert.equal(await value("select public.galaxy_course_delivery_receipt('fixture')"),false);
+  assert.equal(await value("select public.galaxy_course_delivery_receipt('fixture','sent')"),true);
+  assert.equal(await value("select public.galaxy_course_delivery_receipt('fixture','replayed')"),true);
   for (const originalSub of [id(1),""]) {
     const claims=JSON.stringify({role:"service_role",sub:id(1)});
     await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)",[originalSub,claims]);
     assert.equal(await value("select auth.uid()"),id(1));
+    assert.equal(await value("select public.galaxy_worker_workspace_admitted($1)",[id(2)]),true);
+    assert.equal(await value("select public.galaxy_worker_workspace_admitted($1)",[id(1)]),false);
     assert.equal(await value("select public.galaxy_calendar_feed_owner('complete-token')"),id(2));
     assert.equal(await value("select public.galaxy_calendar_feed_owner('pending-token')"),null);
     assert.equal(await value("select public.galaxy_calendar_feed_owner('unknown-token')"),null);

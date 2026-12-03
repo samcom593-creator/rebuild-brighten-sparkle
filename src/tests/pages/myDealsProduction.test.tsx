@@ -498,6 +498,21 @@ describe("Book of Business", () => {
     expect(rpcCalls().some((c) => c.fn === "production_attribution_exceptions")).toBe(false);
   });
 
+  it("shows the carrier review from the deal link even when the full book times out", async () => {
+    const dealId = "10000000-0000-4000-8000-000000000001";
+    respond = bookResponder({ pages: () => ({ error: { message: "canceling statement due to statement timeout", code: "57014" } }) });
+    rpcOverride = (fn) => fn === "posted_ethos_policy_review" ? Promise.resolve({
+      data: { state: "matched", can_write: true, notes: [], observation: {
+        bucket: "active", raw: "PREMIUM_PAYING", pre: null, last_seen: "2026-12-02", history: [],
+      } }, error: null,
+    }) : undefined;
+    renderPage(`/dashboard/production?deal=${dealId}`);
+    const review = await screen.findByRole("region", { name: "Ethos policy review" });
+    expect(await within(review).findByText(/Last seen at Ethos/)).toBeInTheDocument();
+    expect(await screen.findByText("The full deal details could not load.")).toBeInTheDocument();
+    expect(rpcCalls()).toContainEqual({ fn: "posted_ethos_policy_review", args: { p_deal_id: dealId } });
+  });
+
   it("does not claim to be looking for a deep-linked deal after the list failed", async () => {
     respond = bookResponder({ pages: () => ({ error: { message: "canceling statement due to statement timeout", code: "57014" } }) });
     renderPage("/dashboard/production?deal=r0040");

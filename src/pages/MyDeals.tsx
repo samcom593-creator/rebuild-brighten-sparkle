@@ -142,6 +142,10 @@ const policiesWord = (n: number) => (n === 1 ? "policy" : "policies");
 // way the old .limit(100) did.
 const PAGE = 60;
 
+function isPostedEthos(row: DealRow) {
+  return row.carrier?.trim().toLowerCase() === "ethos" && (row.origin === "apex_native" || row.origin === "shared_deal");
+}
+
 function DealRowItem({
   d,
   isOpen,
@@ -299,7 +303,7 @@ function DealRowItem({
               <p className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{d.row_key}</p>
             </div>
           </div>
-          {d.carrier?.trim().toLowerCase() === "ethos" && (d.origin === "apex_native" || d.origin === "shared_deal") && (
+          {!isFocus && isPostedEthos(d) && (
             <div className="px-4 pb-4">
               <EthosPolicyReview dealId={d.origin === "shared_deal" ? d.row_key.slice("shared-deal:".length) : d.row_key} />
             </div>
@@ -498,6 +502,8 @@ export default function MyDeals() {
     [deals, focusDealId],
   );
 
+  const focusHasPolicyReview = Boolean(focusedPostedId && focusIndex >= 0 && isPostedEthos(deals[focusIndex]));
+
   const focusLookup = useQuery({
     queryKey: ["deal-by-key", scopeKey, focusDealId],
     enabled: Boolean(focusDealId) && enabled && dealsLoaded && focusIndex < 0,
@@ -551,9 +557,9 @@ export default function MyDeals() {
   }, [focusDealId, focusIndex]);
 
   useEffect(() => {
-    if (!focusDealId || focusIndex < 0 || focusIndex + 1 > visible) return;
+    if (!focusDealId || focusHasPolicyReview || focusIndex < 0 || focusIndex + 1 > visible) return;
     focusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focusDealId, focusIndex, visible]);
+  }, [focusDealId, focusHasPolicyReview, focusIndex, visible]);
 
   const clearFocus = () => {
     const next = new URLSearchParams(searchParams);
@@ -789,6 +795,8 @@ export default function MyDeals() {
         }
       />
 
+      {/* The per-deal lookup checks access itself and can answer while the full book is loading. */}
+      {focusedPostedId && <EthosPolicyReview key={focusedPostedId} dealId={focusedPostedId} />}
       <PendingPolicyNumbers />
       <DealCoverageReviewQueue />
 
@@ -863,10 +871,9 @@ export default function MyDeals() {
                   </div>
                 )}
               </QueryState>
-              {focusLookup.isSuccess && !focusRow && focusedPostedId && <EthosPolicyReview dealId={focusedPostedId} />}
             </div>
           ) : dealsQuery.isError ? (
-            <span>That deal cannot be looked up until the list loads.</span>
+            <span>{focusedPostedId ? "The full deal details could not load." : "That deal cannot be looked up until the list loads."}</span>
           ) : (
             <span>Looking for the deal you opened.</span>
           )}

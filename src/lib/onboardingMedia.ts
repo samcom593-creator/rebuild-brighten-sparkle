@@ -1,5 +1,5 @@
 const ONBOARDING_MEDIA_BASE =
-  "https://galaxyfinancial.org/media/agent-training/2026-12-02";
+  "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/galaxy-orientation/2026-12-02";
 
 export const ONBOARDING_VIDEO = {
   title: "Welcome to Galaxy Financial",
@@ -13,7 +13,7 @@ export const ONBOARDING_VIDEO = {
 } as const;
 
 function trainingFilm(file: string, title: string, durationLabel: string) {
-  return { title, durationLabel, src: `${ONBOARDING_MEDIA_BASE}/${file}.mp4`, poster: `${ONBOARDING_MEDIA_BASE}/${file}.jpg`, captions: `/captions/galaxy-${file}.en.vtt` };
+  return { title, durationLabel, src: `/media/agent-training/2026-12-02/${file}.mp4`, poster: `/media/agent-training/2026-12-02/${file}.jpg`, captions: `/captions/galaxy-${file}.en.vtt` };
 }
 
 export const LICENSED_HANDOFF = trainingFilm("licensed-handoff", "Your next step in MGN Agent Hub", "0:56");

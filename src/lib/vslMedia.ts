@@ -3,7 +3,7 @@ import { LICENSING_VIDEO } from "@/lib/licensingMedia";
 import type { PublicRecruitingTrack } from "@/lib/publicRecruitingFlow";
 
 const VSL_MEDIA_BASE =
-  "https://galaxyfinancial.org/media/agent-training/2026-12-02";
+  "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/galaxy-orientation/2026-12-02";
 const BRAND = resolveBrand();
 
 const DURATION_SECONDS = 52;

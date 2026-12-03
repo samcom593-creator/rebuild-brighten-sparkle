@@ -17,7 +17,7 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 describe("public Galaxy producer video", () => {
   it("points at the published Galaxy recording, not a local or placeholder path", () => {
     expect(VSL_VIDEO.src).toBe(
-      "https://galaxyfinancial.org/media/agent-training/2026-12-02/producer-overview.mp4",
+      "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/galaxy-orientation/2026-12-02/producer-overview.mp4",
     );
     expect(VSL_VIDEO.poster).toMatch(/\/galaxy-vsl-poster\.jpg$/);
   });

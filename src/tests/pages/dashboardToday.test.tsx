@@ -144,7 +144,7 @@ describe("DashboardToday", () => {
     expect(screen.queryByText("Tomorrow Person")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Join" })).toHaveAttribute("href", "https://zoom.us/j/1");
     // REVENUE from the unified production view (the leaderboard's source), on the Phoenix key, agency-wide for staff.
-    expect(await screen.findByText("$2,000 ALP")).toBeInTheDocument();
+    expect(await screen.findByText("12,000 team score")).toBeInTheDocument();
     expect(screen.getByText("2 deals posted today")).toBeInTheDocument();
     expect(calls).toContainEqual({ table: "v_production_unified", method: "eq", args: ["posted_date", "2026-10-14"] });
     expect(calls).toContainEqual({ table: "v_production_unified", method: "neq", args: ["origin", "external_daily_gap"] });
@@ -193,7 +193,7 @@ describe("DashboardToday", () => {
     results.set("v_production_unified", ok([{ annual_premium: 2000 }]));
     const revenueAlert = screen.getByText("book is down").closest('[role="alert"]') as HTMLElement;
     fireEvent.click(within(revenueAlert).getByRole("button", { name: /retry/i }));
-    expect(await screen.findByText("$2,000 ALP")).toBeInTheDocument();
+    expect(await screen.findByText("12,000 team score")).toBeInTheDocument();
     expect(screen.getByText("1 deal posted today")).toBeInTheDocument();
     expect(screen.getAllByRole("alert")).toHaveLength(6);
     expect(screen.getAllByText("drafts are down").length).toBeGreaterThanOrEqual(1);
@@ -203,7 +203,7 @@ describe("DashboardToday", () => {
     allEmpty();
     results.set("v_production_unified", ok([{ annual_premium: 1200 }, { annual_premium: null }]));
     const first = renderPage();
-    expect(await screen.findByText("$1,200 ALP")).toBeInTheDocument();
+    expect(await screen.findByText("11,200 team score")).toBeInTheDocument();
     expect(screen.getByText("2 deals posted today, 1 without a premium amount")).toBeInTheDocument();
     first.unmount();
 
@@ -221,7 +221,7 @@ describe("DashboardToday", () => {
     expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
     expect(screen.getByText("0 open")).toBeInTheDocument();
     expect(await screen.findByText("No remaining meeting today")).toBeInTheDocument();
-    expect(await screen.findByText("$0 ALP")).toBeInTheDocument();
+    expect(await screen.findByText("10,000 team score")).toBeInTheDocument();
     expect(screen.getByText("0 deals posted today")).toBeInTheDocument();
     expect(await screen.findByText("No ready content")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open Content Command/ })).toHaveAttribute("href", "/dashboard/admin/content-command");
@@ -239,7 +239,7 @@ describe("DashboardToday", () => {
 
     renderPage();
 
-    expect(await screen.findByText("$500 ALP")).toBeInTheDocument();
+    expect(await screen.findByText("10,500 team score")).toBeInTheDocument();
     expect(screen.getAllByText("agents read failed")).toHaveLength(2);
     fireEvent.click(screen.getAllByRole("button", { name: /retry/i })[0]);
     expect(refetch).toHaveBeenCalledTimes(1);

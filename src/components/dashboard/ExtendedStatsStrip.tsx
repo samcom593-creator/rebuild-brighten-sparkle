@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowDownRight,
@@ -89,6 +90,9 @@ export function ExtendedStatsStrip({ agentId, title = "More numbers" }: Props) {
           .limit(1)
           .maybeSingle(),
       ]);
+
+      const productionError = todayRes.error ?? weekRes.error ?? priorWeekRes.error ?? monthRes.error;
+      if (productionError) throw productionError;
 
       const todayRows = (todayRes.data ?? []) as Array<{ annual_premium?: number | null; agent_id?: string | null; posted_at?: string | null }>;
       const weekRows = (weekRes.data ?? []) as Array<{ annual_premium?: number | null; posted_at?: string | null }>;
@@ -192,8 +196,8 @@ export function ExtendedStatsStrip({ agentId, title = "More numbers" }: Props) {
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         <StatCard
-          title="Today's ALP"
-          value={fmtMoney(data.todayALP)}
+          title={agentId ? "Today's ALP" : "Today’s team score"}
+          value={agentId ? fmtMoney(data.todayALP) : formatTeamScore(data.todayALP)}
           icon={CalendarDays}
           variant="primary"
           hint={`${data.todayDeals} deals · ${sourceHint}`}
@@ -227,8 +231,8 @@ export function ExtendedStatsStrip({ agentId, title = "More numbers" }: Props) {
         {data.team && (
           <>
             <StatCard
-              title="Agency Production"
-              value={fmtMoney(data.weekALP)}
+              title="Weekly team score"
+              value={formatTeamScore(data.weekALP)}
               icon={Trophy}
               variant="success"
               hint={`${data.team.closeRate}% close rate · WTD`}

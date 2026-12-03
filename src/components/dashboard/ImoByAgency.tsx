@@ -1,3 +1,4 @@
+import { formatTeamScore, teamScore } from "@/lib/teamScore";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -189,7 +190,7 @@ function ImoByAgencyContent({
       ? "Loading agency totals…"
       : imoQuery.isError
         ? `Agency totals did not load: ${(imoQuery.error as Error)?.message ?? "unknown error"}`
-        : "No production in this window.";
+        : `${formatTeamScore(0)} team score · No production in this window.`;
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-xs" role="status">
         <span className={imoQuery.isError ? "text-destructive" : "text-muted-foreground"}>{note}</span>
@@ -202,7 +203,7 @@ function ImoByAgencyContent({
     );
   }
 
-  const max = Math.max(1, ...imo.map((a) => a.alp));
+  const max = Math.max(1, ...imo.map((a) => teamScore(a.alp)));
   const periodTotal = imo.reduce((sum, agency) => sum + (exactWindow ? agency.alp : agency.alp_mtd ?? 0), 0);
   const periodLabel = exactWindow ? (windowLabel ?? "Selected period") : "Calendar MTD";
   const ovrOf = (a: Row) => (exactWindow ? a.est_owner_override_alp : a.est_owner_override_mtd) ?? 0;
@@ -214,7 +215,7 @@ function ImoByAgencyContent({
         {/* Home titles this block itself and shows the window once; it passes hideTitle. */}
         {!hideTitle && <h3 className="money-board__title">Total IMO by agency</h3>}
         {demo.isDemo && <Badge variant="outline" role="status">Demo figures</Badge>}
-        <p className="agency-production__total">{fmt(periodTotal)}<span>ALP</span></p>
+        <p className="agency-production__total">{formatTeamScore(periodTotal)}<span>Team score</span></p>
         <p className="money-board__note">{periodLabel}</p>
         {overrideTotal > 0 && <p className="agency-production__override">{fmt(overrideTotal)} <span>estimated override</span></p>}
       </div>
@@ -229,10 +230,10 @@ function ImoByAgencyContent({
                   {a.is_primary ? BRAND.legalName : a.agency}
                   {a.is_primary && <Badge variant="outline" className="border-primary/30 bg-primary/15 text-primary text-xs">MINE</Badge>}
                 </span>
-                <span className="agency-production__amount">{fmt(a.alp)}<span>{exactWindow ? "ALP" : "All-time ALP"}</span></span>
+                <span className="agency-production__amount">{formatTeamScore(a.alp)}<span>{exactWindow ? "Team score" : "All-time team score"}</span></span>
               </div>
               <div className="agency-production__bar" aria-hidden="true">
-                <div style={{ width: `${(a.alp / max) * 100}%` }} />
+                <div style={{ width: `${(teamScore(a.alp) / max) * 100}%` }} />
               </div>
               {exactWindow ? (
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -240,8 +241,8 @@ function ImoByAgencyContent({
                 </p>
               ) : (
                 <div className="mt-2 text-sm text-muted-foreground">
-                  <p>{(a.policies_30d ?? 0).toLocaleString()} policies · {fmt(a.alp_30d)} last 30 days</p>
-                  <p>{(a.policies_mtd ?? 0).toLocaleString()} policies · {fmt(a.alp_mtd)} calendar MTD</p>
+                  <p>{(a.policies_30d ?? 0).toLocaleString()} policies · {formatTeamScore(a.alp_30d)} team score in last 30 days</p>
+                  <p>{(a.policies_mtd ?? 0).toLocaleString()} policies · {formatTeamScore(a.alp_mtd)} team score this month</p>
                 </div>
               )}
               {(a.owner_override_pct ?? 0) > 0 && (

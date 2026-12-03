@@ -129,8 +129,7 @@ export const PostSubmitOnboardingVideo = forwardRef<
           if (video.duration > 0) setProgress(video.currentTime / video.duration);
         }}
         onEnded={() => void finish()}
-        onError={(event) => {
-          if (event.target !== event.currentTarget && event.target !== event.currentTarget.querySelector("source:last-of-type")) return;
+        onError={() => {
           failedRef.current = true;
           if (startedRef.current) void finish();
         }}
@@ -138,7 +137,7 @@ export const PostSubmitOnboardingVideo = forwardRef<
       >
         {ONBOARDING_VIDEO.ready ? (
           <>
-            <source src={ONBOARDING_VIDEO.src} type="video/mp4" />
+            <source src={ONBOARDING_VIDEO.src} type="video/mp4" onError={event => event.stopPropagation()} />
             <source src={ONBOARDING_VIDEO.backupSrc} type="video/mp4" />
             <track kind="captions" src={ONBOARDING_VIDEO.captions} srcLang="en" label="English" />
           </>

@@ -12,8 +12,11 @@ import { teamScore, formatPoints } from "@/lib/teamScore";
  *
  * ?m=-1 shows last month, the board that usually gets posted right after a month closes.
  */
+import { motion } from "framer-motion";
 import { Link, useSearchParams } from "react-router-dom";
 import { PartyPopper } from "lucide-react";
+import { LiveRankMovement, ProductionTrack } from "@/components/leaderboard/Standing";
+import "@/styles/workspace-motion.css";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { TonePill } from "@/components/ui/delight/ToneBubble";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
@@ -115,14 +118,18 @@ export default function BoardLive() {
                 Nobody has reached {formatMoney(board.minimum)} in {month} yet.
               </p>
             ) : (
-              <ol className="space-y-3">
+              <ol key={`${window}:${board.windowStart}:${board.windowEnd}`} className="standing-list">
                 {rows.map((r) => {
                   const tone = rankTone(r.rank);
                   const tenure = tenureLabel(r.firstPolicyDate, query.todayKey);
                   return (
-                    <li
+                    <motion.li
                       key={r.agentKey}
-                      className={cn("rounded-2xl border bg-card p-4 sm:p-5", tone ? TONE_CLASS[tone].border : "border-border")}
+                      layout="position"
+                      layoutDependency={r.rank}
+                      transition={{ layout: { duration: 0.36 } }}
+                      data-place={r.rank}
+                      className={cn("standing-row rounded-2xl border bg-card p-4 sm:p-5", tone ? TONE_CLASS[tone].border : "border-border")}
                     >
                       {/* One number sits beside the name at every width; with the income column the two
                           numbers get their own line on phones so neither is squeezed. */}
@@ -130,7 +137,7 @@ export default function BoardLive() {
                         <div className="flex min-w-0 items-center gap-3 sm:flex-1">
                           <span
                             className={cn(
-                              "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-lg font-bold tabular-nums",
+                              "standing-rank flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-lg font-bold tabular-nums",
                               tone ? cn(TONE_CLASS[tone].soft, TONE_CLASS[tone].text, TONE_CLASS[tone].border) : "border-border bg-muted text-muted-foreground",
                             )}
                           >
@@ -149,6 +156,7 @@ export default function BoardLive() {
                               <p className="text-lg font-bold leading-tight text-foreground [overflow-wrap:anywhere] sm:text-xl">{r.name ?? "—"}</p>
                             )}
                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <LiveRankMovement rank={r.rank} />
                               {tenure ? <TonePill tone="good">{tenure}</TonePill> : null}
                               {r.departed ? <TonePill tone="slate">Left the team</TonePill> : null}
                               <span className="text-sm tabular-nums text-muted-foreground">{plural(r.deals, "policy", "policies")}</span>
@@ -180,7 +188,8 @@ export default function BoardLive() {
                           ) : null}
                         </dl>
                       </div>
-                    </li>
+                      <ProductionTrack premium={r.ap} leader={leader?.ap ?? 0} />
+                    </motion.li>
                   );
                 })}
               </ol>

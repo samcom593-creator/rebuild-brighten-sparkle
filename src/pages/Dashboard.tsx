@@ -894,6 +894,10 @@ function ExecutiveDashboard({
 }
 
 export default function Dashboard() {
+  return <div className="home-screen"><DashboardContent /></div>;
+}
+
+function DashboardContent() {
   usePageTitle(`Dashboard ${APEX_BRAND.titleSuffix}`);
   const { user, isLoading, hasAgentRecord, isAdmin, isVaManager, isVa } = useAuth();
   const { effectiveRole, actualRole, isPreviewing, previewRole } = useRolePreview();

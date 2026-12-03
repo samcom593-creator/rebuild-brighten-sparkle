@@ -6,7 +6,7 @@ create table public.ethos_deal_review_notes (
   policy_key text not null,
   actor_id uuid not null,
   source text not null check (source in ('WhatsApp','Carrier portal','Phone','Other')),
-  reported_status text not null check (length(btrim(reported_status)) between 1 and 100),
+  reported_status text not null check (reported_status in ('Application started', 'Submitted', 'In review', 'Underwriting', 'Needs information', 'Pending', 'Approved', 'Awaiting issue', 'Awaiting initial premium', 'Active', 'Premium paying', 'At risk', 'Lapsed', 'Cancelled', 'Declined', 'Not taken', 'Withdrawn', 'Postponed', 'Other status')),
   note text not null check (length(note)<=1000),
   created_at timestamptz not null default now()
 );
@@ -53,11 +53,11 @@ insert into public.ethos_policy_status_observations(policy_key,observed_on,bucke
 
 -- Keep access attached to an existing deal. Possession of a number alone doesn't grant access.
 create function public.posted_ethos_review_scope(p_deal_id uuid)
-returns table (deal_id uuid, policy_key text, writer_id uuid, partner_id uuid, insured_key text, masked_insured text, annual_premium numeric, effective_date date, read_writer boolean, can_write boolean)
+returns table (deal_id uuid, policy_key text, writer_id uuid, partner_id uuid, insured_key text, masked_insured text, annual_premium numeric, effective_date date, posted_status text, read_writer boolean, can_write boolean)
 language sql stable security definer set search_path = '' as $$
   select d.id,public.fn_carrier_pn_key(d.policy_number),d.agent_id,s.partner_agent_id,
     public.fn_carrier_name_key(concat_ws(' ',d.client_first_name,d.client_last_name)),
-    lower(btrim(d.client_first_name) || ' ' || left(btrim(d.client_last_name),1)),d.annual_premium,d.effective_date,
+    lower(btrim(d.client_first_name) || ' ' || left(btrim(d.client_last_name),1)),d.annual_premium,d.effective_date,d.policy_status_standard,
     public.production_can_read_agent(d.agent_id),
     public.can_complete_pending_policy(d.agent_id) or
     (s.partner_agent_id is not null and public.can_complete_pending_policy(s.partner_agent_id))
@@ -77,6 +77,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'state',case when s.policy_key is null then 'number_pending'
                  when p.policy_key is null then 'awaiting_match'
                  when not coalesce(identity_ok.confirmed,false) then 'check_identity' else 'matched' end,
+    'posted_status',s.posted_status,
     'can_write',s.can_write and s.policy_key is not null,
     'policy_revision',md5(s.deal_id::text || ':' || s.policy_key),
     'last_import',(select max(run_at) from public.carrier_book_runs where carrier='Ethos' and ok),
@@ -86,8 +87,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
         order by e.observed_on desc,e.id desc) from public.ethos_policy_status_observations e
         where e.policy_key=p.policy_key),'[]'::jsonb)) end,
     'notes',coalesce((select jsonb_agg(jsonb_build_object('id',n.id,'source',n.source,'status',n.reported_status,
-       'note',n.note,'created_at',n.created_at) order by n.created_at desc,n.id)
-      from public.ethos_deal_review_notes n where n.deal_id=s.deal_id and n.policy_key=s.policy_key and (s.read_writer or n.actor_id=auth.uid())),'[]'::jsonb))
+       'note',case when s.read_writer or n.actor_id=auth.uid() then n.note end,'created_at',n.created_at) order by n.created_at desc,n.id)
+      from public.ethos_deal_review_notes n where n.deal_id=s.deal_id and n.policy_key=s.policy_key),'[]'::jsonb))
   from public.posted_ethos_review_scope(p_deal_id) s
   left join lateral (
     select cb.* from public.carrier_book_policies cb

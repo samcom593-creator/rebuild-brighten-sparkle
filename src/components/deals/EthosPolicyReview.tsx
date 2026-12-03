@@ -15,16 +15,18 @@ interface Observation {
 interface Review {
   state: "number_pending" | "awaiting_match" | "check_identity" | "matched";
   can_write: boolean;
+  posted_status: string | null;
   policy_revision: string | null;
   last_import: string | null;
   observation: Observation | null;
-  notes: { id: string; source: string; status: string; note: string; created_at: string }[];
+  notes: { id: string; source: string; status: string; note: string | null; created_at: string }[];
 }
 
 const label = (bucket: string, raw: string | null, pre?: string | null) =>
   carrierPolicyStatus({ carrier: "Ethos", bucket, rawStatus: raw, preStatus: pre }).statusLabel;
 const date = (value: string) => new Date(value.length === 10 ? value + "T12:00:00-07:00" : value)
   .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Phoenix" });
+const reportedStatuses = ["Application started", "Submitted", "In review", "Underwriting", "Needs information", "Pending", "Approved", "Awaiting issue", "Awaiting initial premium", "Active", "Premium paying", "At risk", "Lapsed", "Cancelled", "Declined", "Not taken", "Withdrawn", "Postponed", "Other status"];
 const field = "block w-full rounded-md border border-input bg-background px-2 py-2 text-sm";
 
 export function EthosPolicyReview({ dealId }: { dealId: string }) {
@@ -75,6 +77,7 @@ export function EthosPolicyReview({ dealId }: { dealId: string }) {
           : review.state === "number_pending" ? "Waiting for the policy number."
           : review.state === "check_identity" ? "Needs review. Confirm the insured and writing agent for this policy number."
           : "Awaiting a matching Ethos policy."}</p>
+        {!observed && review.posted_status && <p className="text-xs">Original deal entry · {review.posted_status.replaceAll("_", " ")}</p>}
         {!observed && review.last_import && <p className="text-xs text-muted-foreground">Last carrier import {date(review.last_import)}</p>}
         {!!observed?.history.length && <details>
           <summary className="cursor-pointer">Carrier status history</summary>
@@ -94,7 +97,10 @@ export function EthosPolicyReview({ dealId }: { dealId: string }) {
           <label className="block">Source<select className={field} value={source} disabled={save.isPending} onChange={event => setSource(event.target.value)}>
             {["WhatsApp", "Carrier portal", "Phone", "Other"].map(value => <option key={value}>{value}</option>)}
           </select></label>
-          <label className="block">Reported status<input className={field} maxLength={100} value={status} disabled={save.isPending} onChange={event => setStatus(event.target.value)} /></label>
+          <label className="block">Reported status<select className={field} value={status} disabled={save.isPending} onChange={event => setStatus(event.target.value)}>
+            <option value="">Select a status</option>
+            {reportedStatuses.map(value => <option key={value}>{value}</option>)}
+          </select></label>
           <label className="block">Review note (optional)<textarea className={field} maxLength={1000} value={note} disabled={save.isPending} onChange={event => setNote(event.target.value)} /></label>
           {save.isError && <p role="alert">Could not confirm this update. Retry, or reopen the review if the policy number changed.</p>}
           <div className="flex gap-2"><Button type="button" disabled={!status.trim() || save.isPending} onClick={() => save.mutate()}>

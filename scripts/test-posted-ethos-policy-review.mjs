@@ -17,7 +17,7 @@ await db.exec(`
   create function auth.uid() returns uuid language sql as $$select nullif(current_setting('fixture.user',true),'')::uuid$$;
   create table carriers(id uuid primary key,name text);
   create table deals(id uuid primary key,carrier_id uuid,duplicate_of_deal_id uuid,agent_id uuid,
-    client_first_name text,client_last_name text,policy_number text,annual_premium numeric,effective_date date);
+    client_first_name text,client_last_name text,policy_number text,annual_premium numeric,effective_date date,policy_status_standard text);
   create table deal_comp_splits(deal_id uuid primary key,partner_agent_id uuid);
   create table carrier_book_runs(carrier text,run_at timestamptz,ok boolean);
   create table carrier_book_policies(carrier text,policy_key text,policy_number text,external_id text,client_name text,
@@ -32,7 +32,7 @@ await db.exec(`
   create function fn_user_is_suspended(uuid) returns boolean language sql as $$select false$$;
 `);
 await run("insert into carriers values($1,'Ethos')",[carrier]);
-await run("insert into deals values($1,$2,null,$3,'Ana','Example','AZ-12345678',1200,'2026-11-01')",[sale,carrier,writer]);
+await run("insert into deals values($1,$2,null,$3,'Ana','Example','AZ-12345678',1200,'2026-11-01','Pending')",[sale,carrier,writer]);
 await run("insert into deal_comp_splits values($1,$2)",[sale,partner]);
 await run("insert into carrier_book_policies values('Ethos','az12345678','AZ12345678','54321091','Ana E.',$1,1200,'2026-11-01','pending',null,'APPROVED_INSTANT','2026-12-02')",[writer]);
 await db.exec(await readFile(new URL("../supabase/migrations/20261203063000_posted_ethos_policy_reviews.sql",import.meta.url),"utf8"));
@@ -48,7 +48,8 @@ assert.equal((await review()).notes.length,1);
 await assert.rejects(record(initial.policy_revision,id(8),"Pending"));
 await signIn(partner);
 assert.equal((await review()).observation.pre,"APPROVED_INSTANT");
-assert.equal((await review()).notes.length,0);
+assert.equal((await review()).notes[0].status,"In review");
+assert.equal((await review()).notes[0].note,null);
 await signIn(outsider);
 assert.equal(await review(),null);
 await assert.rejects(record(initial.policy_revision,id(7)));

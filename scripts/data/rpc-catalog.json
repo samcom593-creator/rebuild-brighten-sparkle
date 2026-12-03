@@ -3,6 +3,40 @@
   "_generated_by": "scripts/refresh-rpc-catalog.sh",
   "_note": "PostgREST resolves an RPC by name AND parameter names. A key the function does not declare is PGRST202, which supabase-js resolves with {error} rather than throwing.",
   "functions": {
+    "posted_ethos_policy_review": [
+      {
+        "all": [
+          "p_deal_id"
+        ],
+        "required": [
+          "p_deal_id"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid"
+      }
+    ],
+    "record_ethos_deal_review": [
+      {
+        "all": [
+          "p_deal_id",
+          "p_request_id",
+          "p_policy_revision",
+          "p_source",
+          "p_status",
+          "p_note"
+        ],
+        "required": [
+          "p_deal_id",
+          "p_request_id",
+          "p_policy_revision",
+          "p_source",
+          "p_status",
+          "p_note"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_request_id uuid, p_policy_revision text, p_source text, p_status text, p_note text"
+      }
+    ],
     "_agent_credentials_key": [
       {
         "all": [],

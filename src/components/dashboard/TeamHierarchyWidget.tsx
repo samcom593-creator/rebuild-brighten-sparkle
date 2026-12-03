@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -109,7 +110,7 @@ export function TeamHierarchyWidget() {
               {recruiters.reduce((a, r) => a + r.downline_size, 0)} total downline
             </Badge>
             <Badge variant="outline" className="border-amber-600/40 text-amber-300">
-              {fmtMoney(recruiters.reduce((a, r) => a + r.team_ap_mtd, 0))} team MTD
+              {formatTeamScore(recruiters.reduce((a, r) => a + r.team_ap_mtd, 0))} team score MTD
             </Badge>
           </div>
         </CardTitle>
@@ -133,8 +134,8 @@ export function TeamHierarchyWidget() {
                 <th className="text-right p-2 hidden sm:table-cell">Direct</th>
                 <th className="text-right p-2">Downline</th>
                 <th className="text-right p-2 hidden md:table-cell">Own AP MTD</th>
-                <th className="text-right p-2 hidden md:table-cell">Downline AP MTD</th>
-                <th className="text-right p-2">Team AP MTD</th>
+                <th className="text-right p-2 hidden md:table-cell">Downline score MTD</th>
+                <th className="text-right p-2">Team score MTD</th>
               </tr>
             </thead>
             <tbody>
@@ -157,10 +158,10 @@ export function TeamHierarchyWidget() {
                     {r.own_ap_mtd > 0 ? fmtMoney(r.own_ap_mtd) : "—"}
                   </td>
                   <td className="p-2 text-right tabular-nums hidden md:table-cell">
-                    {r.downline_ap_mtd > 0 ? fmtMoney(r.downline_ap_mtd) : "—"}
+                    {formatTeamScore(r.downline_ap_mtd)}
                   </td>
                   <td className="p-2 text-right tabular-nums font-bold">
-                    {fmtMoney(r.team_ap_mtd)}
+                    {formatTeamScore(r.team_ap_mtd)}
                   </td>
                 </tr>
               ))}

@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 import { parseHealthReport, summarizeHealth } from "../../../supabase/functions/_shared/system-health-report";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -44,7 +45,7 @@ async function loadStatusSnapshot(): Promise<string> {
   const todayAlp = ((deals.data || []) as Array<{ annual_premium?: number | null }>).reduce((sum, row) => sum + Number(row.annual_premium ?? 0), 0);
   const latestSync = syncRow.data as { finished_at?: string | null; started_at?: string | null } | null;
 
-  return `Applications Today: ${apps.count || 0} · Deals Today: ${deals.count || 0} · Today's ALP: $${Math.round(todayAlp).toLocaleString()} · Hires Today: ${hires.count || 0} · Last sync: ${latestSync?.finished_at || latestSync?.started_at || "unknown"}`;
+  return `Applications Today: ${apps.count || 0} · Deals Today: ${deals.count || 0} · Today's team score: ${formatTeamScore(deals.data && !deals.error ? todayAlp : null)} · Hires Today: ${hires.count || 0} · Last sync: ${latestSync?.finished_at || latestSync?.started_at || "unknown"}`;
 }
 
 async function queueOperatorTask(command: string, prompt: string): Promise<string | null> {

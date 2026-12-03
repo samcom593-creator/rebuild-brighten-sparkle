@@ -199,6 +199,18 @@ describe("contracting delivery · honest not_configured", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("parks a missing MGN profile before contacting the workbook", async () => {
+    const fetchImpl = vi.fn();
+    const outcome = await deliverEthosSheet(INTAKE.id, deps({
+      readSetting: async key => key === "ethos_agents_sheet" ? '{"sheet_id":"fixture","layout":"mgn"}' : "true",
+      googleCredential: "fixture", fetchImpl: fetchImpl as never,
+      loadIntake: async () => ({ ...INTAKE, profile_hold: "MGN Agent Hub profile needs verification" }),
+    }));
+    expect(outcome.state).toBe("manual_review");
+    expect(outcome.receipt).toEqual({ hold: "contract_profile" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("holds a review row out of the shared sheet even with a credential", async () => {
     const fetchImpl = vi.fn();
     const outcome = await deliverEthosSheet(INTAKE.id, deps({

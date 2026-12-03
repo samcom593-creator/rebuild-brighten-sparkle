@@ -134,7 +134,7 @@ describe("the hire screen", () => {
     render(<HireCelebrationProvider />);
     await settle();
     act(() => { send(2); send(3, { invited_by_manager_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", manager_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" }); });
-    await flush(HIRE_CELEBRATION_GAP_MS);
+    await flush();
     expect(screen.getByRole("status")).toHaveTextContent("Hire 2");
     expect(screen.getByRole("status")).not.toHaveTextContent("Hire 3");
     expect(state.play).toHaveBeenCalledTimes(1);

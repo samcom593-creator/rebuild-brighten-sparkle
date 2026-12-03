@@ -228,7 +228,8 @@ async function send(alert: any): Promise<{ email_id: string | null; sent_sms: bo
   // owns so no notification path silently skips. Discord + ntfy always go;
   // email + sms also when configured.
   const requested: string[] = alert.channels ?? ["email", "sms", "discord", "ntfy"];
-  const channels = new Set(alert.event_type === "dialer_access_requested"
+  const ownerOnly = alert.source === "owner_priority" || alert.source === "inbound_dm";
+  const channels = new Set(ownerOnly ? ["ntfy"] : alert.event_type === "dialer_access_requested"
     ? ["email"]
     : [...requested, "discord", "ntfy"]);
   // Personal-brand leads from sell4daddy.com (collaboration, fitness buyers, AI

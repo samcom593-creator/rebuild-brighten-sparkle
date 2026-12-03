@@ -377,15 +377,22 @@ export default function MyLeads() {
       );
     }
     const unlocking = reveal.isPending && reveal.variables?.item_id === lead.item_id;
+    const failure = reveal.isError && reveal.variables?.item_id === lead.item_id ? reveal.error : null;
+    const timedOut = failure && ("code" in failure && failure.code === "57014" || /timeout|timed out/i.test(failure.message));
     return (
-      <Button type="button" size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"}
-        className={cn("lead-phone-lock", workMode ? "h-12 w-full text-base" : "px-2 text-primary")}
-        aria-busy={unlocking}
-        disabled={reveal.isPending}
-        onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
-        data-testid={workMode ? "work-mode-reveal-number" : "lead-reveal-number"}>
-        <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : "Reveal number to call"}
-      </Button>
+      <span className={cn("inline-flex flex-col items-start", workMode && "w-full")}>
+        <Button type="button" size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"}
+          className={cn("lead-phone-lock", workMode ? "h-12 w-full text-base" : "px-2 text-primary")}
+          aria-busy={unlocking}
+          disabled={reveal.isPending}
+          onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
+          data-testid={workMode ? "work-mode-reveal-number" : "lead-reveal-number"}>
+          <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : failure ? "Retry number reveal" : "Reveal number to call"}
+        </Button>
+        {failure && <span role="alert" className="text-xs text-destructive">
+          {timedOut ? "The number lookup timed out. Tap to retry." : failure.message || "Could not reveal this number. Tap to retry."}
+        </span>}
+      </span>
     );
   }
 

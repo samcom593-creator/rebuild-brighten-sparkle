@@ -12,28 +12,27 @@ export type ProductionSpotlight = {
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const dayLabel = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-const runnersPerPage = 4;
-const boardPageMs = 2800;
+
+const boardPageMs = 1500;
 
 export function ProductionSpotlightSequence({ result, onClose }: { result: ProductionSpotlight; onClose: () => void }) {
   const winner = result.producer;
   const runners = result.leaders?.filter(row => row.id !== winner.id) ?? [];
-  const pages = result.leaders?.length ? Math.max(1, Math.ceil(runners.length / runnersPerPage)) : 0;
-  const [page, setPage] = useState(0);
+  const hasBoard = Boolean(result.leaders?.length);
+  const [showWinner, setShowWinner] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(false);
-  const onBoard = page < pages;
+  const onBoard = hasBoard && !showWinner;
   const avatar = photoFailed ? null : getAvatarUrl(winner.photo_url);
   const latestClose = useRef(onClose);
   useEffect(() => { latestClose.current = onClose; }, [onClose]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (onBoard) setPage(page + 1);
+      if (onBoard) setShowWinner(true);
       else latestClose.current();
-    }, onBoard ? boardPageMs : 5000);
+    }, onBoard ? boardPageMs : hasBoard ? 1500 : 3000);
     return () => window.clearTimeout(timer);
-  }, [onBoard, page]);
+  }, [onBoard, hasBoard]);
   const date = dayLabel.format(new Date(result.day));
-  const offset = page * runnersPerPage;
   return <Dialog open modal={false} onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent
       className="daily-spotlight p-0"
@@ -46,14 +45,13 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         <DialogDescription>{date} · Posted annual premium</DialogDescription>
         <ol className="daily-spotlight-ranks" aria-label="Ranked producers">
           <li className="daily-spotlight-rank-first"><span>01</span><b>{winner.name}</b><strong>{money.format(winner.ap)}</strong></li>
-          {runners.slice(offset, offset + runnersPerPage).map((person, index) =>
-            <li key={person.id} value={offset + index + 2} className="daily-spotlight-runner" style={{ "--drop-delay": `${index * 65}ms` } as CSSProperties}>
-              <span>{String(offset + index + 2).padStart(2, "0")}</span><b>{person.name}</b><strong>{money.format(person.ap)}</strong>
+          {runners.map((person, index) =>
+            <li key={person.id} value={index + 2} className="daily-spotlight-runner" style={{ "--drop-delay": `${index * 65}ms` } as CSSProperties}>
+              <span>{String(index + 2).padStart(2, "0")}</span><b>{person.name}</b><strong>{money.format(person.ap)}</strong>
             </li>)}
         </ol>
         <div className="daily-spotlight-board-footer">
-          {pages > 1 && <span>Page {page + 1} of {pages}</span>}
-          <button type="button" onClick={() => setPage(pages)}>Show top producer</button>
+          <button type="button" onClick={() => setShowWinner(true)}>Show top producer</button>
         </div>
       </div> : <div className="daily-spotlight-reveal">
         <div className="daily-spotlight-portrait" aria-hidden="true">

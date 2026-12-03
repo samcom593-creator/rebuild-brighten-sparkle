@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Clock3, FilePlus2, FileCheck2, Loader2, Plus, Search, Trash2, UserCheck, WifiOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { PendingSharedDeals } from "@/components/deals/PostedDealPartners";
 import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyDownline } from "@/hooks/useMyDownline";
@@ -1091,6 +1092,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               <p className="mt-2 text-xs text-muted-foreground">Approval applies only to the exact reviewed draft. Changes are checked again before posting.</p>
             </aside>}
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              {user?.id && !initialClient && !initialDeal && ownAgent.data?.id === selectedAgentId && <PendingSharedDeals userId={user.id} onPosted={() => setOpen(false)} />}
               {recovering && <p className="text-sm text-muted-foreground">Recovering saved draft…</p>}
               {recovered && !recovering && (
                 <div className="rounded-md border border-info/30 bg-info/5 px-3 py-2 text-sm text-info dark:text-info">

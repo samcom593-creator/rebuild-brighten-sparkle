@@ -1,6 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { LICENSED_HANDOFF } from "@/lib/onboardingMedia";
+import { FIELD_GUIDE, LICENSED_HANDOFF } from "@/lib/onboardingMedia";
+
+import { Link } from "react-router-dom";
+import { useOptionalAuth } from "@/hooks/useAuth";
+import { readOrientation, type OrientationStatus } from "@/lib/orientationProgress";
+import { RequiredOrientationFilm } from "./RequiredOrientationFilm";
 
 type Film = { src: string; poster: string; title: string; captions: string };
 
@@ -21,14 +26,30 @@ export function AgentTrainingVideo({ film, autoPlay = false, onEnded }: {
   );
 }
 
-export function LicensedHandoff({ onContinue }: { onContinue: () => void }) {
+export function LicensedHandoff({ onContinue, agentEmail }: { onContinue: () => void; agentEmail: string }) {
+  const auth = useOptionalAuth();
+  const hireId = auth?.user?.email && auth.user.email.toLowerCase() === agentEmail.trim().toLowerCase() ? auth.user.id : null;
+  const [receipt, setReceipt] = useState<{ userId: string; status: OrientationStatus } | null>(null);
+  const progress = hireId && receipt?.userId === hireId ? receipt.status : null;
+  // A manager can fill in a public form for someone else. Only credit the hire's own session.
+  useEffect(() => {
+    let active = true;
+    if (hireId) void readOrientation().then(status => {
+      if (active) setReceipt({ userId: hireId, status });
+    }).catch(() => { if (active) setReceipt(null); });
+    return () => { active = false; };
+  }, [hireId]);
   return (
     <section aria-label="Your contracting handoff" className="space-y-3 rounded-xl border border-primary/25 bg-card p-4">
       <h2 className="text-lg font-semibold">{LICENSED_HANDOFF.title}</h2>
       <p className="text-sm">Your assigned MGN link opens after the video. Complete your profile and the 21 assigned courses. Your manager can help with any requested carrier releases.</p>
-      <AgentTrainingVideo film={LICENSED_HANDOFF} autoPlay onEnded={onContinue} />
+      {progress?.film === "licensed-handoff"
+        ? <RequiredOrientationFilm film="licensed-handoff" start={progress.position} autoPlay
+            onAdvance={onContinue} />
+        : <AgentTrainingVideo film={LICENSED_HANDOFF} autoPlay onEnded={onContinue} />}
       <p className="text-sm text-muted-foreground">Full training starts Monday at 10 a.m. Central. Top producers recommend joining early. Stay on team calls as long as you like. Agents have lead access Monday through Sunday during permitted calling hours.</p>
       <Button type="button" onClick={onContinue}>Continue to MGN</Button>
+      <p className="text-sm">After contracting, return to Galaxy to finish <Link className="underline" to={FIELD_GUIDE.path}>{FIELD_GUIDE.title}</Link>.</p>
     </section>
   );
 }

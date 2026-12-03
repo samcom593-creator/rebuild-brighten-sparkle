@@ -1,3 +1,4 @@
+import { FIELD_GUIDE } from "@/lib/onboardingMedia";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import "./galaxy-guide.css";
 import { Link } from "react-router-dom";
@@ -28,12 +29,12 @@ import { Badge } from "@/components/ui/badge";
 
 const DESTINATIONS = [
   {
-    title: "Your first Galaxy shift",
-    subtitle: "Set up Discord meeting notes, connect ReadyMode, use Ethos and post a deal.",
-    href: "/dashboard/training/sales-course#field-guide",
+    title: FIELD_GUIDE.title,
+    subtitle: FIELD_GUIDE.description,
+    href: FIELD_GUIDE.path,
     icon: PlayCircle,
     highlight: true,
-    badge: "Licensed agents · 5:49",
+    badge: `Licensed agents · ${FIELD_GUIDE.durationLabel}`,
     external: false,
   },
   {

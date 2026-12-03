@@ -112,7 +112,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
       ) : handoffUrl ? (
         <>
           <p role="status" className="flex gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-primary" aria-hidden />Profile saved. Continue to MGN Agent Hub to complete contracting.</p>
-          <LicensedHandoff onContinue={() => window.location.assign(handoffUrl)} />
+          <LicensedHandoff agentEmail={values.email} onContinue={() => window.location.assign(handoffUrl)} />
         </>
       ) : (
         <form onSubmit={submit} noValidate className="galaxy-card space-y-4 border p-4 sm:p-5" aria-label="Contracting profile">

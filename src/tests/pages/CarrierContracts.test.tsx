@@ -87,12 +87,9 @@ describe("contract management workflow", () => {
     // their own details on the destination page, never in this handoff card.
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("form")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy MGN portal link" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Copy agent profile link" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Copy MGN portal link" }));
-    await waitFor(() => expect(writeText).toHaveBeenNthCalledWith(1, CONTRACTING_LINK_URL));
-    fireEvent.click(screen.getByRole("button", { name: "Copy agent profile link" }));
-    await waitFor(() => expect(writeText).toHaveBeenNthCalledWith(2, CONTRACTING_PROFILE_URL));
+    expect(screen.getByRole("button", { name: "Copy contracting link" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy contracting link" }));
+    await waitFor(() => expect(writeText).toHaveBeenNthCalledWith(1, CONTRACTING_PROFILE_URL));
     expect(CONTRACTING_PROFILE_URL).not.toBe(CONTRACTING_LINK_URL);
     expect(screen.getByRole("link", { name: "Grow my team" })).toHaveAttribute("href", "/dashboard/grow");
     expect(screen.getByRole("link", { name: "Open MGN portal" })).toHaveAttribute("href", CONTRACTING_LINK_URL);

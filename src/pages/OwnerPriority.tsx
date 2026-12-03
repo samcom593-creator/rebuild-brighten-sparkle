@@ -1,4 +1,4 @@
-import { LicensedCallbackQueue } from "@/components/dashboard/LicensedCallbackQueue";
+import { LicensedCallbackQueue, compareCallbacks, type Callback } from "@/components/dashboard/LicensedCallbackQueue";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,23 +7,36 @@ import { useSamPrivateAccess } from "@/hooks/useSamPrivateAccess";
 import { Button } from "@/components/ui/button";
 
 type Item = { callback_source: string | null; callback_url: string | null; callback_verified: boolean; callback_appointment_at: string | null; id: string; kind: "pos" | "recruit"; subject: string; detail: string | null; phone: string | null; carrier: string | null; happened_at: string; transcript_count: number; evidence_checked_at: string | null };
+function licensedCallbacks(items: Item[]): Callback[] {
+  return items.flatMap(item => item.callback_source && item.callback_url ? [{
+    id: item.id, person: item.subject, source: item.callback_source, source_url: item.callback_url,
+    phone: item.phone, reported_at: item.happened_at, registry_verified: item.callback_verified, appointment_at: item.callback_appointment_at,
+  }] : []).sort(compareCallbacks);
+}
 function usePriority() {
   const { allowed, userId } = useSamPrivateAccess();
   return useQuery({ queryKey: ["owner-priority", userId], enabled: allowed, refetchInterval: 20000, gcTime: 0,
     queryFn: async () => {
-      const { data, error } = await looseSupabase.from<Item>("owner_priority_items").select("id,kind,subject,detail,phone,carrier,happened_at,transcript_count,evidence_checked_at,callback_source,callback_url,callback_verified,callback_appointment_at").is("resolved_at", null).order("happened_at", { ascending: false });
-      if (error) throw error;
-      return data ?? [];
+      const rows = new Map<string, Item>();
+      const pageSize = 500;
+      for (let start = 0; ; start += pageSize) {
+        const { data, error } = await looseSupabase.from<Item>("owner_priority_items")
+          .select("id,kind,subject,detail,phone,carrier,happened_at,transcript_count,evidence_checked_at,callback_source,callback_url,callback_verified,callback_appointment_at")
+          .is("resolved_at", null).order("happened_at", { ascending: false }).order("id", { ascending: true }).range(start, start + pageSize - 1);
+        if (error) throw error;
+        for (const item of data ?? []) rows.set(item.id, item);
+        if (!data || data.length < pageSize) return [...rows.values()];
+      }
     } });
 }
 export function PriorityBanner() {
   const { allowed } = useSamPrivateAccess();
   const items = usePriority();
   if (!allowed || (!items.data?.length && !items.error)) return null;
-  const callbacks = items.data?.filter(item => item.callback_source) ?? [];
-  const first = callbacks.find(item => item.phone && !item.callback_appointment_at) ?? callbacks[0];
+  const callbacks = licensedCallbacks(items.data ?? []);
+  const first = callbacks[0];
   return <div role="alert" className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-400 bg-red-950 px-4 py-3 text-white">
-    <strong>{items.error ? "Priority inbox needs a connection" : first ? `${callbacks.length} licensed ${callbacks.length === 1 ? "callback" : "callbacks"} · ${first.subject}` : `${items.data!.length} open priority reviews`}</strong>
+    <strong>{items.error ? "Priority inbox needs a connection" : first ? `${callbacks.length} licensed ${callbacks.length === 1 ? "callback" : "callbacks"} · ${first.person}` : `${items.data!.length} open priority reviews`}</strong>
     <Link className="font-semibold underline" to="/dashboard/priority">{first ? "Open licensed callbacks" : "Review and take action"}</Link>
   </div>;
 }
@@ -69,10 +82,7 @@ export default function OwnerPriority() {
   const items = usePriority();
   return <main className="mx-auto max-w-4xl space-y-6 p-4"><h1 className="text-3xl font-bold">Priority inbox</h1>
     {items.isPending ? <p>Loading open reviews…</p> : items.isError ? <Button onClick={() => void items.refetch()}>Retry loading reviews</Button> :
-      <><LicensedCallbackQueue callbacks={items.data.filter(item => item.callback_source && item.callback_url).map(item => ({
-        id: item.id, person: item.subject, source: item.callback_source!, source_url: item.callback_url!,
-        phone: item.phone, reported_at: item.happened_at, registry_verified: item.callback_verified, appointment_at: item.callback_appointment_at,
-      }))} />{(["pos","recruit"] as const).map(kind => <section key={kind} className="space-y-3"><h2 className="text-xl font-bold">{kind === "pos" ? "POS leads · non-Ethos deals" : "Recruiting handoffs"}</h2>
+      <><LicensedCallbackQueue callbacks={licensedCallbacks(items.data)} />{(["pos","recruit"] as const).map(kind => <section key={kind} className="space-y-3"><h2 className="text-xl font-bold">{kind === "pos" ? "POS leads · non-Ethos deals" : "Recruiting handoffs"}</h2>
         {items.data.some(item => item.kind === kind && !item.callback_source) ? items.data.filter(item => item.kind === kind && !item.callback_source).map(item => <Review key={item.id} item={item} />) : <p>No open reviews.</p>}
       </section>)}</>}</main>;
 }

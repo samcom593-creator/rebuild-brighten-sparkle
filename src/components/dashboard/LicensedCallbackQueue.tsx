@@ -19,7 +19,7 @@ function rank(row: Callback) {
   if (!normalizePhoneForDial(row.phone)) return 2;
   return row.source === "Application" ? 1 : 0;
 }
-function compare(a: Callback, b: Callback) {
+export function compareCallbacks(a: Callback, b: Callback) {
   return rank(a) - rank(b) || Number(b.registry_verified) - Number(a.registry_verified)
     || (a.reported_at ?? "9999").localeCompare(b.reported_at ?? "9999") || a.person.localeCompare(b.person);
 }
@@ -39,7 +39,7 @@ export function LicensedCallbackQueue({ callbacks }: { callbacks: Callback[] }) 
     } catch { setError(`Couldn’t confirm the call for ${row.person}. Check the list and try again.`); }
     finally { setSaving(null); }
   }
-  const rows = [...callbacks].sort(compare);
+  const rows = callbacks;
   return <section id="licensed-callbacks" aria-labelledby="callback-heading" className="rounded-xl border border-primary/40 bg-card p-4 sm:p-5">
     <div className="flex items-center gap-2"><BellRing aria-hidden className="size-5 text-primary" /><h2 id="callback-heading" className="text-lg font-bold">Licensed recruit callbacks</h2></div>
     {error && <p role="alert">{error}</p>}{receipt && <p role="status">{receipt}</p>}

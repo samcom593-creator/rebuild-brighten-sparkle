@@ -53,6 +53,11 @@ begin
   perform set_config('galaxy.pos_batch','batch',true);
   create temporary table callback_current_keys(source_key text primary key) on commit drop;
   for x in select * from jsonb_to_recordset(p_rows) as v(source_key text,person text,source text,source_url text,phone text,registry_verified boolean,reported_at timestamptz,appointment_at timestamptz,application_id uuid,called_at timestamptz) loop
+    if x.source_key is null or (x.source='Application' and x.source_key is distinct from 'application:'||x.application_id::text)
+      or (x.source<>'Application' and x.source_key !~ '^(licensed-social:|recruit:)')
+      or exists(select 1 from public.owner_priority_items i where i.source_key=x.source_key and i.kind<>'recruit') then
+      raise exception 'Invalid recruiting callback identity';
+    end if;
     target:=x.source_key;
     if x.application_id is not null or x.phone is not null then
       select i.source_key into target from public.owner_priority_items i where i.kind='recruit' and (i.source_key=x.source_key or i.callback_application_id=x.application_id or (x.phone is not null and right(regexp_replace(i.phone,'[^0-9]','','g'),10)=right(regexp_replace(x.phone,'[^0-9]','','g'),10)))

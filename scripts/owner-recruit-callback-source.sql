@@ -1,7 +1,7 @@
 -- The caller embeds the existing, owner-scoped licensed calendar roster and verified social reports.
 with roster as materialized (/* LICENSED_ROSTER */), sam as (select '71826bba-5577-4810-a226-1f6f2ad5288a'::uuid id),
 social as (select * from jsonb_to_recordset(/* SOCIAL_REPORTS */) as s(source_key text,person text,source text,source_url text,phone text,handle text,reported_at timestamptz,called_at timestamptz)),
-apps as (select r.application_id,a.instagram_handle,lower(trim(a.email)) email,r.person,greatest(r.reported_at,a.license_approved_at) reported_at,r.registry_verified,a.phone from roster r join public.applications a on a.id=r.application_id),
+apps as (select r.application_id,a.instagram_handle,lower(trim(a.email)) email,r.person,greatest(r.reported_at,a.license_approved_at) reported_at,r.registry_verified,case when a.phone_bad_at is null then a.phone end phone from roster r join public.applications a on a.id=r.application_id),
 matched as (
   select s.*,m.application_id,m.email,m.registry_verified as verified,m.phone as app_phone from social s
   left join lateral (select a.* from apps a where (s.source='Instagram' and s.handle<>'' and lower(trim(leading '@' from a.instagram_handle))=s.handle)

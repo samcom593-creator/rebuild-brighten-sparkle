@@ -78,6 +78,8 @@ import { AgentCloudHome } from "@/components/dashboard/AgentCloudHome";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
 import { DealCarrierStatusCard } from "@/components/dashboard/DealCarrierStatusCard";
 import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
+// A producer with recovery cases due sees the count here, with a link to the queue.
+import { RecoveryCasesDueCard } from "@/components/dashboard/RecoveryCasesDueCard";
 // MP-MORNING-LEADS: a licensed agent with no state on file answers once and gets their leads.
 import { LeadStatePrompt } from "@/components/dashboard/LeadStatePrompt";
 import { LicensingStepPrompt } from "@/components/dashboard/LicensingStepPrompt";
@@ -997,6 +999,7 @@ export default function Dashboard() {
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <RecoveryCasesDueCard />
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>
@@ -1022,6 +1025,7 @@ export default function Dashboard() {
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <RecoveryCasesDueCard />
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>
@@ -1044,6 +1048,7 @@ export default function Dashboard() {
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <RecoveryCasesDueCard />
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>

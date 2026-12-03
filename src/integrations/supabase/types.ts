@@ -208762,6 +208762,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      client_service_due_count: { Args: never; Returns: number }
       closer_candidates: {
         Args: never
         Returns: {

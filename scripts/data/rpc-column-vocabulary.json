@@ -170,6 +170,7 @@
   "claim_unclaimed_lead": "applications",
   "cleanup_expired_idempotency_keys": "void",
   "client_birthday_wisher": "jsonb",
+  "client_service_due_count": "integer",
   "commission_ledger_reconcile": "jsonb",
   "commissions_dashboard": "jsonb",
   "confirm_contract_hub_profile": "void",

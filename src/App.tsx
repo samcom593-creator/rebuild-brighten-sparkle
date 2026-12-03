@@ -283,7 +283,8 @@ const MyPlaques = lazy(() => import("./pages/MyPlaques"));
 const EmailDeliveryLog = lazy(() => import("./pages/EmailDeliveryLog"));
 const CompTiersSettings = lazy(() => import("./pages/admin/CompTiersSettings"));
 const IntegrationsSettings = lazy(() => import("./pages/admin/IntegrationsSettings"));
-const MyDeals = lazy(() => import("./pages/MyDeals"));
+const loadMyDeals = () => import("./pages/MyDeals");
+const MyDeals = lazy(loadMyDeals);
 const SeminarControl = lazy(() => import("./pages/SeminarControl"));
 const ReferralSubmit = lazy(() => import("./pages/ReferralSubmit"));
 const ReferralPipeline = lazy(() => import("./pages/ReferralPipeline"));
@@ -401,13 +402,17 @@ function QueryShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   const dashboardHome = pathname === "/dashboard" || pathname === "/dashboard/";
+  const policyBook = pathname === "/dashboard/production" || pathname === "/dashboard/production/";
   useEffect(() => {
-    if (!dashboardHome) return;
-    // Download the home screen alongside its providers. The route still controls access and rendering.
+    if (!dashboardHome && !policyBook) return;
+    // Fetch the requested workspace alongside its providers. Its route still controls access.
     // empty-catch-allow:dashboard-prefetch — route rendering handles any chunk failure.
     loadAuthenticatedShell().catch(() => {});
-    if (user) loadDashboard().catch(() => {}); // empty-catch-allow:dashboard-prefetch
-  }, [dashboardHome, user]);
+    if (user) {
+      const loadPage = policyBook ? loadMyDeals : loadDashboard;
+      loadPage().catch(() => {}); // empty-catch-allow:dashboard-prefetch
+    }
+  }, [dashboardHome, policyBook, user]);
   return (
     <LazyQueryRoot>
       <Outlet />

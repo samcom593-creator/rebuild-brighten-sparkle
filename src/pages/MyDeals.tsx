@@ -500,7 +500,8 @@ export default function MyDeals() {
   });
   const leadYieldQuery = useQuery({
     queryKey: ["lead-state-yield"],
-    enabled: bookSettled && fullBook && stateSummaryQuery.isFetched,
+    // Independent reports can share the same start after the policy list and totals.
+    enabled: bookSettled && fullBook,
     staleTime: 10 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("lead_state_yield");
@@ -682,7 +683,7 @@ export default function MyDeals() {
     if (focusRow && !rows.some((r) => r.row_key === focusRow.row_key)) rows.push(focusRow);
     return rows.map((r) => ({ row_key: r.row_key, origin: r.origin, policy_number: r.policy_number, carrier: r.carrier, client_name: r.client_name }));
   }, [deals, visible, focusRow]);
-  const clientDetails = useBookClientDetails(shownRefs, bookSettled);
+  const clientDetails = useBookClientDetails(shownRefs, bookSettled && (!fullBook || stateSummaryQuery.isFetched));
   const soldKeys = useSoldCallKeys(bookSettled);
   const canWorkBook = Boolean(isAdmin || isManager);
 

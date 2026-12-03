@@ -87,6 +87,9 @@ describe("recorded call entry points", () => {
     }]);
     mount(<ReadyModeIntegration />);
     fireEvent.mouseDown(await screen.findByRole("tab", { name: /Today's calls/ }), { button: 0, ctrlKey: false });
+    const recording = await screen.findByRole("button", { name: "Open recording for Example Caller" });
+    expect(screen.queryByTestId("private-call-player")).toBeNull();
+    fireEvent.click(recording);
     expect(await screen.findByTestId("private-call-player")).toHaveAttribute("data-call-id", "internal-call-b");
     expect(screen.queryByRole("link", { name: "Listen" })).toBeNull();
     expect(supabase.functions.invoke).not.toHaveBeenCalled();

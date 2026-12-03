@@ -1,3 +1,4 @@
+import { formatPoints, formatTeamScore, teamScore } from "@/lib/teamScore";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -210,7 +211,7 @@ const TITLE_TONE: Record<string, string> = {
 
 const SORT_LABELS: Record<SortKey, string> = {
   rank: "Default rank",
-  monthly_production: "Monthly production",
+  monthly_production: "Monthly team score",
   active_agent_count: "Active agents",
   hires_this_month: "Hires this month",
   activation_rate: "Activation rate",
@@ -227,14 +228,6 @@ function numberValue(value: number | string | null | undefined): number | null {
 
 function fmtInt(value: number | null | undefined): string {
   return new Intl.NumberFormat("en-US").format(value ?? 0);
-}
-
-function fmtMoney(value: number | string | null | undefined): string {
-  const n = numberValue(value);
-  if (n === null) return "Insufficient data";
-  if (Math.abs(n) >= 1000000) return `$${(n / 1000000).toFixed(1)}M`;
-  if (Math.abs(n) >= 1000) return `$${(n / 1000).toFixed(1)}k`;
-  return `$${Math.round(n).toLocaleString("en-US")}`;
 }
 
 function fmtPct(value: number | string | null | undefined): string {
@@ -619,7 +612,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
         <MetricCard label="Licensed recruits" value={fmtInt(summary.licensed)} sub={`${fmtInt(summary.unlicensed)} unlicensed recruits`} icon={GraduationCap} />
         <MetricCard label="Stuck applicants" value={fmtInt(summary.stuck)} sub="Overdue, ghosted, or stalled licensing" icon={PhoneCall} />
         <MetricCard label="Coursework completion" value={fmtPct(summary.courseworkRate)} sub={`Activation ${fmtPct(summary.activationRate)}`} icon={ShieldCheck} />
-        <MetricCard label="Monthly production" value={fmtMoney(topBuilder?.monthly_production)} sub={topBuilder ? `Top leg: ${topBuilder.builder_name}` : "Insufficient data"} icon={BarChart3} />
+        <MetricCard label="Monthly team score" value={formatTeamScore(numberValue(topBuilder?.monthly_production))} sub={topBuilder ? `Top leg: ${topBuilder.builder_name}` : "Insufficient data"} icon={BarChart3} />
         <MetricCard label="Month growth" value={fastestGrowing && new Date().getDate() > 7 ? fmtPct(fastestGrowing.growth_rate) : "Building"} sub={new Date().getDate() > 7 ? (fastestGrowing?.builder_name ?? "Needs production history") : "Month just started"} icon={TrendingUp} />
         <MetricCard label="Top builder" value={topBuilder?.builder_name ?? "Insufficient data"} sub={topBuilder ? topBuilder.action_needed : "No builder data"} icon={Crown} />
         <MetricCard label="Fastest growing" value={fastestGrowing?.builder_name ?? "Insufficient data"} sub={fastestGrowing && new Date().getDate() > 7 ? fmtPct(fastestGrowing.growth_rate) : "Growth vs last month · from day 8"} icon={ArrowRight} />
@@ -695,7 +688,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                     <TableHead className="text-right">Unlicensed</TableHead>
                     <TableHead className="text-right">Coursework</TableHead>
                     <TableHead className="text-right">Activation</TableHead>
-                    <TableHead className="text-right">Production</TableHead>
+                    <TableHead className="text-right">Team score</TableHead>
                     <TableHead className="text-right">Growth</TableHead>
                     <TableHead className="text-right">Stuck</TableHead>
                     <TableHead>Referral</TableHead>
@@ -730,7 +723,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                         <TableCell className="text-right tabular-nums">{fmtInt(row.unlicensed_recruits)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtPct(row.coursework_completion_rate)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtPct(row.activation_rate)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{fmtMoney(row.monthly_production)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatTeamScore(numberValue(row.monthly_production))}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtPct(row.growth_rate)}</TableCell>
                         <TableCell className="text-right tabular-nums">
                           <span className={row.stuck_applicants > 0 ? "text-rose-400" : ""}>{fmtInt(row.stuck_applicants)}</span>
@@ -813,7 +806,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <MiniStat label="Rank" value={`#${Math.max(1, rankedRows.findIndex((row) => row.agent_id === selected.agent_id) + 1)}`} />
-                <MiniStat label="Monthly production" value={fmtMoney(selected.monthly_production)} />
+                <MiniStat label="Monthly team score" value={formatTeamScore(numberValue(selected.monthly_production))} />
                 <MiniStat label="Active agents" value={fmtInt(selected.active_agent_count)} />
                 <MiniStat label="Total downline" value={fmtInt(selected.total_downline_count)} />
                 <MiniStat label="New hires" value={fmtInt(selected.hires_this_month)} />
@@ -952,7 +945,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
 
       <div className="mt-5 grid gap-4 xl:grid-cols-2">
         <BarList title="Active agents by builder" rows={activeRows} value={(row) => row.active_agent_count} formatter={fmtInt} />
-        <BarList title="Monthly production by builder" rows={productionRows} value={(row) => numberValue(row.monthly_production) ?? 0} formatter={(value) => fmtMoney(value)} />
+        <BarList title="Monthly team score by builder" rows={productionRows} value={(row) => teamScore(numberValue(row.monthly_production) ?? 0)} formatter={formatPoints} />
         <BarList title="Stuck applicants by builder" rows={stuckRows} value={(row) => row.stuck_applicants} formatter={fmtInt} />
         <BarList
           title="Agency-owner qualification progress"

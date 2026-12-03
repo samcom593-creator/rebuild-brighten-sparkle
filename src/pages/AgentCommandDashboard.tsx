@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 // AgentCommandDashboard v4 — real data depth, no animation theater.
 //
 // Single high-density agent operating-system view. Pulls from:
@@ -1233,6 +1234,7 @@ function AgencyCommandView() {
     && periodSummary.dealCount === 0
     && (lkgRead?.deals ?? 0) > 0;
   const apDisplay = bookMidRebuild ? (lkgRead?.ap ?? 0) : periodSummary.totalAp;
+  const teamScoreDisplay = formatTeamScore(bookMidRebuild || periodDeals.data ? apDisplay : null);
   const apDealsDisplay = bookMidRebuild ? (lkgRead?.deals ?? 0) : periodSummary.dealCount;
 
   // ── Recent hires (last 14d) — surfaces just-hired agents who have
@@ -1959,7 +1961,7 @@ function AgencyCommandView() {
             href: string; delta?: number | null;
           }> = [
             {
-              icon: DollarSign, label: "Annual Premium", value: fmtUsd(apDisplay, true),
+              icon: DollarSign, label: "Team score", value: teamScoreDisplay,
               sub: bookMidRebuild
                 ? "Refreshing book… showing last good read"
                 : `${periodBounds.label} · ${fmtNum(apDealsDisplay)} deals`,
@@ -2193,19 +2195,19 @@ function AgencyCommandView() {
                         <p className="text-[12px] text-muted-foreground">{fmtNum(personalDeals)} deals · {periodBounds.label}</p>
                       </div>
                       <div className="p-4">
-                        <p className="text-[11px] uppercase tracking-[0.1em] font-bold text-muted-foreground">Team production</p>
-                        <p className="mt-1.5 text-[22px] font-bold tabular-nums text-primary">{fmtUsd(apDisplay, true)}</p>
+                        <p className="text-[11px] uppercase tracking-[0.1em] font-bold text-muted-foreground">Team score</p>
+                        <p className="mt-1.5 text-[22px] font-bold tabular-nums text-primary">{teamScoreDisplay}</p>
                         <p className="text-[12px] text-muted-foreground">{fmtNum(apDealsDisplay)} deals · {fmtNum(periodSummary.producingAgents)} producing</p>
                       </div>
                     </div>
                     <div className="p-4 sm:p-5">
                       <div className="flex items-start justify-between gap-3">
-                        <p className="text-[12px] uppercase tracking-[0.12em] font-bold text-muted-foreground">Month-to-date ALP</p>
+                        <p className="text-[12px] uppercase tracking-[0.12em] font-bold text-muted-foreground">Team score for this period</p>
                         <span className="text-[12px] text-muted-foreground">{periodBounds.label}</span>
                       </div>
-                      <p className="mt-1 text-[40px] leading-none font-bold tabular-nums text-primary">{fmtUsd(apDisplay, true)}</p>
+                      <p className="mt-1 text-[40px] leading-none font-bold tabular-nums text-primary">{teamScoreDisplay}</p>
                       <p className="mt-2 text-13 text-muted-foreground">
-                        Goal{" "}
+                        Premium goal{" "}
                         {goalEditing ? (
                           <input
                             autoFocus
@@ -2357,7 +2359,7 @@ function AgencyCommandView() {
                 <div className="rounded-lg border border-border bg-card p-4">
                   <p className="text-[12px] uppercase tracking-[0.12em] font-bold text-muted-foreground">{APEX_BRAND.shortName} briefing</p>
                   <ul className="mt-2.5 space-y-2 text-13 leading-snug">
-                    <li className="flex gap-2"><span className="text-primary">·</span><span>{fmtUsd(apDisplay, true)} ALP this month across {fmtNum(apDealsDisplay)} deals — {periodTrendPct != null && Number.isFinite(periodTrendPct) ? `${periodTrendPct > 0 ? "up" : "down"} ${Math.abs(periodTrendPct).toFixed(1)}% vs prior` : "no prior-period comparison yet"}.</span></li>
+                    <li className="flex gap-2"><span className="text-primary">·</span><span>{teamScoreDisplay} team score across {fmtNum(apDealsDisplay)} deals — {periodTrendPct != null && Number.isFinite(periodTrendPct) ? `posted premium ${periodTrendPct > 0 ? "up" : "down"} ${Math.abs(periodTrendPct).toFixed(1)}% vs prior` : "no prior-period comparison yet"}.</span></li>
                     <li className="flex gap-2"><span className="text-primary">·</span><span>{fmtNum(activeAgentsCount)} active agents in Skool of {fmtNum(contractedCount)} contracted — {fmtNum(periodSummary.producingAgents)} produced this period.</span></li>
                     <li className="flex gap-2"><span className="text-primary">·</span><span>{fmtNum(priCounts?.overdue_follow_ups ?? 0)} follow-ups overdue and {fmtNum(priCounts?.hot_licensing ?? 0)} applicants ready for a licensing push — the two biggest levers on next month's number.</span></li>
                   </ul>
@@ -2403,9 +2405,9 @@ function AgencyCommandView() {
           {/* The numbers · 4 big metrics */}
           <div className="grid gap-5 grid-cols-2 sm:grid-cols-4 mb-5">
             <div>
-              <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Annual Premium</p>
+              <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Team score</p>
               <p className="text-[32px] sm:text-[40px] leading-none font-black tabular-nums text-white">
-                {fmtUsd(periodSummary.totalAp, true)}
+                {teamScoreDisplay}
               </p>
               <p className="text-[11px] text-white/50 mt-1 tabular-nums">{periodBounds.label}</p>
             </div>
@@ -2743,8 +2745,8 @@ function AgencyCommandView() {
             {/* 4 inner glass tiles · the "more inner layer graphs" Sam asked for */}
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 mb-4">
               <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.06]">
-                <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">Total AP</p>
-                <p className="text-[24px] leading-none font-black tabular-nums text-emerald-300">{fmtUsd(periodSummary.totalAp, true)}</p>
+                <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">Team score</p>
+                <p className="text-[24px] leading-none font-black tabular-nums text-emerald-300">{teamScoreDisplay}</p>
               </div>
               <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.06]">
                 <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">Deals</p>
@@ -2927,7 +2929,7 @@ function AgencyCommandView() {
                   </div>
                 ) : (
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    <PipelineStat label="AP selected" value={fmtUsd(periodSummary.totalAp)} detail={`${fmtNum(periodSummary.dealCount)} trusted deals`} tone="success" />
+                    <PipelineStat label="Selected team score" value={teamScoreDisplay} detail={`${fmtNum(periodSummary.dealCount)} trusted deals`} tone="success" />
                     <PipelineStat label="Producers selected" value={fmtNum(periodSummary.producingAgents)} detail="Unique agents with trusted deals" />
                     <PipelineStat label="Avg AP / deal" value={fmtUsd(periodSummary.dealCount ? periodSummary.totalAp / periodSummary.dealCount : 0, true)} detail="Selected period efficiency" />
                     <PipelineStat label="Managers producing" value={fmtNum(periodSummary.managers.filter((m) => m.name !== "Direct to Sam / no manager").length)} detail={`${fmtNum(periodSummary.managers.length)} total buckets`} />
@@ -2944,7 +2946,7 @@ function AgencyCommandView() {
               <EmptyState icon={<Users className="h-6 w-6" />} title={`No manager production in ${periodBounds.label.toLowerCase()}`} />
             ) : (
               <>
-                <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-2">Manager production share · {fmtUsd(periodSummary.totalAp, true)} total</p>
+                <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-2">Manager production share · {fmtUsd(periodSummary.totalAp, true)} posted premium</p>
                 <div className="space-y-2">
                   {periodSummary.managers.map((m, i) => (
                     <div key={m.name} className="flex items-center gap-3">
@@ -3248,13 +3250,12 @@ function AgencyCommandView() {
                   <th className="text-right font-semibold py-2 px-2 hidden sm:table-cell" title="Requires manager_activity_daily view">Follow-ups</th>
                   <th className="text-right font-semibold py-2 px-2 hidden md:table-cell" title="Requires manager_activity_daily view">Licenses pushed</th>
                   <th className="text-right font-semibold py-2 px-2">Producers</th>
-                  <th className="text-right font-semibold py-2 px-2">ALP · MTD</th>
+                  <th className="text-right font-semibold py-2 px-2">Team score · MTD</th>
                   <th className="text-right font-semibold py-2 px-2 hidden lg:table-cell">At-risk</th>
                 </tr>
               </thead>
               <tbody>
                 {mgrRows.slice(0, 12).map((m) => {
-                  const teamAlp = Number(m.team_alp_mtd ?? 0);
                   const atRiskInTeam = riskRows.filter((r) => r.currently_dropping && r.manager_name === (m.manager_name ?? "")).length;
                   return (
                     <tr key={m.manager_id} className="border-b border-border/40 hover:bg-muted/60">
@@ -3264,7 +3265,7 @@ function AgencyCommandView() {
                       <td className="py-2 px-2 text-right tabular-nums text-muted-foreground hidden sm:table-cell" title="Requires manager_activity_daily view">—</td>
                       <td className="py-2 px-2 text-right tabular-nums text-muted-foreground hidden md:table-cell" title="Requires manager_activity_daily view">—</td>
                       <td className="py-2 px-2 text-right tabular-nums text-slate-100">{fmtNum(m.producing_team_mtd ?? 0)}</td>
-                      <td className="py-2 px-2 text-right font-bold tabular-nums text-emerald-400">{fmtUsd(teamAlp, true)}</td>
+                      <td className="py-2 px-2 text-right font-bold tabular-nums text-emerald-400">{formatTeamScore(m.team_alp_mtd)}</td>
                       <td className="py-2 px-2 text-right tabular-nums hidden lg:table-cell">
                         <span className={atRiskInTeam > 0 ? "text-rose-500 font-bold" : "text-muted-foreground"}>{fmtNum(atRiskInTeam)}</span>
                       </td>
@@ -3318,7 +3319,7 @@ function AgencyCommandView() {
               }> = [
                 {
                   title: "1. Production snapshot",
-                  metric: `${fmtUsd(periodSummary.totalAp, true)} · ${fmtNum(periodSummary.dealCount)} deals`,
+                  metric: `${teamScoreDisplay} team score · ${fmtNum(apDealsDisplay)} deals`,
                   href: "/dashboard/legacy",
                   bullets: periodSummary.producers.slice(0, 3).map((p) => ({ label: p.display_name, sub: `${fmtUsd(p.ap, true)} · ${fmtNum(p.deals)} deals` })),
                 },

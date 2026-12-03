@@ -24,6 +24,7 @@ import { DollarSign, Trophy, Users, Target, TrendingUp, RefreshCw, Sparkles, Fla
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { formatTeamScore } from "@/lib/teamScore";
 import { useAuth } from "@/hooks/useAuth";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { AccessDeniedPanel } from "@/components/AccessDeniedPanel";
@@ -270,7 +271,7 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
   const s = summary.data;
   const growth = Number(s?.growth_pct_mom ?? 0);
   const growthPositive = growth >= 0;
-  const totalPremium = Number(s?.total_premium_mtd ?? 0);
+  const totalPremium = s?.total_premium_mtd == null ? null : Number(s.total_premium_mtd);
   // Rolling-30d total, summed from the carrier rows themselves so the Share column
   // cannot disagree with the table it labels. Do NOT swap this for an MTD figure.
   const carrierTotalPremium = (carriers.data ?? []).reduce(
@@ -366,9 +367,9 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
         ) : (
           <>
             <div className="rounded-md border border-border bg-card p-4">
-              <p className="text-2xl font-bold tabular-nums text-success">{fmtUsd(totalPremium, true)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Production · MTD premium</p>
-              <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">{fmtUsd(totalPremium)}</p>
+              <p className="text-2xl font-bold tabular-nums text-success">{formatTeamScore(totalPremium)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Monthly team score</p>
+              <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">{totalPremium != null ? fmtUsd(totalPremium) + " posted premium" : "Premium unavailable"}</p>
             </div>
             <div className="rounded-md border border-border bg-card p-4">
               <p className="text-2xl font-bold tabular-nums text-foreground">{fmtNum(s?.total_deals_mtd)}</p>
@@ -706,10 +707,10 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
               <Skeleton className="mt-2 h-8 w-32" />
             ) : (() => {
               const apc = Number(s?.active_producers_30d ?? 0);
-              const per = apc > 0 ? totalPremium / apc : 0;
+              const per = totalPremium == null ? null : apc > 0 ? totalPremium / apc : 0;
               return (
                 <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                  <span className="text-2xl font-bold leading-none tabular-nums text-foreground">{fmtUsd(per, true)}</span>
+                  <span className="text-2xl font-bold leading-none tabular-nums text-foreground">{per == null ? "—" : fmtUsd(per, true)}</span>
                   <span className="text-[12px] text-muted-foreground">/ producer · 30d</span>
                 </div>
               );

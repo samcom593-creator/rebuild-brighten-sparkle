@@ -172,6 +172,7 @@ const EMPTY_FORM: DealForm = {
   effectiveDate: "",
   leadSource: "",
   policyStatus: "Issued, Not Paid",
+  policyStatusSelected: false,
   premiumMode: "monthly",
   paymentMethod: "",
   draftDay: "",
@@ -523,7 +524,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       const draft = data as unknown as { id: string; current_section: DealSection; payload: Partial<DealForm> & { splitPartnerName?: string } } | null;
       if (draft) {
         setDraftId(draft.id);
-        setForm((current) => ({ ...current, ...draft.payload }));
+        setForm((current) => ({ ...current, ...draft.payload,
+          policyStatusSelected: draft.payload.policyStatusSelected ?? Boolean(draft.payload.policyStatus),
+        }));
         if (usesOptionalDetails(draft.payload)) setDetailsOpen(true);
         if (draft.payload.splitPartnerAgentId) {
           setSplitOpen(true);
@@ -1040,7 +1043,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               {isEthos && <EthosPolicyReview key={receipt.dealId} dealId={receipt.dealId} />}
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Button asChild className="h-11 sm:h-10">
-                  <Link to={receipt.status === "shared_recorded" ? "/dashboard/production" : `/dashboard/production?deal=${encodeURIComponent(receipt.dealId)}`} onClick={() => setOpen(false)}>
+                  <Link to={`/dashboard/production?deal=${encodeURIComponent(receipt.status === "shared_recorded" ? "shared-deal:" + receipt.dealId : receipt.dealId)}`} onClick={() => setOpen(false)}>
                     {receipt.status === "shared_recorded" ? "View production" : "View deal"}
                   </Link>
                 </Button>

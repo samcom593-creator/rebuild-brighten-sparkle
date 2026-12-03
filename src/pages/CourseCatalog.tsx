@@ -22,7 +22,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { CourseQuiz } from "@/components/course/CourseQuiz";
 import { CourseTranscript } from "@/components/course/CourseTranscript";
@@ -50,7 +50,30 @@ function formatDuration(seconds: number | null): string {
   return `${minutes} min`;
 }
 
+function FieldGuide({ expanded = false }: { expanded?: boolean }) {
+  return (
+      <details id="field-guide" open={expanded || undefined} className="scroll-mt-24 rounded-xl border border-primary/25 bg-card p-4">
+        <summary className="cursor-pointer font-semibold">{FIELD_GUIDE.title} · {FIELD_GUIDE.durationLabel}</summary>
+        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">Galaxy, Discord meeting notes, ReadyMode, Ethos and posting a deal.</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
+      </details>
+  );
+}
+
 export default function CourseCatalog() {
+  const { hash, pathname } = useLocation();
+  if (hash === "#field-guide") {
+    return (
+      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6">
+        <TrainingWorkspaceNav />
+        <FieldGuide expanded />
+        <Button asChild variant="outline"><Link to={pathname}>Open course lessons</Link></Button>
+      </div>
+    );
+  }
+  return <CourseLessons />;
+}
+
+function CourseLessons() {
   const brand = resolveBrand();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -313,10 +336,7 @@ export default function CourseCatalog() {
         </Link>
       </Button>
 
-      <details id="field-guide" open={window.location.hash === "#field-guide" || undefined} className="scroll-mt-24 rounded-xl border border-primary/25 bg-card p-4">
-        <summary className="cursor-pointer font-semibold">{FIELD_GUIDE.title} · {FIELD_GUIDE.durationLabel}</summary>
-        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">Galaxy, Discord meeting notes, ReadyMode, Ethos and posting a deal.</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
-      </details>
+      <FieldGuide />
       <motion.section
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}

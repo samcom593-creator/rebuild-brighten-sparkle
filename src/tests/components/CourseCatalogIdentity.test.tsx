@@ -55,6 +55,15 @@ describe("CourseCatalog identity", () => {
     expect(log).toHaveBeenCalledWith("Training enrollment marker could not be saved:", mock.markerError);
     log.mockRestore();
   });
+  it("plays the standalone field guide without reading or writing a learner’s course history", () => {
+    render(<MemoryRouter initialEntries={["/dashboard/training/sales-course#field-guide"]}><CourseCatalog /></MemoryRouter>);
+    const video = screen.getByLabelText("Your first Galaxy shift");
+    expect(video.querySelector("track")).toHaveAttribute("kind", "captions");
+    expect(video.closest("details")).toHaveAttribute("open");
+    expect(screen.getByRole("link", { name: "Open course lessons" })).toHaveAttribute("href", "/dashboard/training/sales-course");
+    expect(mock.resolve).not.toHaveBeenCalled();
+    expect(mock.useCourse).not.toHaveBeenCalled();
+  });
   it.each(["error", "ambiguous", "history_review"])("shows %s identity without provisioning or showing empty progress", async status => {
     mock.resolve.mockResolvedValue({ status, message: "Training history needs review before continuing." });
     render(<MemoryRouter><CourseCatalog /></MemoryRouter>);

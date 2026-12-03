@@ -17,7 +17,7 @@ describe("isDeadEndLink: the Training Hub never sends an agent to a page they ca
   });
 });
 
-import { renameRetiredBrand, rewriteRetiredHost } from "@/lib/apexResourcesHub";
+import { catalogBrand, renameRetiredBrand, rewriteRetiredHost } from "@/lib/apexResourcesHub";
 
 describe("renameRetiredBrand: the retired company name never renders on the live Galaxy hub", () => {
   it("rewrites the retired COMPANY name and its website label", () => {
@@ -51,4 +51,11 @@ describe("rewriteRetiredHost: the retired apex-financial.org host is repointed a
     expect(rewriteRetiredHost("https://docs.google.com/document/d/abc")).toBe("https://docs.google.com/document/d/abc");
     expect(rewriteRetiredHost(undefined)).toBeUndefined();
   });
+});
+
+it("uses Galaxy on catalog labels and keeps the name of the teaching standard", () => {
+  expect(catalogBrand("APEX Onboarding Course")).toBe("Galaxy Onboarding Course");
+  expect(catalogBrand("APEX Agent Playbook")).toBe("Galaxy Agent Playbook");
+  expect(catalogBrand("Apex Script 3.0 — Senior Benefits")).toBe("Galaxy Script 3.0 — Senior Benefits");
+  expect(catalogBrand("The Apex Standard")).toBe("The Apex Standard");
 });

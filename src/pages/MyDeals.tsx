@@ -147,6 +147,22 @@ function isPostedEthos(row: DealRow) {
   return row.carrier?.trim().toLowerCase() === "ethos" && (row.origin === "apex_native" || row.origin === "shared_deal");
 }
 
+// Each matched row has a separate packet query. Mount the panel as its row
+// approaches the viewport, including rows reached by a deep link or keyboard.
+function BookCallPacket({ children }: { children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (visible || !row.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setVisible(true);
+    }, { rootMargin: "240px 0px" });
+    observer.observe(row.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  return <div ref={row} className="min-h-px px-3 pb-3 md:pl-11">{visible && children}</div>;
+}
+
 function DealRowItem({
   d,
   isOpen,
@@ -270,9 +286,9 @@ function DealRowItem({
           on the row itself, never behind the expand. Only admins and Aisha get keys, and
           the panel renders only for a client with a sold call on file. */}
       {soldCall && (
-        <div className="px-3 pb-3 md:pl-11">
+        <BookCallPacket>
           <SoldCallPanel phone={client?.phone} firstName={firstName} lastName={lastName} doNotCall={Boolean(client?.do_not_call || client?.flip_status === "do_not_call")} />
-        </div>
+        </BookCallPacket>
       )}
       {isOpen && (
         <>
@@ -425,12 +441,29 @@ export default function MyDeals() {
   // have failed since; the rows on hand still answer "is that deal loaded?".
   const dealsLoaded = dealsQuery.data !== undefined;
 
-  // Exact total for the list heading, independent of how many rows the list holds.
-  // head:true fetches no rows, only the Content-Range count. Same scope and the
-  // same filters as the list, so "loaded N of M" compares like with like.
-  const countQuery = useQuery({
+  // OVERHAUL-book (Sam, 2026-10-28: "it should be breakdown of people who are here and not people
+  // who aren't here"): the four tiles. book_of_business_counts() counts v_book_of_business by
+  // standing and status inside the caller's scope, and a manager or agent passes the same agent
+  // list the rows are filtered by, so each tile equals the list it opens.
+  const standingQuery = useQuery({
+    queryKey: ["book-standing", productionScopeKey],
+    enabled: enabled && dealsQuery.isFetched,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("book_of_business_counts", fullBook ? {} : { p_agent_ids: scopedAgentIds });
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("The book counts returned no result set.");
+      return summarizeStanding(data as StandingCountRow[]);
+    },
+  });
+  const standingSummary = standingQuery.data ?? null;
+
+  // The standing totals already count every policy in this viewer's scope.
+  // Only request a separate count for other filters or if the totals fail.
+  const useStandingCount = !stateFilter && !statusKey;
+  const fallbackCountQuery = useQuery({
     queryKey: ["deals-count", scopeKey, filterKey],
-    enabled,
+    enabled: enabled && dealsQuery.isFetched && (!useStandingCount || standingQuery.isError),
     queryFn: async () => {
       let query = supabase.from("v_book_of_business").select("row_key", { count: "exact", head: true });
       if (!fullBook) query = query.in("agent_id", scopedAgentIds);
@@ -446,30 +479,23 @@ export default function MyDeals() {
     },
   });
 
-  // OVERHAUL-book (Sam, 2026-10-28: "it should be breakdown of people who are here and not people
-  // who aren't here"): the four tiles. book_of_business_counts() counts v_book_of_business by
-  // standing and status inside the caller's scope, and a manager or agent passes the same agent
-  // list the rows are filtered by, so each tile equals the list it opens.
-  const standingQuery = useQuery({
-    queryKey: ["book-standing", productionScopeKey],
-    enabled,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("book_of_business_counts", fullBook ? {} : { p_agent_ids: scopedAgentIds });
-      if (error) throw error;
-      if (!Array.isArray(data)) throw new Error("The book counts returned no result set.");
-      return summarizeStanding(data as StandingCountRow[]);
-    },
-  });
-  const standingSummary = standingQuery.data ?? null;
+  const standingCount = useStandingCount && standingSummary
+    ? (standing ? standingSummary.byStanding[standing] : standingSummary.total)
+    : undefined;
+  const countQuery = standingCount === undefined || (standingQuery.isError && fallbackCountQuery.data !== undefined)
+    ? fallbackCountQuery
+    : { data: standingCount, isError: standingQuery.isError, error: standingQuery.error, refetch: standingQuery.refetch };
 
   // OVERHAUL-states (Sam, 2026-10-30: "show what states I should get, in order"): the book by client state,
   // for the full-book readers, who buy the leads. book_state_summary() counts v_book_of_business by
   // client_state inside the caller's scope, so a state's number is the list ?state= opens and the states add
   // up to the tiles. The lead lists (lead_state_yield) are slower and admin data: read after, cached longer.
+  // Give the policy list and its totals the database first. An unsuccessful
+  // read also settles, so each independent panel can still recover.
+  const bookSettled = enabled && dealsQuery.isFetched && standingQuery.isFetched;
   const stateSummaryQuery = useQuery({
     queryKey: ["book-state-summary"],
-    enabled: enabled && fullBook,
+    enabled: bookSettled && fullBook,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("book_state_summary", {});
@@ -479,7 +505,7 @@ export default function MyDeals() {
   });
   const leadYieldQuery = useQuery({
     queryKey: ["lead-state-yield"],
-    enabled: enabled && fullBook,
+    enabled: bookSettled && fullBook && stateSummaryQuery.isFetched,
     staleTime: 10 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("lead_state_yield");
@@ -661,18 +687,18 @@ export default function MyDeals() {
     if (focusRow && !rows.some((r) => r.row_key === focusRow.row_key)) rows.push(focusRow);
     return rows.map((r) => ({ row_key: r.row_key, origin: r.origin, policy_number: r.policy_number, carrier: r.carrier, client_name: r.client_name }));
   }, [deals, visible, focusRow]);
-  const clientDetails = useBookClientDetails(shownRefs, enabled);
-  const soldKeys = useSoldCallKeys();
+  const clientDetails = useBookClientDetails(shownRefs, bookSettled);
+  const soldKeys = useSoldCallKeys(bookSettled);
   const canWorkBook = Boolean(isAdmin || isManager);
 
   // MP-310 (Sam, 2026-10-28): what the dialer knows about every book row, so each sale is matched to its
   // transcript and the list can be filtered by it. v_book_row_call_summary is security_invoker over tables
   // gated by can_view_sold_calls(), so only Sam's admin logins and Aisha read rows; nobody else sends the query.
-  // Admins at once; Aisha once her sold-call keys answered (the same can_view_sold_calls() the view enforces).
+  // Load the dialer summary after the lead report finishes to avoid two full-book scans at once.
   const canViewCalls = !!isAdmin || soldKeys.ready;
   const callSummaryQuery = useQuery({
     queryKey: ["book-row-call-summary"],
-    enabled: canViewCalls && enabled,
+    enabled: canViewCalls && bookSettled && (!fullBook || leadYieldQuery.isFetched),
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await (looseSupabase

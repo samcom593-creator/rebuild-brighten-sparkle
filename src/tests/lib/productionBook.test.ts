@@ -172,7 +172,7 @@ describe("src/pages/MyDeals.tsx keeps the contracts", () => {
   it("keeps the MP-304 sold-call packet on the deal row itself, outside the expand (Sam 2026-10-15: nothing hidden)", () => {
     expect(page).toContain('import { SoldCallPanel } from "@/components/clients/SoldCallPanel";');
     // Rendered on the row, gated on a sold call being on file, and NOT inside the expanded-row branch.
-    expect(page).toMatch(/\{soldCall && \(\s*<div[^>]*>\s*<SoldCallPanel\s/);
+    expect(page).toMatch(/\{soldCall && \(\s*<BookCallPacket>\s*<SoldCallPanel\s/);
     const expanded = page.match(/\{isOpen && \(\s*<>([\s\S]*?)<\/>\s*\)\}/);
     expect(expanded?.[1] ?? "").not.toMatch(/<SoldCallPanel\s/);
     expect(page).toContain("const { firstName, lastName } = splitClientName(d.client_name);");

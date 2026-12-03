@@ -6,7 +6,7 @@ declare
   pack uuid := gen_random_uuid(); shared uuid := gen_random_uuid(); topup uuid := gen_random_uuid();
   newer uuid := gen_random_uuid(); prospect uuid := gen_random_uuid(); callback_item uuid := gen_random_uuid();
   shared_item uuid := gen_random_uuid(); dnc_item uuid := gen_random_uuid();
-  pipeline_item uuid := gen_random_uuid(); cutoff timestamptz;
+  declined uuid := gen_random_uuid(); pipeline_item uuid := gen_random_uuid(); cutoff timestamptz;
 begin
   if current_setting('galaxy.fixture',true) is distinct from 'on' then raise exception 'Disposable fixture required'; end if;
   insert into auth.users(id) values(idle),(working),(fresh);
@@ -14,7 +14,7 @@ begin
     (topup,'Top-up','client_leads'),(newer,'New','client_leads');
   insert into public.lead_bundle_items(id,bundle_id,phone10,status) values
     (prospect,pack,'6025550110','new'),(callback_item,pack,'6025550111','callback'),
-    (dnc_item,pack,'6025550115','do_not_call'),(pipeline_item,pack,'6025550116','new'),
+    (declined,pack,'6025550117','not_interested'),(dnc_item,pack,'6025550115','do_not_call'),(pipeline_item,pack,'6025550116','new'),
     (shared_item,shared,'6025550112','new'),(gen_random_uuid(),topup,'6025550113','new'),(gen_random_uuid(),newer,'6025550114','new');
   insert into public.lead_bundle_grants(user_id,bundle_id,granted_at) values
     (idle,pack,now()-interval '48 hours'),(idle,shared,now()-interval '48 hours'),
@@ -39,10 +39,10 @@ begin
     then raise exception 'An inactive holder retained assignments or automatic eligibility'; end if;
   if not exists(select 1 from public.lead_bundle_items where id=prospect and removed_at is not null)
     or not exists(select 1 from public.lead_bundle_items where id=callback_item and removed_at is null)
-    or (select count(*) from public.lead_bundle_items where id in(dnc_item,pipeline_item) and removed_at is null)<>2
+    or (select count(*) from public.lead_bundle_items where id in(dnc_item,pipeline_item,declined) and removed_at is null)<>3
     or not exists(select 1 from public.lead_bundle_items where id=shared_item and removed_at is null)
     or not exists(select 1 from public.lead_bundle_grants where user_id=working and revoked_at is null)
-    then raise exception 'Incorrect return, callback retention or shared grant'; end if;
+    then raise exception 'Incorrect return, decline or callback retention, or shared grant'; end if;
   if not exists(select 1 from public.lead_bundles where id=topup and archived_at is not null)
     or exists(select 1 from public.lead_bundles where id in(shared,pack) and archived_at is not null)
     then raise exception 'Incorrect archive decision'; end if;

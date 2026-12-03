@@ -7,7 +7,7 @@ with open_work as (
   join public.lead_bundles b on b.id = g.bundle_id and b.archived_at is null
   where g.revoked_at is null and exists (
     select 1 from public.lead_bundle_items i where i.bundle_id = b.id and i.removed_at is null
-      and i.status not in ('sold', 'do_not_call', 'bad_number')
+      and i.status not in ('sold', 'do_not_call', 'bad_number', 'not_interested')
   )
   group by g.user_id
 ), evidence as (
@@ -96,10 +96,10 @@ begin
         returned := 0;
         retained := 0;
         if not exists (select 1 from public.lead_bundle_grants where bundle_id=pack.bundle_id and revoked_at is null) then
-          -- Keep commitments and terminal records out of circulation. Preserve
+          -- Keep declines, commitments and terminal records out of circulation. Preserve
           -- the original rows and their complete history on every return.
           update public.lead_bundle_items i set removed_at=now() where i.bundle_id=pack.bundle_id
-            and i.removed_at is null and i.status in ('new','no_answer','not_interested')
+            and i.removed_at is null and i.status in ('new','no_answer')
             and i.callback_at is null and nullif(trim(i.next_action),'') is null
             and not exists(select 1 from public.lead_bundle_events e where e.item_id=i.id and e.action='to_pipeline');
           get diagnostics returned = row_count;

@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
-import { AddPostedDealPartner, PendingSharedDeals } from "@/components/deals/PostedDealPartners";
+import { AddPostedDealPartner, PendingSharedDeals, SharedDealDetails } from "@/components/deals/PostedDealPartners";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { postedDealId } from "@/lib/productionBook";
 import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
@@ -235,7 +235,7 @@ function DealRowItem({
           <span className="block text-xs opacity-70">posted</span>
         </div>
         <div className="text-right">
-          <p className="font-semibold text-sm tabular-nums">{d.origin === "carrier_book" && d.annual_premium == null ? "Premium unavailable" : fmtMoney(d.annual_premium)}</p>
+          <p className="font-semibold text-sm tabular-nums">{d.origin === "shared_deal" && d.annual_premium == null ? "Split pending" : d.origin === "carrier_book" && d.annual_premium == null ? "Premium unavailable" : fmtMoney(d.annual_premium)}</p>
           <p className="text-xs text-muted-foreground">annual premium</p>
         </div>
       </button>
@@ -324,6 +324,9 @@ function DealRowItem({
           </div>
           {selfAgentId && d.agent_id === selfAgentId && d.origin === "apex_native" && (
             <div className="px-4 pb-4"><AddPostedDealPartner key={d.row_key} dealId={d.row_key} writerId={selfAgentId} /></div>
+          )}
+          {selfAgentId && d.agent_id === selfAgentId && d.origin === "shared_deal" && d.row_key.startsWith("shared-deal:") && (
+            <div className="px-4 pb-4"><SharedDealDetails key={d.row_key} dealId={d.row_key.slice("shared-deal:".length)} viewerId={selfAgentId} status={statusKeyLabel(d.status_key)} /></div>
           )}
           {!isFocus && isPostedEthos(d) && (
             <div className="px-4 pb-4">

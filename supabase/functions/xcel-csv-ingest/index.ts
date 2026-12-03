@@ -15,6 +15,7 @@
  *   returns a non-JSON / error body surfaces as 502, never a fake 200.
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -85,6 +86,8 @@ function shapeRow(row: XcelRow): Record<string, unknown> {
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
 

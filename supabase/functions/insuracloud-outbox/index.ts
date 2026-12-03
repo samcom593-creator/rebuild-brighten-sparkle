@@ -7,6 +7,7 @@
 // Failure modes are saved to deals.insuracloud_sync_error so admins can
 // fix the underlying mapping and the cron sweeper will retry automatically.
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -389,6 +390,8 @@ async function sweepUnsynced(): Promise<SweepSummary> {
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   let body: OutboxRequest = {};

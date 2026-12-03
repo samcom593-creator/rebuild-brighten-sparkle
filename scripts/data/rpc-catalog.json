@@ -15298,6 +15298,91 @@
         "unnamed": false,
         "raw": "p_call_id uuid"
       }
+    ],
+    "galaxy_calendar_feed_owner": [
+      {
+        "all": [
+          "p_token"
+        ],
+        "required": [
+          "p_token"
+        ],
+        "unnamed": false,
+        "raw": "p_token text"
+      }
+    ],
+    "galaxy_course_delivery_receipt": [
+      {
+        "all": [
+          "p_key",
+          "p_provider_id"
+        ],
+        "required": [
+          "p_key"
+        ],
+        "unnamed": false,
+        "raw": "p_key text, p_provider_id text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_free_sales_course": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_orientation_checkpoint": [
+      {
+        "all": [
+          "p_film",
+          "p_position"
+        ],
+        "required": [
+          "p_film",
+          "p_position"
+        ],
+        "unnamed": false,
+        "raw": "p_film text, p_position integer"
+      }
+    ],
+    "galaxy_orientation_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_sales_lesson_checkpoint": [
+      {
+        "all": [
+          "p_module_id",
+          "p_position"
+        ],
+        "required": [
+          "p_module_id",
+          "p_position"
+        ],
+        "unnamed": false,
+        "raw": "p_module_id uuid, p_position integer"
+      }
+    ],
+    "galaxy_submit_sales_quiz": [
+      {
+        "all": [
+          "p_answers",
+          "p_attempt_id",
+          "p_module_id"
+        ],
+        "required": [
+          "p_answers",
+          "p_attempt_id",
+          "p_module_id"
+        ],
+        "unnamed": false,
+        "raw": "p_module_id uuid, p_answers jsonb, p_attempt_id uuid"
+      }
     ]
   }
 }

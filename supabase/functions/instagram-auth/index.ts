@@ -14,6 +14,7 @@
  *   META_REDIRECT_URI  (e.g. https://apexfinaincial.vercel.app/instagram/callback)
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -111,6 +112,8 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const code    = String(body.code ?? "");
+    const denied = await workspaceDenial(req);
+    if (denied) return denied;
     const userId  = String(body.user_id ?? "");
     if (!code || !userId) {
       return new Response(JSON.stringify({ error: "code and user_id required" }),

@@ -43,7 +43,7 @@ grant execute on function public.record_owner_recruit_call(uuid) to authenticate
 
 create function public.sync_owner_recruit_callbacks(p_checked_at timestamptz,p_rows jsonb) returns boolean
 language plpgsql security definer set search_path='' as $$
-declare n integer; x record; target text; last_checked timestamptz;
+declare n integer; x record; target text; last_checked timestamptz; keep_keys text[] := array[]::text[];
 begin
   if p_checked_at is null or p_checked_at>clock_timestamp()+interval '1 minute' or p_rows is null or jsonb_typeof(p_rows)<>'array' then raise exception 'Invalid callback snapshot'; end if;
   perform pg_advisory_xact_lock(hashtext('owner_recruit_callbacks_sync'));
@@ -51,7 +51,6 @@ begin
   if last_checked>=p_checked_at then return false; end if;
   -- The installed priority trigger queues SMS by item. Batch its private phone push into a single notification.
   perform set_config('galaxy.pos_batch','batch',true);
-  create temporary table callback_current_keys(source_key text primary key) on commit drop;
   for x in select * from jsonb_to_recordset(p_rows) as v(source_key text,person text,source text,source_url text,phone text,registry_verified boolean,reported_at timestamptz,appointment_at timestamptz,application_id uuid,called_at timestamptz) loop
     if x.source_key is null or (x.source='Application' and x.source_key is distinct from 'application:'||x.application_id::text)
       or (x.source<>'Application' and x.source_key !~ '^(licensed-social:|recruit:)')
@@ -64,7 +63,7 @@ begin
         order by (i.outcome='called') desc nulls last,(i.source_key=x.source_key) desc,i.happened_at,i.id limit 1;
       target:=coalesce(target,x.source_key);
     end if;
-    insert into pg_temp.callback_current_keys values(target) on conflict do nothing;
+    keep_keys:=array_append(keep_keys,target);
     -- A call already recorded upstream needs no fresh notification or new open review.
     if x.called_at is not null and not exists(select from public.owner_priority_items i where i.source_key=target) then continue;end if;
     insert into public.owner_priority_items as i(kind,source_key,subject,phone,happened_at,callback_source,callback_url,callback_application_id,callback_verified,callback_appointment_at)
@@ -78,7 +77,7 @@ begin
       or (x.called_at is not null and i.resolved_at is null) or i.outcome='source_corrected';
   end loop;
   update public.owner_priority_items i set resolved_at=now(),outcome='source_corrected',note='Recruiting eligibility changed.',updated_at=now()
-    where i.callback_source is not null and i.resolved_at is null and not exists(select from pg_temp.callback_current_keys k where k.source_key=i.source_key);
+    where i.callback_source is not null and i.resolved_at is null and i.source_key <> all(keep_keys);
   if current_setting('galaxy.pos_batch',true)='notify' then
     select count(*) into n from public.owner_priority_items where callback_source is not null and resolved_at is null;
     insert into public.bot_alerts(source,event_type,severity,subject,body,channels,action_link)

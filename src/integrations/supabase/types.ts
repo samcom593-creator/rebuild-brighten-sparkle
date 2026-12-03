@@ -114466,6 +114466,90 @@ export type Database = {
         }
         Relationships: []
       }
+      owner_priority_items: {
+        Row: {
+          agent_id: string | null
+          carrier: string | null
+          deal_id: string | null
+          detail: string | null
+          evidence_checked_at: string | null
+          happened_at: string
+          id: string
+          kind: string
+          note: string | null
+          outcome: string | null
+          phone: string | null
+          policy_number: string | null
+          resolved_at: string | null
+          source_key: string
+          subject: string
+          transcript_count: number
+          updated_at: string
+        }
+        Insert: {
+          agent_id?: string | null
+          carrier?: string | null
+          deal_id?: string | null
+          detail?: string | null
+          evidence_checked_at?: string | null
+          happened_at: string
+          id?: string
+          kind: string
+          note?: string | null
+          outcome?: string | null
+          phone?: string | null
+          policy_number?: string | null
+          resolved_at?: string | null
+          source_key: string
+          subject: string
+          transcript_count?: number
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string | null
+          carrier?: string | null
+          deal_id?: string | null
+          detail?: string | null
+          evidence_checked_at?: string | null
+          happened_at?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          outcome?: string | null
+          phone?: string | null
+          policy_number?: string | null
+          resolved_at?: string | null
+          source_key?: string
+          subject?: string
+          transcript_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      owner_sms_outbox: {
+        Row: {
+          attempt: string | null
+          available_at: string
+          item_id: string
+          last_error: string | null
+          provider_id: string | null
+        }
+        Insert: {
+          attempt?: string | null
+          available_at?: string
+          item_id: string
+          last_error?: string | null
+          provider_id?: string | null
+        }
+        Update: {
+          attempt?: string | null
+          available_at?: string
+          item_id?: string
+          last_error?: string | null
+          provider_id?: string | null
+        }
+        Relationships: [{ foreignKeyName: "owner_sms_outbox_item_id_fkey"; columns: ["item_id"]; isOneToOne: true; referencedRelation: "owner_priority_items"; referencedColumns: ["id"] }]
+      }
       outreach_queue: {
         Row: {
           agent_id: string | null
@@ -207629,6 +207713,14 @@ export type Database = {
       }
     }
     Functions: {
+      galaxy_workspace_admitted: { Args: never; Returns: boolean }
+      galaxy_require_workspace: { Args: never; Returns: undefined }
+      owner_priority_resolve: { Args: { p_id: string; p_note: string; p_outcome: string }; Returns: boolean }
+      owner_carrier_debt: { Args: never; Returns: Json }
+      owner_pos_transcripts: { Args: { p_id: string }; Returns: { source: string; call_at: string; transcript: string }[] }
+      recent_team_deal_meteors: { Args: never; Returns: { id: string; name: string }[] }
+      claim_owner_sms: { Args: never; Returns: { item_id: string; attempt: string; kind: string; phone: string }[] }
+      my_workspace_application: { Args: never; Returns: { id: string; first_name: string; status: string; license_progress: string; license_status: string; created_at: string }[] }
       acknowledge_strike: {
         Args: { p_strike_id: string }
         Returns: {

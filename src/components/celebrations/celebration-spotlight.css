@@ -178,3 +178,32 @@
 @media (prefers-reduced-motion: reduce) {
   .celebration-screen-burst { display: none; }
 }
+
+.deal-celebration.celebration-spotlight, .hire-celebration.celebration-spotlight { justify-items: center; }
+.celebration-spotlight .celebration-spotlight-card {
+  width: min(90vw, 64rem); min-height: min(23dvh, 13rem); align-items: center;
+  padding: clamp(1rem, 3.4vw, 3.25rem); padding-right: 3rem;
+  background: radial-gradient(ellipse at 15% 0%, #a41131, transparent 70%), linear-gradient(108deg, #61031e, #250710 72%, #10070b);
+  box-shadow: 0 0 5rem #d90b3440, 0 1rem 3rem #12050bd9;
+}
+.celebration-spotlight .celebration-spotlight-title { font-size: clamp(1.6rem, 5vw, 3.85rem); }
+.celebration-screen-burst, .celebration-screen-burst--hire {
+  color: #ff3956; box-shadow: inset 0 0 min(20vw, 13rem) #e10d3f99;
+  background: radial-gradient(ellipse, transparent 42%, #8d00264d); animation-duration: 2.9s;
+}
+.celebration-screen-burst span { animation-duration: 2.6s; }
+
+.deal-meteor-track { position: fixed; z-index: 70; inset: 0; pointer-events: none; overflow: hidden; }
+.deal-meteor { position: absolute; top: 35%; left: 0; display: inline-flex; align-items: center; gap: .5rem;
+  color: #fff; font-weight: 700; font-size: clamp(.82rem, 1.5vw, 1.05rem); text-shadow: 0 2px 4px #000;
+  padding: .35rem .8rem .35rem .4rem; border-radius: 2rem; background: linear-gradient(90deg,#a50931,#310917);
+  animation: meteor-flight 6.2s linear both; }
+.deal-meteor::before { content: ""; position: absolute; right: 95%; width: 6rem; height: 65%; background: linear-gradient(90deg,transparent,#e71e49); clip-path: polygon(0 80%,100% 0,100% 100%); }
+.deal-meteor i { width: 1.35rem; aspect-ratio: 1; background: linear-gradient(125deg,#ffd5c8,#fa4d53 32%,#7b1232 52%,#ec2845 75%,#401021); clip-path: polygon(18% 6%,62% 0,95% 35%,86% 78%,43% 100%,0 65%); }
+@keyframes meteor-flight { from { transform: translate(-110%, 12vh); } to { transform: translate(105vw,-9vh); } }
+.goal-burst { position: relative; }
+.goal-burst-receipt { position: absolute; right: 0; bottom: 100%; pointer-events: none; background: #8c0d2e; color: white; border-radius: 1rem; padding: .2rem .65rem; font-weight: 700; animation: goal-receipt 2.9s ease-out both; }
+.goal-burst:has(.goal-burst-receipt)::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 1rem; box-shadow: 0 0 0 2px #ff3658, 0 0 1.3rem #fa2148; animation: goal-ring .8s ease-out both; }
+@keyframes goal-receipt { 0% { opacity: 0; transform: scale(.6); } 18%,80% { opacity: 1; transform: translateY(-.25rem); } 100% { opacity: 0; transform: translateY(-.8rem); } }
+@keyframes goal-ring { to { opacity: 0; transform: scale(1.08,2.5); } }
+@media (prefers-reduced-motion: reduce) { .deal-meteor-track,.goal-burst-receipt { display: none; } }

@@ -69,3 +69,9 @@ export function dealsPageMayContinue(pageLength: number, matching: number | null
   if (matching === null) return true;
   return pageLength < matching;
 }
+
+/** Only native and shared production rows point back to a posted deal. */
+export function postedDealId(rowKey: string) {
+  const id = rowKey.replace(/^shared-deal:/, "");
+  return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) ? id : null;
+}

@@ -7,6 +7,8 @@ import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
+import { postedDealId } from "@/lib/productionBook";
+import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
 import { NativePaymentReconcile } from "@/components/deals/NativePaymentReconcile";
 import { PendingPolicyNumbers } from "@/components/deals/PendingPolicyNumbers";
 import { DealCoverageReviewQueue } from "@/components/deals/DealCoverageReviewQueue";
@@ -297,6 +299,11 @@ function DealRowItem({
               <p className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{d.row_key}</p>
             </div>
           </div>
+          {d.carrier?.trim().toLowerCase() === "ethos" && (d.origin === "apex_native" || d.origin === "shared_deal") && (
+            <div className="px-4 pb-4">
+              <EthosPolicyReview dealId={d.origin === "shared_deal" ? d.row_key.slice("shared-deal:".length) : d.row_key} />
+            </div>
+          )}
           {/* MP-PROJ-INP-TRUTH: a native deal still in a pending/issued state has no payment
               outcome on file. Admins and managers record it here (reconcile_native_deal_payment,
               which writes only the policy status + history, never Discord/InsuraCloud/ledger). */}
@@ -329,6 +336,7 @@ export default function MyDeals() {
   const downline = useResolvedDownline(me.identity, isTeamManager);
   const [searchParams, setSearchParams] = useSearchParams();
   const focusDealId = searchParams.get("deal");
+  const focusedPostedId = focusDealId ? postedDealId(focusDealId) : null;
   // OVERHAUL-book: which part of the book the list shows lives in the URL, so a tile selection
   // survives a reload and can be shared. ?standing= is one of the four tiles (or "unknown"),
   // ?status= one status inside it; the page's older ?group= and ?status= links still read.
@@ -832,7 +840,7 @@ export default function MyDeals() {
                 compact
                 onRetry={() => void focusLookup.refetch()}
                 title="That deal is not in this view."
-                body="It is outside your scope or no longer in the book."
+                body="There is no visible production row for this deal."
               >
                 {focusRow && (
                   <div>
@@ -855,6 +863,7 @@ export default function MyDeals() {
                   </div>
                 )}
               </QueryState>
+              {focusLookup.isSuccess && !focusRow && focusedPostedId && <EthosPolicyReview dealId={focusedPostedId} />}
             </div>
           ) : dealsQuery.isError ? (
             <span>That deal cannot be looked up until the list loads.</span>

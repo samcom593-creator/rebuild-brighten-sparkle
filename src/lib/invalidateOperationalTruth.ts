@@ -43,6 +43,8 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   // Pending, Lapsing, Gone) replaced the status tiles and the production totals.
   "book-standing",
   "pending-policy-numbers",
+  "pending-shared-deals",
+  "posted-deal-partner",
   // A posted sale or corrected number can remove a client from the available lead pools.
   "my-leads",
   "my-lead-detail",

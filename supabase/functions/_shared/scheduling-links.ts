@@ -15,21 +15,23 @@
 // No remote imports: this file must stay importable from vitest (Node) and every function.
 
 export const SCHEDULING_LINKS = {
+  manager: "https://galaxyfinancial.org/booking/manager-call",
+  oneOnOne: "https://galaxyfinancial.org/booking/one-on-one",
   /** Unlicensed: the licensing call, booked after the course receipt is uploaded. */
-  licensing: "https://calendly.com/apexfinancialempire/licensing-call",
+  licensing: "https://galaxyfinancial.org/booking/licensing-call",
   /** Legacy alias of `licensing` (older importers read `.unlicensed`). */
-  unlicensed: "https://calendly.com/apexfinancialempire/licensing-call",
+  unlicensed: "https://galaxyfinancial.org/booking/licensing-call",
   /** Applied + licensed: the licensed-prospect call with Sam (Sam's 2026-11-10 choice; N2 may change it). */
-  licensed: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
+  licensed: "https://galaxyfinancial.org/booking/licensed-call",
   /** Post-hire contracting/onboarding call. */
-  onboarding: "https://calendly.com/apexfinancialempire/apex-onboarding-call",
+  onboarding: "https://galaxyfinancial.org/booking/onboarding-call",
   /**
    * "Not ready to buy? Ask us first" — a 10-minute questions call any unlicensed applicant can
    * book BEFORE buying the course (live 2026-11-11: 72 unlicensed applicants in 90 days, 4 bought
    * the course while the only call was locked behind a receipt). null hides the link and
    * every surface falls back to the owner's direct contact.
    */
-  questions: "https://calendly.com/apexfinancialempire/licensing-questions" as string | null,
+  questions: "https://galaxyfinancial.org/booking/licensing-questions" as string | null,
 } as const;
 
 // Consumer links are returned by the state-scoped client-service endpoint.

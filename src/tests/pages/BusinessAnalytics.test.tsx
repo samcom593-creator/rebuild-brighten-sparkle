@@ -96,12 +96,12 @@ describe("Reports account and role isolation", () => {
     expect(screen.queryByRole("link", { name: "Performance goals" })).not.toBeInTheDocument();
   });
 
-  it("loads all ten real-admin sources under the viewer identity and retains Performance goals", async () => {
+  it("loads all ten real-admin sources under the viewer identity without adding a separate goals category", async () => {
     const view = mount();
     expect(await screen.findByText("Carrier admin-a")).toBeInTheDocument();
     await waitFor(() => expect(reads).toHaveLength(10));
     expect(screen.getByText("$43,127")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Performance goals" })).toHaveAttribute("href", "/dashboard/admin/performance-bot");
+    expect(screen.queryByRole("link", { name: "Performance goals" })).not.toBeInTheDocument();
     expect(view.client.getQueryCache().getAll().map(query => query.queryKey)).toEqual(expect.arrayContaining(keys.map(key => [key, "admin-a"])));
     expect(view.client.getQueryCache().getAll()).toHaveLength(10);
     expect(reads.filter(read => read.source.startsWith("v_")).every(read => read.signal instanceof AbortSignal)).toBe(true);

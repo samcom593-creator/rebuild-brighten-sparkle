@@ -112,24 +112,55 @@ export const PROGRESS_COLUMNS = [
 // holds the two equal, and scripts/check-scheduling-links.mjs refuses a new
 // 'calendly.com/apexfinancialempire/' literal anywhere else. Change both files together.
 export const SCHEDULING_LINKS = {
+  manager: "https://galaxyfinancial.org/booking/manager-call",
+  oneOnOne: "https://galaxyfinancial.org/booking/one-on-one",
   /** Unlicensed: the licensing call, booked after the course receipt is uploaded. */
-  licensing: "https://calendly.com/apexfinancialempire/licensing-call",
+  licensing: "https://galaxyfinancial.org/booking/licensing-call",
   /** Legacy alias of `licensing`. */
-  unlicensed: "https://calendly.com/apexfinancialempire/licensing-call",
+  unlicensed: "https://galaxyfinancial.org/booking/licensing-call",
   /** Applied + licensed: the licensed-prospect call with Sam (Sam's 2026-11-10 choice; N2 may change it). */
-  licensed: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
+  licensed: "https://galaxyfinancial.org/booking/licensed-call",
   /** Canonical post-hire contracting/onboarding call (invite recipients: system_settings.onboarding_call_invite_recipients). */
-  onboarding: "https://calendly.com/apexfinancialempire/apex-onboarding-call",
+  onboarding: "https://galaxyfinancial.org/booking/onboarding-call",
   /**
    * "Not ready to buy? Ask us first" — a 10-minute questions call any unlicensed applicant can
    * book BEFORE buying the course (live 2026-11-11: 72 unlicensed applicants in 90 days, 4 bought
    * the course while the only call was locked behind a receipt). null hides the link and
    * surfaces fall back to the owner's direct contact.
    */
-  questions: "https://calendly.com/apexfinancialempire/licensing-questions" as string | null,
-  samLicensed: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
-  samUnlicensed: "https://calendly.com/apexfinancialempire/licensing-call",
+  questions: "https://galaxyfinancial.org/booking/licensing-questions" as string | null,
+  samLicensed: "https://galaxyfinancial.org/booking/licensed-call",
+  samUnlicensed: "https://galaxyfinancial.org/booking/licensing-call",
 } as const;
+
+// Calendly owns the embedded calendar. Galaxy owns every URL people share.
+// Keep the provider event identity stable so prior invitations and webhooks still work.
+const calendarEvents: Readonly<Record<string, string>> = Object.freeze({
+  "licensed-call": "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
+  "onboarding-call": "https://calendly.com/apexfinancialempire/apex-onboarding-call",
+  "licensing-call": "https://calendly.com/apexfinancialempire/licensing-call",
+  "licensing-questions": "https://calendly.com/apexfinancialempire/licensing-questions",
+  "manager-call": "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone-1",
+  "one-on-one": "https://calendly.com/apexfinancialempire/1on1-call-clone",
+});
+
+export function galaxyBookingProvider(address: string): string | null {
+  try {
+    const url = new URL(address);
+    if (url.origin !== "https://galaxyfinancial.org") return null;
+    const match = /^\/booking\/([a-z0-9-]+)\/?$/.exec(url.pathname);
+    if (!match || !Object.prototype.hasOwnProperty.call(calendarEvents, match[1])) return null;
+    const provider = new URL(calendarEvents[match[1]]);
+    // Prefill and attribution belong to Calendly. Other page parameters stay here.
+    for (const key of ["name", "first_name", "last_name", "email", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+      const value = url.searchParams.get(key);
+      if (value) provider.searchParams.set(key, value);
+    }
+    return provider.href;
+  } catch {
+    return null;
+  }
+}
 
 export interface BookingPrefill {
   applicationId?: string | null;
@@ -198,6 +229,7 @@ const CALENDLY_HOST_NAMES: Record<string, string> = {
 export function getCalendlyHostName(url: string): string {
   try {
     const parsed = new URL(url);
+    if (parsed.origin === "https://galaxyfinancial.org" && parsed.pathname.startsWith("/booking/")) return "Samuel James";
     const slug = (parsed.pathname.split("/").filter(Boolean)[0] ?? "").toLowerCase();
     return CALENDLY_HOST_NAMES[slug] ?? "your Galaxy strategist";
   } catch {

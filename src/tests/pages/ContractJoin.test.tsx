@@ -91,7 +91,8 @@ describe("public contracting join receipts", () => {
     expect(screen.getByText(/account setup needs attention/)).toBeInTheDocument();
     expect(screen.getByText(/Ethos submission is held for review/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue to MGN" })).toBeInTheDocument();
-    expect(screen.getByText(/Taking you there in/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Your next step in MGN Agent Hub")).toHaveAttribute("autoplay");
+    expect(screen.getByText(/21 assigned courses/)).toBeInTheDocument();
     expect(join).toHaveBeenCalledWith("fixture-manager", expect.objectContaining({ license_status: "licensed", npn: "1234567" }));
   });
   it("directs an explicitly unlicensed person to licensing without claiming an Ethos submission", async () => {

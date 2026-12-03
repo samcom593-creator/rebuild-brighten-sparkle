@@ -243,7 +243,7 @@ export default function GetLicensed() {
 
   const startOnboardingVideo = () => {
     const video = onboardingVideoRef.current;
-    document.getElementById("apex-onboarding")?.scrollIntoView({
+    document.getElementById("galaxy-onboarding")?.scrollIntoView({
       behavior: "smooth",
       block: "center",
     });
@@ -334,9 +334,10 @@ export default function GetLicensed() {
 
         {/* Step 2 — this follows the licensing walkthrough automatically. */}
         <GlassCard
-          id="apex-onboarding"
+          id="galaxy-onboarding"
           className="mb-4 scroll-mt-4 overflow-hidden border border-primary/25 p-4 sm:p-6"
         >
+          <span id="apex-onboarding" aria-hidden="true" />
           <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.45fr)] lg:gap-7">
             <div>
               <div className="mb-4 flex items-center gap-3">
@@ -363,8 +364,7 @@ export default function GetLicensed() {
               <div className="mt-5 rounded-lg border border-border/40 bg-muted/15 p-3">
                 <p className="text-xs font-semibold text-foreground">What this locks in</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Your communication hub, licensing handoff, onboarding call,
-                  team meetings, and the exact next destination for your path.
+                  Your course login, licensing milestones and the Monday team meeting.
                 </p>
               </div>
             </div>
@@ -382,6 +382,7 @@ export default function GetLicensed() {
                   className="absolute inset-0 h-full w-full bg-black object-contain"
                 >
                   <source src={ONBOARDING_VIDEO.src} type="video/mp4" onError={onboardingPlayback.onError} />
+                  <track kind="captions" src={ONBOARDING_VIDEO.captions} srcLang="en" label="English" />
                   Your browser cannot play this video. Use a current browser to continue.
                 </video>
               </div>

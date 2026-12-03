@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Phone, Mail, MessageSquare, ExternalLink } from "lucide-react";
+import { Phone, Mail, MessageSquare, RefreshCw } from "lucide-react";
+import { galaxyBookingProvider } from "@/lib/apexConfig";
 import { Button } from "@/components/ui/button";
 
 interface CalendlyEmbedProps {
@@ -37,6 +38,8 @@ export const WIDGET_MOUNT_WATCHDOG_MS = 12000;
 
 export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
   const [reachable, setReachable] = useState<boolean | null>(null);
+  const providerUrl = galaxyBookingProvider(url) ?? url;
+  const [attempt, setAttempt] = useState(0);
   const widgetRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -47,12 +50,12 @@ export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
     // headers; if Calendly returns 404, we fall back.
     const ctrl = new AbortController();
     const tm = setTimeout(() => ctrl.abort(), 2000);
-    fetch(url, { method: "HEAD", mode: "no-cors", signal: ctrl.signal })
+    fetch(providerUrl, { method: "HEAD", mode: "no-cors", signal: ctrl.signal })
       .then(() => { if (!cancelled) setReachable(true); })
       .catch(() => { if (!cancelled) setReachable(false); })
       .finally(() => clearTimeout(tm));
     return () => { cancelled = true; ctrl.abort(); };
-  }, [url]);
+  }, [providerUrl, attempt]);
 
   useEffect(() => {
     if (reachable !== true) return;
@@ -87,7 +90,7 @@ export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
 
   if (reachable === false) {
     return (
-      <div className={`rounded-md border border-primary/30 bg-white dark:bg-card p-6 md:p-8 ${className}`}>
+      <div data-booking-retry={url} className={`rounded-md border border-primary/30 bg-white dark:bg-card p-6 md:p-8 ${className}`}>
         <div className="text-center mb-6">
           <h3 className="text-2xl font-bold text-white mb-2">Let's Talk</h3>
           <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -112,10 +115,9 @@ export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
           </Button>
         </div>
         <p className="text-xs text-center text-slate-600 dark:text-slate-300 mt-6">
-          Once Calendly is restored, this page will auto-show the embed again.{" "}
-          <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-            Try opening in a new tab <ExternalLink className="h-3 w-3" />
-          </a>
+          <button type="button" onClick={() => { setReachable(null); setAttempt((n) => n + 1); }} className="inline-flex min-h-11 items-center gap-1 text-primary hover:underline">
+            Try loading the calendar again <RefreshCw className="h-3 w-3" />
+          </button>
         </p>
       </div>
     );
@@ -127,8 +129,8 @@ export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
     <div
       ref={widgetRef}
       className={`calendly-inline-widget ${className}`}
-      data-url={url}
-      style={{ minWidth: "320px", height: "700px" }}
+      data-url={providerUrl}
+      style={{ width: "100%", height: "min(950px, max(700px, 90vh))" }}
     />
   );
 }

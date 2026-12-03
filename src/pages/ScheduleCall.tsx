@@ -156,7 +156,7 @@ export default function ScheduleCall() {
                     <p className="text-[12px] text-muted-foreground mt-0.5">
                       {leaderQualified
                         ? "Reserved for 5+ agents or $50K+ monthly production"
-                        : "15-minute interview with Sam James. Your onboarding call is booked separately once you're hired."}
+                        : "10-minute interview with Sam James. Your onboarding call is booked separately once you're hired."}
                     </p>
                   </div>
                 </div>

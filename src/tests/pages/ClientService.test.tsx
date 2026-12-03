@@ -29,7 +29,7 @@ beforeEach(() => {
 describe("Client Service", () => {
   it("offers direct policy booking before asking for contact information", async () => {
     open();
-    expect(await screen.findByRole("link", { name: "Book my 15-minute policy review" })).toHaveAttribute("href", `${policy}?utm_source=client_service&utm_medium=website&utm_campaign=policy`);
+    expect(await screen.findByRole("link", { name: "Book my 10-minute policy review" })).toHaveAttribute("href", `${policy}?utm_source=client_service&utm_medium=website&utm_campaign=policy`);
     expect(screen.queryByLabelText("State of residence")).toBeNull();
     expect(screen.queryByLabelText("Email")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Request a callback" }));

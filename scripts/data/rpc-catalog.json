@@ -6649,6 +6649,134 @@
         "raw": "p_dry_run boolean DEFAULT true, p_days integer DEFAULT NULL::integer"
       }
     ],
+    "get_daily_production_spotlight": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "get_daily_production_targets": [
+      {
+        "all": ["p_scope"],
+        "required": ["p_scope"],
+        "unnamed": false,
+        "raw": "p_scope text"
+      }
+    ],
+    "get_owner_advance_forecast": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "get_my_agent_momentum": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "leaderboard_agency_growth": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start timestamp with time zone, p_end timestamp with time zone"
+      }
+    ],
+    "my_readymode_recordings": [
+      {
+        "all": [
+          "p_published_only"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_published_only boolean DEFAULT false"
+      }
+    ],
+    "queue_daily_deal_boards": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "save_award_poster_amount": [
+      {
+        "all": [
+          "p_day",
+          "p_amount",
+          "p_expected"
+        ],
+        "required": [
+          "p_day",
+          "p_amount",
+          "p_expected"
+        ],
+        "unnamed": false,
+        "raw": "p_day date, p_amount numeric, p_expected numeric"
+      }
+    ],
+    "save_award_poster_headline": [
+      {
+        "all": [
+          "p_day",
+          "p_headline",
+          "p_future",
+          "p_expected"
+        ],
+        "required": [
+          "p_day",
+          "p_headline",
+          "p_future",
+          "p_expected"
+        ],
+        "unnamed": false,
+        "raw": "p_day date, p_headline text, p_future boolean, p_expected text"
+      }
+    ],
+    "save_my_agent_momentum_targets": [
+      {
+        "all": [
+          "p_deal_goal",
+          "p_review_goal",
+          "p_focus"
+        ],
+        "required": [
+          "p_deal_goal",
+          "p_review_goal",
+          "p_focus"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_goal integer, p_review_goal integer, p_focus text"
+      }
+    ],
+    "record_my_agent_call_review": [
+      {
+        "all": [
+          "p_call_id",
+          "p_takeaway"
+        ],
+        "required": [
+          "p_call_id",
+          "p_takeaway"
+        ],
+        "unnamed": false,
+        "raw": "p_call_id uuid, p_takeaway text"
+      }
+    ],
     "fn_my_daily_standard": [
       {
         "all": [],
@@ -8903,26 +9031,6 @@
         "raw": "p_date date"
       }
     ],
-    "get_daily_production_spotlight": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
-    "get_daily_production_targets": [
-      {
-        "all": [
-          "p_scope"
-        ],
-        "required": [
-          "p_scope"
-        ],
-        "unnamed": false,
-        "raw": "p_scope text"
-      }
-    ],
     "get_downline_agent_ids": [
       {
         "all": [
@@ -8983,14 +9091,6 @@
         "raw": ""
       }
     ],
-    "get_my_agent_momentum": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "get_my_contracting_profile": [
       {
         "all": [],
@@ -9008,14 +9108,6 @@
       }
     ],
     "get_or_create_ics_token": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
-    "get_owner_advance_forecast": [
       {
         "all": [],
         "required": [],
@@ -10107,17 +10199,6 @@
         "raw": "p_bundle uuid, p_user uuid"
       }
     ],
-    "lead_call_evidence_audit": [
-      {
-        "all": [
-          "p_days",
-          "p_team"
-        ],
-        "required": [],
-        "unnamed": false,
-        "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
-      }
-    ],
     "lead_calling_window": [
       {
         "all": [
@@ -10131,6 +10212,17 @@
         ],
         "unnamed": false,
         "raw": "p_state text, p_phone10 text, p_at timestamp with time zone DEFAULT now()"
+      }
+    ],
+    "lead_call_evidence_audit": [
+      {
+        "all": [
+          "p_days",
+          "p_team"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
       }
     ],
     "lead_closers_leaderboard": [
@@ -10280,6 +10372,14 @@
         "raw": "p_source text, p_filters jsonb, p_phone10 text[]"
       }
     ],
+    "lead_pos_carriers": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "lead_pool_counts": [
       {
         "all": [
@@ -10369,14 +10469,6 @@
         "raw": ""
       }
     ],
-    "lead_pos_carriers": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "lead_pull_back": [
       {
         "all": [
@@ -10416,20 +10508,6 @@
         "required": [],
         "unnamed": false,
         "raw": ""
-      }
-    ],
-    "leaderboard_agency_growth": [
-      {
-        "all": [
-          "p_end",
-          "p_start"
-        ],
-        "required": [
-          "p_end",
-          "p_start"
-        ],
-        "unnamed": false,
-        "raw": "p_start timestamp with time zone, p_end timestamp with time zone"
       }
     ],
     "leaderboard_board": [
@@ -10960,16 +11038,6 @@
         "raw": "p_days integer DEFAULT 14"
       }
     ],
-    "my_readymode_recordings": [
-      {
-        "all": [
-          "p_published_only"
-        ],
-        "required": [],
-        "unnamed": false,
-        "raw": "p_published_only boolean DEFAULT false"
-      }
-    ],
     "my_recruiting_link": [
       {
         "all": [],
@@ -11180,28 +11248,6 @@
         "raw": "p_day date DEFAULT NULL::date"
       }
     ],
-    "owner_daily_roster": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
-    "owner_hire_followup_roster": [
-      {
-        "all": [
-          "p_start",
-          "p_end"
-        ],
-        "required": [
-          "p_start",
-          "p_end"
-        ],
-        "unnamed": false,
-        "raw": "p_start date, p_end date"
-      }
-    ],
     "owner_licensed_leads_board": [
       {
         "all": [],
@@ -11286,6 +11332,28 @@
         "required": [],
         "unnamed": false,
         "raw": "p_monday date DEFAULT NULL::date"
+      }
+    ],
+    "owner_daily_roster": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_hire_followup_roster": [
+      {
+        "all": [
+          "p_start",
+          "p_end"
+        ],
+        "required": [
+          "p_start",
+          "p_end"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
       }
     ],
     "owner_onboarding_dashboard": [
@@ -11833,14 +11901,6 @@
         "raw": "p_subject_kind text, p_subject_id uuid, p_channel text, p_idempotency_key uuid, p_subject text DEFAULT NULL::text, p_message text DEFAULT NULL::text"
       }
     ],
-    "queue_daily_deal_boards": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "queue_ethos_consumer_deliveries": [
       {
         "all": [
@@ -11890,7 +11950,7 @@
         "raw": ""
       }
     ],
-    "readymode_training_audit": [
+    "readymode_training_sources": [
       {
         "all": [
           "p_days",
@@ -11901,7 +11961,7 @@
         "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
       }
     ],
-    "readymode_training_sources": [
+    "readymode_training_audit": [
       {
         "all": [
           "p_days",
@@ -12063,20 +12123,6 @@
         ],
         "unnamed": false,
         "raw": "p_id uuid, p_channel text DEFAULT 'copy'::text"
-      }
-    ],
-    "record_my_agent_call_review": [
-      {
-        "all": [
-          "p_call_id",
-          "p_takeaway"
-        ],
-        "required": [
-          "p_call_id",
-          "p_takeaway"
-        ],
-        "unnamed": false,
-        "raw": "p_call_id uuid, p_takeaway text"
       }
     ],
     "record_onboarding_call_outcome": [
@@ -12674,40 +12720,6 @@
         "raw": "p_idempotency_key uuid, p_section text, p_payload jsonb"
       }
     ],
-    "save_award_poster_amount": [
-      {
-        "all": [
-          "p_day",
-          "p_amount",
-          "p_expected"
-        ],
-        "required": [
-          "p_day",
-          "p_amount",
-          "p_expected"
-        ],
-        "unnamed": false,
-        "raw": "p_day date, p_amount numeric, p_expected numeric"
-      }
-    ],
-    "save_award_poster_headline": [
-      {
-        "all": [
-          "p_day",
-          "p_headline",
-          "p_future",
-          "p_expected"
-        ],
-        "required": [
-          "p_day",
-          "p_headline",
-          "p_future",
-          "p_expected"
-        ],
-        "unnamed": false,
-        "raw": "p_day date, p_headline text, p_future boolean, p_expected text"
-      }
-    ],
     "save_contract_review_profile": [
       {
         "all": [
@@ -12768,22 +12780,6 @@
         ],
         "unnamed": false,
         "raw": "p_display_name text, p_subdomain text, p_accent_color text, p_show_personal_deals boolean, p_show_leaderboard boolean, p_show_recruiting boolean"
-      }
-    ],
-    "save_my_agent_momentum_targets": [
-      {
-        "all": [
-          "p_deal_goal",
-          "p_review_goal",
-          "p_focus"
-        ],
-        "required": [
-          "p_deal_goal",
-          "p_review_goal",
-          "p_focus"
-        ],
-        "unnamed": false,
-        "raw": "p_deal_goal integer, p_review_goal integer, p_focus text"
       }
     ],
     "save_my_contract_handoff": [

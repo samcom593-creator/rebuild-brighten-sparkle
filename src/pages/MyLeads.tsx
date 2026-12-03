@@ -5,7 +5,7 @@
 // good, and the number never goes into another bundle.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight } from "lucide-react";
+import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -202,7 +202,7 @@ const fetchMine = () => fetchMyLeads<MyLead>();
 export default function MyLeads() {
   usePageTitle("My Leads");
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000 });
+  const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000, refetchOnWindowFocus: true });
   const [show, setShow] = useState<Show>("open");
   const [notes, setNotes] = useState<Record<string, string>>({});
   // the one lead whose recorder is open, and per-lead saved recording paths
@@ -471,19 +471,24 @@ export default function MyLeads() {
       <PageHeader
         title="My Leads"
         subtitle="Leads given to you to work. Call, then record what happened."
-        secondaryActions={
-          <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
-        }
         primaryAction={
-          dialerRequest.isSuccess ? (
+          <Button type="button" variant="outline" disabled={q.isFetching}
+            onClick={() => void q.refetch({ cancelRefetch: false })}>
+            <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
+            {q.isFetching ? "Checking leads…" : "Refresh leads"}
+          </Button>
+        }
+        secondaryActions={<>
+          <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
+          {dialerRequest.isSuccess ? (
             <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track dialer request</Link></Button>
           ) : (
             <Button type="button" disabled={dialerRequest.isPending} onClick={() => dialerRequest.mutate()}>
               <Phone className="mr-2 h-4 w-4" aria-hidden />
               {dialerRequest.isPending ? "Requesting…" : "Get a Dialer"}
             </Button>
-          )
-        }
+          )}
+        </>}
       />
       <LeadStatePrompt />
       {q.isSuccess && rows.length > 0 && (

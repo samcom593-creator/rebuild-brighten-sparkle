@@ -147,6 +147,22 @@ function isPostedEthos(row: DealRow) {
   return row.carrier?.trim().toLowerCase() === "ethos" && (row.origin === "apex_native" || row.origin === "shared_deal");
 }
 
+// Each matched row has a separate packet query. Mount the panel as its row
+// approaches the viewport, including rows reached by a deep link or keyboard.
+function BookCallPacket({ children }: { children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (visible || !row.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setVisible(true);
+    }, { rootMargin: "240px 0px" });
+    observer.observe(row.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  return <div ref={row} className="min-h-px px-3 pb-3 md:pl-11">{visible && children}</div>;
+}
+
 function DealRowItem({
   d,
   isOpen,
@@ -270,9 +286,9 @@ function DealRowItem({
           on the row itself, never behind the expand. Only admins and Aisha get keys, and
           the panel renders only for a client with a sold call on file. */}
       {soldCall && (
-        <div className="px-3 pb-3 md:pl-11">
+        <BookCallPacket>
           <SoldCallPanel phone={client?.phone} firstName={firstName} lastName={lastName} doNotCall={Boolean(client?.do_not_call || client?.flip_status === "do_not_call")} />
-        </div>
+        </BookCallPacket>
       )}
       {isOpen && (
         <>
@@ -678,11 +694,11 @@ export default function MyDeals() {
   // MP-310 (Sam, 2026-10-28): what the dialer knows about every book row, so each sale is matched to its
   // transcript and the list can be filtered by it. v_book_row_call_summary is security_invoker over tables
   // gated by can_view_sold_calls(), so only Sam's admin logins and Aisha read rows; nobody else sends the query.
-  // Read the dialer summary after the primary book and the state summary have settled.
+  // Load the dialer summary after the lead report finishes to avoid two full-book scans at once.
   const canViewCalls = !!isAdmin || soldKeys.ready;
   const callSummaryQuery = useQuery({
     queryKey: ["book-row-call-summary"],
-    enabled: canViewCalls && bookSettled && (!fullBook || stateSummaryQuery.isFetched),
+    enabled: canViewCalls && bookSettled && (!fullBook || leadYieldQuery.isFetched),
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await (looseSupabase

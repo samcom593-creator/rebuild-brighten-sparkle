@@ -13,7 +13,7 @@
  * Gone) and the policies with no status yet; each number opens exactly the list it counts, and the
  * money sections (totals, Production by Agency) are gone.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -376,6 +376,25 @@ describe("Book of Business", () => {
     expect(tile(/Active/)).toHaveTextContent("40");
     expect(tile(/Lapsing/)).toHaveTextContent("2");
     expect(within(board()).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("fetches the inline sold-call packet when its row reaches the viewport", async () => {
+    let approachRow: (() => void) | undefined;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private receive: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() { approachRow = () => this.receive([{ isIntersecting: true }]); }
+      disconnect() {}
+    });
+    try {
+      soldKeys.names.add("Client3|Last3");
+      renderPage();
+      await waitFor(() => expect(approachRow).toBeTypeOf("function"));
+      expect(screen.queryByTestId("sold-call-panel")).toBeNull();
+      act(() => approachRow?.());
+      expect(await screen.findByTestId("sold-call-panel")).toHaveTextContent("Client3|Last3");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("shows the MP-304 sold-call panel on the row itself for a client with a sold call, never behind the expand", async () => {

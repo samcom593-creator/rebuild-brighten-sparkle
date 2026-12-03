@@ -33,6 +33,7 @@
 //     matching claim id) and records the accepted-terms snapshot.
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { validReleaseAnswer } from "../_shared/carrier-releases.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { findAuthUserByEmail, type AuthUserLister } from "../_shared/find-auth-user.ts";
 import { nanpTenDigits, nanpRefusalReason } from "../_shared/nanp-phone.ts";
@@ -60,6 +61,8 @@ interface ConsumeBody {
   email: string;
   state?: string;
   licensed?: boolean;
+  needs_release?: boolean;
+  release_carriers?: string[];
   nipr_number?: string;
   // WP5 (2026-11-10): a licensed hire who cannot find their NPN right now says why instead of being turned away.
   // Recorded on agents.metadata.npn_missing_reason; the hire clock keeps showing "no NPN" until one is on file.
@@ -316,6 +319,7 @@ serve(async (req) => {
     : typeof body.licensed === "boolean"
       ? body.licensed
       : targetRole === "hired_licensed";
+  if (licensed && !validReleaseAnswer(body)) return json({ ok: false, error: "carrier_release_answer_required" }, 422);
   const npnMissingReason = String(body.npn_missing_reason ?? "").trim().slice(0, 300);
   // MP-MONDAY-ROLLCALL (2026-11-22): the state a licensed hire is licensed in. Before this the hire branch read no
   // state at all, so agents.license_states stayed null and fn_starter_pack_candidates skipped every hire-link hire
@@ -727,6 +731,20 @@ serve(async (req) => {
     }
   }
 
+  let mgnUrl: string | null = null;
+  if (licensed) {
+    if (validReleaseAnswer(body)) {
+      const { error } = await admin.rpc("record_hire_release", { p_agent: agentId, p: { needs_release: body.needs_release, release_carriers: body.release_carriers } });
+      if (error) return json({ ok: false, error: "carrier_release_save_failed" }, 503);
+    }
+    mgnUrl = "https://mgnagenthub.com/dashboard";
+    if (resolvedManagerId) {
+      const { data: link, error } = await admin.from("contracting_links").select("url").eq("manager_id", resolvedManagerId).eq("name", "mgn_referral").maybeSingle();
+      if (error) return json({ ok: false, error: "mgn_link_lookup_failed" }, 503);
+      if (link?.url && /^https:\/\/(www\.)?mgnagenthub\.com\//.test(link.url)) mgnUrl = link.url;
+    }
+  }
+
   // Slack access is hired-only and provider-exclusion aware. The dispatcher
   // repeats this check immediately before sending, so a stale/manual outbox row
   // cannot bypass the roster policy.
@@ -819,6 +837,7 @@ serve(async (req) => {
       comp_pct: terms.offered_comp_pct ?? null,
     },
     contracting,
+    mgn_url: mgnUrl,
     redirect_url,
   });
   }

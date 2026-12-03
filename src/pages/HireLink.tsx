@@ -41,6 +41,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { US_STATES } from "@/lib/constants";
+import ReleaseQuestion, { emptyRelease, releasePayload } from "@/components/contracting/ReleaseQuestion";
+import { MGN_CONTRACTING_URL, safeMgnUrl } from "@/lib/contractingLinks";
 import { loginTokenFromRedirect, signInWithLoginToken } from "@/lib/magicLoginSession";
 import {
   PostSubmitOnboardingVideo,
@@ -101,6 +103,7 @@ export default function HireLink() {
   // MP-MONDAY-ROLLCALL (2026-11-22): the link never asked a licensed hire which state they are licensed in, so the
   // starter-pack grant had no state to pick leads from and skipped every hire-link hire (3 of 3 that week).
   const [licenseState, setLicenseState] = useState("");
+  const [release, setRelease] = useState(emptyRelease);
   const [licensedHire, setLicensedHire] = useState<boolean | null>(null);
   const [lockedLicenseStatus, setLockedLicenseStatus] = useState<"licensed" | "unlicensed" | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -168,9 +171,15 @@ export default function HireLink() {
       // contracting intake. One validation contract prevents a hire from
       // activating successfully and then failing silently downstream.
       (licensedHire !== true || /^\d{5,10}$/.test(nipr.replace(/\D+/g, "")) || npnMissingReason.trim().length >= 3) &&
-      (licensedHire !== true || licenseState.length === 2)
+      (licensedHire !== true || (licenseState.length === 2 && releasePayload(release) !== null))
     );
-  }, [fullName, phone, email, licensedHire, nipr, npnMissingReason, licenseState]);
+  }, [fullName, phone, email, licensedHire, nipr, npnMissingReason, licenseState, release]);
+
+  function finishHire(destination: string) {
+    const hub = safeMgnUrl(destination);
+    if (hub) window.location.assign(hub);
+    else nav(destination);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -186,6 +195,7 @@ export default function HireLink() {
             full_name: fullName.trim(),
             phone: phone.replace(/\D+/g, ""),
             email: email.trim().toLowerCase(),
+            ...(licensedHire ? releasePayload(release) : {}),
             nipr_number: nipr.trim() || undefined,
             npn_missing_reason: npnMissingReason.trim() || undefined,
             licensed: licensedHire === true,
@@ -238,10 +248,14 @@ export default function HireLink() {
       if (loginToken && (await signInWithLoginToken(loginToken))) {
         nextUrl = "/agent-portal?welcome=1";
       }
+      if (data.license_path === "licensed") {
+        const hub = safeMgnUrl(data.mgn_url) ?? MGN_CONTRACTING_URL;
+        nextUrl = loginToken && nextUrl === redirect ? `${nextUrl}&mgn=${encodeURIComponent(hub)}` : hub;
+      }
       if (onboardingPrepared) {
         await onboardingPlayerRef.current?.start(nextUrl);
       } else {
-        nav(nextUrl);
+        finishHire(nextUrl);
       }
     } catch (err) {
       console.error("consume-invite-token failed", err);
@@ -271,7 +285,7 @@ export default function HireLink() {
     <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-background">
       <PostSubmitOnboardingVideo
         ref={onboardingPlayerRef}
-        onFinished={(nextUrl) => nav(nextUrl)}
+        onFinished={finishHire}
       />
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -483,6 +497,7 @@ export default function HireLink() {
               </div>
             )}
 
+            {licensedHire === true && <ReleaseQuestion value={release} onChange={setRelease} />}
             <GradientButton
               type="submit"
               disabled={!canSubmit || submitting}

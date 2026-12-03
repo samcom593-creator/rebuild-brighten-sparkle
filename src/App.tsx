@@ -776,7 +776,7 @@ const App = () => (
                      {/* v18 admin-only whale recruiting tracker */}
                      <Route path="/dashboard/whales" element={<ProtectedRoute requireAdmin><WhaleRecruiting /></ProtectedRoute>} />
                      {/* v22 Wave B: carrier contracts and links hub for every authenticated role. */}
-                     <Route path="/dashboard/contracts" element={<LegacyWorkspaceRedirect to="/dashboard/contracting" />} />
+                     <Route path="/dashboard/contracts" element={<ProtectedRoute><ContractingDownlines contracts /></ProtectedRoute>} />
                      {/* v22 Wave H: challenges/gamification */}
                      <Route path="/dashboard/challenges" element={<ProtectedRoute><Challenges /></ProtectedRoute>} />
                      <Route path="/dashboard/recruiter" element={<RecruiterDashboard />} />

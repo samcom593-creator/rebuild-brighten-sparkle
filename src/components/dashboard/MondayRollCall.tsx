@@ -173,7 +173,7 @@ function PersonRow({
             variant="secondary"
             onClick={() => {
               // Opens the owner's own messages app with the contracting link written out; nothing is sent for him.
-              if (!startSmsThread(row.phone, smsBody(row.name, row.contracting_link ?? contractingLink()))) toast.error("That number cannot be texted");
+              if (!startSmsThread(row.phone, smsBody(row.name, contractingLink()))) toast.error("That number cannot be texted");
             }}
           >
             Text the link

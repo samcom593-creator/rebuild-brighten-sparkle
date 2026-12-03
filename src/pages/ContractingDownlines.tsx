@@ -1,3 +1,4 @@
+import MgnProfileCheck from "@/components/contracting/MgnProfileCheck";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,8 +49,10 @@ function VerdictBadge({ v }: { v: Verdict | null | undefined }) {
 }
 
 
-export default function ContractingDownlines() {
-  usePageTitle("Grow my team · Galaxy");
+export default function ContractingDownlines({ contracts = false }: { contracts?: boolean }) {
+  usePageTitle(contracts ? "Contracts · Galaxy" : "Grow my team · Galaxy");
+  const [checkingHub, setCheckingHub] = useState<BoardRow | null>(null);
+  const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const { user } = useAuth();
   const qc = useQueryClient();
   const actorQ = useQuery({ queryKey: ["contracting-actor", user?.id], enabled: !!user?.id, queryFn: async () => {
@@ -61,7 +64,7 @@ export default function ContractingDownlines() {
     const result = await contractingDownlines.downlines();
     if (result.error || !result.data?.ok || !Array.isArray(result.data.rows)) throw new Error(result.error ?? "Contracting submissions did not load.");
     return result.data.rows;
-  }, enabled: !!actorQ.data?.ok });
+  }, enabled: !!actorQ.data?.is_manager && !!actorQ.data.ok });
   const actor = actorQ.data;
   // Step 1's link: the same ref_slug URL every other recruiting surface uses (it is what attributes the applicant).
   const recruitQ = useMyRecruitingLink(user?.id);
@@ -197,25 +200,31 @@ export default function ContractingDownlines() {
   if (actorQ.isError || !actor) return <div className="page-enter mx-auto max-w-5xl px-4 pt-6" role="alert"><p className="text-sm font-semibold">This page did not load.</p><Button size="sm" variant="outline" className="mt-2 h-10" onClick={() => void actorQ.refetch()}>Try again</Button></div>;
   if (!actor.ok || !actor.is_manager) return <div className="page-enter mx-auto max-w-5xl px-4 pt-6"><GlassCard className="p-4"><p className="text-sm">{actor.error ?? "Managers and admins only."}</p></GlassCard></div>;
 
-  const board = boardQ.data ?? [];
+  const rows = boardQ.data ?? [];
+  const needsCheck = (row: BoardRow) => (row.licensed_once || (row.intake_id && row.npn) || row.on_sheet || row.ethos_listed) &&
+    (!row.galaxy_profile_ok || !row.hub_id || row.hub_status === "inactive");
+  const board = contracts && exceptionsOnly ? rows.filter(needsCheck) : rows;
 
   return (
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 px-4 pb-24 pt-6 sm:px-6">
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold">Grow my team</h1>
-        <p className="text-sm text-muted-foreground">Recruit, hire, and track the contracting request through its next step.</p>
+        <h1 className="text-xl font-semibold">{contracts ? "Contracts" : "Grow my team"}</h1>
+        <p className="text-sm text-muted-foreground">{contracts ? (actor.is_admin ? "Agency-wide access. Review licensed profiles, releases and Ethos compensation." : "Review licensed profiles, releases and Ethos compensation in your hierarchy.") : "Recruit, hire, and track the contracting request through its next step."}</p>
         {!actor.writes_enabled ? <p className="text-xs text-amber-500" role="status">Automatic sheet writes are off. Saved requests are waiting; an admin must enable delivery and verify the resulting receipt.</p> : null}
       </header>
 
       <nav aria-label="Team growth workspace" className="flex flex-wrap gap-2">
+        {!contracts && <Button asChild variant="outline"><Link to="/dashboard/contracts">Contracts</Link></Button>}
+        {contracts && <Button asChild variant="outline"><a href="https://mgnagenthub.com/downlines" target="_blank" rel="noopener noreferrer">Open MGN hierarchy</a></Button>}
         <Button asChild variant="outline"><Link to="/dashboard/recruiting">Applicants and follow-ups</Link></Button>
         <Button asChild variant="outline"><Link to="/admin/invite-links">Personal hire invitations</Link></Button>
         <Button asChild variant="outline"><Link to="/dashboard/recruits">Track new hires</Link></Button>
         <Button asChild variant="outline"><Link to="/dashboard/team?view=contracting">Carrier approval review</Link></Button>
+        {contracts && actor.is_admin && <Button asChild variant="outline"><Link to="/dashboard/onboarding-master">Reconcile unmatched roster entries</Link></Button>}
         {actor.is_admin ? <Button asChild variant="outline"><Link to="/dashboard/contracting">Contracts management</Link></Button> : null}
       </nav>
 
-      <ol className="grid gap-4 md:grid-cols-2" aria-label="How growing your team works">
+      {!contracts && <ol className="grid gap-4 md:grid-cols-2" aria-label="How growing your team works">
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">1</span><UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Recruit</h2></div>
           <p className="text-sm text-muted-foreground">Share your recruiting link anywhere. People apply, you interview them.</p>
@@ -262,7 +271,13 @@ export default function ContractingDownlines() {
           <Button asChild variant="outline" className="h-10"><Link to="/dashboard/team?view=contracting">Open carrier review</Link></Button>
           {actor.is_admin ? <Button asChild variant="ghost" className="h-10"><Link to="/dashboard/contracting/documents">View writing numbers</Link></Button> : null}
         </li>
-      </ol>
+      </ol>}
+      {contracts && joinUrl && <div className="flex flex-wrap items-center gap-2">
+        <Input readOnly aria-label="Your contracting join link" value={joinUrl} className="max-w-lg" />
+        <Button variant="outline" onClick={() => void copy(joinUrl, "Contracting link")}>Copy contracting link</Button>
+      </div>}
+      {checkingHub && <MgnProfileCheck key={checkingHub.agent_id} row={checkingHub} onClose={() => setCheckingHub(null)}
+        onSaved={() => { setCheckingHub(null); void boardQ.refetch(); }} />}
 
       <details className="group rounded-xl border border-border bg-card">
         <summary className="cursor-pointer list-none p-4 text-sm font-semibold sm:p-5">Someone who never used your Join link? Add them here, one at a time or from a spreadsheet <span className="font-normal text-muted-foreground group-open:hidden">— open</span></summary>
@@ -358,6 +373,7 @@ export default function ContractingDownlines() {
           <Button type="button" variant="outline" size="sm" className="h-10" onClick={() => void boardQ.refetch()}><RefreshCw className="mr-1 h-4 w-4" aria-hidden /> Refresh</Button>
         </div>
         <p className="text-xs text-muted-foreground">A sheet receipt confirms submission to MGN. Carrier approval is confirmed separately on the agent&apos;s contracting review.</p>
+        {contracts && <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={exceptionsOnly} onChange={e=>setExceptionsOnly(e.target.checked)} /> Show only profile gaps ({rows.filter(needsCheck).length})</label>}
         {boardQ.isLoading ? <p className="text-sm text-muted-foreground" role="status">Loading…</p> : boardQ.isError ? <p className="text-sm text-destructive" role="alert">The board did not load. <button type="button" className="underline" onClick={() => void boardQ.refetch()}>Try again</button></p> : !board.length ? <p className="text-sm text-muted-foreground">No downlines yet.</p> : (
           <div className="rounded-lg border border-border md:overflow-x-auto">
             <table className="block w-full text-sm md:table md:text-xs">
@@ -366,7 +382,15 @@ export default function ContractingDownlines() {
                 {[...board].sort((a, b) => STAGE_ORDER[downlineStage(a).key] - STAGE_ORDER[downlineStage(b).key] || a.display_name.localeCompare(b.display_name)).map((r) => { const st = downlineStage(r); const rowKey = r.agent_id ?? r.intake_id ?? r.display_name; return (
                   <tr key={rowKey} className="grid grid-cols-[minmax(0,1fr)_auto] border-t border-border align-top first:border-t-0 md:table-row">
                     <td className="order-1 min-w-0 break-words p-2 md:table-cell">{r.display_name}<div className="text-muted-foreground">{r.email}</div>{r.ethos_note?.startsWith("Direct referral") && <span className="mt-1 inline-block rounded border border-primary/40 px-2 py-0.5 text-xs font-medium text-primary">Direct referral</span>}</td>
-                    <td className="order-3 col-span-2 min-w-0 p-2 md:table-cell md:min-w-48"><span className={cn("font-medium", st.tone === "ok" && "text-emerald-500", st.tone === "warn" && "text-amber-500", st.tone === "pending" && "text-sky-500", st.tone === "muted" && "text-muted-foreground")}>{st.label}</span><div className="text-muted-foreground">{st.hint}</div></td>
+                    <td className="order-3 col-span-2 min-w-0 p-2 md:table-cell md:min-w-48"><span className={cn("font-medium", st.tone === "ok" && "text-emerald-500", st.tone === "warn" && "text-amber-500", st.tone === "pending" && "text-sky-500", st.tone === "muted" && "text-muted-foreground")}>{st.label}</span><div className="text-muted-foreground">{st.hint}</div>
+                      {contracts && <div className="mt-2 space-y-1 border-t pt-2">
+                        <div>Galaxy licensed profile · {r.licensed_once ? (r.galaxy_profile_ok ? "Matched" : "Check account or NPN") : "No licensed record"}</div>
+                        <div>MGN Agent Hub · {r.hub_id ? <a className="underline" href={`https://mgnagenthub.com/agents/${r.hub_id}`} target="_blank" rel="noopener noreferrer">{r.hub_status === "approved" ? "Approved" : r.hub_status === "pending" ? "Pending approval" : "Inactive"}</a> : "Needs verification"}</div>
+                        {r.hub_checked_at && <div>MGN checked {new Date(r.hub_checked_at).toLocaleDateString()}</div>}
+                        {r.ethos_listed && <div>Listed in the latest Ethos hierarchy on file</div>}
+                        <div>Carrier releases · {r.release_carriers == null ? "Awaiting answer" : r.release_carriers.join(", ") || "None requested"}</div>
+                        {r.agent_id && <Button size="sm" variant="link" className="px-0" onClick={() => setCheckingHub(r)}>Verify MGN profile</Button>}
+                      </div>}</td>
                     <td className="order-4 p-2 font-mono md:table-cell"><span className="md:sr-only">NPN </span>{r.npn ?? "—"}</td>
                     <td className="order-2 whitespace-nowrap p-2 text-right md:table-cell md:text-left">
                       <span className="block font-semibold tabular-nums">{r.comp_pct != null ? `${r.comp_pct}%` : "Comp not set"}</span>

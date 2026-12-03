@@ -19,6 +19,7 @@
 // Auth: shared secret via x-manychat-secret header OR body.secret (MANYCHAT_WEBHOOK_SECRET).
 // Response: { ok, intent, lead_score, auto_reply, apply_url, ... }
 
+import { privateHandoffIntent } from "./private-handoff.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { instagramPaused, recordPauseRefusal } from "../_shared/instagram-pause.ts";
 
@@ -375,10 +376,11 @@ function normalizeText(t: string): string {
   return t.replace(/[‘’‛′]/g, "'").replace(/[“”″]/g, '"');
 }
 
-async function fetchHistory(externalId: string | null, handle: string | null): Promise<HistoryRow[]> {
+async function fetchHistory(externalId: string | null, handle: string | null, source?: string): Promise<HistoryRow[]> {
   // 24 rows ≈ 8 turns: send-instagram-dm logs its own outbound row next to the
   // brain's, so every reply occupies two rows.
   let q = supabase.from("inbox_messages").select("direction, body, intent, created_at").order("created_at", { ascending: false }).limit(24);
+  if (source) q = q.eq("source", source);
   if (externalId) q = q.eq("external_id", externalId);
   else if (handle) q = q.eq("sender_handle", handle);
   else return [];
@@ -1177,6 +1179,23 @@ Deno.serve(async (req) => {
   }
 
   const channel = firstText(body.channel) ?? "dm";
+  if (body.owner_capture_only === true) {
+    if (!subscriberId || channel !== "dm" || !["manychat_instagram", "manychat_tiktok"].includes(source)) {
+      return Response.json({ error: "Expected a private Manychat message with a contact ID" }, { status: 400 });
+    }
+    const history = await fetchHistory(subscriberId, senderHandle, source);
+    const priorRecruiting = history.some(row => ["licensed", "licensed_team", "opportunity"].includes(row.intent ?? ""));
+    const handoff = privateHandoffIntent(text, priorRecruiting);
+    if (!dryRun && handoff) {
+      const { error } = await supabase.from("inbox_messages").insert({
+        source, external_id: subscriberId, sender_handle: senderHandle, sender_name: senderName, body: text,
+        direction: "inbound", intent: handoff, lead_score: handoff === "licensed" ? 95 : 85, auto_replied: false,
+        raw_payload: { owner_handoff: true, owner_capture_only: true },
+      });
+      if (error) return Response.json({ error: "Private handoff could not be saved" }, { status: 503 });
+    }
+    return Response.json({ ok: true, captured: !!handoff, intent: handoff, auto_reply: null });
+  }
   // Hand-off (Sam 2026-09-28: "whenever you see me DM someone directly... don't interact"):
   // any message Sam typed himself in this thread in the last 14 days mutes the bot here.
   if (subscriberId && channel !== "comment" && channel !== "youtube_comment" && channel !== "tiktok_comment") {

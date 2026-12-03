@@ -15,11 +15,13 @@ const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric",
 const today = dayKey.format(new Date());
 const priorDay = new Date(`${today}T12:00:00-07:00`);
 priorDay.setUTCDate(priorDay.getUTCDate() - 1);
-const day = dayKey.format(priorDay);
+const live = process.argv.includes("--live-gallery");
+const day = live ? today : dayKey.format(priorDay);
 const publish = process.argv.includes("--publish");
 const sample = process.argv.includes("--sample");
 const preflight = process.argv.includes("--preflight");
-const galleryOnly = process.argv.includes("--gallery-only");
+const galleryOnly = live || process.argv.includes("--gallery-only");
+if (live && (publish || preflight)) throw new Error("Live gallery updates cannot deliver to Discord");
 if (sample && (publish || preflight || galleryOnly)) throw new Error("A sample cannot use the publishing connection");
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
 const fixture = {
@@ -72,7 +74,8 @@ const graphics = async () => ({
 });
 
 function poster({ report, producer, photo, art, growth, channelScore }) {
-  const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
+  const dateLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
+  const stamp = live ? dateLabel + " · Day in progress" : dateLabel;
   const star = '<span class="first-month-star">★</span>';
   const hasFirstMonth = report.producers.some(person => person.first_month);
   const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}${p.first_month ? " " + star : ""}</span><strong>${channelScore ? `${p.deals} ${p.deals === 1 ? "deal" : "deals"}` : fmt(p.ap)}</strong></li>`).join("");
@@ -144,7 +147,46 @@ const report = sample ? fixture : JSON.parse(await databaseQuery(`select galaxy_
 if (report.day !== day || !Array.isArray(report.producers)) throw new Error("Incomplete production report");
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
 const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
-if (!hasProduction && !hasGrowth) {
+const stage = live ? "live" : "final";
+const reportHash = createHash("sha256").update(JSON.stringify(report)).digest("hex");
+const manifestPath = `editions/${day}.json`;
+const galleryUrl = `${baseUrl}/storage/v1/object/galaxy-award-posters`;
+async function galleryHeaders() {
+  const key = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
+  return { apikey: key, authorization: `Bearer ${key}` };
+}
+async function readManifest() {
+  const response = await fetch(`${galleryUrl}/${manifestPath}?check=${Date.now()}`, {
+    headers: await galleryHeaders(), signal: AbortSignal.timeout(20_000),
+  });
+  const body = await response.json();
+  if ((response.status === 404 || String(body.statusCode) === "404") && !response.ok) return null;
+  if (!response.ok || body.day !== day || !Array.isArray(body.cards)) {
+    throw new Error(`Could not read the award edition for ${day} (HTTP ${response.status})`);
+  }
+  return body;
+}
+async function store(objectPath, type, bytes) {
+  const response = await fetch(`${galleryUrl}/${objectPath}`, {
+    method: "POST", headers: { ...await galleryHeaders(), "content-type": type, "x-upsert": "true",
+      "cache-control": type === "image/png" ? "31536000" : "0" },
+    body: bytes, signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(`Could not save ${objectPath} (HTTP ${response.status})`);
+}
+async function saveManifest(cards) {
+  if (live && dayKey.format(new Date()) !== day) throw new Error("Phoenix day rolled over during rendering");
+  await store(manifestPath, "application/json", JSON.stringify({ day, stage, reportHash, cards }));
+}
+const eligible = hasProduction || hasGrowth;
+const previous = (live || (!eligible && (publish || galleryOnly))) ? await readManifest() : null;
+if (previous?.stage === stage && previous.reportHash === reportHash) {
+  console.log(`Award wall for ${day} is current.`);
+  process.exit(0);
+}
+if (!eligible) {
+  // If a posted deal is withdrawn, clear its cards. Skip never-qualified editions.
+  if (previous) await saveManifest([]);
   console.log(`${day} has no eligible production or agency-growth milestone.`);
   process.exit(0);
 }
@@ -222,28 +264,24 @@ try {
   await browser.close();
 }
 async function saveGalleryEdition() {
-  const key = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
-  async function store(objectPath, type, bytes) {
-    const response = await fetch(`${baseUrl}/storage/v1/object/galaxy-award-posters/${objectPath}`, {
-      method: "POST", headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": type, "x-upsert": "true", "cache-control": type === "image/png" ? "31536000" : "0" },
-      body: bytes, signal: AbortSignal.timeout(20000),
-    });
-    if (!response.ok) throw new Error(`Could not save ${objectPath} (HTTP ${response.status})`);
-  }
   for (const [index, card] of galleryCards.entries()) {
     await store(card.path, "image/png", Buffer.from(images[index], "base64"));
   }
   // Readers discover an edition only after every referenced image is in storage.
-  await store(`editions/${day}.json`, "application/json", JSON.stringify({ day, cards: galleryCards }));
+  await saveManifest(galleryCards);
   console.log(`Saved ${galleryCards.length} verified gallery posters for ${day}.`);
 }
 async function deliverToDiscord() {
   const { response, result } = await requestDelivery(channelImages);
-  if (!response.ok || !result.ok) {
+  // A previous run can lose the HTTP response after the sender records delivery.
+  let receipt = result.provider_message_id;
+  if (response.ok && result.reason === "date_already_claimed_or_invalid") {
+    receipt = await databaseQuery(`select provider_message_id from galaxy_operations.production_poster_delivery where production_day='${day}'::date and delivered_at is not null`);
+  } else if (!response.ok || !result.ok) {
     throw new Error(`Discord poster has no delivery receipt: HTTP ${response.status} ${result.reason ?? result.error ?? "unknown"}`);
   }
-  if (!/^\d{16,22}$/.test(String(result.provider_message_id))) throw new Error("Missing provider message ID");
-  await writeFile(path.join(output, "delivery.json"), JSON.stringify({ day, message_id: result.provider_message_id }) + "\n", { mode: 0o600 });
+  if (!/^\d{16,22}$/.test(String(receipt))) throw new Error("Missing provider message ID");
+  await writeFile(path.join(output, "delivery.json"), JSON.stringify({ day, message_id: receipt }) + "\n", { mode: 0o600 });
   console.log(`Published ${channelImages.length} poster(s) for ${day}.`);
 }
 

@@ -84,6 +84,23 @@ describe("daily recognition", () => {
     expect(api.rpc).toHaveBeenCalledWith("can_edit_award_poster");
     expect(screen.queryByRole("button", { name: "Edit headline" })).toBeNull();
   });
+  it("marks a live edition in progress and reserves owner edits for settled posters", async () => {
+    const live = { ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } };
+    api.rpc.mockImplementation(async (fn: string) => ({ data: fn === "can_edit_award_poster" ? true : null, error: null }));
+    api.download.mockImplementation(async (key: string) => ({
+      data: key === path ? new Blob(["image"], { type: "image/png" }) :
+        { text: async () => JSON.stringify({ day, stage: "live", cards: [live] }) }, error: null,
+    }));
+    mount(true);
+    expect(await screen.findByText(/Day in progress/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Edit headline" })).toBeNull();
+  });
+  it("shows the cleared edition when a qualifying result is withdrawn", async () => {
+    api.download.mockResolvedValue({ data: { text: async () => JSON.stringify({ day, stage: "live", cards: [] }) }, error: null });
+    mount();
+    expect(await screen.findByText("No qualifying awards for this date.")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it("rejects a cross-edition image without downloading it", async () => {
     cards = [{ ...poster, path: path.replace(day, "2026-10-01") }];
     mount();

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Share2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { phoenixDay } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { PosterHeadlineEditor } from "@/components/awards/PosterHeadlineEditor";
@@ -19,21 +20,22 @@ interface Poster { title: string; summary: string; path: string; headlineBox?: H
 async function editionDays() {
   const { data, error } = await bucket().list("editions", { limit: 31, sortBy: { column: "name", order: "desc" } });
   if (error) throw error;
-  return data.map(entry => entry.name).filter(name => /^\d{4}-\d{2}-\d{2}\.json$/.test(name)).map(name => name.slice(0, -5));
+  return data.filter(entry => /^\d{4}-\d{2}-\d{2}\.json$/.test(entry.name)).map(entry => ({ day: entry.name.slice(0, -5), revision: entry.updated_at }));
 }
 
-async function loadEdition(day: string): Promise<Poster[]> {
+async function loadEdition(day: string): Promise<{ cards: Poster[]; live: boolean }> {
   const { data, error } = await bucket().download(`editions/${day}.json`);
   if (error) throw error;
   const edition = JSON.parse(await data.text());
-  if (!dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) || !edition.cards.length ||
+  if (!dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) ||
+    (!edition.cards.length && !["live", "final"].includes(edition.stage)) ||
     !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
       (card.headlineBox === undefined || isHeadlineBox(card.headlineBox)) &&
       (card.amountBox === undefined || (isHeadlineBox(card.amountBox) && Number.isFinite(card.printedAmount) && card.printedAmount! >= 0)) &&
       typeof card.path === "string" && card.path.startsWith(`artwork/${day}/`) && /^[a-f0-9]{64}\.png$/.test(card.path.slice(`artwork/${day}/`.length)))) {
     throw new Error("Invalid poster edition");
   }
-  return edition.cards;
+  return { cards: edition.cards, live: edition.stage === "live" };
 }
 
 function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: string; day: string; studio: boolean }) {
@@ -123,25 +125,28 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
 
 function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
   const { isAdmin } = useAuth();
-  const days = useQuery({ queryKey: ["award-poster-days", userId], queryFn: editionDays, staleTime: 60_000 });
+  const days = useQuery({ queryKey: ["award-poster-days", userId], queryFn: editionDays, staleTime: 60_000, refetchInterval: 60_000 });
   const [chosen, setChosen] = useState("");
-  const day = days.data?.includes(chosen) ? chosen : days.data?.[0];
+  const selected = days.data?.find(entry => entry.day === chosen) ?? days.data?.[0];
+  const day = selected?.day;
   const edition = useQuery({
-    queryKey: ["award-poster-edition", userId, day], enabled: Boolean(day),
+    queryKey: ["award-poster-edition", userId, day, selected?.revision], enabled: Boolean(day),
     queryFn: () => loadEdition(day!), staleTime: 60_000,
+    refetchInterval: query => day === phoenixDay() || query.state.data?.live ? 60_000 : false,
   });
   return <main className="daily-awards">
     <header className="daily-awards__header">
       <div><h1>{studio ? "Win Post Studio" : "Wins & Awards"}</h1>
-      {day && <p>Daily posters · <time dateTime={day}>{formatDay(day)}</time></p>}</div>
+      {day && <p>{edition.data?.live ? "Day in progress" : "Daily posters"} · <time dateTime={day}>{formatDay(day)}</time></p>}</div>
       {(days.data?.length ?? 0) > 1 && <label>Edition <select value={day} onChange={e => setChosen(e.target.value)}>
-        {days.data?.map(d => <option key={d} value={d}>{formatDay(d)}</option>)}
+        {days.data?.map(({ day: d }) => <option key={d} value={d}>{formatDay(d)}</option>)}
       </select></label>}
     </header>
     {days.isError || edition.isError ? <div role="alert">Daily posters could not be loaded. <Button size="sm" variant="outline" onClick={() => void (days.isError ? days.refetch() : edition.refetch())}>Try again</Button></div>
       : days.isPending || (day && edition.isPending) ? <p role="status">Loading daily posters…</p>
-      : !day ? <p>No daily posters are available yet.</p> : null}
-    {day && <div className="daily-awards__grid">{edition.data?.map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} studio={studio} />)}</div>}
+      : !day ? <p>No daily posters are available yet.</p>
+      : edition.data?.cards.length === 0 ? <p>No qualifying awards for this date.</p> : null}
+    {day && <div className="daily-awards__grid">{edition.data?.cards.map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} studio={studio && !edition.data.live} />)}</div>}
     <nav aria-label="More recognition">
       {studio ? <>
         <Link to="/awards?view=queue">Posting queue</Link><Link to="/awards?view=cards">Past win cards</Link><Link to="/dashboard/awards">Award wall</Link>

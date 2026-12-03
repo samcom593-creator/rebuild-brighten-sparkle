@@ -122,6 +122,7 @@ beforeEach(() => {
   // Default: no session
   mockGetSession.mockResolvedValue({ data: { session: null }, error: null } as any);
 
+  vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: true, error: null }) } as never);
   // Default profiles/roles mocks (returns null profile, empty roles)
   mockIdentityReads(async table => ({ data: table === "user_roles" ? [] : null, error: null }));
 });

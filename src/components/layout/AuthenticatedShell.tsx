@@ -19,9 +19,11 @@ import { HireCelebrationProvider } from "@/components/celebrations/HireCelebrati
 import { ProductionDemoProvider } from "@/components/demo/ProductionDemoProvider";
 import { RequireProfilePicture } from "@/components/profile/RequireProfilePicture";
 import { AgentCloudSetupChecklist } from "@/components/layout/AgentCloudSetupChecklist";
+import { DealMeteor } from "@/components/celebrations/DealMeteor";
 import { OfflineSyncStatus } from "@/components/layout/OfflineSyncStatus";
 // WAVE C1 · AskApex AI assistant docked bottom-right on every dashboard route.
 // Lazy to keep landing chunk clean.
+const PriorityBanner = lazy(() => import("@/pages/OwnerPriority").then(m => ({ default: m.PriorityBanner })));
 const DailyProductionSpotlight = lazy(() => import("@/components/celebrations/DailyProductionSpotlight").then(module => ({ default: module.DailyProductionSpotlight })));
 const DailyCloserIntro = lazy(() => import("@/components/celebrations/DailyCloserIntro"));
 const AskApex = lazy(() => import("@/components/ai/AskApex").then((m) => ({ default: m.AskApex })));
@@ -133,8 +135,10 @@ export function AuthenticatedShell() {
           <ProductionDemoProvider>
           <SidebarLayout showPhoneBanner={true}>
             <SessionClockBanner />
+            <Suspense fallback={null}><PriorityBanner /></Suspense>
             <OfflineSyncStatus />
             <CelebrationProvider />
+            <DealMeteor />
             <HireCelebrationProvider />
             <CommandPalette />
             <PushNotificationPrompt />

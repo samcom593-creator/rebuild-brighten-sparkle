@@ -128,6 +128,7 @@ const loadDashboard = () => import("./pages/Dashboard");
 const Dashboard = lazy(loadDashboard);
 const VaManagerPortal = lazy(() => import("./pages/VaManagerPortal"));
 const ApexControl = lazy(() => import("./pages/ApexControl"));
+const OwnerPriority = lazy(() => import("./pages/OwnerPriority"));
 const MoneyInbox = lazy(() => import("./pages/MoneyInbox"));
 const LaunchBoard = lazy(() => import("./pages/LaunchBoard"));
 const Agencies = lazy(() => import("./pages/Agencies"));
@@ -828,6 +829,7 @@ const App = () => (
                        <Route path="/hall-of-fame" element={<LegacyWorkspaceRedirect to="/dashboard/hall-of-fame" />} />
                        <Route path="/bot-token" element={<ProtectedRoute requireAdmin><BotToken /></ProtectedRoute>} />
                        <Route path="/dashboard/bot-token" element={<ProtectedRoute requireAdmin><BotToken /></ProtectedRoute>} />
+                       <Route path="/dashboard/priority" element={<SamOnlyRoute><OwnerPriority /></SamOnlyRoute>} />
                        <Route path="/dashboard/inbox/instagram" element={<ProtectedRoute requireAdmin><SamOnlyRoute><InstagramInbox /></SamOnlyRoute></ProtectedRoute>} />
                        {/* The alias carried a looser guard than the canonical route (any signed-in user vs
                            admin + manager). An alias never renders the page itself now: one hop to the

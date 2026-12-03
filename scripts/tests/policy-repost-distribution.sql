@@ -69,6 +69,9 @@ begin
       'public.lead_item_add_recording(uuid,text,jsonb)'::regprocedure
     ]) and (p.prosrc like '%policy_repost_blocked_items%' or p.prosrc not like '%website_lead_book_held%')
   ),'single-card actions screen only the selected lead');
+  -- The list reads a snapshot of the book. Actions above and below stay live.
+  perform pg_temp.verify(galaxy_operations.refresh_my_leads_book_snapshot() is not null,'list snapshot refreshed after the new sale');
+  perform pg_temp.verify((select refreshed_at>now()-interval '15 minutes' and blocked_items>0 from galaxy_operations.my_leads_book_snapshot),'list snapshot is current and holds the protected items');
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',grantee::text,true);
   perform pg_temp.verify((select array_agg(item_id)=array[free_item] from public.my_lead_bundles() where bundle_id=pack),'old grant hides newly protected item only');

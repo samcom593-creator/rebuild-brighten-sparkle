@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Clock3, FilePlus2, FileCheck2, Loader2, Plus, Search, Trash2, UserCheck, WifiOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyDownline } from "@/hooks/useMyDownline";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ interface DealForm {
   effectiveDate: string;
   leadSource: string;
   policyStatus: PolicyStatus;
+  policyStatusSelected?: boolean;
   premiumMode: PremiumMode;
   paymentMethod: PaymentMethod;
   draftDay: string;
@@ -340,6 +342,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   }, [open, initialDeal?.carrierName, form.carrierId, carriers.data]);
 
   const carrierName = carriers.data?.find(option => option.id === form.carrierId)?.name;
+  const isEthos = carrierName?.trim().toLowerCase() === "ethos";
+  const reportedStatus = isEthos && !form.policyStatusSelected && form.policyStatus === EMPTY_FORM.policyStatus
+    ? "Pending" : form.policyStatus;
   const carrierBook = useQuery({
     queryKey: ["agent-carrier-book", selectedAgentId, user?.id],
     enabled: Boolean(open && user?.id && selectedAgentId && carrierName),
@@ -600,13 +605,14 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
 
   const payload = useMemo(() => ({
     ...form,
+    policyStatus: reportedStatus,
     splitPartnerName,
     pipelineClientId: linkedClient?.id ?? initialClient?.id,
     policyNumber: normalizePolicyNumber(form.policyNumber),
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
-  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id, splitPartnerName]);
+  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id, reportedStatus, splitPartnerName]);
 
   const saveSection = async (
     section: DealSection,
@@ -1026,11 +1032,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               </aside>}
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <ReviewItem label="Deal ID" value={receipt.dealId} />
-                <ReviewItem label="Saved status" value={receipt.status.replaceAll("_", " ")} />
+                <ReviewItem label="Submission status" value={receipt.status.replaceAll("_", " ")} />
                 <ReviewItem label="Delivery" value={receipt.downstreamState} />
                 {receipt.pipelineLinked !== undefined && <ReviewItem label="Pipeline client" value={receipt.pipelineLinked ? "Linked" : "Link needs review"} />}
                 <ReviewItem label="Correlation" value={receipt.correlationId} />
               </dl>
+              {isEthos && <EthosPolicyReview key={receipt.dealId} dealId={receipt.dealId} />}
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Button asChild className="h-11 sm:h-10">
                   <Link to={receipt.status === "shared_recorded" ? "/dashboard/production" : `/dashboard/production?deal=${encodeURIComponent(receipt.dealId)}`} onClick={() => setOpen(false)}>
@@ -1362,7 +1369,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                   <Field label="Draft day" id="deal-draft-day" value={form.draftDay} onChange={(value) => update("draftDay", value)} type="number" min="1" max="28" step="1" inputMode="numeric" placeholder="1 to 28" />
                   <div className="space-y-1.5">
                     <Label htmlFor="deal-policy-status">Policy status</Label>
-                    <Select value={form.policyStatus} onValueChange={(value) => update("policyStatus", value as PolicyStatus)}>
+                    <Select value={reportedStatus} onValueChange={(value) => setForm(current => ({ ...current, policyStatus: value as PolicyStatus, policyStatusSelected: true }))}>
                       <SelectTrigger id="deal-policy-status" className="h-11 sm:h-10"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {(["Issued, Not Paid", "Active", "In Review", "Pending", "Approved", "Lapse Pending", "Lapsed", "Cancelled", "Withdrawn", "Not Taken", "Postponed", "Declined"] as PolicyStatus[]).map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}

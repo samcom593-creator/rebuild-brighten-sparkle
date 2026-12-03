@@ -7,6 +7,7 @@ import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
+import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
 import { NativePaymentReconcile } from "@/components/deals/NativePaymentReconcile";
 import { PendingPolicyNumbers } from "@/components/deals/PendingPolicyNumbers";
 import { DealCoverageReviewQueue } from "@/components/deals/DealCoverageReviewQueue";
@@ -297,6 +298,11 @@ function DealRowItem({
               <p className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{d.row_key}</p>
             </div>
           </div>
+          {d.carrier?.trim().toLowerCase() === "ethos" && (d.origin === "apex_native" || d.origin === "shared_deal") && (
+            <div className="px-4 pb-4">
+              <EthosPolicyReview dealId={d.origin === "shared_deal" ? d.row_key.slice("shared-deal:".length) : d.row_key} />
+            </div>
+          )}
           {/* MP-PROJ-INP-TRUTH: a native deal still in a pending/issued state has no payment
               outcome on file. Admins and managers record it here (reconcile_native_deal_payment,
               which writes only the policy status + history, never Discord/InsuraCloud/ledger). */}

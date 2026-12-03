@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 // intentionally-orphan: retired from the Dashboard home in edc2fc5f ("retire duplicate
 // panels, mirror Agent Cloud") and no longer rendered anywhere, but retained because it is
 // pinned in scripts/check-admin-dashboard-render-health.mjs's PRIMARY_FEED_MANIFEST and is a
@@ -177,7 +176,7 @@ export function BuilderProgressDashboard() {
               </Badge>
             </CardTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              Hold the builders. Run the line. {summary.activelyProducing} producing in last 14d • {formatTeamScore(summary.teamAp)} team score MTD.
+              Hold the builders. Run the line. {summary.activelyProducing} producing in last 14d • {fmtUSD(summary.teamAp)} team AP MTD.
             </p>
           </div>
           <Button asChild size="sm" variant="ghost" className="text-xs">
@@ -264,9 +263,9 @@ function BuilderRowItem({ row, muted = false }: { row: BuilderRow; muted?: boole
         </div>
       </div>
       <div className="text-right shrink-0">
-        <div className="text-sm font-semibold tabular-nums">{formatTeamScore(row.team_ap_mtd)} team score</div>
+        <div className="text-sm font-semibold tabular-nums">{fmtUSD(row.team_ap_mtd)}</div>
         <div className="text-[11px] text-muted-foreground tabular-nums">
-          own {fmtUSD(row.own_ap_mtd)} • downline score {formatTeamScore(row.downline_ap_mtd)}
+          own {fmtUSD(row.own_ap_mtd)} • team {fmtUSD(row.downline_ap_mtd)}
         </div>
       </div>
     </Link>

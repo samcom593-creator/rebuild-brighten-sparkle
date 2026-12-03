@@ -169,13 +169,13 @@ describe("Leaderboard", () => {
     expect(screen.getByText("Morgan Agent")).toBeVisible();
   });
 
-  it("ranks exactly the rows the server ranked and adds starting points to their combined sales", async () => {
+  it("ranks exactly the rows the server ranked and adds them up for Team sales", async () => {
     renderPage();
     await screen.findByText("Jontay Taylor");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(4);
     const standing = screen.getByRole("region", { name: /Your standing in October/ });
     // 41,307.32 + 38,302 + 10,205.04 + 7,000
-    expect(within(standing).getByText("106,814")).toBeInTheDocument();
+    expect(within(standing).getByText("$96,814")).toBeInTheDocument();
     expect(within(standing).getByText("4 agents on the board")).toBeInTheDocument();
     expect(within(standing).getByText("#3")).toBeInTheDocument();
     expect(within(standing).getByText("of 4 agents on the board")).toBeInTheDocument();

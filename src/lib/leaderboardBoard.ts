@@ -1,4 +1,3 @@
-import { teamScore } from "@/lib/teamScore";
 /**
  * The team leaderboard (OVERHAUL-leaderboards, 2026-10-29): every number the Leaderboard and
  * /board show, as pure functions over one read, leaderboard_team_board().
@@ -440,7 +439,7 @@ export interface BoardTile {
   key: "rank" | "sales" | "next" | "team";
   label: string;
   value: number | null;
-  kind: "rank" | "money" | "points";
+  kind: "rank" | "money";
   hint: string;
   tone: Tone;
   emphasis?: boolean;
@@ -470,7 +469,7 @@ export function fullBoardPremium(board: TeamBoard): number | null {
  *   sales what they sold in the window (their own number, even under the bar)
  *   next  the gap to the person above them; their lead over #2 when they are #1; how much more
  *         they need for the month when they are under the bar; else the leader's number
- *   team  competition score calculated once from the ranked total
+ *   team  the board's total: the sum of exactly the rows shown, so it matches the list
  */
 export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: string = getBusinessDayKey()): BoardTile[] {
   const month = monthName(board.monthStart, todayKey);
@@ -520,7 +519,7 @@ export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: stri
   }
 
   const team: BoardTile = {
-    key: "team", label: "Team score", value: teamScore(totals.sales), kind: "points", tone: "cool",
+    key: "team", label: window === "today" && board.minimum > 0 ? "Ranked sales" : "Team sales", value: totals.sales, kind: "money", tone: "cool",
     hint: window === "today" || window === "week"
       ? `${plural(totals.agents, "agent")} on the board ${sold}`
       : `${plural(totals.agents, "agent")} on the board`,

@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -152,7 +151,7 @@ export function ManagerGoalBoardView({ board: b, isDemo = false }: { board: Boar
       </CardHeader>
       <CardContent className="p-0">
         <div className="money-board__overview">
-          <div className="money-board__stat money-board__stat--lead"><p>Team score</p><strong>{formatTeamScore(b.total_team_actual)}</strong><span>Manager teams · {b.period_label}</span></div>
+          <div className="money-board__stat money-board__stat--lead"><p>Posted ALP</p><strong>{money(b.total_team_actual)}</strong><span>Manager teams · {b.period_label}</span></div>
           <div className="money-board__stat"><p>Combined goal</p><strong>{money(b.total_team_goal)}</strong><span>ALP target</span></div>
           <div className="money-board__stat money-board__stat--estimate"><p>Est. override at goal</p><strong>{money(b.total_projected_sam_override)}</strong><span>At current contract spreads</span></div>
         </div>
@@ -168,7 +167,7 @@ export function ManagerGoalBoardView({ board: b, isDemo = false }: { board: Boar
               ) : (
                 <>
                   <div className="money-board__amount-pair">
-                    <p className="money-board__row-amount">{formatTeamScore(m.team_ap_actual)}<span>Team score</span></p>
+                    <p className="money-board__row-amount">{money(m.team_ap_actual)}<span>ALP</span></p>
                     <p className="money-board__goal-value">Goal <strong>{money(m.team_ap_goal)}</strong></p>
                   </div>
                   <GoalProgressRail actual={m.team_ap_actual} target={m.team_ap_goal} paceFraction={!m.upcoming && !m.ended ? m.frac : null} label={`${m.name ?? "Manager"} production goal`} />

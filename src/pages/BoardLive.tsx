@@ -52,7 +52,7 @@ export default function BoardLive() {
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[15px] font-semibold text-tone-good">
             <span aria-hidden="true" className="apex-breathe inline-block h-2 w-2 rounded-full bg-tone-good" />
-            Live production board
+            Shareable competition board
           </p>
           <h1 className="mt-1.5 text-[1.75rem] font-bold leading-tight text-foreground sm:text-4xl">
             {brand.platformName} <span className="text-tone-gold">{month ?? " "}</span>

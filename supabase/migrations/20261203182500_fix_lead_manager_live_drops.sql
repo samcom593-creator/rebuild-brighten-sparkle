@@ -107,6 +107,7 @@ language sql stable security definer set search_path='' as $$
     where a.user_id=p_user and a.status::text='active' and not coalesce(a.is_inactive,false)
       and not coalesce(a.is_deactivated,false) and coalesce(a.canonical_agent_id,a.id)=a.id
       and ap.terminated_at is null
+      and not exists (select 1 from public.roster_exclusions x where x.agent_id=a.id)
   ) and not exists (
     select 1 from public.lead_agent_holds h where h.user_id=p_user and h.lifted_at is null and h.departure_confirmed
   );

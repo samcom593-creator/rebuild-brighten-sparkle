@@ -1,5 +1,7 @@
 -- Preserve lesson progress and answer indices while removing tool-specific setup from required training.
 begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '10s';
 
 update public.onboarding_modules
 set title = 'Quoting and applying through Ethos',

@@ -1,4 +1,6 @@
 begin;
+set local lock_timeout = '2s';
+set local statement_timeout = '10s';
 
 -- The staffing requirement remains independent of video completion.
 create or replace function galaxy_operations.workspace_membership(p_user uuid)

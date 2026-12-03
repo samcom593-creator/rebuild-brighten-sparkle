@@ -14,9 +14,12 @@ export function WorkspaceOnboarding() {
   const status = useQuery({ queryKey, queryFn: readOrientation, enabled: !!user, retry: 1 });
   if (status.isPending) return <PageSkeleton />;
   if (status.isError || !status.data) {
-    return <main className="mx-auto max-w-lg space-y-3 px-5 py-12">
-      <p role="alert">Galaxy couldn’t check your onboarding progress.</p>
-      <Button onClick={() => void status.refetch()}>Retry progress check</Button>
+    return <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+      <section className="space-y-2">
+        <p role="alert">Galaxy couldn’t check your video progress.</p>
+        <Button onClick={() => void status.refetch()} disabled={status.isFetching}>Retry progress check</Button>
+      </section>
+      <ApplicantHome />
     </main>;
   }
 

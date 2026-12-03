@@ -251,7 +251,7 @@ export default function TrainingHub() {
   );
 
   return (
-    <div className="page-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 sm:px-6">
+    <div className="training-screen page-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 sm:px-6">
       {/* Staff run six training views; an agent has one center, so the second strip of links is noise for them. */}
       {(isLeader || isVa) && <TrainingWorkspaceNav />}
       <PageHeader

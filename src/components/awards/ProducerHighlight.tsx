@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { SaveAwardMedia } from "./SaveAwardMedia";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -23,9 +24,9 @@ export function ProducerHighlight({ path, title, userId, day }: { path: string; 
   }, [clip.data]);
   if (!opened) return <Button size="sm" variant="outline" onClick={() => setOpened(true)}>Watch highlight</Button>;
   if (clip.isError) return <Button size="sm" variant="outline" onClick={() => void clip.refetch()}>Retry highlight</Button>;
-  if (!src) return <p role="status">Loading highlight…</p>;
+  if (!src || !clip.data) return <p role="status">Loading highlight…</p>;
   return <div className="daily-awards__highlight">
     <video src={src} controls playsInline aria-label={title + " highlight"} />
-    <Button asChild size="sm" variant="outline"><a href={src} download={`Galaxy-${day}-${title.replace(/[^\p{L}\p{N}]+/gu, "-")}.mp4`}>Download MP4</a></Button>
+    <SaveAwardMedia blob={clip.data} url={src} filename={`Galaxy-${day}-${title.replace(/[^\p{L}\p{N}]+/gu, "-")}.mp4`} />
   </div>;
 }

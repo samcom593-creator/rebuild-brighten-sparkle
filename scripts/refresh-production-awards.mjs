@@ -37,4 +37,8 @@ catch (error) {
   console.error("Completed-day awards will retry at the next interval.", error.message);
   process.exitCode = 1;
 }
-run("--live-gallery");
+try { run("--live-gallery"); }
+catch (error) { console.error("Live awards will retry.", error.message); process.exitCode = 1; }
+const appreciation = fileURLToPath(new URL("./award_appreciation.py", import.meta.url));
+try { execFileSync("/opt/homebrew/bin/python3", [appreciation, "--scheduled"], { stdio: "inherit", timeout: 1_800_000 }); }
+catch (error) { console.error("Producer appreciation will retry.", error.message); process.exitCode = 1; }

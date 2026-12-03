@@ -43,6 +43,7 @@ function WorkLink({ href, children }: { href: string; children: React.ReactNode 
 
 export function OwnerProductionWorklist({ query, label, fallback }: { query: ReturnType<typeof useOwnerProductionWorklist>; label: string; fallback?: React.ReactNode }) {
   const [lens, setLens] = useState<HireLens>("all");
+  const [allHires, setAllHires] = useState(false);
   const [age, setAge] = useState<number | null>(null);
   const data = query.data;
   const [now, setNow] = useState(Date.now);
@@ -87,7 +88,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
                   return <button key={value} type="button" data-earned={achieved} aria-pressed={lens === value}
                     className={cn("galaxy-hire-milestone rounded-lg border p-2 text-left motion-safe:transition-colors sm:p-3",
                       lens === value ? "border-primary/60 bg-primary/10" : "border-border hover:bg-muted/70")}
-                    onClick={() => { setLens(value); setAge(null); }}>
+                    onClick={() => { setLens(value); setAge(null); setAllHires(false); }}>
                     <span className={cn("block text-xl font-semibold tabular-nums", achieved && "text-success")}>{count}</span>
                     <span className="block text-xs font-medium leading-tight text-muted-foreground">{title}</span>
                   </button>;
@@ -96,7 +97,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
               <div role="group" aria-label="Days since hire" className="my-2 flex items-center gap-1 overflow-x-auto pb-1">
                 {[null, ...AGES].map((day) => (
                   <button key={day ?? "all"} type="button" aria-pressed={age === day}
-                    onClick={() => { setAge(day); }}
+                    onClick={() => { setAge(day); setAllHires(false); }}
                     className={cn("min-h-11 shrink-0 rounded-lg px-2 text-sm font-medium motion-safe:transition-colors",
                       age === day ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60")}>
                     {day === null ? "All days" : day === 6 ? "Day 6+" : `Day ${day}`}
@@ -111,7 +112,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
               )}
               {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
-                  {rows.map(({ hire, step }) => (
+                  {(allHires ? rows : rows.slice(0, 3)).map(({ hire, step }) => (
                     <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",
                       step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
                       <div className="min-w-0">
@@ -147,7 +148,10 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
                   ))}
                 </ul>
               )}
-
+              {rows.length > 3 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-primary hover:underline"
+                aria-expanded={allHires} onClick={() => setAllHires(!allHires)}>
+                {allHires ? "Show fewer agents" : `Show all ${rows.length} agents`}
+              </button>}
             </>
           )}
         </QueryState>
@@ -157,6 +161,7 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
 }
 
 export function ProducerFollowUp({ data }: { data: Worklist | undefined }) {
+  const [allProducers, setAllProducers] = useState(false);
   if (!data) return null;
   const atRisk = data.producers
     .filter((producer) => producer.hit_days < 3 || producer.deal_days_recent === 0 || producer.follow_up_on)
@@ -169,7 +174,7 @@ export function ProducerFollowUp({ data }: { data: Worklist | undefined }) {
       <p className="mt-1 text-sm text-muted-foreground">Agents who posted in the past 30 days. Pace uses the last five completed selling days.</p>
       {atRisk.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No recent producers flagged for follow-up.</p> : (
         <ul className="mt-3 divide-y divide-border rounded-xl border border-border">
-          {atRisk.map((agent) => (
+          {(allProducers ? atRisk : atRisk.slice(0, 3)).map((agent) => (
             <li key={agent.agent_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
               <div>
                 <p className="font-semibold">{agent.name}</p>
@@ -191,6 +196,10 @@ export function ProducerFollowUp({ data }: { data: Worklist | undefined }) {
           ))}
         </ul>
       )}
+      {atRisk.length > 3 && <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-primary hover:underline"
+        aria-expanded={allProducers} onClick={() => setAllProducers(!allProducers)}>
+        {allProducers ? "Show fewer producers" : `Show all ${atRisk.length} producers`}
+      </button>}
     </section>
   );
 }

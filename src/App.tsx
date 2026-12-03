@@ -166,6 +166,7 @@ const ApexTrainingEntry = lazy(() => import("./pages/ApexTrainingEntry"));
 const ClientService = lazy(() => import("./pages/ClientService"));
 const ClientServiceWorklist = lazy(() => import("./pages/ClientServiceWorklist"));
 const ClientDetail = lazy(() => import("./pages/ClientDetail"));
+const GalaxyBooking = lazy(() => import("./pages/GalaxyBooking"));
 const ScheduleCall = lazy(() => import("./pages/ScheduleCall"));
 const Settings = lazy(() => import("./pages/Settings"));
 const DeletedLeadsVault = lazy(() => import("./pages/DeletedLeadsVault"));
@@ -521,6 +522,7 @@ const App = () => (
                   <Route path="/agent-login" element={<AgentNumbersLogin />} />
                   <Route path="/agent/:userId" element={<PublicAgentLanding />} />
                   <Route path="/magic-login" element={<MagicLogin />} />
+                  <Route path="/booking/:event" element={<GalaxyBooking />} />
                   <Route path="/schedule-call" element={<ScheduleCall />} />
                   {/* Public, token-gated assistant intake — Sam texts the link
                       to his assistant; assistant submits a candidate + time and

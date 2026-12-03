@@ -8,9 +8,9 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 describe("new-agent onboarding video placement", () => {
   it("uses the current get-licensed video everywhere", () => {
     const media = read("src/lib/licensingMedia.ts");
-    expect(media).toContain("licensing/2026-09-15");
-    expect(media).toContain('durationLabel: "5:18"');
-    expect(media).toContain("durationSeconds: 318");
+    expect(media).toContain("licensing/2026-12-03");
+    expect(media).toContain('durationLabel: "1:54"');
+    expect(media).toContain("durationSeconds: 114");
 
     for (const page of [
       "src/components/onboarding/ApplicantHome.tsx",
@@ -23,18 +23,15 @@ describe("new-agent onboarding video placement", () => {
 
   it("releases the canonical hosted media", () => {
     const media = read("src/lib/onboardingMedia.ts");
-    // .mp4 is still apex-branded on purpose: the brand is burned into the title
-    // card/outro and needs a source re-render (content-lane), not a rename.
-    expect(media).toContain("apex-new-agent-onboarding.mp4");
-    // Poster was re-rendered Apex->Galaxy (1ae152ae) and is live (200, image/jpeg).
-    expect(media).toContain("galaxy-new-agent-onboarding-poster.jpg");
+    expect(media).toContain("new-agent-welcome.mp4");
+    expect(media).toContain("new-agent-welcome.jpg");
     expect(media).toMatch(/ready:\s*true/);
   });
 
   it("puts onboarding after the licensing walkthrough for unlicensed applicants", () => {
     const page = read("src/pages/GetLicensed.tsx");
     expect(page.indexOf('id="licensing-video"')).toBeLessThan(
-      page.indexOf('id="apex-onboarding"'),
+      page.indexOf('id="galaxy-onboarding"'),
     );
     expect(page).toContain("onEnded={startOnboardingVideo}");
 
@@ -51,6 +48,6 @@ describe("new-agent onboarding video placement", () => {
 
   it("keeps the video discoverable from the training index", () => {
     const training = read("src/pages/TrainingIndex.tsx");
-    expect(training).toContain('/get-licensed#apex-onboarding');
+    expect(training).toContain('/dashboard/training/sales-course#field-guide');
   });
 });

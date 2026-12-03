@@ -9,13 +9,13 @@ test("the first sale opens both awards, then the lead can move", () => {
   assert.deepEqual(producerAwards([first], opener).map(a => a.kind), ["first", "producer"]);
   const next = person("new leader", 1, 2200);
   assert.deepEqual(producerAwards([next, first], opener).map(a => [a.award, a.producer.id]), [
-    ["First Deal of the Day", first.id], ["Top Producer", next.id],
+    ["First Deal of the Day", first.id], ["Top Producer", next.id], ["Daily Achievement", first.id],
   ]);
 });
 test("awards ties and attributes highlights by individual totals", () => {
   const ranked = [person("one",5,8077.08),person("two",4,8077.08),person("three",3,4314),person("four",2,1900)];
   const cards = producerAwards(ranked, {id:"three",ap:1393.8});
-  assert.deepEqual(cards.map(a => a.award), ["First Deal of the Day","Co-Top Producer","Co-Top Producer","Above & Beyond"]);
+  assert.deepEqual(cards.map(a => a.award), ["First Deal of the Day","Co-Top Producer","Co-Top Producer","Above & Beyond","Daily Achievement"]);
   assert.deepEqual(cards.filter(a => a.video).map(a => a.producer.id), ["one","two"]);
   assert.equal(cards[0].opener.ap,1393.8);
 });

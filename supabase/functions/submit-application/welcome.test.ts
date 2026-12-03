@@ -76,7 +76,7 @@ Deno.test("licensed: the button is the licensed call, prefilled, utm_content = a
   assertEquals(w.variant, "licensed");
   assertEquals(w.subject, "Jordan, book your call with Sam");
   const u = new URL(w.primaryUrl);
-  assertEquals(`${u.origin}${u.pathname}`, "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone");
+  assertEquals(`${u.origin}${u.pathname}`, "https://galaxyfinancial.org/booking/licensed-call");
   assertEquals(u.searchParams.get("utm_content"), APP);
   assertEquals(u.searchParams.get("email"), "jordan@example.com");
   assertStringIncludes(w.html, "NPN");
@@ -88,7 +88,7 @@ Deno.test("unlicensed: status page is the button; the questions-call line is kep
   assertEquals(w.primaryUrl, `https://galaxyfinancial.org/status/${APP}`);
   assertStringIncludes(w.html, QUESTIONS_CALL_LINE);
   const q = new URL(w.secondaryUrl ?? "");
-  assertEquals(`${q.origin}${q.pathname}`, "https://calendly.com/apexfinancialempire/licensing-questions");
+  assertEquals(`${q.origin}${q.pathname}`, "https://galaxyfinancial.org/booking/licensing-questions");
   assertEquals(q.searchParams.get("utm_content"), APP);
 });
 

@@ -22,6 +22,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
 import { DemoNumberEditorButton } from "@/components/demo/ProductionDemoProvider";
 import "@/styles/galaxy-workspace.css";
+import "@/styles/workspace-motion.css";
 
 const GlobalSidebar = lazy(() =>
   import("./GlobalSidebar").then((m) => ({ default: m.GlobalSidebar })),

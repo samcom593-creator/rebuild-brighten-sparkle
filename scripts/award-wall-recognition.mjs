@@ -10,8 +10,8 @@ export function producerAwards(ranked, opener) {
   for (const producer of ranked) {
     const leader = producer.ap === top;
     const standout = producer.deals >= 3 || producer.ap >= 4000;
-    if (!leader && !standout) continue;
-    cards.push({ producer, award: leader ? (tied ? "Co-Top Producer" : "Top Producer") : "Above & Beyond",
+
+    cards.push({ producer, award: leader ? (tied ? "Co-Top Producer" : "Top Producer") : standout ? "Above & Beyond" : "Daily Achievement",
       kind: "producer", standout, video: producer.deals >= 5 || producer.ap >= 8000 });
   }
   return cards;

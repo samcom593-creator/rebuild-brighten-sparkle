@@ -1,3 +1,4 @@
+import { CountUp } from "@/components/ui/delight/CountUp";
 import { GoalBurst } from "@/components/celebrations/GoalBurst";
 /** Premium and targets come from the daily report. Completed people match the owner’s drill-downs. */
 import { useQuery } from "@tanstack/react-query";
@@ -108,7 +109,7 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
               <Banknote className="size-5 shrink-0" aria-hidden /> Today's posted annual premium
             </h2>
             <p className="relative mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="galaxy-production-target__number">{money(t.ap)}</span>
+              <span className="galaxy-production-target__number"><CountUp value={t.ap} format={money} /></span>
               <span className="text-sm text-muted-foreground">of {money(g.ap_per_day)} target</span>
             </p>
             {(g.hire_premium_bonus ?? 0) > 0 && <p className="relative mt-1 text-xs text-muted-foreground">

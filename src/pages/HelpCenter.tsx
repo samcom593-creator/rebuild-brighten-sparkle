@@ -57,7 +57,7 @@ const FAQ: FaqItem[] = [
   { category: "Commission + Payouts", q: "What's a chargeback and how do I avoid them?",
     a: "If a policy lapses within the first 6-12 months, the carrier claws back the commission. To avoid: solid fact-finding + realistic budgeting + post-sale check-in calls at 30/60/90 days." },
   { category: "Commission + Payouts", q: "Where do I see my real numbers?",
-    a: "Open Finances (/dashboard/finances) for policies, commissions, payment dates, and rate details. Book of Business (/dashboard/production) keeps the production view, Leaderboard (/dashboard/leaderboard) shows your standing, and Home tracks personal and team goals." },
+    a: "Open Finances (/dashboard/finances) for policies, commissions, payment dates, and rate details. Book of Business (/dashboard/production) keeps the production view, Leaderboard (/dashboard/leaderboard) shows your standing, and Home shows production for the dates you select." },
 
   // Carriers
   { category: "Carriers", q: "How do I request a carrier contract?",

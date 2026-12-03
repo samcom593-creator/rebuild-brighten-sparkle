@@ -107,8 +107,13 @@ export default function DashboardCRM() {
     enabled: !authLoading && !!user,
     staleTime: 60_000,
     queryFn: async (): Promise<RosterRow[]> => {
-      const [rosterResult, pulseResult, contactResult, freeLeadsResult] = await Promise.all([
-        supabase.rpc("crm_agent_roster" as never),
+      const [{ rosterRows, canonicalMap }, pulseResult, contactResult, freeLeadsResult] = await Promise.all([
+        supabase.rpc("crm_agent_roster" as never).then(async (result) => {
+          const rosterRows = partRows<RosterRow>(ROSTER_PARTS.roster, result);
+          // Only the roster IDs are needed to find merged people. Start while the other reads run.
+          const canonicalMap = await readCanonicalMap(rosterRows.map((row) => row.agent_id));
+          return { rosterRows, canonicalMap };
+        }),
         supabase.rpc("crm_agent_sales_pulse" as never),
         supabase.rpc("crm_agent_contacts" as never),
         supabase.rpc("crm_agent_free_leads_status" as never),
@@ -116,7 +121,6 @@ export default function DashboardCRM() {
       // partRows tags a failure with the read that produced it, so the error names the part that did not load. A
       // part that stops exactly at the platform page limit may be cut short, so it fails too rather than showing a
       // roster that quietly ends.
-      const rosterRows = partRows<RosterRow>(ROSTER_PARTS.roster, rosterResult);
       const pulseRows = partRows<Pick<RosterRow, "agent_id" | "today_alp" | "today_deals" | "selling_streak_days">>(ROSTER_PARTS.salesPulse, pulseResult);
       const contactRows = partRows<RosterContact>(ROSTER_PARTS.contacts, contactResult);
       const freeLeadsRows = partRows<{ agent_id: string; qualifies: boolean; reason: string; needed_for_qual: number | string }>(ROSTER_PARTS.freeLeads, freeLeadsResult);
@@ -137,7 +141,7 @@ export default function DashboardCRM() {
       }));
       // crm_agent_roster() lists a merged duplicate as its own person, with whatever was posted under its id. Fold
       // each into its canonical person so nobody is listed twice or shows "no sale" while the duplicate holds it.
-      return foldMergedTwins(merged, await readCanonicalMap(merged.map((row) => row.agent_id)));
+      return foldMergedTwins(merged, canonicalMap);
     },
   });
 

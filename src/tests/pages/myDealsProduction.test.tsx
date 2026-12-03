@@ -503,9 +503,27 @@ describe("Book of Business", () => {
       expect(screen.queryByText(gone)).not.toBeInTheDocument();
     }
     // The book and the MP-310 dialer summary are all the page reads; no totals, tiles or agency reads.
-    const tablesRead = [...new Set(requests.map((c) => c.table))].sort();
-    expect(tablesRead).toEqual(["v_book_of_business", "v_book_row_call_summary"]);
+    await waitFor(() => expect([...new Set(requests.map((c) => c.table))].sort()).toEqual([
+      "v_book_of_business", "v_book_row_call_summary",
+    ]));
     expect(rpcCalls().some((c) => c.fn === "production_attribution_exceptions")).toBe(false);
+  });
+
+  it("loads policies before their reports and still opens the independent reports if totals fail", async () => {
+    let failTotals!: () => void;
+    rpcOverride = (fn) => fn === "book_of_business_counts"
+      ? new Promise((resolve) => { failTotals = () => resolve({ data: null, error: { message: "timeout" } }); })
+      : undefined;
+    renderPage();
+    expect(await screen.findByText("Client0 Last0")).toBeInTheDocument();
+    await waitFor(() => expect(failTotals).toBeTypeOf("function"));
+    expect(rpcCalls().some((c) => c.fn === "book_state_summary" || c.fn === "lead_state_yield")).toBe(false);
+    expect(requests.some((c) => c.table === "v_book_row_call_summary")).toBe(false);
+
+    failTotals();
+    await waitFor(() => expect(rpcCalls().some((c) => c.fn === "lead_state_yield")).toBe(true));
+    expect(rpcCalls().some((c) => c.fn === "book_state_summary")).toBe(true);
+    await waitFor(() => expect(requests.some((c) => c.table === "v_book_row_call_summary")).toBe(true));
   });
 
   it("shows the carrier review from the deal link even when the full book times out", async () => {

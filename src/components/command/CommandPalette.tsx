@@ -190,8 +190,11 @@ export function CommandPalette() {
   const filteredRoutes = useMemo(() => {
     if (authLoading) return [];
     if (!query.trim()) return navRoutes.slice(0, 5);
-    const q = query.trim().toLowerCase();
-    return visibleRoutes.filter((r) => r.label.toLowerCase().includes(q));
+    const words = query.trim().toLowerCase().split(/\s+/);
+    return visibleRoutes.filter((route) => {
+      const label = route.label.toLowerCase().replace(/\s+/g, "");
+      return words.every((word) => label.includes(word));
+    });
   }, [authLoading, query, visibleRoutes, navRoutes]);
 
   const go = (path: string) => {
@@ -204,7 +207,7 @@ export function CommandPalette() {
     <CommandDialog open={open} onOpenChange={setOpen} commandProps={{ shouldFilter: false, value: selectedValue, onValueChange: setSelectedValue }}>
       <CommandInput
         aria-label="Search people and pages"
-        placeholder="Search name, email, phone or agent code"
+        placeholder={canOpenRecruiting ? "Search pages or people by name, email, phone or code" : "Search pages"}
         value={query}
         onValueChange={setQuery}
       />
@@ -218,7 +221,7 @@ export function CommandPalette() {
         )}
         {canOpenRecruiting && query.trim().length === 1 && <p className="px-4 py-3 text-sm text-muted-foreground">Type at least two characters to find someone.</p>}
         {!query.trim() && canOpenRecruiting && searchState === "ok" && <p className="px-4 pt-3 text-xs text-muted-foreground">Recently added people · search to find anyone you can access</p>}
-        <CommandEmpty>{searchState === "loading" || searchState === "error" || query.trim().length === 1 ? null : "No matches. Try another part of the name, email or phone."}</CommandEmpty>
+        <CommandEmpty>{searchState === "loading" || searchState === "error" || query.trim().length === 1 ? null : (canOpenRecruiting ? "No matches. Try a page name or another part of the person’s name, email or phone." : "No matching pages. Try a shorter page name.")}</CommandEmpty>
 
 
         {canOpenRecruiting && agents.length > 0 && (

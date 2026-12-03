@@ -273,7 +273,7 @@ function CommandWorkspace({ userId }: { userId: string }) {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={board.isFetching}
             onClick={() => void board.refetch()}><RefreshCw className="mr-1 size-4" /> Refresh</Button>
-          <Button asChild variant="outline" size="sm"><Link to="/dashboard/readymode">Readymode reporting</Link></Button>
+          <Button asChild variant="outline" size="sm"><Link to="/dashboard/readymode">ReadyMode calls</Link></Button>
         </div>
       </header>
       <div className="grid gap-3 sm:grid-cols-3">

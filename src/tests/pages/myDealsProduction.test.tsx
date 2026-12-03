@@ -253,6 +253,7 @@ describe("Book of Business", () => {
 
     const pageOne = requests.find((c) => c.table === "v_book_of_business" && c.select === "*");
     expect(pageOne?.options).toEqual({ count: "exact" });
+    expect(lastHeadCount()).toBeUndefined();
     expect(pageOne?.limit).toBe(3000);
 
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
@@ -301,7 +302,7 @@ describe("Book of Business", () => {
     await waitFor(() => expect(screen.queryByText("Client0 Last0")).not.toBeInTheDocument());
     expect(screen.getByText("Client2 Last2")).toBeInTheDocument();
     expect(lastListRead()?.eqs).toEqual([["standing", "lapsing"]]);
-    expect(lastHeadCount()?.eqs).toEqual([["standing", "lapsing"]]);
+    expect(lastHeadCount()).toBeUndefined();
     // The heading says what is showing, and its count is the tile's number.
     expect(screen.getByText("2 policies")).toBeInTheDocument();
     expect(tile(/Lapsing/)).toHaveAttribute("aria-pressed", "true");
@@ -329,7 +330,7 @@ describe("Book of Business", () => {
     expect(await screen.findByText("Client7 Last7")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Client0 Last0")).not.toBeInTheDocument());
     expect(lastListRead()?.nots).toEqual([["standing", "in", "(active,pending,lapsing,gone)"]]);
-    expect(lastHeadCount()?.nots).toEqual([["standing", "in", "(active,pending,lapsing,gone)"]]);
+    expect(lastHeadCount()).toBeUndefined();
     expect(screen.getByRole("button", { name: /1 policy with no status yet/ })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -354,6 +355,15 @@ describe("Book of Business", () => {
     expect(within(board()).getByRole("button", { name: "Try again" })).toBeInTheDocument();
     // The list itself still loads: one failed number does not hide the book.
     expect(await screen.findByText("Client0 Last0")).toBeInTheDocument();
+  });
+
+  it("requests an independent filtered total when the tile counts fail", async () => {
+    rpcOverride = (fn) => fn === "book_of_business_counts"
+      ? Promise.resolve({ data: null, error: { code: "57014", message: "statement timeout" } })
+      : undefined;
+    renderPage("/dashboard/production?standing=lapsing");
+    expect(await screen.findByText("2 policies")).toBeInTheDocument();
+    expect(lastHeadCount()?.eqs).toEqual([["standing", "lapsing"]]);
   });
 
   it("keeps the last counts through a failed refresh and says how old they are, never zeros", async () => {
@@ -546,7 +556,7 @@ describe("Book of Business for a manager (not an admin)", () => {
     const team = ["agent-2", "agent-3", "agent-1"];
     expect(rpcCalls().find((c) => c.fn === "book_of_business_counts")?.args).toEqual({ p_agent_ids: team });
     await waitFor(() => expect(lastListRead()?.ins).toEqual([["agent_id", team]]));
-    expect(lastHeadCount()?.ins).toEqual([["agent_id", team]]);
+    expect(lastHeadCount()).toBeUndefined();
     await waitFor(() => expect(tile(/Active/)).toHaveTextContent("40"));
   });
 });

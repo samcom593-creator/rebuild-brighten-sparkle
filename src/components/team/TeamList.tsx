@@ -844,7 +844,7 @@ function MemberRow({ member, todayKey, isMe, showUpline, myAgentId, selected, me
   const name = r.full_name?.trim() || "Name not on file";
   const ids = { name: `team-${r.agent_id}-name`, status: `team-${r.agent_id}-status`, facts: `team-${r.agent_id}-facts`, profile: `team-${r.agent_id}-profile` };
   return (
-    <li className={cn("relative grid min-w-0 grid-cols-1 items-start gap-3 rounded-2xl border border-border bg-card px-3.5 py-3.5 transition-colors sm:grid-cols-[auto_minmax(0,1fr)] sm:px-4 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center", ROW_HOVER, selected && "border-primary/50 bg-muted/40")}>
+    <li data-team-stage={stage.key} className={cn("relative grid min-w-0 grid-cols-1 items-start gap-3 rounded-2xl border border-border bg-card px-3.5 py-3.5 transition-colors sm:grid-cols-[auto_minmax(0,1fr)] sm:px-4 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:items-center", ROW_HOVER, selected && "border-primary/50 bg-muted/40")}>
       {/* On a phone the bubble gives its width to the name; the bar and the word carry the colour. */}
       <MemberBubble name={r.full_name} tone={stage.tone} className="hidden sm:inline-flex" />
       {/* The row's button is named by the person and described by where they are, so a screen reader hears

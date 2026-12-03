@@ -381,7 +381,7 @@ export default function DashboardCRM() {
 
   return (
     <>
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-24 pt-4 sm:px-6">
+      <div className="team-screen mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pb-24 pt-4 sm:px-6">
         <PageHeader
           className="mb-0 rounded-2xl border border-border bg-card p-4 sm:p-6"
           icon={<Users />}

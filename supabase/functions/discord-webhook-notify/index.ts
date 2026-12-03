@@ -20,6 +20,7 @@ import {
   resolveDiscordWebhook,
   type DiscordAudience,
 } from "../_shared/apex.ts";
+import { leaderboardScore } from "../apex-outbox-dispatcher/leaderboard-score.ts";
 import { discordDealBoard } from "../apex-outbox-dispatcher/daily-deal-board.ts";
 import { sendToDiscord, WebhookDeadError } from "./send.ts";
 
@@ -308,7 +309,7 @@ function embedDailyLeaderboard(d: Record<string, unknown>) {
   const desc = entries.length === 0
     ? "*No production logged today yet*"
     : entries.map((e, i) =>
-        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}** — ${fmt$(e.aop)}`
+        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}**`
       ).join("\n");
 
   return {
@@ -316,7 +317,7 @@ function embedDailyLeaderboard(d: Record<string, unknown>) {
       title:       `📊 Daily Leaderboard — ${date}`,
       description: desc,
       color:       CLR.blue,
-      footer:      { text: "Top 10 producers by ALP · Posted 9pm CT" },
+      footer:      { text: leaderboardScore(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.aop), 0)), Number(d.agentCount ?? entries.length)).summary },
       timestamp:   new Date().toISOString(),
     }],
   };
@@ -329,7 +330,7 @@ function embedWeeklyLeaderboard(d: Record<string, unknown>) {
   const desc = entries.length === 0
     ? "*No production logged this week yet*"
     : entries.map((e, i) =>
-        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}** — ${fmt$(e.weekly_alp)}`
+        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}**`
       ).join("\n");
 
   return {
@@ -337,7 +338,7 @@ function embedWeeklyLeaderboard(d: Record<string, unknown>) {
       title:       `🏆 Weekly Leaderboard — ${weekRange}`,
       description: desc,
       color:       CLR.purple,
-      footer:      { text: "Top 10 weekly producers · Mon-Sun · Posted Sundays 9pm CT" },
+      footer:      { text: leaderboardScore(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.weekly_alp), 0)), Number(d.agentCount ?? entries.length), "week").summary },
       timestamp:   new Date().toISOString(),
     }],
   };

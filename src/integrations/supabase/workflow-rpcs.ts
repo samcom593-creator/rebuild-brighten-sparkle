@@ -1,5 +1,16 @@
 import type { Database, Json } from "./types";
 
+export interface PendingPolicyNumber {
+  deal_id: string;
+  client_name: string | null;
+  carrier_name: string | null;
+  pending_since: string;
+  release_at: string;
+  released_at: string | null;
+  resolved_at: string | null;
+  lead_id: string | null;
+}
+
 /** Authored migration contracts kept separate from the generated database snapshot. */
 export interface WorkflowFunctions {
   training_canonical_self_id: { Args: undefined; Returns: string };
@@ -23,6 +34,10 @@ export interface WorkflowFunctions {
   };
   content_queue_review_set_status: {
     Args: { p_content_id: string; p_seen_updated_at: string; p_status: string }; Returns: string;
+  };
+  my_pending_policy_numbers: { Args: undefined; Returns: PendingPolicyNumber[] };
+  complete_pending_policy_number: {
+    Args: { p_deal_id: string; p_policy_number: string }; Returns: { dealId: string; policyNumber: string };
   };
   deal_coverage_review_queue: { Args: undefined; Returns: Json };
   decide_deal_coverage_review: {

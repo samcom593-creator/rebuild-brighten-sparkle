@@ -118,3 +118,7 @@ li.daily-spotlight-rank-first { background: linear-gradient(110deg, hsl(352 72% 
   @keyframes spotlight-drop { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(1.8rem) scale(.96); } }
   @keyframes spotlight-focus { from { opacity: .25; transform: scale(.90); } to { opacity: 1; transform: none; } }
 }
+.daily-spotlight { inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; border-radius: 0; background-color: #410a18; }
+.daily-spotlight-board, .daily-spotlight-reveal { width: min(100%, 60rem); margin: 0 auto; height: 100%; padding: max(1.5rem,env(safe-area-inset-top)) clamp(1.2rem,5vw,5rem) max(1.5rem,env(safe-area-inset-bottom)); }
+.daily-spotlight-ranks { overflow: auto; pointer-events: auto; }
+.daily-spotlight-runner { animation: none; }

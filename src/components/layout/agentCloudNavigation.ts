@@ -259,6 +259,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // state filter. Leaders call the people under them; the database scopes the rows (MP-ETHOS-CALLSHEET).
       { label: "Team recovery", href: "/dashboard/team-recovery", icon: PhoneCall, modes: LEADERS },
       // MP-304: a leader's whole process on one page — recruit link, Join link (hire + contract in one), the board.
+      { label: "Contracts", href: "/dashboard/contracts", icon: FileSearch, modes: LEADERS },
       { label: "Grow my team", href: "/dashboard/grow", icon: UserPlus, modes: LEADERS },
     ],
   },

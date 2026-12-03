@@ -117,7 +117,7 @@ describe("contracting call list helpers", () => {
   });
 
   it("texts the first name and the link, and says 'there' to a record whose name is a raw email", () => {
-    expect(smsBody("Tyler Krejcha", "https://x.test/c")).toBe("Hey Tyler, can you confirm your current contracting status and any next step you need help with? MGN Agent Hub: https://x.test/c");
+    expect(smsBody("Tyler Krejcha", "https://x.test/c")).toBe("Hey Tyler, can you confirm your current contracting status and any next step you need help with? Contracting profile and MGN Agent Hub: https://x.test/c");
     expect(smsBody("jadenselvaraj@gmail.com", "https://x.test/c")).toContain("Hey there,");
     expect(smsBody("   ", "https://x.test/c")).toContain("Hey there,");
   });

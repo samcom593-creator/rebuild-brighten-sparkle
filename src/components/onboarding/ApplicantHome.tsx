@@ -16,7 +16,7 @@ import {
   BookOpenCheck, CalendarCheck, Crown, FileSearch, GraduationCap,
   Phone, PlayCircle, ShieldCheck, Users,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { looseSupabase } from "@/lib/looseSupabase";
 import { useAuth } from "@/hooks/useAuth";
 import { APEX_BRAND } from "@/config/brand";
 import { SCHEDULING_LINKS } from "@/lib/apexConfig";
@@ -147,21 +147,14 @@ function ActionLink({ href, external, children, variant = "default" }: {
 }
 
 export function ApplicantHome() {
-  const { user } = useAuth();
+  const { user, workspacePending } = useAuth();
   const email = user?.email ?? null;
 
   const { data: app, isLoading, isError } = useQuery({
     queryKey: ["my-application", email],
     enabled: !!email,
     queryFn: async (): Promise<MyApplication | null> => {
-      // RLS policy "Applicants can view own application by email" compares the
-      // row's email to the JWT email exactly; submit-application stores lowercase.
-      const { data, error } = await supabase
-        .from("applications")
-        .select("id, first_name, status, license_progress, license_status, created_at")
-        .eq("email", email!)
-        .order("created_at", { ascending: false })
-        .limit(1);
+      const { data, error } = await looseSupabase.rpc<MyApplication[]>("my_workspace_application");
       if (error) throw error;
       return (data?.[0] as MyApplication | undefined) ?? null;
     },
@@ -231,7 +224,7 @@ export function ApplicantHome() {
       </div>
 
       <div className="mb-6">
-        <NextStepCard application_id={app.id} />
+        {!workspacePending && <NextStepCard application_id={app.id} />}
       </div>
 
       {!licensed ? (

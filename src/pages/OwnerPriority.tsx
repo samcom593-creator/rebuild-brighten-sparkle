@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 type Item = { callback_source: string | null; callback_url: string | null; callback_verified: boolean; callback_appointment_at: string | null; id: string; kind: "pos" | "recruit"; subject: string; detail: string | null; phone: string | null; carrier: string | null; happened_at: string; transcript_count: number; evidence_checked_at: string | null };
 function licensedCallbacks(items: Item[]): Callback[] {
   return items.flatMap(item => item.callback_source && item.callback_url ? [{
-    id: item.id, person: item.subject, source: item.callback_source, source_url: item.callback_url,
+    id: item.id, person: item.subject, detail: item.detail, source: item.callback_source, source_url: item.callback_url,
     phone: item.phone, reported_at: item.happened_at, registry_verified: item.callback_verified, appointment_at: item.callback_appointment_at,
   }] : []).sort(compareCallbacks);
 }

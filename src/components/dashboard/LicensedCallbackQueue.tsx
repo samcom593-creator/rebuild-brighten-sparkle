@@ -5,7 +5,7 @@ import { looseSupabase } from "@/lib/looseSupabase";
 import { formatPhoneDisplay, normalizePhoneForDial, phoneHref, contactLinkProps } from "@/lib/phone";
 
 export type Callback = {
-  id: string; person: string; source: string; source_url: string; phone: string | null;
+  id: string; person: string; detail?: string | null; source: string; source_url: string; phone: string | null;
   reported_at: string; registry_verified: boolean; appointment_at: string | null;
 };
 const sourceHosts = new Set(["www.instagram.com", "www.tiktok.com", "www.youtube.com", "www.snapchat.com", "galaxyfinancial.org"]);
@@ -51,6 +51,7 @@ export function LicensedCallbackQueue({ callbacks }: { callbacks: Callback[] }) 
           <div className="min-w-0"><strong className="break-words">{row.person}</strong>
             <p className="text-sm text-muted-foreground">{row.source} · {row.registry_verified ? "Registry verified" : "License self-reported"}</p>
             {when && <p className="text-sm">Booked {new Date(when).toLocaleString("en-US", { timeZone: "America/Phoenix", dateStyle: "short", timeStyle: "short" })} Arizona</p>}
+            {row.detail && <p className="max-w-prose break-words text-sm">{row.detail}</p>}
             {url && <a href={url} className="inline-flex min-h-10 items-center text-sm underline">{row.source === "Application" ? "Open licensed inbox" : `Open ${row.source}`}</a>}
           </div><div className="flex flex-wrap items-center gap-3">
             {phone && dial ? <a className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-3 font-semibold text-primary-foreground" href={dial} {...contactLinkProps(dial)}><Phone aria-hidden className="size-4" />{formatPhoneDisplay(phone)}</a> : <span className="text-sm text-muted-foreground">Callback number needed</span>}

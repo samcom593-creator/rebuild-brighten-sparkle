@@ -23,7 +23,7 @@ const galleryOnly = process.argv.includes("--gallery-only");
 if (sample && (publish || preflight || galleryOnly)) throw new Error("A sample cannot use the publishing connection");
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
 const fixture = {
-  day, headline: "One Day Production", total_ap: 31548, hires: { total: 30, licensed: 10 },
+  day, headline: "One Day Production", total_ap: 31548, agent_count: 8, hires: { total: 30, licensed: 10 },
   producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
     name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null, first_month: index === 0 || index === 3,
   })),
@@ -71,23 +71,23 @@ const graphics = async () => ({
   font: await asset("fonts/hanken-grotesk.woff2", "font/woff2"),
 });
 
-function poster({ report, producer, photo, art, growth }) {
+function poster({ report, producer, photo, art, growth, channelScore }) {
   const stamp = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
   const star = '<span class="first-month-star">★</span>';
   const hasFirstMonth = report.producers.some(person => person.first_month);
-  const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}${p.first_month ? " " + star : ""}</span><strong>${fmt(p.ap)}</strong></li>`).join("");
+  const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}${p.first_month ? " " + star : ""}</span><strong>${channelScore ? `${p.deals} ${p.deals === 1 ? "deal" : "deals"}` : fmt(p.ap)}</strong></li>`).join("");
   const licensed = Number(report.hires?.licensed ?? 0);
   const hires = Number(report.hires?.total ?? 0);
   const hireCopy = `<h1>AGENCY GROWTH</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
     <p class="amount">${hires}</p><h2 class="ribbon">${hires === licensed ? "LICENSED HIRES IN ONE DAY" : "HIRES IN ONE DAY"}</h2>
     <p class="growth-sub">${hires === licensed ? "Verified across the agency" : `${licensed} licensed hires in one day`}</p>`;
   const copy = growth ? hireCopy : producer ? `
-    <h1>${producer.ap >= 10000 ? "$10K PRODUCER" : "TOP PRODUCER"}</h1>
+    <h1>${!channelScore && producer.ap >= 10000 ? "$10K PRODUCER" : "TOP PRODUCER"}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
-    <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${fmt(producer.ap)}</p>
-    <p class="ribbon">${producer.deals} POSTED ${producer.deals === 1 ? "DEAL" : "DEALS"} · ANNUAL PREMIUM</p>` :
-    `<p class="amount">${fmt(report.total_ap)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(report.headline)}"></canvas>
-    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}VERIFIED POSTED ANNUAL PREMIUM</p>`;
+    <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${channelScore ? producer.deals : fmt(producer.ap)}</p>
+    <p class="ribbon">${channelScore ? "POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
+    `<p class="amount">${channelScore?.points ?? fmt(report.total_ap)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team Score" : report.headline)}"></canvas>
+    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}${channelScore ? channelScore.count : "VERIFIED POSTED ANNUAL PREMIUM"}</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
     @font-face{font-family:"Hanken Grotesk";src:url("${art.font}");font-weight:100 900}
     *{box-sizing:border-box}
@@ -160,8 +160,27 @@ const variations = [
   }))),
 ];
 const { drawProductionHeadline } = await import(pathToFileURL(path.join(repo, "shared/drawProductionHeadline.mjs")).href);
+const { leaderboardScore } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/leaderboard-score.ts")).href);
+const channelScore = leaderboardScore(report.total_ap, report.agent_count);
+async function posterPng(page) {
+  const shot = await page.screenshot({ animations: "disabled" });
+  // The sender accepts 1 MB per PNG. Quantize the detailed engraving as one palette.
+  let png = shot;
+  for (const colors of [256, 128, 64, 32]) {
+    if (png.length <= 1_000_000) break;
+    png = execFileSync(process.env.GALAXY_FFMPEG ?? "/opt/homebrew/bin/ffmpeg", [
+      "-v", "error", "-i", "pipe:0", "-filter_complex",
+      `split[a][b];[a]palettegen=max_colors=${colors}[p];[b][p]paletteuse=dither=bayer:bayer_scale=3`,
+      "-frames:v", "1", "-compression_level", "9", "-f", "image2pipe", "-c:v", "png", "pipe:1",
+    ], { input: shot, maxBuffer: 8_000_000 });
+  }
+  if (png.length > 1_000_000) throw new Error(`Production artwork exceeds the attachment budget: ${png.length} bytes`);
+  return png;
+}
+
 const browser = await chromium.launch();
 const images = [];
+const channelImages = [];
 const galleryCards = [];
 try {
   const page = await browser.newPage({ viewport: { width: 824, height: 1030 }, deviceScaleFactor: 1080 / 824 });
@@ -180,20 +199,22 @@ try {
       headlineBox = Object.fromEntries(Object.entries(box).map(([key, value]) => [key, Math.round(value * 1080 / 824)]));
     }
     const file = path.join(output, variation.file);
-    const shot = await page.screenshot({ animations: "disabled" });
-    // The sender accepts 1 MB per PNG. Quantize the detailed engraving as one palette.
-    let png = shot;
-    for (const colors of [256, 128, 64, 32]) {
-      if (png.length <= 1_000_000) break;
-      png = execFileSync(process.env.GALAXY_FFMPEG ?? "/opt/homebrew/bin/ffmpeg", [
-        "-v", "error", "-i", "pipe:0", "-filter_complex",
-        `split[a][b];[a]palettegen=max_colors=${colors}[p];[b][p]paletteuse=dither=bayer:bayer_scale=3`,
-        "-frames:v", "1", "-compression_level", "9", "-f", "image2pipe", "-c:v", "png", "pipe:1",
-      ], { input: shot, maxBuffer: 8_000_000 });
-    }
-    if (png.length > 1_000_000) throw new Error(`Production artwork exceeds the attachment budget: ${png.length} bytes`);
+    const png = await posterPng(page);
     await writeFile(file, png);
     images.push(png.toString("base64"));
+    if (!galleryOnly) {
+      let publicPng = png;
+      if (!variation.growth) {
+        await page.setContent(poster({ report, art, ...variation, channelScore }));
+        await page.evaluate(() => document.fonts.ready);
+        if (variation.team) {
+          await page.locator("#production-headline").evaluate(drawProductionHeadline, { text: "Team Score" });
+        }
+        publicPng = await posterPng(page);
+      }
+      await writeFile(path.join(output, "discord-" + variation.file), publicPng);
+      channelImages.push(publicPng.toString("base64"));
+    }
     const hash = createHash("sha256").update(png).digest("hex");
     galleryCards.push({ ...(headlineBox ? { headlineBox, amountBox, printedAmount: Math.round(report.total_ap) } : {}), title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
   }
@@ -217,13 +238,13 @@ async function saveGalleryEdition() {
   console.log(`Saved ${galleryCards.length} verified gallery posters for ${day}.`);
 }
 async function deliverToDiscord() {
-  const { response, result } = await requestDelivery(images);
+  const { response, result } = await requestDelivery(channelImages);
   if (!response.ok || !result.ok) {
     throw new Error(`Discord poster has no delivery receipt: HTTP ${response.status} ${result.reason ?? result.error ?? "unknown"}`);
   }
   if (!/^\d{16,22}$/.test(String(result.provider_message_id))) throw new Error("Missing provider message ID");
   await writeFile(path.join(output, "delivery.json"), JSON.stringify({ day, message_id: result.provider_message_id }) + "\n", { mode: 0o600 });
-  console.log(`Published ${images.length} poster(s) for ${day}.`);
+  console.log(`Published ${channelImages.length} poster(s) for ${day}.`);
 }
 
 // Each destination can complete independently. A failed gallery write is safe to retry with --gallery-only.

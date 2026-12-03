@@ -2,23 +2,43 @@ import { assert, assertEquals } from "https://deno.land/std@0.190.0/testing/asse
 import { discordDealBoard, firstDealEmail, slackDealBoard } from "./daily-deal-board.ts";
 
 const sale = { name: "Jordan <A>", ap: 1400.24 };
-const board = { day: "2026-12-01", first: true, sale, totalDeals: 1, totalAP: sale.ap, leaders: [{ ...sale, deals: 1 }] };
+const board = { day: "2026-12-16", first: true, sale, totalDeals: 1, totalAP: sale.ap, leaders: [{ ...sale, deals: 1 }] };
 
-Deno.test("opening and subsequent boards preserve cents and rank and prevent team pings", () => {
-  assert(slackDealBoard(board).includes("First deal of the day: Jordan &lt;A&gt; · $1,400.24 AP"));
+Deno.test("daily boards show one team bonus and keep premium figures out of both channels", () => {
+  assert(slackDealBoard(board).includes("First deal of the day: Jordan &lt;A&gt;"));
+  assert(slackDealBoard(board).includes("11,400 team score · 1 agent on the board"));
   assert(!slackDealBoard(board).includes("Just posted"));
-  const later = { ...board, first: false, sale: { name: "Taylor", ap: 30 }, totalAP: 1430.24, totalDeals: 2 };
-  assert(!slackDealBoard(later).includes("First deal"));
-  assert(slackDealBoard({ ...later, opener: sale }).includes("Just posted: Taylor · $30.00 AP"));
-  const discord = discordDealBoard(board);
+  const leaders = Array.from({ length: 8 }, (_, i) => ({ name: `Producer ${i + 1}`, ap: i === 7 ? 2590.07 : 4999.99, deals: 2 }));
+  const later = { ...board, first: false, opener: sale, sale: { name: "Taylor", ap: 30 }, totalAP: 37590, totalDeals: 16, leaders, week: { totalAP: 58977.72, agentCount: 13 }, month: { totalAP: 88123.45, agentCount: 17 } };
+  const slack = slackDealBoard(later);
+  const discord = discordDealBoard(later);
+  const summary = "47,590 team score · 8 agents on the board";
+  assert(slack.includes(summary) && slack.includes("Just posted: Taylor"));
+  assertEquals(discord.payload.embeds[0].footer.text, summary);
   assertEquals(discord.payload.allowed_mentions.parse, []);
-  assert(discord.payload.embeds[0].footer.text.includes("$1,400.24 annual premium · 1 deal"));
+  assertEquals(slackDealBoard(later), slack);
+  assertEquals(later.totalAP, 37590);
+  assertEquals(discord.payload.embeds[0].fields?.map(f => f.name), ["Week to date", "Month to date"]);
+  assert(!slackDealBoard(board).includes("sold this month"));
+  assertEquals(discordDealBoard(board).payload.embeds[0].fields, undefined);
+  for (const output of [slack, JSON.stringify(discord.payload)]) {
+    assert(!/\$|annual premium|\bAP\b|37,590/.test(output));
+    assert(output.includes("8. Producer 8"));
+    assert(output.includes("68,978 team score · 13 agents on the board sold this week"));
+    assert(output.includes("98,123 team score · 17 agents on the board sold this month"));
+  }
+  assert(slackDealBoard({ ...board, totalAP: 0, leaders: [] }).includes("10,000 team score · 0 agents on the board"));
   assert(firstDealEmail(board.day, sale).html.includes("Jordan &lt;A&gt;"));
+  assert(firstDealEmail(board.day, sale).text.includes("$1,400.24"));
 });
 
-Deno.test("a long Discord leaderboard includes the last producer in the attachment", async () => {
-  const leaders = Array.from({ length: 170 }, (_, i) => ({ name: "Producer " + (i + 1), ap: 100, deals: 1 }));
-  const result = discordDealBoard({ ...board, leaders });
+Deno.test("a long Discord attachment includes the last producer and only the team score", async () => {
+  const leaders = Array.from({ length: 220 }, (_, i) => ({ name: "Sample Producer " + (i + 1), ap: 100, deals: 1 }));
+  const result = discordDealBoard({ ...board, leaders, totalAP: 22000, totalDeals: 220, week: { totalAP: 25000, agentCount: 230 }, month: { totalAP: 90000, agentCount: 260 } });
   assert(result.payload.embeds[0].description.length <= 4096);
-  assert((await result.attachments![0].blob.text()).includes("170. Producer 170"));
+  const attachment = await result.attachments![0].blob.text();
+  assert(attachment.includes("220. Sample Producer 220") && attachment.includes("32,000 team score · 220 agents on the board"));
+  assert(attachment.includes("35,000 team score · 230 agents on the board sold this week"));
+  assert(attachment.includes("100,000 team score · 260 agents on the board sold this month"));
+  assert(!/\$|annual premium|\bAP\b/.test(attachment));
 });

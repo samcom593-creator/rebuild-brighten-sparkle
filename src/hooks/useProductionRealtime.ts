@@ -87,7 +87,7 @@ export function useProductionRealtime(onUpdate: () => void, delay = 800) {
         )
         .on(
           "postgres_changes",
-          { event: "INSERT", schema: "public", table: "deal_comp_splits" },
+          { event: "*", schema: "public", table: "deal_comp_splits" },
           onRowChange
         )
         .on(

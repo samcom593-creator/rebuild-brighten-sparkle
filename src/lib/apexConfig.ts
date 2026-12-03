@@ -133,33 +133,34 @@ export const SCHEDULING_LINKS = {
   samUnlicensed: "https://galaxyfinancial.org/booking/licensing-call",
 } as const;
 
-// Calendly owns the embedded calendar. Galaxy owns every URL people share.
-// Keep the provider event identity stable so prior invitations and webhooks still work.
-const calendarEvents: Readonly<Record<string, string>> = Object.freeze({
-  "licensed-call": "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
-  "onboarding-call": "https://calendly.com/apexfinancialempire/apex-onboarding-call",
-  "licensing-call": "https://calendly.com/apexfinancialempire/licensing-call",
-  "licensing-questions": "https://calendly.com/apexfinancialempire/licensing-questions",
-  "manager-call": "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone-1",
-  "one-on-one": "https://calendly.com/apexfinancialempire/1on1-call-clone",
-});
+const bookingPaths = new Set(Object.values(SCHEDULING_LINKS).filter(Boolean).map(link => new URL(link!).pathname));
 
-export function galaxyBookingProvider(address: string): string | null {
+export function galaxyBookingKey(address: string): string | null {
   try {
     const url = new URL(address);
-    if (url.origin !== "https://galaxyfinancial.org") return null;
-    const match = /^\/booking\/([a-z0-9-]+)\/?$/.exec(url.pathname);
-    if (!match || !Object.prototype.hasOwnProperty.call(calendarEvents, match[1])) return null;
-    const provider = new URL(calendarEvents[match[1]]);
-    // Prefill and attribution belong to Calendly. Other page parameters stay here.
-    for (const key of ["name", "first_name", "last_name", "email", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
-      const value = url.searchParams.get(key);
-      if (value) provider.searchParams.set(key, value);
-    }
-    return provider.href;
+    if (url.origin !== "https://galaxyfinancial.org" || url.username || url.password) return null;
+    const path = url.pathname.replace(/\/$/, "");
+    if (bookingPaths.has(path)) return path.split("/").pop()!;
+    const intent = url.searchParams.get("intent");
+    if (path === "/client-service" && intent && ["coverage", "policy", "application"].includes(intent)) return intent;
+    return null;
   } catch {
     return null;
   }
+}
+
+export function privateBookingWidget(address: string, bookingUrl: string): string {
+  const provider = new URL(bookingUrl);
+  if (provider.origin !== "https://calendly.com" || provider.username || provider.password ||
+      !/^\/d\/[a-z0-9-]+(?:\/[a-z0-9-]+)?\/?$/i.test(provider.pathname) || /apex/i.test(provider.pathname)) {
+    throw new Error("Booking link unavailable");
+  }
+  const prefill = new URL(address).searchParams;
+  for (const key of ["name", "first_name", "last_name", "email", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+    const value = prefill.get(key);
+    if (value) provider.searchParams.set(key, value);
+  }
+  return provider.href;
 }
 
 export interface BookingPrefill {

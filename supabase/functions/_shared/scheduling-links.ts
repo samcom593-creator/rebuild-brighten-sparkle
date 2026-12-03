@@ -36,9 +36,9 @@ export const SCHEDULING_LINKS = {
 
 // Consumer links are returned by the state-scoped client-service endpoint.
 export const CLIENT_SERVICE_SCHEDULING_LINKS = {
-  policy: "https://calendly.com/apexfinancialempire/current-policy-review-with-sam",
-  application: "https://calendly.com/apexfinancialempire/finish-your-life-insurance-application",
-  coverage: "https://calendly.com/apexfinancialempire/life-insurance-coverage-review",
+  policy: "https://galaxyfinancial.org/client-service?intent=policy",
+  application: "https://galaxyfinancial.org/client-service?intent=application",
+  coverage: "https://galaxyfinancial.org/client-service?intent=coverage",
 } as const;
 
 export const APP_ORIGIN = "https://galaxyfinancial.org";

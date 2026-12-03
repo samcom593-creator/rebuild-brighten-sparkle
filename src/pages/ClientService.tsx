@@ -70,7 +70,11 @@ export default function ClientService() {
 
   const currentConfig = config?.state === state ? config.result : undefined;
   const calendarLink = intent === "policy" ? config?.result?.links.policy : currentConfig?.links[intent];
-  const bookingUrl = calendarLink ? new URL(calendarLink) : null;
+  // A positive config result permits booking for this intent. Each widget visit
+  // requests a fresh neutral link, including when an older server supplied a legacy URL.
+  const bookingUrl = calendarLink ? new URL("https://galaxyfinancial.org/client-service") : null;
+  bookingUrl?.searchParams.set("intent", intent);
+  if (state) bookingUrl?.searchParams.set("state", state);
   bookingUrl?.searchParams.set("utm_source", "client_service");
   bookingUrl?.searchParams.set("utm_medium", "website");
   bookingUrl?.searchParams.set("utm_campaign", intent);

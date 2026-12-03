@@ -2,14 +2,14 @@ import { Link, useLocation } from "react-router-dom";
 import { CalendlyEmbed } from "@/components/landing/CalendlyEmbed";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { galaxyBookingProvider } from "@/lib/apexConfig";
+import { galaxyBookingKey } from "@/lib/apexConfig";
 import NotFound from "./NotFound";
 
 export default function GalaxyBooking() {
   const { pathname, search } = useLocation();
   const address = `https://galaxyfinancial.org${pathname}${search}`;
   usePageTitle("Book a call · Galaxy Financial");
-  if (!galaxyBookingProvider(address)) return <NotFound />;
+  if (!galaxyBookingKey(address)) return <NotFound />;
 
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-3 pb-8 sm:px-6">

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
+import { AddPostedDealPartner, PendingSharedDeals } from "@/components/deals/PostedDealPartners";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { postedDealId } from "@/lib/productionBook";
 import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
@@ -158,6 +159,7 @@ function DealRowItem({
   clientFailed = false,
   hasSoldCall,
   canWork = false,
+  selfAgentId,
   calls = null,
 }: {
   d: DealRow;
@@ -172,6 +174,7 @@ function DealRowItem({
   hasSoldCall?: (phone?: string | null, first?: string | null, last?: string | null) => boolean;
   /** Admin or manager: may log call outcomes (book_flip_set enforces the same rule). */
   canWork?: boolean;
+  selfAgentId?: string | null;
   /** MP-310: what the dialer knows about this client; null without sold-call access or without a match. */
   calls?: CallSummary | null;
 }) {
@@ -303,6 +306,9 @@ function DealRowItem({
               <p className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{d.row_key}</p>
             </div>
           </div>
+          {selfAgentId && d.agent_id === selfAgentId && d.origin === "apex_native" && (
+            <div className="px-4 pb-4"><AddPostedDealPartner key={d.row_key} dealId={d.row_key} writerId={selfAgentId} /></div>
+          )}
           {!isFocus && isPostedEthos(d) && (
             <div className="px-4 pb-4">
               <EthosPolicyReview dealId={d.origin === "shared_deal" ? d.row_key.slice("shared-deal:".length) : d.row_key} />
@@ -797,6 +803,7 @@ export default function MyDeals() {
 
       {/* The per-deal lookup checks access itself and can answer while the full book is loading. */}
       {focusedPostedId && <EthosPolicyReview key={focusedPostedId} dealId={focusedPostedId} />}
+      {user?.id && selfAgentId && <PendingSharedDeals userId={user.id} />}
       <PendingPolicyNumbers />
       <DealCoverageReviewQueue />
 
@@ -864,6 +871,7 @@ export default function MyDeals() {
                         clientLoading={clientDetails.loading.has(focusRow.row_key)}
                         clientFailed={clientDetails.failedKeys.has(focusRow.row_key)}
                         hasSoldCall={soldKeys.has}
+                        selfAgentId={selfAgentId}
                         canWork={canWorkBook}
                         calls={callsFor(callSummaries, focusRow, clientDetails.byKey.get(focusRow.row_key))}
                       />
@@ -1033,6 +1041,7 @@ export default function MyDeals() {
                       clientLoading={clientDetails.loading.has(d.row_key)}
                       clientFailed={clientDetails.failedKeys.has(d.row_key)}
                       hasSoldCall={soldKeys.has}
+                      selfAgentId={selfAgentId}
                       canWork={canWorkBook}
                       calls={callsFor(callSummaries, d, clientDetails.byKey.get(d.row_key))}
                     />

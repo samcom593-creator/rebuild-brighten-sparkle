@@ -15146,6 +15146,98 @@
         "unnamed": false,
         "raw": ""
       }
+    ],
+    "pipeline_jv_partners": [
+      {
+        "all": [
+          "p_client_id"
+        ],
+        "required": [
+          "p_client_id"
+        ],
+        "unnamed": false,
+        "raw": "p_client_id uuid"
+      }
+    ],
+    "pipeline_my_writer_ids": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "pipeline_save_shared_fields": [
+      {
+        "all": [
+          "p_client_id",
+          "p_fields"
+        ],
+        "required": [
+          "p_client_id",
+          "p_fields"
+        ],
+        "unnamed": false,
+        "raw": "p_client_id uuid, p_fields jsonb"
+      }
+    ],
+    "pipeline_selling_agents": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "pipeline_share_deal": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_client_id",
+          "p_new_client",
+          "p_request_id"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_request_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_request_id uuid, p_client_id uuid DEFAULT NULL::uuid, p_new_client jsonb DEFAULT NULL::jsonb"
+      }
+    ],
+    "pipeline_shared_client_ids": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "pipeline_stop_sharing": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_client_id"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_client_id"
+        ],
+        "unnamed": false,
+        "raw": "p_client_id uuid, p_agent_id uuid"
+      }
+    ],
+    "pipeline_shared_call": [
+      {
+        "all": [
+          "p_call_id"
+        ],
+        "required": [
+          "p_call_id"
+        ],
+        "unnamed": false,
+        "raw": "p_call_id uuid"
+      }
     ]
   }
 }

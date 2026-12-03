@@ -79,6 +79,10 @@ begin
   update public.owner_priority_items i set resolved_at=now(),outcome='source_corrected',note='Recruiting eligibility changed.',updated_at=now()
     where i.callback_source is not null and i.resolved_at is null and i.source_key <> all(keep_keys);
   if current_setting('galaxy.pos_batch',true)='notify' then
+    -- The Studio can confirm an iMessage during this window. The existing SMS sender picks up any unconfirmed delivery.
+    update public.owner_sms_outbox q set available_at=now()+interval '5 minutes'
+      from public.owner_priority_items i where i.id=q.item_id and i.callback_source is not null and i.resolved_at is null
+      and q.provider_id is null and q.attempt is null and q.available_at=now();
     select count(*) into n from public.owner_priority_items where callback_source is not null and resolved_at is null;
     insert into public.bot_alerts(source,event_type,severity,subject,body,channels,action_link)
     values('owner_priority','owner_priority_open','critical','Licensed recruit callbacks',n||' licensed recruits are waiting on your private dashboard.',array['ntfy'],'https://galaxyfinancial.org/dashboard/priority');

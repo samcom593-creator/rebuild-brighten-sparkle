@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { teamScore } from "@/lib/teamScore";
 import { parsePosterAmount, posterDollars } from "@/lib/productionPosterImage";
 
 export function PosterAmountEditor({ day, userId, original, saved }: {
@@ -35,12 +36,12 @@ export function PosterAmountEditor({ day, userId, original, saved }: {
     },
   });
   return <div className="daily-awards__editor">
-    {open ? <form onSubmit={e => { e.preventDefault(); if (parsed !== null && !save.isPending) save.mutate(parsed); }}>
-      <label>Production amount ($)
+    {open ? <form onSubmit={e => { e.preventDefault(); if (parsed !== null && !save.isPending) save.mutate(teamScore(parsed)); }}>
+      <label>Production before team bonus ($)
         <Input type="text" inputMode="decimal" required autoFocus value={draft} disabled={save.isPending}
           onChange={e => setDraft(e.target.value)} aria-invalid={parsed === null} />
       </label>
-      <p>{parsed === null ? "Enter a dollar amount with up to two decimal places." : "Updates this edition’s poster, download and share image."}</p>
+      <p>{parsed === null ? "Enter a dollar amount with up to two decimal places." : `Team award with the $10,000 bonus: ${posterDollars(teamScore(parsed))}.`}</p>
       <div className="daily-awards__actions">
         <Button size="sm" type="submit" disabled={parsed === null || save.isPending}>{save.isPending ? "Saving…" : "Save amount"}</Button>
         <Button size="sm" type="button" variant="outline" disabled={save.isPending} onClick={() => { setOpen(false); setMessage(""); }}>Cancel</Button>
@@ -48,7 +49,7 @@ export function PosterAmountEditor({ day, userId, original, saved }: {
           onClick={() => save.mutate(null)}>Restore original {posterDollars(original)}</Button>}
       </div>
     </form> : <Button type="button" size="sm" variant="outline" onClick={() => {
-      setDraft(String(saved ?? original)); setExpected(saved); setMessage(""); setOpen(true);
+      setDraft(String(saved === null ? original : Math.max(0, saved - teamScore(0)))); setExpected(saved); setMessage(""); setOpen(true);
     }}>Edit production amount</Button>}
     {message && <p role="status">{message}</p>}
   </div>;

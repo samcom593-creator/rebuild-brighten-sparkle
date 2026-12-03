@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-const { PGlite } = await import(pathToFileURL(process.env.PGLITE_MODULE).href);
+// PGLITE_MODULE can point to the shared local installation used for migration rehearsals.
+const { PGlite } = await import(process.env.PGLITE_MODULE ? pathToFileURL(process.env.PGLITE_MODULE).href : "@electric-sql/pglite");
 const db = new PGlite();
 const id = n => `10700000-0000-4000-9000-${String(n).padStart(12, "0")}`;
 const [writer, partner, other, blocked, sale, second, carrier] = [1, 2, 3, 4, 5, 6, 7].map(id);

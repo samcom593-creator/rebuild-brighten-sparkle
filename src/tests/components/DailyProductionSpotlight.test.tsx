@@ -50,13 +50,13 @@ describe("daily production spotlight", () => {
       expect(screen.getByText("Producer 5")).toBeVisible();
 
       expect(screen.getByText("Producer 9")).toBeVisible();
-      expect(screen.getByText("Producer 1")).toBeVisible();
+      expect(screen.getAllByText("Producer 1")[0]).toBeVisible();
       act(() => vi.advanceTimersByTime(60000));
       expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Show top producer" }));
       expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
       expect(screen.queryByText("Producer 9")).toBeNull();
-      expect(screen.getByText("Producer 1")).toBeVisible();
+      expect(screen.getAllByText("Producer 1")[0]).toBeVisible();
       act(() => vi.advanceTimersByTime(1499));
       expect(close).not.toHaveBeenCalled();
       act(() => vi.advanceTimersByTime(60000));
@@ -82,20 +82,11 @@ describe("daily production spotlight", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("leaves focus and pointer access with the page while the intro plays", () => {
-    const followLink = vi.fn();
+  it("keeps keyboard focus inside the spotlight until dismissal", () => {
     const producer = { id: "producer", name: "Verified Producer", ap: 8500, deals: 3, photo_url: null };
-    const { rerender } = render(<button onClick={followLink}>Open My Leads</button>);
-    const pageButton = screen.getByRole("button", { name: "Open My Leads" });
-    pageButton.focus();
-    rerender(<>
-      <button onClick={followLink}>Open My Leads</button>
-      <ProductionSpotlightSequence result={{ day: "2026-11-30", producer }} onClose={vi.fn()} />
-    </>);
-    expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
-    expect(document.activeElement).toBe(pageButton);
-    expect(document.body.style.pointerEvents).not.toBe("none");
-    fireEvent.click(pageButton);
-    expect(followLink).toHaveBeenCalledOnce();
+    render(<><button>Open My Leads</button><ProductionSpotlightSequence result={{ day: "2026-11-30", producer }} onClose={vi.fn()} /></>);
+    const dialog = screen.getByRole("dialog", { name: "Top Producer" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.queryByRole("button", { name: "Open My Leads" })).toBeNull();
   });
 });

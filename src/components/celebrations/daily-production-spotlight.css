@@ -5,7 +5,7 @@
   overflow: auto;
   display: block;
   isolation: isolate;
-  pointer-events: none;
+  pointer-events: auto;
   transform: none;
   animation: none;
   border: 1px solid hsl(352 94% 51%);
@@ -125,3 +125,8 @@ li.daily-spotlight-rank-first { background: linear-gradient(110deg, hsl(352 72% 
 
 .daily-spotlight > button { min-width: 44px; min-height: 44px; top: max(.75rem, env(safe-area-inset-top)); right: max(.75rem, env(safe-area-inset-right)); z-index: 5; background: #271118; border: 1px solid #cf9b88; opacity: 1; }
 .daily-spotlight-copy button { min-height: 44px; text-decoration: underline; }
+
+.daily-spotlight-board-winner { display: flex; align-items: center; gap: .85rem; margin: .5rem auto; text-align: left; }
+.daily-spotlight-board-winner > img, .daily-spotlight-board-winner > span { width: 3.75rem; height: 3.75rem; border: 1px solid #c5a49a; border-radius: 50%; object-fit: cover; }
+.daily-spotlight-board-winner small, .daily-spotlight-board-winner strong { display: block; }
+.daily-spotlight-board-winner small { color: #e9c8b8; }

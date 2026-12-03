@@ -22,17 +22,19 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
   const [showWinner, setShowWinner] = useState(false);
   const onBoard = hasBoard && !showWinner;
   const date = dayLabel.format(new Date(result.day));
-  return <Dialog open modal={false} onOpenChange={open => { if (!open) onClose(); }}>
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent
       className="daily-spotlight p-0"
       onInteractOutside={event => event.preventDefault()}
-      onOpenAutoFocus={event => event.preventDefault()}
-      onCloseAutoFocus={event => event.preventDefault()}
     >
       {onBoard ? <div className="daily-spotlight-board">
         <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
         <DialogTitle>Production leaderboard</DialogTitle>
         <DialogDescription>{date} · Posted annual premium</DialogDescription>
+        <div className="daily-spotlight-board-winner">
+          <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
+          <div><small>Top Producer</small><strong>{winner.name}</strong></div>
+        </div>
         <ol className="daily-spotlight-ranks" aria-label="Ranked producers">
           <li className="daily-spotlight-rank-first"><span>01</span><b>{winner.name}</b><strong>{money.format(winner.ap)}</strong></li>
           {runners.map((person, index) =>

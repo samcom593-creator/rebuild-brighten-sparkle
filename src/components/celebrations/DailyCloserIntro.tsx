@@ -15,16 +15,17 @@ export default function DailyCloserIntro() {
   const { user, isLoading, effectiveMode } = useAuth();
   const { isPreviewing } = useRolePreview();
   const today = useBusinessToday();
+  const visit = today + ":" + (user?.last_sign_in_at ?? "current");
   const demo = useSyncExternalStore(subscribeDemoMode, isDemoMode, isDemoMode);
   const suppressed = useSyncExternalStore(subscribeDealCelebrationSuppression, areDealCelebrationsSuppressed, areDealCelebrationsSuppressed);
   const key = user?.id;
-  const dayKey = key ? `${key}:${today}` : null;
+  const dayKey = key ? `${key}:${visit}` : null;
   const [active, setActive] = useState<{ key: string; rows: (TeamBoardRow & { name: string })[] } | null>(null);
   const eligible = !!key && !isLoading && !demo && !suppressed && !isPreviewing
     && ["admin", "agency_owner", "manager", "agent"].includes(effectiveMode);
   const query = useQuery({
     queryKey: ["daily-closer-intro", user?.id, today],
-    enabled: eligible && !!key && !hasSeenProductionIntro(key, today),
+    enabled: eligible && !!key && !hasSeenProductionIntro(key, visit),
     staleTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
     retry: false,
@@ -42,17 +43,17 @@ export default function DailyCloserIntro() {
     const rows = query.data;
     if (!eligible || !key || !dayKey || !rows?.length) return;
     const show = () => {
-      if (document.visibilityState !== "visible" || hasSeenProductionIntro(key, today)) return;
+      if (document.visibilityState !== "visible" || hasSeenProductionIntro(key, visit)) return;
       setActive({ key: dayKey, rows });
     };
     show();
     document.addEventListener("visibilitychange", show);
     return () => document.removeEventListener("visibilitychange", show);
-  }, [eligible, key, dayKey, query.data, today]);
+  }, [eligible, key, dayKey, query.data, today, visit]);
 
   if (!eligible || !active || active.key !== dayKey) return null;
   const leaders = active.rows.map(row => ({ id: row.agentKey, name: row.name, ap: row.ap, deals: row.deals }));
   return <ProductionSpotlightSequence key={active.key} result={{
     day: addDays(today, -1), leaders, producer: { ...leaders[0], photo_url: active.rows[0].avatarUrl },
-  }} onClose={() => { if (key) rememberProductionIntro(key, today); setActive(null); }} />;
+  }} onClose={() => { if (key) rememberProductionIntro(key, visit); setActive(null); }} />;
 }

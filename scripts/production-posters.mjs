@@ -32,7 +32,24 @@ const preflight = process.argv.includes("--preflight");
 const galleryOnly = process.argv.includes("--live-gallery") || process.argv.includes("--gallery-only");
 if (live && (publish || preflight)) throw new Error("Live gallery updates cannot deliver to Discord");
 if (sample && (publish || preflight || galleryOnly)) throw new Error("A sample cannot use the publishing connection");
-const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
+const period = process.argv.find(arg => arg.startsWith("--period="))?.slice(9) ?? "daily";
+if (!["daily","weekly","monthly"].includes(period) || (period !== "daily" && (!archiveDay || !galleryOnly))) throw new Error("Expected a completed award period");
+const end = new Date(day + "T12:00:00Z");
+const start = new Date(end);
+const next = new Date(end);
+next.setUTCDate(next.getUTCDate() + 1);
+if (period === "weekly") {
+  if (end.getUTCDay() !== 0) throw new Error("The award week ends on Sunday");
+  start.setUTCDate(start.getUTCDate() - 6);
+}
+if (period === "monthly") {
+  if (next.getUTCDate() !== 1) throw new Error("Expected the last day of the month");
+  start.setUTCDate(1);
+}
+const startDay = start.toISOString().slice(0, 10);
+const album = period === "daily" ? "editions" : period;
+const artPrefix = period === "daily" ? `artwork/${day}` : `artwork/${period}/${day}`;
+const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", ...(period === "daily" ? [] : [period]), day);
 const fixture = {
   day, headline: "One Day Production", total_ap: 31548, agent_count: 8, hires: { total: 30, licensed: 10 },
   producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
@@ -96,7 +113,9 @@ const graphics = async () => ({
 
 function poster({ report, producer, photo, art, growth, channelScore, award, opener, teamAward }) {
   const dateLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
-  const stamp = live ? dateLabel + " · Day in progress" : dateLabel;
+  const stamp = live ? dateLabel + " · Day in progress" : period === "weekly"
+    ? new Intl.DateTimeFormat("en-US", { dateStyle:"medium", timeZone:"UTC" }).formatRange(start,end)
+    : period === "monthly" ? new Intl.DateTimeFormat("en-US", { month:"long",year:"numeric", timeZone:"UTC" }).format(end) : dateLabel;
   const star = '<span class="first-month-star">★</span>';
   const hasFirstMonth = report.producers.some(person => person.first_month);
   const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}${p.first_month ? " " + star : ""}</span><strong>${channelScore ? `${p.deals} ${p.deals === 1 ? "deal" : "deals"}` : fmt(p.ap)}</strong></li>`).join("");
@@ -164,15 +183,15 @@ if (preflight) {
   process.exit(0);
 }
 
-const sql = await readFile(new URL("./award-wall-report.sql", import.meta.url), "utf8");
+const sql = await readFile(new URL(period === "daily" ? "./award-wall-report.sql" : "./award-period-report.sql", import.meta.url), "utf8");
 const report = sample ? { ...fixture, ranked: fixture.producers, opener: { id: "1", ap: 1250 } }
-  : JSON.parse(await databaseQuery(sql.replaceAll("$DAY", () => `'${day}'`)));
+  : JSON.parse(await databaseQuery(sql.replaceAll("$START", () => `'${startDay}'`).replaceAll("$DAY", () => `'${day}'`)));
 if (report.day !== day || !Array.isArray(report.producers) || !Array.isArray(report.ranked)) throw new Error("Incomplete production report");
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
 const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
 const stage = live ? "live" : "final";
-const reportHash = createHash("sha256").update("award-wall-producer-highlights-v1").update(JSON.stringify(report)).digest("hex");
-const manifestPath = `editions/${day}.json`;
+const reportHash = createHash("sha256").update("award-wall-personal-recognition-v2").update(JSON.stringify(report)).digest("hex");
+const manifestPath = `${album}/${day}.json`;
 const galleryUrl = `${baseUrl}/storage/v1/object/galaxy-award-posters`;
 async function galleryHeaders() {
   const key = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
@@ -197,9 +216,14 @@ async function store(objectPath, type, bytes) {
   });
   if (!response.ok) throw new Error(`Could not save ${objectPath} (HTTP ${response.status})`);
 }
+async function savePacket(cards) {
+  if (!archiveDay) return;
+  await mkdir(output, { recursive: true, mode: 0o700 });
+  await writeFile(path.join(output, "recognition-edition.json"), JSON.stringify({ period, day, startDay, cards, stage }), { mode: 0o600 });
+}
 async function saveManifest(cards) {
   if (live && dayKey.format(new Date()) !== day) throw new Error("Phoenix day rolled over during rendering");
-  await store(manifestPath, "application/json", JSON.stringify({ day, stage, reportHash, cards }));
+  await store(manifestPath, "application/json", JSON.stringify({ day, startDay, period, stage, reportHash, cards }));
 }
 const eligible = hasProduction || hasGrowth;
 const previous = ((!previewToday && live) || (!eligible && (publish || galleryOnly))) ? await readManifest() : null;
@@ -210,6 +234,7 @@ if (previous?.stage === stage && previous.reportHash === reportHash) {
 if (!eligible) {
   // If a posted deal is withdrawn, clear its cards. Skip never-qualified editions.
   if (previous) await saveManifest([]);
+  await savePacket([]);
   console.log(`${day} has no eligible production or agency-growth milestone.`);
   process.exit(0);
 }
@@ -226,11 +251,17 @@ const firstMonthNames = report.producers.filter(person => person.first_month).ma
 const featured = new Map(report.producers.map(p => [p.id, p]));
 const photos = new Map();
 const variations = [
-  ...(hasProduction ? [{ team: true, channel: true, title: report.headline, summary: fmt(teamAward) + " team award · includes $10,000 team bonus" +
+  ...(period === "daily" && hasProduction ? [{ team: true, channel: true, title: report.headline, summary: fmt(teamAward) + " team award · includes $10,000 team bonus" +
     (firstMonthNames.length ? " · ★ First month: " + firstMonthNames.join(", ") : ""), file: "team-production.png" }] : []),
   ...(hasGrowth ? [{ growth: true, channel: true, title: "Agency Growth", summary: report.hires.total + " hires · " + report.hires.licensed + " licensed", file: "agency-growth.png" }] : []),
 ];
-for (const entry of producerAwards(report.ranked, report.opener)) {
+const entries = period === "daily" ? producerAwards(report.ranked, report.opener) : report.ranked.map(producer => {
+  const leader = producer.ap === report.ranked[0].ap;
+  const top = report.ranked[1]?.ap === report.ranked[0].ap ? "Co-Top Producer" : "Top Producer";
+  const award = period === "weekly" ? (leader ? top + " of the Week" : "Weekly Achievement") : (leader ? top + " of the Month" : "Monthly Achievement");
+  return { producer, award, kind: "producer", leader };
+});
+for (const entry of entries) {
   const producer = featured.get(entry.producer.id) ?? entry.producer;
   if (!photos.has(producer.id)) photos.set(producer.id, await profilePhoto(producer));
   const title = entry.award + " · " + producer.name;
@@ -297,11 +328,13 @@ try {
     let videoPath;
     if (variation.video) {
       const video = await renderProducerHighlight(browser, output, { art, day, producer: variation.producer, photo: variation.photo });
-      videoPath = `artwork/${day}/${createHash("sha256").update(video).digest("hex")}.mp4`;
+      videoPath = `${artPrefix}/${createHash("sha256").update(video).digest("hex")}.mp4`;
       videos.set(videoPath, video);
     }
     galleryCards.push({ ...(headlineBox ? { headlineBox, amountBox, printedAmount: teamAward, baseAmount: report.total_ap } : {}),
-      ...(videoPath ? { videoPath } : {}), title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
+      ...(variation.producer ? { producerId: variation.producer.id, name: variation.producer.name, ap: variation.producer.ap,
+        deals: variation.producer.deals, kind: variation.kind, honor: variation.award, leader: variation.leader ?? false } : {}),
+      ...(videoPath ? { videoPath } : {}), title: variation.title, summary: variation.summary, path: `${artPrefix}/${hash}.png` });
   }
 } finally {
   await browser.close();
@@ -313,6 +346,7 @@ async function saveGalleryEdition() {
   for (const [videoPath, bytes] of videos) await store(videoPath, "video/mp4", bytes);
   // Readers discover an edition only after every referenced image is in storage.
   await saveManifest(galleryCards);
+  await savePacket(galleryCards);
   console.log(`Saved ${galleryCards.length} verified gallery posters for ${day}.`);
 }
 async function deliverToDiscord() {

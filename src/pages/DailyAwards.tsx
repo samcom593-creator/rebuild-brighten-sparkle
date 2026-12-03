@@ -1,7 +1,7 @@
 import { lazy, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Share2 } from "lucide-react";
+import { SaveAwardMedia } from "@/components/awards/SaveAwardMedia";
 import { useAuth } from "@/hooks/useAuth";
 import { teamScore } from "@/lib/teamScore";
 import { ProducerHighlight } from "@/components/awards/ProducerHighlight";
@@ -17,27 +17,30 @@ const WinPostStudio = lazy(() => import("./WinPostStudio"));
 const bucket = () => supabase.storage.from("galaxy-award-posters");
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const formatDay = (day: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" }).format(new Date(day + "T12:00:00Z"));
-interface Poster { title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; printedAmount?: number; baseAmount?: number; videoPath?: string }
+type Period = "daily" | "weekly" | "monthly";
+const albumFolder = (period: Period) => period === "daily" ? "editions" : period;
+interface Poster { leader?: boolean; producerId?: string; title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; printedAmount?: number; baseAmount?: number; videoPath?: string }
 
-async function editionDays() {
-  const { data, error } = await bucket().list("editions", { limit: 31, sortBy: { column: "name", order: "desc" } });
+async function editionDays(period: Period) {
+  const { data, error } = await bucket().list(albumFolder(period), { limit: 31, sortBy: { column: "name", order: "desc" } });
   if (error) throw error;
   return data.filter(entry => /^\d{4}-\d{2}-\d{2}\.json$/.test(entry.name)).map(entry => ({ day: entry.name.slice(0, -5), revision: entry.updated_at }));
 }
 
-async function loadEdition(day: string): Promise<{ cards: Poster[]; live: boolean }> {
-  const { data, error } = await bucket().download(`editions/${day}.json`);
+async function loadEdition(day: string, period: Period): Promise<{ cards: Poster[]; live: boolean }> {
+  const { data, error } = await bucket().download(`${albumFolder(period)}/${day}.json`);
   if (error) throw error;
   const edition = JSON.parse(await data.text());
-  if (!dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) ||
+  const prefix = period === "daily" ? `artwork/${day}/` : `artwork/${period}/${day}/`;
+  if ((edition?.period ?? "daily") !== period || !dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) ||
     (!edition.cards.length && !["live", "final"].includes(edition.stage)) ||
     !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
       (card.headlineBox === undefined || isHeadlineBox(card.headlineBox)) &&
       (card.baseAmount === undefined || (Number.isFinite(card.baseAmount) && card.baseAmount >= 0 && card.amountBox !== undefined)) &&
-      (card.videoPath === undefined || (typeof card.videoPath === "string" && card.videoPath.startsWith(`artwork/${day}/`) &&
-        /^[a-f0-9]{64}\.mp4$/.test(card.videoPath.slice(`artwork/${day}/`.length)))) &&
+      (card.videoPath === undefined || (typeof card.videoPath === "string" && card.videoPath.startsWith(prefix) &&
+        /^[a-f0-9]{64}\.mp4$/.test(card.videoPath.slice(prefix.length)))) &&
       (card.amountBox === undefined || (isHeadlineBox(card.amountBox) && Number.isFinite(card.printedAmount) && card.printedAmount! >= 0)) &&
-      typeof card.path === "string" && card.path.startsWith(`artwork/${day}/`) && /^[a-f0-9]{64}\.png$/.test(card.path.slice(`artwork/${day}/`.length)))) {
+      typeof card.path === "string" && card.path.startsWith(prefix) && /^[a-f0-9]{64}\.png$/.test(card.path.slice(prefix.length)))) {
     throw new Error("Invalid poster edition");
   }
   return { cards: edition.cards, live: edition.stage === "live" };
@@ -99,7 +102,6 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
   };
   const [preview, setPreview] = useState<{ blob: Blob; url: string }>();
   const src = data && preview?.blob === data ? preview.url : undefined;
-  const [shareError, setShareError] = useState(false);
   useEffect(() => {
     if (!data) return;
     const url = URL.createObjectURL(data);
@@ -107,8 +109,6 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
     return () => URL.revokeObjectURL(url);
   }, [data]);
   const filename = `Galaxy-${day}-${title.replace(/[^\p{L}\p{N}]+/gu, "-")}.png`;
-  const file = data && new File([data], filename, { type: "image/png" });
-  const canShare = Boolean(file && navigator.canShare?.({ files: [file] }));
   return <figure className="daily-awards__card">
     {src ? <img src={src} alt={`${title}. ${summary}.`} width="1080" height="1350" /> :
       <div className="daily-awards__placeholder">{isError
@@ -116,46 +116,52 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
         : <span role="status">Loading poster…</span>}</div>}
     <figcaption>
       <h2>{title}</h2><p>{summary}</p>
-      <div className="daily-awards__actions">
-        {src && <Button asChild size="sm" variant="outline"><a href={src} download={filename}><Download /> Download PNG</a></Button>}
-        {canShare && <Button size="sm" variant="outline" onClick={async () => {
-          setShareError(false);
-          try { await navigator.share({ files: [file!], title: title }); }
-          catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setShareError(true); }
-        }}><Share2 /> Share</Button>}
-      </div>
+      {src && data && <SaveAwardMedia blob={data} url={src} filename={filename} />}
       {poster.videoPath && <ProducerHighlight path={poster.videoPath} title={poster.title} userId={userId} day={day} />}
       {studio && box && headline.isSuccess && <PosterHeadlineEditor day={day} title={title} saved={headline.data} userId={userId}
         amount={amountBox && amount.isSuccess && originalAmount !== undefined ? { original: originalAmount, saved: amount.data } : undefined} />}
-      {shareError && <p role="alert">Sharing failed. Download the PNG to save your copy.</p>}
     </figcaption>
   </figure>;
 }
 
 function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
   const { isAdmin } = useAuth();
-  const days = useQuery({ queryKey: ["award-poster-days", userId], queryFn: editionDays, staleTime: 60_000, refetchInterval: 60_000 });
-  const [chosen, setChosen] = useState("");
-  const selected = days.data?.find(entry => entry.day === chosen) ?? days.data?.[0];
-  const day = selected?.day;
+  const [params, setParams] = useSearchParams();
+  const monday = params.get("view") === "monday";
+  const requested = params.get("period");
+  const period: Period = monday ? "weekly" : requested === "weekly" || requested === "monthly" ? requested : "daily";
+  const requestedDay = params.get("day") ?? "";
+  const producer = params.get("producer");
+  const label = monday ? "Galaxy Monday Overview" : period === "weekly" ? "Weekly achievements" : period === "monthly" ? "Monthly achievements" : "Daily posters";
+  const days = useQuery({ queryKey: ["award-poster-days", userId, period], queryFn: () => editionDays(period), staleTime: 60_000, refetchInterval: 60_000 });
+  const chosen = dayPattern.test(requestedDay) ? requestedDay : "";
+  const selected = chosen ? days.data?.find(entry => entry.day === chosen) : days.data?.[0];
+  const day = chosen || selected?.day;
+  const changeDay = (value: string) => { const next = new URLSearchParams(params); next.set("day", value); setParams(next); };
+  const base = studio ? "/awards" : "/dashboard/awards";
   const edition = useQuery({
-    queryKey: ["award-poster-edition", userId, day, selected?.revision], enabled: Boolean(day),
-    queryFn: () => loadEdition(day!), staleTime: 60_000,
+    queryKey: ["award-poster-edition", userId, period, day, selected?.revision], enabled: Boolean(day),
+    queryFn: () => loadEdition(day!, period), staleTime: 60_000,
     refetchInterval: query => day === phoenixDay() || query.state.data?.live ? 60_000 : false,
   });
   return <main className="daily-awards">
     <header className="daily-awards__header">
-      <div><h1>{studio ? "Win Post Studio" : "Wins & Awards"}</h1>
-      {day && <p>{edition.data?.live ? "Day in progress" : "Daily posters"} · <time dateTime={day}>{formatDay(day)}</time></p>}</div>
-      {(days.data?.length ?? 0) > 1 && <label>Edition <select value={day} onChange={e => setChosen(e.target.value)}>
+      <div><h1>{monday ? label : studio ? "Win Post Studio" : "Wins & Awards"}</h1>
+      {day && <p>{edition.data?.live ? "Day in progress" : period === "weekly" ? "Week ending" : period === "monthly" ? "Month ending" : label} · <time dateTime={day}>{formatDay(day)}</time></p>}</div>
+      {(days.data?.length ?? 0) > 1 && <label>Edition <select value={day} onChange={e => changeDay(e.target.value)}>
+        {chosen && !selected && <option value={chosen}>{formatDay(chosen)}</option>}
         {days.data?.map(({ day: d }) => <option key={d} value={d}>{formatDay(d)}</option>)}
       </select></label>}
     </header>
+    <nav aria-label="Award periods">
+      <Link to={base}>Daily</Link><Link to={base + "?period=weekly"}>Weekly</Link>
+      <Link to={base + "?period=monthly"}>Monthly</Link><Link to={base + "?view=monday"}>Galaxy Monday Overview</Link>
+    </nav>
     {days.isError || edition.isError ? <div role="alert">Daily posters could not be loaded. <Button size="sm" variant="outline" onClick={() => void (days.isError ? days.refetch() : edition.refetch())}>Try again</Button></div>
       : days.isPending || (day && edition.isPending) ? <p role="status">Loading daily posters…</p>
-      : !day ? <p>No daily posters are available yet.</p>
+      : !day ? <p>{period === "daily" ? "No daily posters are available yet." : "Awards appear after the period closes."}</p>
       : edition.data?.cards.length === 0 ? <p>No qualifying awards for this date.</p> : null}
-    {day && <div className="daily-awards__grid">{edition.data?.cards.map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} studio={studio && !edition.data.live} />)}</div>}
+    {day && <div className="daily-awards__grid">{edition.data?.cards.filter(card => (!monday || card.leader) && (!producer || card.producerId === producer)).map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} studio={studio && !edition.data.live} />)}</div>}
     <nav aria-label="More recognition">
       {studio ? <>
         <Link to="/awards?view=queue">Posting queue</Link><Link to="/awards?view=cards">Past win cards</Link><Link to="/dashboard/awards">Award wall</Link>

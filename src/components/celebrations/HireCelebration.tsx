@@ -12,7 +12,7 @@ export function HireCelebration({ batch, managerNames, onDismiss }: {
   const more = batch.hires.length - shown.length;
 
   return (
-    <CelebrationSpotlight kind="hire" title={hireHeadline(batch)} onDismiss={onDismiss}>
+    <CelebrationSpotlight kind="hire" people={shown.map(hire => ({ id: hire.id, name: hire.displayName }))} title={hireHeadline(batch)} onDismiss={onDismiss}>
       <ul className="hire-celebration-list">
         {shown.map((hire) => {
           const recruiter = hire.managerIds.map((id) => managerNames[id]).find(Boolean);

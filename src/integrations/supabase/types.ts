@@ -208771,6 +208771,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      confirm_contract_hub_profile: {
+        Args: { p_agent: string; p_hub: string; p_status: string }
+        Returns: undefined
+      }
       consumer_import_history: { Args: { p_limit?: number }; Returns: Json }
       consumer_import_review: { Args: { p_limit?: number }; Returns: Json }
       consumer_lead_import: {
@@ -208784,6 +208788,10 @@ export type Database = {
       }
       content_can_access: { Args: never; Returns: boolean }
       content_publish_url_ok: { Args: { p_url: string }; Returns: boolean }
+      contract_ethos_profile_hold: {
+        Args: { p_intake: string }
+        Returns: string
+      }
       contract_review_history: {
         Args: { p_agent_id: string; p_limit?: number }
         Returns: Json
@@ -208792,6 +208800,10 @@ export type Database = {
       contracting_call_list: { Args: never; Returns: Json }
       contracting_exception_digest: { Args: never; Returns: Json }
       contracting_request_rows: { Args: never; Returns: Json }
+      contracts_workspace: {
+        Args: never
+        Returns: Json
+      }
       count_unscheduled_agents: {
         Args: never
         Returns: {
@@ -209378,6 +209390,10 @@ export type Database = {
       get_daily_production_targets: { Args: { p_scope: string }; Returns: Json }
       get_owner_advance_forecast: { Args: never; Returns: Json }
       get_my_agent_momentum: { Args: never; Returns: Json }
+      record_hire_release: {
+        Args: { p_agent: string; p: Json }
+        Returns: undefined
+      }
       save_my_agent_momentum_targets: { Args: { p_deal_goal: number; p_review_goal: number; p_focus: string }; Returns: Json }
       record_my_agent_call_review: { Args: { p_call_id: string; p_takeaway: string }; Returns: Json }
       fn_my_daily_standard: { Args: never; Returns: Json }
@@ -210877,6 +210893,10 @@ export type Database = {
         }
         Returns: Json
       }
+      save_my_contract_handoff: {
+        Args: { p: Json }
+        Returns: Json
+      }
       save_my_contracting_details: {
         Args: {
           p_address1: string
@@ -211211,6 +211231,10 @@ export type Database = {
           p_idempotency_key: string
           p_payload: Json
         }
+        Returns: Json
+      }
+      submit_contract_join: {
+        Args: { p: Json }
         Returns: Json
       }
       submit_contracting_intake: {

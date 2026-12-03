@@ -14,6 +14,15 @@ describe("invite-created account lifecycle", () => {
     expect(edge).toContain("hiring_manager_user_id: targetManager?.user_id ?? null");
   });
 
+  it("asks existing licensed agents on older invites about releases before creating an account", () => {
+    const edge = source("../supabase/functions/consume-invite-token/index.ts");
+    const gate = edge.indexOf('if (licensed && !validReleaseAnswer(body))');
+    expect(gate).toBeGreaterThan(edge.indexOf('licensed = licensed || existingAgent?.license_status'));
+    expect(gate).toBeLessThan(edge.indexOf('await admin.auth.admin.createUser'));
+    const form = source("pages/HireLink.tsx");
+    expect(form).toMatch(/code === "carrier_release_answer_required"[\s\S]*?setLicensedHire\(true\)/);
+  });
+
   it("starts licensed hires in onboarding and preserves both hierarchy keys", () => {
     const edge = source("../supabase/functions/consume-invite-token/index.ts");
     expect(edge).not.toContain('onboarding_stage: licensed ? "live"');

@@ -275,12 +275,11 @@ function ContractingLinkCard({ copyLink, copiedId }: { copyLink: (id: string, ur
           <p className="mt-0.5 text-xs text-muted-foreground">MGN opens the carrier portal. The Galaxy profile link collects the signed-in agent&apos;s details for review. Recruiting and new account setup start in Grow my team.</p>
         </div>
         <Button asChild className="h-10"><a href={url} target="_blank" rel="noopener noreferrer">Open MGN portal</a></Button>
-        <Button size="sm" variant="outline" className="h-10" onClick={() => copyLink("contracting-profile-link", url)}>
+        <Button size="sm" variant="outline" className="h-10" onClick={() => copyLink("contracting-profile-link", CONTRACTING_PROFILE_URL)}>
           {copiedId === "contracting-profile-link"
             ? <><Check className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Copied</>
-            : <><Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Copy MGN portal link</>}
+            : <><Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Copy contracting link</>}
         </Button>
-        <Button size="sm" variant="outline" className="h-10" onClick={() => copyLink("galaxy-profile-link", CONTRACTING_PROFILE_URL)}>{copiedId === "galaxy-profile-link" ? "Profile link copied" : "Copy agent profile link"}</Button>
         <Button asChild size="sm" variant="ghost" className="h-10"><Link to="/dashboard/grow">Grow my team</Link></Button>
       </div>
     </GlassCard>

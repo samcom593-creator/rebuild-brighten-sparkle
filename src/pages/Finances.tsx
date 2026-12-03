@@ -1,3 +1,4 @@
+import OwnerDebt from "@/components/finances/OwnerDebt";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BookOpen, ReceiptText, Users, Wallet } from "lucide-react";
@@ -81,6 +82,7 @@ export default function Finances() {
 
   return (
     <FinanceWorkspaceView tab={activeTab} onTabChange={setTab} canManage={canManage}>
+      {canManage && isSamEmail(user?.email) && <OwnerDebt />}
       <Suspense fallback={<QueryState status="loading" label="your finances" />}>
         {!user || isLoading ? <QueryState status="loading" label="your finances" /> : (activeTab === "management" || activeTab === "overrides") && canManage ? (
           <FinanceManagement key={`${user.id}:${activeTab}`} viewerId={user.id} showOwnerForecast={isSamEmail(user.email)} overridesOnly={activeTab === "overrides"} />

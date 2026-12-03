@@ -265,6 +265,13 @@ describe("the four numbers above the board", () => {
     expect(team).toMatchObject({ label: "Team sales", value: totals.sales, hint: "10 agents on the board" });
   });
 
+  it.each(["today", "week", "month", "last_month", "custom"] as const)("uses posted premium for private %s totals", (period) => {
+    const rows = [row({ rank: 1, agentKey: "a", ap: 12000 }), row({ rank: 2, agentKey: "b", ap: 7310.88 })];
+    const privateTeam = boardTiles(board({ rows }), period, TODAY)[3];
+    expect(privateTeam).toMatchObject({ kind: "money", value: 19310.88 });
+    expect(boardTiles(board({ rows: [] }), period, TODAY)[3].value).toBe(0);
+  });
+
   it("show the viewer's rank, sales and the gap to the person above", () => {
     const rows = OCTOBER.map((r) => (r.rank === 7 ? { ...r, isViewer: true } : r));
     const [rank, sales, next] = boardTiles(board({ rows, me: { monthAp: 9456, monthDeals: 3, ap: 9456, deals: 3, estEarnings: 11820 } }), "month", TODAY);

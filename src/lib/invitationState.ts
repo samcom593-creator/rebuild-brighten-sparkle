@@ -154,6 +154,8 @@ export function acceptanceRefusalMessage(code: string, emailHint?: string | null
   switch (code) {
     case "recipient_mismatch":
       return `This invitation was sent to ${emailHint ?? "a different email"}. Use that address, or ask whoever invited you for a new link.`;
+    case "carrier_release_answer_required":
+      return "Your profile is licensed. Answer the carrier release question to continue to contracting.";
     case "invite_in_progress":
       return "This invitation is already being activated. Wait a minute, then try again.";
     case "email_mismatch":

@@ -2,7 +2,7 @@
  * The postable board (/board, src/pages/BoardLive.tsx), OVERHAUL-leaderboards 2026-10-29.
  *
  * Pinned: it reads the same team board as the Leaderboard; the $5,000 rule is printed under the
- * title so it is in every screenshot; Team sales and Policies are the sum of exactly the rows on
+ * title so it is in every screenshot; Team score adds the starting points to the ranked sales. Policies count the rows on
  * it; the income estimate is shown only to a viewer the server sent it to for every row (Sam),
  * never to an agent; no lead spend; ?m=-1 is last month; the board is closed to logins that are
  * not active agents.
@@ -81,8 +81,9 @@ describe("BoardLive", () => {
     renderBoard();
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
     expect(screen.getByText("Ranked: agents with $5,000 or more in October.")).toBeInTheDocument();
-    const totals = screen.getByText("Team sales").closest("dl") as HTMLElement;
-    expect(within(totals).getByText("$79,609")).toBeInTheDocument();
+    const totals = screen.getByText("Team score").closest("dl") as HTMLElement;
+    expect(within(totals).getByText("89,609")).toBeInTheDocument();
+    expect(within(totals).getByText("2 agents on the board")).toBeInTheDocument();
     expect(within(totals).getByText("47")).toBeInTheDocument();
     expect(within(totals).getByText("$47,766")).toBeInTheDocument();
     expect(screen.getByText("3 cheers")).toBeInTheDocument();

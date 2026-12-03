@@ -177,7 +177,7 @@ export default function Agencies() {
                 </div>
                 <div className="flex flex-wrap gap-4 text-right">
                   <div>
-                    <div className="text-xl font-extrabold tabular-nums text-foreground">{money(windowAp)}</div>
+                    <div className="text-xl font-extrabold tabular-nums text-foreground">{roster.data ? money(windowAp) : "—"}</div>
                     <div className="text-[11.5px] uppercase tracking-[0.09em] text-muted-foreground">{window.label} · {windowPolicies} policies</div>
                   </div>
                   {ovr != null && (t?.owner_override_pct ?? 0) > 0 && (

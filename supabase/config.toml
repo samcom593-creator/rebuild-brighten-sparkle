@@ -876,3 +876,6 @@ verify_jwt = true
 
 [functions.client-service]
 verify_jwt = true
+
+[functions.owner-priority-sms]
+verify_jwt = true

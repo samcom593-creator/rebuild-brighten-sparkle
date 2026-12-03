@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
@@ -134,7 +135,7 @@ function AgencyProductionBreakdown({ open, onOpenChange, onCloseAutoFocus, rows,
           <DialogDescription>{label} · Annual premium · Arizona time</DialogDescription>
         </DialogHeader>
         <div className="flex items-center justify-between gap-3 rounded-lg bg-muted px-4 py-3">
-          <span className="text-sm font-semibold">IMO total</span>
+          <span className="text-sm font-semibold">Posted annual premium</span>
           <strong className="text-xl tabular-nums">{exactProductionMoney.format(total)}</strong>
         </div>
         {ordered.length === 0 && difference === 0 && <p className="text-sm text-muted-foreground">No production recorded for these dates.</p>}
@@ -704,14 +705,14 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 <KPIStat
                   accent
                   prominent
-                  detail={`${policies(data.imo.policies)} · ${plural(data.by_agent.filter(row => !row.external).length, "producer")} in this window`}
+                  detail={`${policies(data.imo.policies)} · ${plural(data.by_agent.filter(row => !row.external).length, "agent")} on the board`}
                   icon={Building2}
-                  label="IMO total"
+                  label="IMO team score"
                   onOpen={() => setShowProductionBreakdown(true)}
                   openRef={productionBreakdownButton}
                   tone="good"
-                  unit="ALP"
-                  value={money(data.imo.ap)}
+                  unit="points"
+                  value={formatTeamScore(data.imo.ap)}
                 />
               )}
               <KPIStat
@@ -726,18 +727,18 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
               <KPIStat
                 detail={`${policies(data.direct_team.policies)} · ${plural(data.direct_team.agents_current ?? data.direct_team.agents, "current direct agent")}`}
                 icon={Users}
-                label="My direct team"
+                label="My direct team score"
                 tone="cool"
-                unit="ALP"
-                value={money(data.direct_team.ap)}
+                unit="points"
+                value={formatTeamScore(data.direct_team.ap)}
               />
               <KPIStat
                 detail={data.downline_only ? `${policies(data.downline_only.policies)} · personal sales excluded` : "Downline scope has not been verified"}
                 icon={Layers}
-                label="My team production"
+                label="My team score"
                 tone="good"
-                unit="ALP"
-                value={data.downline_only ? money(data.downline_only.ap) : "Unavailable"}
+                unit="points"
+                value={data.downline_only ? formatTeamScore(data.downline_only.ap) : "Unavailable"}
               />
             </div>
 

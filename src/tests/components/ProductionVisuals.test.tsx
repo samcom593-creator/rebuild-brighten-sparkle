@@ -4,19 +4,19 @@ import { describe, expect, it } from "vitest";
 import { EarningsMixChart, MonthPaceChart, PeriodComparisonBars, ProductionMixChart } from "@/components/dashboard/ProductionVisuals";
 
 describe("production visuals use supplied scoped results", () => {
-  it("compares hierarchy ALP on one scale while preserving exact amounts and policy counts", () => {
+  it("scores each hierarchy once and bases premium shares and policy counts on actual sales", () => {
     const { container } = render(<ProductionMixChart rows={[
       { label: "Direct team", ap: 2400, policies: 3 },
       { label: "Agency B", ap: 600, policies: 1 },
     ]} />);
     const rows = within(screen.getByRole("list", { name: "Production by hierarchy chart" })).getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent("Direct team$2,4003 policies");
-    expect(rows[1]).toHaveTextContent("Agency B$6001 policy");
+    expect(rows[0]).toHaveTextContent("Direct team12,4003 policies");
+    expect(rows[1]).toHaveTextContent("Agency B10,6001 policy");
     const bars = container.querySelectorAll(".production-mix-chart__track > span");
     expect(bars[0]).toHaveStyle({ width: "100%" });
     expect(bars[1]).toHaveStyle({ width: "25%" });
     expect(rows[0]).toHaveTextContent("80.0% of shown ALP");
-    expect(screen.getByText("ALP by hierarchy · same selected dates")).toBeInTheDocument();
+    expect(screen.getByText("Team score by hierarchy · same selected dates")).toBeInTheDocument();
   });
 
   it("ranks actual production in descending order, shares ties and leaves zero without a rank", () => {
@@ -29,9 +29,9 @@ describe("production visuals use supplied scoped results", () => {
     const { container } = render(<ProductionMixChart rows={input} />);
     const rows = within(screen.getByRole("list", { name: "Production by hierarchy chart" })).getAllByRole("listitem");
     expect(rows.map((row) => row.getAttribute("data-rank"))).toEqual(["1", "1", "3", "unranked"]);
-    expect(rows[0]).toHaveTextContent("Same name$1,500");
-    expect(rows[1]).toHaveTextContent("Same name$1,500");
-    expect(rows[2]).toHaveTextContent("Second team$500");
+    expect(rows[0]).toHaveTextContent("Same name11,500");
+    expect(rows[1]).toHaveTextContent("Same name11,500");
+    expect(rows[2]).toHaveTextContent("Second team10,500");
     expect(container.querySelectorAll(".production-mix-chart__track > span")[3]).toHaveStyle({ width: "0%" });
     expect(input[0].id).toBe("zero");
   });

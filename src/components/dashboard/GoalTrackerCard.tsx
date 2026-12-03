@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,8 +116,8 @@ function TeamGoalTrackerCard({ agentId }: { agentId?: string | null }) {
       <CardContent className="space-y-4">
         <div>
           <div className="flex items-baseline justify-between text-sm">
-            <span className="font-semibold">{money(d.team_ap_actual)}</span>
-            <span className="text-muted-foreground">of {money(d.team_ap_goal)} ALP</span>
+            <span className="font-semibold">{formatTeamScore(d.team_ap_actual)} team score</span>
+            <span className="text-muted-foreground">{money(d.team_ap_actual)} of {money(d.team_ap_goal)} ALP</span>
           </div>
           <Progress value={pct} className="h-2 mt-1.5" />
           <div className="flex items-center justify-between mt-1.5 text-xs text-muted-foreground">

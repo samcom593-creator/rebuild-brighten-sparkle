@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -84,7 +85,7 @@ export default function ManagerCommandView() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle>Today’s team production</CardTitle>
+          <CardTitle>Today’s team score</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {production.isPending ? (
@@ -95,10 +96,13 @@ export default function ManagerCommandView() {
               <Button variant="outline" size="sm" onClick={() => void production.refetch()}>Retry</Button>
             </div>
           ) : target.eligible_agents === 0 ? (
-            <p className="text-muted-foreground">Your target starts when an active, licensed producer joins your team.</p>
+            <>
+              <p className="text-28 font-bold tabular-nums">{formatTeamScore(target.posted_ap)}</p>
+              <p className="text-muted-foreground">Your target starts when an active, licensed producer joins your team.</p>
+            </>
           ) : (
             <>
-              <p className="text-28 font-bold tabular-nums">{money(target.posted_ap)} <span className="text-16 font-medium text-muted-foreground"> of {money(target.target_ap)} posted premium</span></p>
+              <p className="text-28 font-bold tabular-nums">{formatTeamScore(target.posted_ap)} <span className="text-16 font-medium text-muted-foreground">of {formatTeamScore(target.target_ap)} target score</span></p>
               <Progress aria-label="Daily team premium progress" value={Math.min(100, target.posted_ap / target.target_ap * 100)} />
               <p className="text-14 text-muted-foreground">{target.eligible_agents} eligible producers × {money(target.per_agent_ap)} daily. {target.hit_agents} reached their individual target.</p>
             </>
@@ -117,8 +121,8 @@ export default function ManagerCommandView() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
           <CardContent className="p-4">
-            <p className="text-12 text-muted-foreground uppercase tracking-wider">Eligible producers · This month</p>
-            <p className="text-28 font-bold tabular-nums mt-1">{target ? money(target.month_ap) : "—"}</p>
+            <p className="text-12 text-muted-foreground uppercase tracking-wider">Monthly team score</p>
+            <p className="text-28 font-bold tabular-nums mt-1">{formatTeamScore(target?.month_ap)}</p>
             <p className="text-12 text-muted-foreground mt-1">
               {target ? `${target.month_deals} posted deals across ${target.eligible_agents} eligible producers` : "Monthly totals unavailable"}
             </p>

@@ -1,3 +1,4 @@
+import { formatTeamScore } from "@/lib/teamScore";
 import { EyeOff } from "lucide-react";
 
 import "./dashboard-content.css";
@@ -30,8 +31,8 @@ export function ProductionMixChart({ rows, hidden = false }: {
   const total = ranked.reduce((sum, row) => sum + row.ap, 0);
   return (
     <div className="production-mix-chart">
-      <p className="production-chart-caption">ALP by hierarchy · same selected dates</p>
-      <div className="production-mix-chart__columns" aria-hidden="true"><span>Rank / hierarchy</span><span>ALP / share</span></div>
+      <p className="production-chart-caption">Team score by hierarchy · same selected dates</p>
+      <div className="production-mix-chart__columns" aria-hidden="true"><span>Rank / hierarchy</span><span>Score / premium share</span></div>
       <ul aria-label="Production by hierarchy chart" className="production-mix-chart__rows">
         {ranked.map((row) => {
           // Equal production earns the same rank; zero production has no podium.
@@ -42,7 +43,7 @@ export function ProductionMixChart({ rows, hidden = false }: {
             <div className="production-mix-chart__body">
               <div className="production-mix-chart__labels">
                 <span className="production-mix-chart__name">{row.label}</span>
-                <span className="production-mix-chart__amount">{money(row.ap)}</span>
+                <span className="production-mix-chart__amount">{formatTeamScore(row.ap)}</span>
               </div>
               <div className="production-mix-chart__track" aria-hidden="true">
                 <span data-empty={row.ap === 0} style={{ width: `${largest > 0 ? row.ap / largest * 100 : 0}%` }} />

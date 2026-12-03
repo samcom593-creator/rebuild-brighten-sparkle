@@ -216,3 +216,10 @@
 .celebration-person-initials { display: grid; place-items: center; width: 100%; height: 100%; font-size: clamp(1.4rem,5vw,3.2rem); font-weight: 800; color: #ffe4d1; background: #591726; }
 .celebration-spotlight .celebration-spotlight-title { font-size: clamp(1.65rem, 5vw, 4rem); }
 @media (max-height: 520px) { .celebration-spotlight .celebration-spotlight-card { min-height: 0; padding: .65rem; } }
+
+/* Reserve a separate, scrollable half when a deal and a hire arrive together. */
+body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
+  --available-half: calc(50dvh - 5.6rem - max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px)));
+  min-height: min(32dvh, var(--available-half));
+  max-height: var(--available-half);
+}

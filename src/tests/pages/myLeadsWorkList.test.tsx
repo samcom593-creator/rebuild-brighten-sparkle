@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
+  revealTimeout: false,
   leads: [] as Array<Record<string, unknown>>,
   logged: [] as Array<{ item: string; status: string }>,
 }));
@@ -22,7 +23,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
-      if (fn === "my_lead_reveal_phone") return Promise.resolve({ data: { phone: "6025550103" }, error: null });
+      if (fn === "my_lead_reveal_phone") {
+        return Promise.resolve(db.revealTimeout
+          ? { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }
+          : { data: { phone: "6025550103" }, error: null });
+      }
       if (fn === "lead_bundle_item_log" || fn === "my_lead_schedule_outcome") {
         const item = String(args?.p_item), status = String(args?.p_status);
         db.logged.push({ item, status });
@@ -201,6 +206,22 @@ describe("My Leads work list", () => {
     await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead5"));
     expect(screen.getAllByTestId("lead-reveal-number")).toHaveLength(1);
     expect(db.logged).toEqual([]);
+  });
+
+  it("shows a failed POS reveal on the row and lets the agent retry", async () => {
+    db.leads = [lead(1, { attrs: { has_phone: true, pos_source: "POS pack" } })];
+    db.revealTimeout = true;
+    try {
+      renderPage();
+      fireEvent.click(await screen.findByTestId("lead-reveal-number"));
+      expect(await screen.findByRole("alert")).toHaveTextContent("lookup timed out");
+      expect(screen.queryByTestId("lead-call-link")).toBeNull();
+      db.revealTimeout = false;
+      fireEvent.click(screen.getByRole("button", { name: "Retry number reveal" }));
+      expect(await screen.findByTestId("lead-call-link")).toHaveAttribute("href", expect.stringContaining("6025550103"));
+    } finally {
+      db.revealTimeout = false;
+    }
   });
 
   it("shows an unknown assignment time and keeps the first outcome pending after a launch tap", async () => {

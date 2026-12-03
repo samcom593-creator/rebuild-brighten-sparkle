@@ -31,12 +31,13 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
         <DialogTitle>Production leaderboard</DialogTitle>
         <DialogDescription>{date} · Posted annual premium</DialogDescription>
-        <div className="daily-spotlight-board-winner">
-          <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
-          <div><small>Top Producer</small><strong>{winner.name}</strong></div>
-        </div>
         <ol className="daily-spotlight-ranks" aria-label="Ranked producers">
-          <li className="daily-spotlight-rank-first"><span>01</span><b>{winner.name}</b><strong>{money.format(winner.ap)}</strong></li>
+          <li className="daily-spotlight-rank-first">
+            <span>01</span><div className="daily-spotlight-board-winner">
+              <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
+              <div><small>Top Producer</small><b>{winner.name}</b></div>
+            </div><strong>{money.format(winner.ap)}</strong>
+          </li>
           {runners.map((person, index) =>
             <li key={person.id} value={index + 2} className="daily-spotlight-runner" style={{ "--drop-delay": `${index * 65}ms` } as CSSProperties}>
               <span>{String(index + 2).padStart(2, "0")}</span><b>{person.name}</b><strong>{money.format(person.ap)}</strong>

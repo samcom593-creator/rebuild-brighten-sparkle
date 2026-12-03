@@ -19,7 +19,7 @@ export function PriorityBanner() {
   const { allowed } = useSamPrivateAccess();
   const items = usePriority();
   if (!allowed || (!items.data?.length && !items.error)) return null;
-  return <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-400 bg-red-950 px-4 py-3 text-white">
+  return <div role="alert" className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-400 bg-red-950 px-4 py-3 text-white">
     <strong>{items.error ? "Priority inbox needs a connection" : `${items.data!.length} open priority reviews`}</strong>
     <Link className="font-semibold underline" to="/dashboard/priority">Review and take action</Link>
   </div>;

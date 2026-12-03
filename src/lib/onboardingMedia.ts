@@ -6,6 +6,7 @@ export const ONBOARDING_VIDEO = {
   description: "Your state licensing guide, course login, exam date and first team meeting.",
   durationLabel: "0:29",
   src: `${ONBOARDING_MEDIA_BASE}/new-agent-welcome.mp4`,
+  backupSrc: "/media/agent-training/2026-12-02/new-agent-welcome.mp4",
   poster: `${ONBOARDING_MEDIA_BASE}/new-agent-welcome.jpg`,
   captions: "/captions/galaxy-new-agent-welcome.en.vtt",
   pageUrl: "https://galaxyfinancial.org/get-licensed#galaxy-onboarding",

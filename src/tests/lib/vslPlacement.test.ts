@@ -66,7 +66,7 @@ describe("public Galaxy producer video", () => {
     });
     expect(LICENSING_VSL_SCHEMA).toMatchObject({
       "@type": "VideoObject", contentUrl: LICENSING_VIDEO.src, thumbnailUrl: LICENSING_VIDEO.poster,
-      embedUrl: `${VSL_VIDEO.pageUrl}?track=licensing-roadmap`, duration: "PT5M18S", uploadDate: "2026-09-15",
+      embedUrl: `${VSL_VIDEO.pageUrl}?track=licensing-roadmap`, duration: "PT1M54S", uploadDate: "2026-12-03",
     });
     expect(read("src/pages/Vsl.tsx")).toContain("JSON.stringify(schema)");
     expect(read("index.html")).not.toContain('"@type":"VideoObject"');
@@ -75,7 +75,7 @@ describe("public Galaxy producer video", () => {
 
   it("maps each explicit audience to its existing canonical media without replacing onboarding", () => {
     expect(recruitingVslForTrack("licensed-producer")).toMatchObject({ video: VSL_VIDEO, schema: VSL_VIDEO_SCHEMA, analyticsId: "vsl-2026-12-02" });
-    expect(recruitingVslForTrack("licensing-roadmap")).toMatchObject({ video: LICENSING_VIDEO, schema: LICENSING_VSL_SCHEMA, analyticsId: "licensing-2026-09-15" });
+    expect(recruitingVslForTrack("licensing-roadmap")).toMatchObject({ video: LICENSING_VIDEO, schema: LICENSING_VSL_SCHEMA, analyticsId: "licensing-2026-12-03" });
     expect(recruitingVslForTrack("agency-builder").video).toBe(VSL_VIDEO);
     expect(recruitingVslForTrack(null).video).toBe(VSL_VIDEO);
     expect(read("src/pages/GetLicensed.tsx")).toContain("LICENSING_VIDEO.src");
@@ -103,7 +103,7 @@ describe("public Galaxy producer video", () => {
       ["wrong unlicensed preload branch", "index", "track === 'licensing-roadmap'", "false"],
       ["global poster preload", "index", "if (p !== '/vsl') return;", "if (p !== '/' && p !== '/vsl') return;"],
       ["cors poster preload", "index", "l.as = 'image';", "l.as = 'image'; l.crossOrigin = 'anonymous';"],
-      ["missing licensing cache marker", "index", "2026-11-25-audience-vsl-2026-12-02-2026-09-15", "2026-11-25-audience-vsl-2026-12-02"],
+      ["missing licensing cache marker", "index", "2026-11-25-audience-vsl-2026-12-02-2026-12-03", "2026-11-25-audience-vsl-2026-12-02"],
     ];
     for (const [label, key, before, after] of mutations) {
       const changed = sources[key].replace(before, after);

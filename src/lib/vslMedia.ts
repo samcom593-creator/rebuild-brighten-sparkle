@@ -12,6 +12,7 @@ export const VSL_VIDEO = {
   title: `Why Producers Build With ${BRAND.platformName}`,
   description: `The full ${BRAND.platformName} walkthrough: the platform, the three paths, how production is tracked, and exactly how a licensed producer starts.`,
   src: `${VSL_MEDIA_BASE}/producer-overview.mp4`,
+  backupSrc: "/media/agent-training/2026-12-02/producer-overview.mp4",
   captions: "/captions/producer-overview.en.vtt",
   poster: `${VSL_MEDIA_BASE}/galaxy-vsl-poster.jpg`,
   pageUrl: "https://galaxyfinancial.org/vsl",
@@ -51,7 +52,7 @@ export function recruitingVslForTrack(track: PublicRecruitingTrack | null) {
     return {
       video: LICENSING_VIDEO,
       schema: LICENSING_VSL_SCHEMA,
-      analyticsId: "licensing-2026-09-15",
+      analyticsId: "licensing-2026-12-03",
       label: "Licensing walkthrough",
     } as const;
   }

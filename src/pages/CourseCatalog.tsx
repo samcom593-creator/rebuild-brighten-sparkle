@@ -391,7 +391,7 @@ function CourseLessons() {
           <Award className="h-6 w-6 shrink-0" />
           <div>
             <p className="font-bold">Course complete — you cleared every knowledge check.</p>
-            <p className="text-sm opacity-80">Your launch roadmap will show the next receipt-backed milestone.</p>
+            <Button asChild variant="link" className="h-auto px-0"><Link to={FIELD_GUIDE.path}>Watch {FIELD_GUIDE.title}</Link></Button>
           </div>
         </div>
       )}

@@ -189,8 +189,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [isCurrentUserRequest]);
 
   const retryRoles = useCallback(() => {
-    if (user && rolesUnavailable && !rolesLoading) void fetchAccess(user.id);
-  }, [user, rolesUnavailable, rolesLoading, fetchAccess]);
+    if (user && (rolesUnavailable || workspacePending) && !rolesLoading) void fetchAccess(user.id);
+  }, [user, rolesUnavailable, workspacePending, rolesLoading, fetchAccess]);
 
   // Consolidated handler: fetches profile+roles only if userId changed
   const handleSession = useCallback(async (

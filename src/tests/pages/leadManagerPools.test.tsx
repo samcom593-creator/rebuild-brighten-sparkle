@@ -288,13 +288,23 @@ describe("Lead Manager pools", () => {
     await waitFor(() => expect(db.calls.some(call => call.fn === "lead_bundle_recent")).toBe(true));
   });
 
-  it("retains the server's rejection and the recipient when a drop rolls back", async () => {
+  it("checks inventory after an empty drop and pauses the same filters until stock is available", async () => {
     db.assignment.mockResolvedValue({ data: null, error: { code: "22023", message: "No assignable leads remain for these filters." } });
+    const counts = { total: 0, by_tier: {}, sample: [], review_excluded: 106 };
+    db.preview.mockResolvedValueOnce({ data: counts, error: null })
+      .mockResolvedValueOnce({ data: { ...counts, total: 5 }, error: null });
     renderPage();
     await pickChudi();
-    fireEvent.click(screen.getByRole("button", { name: /Drop up to 100 into Chudi/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("No assignable leads remain");
-    expect(screen.getByRole("button", { name: /Drop up to 100 into Chudi/ })).toBeEnabled();
+    const drop = screen.getByRole("button", { name: /Drop up to 100 into Chudi/ });
+    fireEvent.click(drop);
+    expect(await screen.findByText(/106 awaiting import review/)).toBeVisible();
+    expect(drop).toBeDisabled();
+    fireEvent.click(drop);
+    expect(db.assignment).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Recheck availability" }));
+    await waitFor(() => expect(drop).toBeEnabled());
+    expect(db.preview).toHaveBeenCalledTimes(2);
+    expect(db.assignment).toHaveBeenCalledTimes(1);
   });
 
   it("keeps an empty, fractional, or over-limit pack from being sent", async () => {

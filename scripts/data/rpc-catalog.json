@@ -6659,8 +6659,12 @@
     ],
     "get_daily_production_targets": [
       {
-        "all": ["p_scope"],
-        "required": ["p_scope"],
+        "all": [
+          "p_scope"
+        ],
+        "required": [
+          "p_scope"
+        ],
         "unnamed": false,
         "raw": "p_scope text"
       }
@@ -15065,6 +15069,82 @@
         ],
         "unnamed": false,
         "raw": "p_view text"
+      }
+    ],
+    "claim_owner_sms": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_require_workspace": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_workspace_admitted": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "my_workspace_application": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_carrier_debt": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_pos_transcripts": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "owner_priority_resolve": [
+      {
+        "all": [
+          "p_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "required": [
+          "p_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_outcome text, p_note text"
+      }
+    ],
+    "recent_team_deal_meteors": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ]
   }

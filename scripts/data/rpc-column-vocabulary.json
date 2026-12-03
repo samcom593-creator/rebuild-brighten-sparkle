@@ -1134,7 +1134,10 @@
   "word_similarity_dist_commutator_op": "real",
   "word_similarity_dist_op": "real",
   "word_similarity_op": "boolean",
-  "zz_money": "numeric"
+  "zz_money": "numeric",
+  "owner_carrier_debt": "jsonb",
+  "galaxy_workspace_admitted": "boolean",
+  "owner_priority_resolve": "boolean"
  },
  "columns": {
   "active_manager_emails.email": {
@@ -27040,6 +27043,68 @@
   },
   "zz_probe.n": {
    "candidates": [],
+   "body_literals": []
+  },
+  "my_workspace_application.id": {
+   "candidates": [
+    "applications.id"
+   ],
+   "body_literals": []
+  },
+  "owner_pos_transcripts.call_at": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "my_workspace_application.first_name": {
+   "candidates": [
+    "applications.first_name"
+   ],
+   "body_literals": []
+  },
+  "recent_team_deal_meteors.name": {
+   "candidates": [
+    "agents.display_name"
+   ],
+   "body_literals": []
+  },
+  "recent_team_deal_meteors.id": {
+   "candidates": [
+    "deals.id"
+   ],
+   "body_literals": []
+  },
+  "owner_pos_transcripts.source": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "my_workspace_application.license_progress": {
+   "candidates": [
+    "applications.license_progress"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.status": {
+   "candidates": [
+    "applications.status"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.license_status": {
+   "candidates": [
+    "applications.license_status"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.created_at": {
+   "candidates": [
+    "applications.created_at"
+   ],
+   "body_literals": []
+  },
+  "owner_pos_transcripts.transcript": {
+   "candidates": [
+    "call_transcripts.transcript"
+   ],
    "body_literals": []
   }
  }

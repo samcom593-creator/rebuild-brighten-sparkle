@@ -27,7 +27,7 @@ describe("daily production spotlight", () => {
     const view = openSpotlight();
     expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
     expect(screen.getByText("$8,500")).toBeInTheDocument();
-    const expiry = timeout.mock.calls.find(([, delay]) => delay === 5000);
+    const expiry = timeout.mock.calls.find(([, delay]) => delay === 3000);
     expect(expiry).toBeDefined();
     act(() => { (expiry?.[0] as () => void)(); });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("daily production spotlight", () => {
     timeout.mockRestore();
   });
 
-  it("pages through all nine producers, drops the runners, then focuses the winning card for five seconds", () => {
+  it("shows all nine producers and completes its winner reveal in three seconds", () => {
     vi.useFakeTimers();
     try {
       const leaders = Array.from({ length: 9 }, (_, i) => ({ id: String(i), name: "Producer " + (i + 1), ap: 9000 - i * 1000, deals: 9 - i }));
@@ -48,14 +48,14 @@ describe("daily production spotlight", () => {
       render(<ProductionSpotlightSequence result={{ day: "2026-11-30", producer: { ...leaders[0], photo_url: null }, leaders }} onClose={close} />);
       expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
       expect(screen.getByText("Producer 5")).toBeVisible();
-      act(() => vi.advanceTimersByTime(2800));
+
       expect(screen.getByText("Producer 9")).toBeVisible();
       expect(screen.getByText("Producer 1")).toBeVisible();
-      act(() => vi.advanceTimersByTime(2800));
+      act(() => vi.advanceTimersByTime(1500));
       expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
       expect(screen.queryByText("Producer 9")).toBeNull();
       expect(screen.getByText("Producer 1")).toBeVisible();
-      act(() => vi.advanceTimersByTime(4999));
+      act(() => vi.advanceTimersByTime(1499));
       expect(close).not.toHaveBeenCalled();
       act(() => vi.advanceTimersByTime(1));
       expect(close).toHaveBeenCalledOnce();

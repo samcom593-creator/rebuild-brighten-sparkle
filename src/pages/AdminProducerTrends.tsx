@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 /**
  * /admin/producer-trends — MP-259 rebuild
  *
@@ -1250,8 +1249,8 @@ function ManagerScorecardCard({ row }: { row: ManagerScorecardRow }) {
     },
     {
       key: "alp-30d",
-      label: "Team score 30d",
-      value: formatTeamScore(toNum(row.team_alp_30d)),
+      label: "ALP 30d",
+      value: fmtUSDCompact(toNum(row.team_alp_30d)),
       tone: (toNum(row.team_alp_30d) ?? 0) === 0 ? "amber" : "neutral",
     },
   ];

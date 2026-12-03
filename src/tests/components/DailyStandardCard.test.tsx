@@ -77,8 +77,8 @@ describe("DailyStandardCard", () => {
     expect(await screen.findByTestId("daily-standard")).toBeInTheDocument();
     expect(calls).toContain("fn_daily_standard");
     // Production tile: actual of goal, with the gap.
-    expect(screen.getByText("14,078")).toBeInTheDocument();
-    expect(screen.getByText("of 24,000 points")).toBeInTheDocument();
+    expect(screen.getByText("$4,078")).toBeInTheDocument();
+    expect(screen.getByText("of $14,000")).toBeInTheDocument();
     expect(screen.getByText(/\$9,922 to go/)).toBeInTheDocument();
     // Hires tile reads the setting, never a literal in the component.
     expect(screen.getByText("of 2")).toBeInTheDocument();

@@ -176,7 +176,7 @@ describe("ImoByAgency authorization and cache scope", () => {
     const field = scope.fields.find(item => item.key.endsWith(":alp"))!;
     act(() => { expect(view.store.save([{ scopeKey: scope.scopeKey, key: field.key, value: 24000 }]).ok).toBe(true); });
     expect(screen.getByRole("status")).toHaveTextContent("Demo figures");
-    expect(screen.getAllByText("34,000")).toHaveLength(2);
+    expect(screen.getAllByText("$24,000")).toHaveLength(2);
     expect(view.client.getQueryData(["imo-by-agency", "admin-a", start, end])).toEqual(rows("admin-a"));
     expect(reads).toHaveLength(3);
   });

@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 /** Premium and targets come from the daily report. Completed people match the owner’s drill-downs. */
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, ChevronRight, Flag, Target, UserPlus, Users } from "lucide-react";
@@ -105,11 +104,11 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
             data-goal-hit={atPremiumTarget}
             style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
             <h2 id="owner-daily-targets" className="relative flex items-center gap-2 text-sm font-semibold">
-              <Banknote className="size-5 shrink-0" aria-hidden /> Today's team score
+              <Banknote className="size-5 shrink-0" aria-hidden /> Today's posted annual premium
             </h2>
             <p className="relative mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="galaxy-production-target__number">{formatTeamScore(t.ap)}</span>
-              <span className="text-sm text-muted-foreground">of {formatTeamScore(g.ap_per_day)} target score</span>
+              <span className="galaxy-production-target__number">{money(t.ap)}</span>
+              <span className="text-sm text-muted-foreground">of {money(g.ap_per_day)} target</span>
             </p>
             {(g.hire_premium_bonus ?? 0) > 0 && <p className="relative mt-1 text-xs text-muted-foreground">
               {money(g.base_ap_per_day ?? (g.ap_per_day - (g.hire_premium_bonus ?? 0)))} base + {money(g.hire_premium_bonus ?? 0)} from today’s hires
@@ -165,9 +164,9 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
         <div className="grid gap-3 sm:grid-cols-3">
           <Tile
             icon={<Target className="h-3.5 w-3.5" />}
-            title="Daily team score"
-            actual={formatTeamScore(t.ap)}
-            goal={formatTeamScore(g.ap_per_day) + " points"}
+            title="Posted AP"
+            actual={money(t.ap)}
+            goal={money(g.ap_per_day)}
             hit={t.ap >= g.ap_per_day}
             sub={`${money(Math.max(0, g.ap_per_day - t.ap))} to go`}
           />
@@ -192,7 +191,7 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
         <div>
           <Progress value={apPct} className="h-2" />
           <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
-            <span>Month team score: {formatTeamScore(m.ap)} · {money(m.ap)} of {money(m.ap_should_be)} premium expected by now{m.ap_pace_pct == null ? "" : ` (${m.ap_pace_pct}% of pace)`}</span>
+            <span>Month: {money(m.ap)} of {money(m.ap_should_be)} expected by now{m.ap_pace_pct == null ? "" : ` (${m.ap_pace_pct}% of pace)`}</span>
             <span>{num(m.hires)} of {num(m.hires_should_be)} hires expected by now</span>
           </div>
         </div>

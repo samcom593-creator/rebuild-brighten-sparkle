@@ -100,8 +100,7 @@ describe("Reports account and role isolation", () => {
     const view = mount();
     expect(await screen.findByText("Carrier admin-a")).toBeInTheDocument();
     await waitFor(() => expect(reads).toHaveLength(10));
-    expect(screen.getByText("53,127")).toBeInTheDocument();
-    expect(screen.getByText("$43,127 posted premium")).toBeInTheDocument();
+    expect(screen.getByText("$43,127")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Performance goals" })).toHaveAttribute("href", "/dashboard/admin/performance-bot");
     expect(view.client.getQueryCache().getAll().map(query => query.queryKey)).toEqual(expect.arrayContaining(keys.map(key => [key, "admin-a"])));
     expect(view.client.getQueryCache().getAll()).toHaveLength(10);
@@ -116,7 +115,7 @@ describe("Reports account and role isolation", () => {
     if (mode === "new-account loading") state.auth = { ...state.auth, user: { id: "agent-b" }, isLoading: true };
     view.rerender(view.node());
     expect(screen.queryByText("Carrier admin-a")).not.toBeInTheDocument();
-    expect(screen.queryByText("53,127")).not.toBeInTheDocument();
+    expect(screen.queryByText("$43,127")).not.toBeInTheDocument();
     expect(screen.queryByTestId("platform-pulse")).not.toBeInTheDocument();
     expect(screen.queryByTestId("dialer-seats")).not.toBeInTheDocument();
     expect(reads).toHaveLength(10);
@@ -129,12 +128,12 @@ describe("Reports account and role isolation", () => {
     state.auth.user = { id: "admin-b" };
     view.rerender(view.node());
     expect(screen.queryByText("Carrier admin-a")).not.toBeInTheDocument();
-    expect(screen.queryByText("53,127")).not.toBeInTheDocument();
+    expect(screen.queryByText("$43,127")).not.toBeInTheDocument();
     await waitFor(() => expect(reads).toHaveLength(20));
     expect(view.client.getQueryCache().getAll().filter(query => query.queryKey[1] === "admin-b")).toHaveLength(10);
     await act(async () => finish());
     expect(await screen.findByText("Carrier admin-b")).toBeInTheDocument();
-    expect(screen.getByText("18,765")).toBeInTheDocument();
+    expect(screen.getByText("$8,765")).toBeInTheDocument();
     expect(screen.queryByText("Carrier admin-a")).not.toBeInTheDocument();
   });
 
@@ -159,6 +158,6 @@ describe("Reports account and role isolation", () => {
     mount();
     expect(await screen.findByText("Business Analytics failed to load")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    expect(screen.queryByText("Monthly team score")).not.toBeInTheDocument();
+    expect(screen.queryByText("Production · MTD premium")).not.toBeInTheDocument();
   });
 });

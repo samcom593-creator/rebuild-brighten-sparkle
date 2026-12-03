@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 import { parseHealthReport, summarizeHealth } from "../../supabase/functions/_shared/system-health-report";
 import { lazy, Suspense, useState, type ElementType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -681,8 +680,8 @@ function WeekProductionCard({ snapshot }: { snapshot: DashboardSnapshot }) {
       {hasWeekProduction ? (
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Weekly team score</p>
-            <p className="mt-1.5 break-words text-2xl font-bold leading-none tabular-nums text-foreground">{formatTeamScore(snapshot.production.weekAlp)}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">ALP posted this week</p>
+            <p className="mt-1.5 break-words text-2xl font-bold leading-none tabular-nums text-foreground">{money(snapshot.production.weekAlp)}</p>
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Deals posted</p>
@@ -823,22 +822,22 @@ function ExecutiveDashboard({
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
         <StatTile
           icon={DollarSign}
-          label="Today’s team score"
-          value={formatTeamScore(snapshot.production.todayAlp)}
+          label="Today ALP"
+          value={money(snapshot.production.todayAlp)}
           detail={`${number(snapshot.production.todayDeals)} posted deals · ${todayLabel} (America/Phoenix)`}
         />
         <StatTile
           icon={BarChart3}
-          label="Weekly team score"
-          value={formatTeamScore(snapshot.production.weekAlp)}
+          label="Week ALP (business week)"
+          value={money(snapshot.production.weekAlp)}
           detail={`${number(snapshot.production.weekDeals)} deals · ${weekRangeLabel}`}
         />
         {/* PL-MP242: MTD reverted to calendar-month Phoenix TZ. Explicit
             range in label so short-month vs long-week is honest, not "broken". */}
         <StatTile
           icon={BarChart3}
-          label={`Monthly team score (${mtdRangeLabel})`}
-          value={formatTeamScore(snapshot.production.monthAlp)}
+          label={`MTD ALP (${mtdRangeLabel})`}
+          value={money(snapshot.production.monthAlp)}
           detail={`${number(snapshot.production.monthDeals)} deals · calendar month · America/Phoenix`}
         />
         <StatTile icon={Activity} label={`Live agents (${LIVE_AGENT_DEAL_WINDOW_DAYS}d)`} value={number(snapshot.production.liveAgents)} detail="At least one valid posted deal in live window" />

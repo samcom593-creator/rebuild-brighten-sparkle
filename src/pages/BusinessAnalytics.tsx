@@ -24,7 +24,6 @@ import { DollarSign, Trophy, Users, Target, TrendingUp, RefreshCw, Sparkles, Fla
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { formatTeamScore } from "@/lib/teamScore";
 import { useAuth } from "@/hooks/useAuth";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { AccessDeniedPanel } from "@/components/AccessDeniedPanel";
@@ -367,9 +366,9 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
         ) : (
           <>
             <div className="rounded-md border border-border bg-card p-4">
-              <p className="text-2xl font-bold tabular-nums text-success">{formatTeamScore(totalPremium)}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Monthly team score</p>
-              <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">{totalPremium != null ? fmtUsd(totalPremium) + " posted premium" : "Premium unavailable"}</p>
+              <p className="text-2xl font-bold tabular-nums text-success">{totalPremium == null ? "—" : fmtUsd(totalPremium, true)}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Production · MTD premium</p>
+              <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">{totalPremium == null ? "Premium unavailable" : fmtUsd(totalPremium)}</p>
             </div>
             <div className="rounded-md border border-border bg-card p-4">
               <p className="text-2xl font-bold tabular-nums text-foreground">{fmtNum(s?.total_deals_mtd)}</p>

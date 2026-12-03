@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 // Agencies — every agency under the IMO owner and every producer inside it,
 // whether or not that producer ever logs into this site.
 //
@@ -178,8 +177,8 @@ export default function Agencies() {
                 </div>
                 <div className="flex flex-wrap gap-4 text-right">
                   <div>
-                    <div className="text-xl font-extrabold tabular-nums text-foreground">{formatTeamScore(roster.data ? windowAp : null)}</div>
-                    <div className="text-[11.5px] uppercase tracking-[0.09em] text-muted-foreground">Team score · {window.label} · {windowPolicies} policies</div>
+                    <div className="text-xl font-extrabold tabular-nums text-foreground">{roster.data ? money(windowAp) : "—"}</div>
+                    <div className="text-[11.5px] uppercase tracking-[0.09em] text-muted-foreground">{window.label} · {windowPolicies} policies</div>
                   </div>
                   {ovr != null && (t?.owner_override_pct ?? 0) > 0 && (
                     <div>

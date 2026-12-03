@@ -1,4 +1,3 @@
-import { formatTeamScore } from "@/lib/teamScore";
 import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -75,9 +74,9 @@ function countLabel(value: number | null | undefined): string {
 }
 
 /** The REVENUE headline. When no posted deal carries a premium the total is unknown, not $0. */
-function revenueTitle(summary: PostedPremiumSummary, agency: boolean): string {
+function revenueTitle(summary: PostedPremiumSummary): string {
   if (summary.deals > 0 && summary.unpriced === summary.deals) return "ALP unknown";
-  return agency ? `${formatTeamScore(summary.aop)} team score` : `${money(summary.aop)} ALP`;
+  return `${money(summary.aop)} ALP`;
 }
 
 /** The deal count, naming the deals whose premium is missing instead of counting them as $0. */
@@ -310,13 +309,13 @@ export default function DashboardToday() {
         </QueryState>
       </Section>
 
-      <Section title={seesAgency ? "TEAM SCORE" : "REVENUE"} icon={<DollarSign className="h-4 w-4 text-emerald-500" />}>
+      <Section title="REVENUE" icon={<DollarSign className="h-4 w-4 text-emerald-500" />}>
         {(!seesAgency && identityGate(me, true)) || (
           <QueryState {...describeQuery(revenue)} label="today's production" onRetry={() => void revenue.refetch()} asOf={revenue.dataUpdatedAt}>
             {revenue.data && (
               <ActionCard
                 href="/dashboard/leaderboard"
-                title={revenueTitle(revenue.data, seesAgency)}
+                title={revenueTitle(revenue.data)}
                 detail={revenueDetail(revenue.data)}
               />
             )}

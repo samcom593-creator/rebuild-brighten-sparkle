@@ -1,4 +1,3 @@
-import { formatPoints, formatTeamScore } from "@/lib/teamScore";
 import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
 /**
  * Leaderboard (/dashboard/leaderboard, OVERHAUL-leaderboards 2026-10-29).
@@ -76,6 +75,8 @@ import {
 import "@/styles/growth-leaderboard.css";
 
 type BoardKind = "sales" | "agency" | RecruitingKind;
+
+const exactPremium = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -341,7 +342,7 @@ function SalesBoardBody({
     tone: t.tone,
     emphasis: t.emphasis,
     icon: TILE_ICON[t.key],
-    format: t.kind === "rank" ? formatRank : t.kind === "points" ? formatPoints : formatTileMoney,
+    format: t.kind === "rank" ? formatRank : formatTileMoney,
   }));
   const empty = emptyBoardText(board, window, todayKey);
   const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);
@@ -351,12 +352,12 @@ function SalesBoardBody({
   return (
     <div className="space-y-4">
       {todayPremium !== null && (
-        <section aria-label="Today's agency score" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
+        <section aria-label="Today's agency production" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
           <div>
-            <h2 className="text-base font-semibold text-foreground">Today’s agency score</h2>
-            <p className="text-sm text-muted-foreground">Includes 10,000 starting points · Phoenix time</p>
+            <h2 className="text-base font-semibold text-foreground">Today’s agency production</h2>
+            <p className="text-sm text-muted-foreground">Annual premium across the agency · Phoenix time</p>
           </div>
-          <strong className="text-xl tabular-nums text-foreground">{formatTeamScore(todayPremium)}</strong>
+          <strong className="text-xl tabular-nums text-foreground">{exactPremium.format(todayPremium)}</strong>
         </section>
       )}
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />

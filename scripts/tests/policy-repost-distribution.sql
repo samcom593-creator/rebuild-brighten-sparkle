@@ -56,6 +56,19 @@ begin
     values(deal_id,writer,carrier,'apex_native','submitted',policy,held_phone,'Protected','Fixture','1978-05-21',now(),current_date);
   perform pg_temp.verify(public.policy_repost_blocked(held_phone,policy),'fresh native deal is protected');
 
+  perform pg_temp.verify(not exists (
+    select 1 from pg_proc p where p.oid=any(array[
+      'public.my_lead_reveal_phone(uuid)'::regprocedure,
+      'public.my_lead_phone_grant(uuid)'::regprocedure,
+      'public.my_lead_dial_tap(uuid)'::regprocedure,
+      'public.my_lead_detail_raw(uuid)'::regprocedure,
+      'public.my_lead_source_history_raw(uuid)'::regprocedure,
+      'public.lead_bundle_item_set(uuid,text,text)'::regprocedure,
+      'public.lead_bundle_item_log(uuid,text,text,text)'::regprocedure,
+      'public.lead_bundle_followup_set(uuid,timestamptz,text)'::regprocedure,
+      'public.lead_item_add_recording(uuid,text,jsonb)'::regprocedure
+    ]) and (p.prosrc like '%policy_repost_blocked_items%' or p.prosrc not like '%website_lead_book_held%')
+  ),'single-card actions screen only the selected lead');
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',grantee::text,true);
   perform pg_temp.verify((select array_agg(item_id)=array[free_item] from public.my_lead_bundles() where bundle_id=pack),'old grant hides newly protected item only');

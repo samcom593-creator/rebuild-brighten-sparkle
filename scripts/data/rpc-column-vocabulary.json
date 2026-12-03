@@ -1137,7 +1137,13 @@
   "zz_money": "numeric",
   "owner_carrier_debt": "jsonb",
   "galaxy_workspace_admitted": "boolean",
-  "owner_priority_resolve": "boolean"
+  "owner_priority_resolve": "boolean",
+  "pipeline_my_writer_ids": "SETOF uuid",
+  "pipeline_save_shared_fields": "void",
+  "pipeline_shared_call": "boolean",
+  "pipeline_share_deal": "uuid",
+  "pipeline_shared_client_ids": "SETOF uuid",
+  "pipeline_stop_sharing": "void"
  },
  "columns": {
   "active_manager_emails.email": {
@@ -27105,6 +27111,29 @@
    "candidates": [
     "call_transcripts.transcript"
    ],
+   "body_literals": []
+  },
+  "pipeline_jv_partners.agent_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_jv_partners.name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.agent_code": {
+   "candidates": [
+    "agents.agent_code",
+    "v_apex_roster.agent_code"
+   ],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.agent_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.name": {
+   "candidates": [],
    "body_literals": []
   }
  }

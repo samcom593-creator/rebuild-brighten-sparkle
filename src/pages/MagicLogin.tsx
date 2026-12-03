@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { safeMgnUrl } from "@/lib/contractingLinks";
 import { homeForRoles } from "@/lib/homeForRoles";
 import { Loader2, AlertCircle, CheckCircle, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -57,6 +58,12 @@ export default function MagicLogin() {
       console.warn("magic-login: role lookup failed, using the agent portal", err);
       return dest;
     }
+  };
+
+  const finishLogin = (home: string) => {
+    const hub = safeMgnUrl(searchParams.get("mgn"));
+    if (hub) window.location.replace(hub);
+    else navigate(`/${home}`, { replace: true });
   };
 
   const verifyAndLogin = async (token: string) => {
@@ -131,7 +138,7 @@ export default function MagicLogin() {
                 const home = await landingFor(dest);
                 setDestination(home);
                 setState("success");
-                setTimeout(() => navigate(`/${home}`, { replace: true }), 500);
+                setTimeout(() => finishLogin(home), 500);
                 return;
               }
             }
@@ -152,7 +159,7 @@ export default function MagicLogin() {
 
         // Small delay for UX then navigate
         setTimeout(() => {
-          navigate(`/${home}`, { replace: true });
+          finishLogin(home);
         }, 500);
         return;
       }

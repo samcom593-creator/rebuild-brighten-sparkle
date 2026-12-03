@@ -85,7 +85,10 @@ export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: s
           <Tile label="Carrier policies" value={String(summary.policies)} note={premiumNote(summary)} />
           <Tile label="Currently in force" value={String(active.length)} note={`${premiumNote(financePolicySummary(active))} · coverage status`} />
           <Tile label="Paying / paid · carrier reported" value={String(paying.policies)} note={`${paying.policies === 0 ? "No confirmed statuses" : premiumNote({ ...paying, annualPremium: paying.knownAnnualPremium })} · no commission payment implied`} />
-          <Tile label="Recorded chargebacks" value={query.data.chargebacks?.count ? usd(query.data.chargebacks.amount) : "Not recorded"} note={query.data.chargebacks ? `${query.data.chargebacks.count} carrier compensation records · lapses counted separately` : "Carrier compensation records were not supplied."} />
+          <button type="button" className="rounded-xl text-left hover:ring-1 hover:ring-primary" onClick={() => { setFilter("chargeback"); setSearch(""); }} aria-label="Show this producer’s policies with recorded chargebacks">
+            <Tile label="Recorded chargebacks" value={query.data.chargebacks?.count ? usd(query.data.chargebacks.amount) : "Not recorded"} note={query.data.chargebacks ? `${query.data.chargebacks.count} carrier compensation records · lapses counted separately` : "Carrier compensation records were not supplied."} />
+            <span className="block px-3 pb-1 text-xs">{rows.length && query.data.chargebacks ? `${(rows.filter(hasChargeback).length * 100 / rows.length).toFixed(1)}% of carrier-book policies` : "Rate unavailable"}</span>
+          </button>
         </div>
         <p className="text-xs text-muted-foreground">Status coverage: {rows.length - unknownStatus} of {rows.length} carrier records have a recognized state; {unknownStatus} remain unknown. In-force coverage, premium-paying status and recorded commission chargebacks are separate facts.</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter policies by status">

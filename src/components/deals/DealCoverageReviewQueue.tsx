@@ -235,7 +235,7 @@ export function DealCoverageReviewQueue() {
     <Card id="coverage-reviews" aria-label="Coverage review queue">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Deals submitted with possible overlap post immediately. Assigned reviewers record their follow-up here.</CardDescription></div>
+          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Review possible coverage overlaps on posted deals and requests awaiting a decision.</CardDescription></div>
           <Button type="button" variant="outline" className="min-h-11" disabled={queue.isFetching} onClick={() => void queue.refetch()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Refresh reviews</Button>
         </div>
       </CardHeader>

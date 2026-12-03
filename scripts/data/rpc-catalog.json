@@ -2263,6 +2263,22 @@
         "raw": "p_agent_id uuid DEFAULT NULL::uuid"
       }
     ],
+    "confirm_contract_hub_profile": [
+      {
+        "all": [
+          "p_agent",
+          "p_hub",
+          "p_status"
+        ],
+        "required": [
+          "p_agent",
+          "p_hub",
+          "p_status"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p_hub uuid, p_status text"
+      }
+    ],
     "consumer_import_history": [
       {
         "all": [
@@ -2499,6 +2515,18 @@
         "raw": "p_content_id text, p_seen_updated_at timestamp with time zone, p_status text"
       }
     ],
+    "contract_ethos_profile_hold": [
+      {
+        "all": [
+          "p_intake"
+        ],
+        "required": [
+          "p_intake"
+        ],
+        "unnamed": false,
+        "raw": "p_intake uuid"
+      }
+    ],
     "contract_review_history": [
       {
         "all": [
@@ -2683,6 +2711,14 @@
         ],
         "unnamed": false,
         "raw": "p_agent_id uuid, p_next_action text"
+      }
+    ],
+    "contracts_workspace": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "count_unscheduled_agents": [
@@ -6623,8 +6659,12 @@
     ],
     "get_daily_production_targets": [
       {
-        "all": ["p_scope"],
-        "required": ["p_scope"],
+        "all": [
+          "p_scope"
+        ],
+        "required": [
+          "p_scope"
+        ],
         "unnamed": false,
         "raw": "p_scope text"
       }
@@ -12062,6 +12102,20 @@
         "raw": "p_source text, p_status text, p_last_message_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_last_ingested_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_detail text DEFAULT NULL::text"
       }
     ],
+    "record_hire_release": [
+      {
+        "all": [
+          "p",
+          "p_agent"
+        ],
+        "required": [
+          "p",
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p jsonb"
+      }
+    ],
     "record_invitation_share": [
       {
         "all": [
@@ -12730,6 +12784,18 @@
         ],
         "unnamed": false,
         "raw": "p_display_name text, p_subdomain text, p_accent_color text, p_show_personal_deals boolean, p_show_leaderboard boolean, p_show_recruiting boolean"
+      }
+    ],
+    "save_my_contract_handoff": [
+      {
+        "all": [
+          "p"
+        ],
+        "required": [
+          "p"
+        ],
+        "unnamed": false,
+        "raw": "p jsonb"
       }
     ],
     "save_my_contracting_details": [
@@ -13946,6 +14012,18 @@
         "raw": "p_idempotency_key uuid, p_payload jsonb, p_agent_id uuid DEFAULT NULL::uuid"
       }
     ],
+    "submit_contract_join": [
+      {
+        "all": [
+          "p"
+        ],
+        "required": [
+          "p"
+        ],
+        "unnamed": false,
+        "raw": "p jsonb"
+      }
+    ],
     "submit_contracting_intake": [
       {
         "all": [
@@ -14991,6 +15069,82 @@
         ],
         "unnamed": false,
         "raw": "p_view text"
+      }
+    ],
+    "claim_owner_sms": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_require_workspace": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_workspace_admitted": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "my_workspace_application": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_carrier_debt": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_pos_transcripts": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "owner_priority_resolve": [
+      {
+        "all": [
+          "p_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "required": [
+          "p_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_outcome text, p_note text"
+      }
+    ],
+    "recent_team_deal_meteors": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ]
   }

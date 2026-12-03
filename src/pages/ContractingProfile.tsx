@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import ReleaseQuestion, { emptyRelease, releasePayload } from "@/components/contracting/ReleaseQuestion";
+import { safeMgnUrl, MGN_CONTRACTING_URL } from "@/lib/contractingLinks";
 import { useAuth } from "@/hooks/useAuth";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GlassCard } from "@/components/ui/glass-card";
 import { cn } from "@/lib/utils";
-import { INTAKE_LABEL, US_STATES, npnProblem, saveMyDetails, saveMyProfile, type DetailsValues, type IntakeField, type IntakeValues } from "@/lib/contractReview";
+import { INTAKE_LABEL, US_STATES, npnProblem, saveMyDetails, type DetailsValues, type IntakeField, type IntakeValues } from "@/lib/contractReview";
 
 /**
  * Complete your contracting profile.
@@ -25,6 +27,7 @@ import { INTAKE_LABEL, US_STATES, npnProblem, saveMyDetails, saveMyProfile, type
 
 interface Mine {
   ok: boolean; error?: string; npn?: string | null; first_name?: string | null; last_name?: string | null; email?: string | null; resident_state?: string | null; saved?: boolean;
+  release_carriers?: string[] | null;
   dob?: string | null; address_line1?: string | null; address_line2?: string | null; city?: string | null; zip?: string | null; details_saved?: boolean;
 }
 
@@ -49,6 +52,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
     },
   });
 
+  const [release, setRelease] = useState(emptyRelease);
   const [values, setValues] = useState<IntakeValues>(EMPTY);
   const [problem, setProblem] = useState<{ field: IntakeField | "all" | null; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -62,6 +66,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
   }, [mine.data?.ok]);
   useEffect(() => {
     const d = mine.data;
+    if (d?.ok && Array.isArray(d.release_carriers)) setRelease({ choice: d.release_carriers.length ? "yes" : "no", names: d.release_carriers.join(", ") });
     if (d?.ok) setValues({ npn: d.npn ?? "", first_name: d.first_name ?? "", last_name: d.last_name ?? "", email: d.email ?? "", resident_state: d.resident_state ?? "" });
   }, [loadedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -74,10 +79,14 @@ function ContractingProfileForm({ userId }: { userId: string }) {
     if (empty) { setProblem({ field: empty, text: `${INTAKE_LABEL[empty]} is needed.` }); return; }
     const npnIssue = npnProblem(values.npn);
     if (npnIssue) { setProblem({ field: "npn", text: npnIssue }); return; }
+    const disclosure = releasePayload(release);
+    if (!disclosure) { setProblem({ field: "all", text: "Answer the release question and list any carriers." }); return; }
     setSaving(true);
     try {
-      const r = await saveMyProfile(values);
-      if (r.ok) { setProblem(null); setDone(true); void qc.invalidateQueries({ queryKey: ["my-contracting-profile", userId] }); }
+      const { data, error } = await supabase.rpc("save_my_contract_handoff", { p: { ...values, ...disclosure } });
+      const r = data as unknown as { ok?: boolean; field?: string; error?: string; mgn_url?: string } | null;
+      if (error || !r) { setProblem({ field: "all", text: error?.message ?? "The profile could not be saved." }); return; }
+      if (r.ok) { setProblem(null); setDone(true); void qc.invalidateQueries({ queryKey: ["my-contracting-profile", userId] }); window.location.assign(safeMgnUrl(r.mgn_url) ?? MGN_CONTRACTING_URL); }
       else setProblem({ field: (r.field as IntakeField | "all" | null) ?? null, text: r.error ?? "Not saved. Try again." });
     } finally { setSaving(false); }
   };
@@ -136,10 +145,11 @@ function ContractingProfileForm({ userId }: { userId: string }) {
               {err("resident_state")}
             </div>
           </div>
+          <ReleaseQuestion value={release} onChange={setRelease} />
           {problem && (problem.field === "all" || problem.field === null) ? <p role="alert" className="text-sm text-destructive">{problem.text}</p> : null}
           <Button type="submit" className="h-11 w-full sm:w-auto" disabled={saving}>{saving ? "Saving…" : "Save my profile"}</Button>
           {done ? (
-            <p role="status" className="flex items-start gap-2 text-sm text-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /> Profile saved. The team will review your details and continue in the carrier portals.</p>
+            <p role="status" className="flex items-start gap-2 text-sm text-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /> Profile saved. Continue to MGN Agent Hub to complete contracting.</p>
           ) : (
             <p className="text-xs text-muted-foreground">Carrier approval is confirmed separately.</p>
           )}

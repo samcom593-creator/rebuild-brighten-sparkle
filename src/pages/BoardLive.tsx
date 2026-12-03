@@ -1,4 +1,4 @@
-import { teamScore, formatPoints } from "@/lib/teamScore";
+import { teamScore } from "@/lib/teamScore";
 /**
  * BoardLive (/board): the production board built to be screenshotted and posted.
  *
@@ -69,8 +69,8 @@ export default function BoardLive() {
         {board && board.access === "team" ? (
           <dl className="grid grid-cols-3 gap-3 sm:flex sm:gap-8">
             <div>
-              <dt className="text-[13px] font-semibold text-muted-foreground">Team score</dt>
-              <dd className="text-xl font-bold tabular-nums text-foreground sm:text-3xl"><CountUp value={teamScore(totals.sales)} format={formatPoints} /></dd>
+              <dt className="text-[13px] font-semibold text-muted-foreground">Team award (dollars)</dt>
+              <dd className="text-xl font-bold tabular-nums text-foreground sm:text-3xl"><CountUp value={teamScore(totals.sales)} format={formatMoney} /></dd>
               <dd className="text-xs text-muted-foreground">{plural(totals.agents, "agent")} on the board</dd>
             </div>
             {totalEstimate !== null ? (
@@ -199,7 +199,7 @@ export default function BoardLive() {
       </QueryState>
 
       <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
-        Team score includes 10,000 starting points plus the ranked producers’ posted annual premium.
+        The team award includes the ranked producers’ posted annual premium plus the $10,000 team bonus.
         {showEstimate
           ? board?.incomeBasis === "contract"
             ? " Estimated income uses recorded contract rates."

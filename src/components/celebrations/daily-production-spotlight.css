@@ -122,3 +122,6 @@ li.daily-spotlight-rank-first { background: linear-gradient(110deg, hsl(352 72% 
 .daily-spotlight-board, .daily-spotlight-reveal { width: min(100%, 60rem); margin: 0 auto; height: 100%; padding: max(1.5rem,env(safe-area-inset-top)) clamp(1.2rem,5vw,5rem) max(1.5rem,env(safe-area-inset-bottom)); }
 .daily-spotlight-ranks { overflow: auto; pointer-events: auto; }
 .daily-spotlight-runner { animation: none; }
+
+.daily-spotlight > button { min-width: 44px; min-height: 44px; top: max(.75rem, env(safe-area-inset-top)); right: max(.75rem, env(safe-area-inset-right)); z-index: 5; background: #271118; border: 1px solid #cf9b88; opacity: 1; }
+.daily-spotlight-copy button { min-height: 44px; text-decoration: underline; }

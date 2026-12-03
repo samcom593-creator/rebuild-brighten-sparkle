@@ -31,7 +31,6 @@ export function DailyProductionSpotlight({ fallback = null }: { fallback?: React
     if (!seenKey || result?.show_on !== today || !result.producer?.name || !(result.producer.ap > 0)) return;
     function showIfVisible() {
       if (!userId || !seenKey || !result || document.visibilityState !== "visible" || hasSeenProductionIntro(userId, today)) return;
-      rememberProductionIntro(userId, today);
       setActive({ key: seenKey, result });
     }
     showIfVisible();
@@ -44,5 +43,5 @@ export function DailyProductionSpotlight({ fallback = null }: { fallback?: React
     const unavailable = query.isError || (query.isSuccess && !query.data);
     return unavailable && userId && !hasSeenProductionIntro(userId, today) ? fallback : null;
   }
-  return <ProductionSpotlightSequence key={active.key} result={active.result} onClose={() => setActive(null)} />;
+  return <ProductionSpotlightSequence key={active.key} result={active.result} onClose={() => { if (userId) rememberProductionIntro(userId, today); setActive(null); }} />;
 }

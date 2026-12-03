@@ -43,7 +43,6 @@ export default function DailyCloserIntro() {
     if (!eligible || !key || !dayKey || !rows?.length) return;
     const show = () => {
       if (document.visibilityState !== "visible" || hasSeenProductionIntro(key, today)) return;
-      rememberProductionIntro(key, today);
       setActive({ key: dayKey, rows });
     };
     show();
@@ -51,18 +50,9 @@ export default function DailyCloserIntro() {
     return () => document.removeEventListener("visibilitychange", show);
   }, [eligible, key, dayKey, query.data, today]);
 
-  useEffect(() => {
-    if (!active) return;
-    const stop = () => { if (document.visibilityState === "hidden") setActive(null); };
-    document.addEventListener("visibilitychange", stop);
-    return () => {
-      document.removeEventListener("visibilitychange", stop);
-    };
-  }, [active]);
-
   if (!eligible || !active || active.key !== dayKey) return null;
   const leaders = active.rows.map(row => ({ id: row.agentKey, name: row.name, ap: row.ap, deals: row.deals }));
   return <ProductionSpotlightSequence key={active.key} result={{
     day: addDays(today, -1), leaders, producer: { ...leaders[0], photo_url: active.rows[0].avatarUrl },
-  }} onClose={() => setActive(null)} />;
+  }} onClose={() => { if (key) rememberProductionIntro(key, today); setActive(null); }} />;
 }

@@ -32,7 +32,7 @@
   background: radial-gradient(ellipse at 5% 0%, var(--win-glow), transparent 62%), var(--win-surface);
   box-shadow: 0 1rem 2.5rem hsl(226 50% 4% / 0.45);
   color: var(--win-ink);
-  animation: celebration-spotlight-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: celebration-spotlight-in 3.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .celebration-spotlight-emblem {
@@ -46,7 +46,7 @@
   border: 1px solid var(--win-edge);
   background: var(--win-glow);
   box-shadow: inset 0 0 0 0.25rem var(--win-surface);
-  animation: celebration-emblem-in 400ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: celebration-emblem-in 1s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .celebration-spotlight-emblem svg { width: 52%; height: 52%; }
 
@@ -103,7 +103,7 @@
   border-radius: 0.14rem;
   background: var(--win-accent);
   opacity: 0;
-  animation: celebration-spark-rise 900ms cubic-bezier(0.13, 0.64, 0.42, 1) var(--spark-delay, 0ms) both;
+  animation: celebration-spark-rise 3.15s cubic-bezier(0.13, 0.64, 0.42, 1) var(--spark-delay, 0ms) both;
 }
 .celebration-spotlight-sparks span:nth-child(1) { --spark-x: 5%; --spark-drift: -0.4rem; }
 .celebration-spotlight-sparks span:nth-child(2) { --spark-x: 14%; --spark-drift: 1rem; --spark-delay: 75ms; }
@@ -117,6 +117,7 @@
 
 @keyframes celebration-spotlight-in {
   from { opacity: 0; transform: translateY(0.5rem) scale(0.98); }
+  18% { opacity: 1; transform: translateY(0) scale(0.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes celebration-emblem-in {
@@ -150,7 +151,7 @@
   pointer-events: none;
   color: hsl(var(--primary));
   box-shadow: inset 0 0 8rem hsl(var(--primary) / 0.42);
-  animation: celebration-screen-impact 770ms ease-out both;
+  animation: celebration-screen-impact 3.4s ease-out both;
 }
 .celebration-screen-burst--hire { color: hsl(var(--tone-cool)); box-shadow: inset 0 0 7rem hsl(var(--tone-cool) / 0.25); }
 .celebration-screen-burst span {
@@ -159,7 +160,7 @@
   opacity: 0.6;
   border: 2px solid currentColor;
   border-radius: 18%;
-  animation: celebration-screen-ring 710ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: celebration-screen-ring 3.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .celebration-screen-burst span:nth-child(2) { animation-delay: 55ms; }
 .celebration-screen-burst span:nth-child(3) { animation-delay: 110ms; }
@@ -189,9 +190,9 @@
 .celebration-spotlight .celebration-spotlight-title { font-size: clamp(1.6rem, 5vw, 3.85rem); }
 .celebration-screen-burst, .celebration-screen-burst--hire {
   color: #ff3956; box-shadow: inset 0 0 min(20vw, 13rem) #e10d3f99;
-  background: radial-gradient(ellipse, transparent 42%, #8d00264d); animation-duration: 2.9s;
+  background: radial-gradient(ellipse, transparent 42%, #8d00264d); animation-duration: 3.4s;
 }
-.celebration-screen-burst span { animation-duration: 2.6s; }
+.celebration-screen-burst span { animation-duration: 3.2s; }
 
 .deal-meteor-track { position: fixed; z-index: 70; inset: 0; pointer-events: none; overflow: hidden; }
 .deal-meteor { position: absolute; top: 35%; left: 0; display: inline-flex; align-items: center; gap: .5rem;
@@ -207,3 +208,11 @@
 @keyframes goal-receipt { 0% { opacity: 0; transform: scale(.6); } 18%,80% { opacity: 1; transform: translateY(-.25rem); } 100% { opacity: 0; transform: translateY(-.8rem); } }
 @keyframes goal-ring { to { opacity: 0; transform: scale(1.08,2.5); } }
 @media (prefers-reduced-motion: reduce) { .deal-meteor-track,.goal-burst-receipt { display: none; } }
+
+.celebration-spotlight:is(.deal-celebration,.hire-celebration) { justify-items: center; }
+.celebration-spotlight .celebration-spotlight-card { width: min(72rem, 100%); min-height: min(38dvh, 24rem); max-height: 43dvh; align-items: center; padding: clamp(1.1rem, 3vw, 2.5rem); overflow: auto; }
+.celebration-spotlight .celebration-spotlight-emblem { width: clamp(4.5rem, 16vw, 10rem); height: auto; aspect-ratio: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.celebration-spotlight-emblem .celebration-person-photo { width: 100%; height: 100%; min-width: 0; object-fit: cover; flex: 1; }
+.celebration-person-initials { display: grid; place-items: center; width: 100%; height: 100%; font-size: clamp(1.4rem,5vw,3.2rem); font-weight: 800; color: #ffe4d1; background: #591726; }
+.celebration-spotlight .celebration-spotlight-title { font-size: clamp(1.65rem, 5vw, 4rem); }
+@media (max-height: 520px) { .celebration-spotlight .celebration-spotlight-card { min-height: 0; padding: .65rem; } }

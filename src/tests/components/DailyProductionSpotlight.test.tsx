@@ -22,14 +22,14 @@ function openSpotlight(fallback?: string) {
 }
 
 describe("daily production spotlight", () => {
-  it("gives the first visible visit five seconds and remembers it across remounts", async () => {
+  it("keeps the first visible visit open until dismissed and remembers dismissal", async () => {
     const timeout = vi.spyOn(window, "setTimeout");
     const view = openSpotlight();
     expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
     expect(screen.getByText("$8,500")).toBeInTheDocument();
     const expiry = timeout.mock.calls.find(([, delay]) => delay === 3000);
-    expect(expiry).toBeDefined();
-    act(() => { (expiry?.[0] as () => void)(); });
+    expect(expiry).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     view.unmount();
     const calls = context.calls;
@@ -40,7 +40,7 @@ describe("daily production spotlight", () => {
     timeout.mockRestore();
   });
 
-  it("shows all nine producers and completes its winner reveal in three seconds", () => {
+  it("shows all nine producers and keeps both pages open until the viewer acts", () => {
     vi.useFakeTimers();
     try {
       const leaders = Array.from({ length: 9 }, (_, i) => ({ id: String(i), name: "Producer " + (i + 1), ap: 9000 - i * 1000, deals: 9 - i }));
@@ -51,13 +51,16 @@ describe("daily production spotlight", () => {
 
       expect(screen.getByText("Producer 9")).toBeVisible();
       expect(screen.getByText("Producer 1")).toBeVisible();
-      act(() => vi.advanceTimersByTime(1500));
+      act(() => vi.advanceTimersByTime(60000));
+      expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Show top producer" }));
       expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
       expect(screen.queryByText("Producer 9")).toBeNull();
       expect(screen.getByText("Producer 1")).toBeVisible();
       act(() => vi.advanceTimersByTime(1499));
       expect(close).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(1));
+      act(() => vi.advanceTimersByTime(60000));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
       expect(close).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }
   });

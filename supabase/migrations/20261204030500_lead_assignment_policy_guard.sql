@@ -1,3 +1,5 @@
+set local lock_timeout = '2s';
+
 -- Restrict the statement-level book check to the identities actually entering a pack.
 -- The source entries are a superset of the live policy holds. Unrelated numbers can
 -- return before evaluating the owners, chargebacks and recent work for every policy.

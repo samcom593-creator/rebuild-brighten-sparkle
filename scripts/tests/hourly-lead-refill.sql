@@ -6,7 +6,7 @@ do $$begin
   if current_database() <> 'test_hourly_refill' or inet_server_addr() is not null
      or to_regclass('public.mat_lead_pool') is not null then raise exception 'Disposable local database required'; end if;
   if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
-  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
+  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role bypassrls; end if;
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
 end$$;
 set local jit=off;
@@ -206,6 +206,70 @@ do $$declare n int; leads int; t timestamptz:=clock_timestamp(); h bigint; r big
   raise notice 'Each expensive policy view ran exactly once across every recipient';
   raise notice 'Actual refill: % agents received % distinct licensed leads in % ms',n,leads,round(extract(epoch from clock_timestamp()-t)*1000);
 end$$;
+-- Exercise the deployed cron wrapper and grant loop with local-only stand-ins
+-- for its announcement, recycle and license-state sweep.
+create or replace function public.fn_morning_leads_recycle(p_dry_run boolean default true,p_days integer default null)
+returns jsonb language sql as $$select '{}'::jsonb$$;
+create function public.fn_morning_leads_announce(boolean) returns jsonb language plpgsql as $$
+begin
+  if current_setting('fixture.fail_announce',true)='yes' then raise exception 'fixture announcement failure'; end if;
+  return '{}'::jsonb;
+end$$;
+create function public.fn_license_state_ask_sweep(boolean) returns jsonb language sql as $$select '{}'::jsonb$$;
+\ir ../../supabase/migrations/20261204031500_hourly_refill_receipt.sql
+\ir ../../supabase/migrations/20261204031500_hourly_refill_receipt.sql
+do $$declare
+  report jsonb; previous galaxy_operations.hourly_refill_receipt; receipt galaxy_operations.hourly_refill_receipt;
+  pack_count int;
+begin
+  if has_table_privilege('anon','galaxy_operations.hourly_refill_receipt','select')
+      or has_table_privilege('authenticated','galaxy_operations.hourly_refill_receipt','select')
+      or has_table_privilege('service_role','galaxy_operations.hourly_refill_receipt','update')
+      or not has_table_privilege('service_role','galaxy_operations.hourly_refill_receipt','select')
+    then raise exception 'Wrong refill receipt privileges'; end if;
+  update eligible set eligible=false,reason='full';
+  report:=fn_morning_leads_cron();
+  if not (report?'skipped') or exists(select 1 from galaxy_operations.hourly_refill_receipt)
+    then raise exception 'Disabled job wrote a receipt'; end if;
+  insert into system_settings(key,value) values('morning_leads_enabled','true')
+    on conflict(key) do update set value=excluded.value;
+  insert into eligible select md5('cron-agent-'||i)::uuid,md5('cron-user-'||i)::uuid,'Synthetic',array['AZ'],
+    20,true,now(),'ready','fixture' from generate_series(1,101)i;
+  select count(*) into pack_count from lead_bundle_grants;
+  report:=fn_morning_leads_cron();
+  select * into strict receipt from galaxy_operations.hourly_refill_receipt;
+  if report->>'ran'<>'true' or jsonb_array_length(report->'granted')<>101
+      or receipt.granted_packs<>100 or receipt.granted_leads<>500
+      or (select count(*) from lead_bundle_grants)<>pack_count+100
+      or receipt.started_at>receipt.completed_at
+    then raise exception 'Actual grants or completion time incorrect'; end if;
+  update eligible set eligible=false,reason='full';
+  report:=fn_morning_leads_cron();
+  select * into strict previous from galaxy_operations.hourly_refill_receipt;
+  if report->>'ran'<>'true' or previous.granted_packs<>0 or previous.granted_leads<>0
+      or previous.started_at<receipt.completed_at then raise exception 'Zero-eligible run missing'; end if;
+  update eligible set eligible=true where agent_id=md5('cron-agent-1')::uuid;
+  perform set_config('fixture.fail_announce','yes',true);
+  begin
+    perform fn_morning_leads_cron();
+    raise exception 'Expected fixture announcement failure';
+  exception when raise_exception then
+    if sqlerrm<>'fixture announcement failure' then raise; end if;
+  end;
+  update system_settings set value='false' where key='morning_leads_enabled';
+  report:=fn_morning_leads_cron();
+  select * into strict receipt from galaxy_operations.hourly_refill_receipt;
+  if not (report?'skipped') or receipt is distinct from previous
+      or (select count(*) from lead_bundle_grants)<>pack_count+100
+    then raise exception 'Failed/disabled run changed the last success or assignments'; end if;
+  raise notice 'Cron receipt: 100 committed packs/500 leads, one deferred, followed by a zero-eligible success; disabled and rolled-back runs preserve the receipt';
+end$$;
+set local role service_role;
+do $$begin
+  if (select count(*) from galaxy_operations.hourly_refill_receipt where singleton and granted_packs=0 and granted_leads=0)<>1 then
+    raise exception 'Service-role production readback missing'; end if;
+end$$;
+reset role;
 -- Confirm a new identity rule immediately takes effect through the fallback.
 alter view public.v_leads_do_not_dial rename to fixture_original_dnc;
 create view public.v_leads_do_not_dial as select md5('future-dnc-rule')::uuid as lead_id;

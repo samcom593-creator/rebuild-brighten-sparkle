@@ -19,18 +19,22 @@ with originals as materialized (
   join public.carriers c on c.id=d.carrier_id
   where d.source::text='apex_native' and d.posted_at is not null and d.annual_premium is not null
     and not public.fn_agent_is_roster_excluded(d.agent_id)
+), mirrors as materialized (
+  select b.deal_key,b.agent_id,b.annual_premium,b.effective_date,b.status,b.is_dead,b.imported_at,
+    public.fn_carrier_pn_key(b.policy_number) as policy_key,lower(btrim(b.client_name)) as insured,
+    case lower(btrim(b.carrier)) when 'chubb' then 'combined' else lower(btrim(b.carrier)) end as carrier_key
+  from public.v_agentlink_book_scoped b
+  where b.agent_id in (select agent_id from originals union select partner_agent_id from originals)
+), candidates as (
+  select d.id,b.* from originals d join mirrors b using(carrier_key,policy_key)
+  where b.agent_id in (d.agent_id,d.partner_agent_id) and
+    ((d.insured<>'' and b.insured=d.insured) or (b.effective_date=d.effective_date and b.annual_premium=d.annual_premium))
+  union all
+  select d.id,b.* from originals d join mirrors b using(carrier_key,insured,effective_date,annual_premium)
+  where (d.policy_key is null or b.policy_key is null) and d.insured<>'' and b.agent_id in (d.agent_id,d.partner_agent_id)
 ), matches as (
-  select d.id,b.deal_key,b.annual_premium,b.is_dead,b.status,b.imported_at,
-    count(*) over(partition by d.id) as book_matches,count(*) over(partition by b.deal_key) as split_matches
-  from originals d join public.v_agentlink_book_scoped b
-    on b.agent_id in (d.agent_id,d.partner_agent_id)
-    and case lower(btrim(b.carrier)) when 'chubb' then 'combined' else lower(btrim(b.carrier)) end=d.carrier_key
-    and ((public.fn_carrier_pn_key(b.policy_number)=d.policy_key and
-          ((d.insured<>'' and lower(btrim(b.client_name))=d.insured)
-           or (b.effective_date=d.effective_date and b.annual_premium=d.annual_premium)))
-      or ((d.policy_key is null or public.fn_carrier_pn_key(b.policy_number) is null)
-          and d.insured<>'' and lower(btrim(b.client_name))=d.insured
-          and b.effective_date=d.effective_date and b.annual_premium=d.annual_premium))
+  select c.*,count(*) over(partition by id) as book_matches,count(*) over(partition by deal_key) as split_matches
+  from candidates c
 ), allocation as (
   select d.*,m.deal_key,m.status as mirror_status,m.imported_at,
     coalesce(m.annual_premium,d.annual_premium) as gross,

@@ -20,9 +20,14 @@ function usePriority() {
       const rows = new Map<string, Item>();
       const pageSize = 500;
       for (let start = 0; ; start += pageSize) {
-        const { data, error } = await looseSupabase.from<Item>("owner_priority_items")
-          .select("id,kind,subject,detail,phone,carrier,happened_at,transcript_count,evidence_checked_at,callback_source,callback_url,callback_verified,callback_appointment_at")
+        const base = "id,kind,subject,detail,phone,carrier,happened_at,transcript_count,evidence_checked_at";
+        const page = (columns: string) => looseSupabase.from<Item>("owner_priority_items").select(columns)
           .is("resolved_at", null).order("happened_at", { ascending: false }).order("id", { ascending: true }).range(start, start + pageSize - 1);
+        let { data, error } = await page(`${base},callback_source,callback_url,callback_verified,callback_appointment_at`);
+        // Frontend and database deployments complete independently. Keep the existing reviews usable during cutover.
+        if (error && ["42703", "PGRST204"].includes((error as Error & { code?: string }).code ?? "")) {
+          ({ data, error } = await page(base));
+        }
         if (error) throw error;
         for (const item of data ?? []) rows.set(item.id, item);
         if (!data || data.length < pageSize) return [...rows.values()];

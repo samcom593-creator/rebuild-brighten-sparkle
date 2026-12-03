@@ -1,4 +1,6 @@
 // Scheduled team production graphics. A missing local flag defaults to preview only.
+import { producerAwards } from "./award-wall-recognition.mjs";
+import { renderProducerHighlight } from "./producer-highlight.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
@@ -15,19 +17,26 @@ const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric",
 const today = dayKey.format(new Date());
 const priorDay = new Date(`${today}T12:00:00-07:00`);
 priorDay.setUTCDate(priorDay.getUTCDate() - 1);
-const live = process.argv.includes("--live-gallery");
-const day = live ? today : dayKey.format(priorDay);
+const previewToday = process.argv.includes("--preview-today");
+if (previewToday && process.argv.length !== 3) throw new Error("Preview the current day without delivery flags");
+const live = previewToday || process.argv.includes("--live-gallery");
+const archiveDay = process.argv.find(arg => arg.startsWith("--gallery-day="))?.slice("--gallery-day=".length);
+if (archiveDay !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(archiveDay) || archiveDay >= today ||
+  !process.argv.includes("--gallery-only") || process.argv.some(arg => ["--live-gallery","--publish","--preflight","--sample"].includes(arg)))) {
+  throw new Error("A dated backfill requires a completed day and gallery-only mode");
+}
+const day = archiveDay ?? (live ? today : dayKey.format(priorDay));
 const publish = process.argv.includes("--publish");
 const sample = process.argv.includes("--sample");
 const preflight = process.argv.includes("--preflight");
-const galleryOnly = live || process.argv.includes("--gallery-only");
+const galleryOnly = process.argv.includes("--live-gallery") || process.argv.includes("--gallery-only");
 if (live && (publish || preflight)) throw new Error("Live gallery updates cannot deliver to Discord");
 if (sample && (publish || preflight || galleryOnly)) throw new Error("A sample cannot use the publishing connection");
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", day);
 const fixture = {
   day, headline: "One Day Production", total_ap: 31548, agent_count: 8, hires: { total: 30, licensed: 10 },
   producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
-    name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null, first_month: index === 0 || index === 3,
+    id: String(index), name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null, first_month: index === 0 || index === 3,
   })),
 };
 
@@ -45,12 +54,13 @@ const escapeHTML = (value) => String(value).replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[char]);
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const exactDollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const fmt = value => dollars.format(Number(value));
 const ordinal = index => String(index + 1).padStart(2, "0");
 const asset = async (name, type) => `data:${type};base64,${(await readFile(path.join(repo, "public", name))).toString("base64")}`;
 const baseUrl = sample ? null : new URL((await readFile(path.join(credentials, "supabase.url"), "utf8")).trim()).origin;
 
-async function profilePhoto(value) {
+async function sitePhoto(value) {
   if (typeof value !== "string" || !value || !baseUrl) return null;
   const url = /^https:\/\//.test(value) ? new URL(value) : new URL(`/storage/v1/object/public/avatars/${value.split("/").map(encodeURIComponent).join("/")}`, baseUrl);
   if (url.origin !== baseUrl || !url.pathname.startsWith("/storage/v1/object/public/avatars/")) return null;
@@ -66,6 +76,17 @@ async function profilePhoto(value) {
   }
 }
 
+async function profilePhoto(producer) {
+  const existing = await sitePhoto(producer.photo_url);
+  if (existing || !/^[a-f0-9-]{36}$/.test(producer.id)) return existing;
+  const file = path.join(home, "business-ops", "production-posters", "approved-portraits", producer.id + ".jpg");
+  try {
+    const bytes = await readFile(file);
+    if (bytes.length > 6_000_000 || bytes[0] !== 255 || bytes[1] !== 216) throw new Error("Invalid approved award portrait");
+    return `data:image/jpeg;base64,${bytes.toString("base64")}`;
+  } catch (error) { if (error.code === "ENOENT") return null; throw error; }
+}
+
 const graphics = async () => ({
   logo: await asset("img/galaxy-financial-logo.webp", "image/webp"),
   artwork: await asset("img/galaxy-award-engraving.webp", "image/webp"),
@@ -73,7 +94,7 @@ const graphics = async () => ({
   font: await asset("fonts/hanken-grotesk.woff2", "font/woff2"),
 });
 
-function poster({ report, producer, photo, art, growth, channelScore }) {
+function poster({ report, producer, photo, art, growth, channelScore, award, opener, teamAward }) {
   const dateLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
   const stamp = live ? dateLabel + " · Day in progress" : dateLabel;
   const star = '<span class="first-month-star">★</span>';
@@ -85,12 +106,12 @@ function poster({ report, producer, photo, art, growth, channelScore }) {
     <p class="amount">${hires}</p><h2 class="ribbon">${hires === licensed ? "LICENSED HIRES IN ONE DAY" : "HIRES IN ONE DAY"}</h2>
     <p class="growth-sub">${hires === licensed ? "Verified across the agency" : `${licensed} licensed hires in one day`}</p>`;
   const copy = growth ? hireCopy : producer ? `
-    <h1>${!channelScore && producer.ap >= 10000 ? "$10K PRODUCER" : "TOP PRODUCER"}</h1>
+    <h1>${escapeHTML(channelScore ? "Top Producer" : award)}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
-    <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${channelScore ? producer.deals : fmt(producer.ap)}</p>
-    <p class="ribbon">${channelScore ? "POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
-    `<p class="amount">${channelScore?.points ?? fmt(report.total_ap)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team Score" : report.headline)}"></canvas>
-    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}${channelScore ? channelScore.count : "VERIFIED POSTED ANNUAL PREMIUM"}</p>`;
+    <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${channelScore ? producer.deals : (opener ? exactDollars.format(opener.ap) : fmt(producer.ap))}</p>
+    <p class="ribbon">${channelScore ? "POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") : opener ? "FIRST POSTED ANNUAL PREMIUM" : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
+    `<p class="amount">${channelScore?.points ?? fmt(teamAward)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team Score" : report.headline)}"></canvas>
+    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}${channelScore ? channelScore.count : "TEAM AWARD INCLUDES $10,000 BONUS"}</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
     @font-face{font-family:"Hanken Grotesk";src:url("${art.font}");font-weight:100 900}
     *{box-sizing:border-box}
@@ -143,12 +164,14 @@ if (preflight) {
   process.exit(0);
 }
 
-const report = sample ? fixture : JSON.parse(await databaseQuery(`select galaxy_operations.production_poster_report('${day}'::date);`));
-if (report.day !== day || !Array.isArray(report.producers)) throw new Error("Incomplete production report");
+const sql = await readFile(new URL("./award-wall-report.sql", import.meta.url), "utf8");
+const report = sample ? { ...fixture, ranked: fixture.producers, opener: { id: "1", ap: 1250 } }
+  : JSON.parse(await databaseQuery(sql.replaceAll("$DAY", () => `'${day}'`)));
+if (report.day !== day || !Array.isArray(report.producers) || !Array.isArray(report.ranked)) throw new Error("Incomplete production report");
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
 const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
 const stage = live ? "live" : "final";
-const reportHash = createHash("sha256").update(JSON.stringify(report)).digest("hex");
+const reportHash = createHash("sha256").update("award-wall-producer-highlights-v1").update(JSON.stringify(report)).digest("hex");
 const manifestPath = `editions/${day}.json`;
 const galleryUrl = `${baseUrl}/storage/v1/object/galaxy-award-posters`;
 async function galleryHeaders() {
@@ -169,7 +192,7 @@ async function readManifest() {
 async function store(objectPath, type, bytes) {
   const response = await fetch(`${galleryUrl}/${objectPath}`, {
     method: "POST", headers: { ...await galleryHeaders(), "content-type": type, "x-upsert": "true",
-      "cache-control": type === "image/png" ? "31536000" : "0" },
+      "cache-control": type === "application/json" ? "0" : "31536000" },
     body: bytes, signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) throw new Error(`Could not save ${objectPath} (HTTP ${response.status})`);
@@ -179,7 +202,7 @@ async function saveManifest(cards) {
   await store(manifestPath, "application/json", JSON.stringify({ day, stage, reportHash, cards }));
 }
 const eligible = hasProduction || hasGrowth;
-const previous = (live || (!eligible && (publish || galleryOnly))) ? await readManifest() : null;
+const previous = ((!previewToday && live) || (!eligible && (publish || galleryOnly))) ? await readManifest() : null;
 if (previous?.stage === stage && previous.reportHash === reportHash) {
   console.log(`Award wall for ${day} is current.`);
   process.exit(0);
@@ -192,18 +215,30 @@ if (!eligible) {
 }
 await mkdir(output, { recursive: true, mode: 0o700 });
 const art = await graphics();
-const qualified = report.producers.filter(producer => producer.ap >= 8000).slice(0, 3);
-const firstMonthNames = report.producers.filter(person => person.first_month).map(person => person.name);
-const variations = [
-  ...(hasProduction ? [{ team: true, title: report.headline, summary: fmt(report.total_ap) + " posted annual premium" + (firstMonthNames.length ? " · ★ First month: " + firstMonthNames.join(", ") : ""), file: "team-production.png" }] : []),
-  ...(hasGrowth ? [{ growth: true, title: "Agency Growth", summary: report.hires.total + " hires · " + report.hires.licensed + " licensed", file: "agency-growth.png" }] : []),
-  ...await Promise.all(qualified.map(async (producer, index) => ({
-    producer, title: producer.name, summary: fmt(producer.ap) + " posted annual premium · " + producer.deals + (producer.deals === 1 ? " deal" : " deals") + (producer.first_month ? " · ★ First month" : ""), photo: await profilePhoto(producer.photo_url), file: `producer-${index + 1}.png`,
-  }))),
-];
 const { drawProductionHeadline } = await import(pathToFileURL(path.join(repo, "shared/drawProductionHeadline.mjs")).href);
 const { leaderboardScore } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/leaderboard-score.ts")).href);
+const { teamScore } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/team-score.ts")).href);
 const channelScore = leaderboardScore(report.total_ap, report.agent_count);
+// Existing owner overrides already store the final poster amount.
+const teamAward = report.saved_award_total ?? teamScore(report.total_ap);
+const priorChannelRoster = new Set(report.producers.filter(p => p.ap >= 8000).slice(0, 3).map(p => p.id));
+const firstMonthNames = report.producers.filter(person => person.first_month).map(person => person.name);
+const featured = new Map(report.producers.map(p => [p.id, p]));
+const photos = new Map();
+const variations = [
+  ...(hasProduction ? [{ team: true, channel: true, title: report.headline, summary: fmt(teamAward) + " team award · includes $10,000 team bonus" +
+    (firstMonthNames.length ? " · ★ First month: " + firstMonthNames.join(", ") : ""), file: "team-production.png" }] : []),
+  ...(hasGrowth ? [{ growth: true, channel: true, title: "Agency Growth", summary: report.hires.total + " hires · " + report.hires.licensed + " licensed", file: "agency-growth.png" }] : []),
+];
+for (const entry of producerAwards(report.ranked, report.opener)) {
+  const producer = featured.get(entry.producer.id) ?? entry.producer;
+  if (!photos.has(producer.id)) photos.set(producer.id, await profilePhoto(producer));
+  const title = entry.award + " · " + producer.name;
+  const summary = entry.opener ? exactDollars.format(entry.opener.ap) + " first posted annual premium"
+    : exactDollars.format(producer.ap) + " posted annual premium · " + producer.deals + (producer.deals === 1 ? " deal" : " deals");
+  variations.push({ ...entry, producer, title, summary, photo: photos.get(producer.id),
+    channel: entry.kind === "producer" && priorChannelRoster.has(producer.id), file: entry.kind + "-" + producer.id + ".png" });
+}
 async function posterPng(page) {
   const shot = await page.screenshot({ animations: "disabled" });
   // The sender accepts 1 MB per PNG. Quantize the detailed engraving as one palette.
@@ -224,10 +259,11 @@ const browser = await chromium.launch();
 const images = [];
 const channelImages = [];
 const galleryCards = [];
+const videos = new Map();
 try {
   const page = await browser.newPage({ viewport: { width: 824, height: 1030 }, deviceScaleFactor: 1080 / 824 });
   for (const variation of variations) {
-    await page.setContent(poster({ report, art, ...variation }));
+    await page.setContent(poster({ report, art, teamAward, ...variation }));
     await page.evaluate(() => document.fonts.ready);
     let headlineBox, amountBox;
     if (variation.team) {
@@ -244,10 +280,10 @@ try {
     const png = await posterPng(page);
     await writeFile(file, png);
     images.push(png.toString("base64"));
-    if (!galleryOnly) {
+    if (!galleryOnly && !previewToday && variation.channel) {
       let publicPng = png;
       if (!variation.growth) {
-        await page.setContent(poster({ report, art, ...variation, channelScore }));
+        await page.setContent(poster({ report, art, teamAward, ...variation, channelScore }));
         await page.evaluate(() => document.fonts.ready);
         if (variation.team) {
           await page.locator("#production-headline").evaluate(drawProductionHeadline, { text: "Team Score" });
@@ -258,7 +294,14 @@ try {
       channelImages.push(publicPng.toString("base64"));
     }
     const hash = createHash("sha256").update(png).digest("hex");
-    galleryCards.push({ ...(headlineBox ? { headlineBox, amountBox, printedAmount: Math.round(report.total_ap) } : {}), title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
+    let videoPath;
+    if (variation.video) {
+      const video = await renderProducerHighlight(browser, output, { art, day, producer: variation.producer, photo: variation.photo });
+      videoPath = `artwork/${day}/${createHash("sha256").update(video).digest("hex")}.mp4`;
+      videos.set(videoPath, video);
+    }
+    galleryCards.push({ ...(headlineBox ? { headlineBox, amountBox, printedAmount: teamAward, baseAmount: report.total_ap } : {}),
+      ...(videoPath ? { videoPath } : {}), title: variation.title, summary: variation.summary, path: `artwork/${day}/${hash}.png` });
   }
 } finally {
   await browser.close();
@@ -267,6 +310,7 @@ async function saveGalleryEdition() {
   for (const [index, card] of galleryCards.entries()) {
     await store(card.path, "image/png", Buffer.from(images[index], "base64"));
   }
+  for (const [videoPath, bytes] of videos) await store(videoPath, "video/mp4", bytes);
   // Readers discover an edition only after every referenced image is in storage.
   await saveManifest(galleryCards);
   console.log(`Saved ${galleryCards.length} verified gallery posters for ${day}.`);

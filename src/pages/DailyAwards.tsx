@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Share2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { teamScore } from "@/lib/teamScore";
+import { ProducerHighlight } from "@/components/awards/ProducerHighlight";
 import { phoenixDay } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +17,7 @@ const WinPostStudio = lazy(() => import("./WinPostStudio"));
 const bucket = () => supabase.storage.from("galaxy-award-posters");
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const formatDay = (day: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" }).format(new Date(day + "T12:00:00Z"));
-interface Poster { title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; printedAmount?: number }
+interface Poster { title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; printedAmount?: number; baseAmount?: number; videoPath?: string }
 
 async function editionDays() {
   const { data, error } = await bucket().list("editions", { limit: 31, sortBy: { column: "name", order: "desc" } });
@@ -31,6 +33,9 @@ async function loadEdition(day: string): Promise<{ cards: Poster[]; live: boolea
     (!edition.cards.length && !["live", "final"].includes(edition.stage)) ||
     !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
       (card.headlineBox === undefined || isHeadlineBox(card.headlineBox)) &&
+      (card.baseAmount === undefined || (Number.isFinite(card.baseAmount) && card.baseAmount >= 0 && card.amountBox !== undefined)) &&
+      (card.videoPath === undefined || (typeof card.videoPath === "string" && card.videoPath.startsWith(`artwork/${day}/`) &&
+        /^[a-f0-9]{64}\.mp4$/.test(card.videoPath.slice(`artwork/${day}/`.length)))) &&
       (card.amountBox === undefined || (isHeadlineBox(card.amountBox) && Number.isFinite(card.printedAmount) && card.printedAmount! >= 0)) &&
       typeof card.path === "string" && card.path.startsWith(`artwork/${day}/`) && /^[a-f0-9]{64}\.png$/.test(card.path.slice(`artwork/${day}/`.length)))) {
     throw new Error("Invalid poster edition");
@@ -42,7 +47,8 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
   const box = poster.headlineBox;
   // Older team editions already printed the total and recorded the position of the ribbon below it.
   const printed = poster.summary.match(/^(\$[\d,]+) posted annual premium(?: · ★ First month:|$)/);
-  const originalAmount = poster.printedAmount ?? (printed ? Number(printed[1].replace(/[$,]/g, "")) : undefined);
+  const printedAmount = poster.printedAmount ?? (printed ? Number(printed[1].replace(/[$,]/g, "")) : undefined);
+  const originalAmount = poster.baseAmount ?? printedAmount;
   const amountBox = poster.amountBox ?? (box && printed && box.y > 162
     ? { x: 0, y: 162, width: 1080, height: box.y - 162 } : undefined);
   const amount = useQuery({
@@ -53,8 +59,10 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
       return data;
     },
   });
-  const summary = amountBox && amount.data != null
-    ? poster.summary.replace(/^\$[\d,.]+/, posterDollars(amount.data)) : poster.summary;
+  const awardTotal = originalAmount === undefined ? undefined : (amount.data ?? teamScore(originalAmount));
+  const summary = amountBox && awardTotal !== undefined
+    ? poster.summary.replace(/^\$[\d,.]+ (?:posted annual premium|team award · includes \$10,000 team bonus)/,
+      posterDollars(awardTotal) + " team award · includes $10,000 team bonus") : poster.summary;
   const headline = useQuery({
     queryKey: ["award-poster-headline", userId, day], enabled: Boolean(box), staleTime: 30_000,
     queryFn: async () => {
@@ -74,7 +82,7 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
     }, staleTime: Infinity, retry: 1,
   });
   const headlineEdit = box && title !== poster.title ? { box, text: title } : undefined;
-  const amountEdit = amountBox && amount.data != null && amount.data !== originalAmount ? { box: amountBox, value: amount.data } : undefined;
+  const amountEdit = amountBox && awardTotal !== undefined && awardTotal !== printedAmount ? { box: amountBox, value: awardTotal } : undefined;
   const edited = Boolean(headlineEdit || amountEdit);
   const editedImage = useQuery({
     queryKey: ["award-poster-edited", userId, poster.path, title, amount.data ?? null], enabled: edited && Boolean(original.data),
@@ -116,6 +124,7 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
           catch (error) { if (!(error instanceof DOMException && error.name === "AbortError")) setShareError(true); }
         }}><Share2 /> Share</Button>}
       </div>
+      {poster.videoPath && <ProducerHighlight path={poster.videoPath} title={poster.title} userId={userId} day={day} />}
       {studio && box && headline.isSuccess && <PosterHeadlineEditor day={day} title={title} saved={headline.data} userId={userId}
         amount={amountBox && amount.isSuccess && originalAmount !== undefined ? { original: originalAmount, saved: amount.data } : undefined} />}
       {shareError && <p role="alert">Sharing failed. Download the PNG to save your copy.</p>}

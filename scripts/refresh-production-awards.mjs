@@ -16,7 +16,7 @@ async function receipt(filename) {
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }
 function run(mode) {
-  execFileSync(process.execPath, [worker, mode], { stdio: "inherit", timeout: 180_000 });
+  execFileSync(process.execPath, [worker, mode], { stdio: "inherit", timeout: 900_000 });
 }
 async function closeYesterday() {
   if (parts.hour === "00" && Number(parts.minute) < 20) return;

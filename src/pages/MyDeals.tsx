@@ -46,9 +46,9 @@ import {
   type StandingCountRow,
 } from "@/lib/bookStanding";
 import {
-  dealsCursorAfter,
+  bookPageFromRows,
+  DEALS_PAGE_SIZE,
   dealsPageCursorFilter,
-  dealsPageMayContinue,
   type DealsCursor,
 } from "@/lib/productionBook";
 import {
@@ -84,7 +84,7 @@ type DealRow = {
 };
 
 /** One server page of the book, with the server's exact count of rows matching from its cursor on. */
-type DealsPage = { rows: DealRow[]; matching: number | null };
+type DealsPage = { rows: DealRow[]; next: DealsCursor | null };
 
 /** What the dialer knows about one book row (v_book_row_call_summary, MP-310). Sam + Aisha only. */
 type CallSummary = {
@@ -141,7 +141,7 @@ const policiesWord = (n: number) => (n === 1 ? "policy" : "policies");
 // list windows the DOM and grows on demand so a 1,700-row book never has to
 // render all at once, and never gets silently truncated to a fixed number the
 // way the old .limit(100) did.
-const PAGE = 60;
+const PAGE = DEALS_PAGE_SIZE;
 
 function isPostedEthos(row: DealRow) {
   return row.carrier?.trim().toLowerCase() === "ethos" && (row.origin === "apex_native" || row.origin === "shared_deal");
@@ -401,13 +401,8 @@ export default function MyDeals() {
   // the exact count and the four tiles all read it with the same filters, so a
   // number cannot be live in one place and stale in another.
   //
-  // F09: the book is read in server pages, ordered by (posted_date desc, row_key
-  // asc) so ties on a posted date cannot skip or repeat a row between pages.
-  // "Load more" fetches the next range after the last row loaded, in that same
-  // order; the literal page size is pinned by scripts/check-native-deals.mjs.
-  // The server answers at most 1,000 rows per request whatever the limit asks,
-  // so each page also carries the server's exact count of the rows matching
-  // from its cursor on, and the list continues while a page holds fewer.
+  // One extra row proves there is another page. Exact totals come from the scoped counts below.
+  // Dated ties and undated policies continue after the last displayed (posted_date, row_key).
   const dealsQuery = useInfiniteQuery({
     queryKey: ["deals", scopeKey, filterKey],
     enabled,
@@ -415,10 +410,10 @@ export default function MyDeals() {
     queryFn: async ({ pageParam }): Promise<DealsPage> => {
       let query = supabase
         .from("v_book_of_business")
-        .select("*", { count: "exact" })
+        .select("*")
         .order("posted_date", { ascending: false, nullsFirst: false })
         .order("row_key", { ascending: true })
-        .limit(3000);
+        .limit(DEALS_PAGE_SIZE + 1);
       if (!fullBook) query = query.in("agent_id", scopedAgentIds);
       if (standing === "unknown") query = query.not("standing", "in", KNOWN_STANDINGS_IN_LIST);
       else if (standing) query = query.eq("standing", standing);
@@ -426,15 +421,12 @@ export default function MyDeals() {
       if (stateFilter === STATE_NOT_KNOWN) query = query.is("client_state", null);
       else if (stateFilter) query = query.eq("client_state", stateFilter);
       if (pageParam) query = query.or(dealsPageCursorFilter(pageParam));
-      const { data, error, count } = await query;
+      const { data, error } = await query;
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("The book read returned no result set.");
-      return { rows: data as unknown as DealRow[], matching: typeof count === "number" ? count : null };
+      return bookPageFromRows(data as unknown as DealRow[]);
     },
-    getNextPageParam: (lastPage) => {
-      const last = lastPage.rows[lastPage.rows.length - 1];
-      return last && dealsPageMayContinue(lastPage.rows.length, lastPage.matching) ? dealsCursorAfter(last) : null;
-    },
+    getNextPageParam: (lastPage) => lastPage.next,
   });
   const deals = useMemo(() => dealsQuery.data?.pages.flatMap((page) => page.rows) ?? [], [dealsQuery.data]);
   // The first page has loaded at least once. A later refresh or Load more may
@@ -1090,7 +1082,7 @@ export default function MyDeals() {
                         disabled={dealsQuery.isFetchingNextPage}
                         onClick={() => {
                           setVisible((v) => v + PAGE * 4);
-                          void dealsQuery.fetchNextPage();
+                          void dealsQuery.fetchNextPage({ cancelRefetch: false });
                         }}
                       >
                         {dealsQuery.isFetchingNextPage ? "Loading more" : "Load more"}

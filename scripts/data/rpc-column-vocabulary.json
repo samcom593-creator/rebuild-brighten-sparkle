@@ -6,9 +6,6 @@
  "_vocabulary_source": "scripts/data/enum-catalog.json (check_vocab + column_enum + enums). Not copied here on purpose, so the two guards read one snapshot and cannot drift.",
  "_uncoverable_why": "Public functions with no named output columns (jsonb / scalar / setof record). A `<row>.<col> === \"lit\"` comparison has nothing to key on for these, so they are structurally uncoverable, not a catalog gap. check-rpc-status-literals.mjs prints the two populations separately so a pass states what it did NOT look at.",
  "uncoverable": {
-  "log_team_dashboard_call": "jsonb",
-  "team_dashboard_call_history": "jsonb",
-  "set_team_dashboard_contact": "jsonb",
   "posted_ethos_policy_review": "jsonb",
   "record_ethos_deal_review": "uuid",
   "_agent_credentials_key": "text",
@@ -1053,6 +1050,9 @@
   "team_carrier_book_summary": "jsonb",
   "team_carrier_contract_status": "jsonb",
   "team_checkin_workspace": "jsonb",
+  "log_team_dashboard_call": "jsonb",
+  "team_dashboard_call_history": "jsonb",
+  "set_team_dashboard_contact": "jsonb",
   "team_contracting_status": "jsonb",
   "team_meeting_attendance_day": "jsonb",
   "team_people_facts": "jsonb",
@@ -26727,6 +26727,59 @@
    "candidates": [],
    "body_literals": []
   },
+  "team_dashboard_contacts.agent_id": {
+   "candidates": [
+    "agents.id"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.name": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.talked_at": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.instagram": {
+   "candidates": [
+    "profiles.instagram_handle",
+    "applications.instagram_handle"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
   "telegram_due_nudges.chat_id": {
    "candidates": [
     "telegram_scheduled_messages.chat_id"
@@ -27143,59 +27196,6 @@
   "pipeline_selling_agents.name": {
    "candidates": [],
    "body_literals": []
-  },
-  "team_dashboard_contacts.agent_id": {
-   "candidates": [
-    "agents.id"
-   ],
-   "body_literals": [
-    "Team leadership access required",
-    "Request up to 60 team members at a time",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending"
-   ]
-  },
-  "team_dashboard_contacts.name": {
-   "candidates": [],
-   "body_literals": [
-    "Team leadership access required",
-    "Request up to 60 team members at a time",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending"
-   ]
-  },
-  "team_dashboard_contacts.talked_at": {
-   "candidates": [],
-   "body_literals": [
-    "Team leadership access required",
-    "Request up to 60 team members at a time",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending"
-   ]
-  },
-  "team_dashboard_contacts.instagram": {
-   "candidates": [
-    "profiles.instagram_handle",
-    "applications.instagram_handle"
-   ],
-   "body_literals": [
-    "Team leadership access required",
-    "Request up to 60 team members at a time",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending"
-   ]
   }
  }
 }

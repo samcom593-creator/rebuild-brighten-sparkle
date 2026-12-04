@@ -3,32 +3,6 @@
   "_generated_by": "scripts/refresh-rpc-catalog.sh",
   "_note": "PostgREST resolves an RPC by name AND parameter names. A key the function does not declare is PGRST202, which supabase-js resolves with {error} rather than throwing.",
   "functions": {
-    "set_team_dashboard_contact": [
-      {
-        "all": [
-          "p_agent_id",
-          "p_action"
-        ],
-        "required": [
-          "p_agent_id",
-          "p_action"
-        ],
-        "unnamed": false,
-        "raw": "p_agent_id uuid, p_action text"
-      }
-    ],
-    "team_dashboard_contacts": [
-      {
-        "all": [
-          "p_agent_ids"
-        ],
-        "required": [
-          "p_agent_ids"
-        ],
-        "unnamed": false,
-        "raw": "p_agent_ids uuid[]"
-      }
-    ],
     "galaxy_recognition_total": [
       {
         "all": [
@@ -14272,6 +14246,62 @@
         "raw": "p_agent_id uuid DEFAULT NULL::uuid"
       }
     ],
+    "set_team_dashboard_contact": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_action"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_action"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_action text"
+      }
+    ],
+    "team_dashboard_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
+    "log_team_dashboard_call": [
+      {
+        "all": [
+          "p_id",
+          "p_agent_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "required": [
+          "p_id",
+          "p_agent_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_agent_id uuid, p_outcome text, p_note text"
+      }
+    ],
+    "team_dashboard_call_history": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
     "team_contracting_status": [
       {
         "all": [],
@@ -15447,36 +15477,6 @@
         ],
         "unnamed": false,
         "raw": "p_user uuid"
-      }
-    ],
-    "log_team_dashboard_call": [
-      {
-        "all": [
-          "p_id",
-          "p_agent_id",
-          "p_outcome",
-          "p_note"
-        ],
-        "required": [
-          "p_id",
-          "p_agent_id",
-          "p_outcome",
-          "p_note"
-        ],
-        "unnamed": false,
-        "raw": "p_id uuid, p_agent_id uuid, p_outcome text, p_note text"
-      }
-    ],
-    "team_dashboard_call_history": [
-      {
-        "all": [
-          "p_agent_id"
-        ],
-        "required": [
-          "p_agent_id"
-        ],
-        "unnamed": false,
-        "raw": "p_agent_id uuid"
       }
     ]
   }

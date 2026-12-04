@@ -1,3 +1,4 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -41,7 +42,7 @@ import { cn } from "@/lib/utils";
 import { WP5_RELATION } from "@/lib/wp5Relations";
 import { formatTimeAgo } from "@/lib/dateUtils";
 import { createCanonicalHire, promoteApplicationToAgent } from "@/lib/hireToOnboarding";
-import { startPhoneCall, startSmsThread } from "@/lib/phone";
+import { startSmsThread } from "@/lib/phone";
 
 /**
  * /dashboard/recruiting/licensed (the "Licensed" recruiting tab; /admin/licensed-inbox redirects here):
@@ -306,15 +307,14 @@ export default function LicensedInbox() {
     return data;
   }
 
-  async function startCall(row: LicensedRow) {
+  async function logCallStart(row: LicensedRow) {
     if (!row.phone) return;
     const key = `${licensedRowKey(row)}:call_started`;
     setBusy(key);
     try {
       await queueContactAction(row, "call", crypto.randomUUID());
-      if (!startPhoneCall(row.phone)) throw new Error(`Cannot dial ${row.phone ?? "this number"}`);
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Call could not start";
+      const message = caught instanceof Error ? caught.message : "Could not log the call attempt";
       toast.error(message);
     } finally {
       setBusy(null);
@@ -606,24 +606,9 @@ export default function LicensedInbox() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {r.phone ? (
-                    <button
-                      type="button"
-                      className="inline-flex h-10 min-w-0 items-center gap-2 rounded-sm border border-border bg-background px-3 text-sm font-semibold tabular-nums text-foreground transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:h-9"
-                      aria-label={`Call ${name} at ${r.phone}`}
-                      disabled={busy === `${licensedRowKey(r)}:call_started`}
-                      onClick={() => void startCall(r)}
-                    >
-                      {busy === `${licensedRowKey(r)}:call_started`
-                        ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-                        : <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                      <span className="truncate">{r.phone}</span>
-                    </button>
-                  ) : (
-                    <span className="text-[12px] text-muted-foreground">
-                      No phone on file
-                    </span>
-                  )}
+                  <PhoneNumberLink phone={r.phone} name={name}
+                    disabled={busy === `${licensedRowKey(r)}:call_started`}
+                    onClick={() => void logCallStart(r)} />
                   {r.email && (
                     <button
                       type="button"

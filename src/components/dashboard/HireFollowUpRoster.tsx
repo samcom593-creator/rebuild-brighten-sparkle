@@ -1,4 +1,4 @@
-import { HireReturnFilter, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
+import { HireReturnFilter, ReturnDecisionNote, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
 import { ContactRow } from "@/components/dashboard/DashboardContactActions";
 import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { useQuery } from "@tanstack/react-query";
@@ -74,6 +74,7 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
                     {hire.hire_day} · {hire.manager_name ?? "Manager unassigned"} · {hire.licensed ? "Licensed" : "License pending"}
                     {!hire.active && " · Inactive"}
                   </p>
+                  {returnFilter.active && <ReturnDecisionNote entry={returnFilter.query.data?.[hire.agent_id]} />}
                   {hire.account_state && <p className="mt-1 font-medium">{accountLabels[hire.account_state]}</p>}
                   {hire.follow_up_on && <p className="mt-1">{hire.follow_up_on} · {hire.follow_up_note}</p>}
                 </div>

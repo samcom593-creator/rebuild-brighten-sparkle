@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
-import { HireReturnFilter, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
+import { HireReturnFilter, ReturnDecisionNote, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
 import { ContactRow } from "@/components/dashboard/DashboardContactActions";
 import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
@@ -71,6 +71,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
   const returnFilter = useHireReturnFilter(viewer, cohort.map(({ hire }) => hire.agent_id));
   const rows = cohort.filter(({ hire }) => returnFilter.includes(hire.agent_id));
   const shown = allHires ? rows : rows.slice(0, 3);
+  const declinedView = returnFilter.active && returnFilter.selected === "not_returning";
   const contacts = useDashboardContacts(viewer, shown.filter(({ hire }) => !hire.inactive_reason).map(({ hire }) => hire.agent_id));
 
   return (
@@ -123,14 +124,17 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
                   {shown.map(({ hire, step }) => (
                     <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",
-                      step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
+                      !declinedView && step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
                       <div className="min-w-0">
                         <p className="break-words font-semibold">{hire.name}</p>
                         <p className="text-sm text-muted-foreground">Day {hire.hire_age} · {hire.manager_name ?? "Manager unassigned"}</p>
                       </div>
                       <div className="text-sm">
-                        <p className="text-xs font-semibold text-muted-foreground">Next step</p>
-                        <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
+                        {returnFilter.active && <ReturnDecisionNote entry={returnFilter.query.data?.[hire.agent_id]} />}
+                        {!declinedView && <>
+                          <p className="text-xs font-semibold text-muted-foreground">Next step</p>
+                          <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
+                        </>}
                         {hire.first_deal && <p className="mt-0.5 text-xs text-muted-foreground">
                           First deal {displayDate(hire.first_deal)}{hire.paid_day ? ` · First commission ${displayDate(hire.paid_day)}` : ""}
                         </p>}
@@ -139,7 +143,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                             Follow-up {displayDate(hire.follow_up_on)} · {hire.follow_up_note}
                           </p>
                         )}
-                        {step.checkpoint && !hire.inactive_reason && (
+                        {!declinedView && step.checkpoint && !hire.inactive_reason && (
                           <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", step.urgent ? "text-warning" : "text-muted-foreground")}>
                             <Clock3 className="size-3.5 shrink-0" aria-hidden />
                             {checkpointLabel(step.checkpoint, data.today, now)}
@@ -147,7 +151,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                         )}
                       </div>
                       <div>
-                        {!hire.manager_name && !hire.inactive_reason ? (
+                        {declinedView ? (!hire.inactive_reason && <WorkLink href={`/dashboard/team?person=${encodeURIComponent(hire.agent_id)}`}>View hire</WorkLink>) : !hire.manager_name && !hire.inactive_reason ? (
                           <ReassignManagerButton kind="agent" targetId={hire.agent_id} onReassigned={() => void query.refetch()} />
                         ) : step.href && <WorkLink href={step.href}>{step.action}</WorkLink>}
                         {hire.first_deal && (!hire.paid_day || hire.recorded_paid_day) && <FirstCommissionEditor hire={hire} today={data.today} />}

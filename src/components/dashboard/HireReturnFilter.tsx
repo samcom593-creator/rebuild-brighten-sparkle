@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { BUSINESS_TZ, formatDay } from "@/lib/calendarTime";
 import { supabase } from "@/integrations/supabase/client";
 
 const filters = {
@@ -11,6 +12,8 @@ const filters = {
 type Filter = keyof typeof filters;
 type Decision = Exclude<Filter, "all"> | "undecided";
 
+type ReturnEntry = { plan: Decision; note: string | null; recordedAt: string | null };
+
 export function useHireReturnFilter(viewer: string | undefined, agentIds: string[]) {
   const [selected, setSelected] = useState<Filter>("all");
   const ids = Array.from(new Set(agentIds)).sort();
@@ -20,17 +23,22 @@ export function useHireReturnFilter(viewer: string | undefined, agentIds: string
     enabled: active && ids.length > 0,
     staleTime: 60_000, refetchOnWindowFocus: false, retry: false,
     queryFn: async ({ signal }) => {
-      const plans: Record<string, Decision> = {};
+      const plans: Record<string, ReturnEntry> = {};
       for (let i = 0; i < ids.length; i += 60) {
         const batch = ids.slice(i, i + 60);
         const { data, error } = await supabase.rpc("team_dashboard_return_plans", { p_agent_ids: batch }).abortSignal(signal);
         if (error) throw error;
         if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Return plans could not load.");
-        for (const [id, plan] of Object.entries(data)) {
-          if (!batch.includes(id) || (plan !== "coming_back" && plan !== "not_returning" && plan !== "undecided" && plan !== "unconfirmed")) {
+        for (const [id, entry] of Object.entries(data)) {
+          if (!batch.includes(id) || !entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error("Invalid hire return record.");
+          const { plan, note, recorded_at } = entry;
+          if (plan !== "coming_back" && plan !== "not_returning" && plan !== "undecided" && plan !== "unconfirmed") {
             throw new Error("Return plans could not be verified.");
           }
-          plans[id] = plan;
+          if (plan === "unconfirmed") plans[id] = { plan, note: null, recordedAt: null };
+          else if (typeof note === "string" && typeof recorded_at === "string" && Number.isFinite(Date.parse(recorded_at))) {
+            plans[id] = { plan, note, recordedAt: recorded_at };
+          } else throw new Error("Return decision details could not be verified.");
         }
       }
       return plans;
@@ -39,10 +47,19 @@ export function useHireReturnFilter(viewer: string | undefined, agentIds: string
   const waiting = active && ids.length > 0 && query.data === undefined;
   function includes(id: string) {
     if (!active) return true;
-    const plan = query.data?.[id];
+    const plan = query.data?.[id]?.plan;
     return plan === selected || (selected === "unconfirmed" && plan === "undecided");
   }
   return { selected, setSelected, active, waiting, includes, query };
+}
+
+export function ReturnDecisionNote({ entry }: { entry?: ReturnEntry }) {
+  if (!entry?.recordedAt || entry.plan === "unconfirmed") return null;
+  return <div className="min-w-0 text-sm">
+    <p className="font-semibold">{entry.plan === "undecided" ? "Undecided" : filters[entry.plan]}</p>
+    <p className="text-xs text-muted-foreground">Reported {formatDay(entry.recordedAt, BUSINESS_TZ)}</p>
+    {entry.note && <p className="mt-1 whitespace-pre-wrap break-words">{entry.note}</p>}
+  </div>;
 }
 
 export function HireReturnFilter({ filter, count }: { filter: ReturnType<typeof useHireReturnFilter>; count: number }) {

@@ -72,10 +72,11 @@ begin
   if cardinality(p_agent_ids) > 60 then
     raise exception 'Request up to 60 team members at a time' using errcode = '22023';
   end if;
-  return (select coalesce(jsonb_object_agg(a.id, coalesce(decision.outcome, 'unconfirmed')), '{}'::jsonb)
+  return (select coalesce(jsonb_object_agg(a.id, jsonb_build_object(
+      'plan', coalesce(decision.outcome, 'unconfirmed'), 'note', decision.note, 'recorded_at', decision.recorded_at)), '{}'::jsonb)
     from public.agents a
     left join lateral (
-      select c.outcome from galaxy_operations.team_call_results c
+      select c.outcome, c.note, c.recorded_at from galaxy_operations.team_call_results c
       where c.agent_id = a.id and c.outcome in ('coming_back','not_returning','undecided')
       order by c.recorded_at desc, c.id desc limit 1
     ) decision on true

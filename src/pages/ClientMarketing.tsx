@@ -119,7 +119,7 @@ function MarketingTabs({ view, onChange, canUseFunnels }: { view: "clients" | "f
   return <div className="flex gap-1 border-b border-border"><Button type="button" variant="ghost" aria-pressed={view === "clients"} className={cn("rounded-none border-b-2", view === "clients" ? "border-primary text-foreground" : "border-transparent text-muted-foreground")} onClick={() => onChange("clients")}>Client Marketing</Button>{canUseFunnels && <Button type="button" variant="ghost" aria-pressed={view === "funnels"} className={cn("rounded-none border-b-2", view === "funnels" ? "border-primary text-foreground" : "border-transparent text-muted-foreground")} onClick={() => onChange("funnels")}>Recruiting Funnels</Button>}</div>;
 }
 
-const FUNNEL_MILESTONES = [null, "contacted_at", "licensed_at", "first_deal_at"] as const;
+const FUNNEL_MILESTONES = [null, "contacted_at", "course_started_at", "licensed_at"] as const;
 
 async function fetchFunnelCounts(signal: AbortSignal) {
   // Exact HEAD counts stay within the caller's application RLS and cannot be
@@ -134,7 +134,7 @@ async function fetchFunnelCounts(signal: AbortSignal) {
     return count;
   }));
   if (counts.slice(1).some(count => count > counts[0])) throw new Error("Funnel counts changed while loading. Refresh to load a consistent result.");
-  return { applications: counts[0], contacted: counts[1], licensed: counts[2], firstSale: counts[3] };
+  return { applications: counts[0], contacted: counts[1], courseStarted: counts[2], licensed: counts[3] };
 }
 
 function RecruitingFunnelPanel({ viewerId, accessKey, onClients }: { viewerId: string; accessKey: string; onClients: () => void }) {
@@ -147,8 +147,8 @@ function RecruitingFunnelPanel({ viewerId, accessKey, onClients }: { viewerId: s
   const stages = records ? [
     { label: "Applications", value: records.applications, description: "All applications visible to you" },
     { label: "Contacted", value: records.contacted, description: "Contact milestone recorded" },
+    { label: "Course started", value: records.courseStarted, description: "Course start recorded on the application" },
     { label: "Licensed", value: records.licensed, description: "License milestone recorded" },
-    { label: "First Sale", value: records.firstSale, description: "First-sale milestone recorded" },
   ] : [];
   return <div className="page-enter space-y-5 px-4 pb-24 sm:px-6">
     <PageHeader eyebrow="Recruiting" eyebrowIcon={<Users className="h-4 w-4" />} title="Recruiting Funnels" subtitle="Recorded milestones across the applications you can access." actions={<Button asChild size="sm"><Link to="/dashboard/recruiting">Open pipeline <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} />

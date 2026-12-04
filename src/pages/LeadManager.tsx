@@ -208,7 +208,7 @@ function useAgentRoster() {
       const { data, error } = await rpc("lead_assignable_agents", { p_search: null });
       if (error) throw error;
       const rows = (data as AssignableAgent[]) ?? [];
-      if (userId && rows.length > 0) writeRosterCache(userId, rows);
+      if (userId) writeRosterCache(userId, rows);
       return rows;
     },
     retry: 1,
@@ -222,9 +222,9 @@ function useAgentRoster() {
     refetchInterval: (query) => (query.state.status === "error" ? 20_000 : false),
   });
   const fallback = useMemo(() => userId ? readRosterCache(userId) ?? [] : [], [userId]);
-  const roster = q.data && q.data.length > 0 ? q.data : fallback;
+  const roster = q.data ?? fallback;
   // True when what's on screen is the cached list, not a confirmed live read.
-  const degraded = roster.length > 0 && (q.isError || !q.data || q.data.length === 0);
+  const degraded = roster.length > 0 && (q.isError || !q.data);
   return {
     roster,
     degraded,
@@ -403,7 +403,7 @@ function LeadAssignmentWorkspace() {
     setAdvancedOpen(true);
   };
 
-  const [agent, setAgent] = useState<AssignableAgent | null>(null);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
 
   const filters = useMemo(() => {
     const f: Record<string, unknown> = { ...workFilterParams(workFilters), sort };
@@ -505,6 +505,7 @@ function LeadAssignmentWorkspace() {
   // Shared tap-roster (see useAgentRoster above) — the same list BundleManage taps from.
   const agentsRoster = useAgentRoster();
   const agents = agentsRoster.roster;
+  const agent = agents.find((row) => row.user_id === selectedAgentId);
   const refreshAgents = () => { void agentsRoster.refetch(); };
   // internal-nav-href-allow:auth-recovery — a dead/stale session needs a full app reboot, not an in-SPA nav that keeps the broken client in memory.
   const goLogin = () => window.location.assign("/login");
@@ -569,7 +570,7 @@ function LeadAssignmentWorkspace() {
       return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.`;
     },
     onSuccess: () => {
-      setAgent(null); setNote(""); setPreviewFilters(null);
+      setSelectedAgentId(null); setNote(""); setPreviewFilters(null);
       void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
       void queryClient.invalidateQueries({ queryKey: ["lead-pool"], refetchType: "none" });
     },
@@ -579,7 +580,7 @@ function LeadAssignmentWorkspace() {
         setPreviewFilters(request.filters);
       }
       if (error instanceof UnconfirmedDrop) {
-        setAgent(null);
+        setSelectedAgentId(null);
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         setReport("Recent drops");
       }
@@ -910,13 +911,13 @@ function LeadAssignmentWorkspace() {
               degraded={agentsRoster.degraded}
               isLoading={agentsRoster.isLoading}
               selectedId={agent?.user_id ?? null}
-              onPick={(a) => setAgent(agent?.user_id === a.user_id ? null : a)}
+              onPick={(a) => setSelectedAgentId(agent?.user_id === a.user_id ? null : a.user_id)}
               placeholder="Pick an agent…"
               disabled={assign.isPending}
             />
             {agent && (
               <Button type="button" size="icon" variant="ghost" className="h-11 w-9 shrink-0"
-                disabled={assign.isPending} onClick={() => setAgent(null)} aria-label="Clear picked agent">
+                disabled={assign.isPending} onClick={() => setSelectedAgentId(null)} aria-label="Clear picked agent">
                 <X className="h-4 w-4" />
               </Button>
             )}
@@ -926,9 +927,10 @@ function LeadAssignmentWorkspace() {
             </Button>
           </div>
 
-          {agents.length === 0 && !agentsRoster.isLoading && (
-            // Only reachable on a cold cache + hard failure; the roster query
-            // keeps retrying itself every 20s while this shows.
+          {agents.length === 0 && !agentsRoster.isLoading && !agentsRoster.isError && (
+            <p className="text-sm text-muted-foreground">No agents are currently eligible to receive leads.</p>
+          )}
+          {agents.length === 0 && agentsRoster.isError && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-red-400">
               <AlertTriangle className="h-4 w-4 shrink-0" /> Couldn't load agents — retrying automatically.
               <Button type="button" size="sm" variant="outline" onClick={refreshAgents}>Refresh now</Button>

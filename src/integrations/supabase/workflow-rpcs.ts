@@ -15,6 +15,11 @@ export interface OrientationStatus {
   track: "licensed" | "unlicensed" | null;
   film: "licensed-handoff" | "field-guide" | "licensing-roadmap" | "new-agent-welcome" | null;
   position: number;
+  orientation_complete?: boolean;
+  sales_complete?: boolean;
+  sales_passed_count?: number;
+  workspace_eligible?: boolean;
+  admitted?: boolean;
 }
 
 /** Authored migration contracts kept separate from the generated database snapshot. */

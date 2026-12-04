@@ -7,6 +7,7 @@
 // Idempotency lives on calendar_events.source + external_id.
 
 // deno-lint-ignore-file no-explicit-any
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isBannedUser, isDepartedAgent } from "../_shared/departed.ts";
 import { type AgentRow, type Manager, managerForAgent, managerForApplication, type ProfileRow } from "./manager-resolve.ts";
@@ -491,6 +492,8 @@ async function sendManagerSummaries(eventsToEmail: PlannedEvent[], onlyManagerEm
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "method not allowed" }, 405);
 

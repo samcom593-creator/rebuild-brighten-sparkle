@@ -5,11 +5,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { WorkspaceOnboarding } from "@/components/onboarding/WorkspaceOnboarding";
 import { readOrientation } from "@/lib/orientationProgress";
 
-const { application, retryRoles } = vi.hoisted(() => ({ application: vi.fn(), retryRoles: vi.fn() }));
+const { application, retryRoles, signOut } = vi.hoisted(() => ({ application: vi.fn(), retryRoles: vi.fn(), signOut: vi.fn() }));
+vi.mock("@/components/course/RequiredSalesCourse", () => ({ RequiredSalesCourse: ({ onComplete }: { onComplete: () => void }) => <button onClick={onComplete}>Fixture finish sixth lesson</button> }));
 vi.mock("@/lib/looseSupabase", () => ({ looseSupabase: { rpc: application } }));
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
-    user: { id: "test-hire", email: "hire@example.test" }, workspacePending: true, retryRoles,
+    user: { id: "test-hire", email: "hire@example.test" }, workspacePending: true, retryRoles, signOut,
   }),
 }));
 vi.mock("@/lib/orientationProgress", async (original) => ({
@@ -45,5 +46,26 @@ it("offers recovery when the application read fails without telling an existing 
   application.mockResolvedValue({ data: [], error: null });
   fireEvent.click(retry);
   expect(await screen.findByRole("link", { name: "Apply now" })).toBeVisible();
+  expect(retryRoles).not.toHaveBeenCalled();
+});
+
+
+it("shows required sales lessons after role orientation and rechecks admission on the sixth pass", async () => {
+  vi.mocked(readOrientation).mockResolvedValue({ film: null, track: "licensed", position: 0, orientation_complete: true, sales_complete: false, workspace_eligible: true, admitted: false });
+  openWorkspace();
+  expect(await screen.findByRole("heading", { name: "Free sales course" })).toBeVisible();
+  expect(application).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(signOut).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Fixture finish sixth lesson" }));
+  expect(retryRoles).toHaveBeenCalledOnce();
+});
+
+it("keeps an unapproved applicant in their application status after the whole course", async () => {
+  vi.mocked(readOrientation).mockResolvedValue({ film: null, track: "unlicensed", position: 0, orientation_complete: true, sales_complete: true, workspace_eligible: false, admitted: false });
+  application.mockResolvedValue({ data: [], error: null });
+  openWorkspace();
+  expect(await screen.findByText(/All required training is complete/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Check workspace access" })).toBeNull();
   expect(retryRoles).not.toHaveBeenCalled();
 });

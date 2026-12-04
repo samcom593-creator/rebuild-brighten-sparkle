@@ -24,7 +24,7 @@ import { TonePill } from "@/components/ui/delight/ToneBubble";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { useBrand } from "@/hooks/useBrand";
 import { useTeamBoard } from "@/hooks/useTeamBoard";
-import { formatMoney, formatPostedAP, formatTileMoney, monthName, nextMilestone, plural, rankTone, tenureLabel, type BoardWindow } from "@/lib/leaderboardBoard";
+import { formatMoney, formatPostedAP, monthName, nextMilestone, plural, rankTone, tenureLabel, type BoardWindow } from "@/lib/leaderboardBoard";
 import { TONE_CLASS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +39,6 @@ export default function BoardLive() {
   const board = query.data ?? null;
   const rows = board?.rows ?? [];
   const showEstimate = Boolean(board?.incomeBasis) && rows.some((r) => r.estEarnings !== null);
-  const totalEstimate = showEstimate && rows.every((r) => r.estEarnings !== null) ? rows.reduce((sum, r) => sum + (r.estEarnings ?? 0), 0) : null;
   const leader = rows[0] ?? null;
   const milestone = leader ? nextMilestone(leader.ap) : 0;
   const pct = leader && milestone ? Math.min(100, (leader.ap / milestone) * 100) : 0;
@@ -68,16 +67,7 @@ export default function BoardLive() {
             </p>
           ) : null}
         </div>
-        {board && board.access === "team" ? (
-          <dl className="grid grid-cols-3 gap-3 sm:flex sm:gap-8">
-            {totalEstimate !== null ? (
-              <div>
-                <dt className="text-[13px] font-semibold text-muted-foreground">Est. earnings</dt>
-                <dd className="text-xl font-bold tabular-nums text-tone-good sm:text-3xl"><CountUp value={totalEstimate} format={formatTileMoney} /></dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : null}
+
       </header>
 
       <nav aria-label="Standings period" className="flex flex-wrap gap-2">

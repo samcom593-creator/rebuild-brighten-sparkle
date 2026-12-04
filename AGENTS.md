@@ -84,7 +84,7 @@ Prepare routine changes on isolated branches and queue their tested commits usin
 - KJ Vaughn departed APEX on 2026-08-17. Auth `75b17131-...` is banned; agent `431dff0d-...` is deactivated/terminated and must never receive live routing, manager access, calendar traffic, queues, or alerts. Preserve historical production and recruiting attribution only.
 
 ### Galaxy award and leaderboard copy
-Show the team award as one dollar total for the selected period. Keep its calculation internal on every award, leaderboard, download, email and channel post. Use “Team deals” for the count. Pair each producer’s deal count with their verified credited AP. The owner's home dashboard provides the private true-production switch, with shared policies counted once.
+Name the recognition card “Team production” across Home, both leaderboards and published awards. Display one recognition total per period. Keep ranked sales, unadjusted agency totals and overlapping downline subtotals off the default Home and standings. Only the verified owner’s private switch reveals actual agency AP. Preserve individual credited AP and genuine financial records. Keep its calculation internal on every award, leaderboard, download, email and channel post. Use “Team deals” for the count. Pair each producer’s deal count with their verified credited AP. The owner's home dashboard provides the private true-production switch, with shared policies counted once.
 
 ### Galaxy login, Leads and training
 

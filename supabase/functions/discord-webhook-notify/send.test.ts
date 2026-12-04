@@ -114,3 +114,14 @@ Deno.test("poster upload does not resend after a Discord server error", async ()
   }));
   assertEquals(s.calls(), 1);
 });
+
+Deno.test("a correction patches the receipted message and checks the returned content", async () => {
+  const id = "123456789012345678";
+  const fetchImpl: typeof fetch = (url, request) => {
+    assertEquals(String(url), WEBHOOK + "/messages/" + id);
+    assertEquals(request?.method, "PATCH");
+    return Promise.resolve(new Response(JSON.stringify({ id, content:"Team deals: 2", attachments:[] })));
+  };
+  assertEquals((await sendToDiscord(WEBHOOK,{content:"Team deals: 2"},{editMessageId:id,fetchImpl})).messageId,id);
+  await assertRejects(() => sendToDiscord(WEBHOOK,{content:"Different"},{editMessageId:id,fetchImpl}));
+});

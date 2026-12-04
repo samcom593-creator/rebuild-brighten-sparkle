@@ -283,7 +283,7 @@ export function renderSlackEventText(
     const lines = entries.slice(0, 5).map((raw, i) => {
       const e = (raw ?? {}) as Record<string, unknown>;
       const medal = LEADERBOARD_MEDALS[i] ?? `${i + 1}.`;
-      return `${medal} ${firstNameOnly(e.firstName, "Galaxy producer")}`;
+      return `${medal} ${firstNameOnly(e.firstName, "Galaxy producer")}${typeof e.alp === "number" ? " · " + e.alp.toLocaleString("en-US", { style: "currency", currency: "USD" }) + " AP" : ""}`;
     });
     const body = lines.length ? lines.join("\n") : "No posted production this week.";
     // An older queued event only contains the displayed producers, rounded per rep.

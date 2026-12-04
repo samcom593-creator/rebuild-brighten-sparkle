@@ -29,10 +29,11 @@ const dateLabel = (day: string) => new Intl.DateTimeFormat("en-US", {
 
 function boardParts(board: DealBoard) {
   const opener = board.opener ?? (board.first ? board.sale : null);
-  const opening = opener ? `🏆 First deal of the day: ${clean(opener.name)}` : "";
-  const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)}`;
+  const opening = opener ? `🏆 First deal of the day: ${clean(opener.name)} · ${dollars.format(opener.ap)} AP` : "";
+  const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)} · ${dollars.format(board.sale.ap)} AP`;
   const title = `Daily leaderboard · ${dateLabel(board.day)}`;
-  const { summary } = leaderboardAward(board.totalAP, board.leaders.length);
+  const award = leaderboardAward(board.totalAP, board.leaders.length);
+  const summary = `Team deals: ${board.totalDeals} · ${award.amount} team award`;
   const periods = [];
   for (const period of ["week", "month"] as const) {
     const total = board[period];
@@ -42,13 +43,13 @@ function boardParts(board: DealBoard) {
     });
   }
   const ranks = board.leaders.map((row, i) =>
-    `${i + 1}. ${clean(row.name)} · ${dealCount(row.deals)}`);
+    `${i + 1}. ${clean(row.name)} · ${dealCount(row.deals)} · ${dollars.format(row.ap)} AP`);
   return { opening, latest, title, summary, periods, ranks };
 }
 
 export function slackDealBoard(board: DealBoard): string {
   const { opening, latest, title, summary, periods, ranks } = boardParts(board);
-  return [escapeHtml(opening), escapeHtml(latest), `*${title}*`, ...ranks.map(escapeHtml), summary, ...periods.map(p => p.value),
+  return [escapeHtml(opening), escapeHtml(latest), `*${title}*`, ...ranks.map(escapeHtml), summary, ...periods.map(p => p.name + ": " + p.value),
     `<${dashboard}|Open production dashboard>`].filter(Boolean).join("\n");
 }
 
@@ -64,7 +65,7 @@ export function discordDealBoard(board: DealBoard) {
     embeds: [{ title, description, color: 0xc92030, url: dashboard, ...(periods.length ? { fields: periods } : {}), footer: { text: summary } }],
   };
   const attachments = long ? [{ name: `galaxy-leaderboard-${board.day}.txt`,
-    blob: new Blob([[title, opening, latest, ...ranks, summary, ...periods.map(p => p.value)].filter(Boolean).join("\n")], { type: "text/plain" }) }] : undefined;
+    blob: new Blob([[title, opening, latest, ...ranks, summary, ...periods.map(p => p.name + ": " + p.value)].filter(Boolean).join("\n")], { type: "text/plain" }) }] : undefined;
   return { payload, attachments };
 }
 

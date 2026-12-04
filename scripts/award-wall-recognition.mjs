@@ -24,12 +24,12 @@ export function weeklyTeamAwards(posted, bonus, hires) {
     const total = (Math.round(posted * 100) + bonus * 100) / 100;
     awards.push({
       file: "weekly-team-production.png",
-      title: total >= 100_000 ? "$100,000 Weekly Team Award" : "Weekly Team Production",
+      title: total >= 100_000 ? "$100,000 Weekly Team Award" : "Weekly Team Award",
       value: dollars.format(total), caption: "Team award total",
-      detail: dollars.format(posted) + " posted annual premium + " + dollars.format(bonus) + " team bonus",
+      detail: "",
     });
     if (posted >= 100_000) awards.push({
-      file: "weekly-posted-milestone.png", title: "$100,000 Posted in One Week", value: dollars.format(posted),
+      file: "weekly-posted-milestone.png", title: "$100,000 Posted in One Week", value: dollars.format(100_000),
       caption: "Posted annual premium", detail: "Verified across the agency",
     });
   }
@@ -44,4 +44,10 @@ export function weekEnding(day) {
   const sunday = new Date(day + "T12:00:00Z");
   sunday.setUTCDate(sunday.getUTCDate() + (7 - sunday.getUTCDay()) % 7);
   return sunday.toISOString().slice(0, 10);
+}
+
+// Catch an internal calculation note before it becomes part of a downloadable award.
+export function assertAwardPresentation(copy) {
+  const calculation = /(?:team (?:bonus|cushion|adjustment)|(?:bonus|cushion|adjustment)[^\n]{0,45}\$10(?:,?000|k)|\$10(?:,?000(?:\.00)?|k)[^\n]{0,45}(?:bonus|cushion|adjustment))/i;
+  if (calculation.test(copy)) throw new Error("Award copy contains an internal calculation note");
 }

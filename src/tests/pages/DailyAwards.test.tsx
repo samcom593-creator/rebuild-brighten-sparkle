@@ -82,19 +82,19 @@ describe("daily recognition", () => {
     }));
     mount(true);
     fireEvent.click(await screen.findByRole("button", { name: "Edit production amount" }));
-    const input = screen.getByLabelText("Production before team bonus ($)");
+    const input = screen.getByLabelText("Posted annual premium ($)");
     expect(input).toHaveValue("18898");
     fireEvent.change(input, { target: { value: "-300" } });
     expect(screen.getByRole("button", { name: "Save amount" })).toBeDisabled();
     fireEvent.change(input, { target: { value: "$23,250.75" } });
     fireEvent.click(screen.getByRole("button", { name: "Save amount" }));
-    const preview = await screen.findByRole("img", { name: /33,251 team award.*First month: Riley/ });
-    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: 33251, p_expected: null });
+    const preview = await screen.findByRole("img", { name: /33,250.75 team award.*First month: Riley/ });
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: 33250.75, p_expected: null });
     expect(screen.getByRole("link", { name: "Download PNG" })).toHaveAttribute("href", preview.getAttribute("src"));
     fireEvent.click(screen.getByRole("button", { name: "Edit production amount" }));
     fireEvent.click(screen.getByRole("button", { name: /Restore original/ }));
     await screen.findByRole("img", { name: /28,898 team award/ });
-    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: null, p_expected: 33251 });
+    expect(api.rpc).toHaveBeenCalledWith("save_award_poster_amount", { p_day: day, p_amount: null, p_expected: 33250.75 });
   });
   it("keeps other studio administrators in read-only mode", async () => {
     cards = [{ ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } }];
@@ -121,12 +121,14 @@ describe("daily recognition", () => {
     expect(await screen.findByText("No qualifying awards for this date.")).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
   });
-  it("shows the team bonus exactly once on newly printed posters", async () => {
+  it("keeps archived calculation notes off the award and still adds the adjustment once", async () => {
     cards = [{ ...poster, summary: "$30,766 team award · includes $10,000 team bonus",
       headlineBox: { x: 65, y: 400, width: 950, height: 88 }, amountBox: { x: 0, y: 160, width: 1080, height: 240 },
       printedAmount: 30766, baseAmount: 20765.88 }];
     mount();
     expect(await screen.findByRole("img", { name: /30,766 team award/ })).toBeVisible();
+    expect(screen.queryByText(/includes.*bonus/i)).toBeNull();
+    expect(screen.queryByRole("img", {name: /bonus/i})).toBeNull();
   });
   it("rejects a video from another award date", async () => {
     cards = [{ ...poster, videoPath: path.replace(day, "2026-10-01").replace(".png", ".mp4") }];

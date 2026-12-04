@@ -20,6 +20,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { QuickAddAgentDialog } from "@/components/onboarding/QuickAddAgentDialog";
 import { RecruitingWorkspaceNav } from "@/components/recruiting/RecruitingWorkspaceNav";
+import { VerifyLicenseAction } from "@/components/recruiting/VerifyLicenseAction";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -670,6 +671,22 @@ export default function LicensedInbox() {
                       tone="neutral"
                       busy={busy === `${licensedRowKey(r)}:email_send`}
                       onClick={() => openComposer(r, "email")}
+                    />
+                  )}
+                  {/* Admin only, and only on an application record: the verification function works on
+                      applications and refuses every other role. The badge above flips to "Licensed ✓" from the
+                      refetch, never from a local patch. Verify first, then Hired: the contracting email is
+                      released by the registry record this writes. */}
+                  {r.origin === "application" && (
+                    <VerifyLicenseAction
+                      applicationId={r.id}
+                      name={name}
+                      firstName={r.first_name}
+                      email={r.email}
+                      npn={r.npn}
+                      licenseStatus={r.license_status}
+                      verified={r.nipr_verified}
+                      onRecorded={() => void qc.invalidateQueries({ queryKey: ["licensed-inbox"] })}
                     />
                   )}
                   <DispBtn

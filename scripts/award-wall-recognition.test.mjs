@@ -38,7 +38,7 @@ test("sixteen verified hires earns the weekly award even without production", ()
   assert.deepEqual(weeklyTeamAwards(0, 10_000, { total: 15, licensed: 15 }), []);
   const [earned] = weeklyTeamAwards(0, 10_000, { total: 16, licensed: 8 });
   assert.equal(earned.title, "16 Hires in One Week");
-  assert.equal(earned.summary, "16 verified hires · 8 licensed");
+  assert.equal(earned.detail, "8 licensed");
 });
 test("the edition date is Sunday for every Phoenix date in the same week", () => {
   for (const day of ["2026-11-30", "2026-12-04", "2026-12-06"]) assert.equal(weekEnding(day), "2026-12-06");

@@ -130,7 +130,7 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     <p class="growth-sub">${hires === licensed ? "Verified across the agency" : `${licensed} licensed hires in one day`}</p>`;
   const copy = milestone ? `<h1>${escapeHTML(milestone.title)}</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
     <p class="amount">${escapeHTML(milestone.value)}</p><h2 class="ribbon">${escapeHTML(milestone.caption)}</h2>
-    <p class="growth-sub">${escapeHTML(milestone.summary)}</p>` : growth ? hireCopy : producer ? `
+    <p class="growth-sub">${escapeHTML(milestone.detail)}</p>` : growth ? hireCopy : producer ? `
     <h1>${escapeHTML(channelScore ? "Top Producer" : award)}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
     <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${channelScore ? producer.deals : (opener ? exactDollars.format(opener.ap) : fmt(producer.ap))}</p>
@@ -197,7 +197,7 @@ if (report.day !== through || !Array.isArray(report.producers) || !Array.isArray
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
 const hasGrowth = period === "daily" && (Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4);
 const stage = live ? "live" : "final";
-const reportHash = createHash("sha256").update("award-wall-personal-recognition-v2").update(JSON.stringify(report)).digest("hex");
+const reportHash = createHash("sha256").update(period === "weekly" ? "weekly-team-milestones-v1" : "award-wall-personal-recognition-v2").update(JSON.stringify(report)).digest("hex");
 const manifestPath = `${album}/${day}${liveWeek ? ".live" : ""}.json`;
 const galleryUrl = `${baseUrl}/storage/v1/object/galaxy-award-posters`;
 async function galleryHeaders() {
@@ -262,7 +262,7 @@ const featured = new Map(report.producers.map(p => [p.id, p]));
 const photos = new Map();
 const variations = [
   ...(period === "weekly" ? weeklyTeamAwards(report.total_ap, teamScore(0), report.hires).map(milestone => ({
-    milestone, title: milestone.title, file: milestone.file, summary: milestone.value + " " + milestone.caption.toLowerCase() + " · " + milestone.summary,
+    milestone, title: milestone.title, file: milestone.file, summary: milestone.value + " " + milestone.caption.toLowerCase() + " · " + milestone.detail,
   })) : []),
   ...(period === "daily" && hasProduction ? [{ team: true, channel: true, title: report.headline, summary: fmt(teamAward) + " team award · includes $10,000 team bonus" +
     (firstMonthNames.length ? " · ★ First month: " + firstMonthNames.join(", ") : ""), file: "team-production.png" }] : []),

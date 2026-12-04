@@ -129,7 +129,7 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
     <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${channelScore ? producer.deals : (opener ? exactDollars.format(opener.ap) : fmt(producer.ap))}</p>
     <p class="ribbon">${channelScore ? "POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") : opener ? "FIRST POSTED ANNUAL PREMIUM" : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
-    `<p class="amount">${channelScore?.points ?? fmt(teamAward)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team Score" : report.headline)}"></canvas>
+    `<p class="amount">${channelScore?.amount ?? fmt(teamAward)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team Award" : report.headline)}"></canvas>
     <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}${channelScore ? channelScore.count : "TEAM AWARD INCLUDES $10,000 BONUS"}</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
     @font-face{font-family:"Hanken Grotesk";src:url("${art.font}");font-weight:100 900}
@@ -241,9 +241,9 @@ if (!eligible) {
 await mkdir(output, { recursive: true, mode: 0o700 });
 const art = await graphics();
 const { drawProductionHeadline } = await import(pathToFileURL(path.join(repo, "shared/drawProductionHeadline.mjs")).href);
-const { leaderboardScore } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/leaderboard-score.ts")).href);
+const { leaderboardAward } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/leaderboard-score.ts")).href);
 const { teamScore } = await import(pathToFileURL(path.join(repo, "supabase/functions/apex-outbox-dispatcher/team-score.ts")).href);
-const channelScore = leaderboardScore(report.total_ap, report.agent_count);
+const channelScore = leaderboardAward(report.total_ap, report.agent_count);
 // Existing owner overrides already store the final poster amount.
 const teamAward = report.saved_award_total ?? teamScore(report.total_ap);
 const priorChannelRoster = new Set(report.producers.filter(p => p.ap >= 8000).slice(0, 3).map(p => p.id));
@@ -317,7 +317,7 @@ try {
         await page.setContent(poster({ report, art, teamAward, ...variation, channelScore }));
         await page.evaluate(() => document.fonts.ready);
         if (variation.team) {
-          await page.locator("#production-headline").evaluate(drawProductionHeadline, { text: "Team Score" });
+          await page.locator("#production-headline").evaluate(drawProductionHeadline, { text: "Team Award" });
         }
         publicPng = await posterPng(page);
       }

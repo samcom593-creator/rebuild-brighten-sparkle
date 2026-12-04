@@ -160,7 +160,7 @@ function RecruitingFunnelPanel({ viewerId, accessKey, onClients }: { viewerId: s
       })}</div>
       <p className="mt-3 text-xs text-muted-foreground">All-time counts exclude marked duplicates. Each percentage uses the same application total; milestones can be recorded independently.</p>
     </QueryState>
-    <Card><CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold">Move the bottleneck</p><p className="mt-1 text-xs text-muted-foreground">Open the recruiting pipeline to contact, license, and activate the people represented here.</p></div><Button asChild variant="outline"><Link to="/dashboard/recruiting">Manage applicants</Link></Button></CardContent></Card>
+    <Card><CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold">Move the bottleneck</p><p className="mt-1 text-xs text-muted-foreground">Follow up with applicants or find licensed hires who still need an onboarding meeting.</p></div><Button asChild variant="outline"><Link to="/dashboard/recruiting">Manage applicants</Link></Button><Button asChild variant="outline"><Link to="/dashboard/recruiting/interviews?tab=onboarding">Onboarding meetings</Link></Button></CardContent></Card>
   </div>;
 }
 

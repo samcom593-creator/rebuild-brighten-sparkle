@@ -10,11 +10,11 @@ Deno.test("team deals count policies once and every producer shows credited AP d
     week:{totalAP:58977.72,agentCount:13}, month:{totalAP:88123.45,agentCount:17} };
   const discord = discordDealBoard(later);
   for (const output of [slackDealBoard(later), JSON.stringify(discord.payload)]) {
-    assert(output.includes("Team deals: 2 · $12,200.24 team award"));
+    assert(output.includes("Team deals: 2 · Team production · $12,200.24 recognition total"));
     assert(output.includes("Jordan · 2 deals · $1,400.24 AP") && output.includes("Taylor · 1 deal · $800.00 AP"));
-    assert(output.includes("$12,200.24 team award"));
+    assert(output.includes("Team production · $12,200.24 recognition total"));
     assert(!/bonus|cushion|adjustment/i.test(output));
-    assert(output.includes("$68,977.72 team award") && output.includes("$98,123.45 team award"));
+    assert(output.includes("Team production · $68,977.72 recognition total") && output.includes("Team production · $98,123.45 recognition total"));
     assert(!output.includes("$2,200.24") && !output.includes("$58,977.72") && !output.includes("$88,123.45"));
     assert(!/team score|points/i.test(output));
   }
@@ -31,5 +31,5 @@ Deno.test("an oversized Discord leaderboard includes every producer, their deals
   assert(result.payload.embeds[0].description.length <= 4096);
   const text = await result.attachments![0].blob.text();
   assert(text.includes("220. Sample Producer 220 · 1 deal · $100.00 AP"));
-  assert(text.includes("Team deals: 220 · $32,000 team award"));
+  assert(text.includes("Team deals: 220 · Team production · $32,000 recognition total"));
 });

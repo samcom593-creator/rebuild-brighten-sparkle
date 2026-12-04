@@ -83,12 +83,12 @@ describe("BoardLive", () => {
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
     expect(screen.getByText("Ranked by today’s posted annual premium.")).toBeInTheDocument();
     expect(db.calls.find((c) => c.fn === "leaderboard_team_board")?.args).toEqual({ p_start: "2026-10-29", p_end: "2026-10-30" });
-    const totals = await screen.findByRole("region", {name:"Team award"});
+    const totals = await screen.findByRole("region", {name:"Team production"});
     expect(await within(totals).findByText("$89,609.00")).toBeInTheDocument();
     expect(screen.queryByText(/team bonus|includes.*10,000/i)).toBeNull();
     expect(document.body).not.toHaveTextContent(/\bpoints?\b/i);
     expect(within(totals).getByText("Team deals · 47")).toBeInTheDocument();
-    expect(screen.getByText("$47,766")).toBeInTheDocument();
+    expect(screen.queryByText("$47,766")).not.toBeInTheDocument();
     expect(screen.getByText("3 cheers")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/lead spend/i);
     expect(screen.getByText(/Jontay Taylor leads · next milestone \$45,000/)).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe("BoardLive", () => {
     db.board = payload(false);
     renderBoard();
     await screen.findByText("Jontay Taylor");
-    expect(screen.getByText("Est. earnings")).toBeInTheDocument();
+    expect(screen.queryByText("Est. earnings")).not.toBeInTheDocument();
     expect(screen.getAllByText("Est. income")).toHaveLength(2);
     expect(screen.getByText(/Estimated income uses 80%/)).toBeInTheDocument();
     expect(screen.getByText("$33,046")).toBeInTheDocument();

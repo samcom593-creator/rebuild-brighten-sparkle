@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ClipboardCheck, Clock, Download, KeyRound, Link2, Mail, MoreHorizontal, Phone, RefreshCw, Send, ShieldCheck, Undo2, UserPlus, Users } from "lucide-react";
+import { ChevronDown, ClipboardCheck, Clock, Network, Download, KeyRound, Link2, Mail, MoreHorizontal, Phone, RefreshCw, Send, ShieldCheck, Undo2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -31,6 +31,7 @@ import { TeamAttendance } from "@/components/team/TeamAttendance";
 import { BringBackList } from "@/components/team/BringBackList";
 import { ContractingCallList } from "@/components/team/ContractingCallList";
 import { LicensedHireClockTab } from "@/components/team/LicensedHireClockTab";
+import { TeamMap } from "@/components/team/TeamMap";
 import { TeamList } from "@/components/team/TeamList";
 import { TeamCheckInDeadlines, TeamCheckInPanel, useTeamCheckins } from "@/components/team/TeamCheckInPanel";
 import { TeamPersonDrawer, type TeamPersonManage } from "@/components/team/TeamPersonDrawer";
@@ -57,9 +58,10 @@ interface RosterContact {
   phone: string | null;
 }
 
-type Mode = "team" | "deadlines" | "bring_back" | "attendance" | "work" | "link" | "clock" | "logins";
+type Mode = "team" | "map" | "deadlines" | "bring_back" | "attendance" | "work" | "link" | "clock" | "logins";
 const VIEWS: Array<{ key: Mode; label: string; param: string; icon: typeof Users; adminOnly?: boolean; adminOrManager?: boolean }> = [
   { key: "team", label: "Team", param: "team", icon: Users },
+  { key: "map", label: "Team map", param: "map", icon: Network },
   { key: "deadlines", label: "Deadlines", param: "deadlines", icon: Clock, adminOrManager: true },
   // MP-TEAM-BRING-BACK (2026-11-27). Sam: "the ones that I can bring back with contracts and all." Everyone off the roster
   // who holds a contract, wrote business or holds Sam's Ethos contract with no account here (src/components/team/BringBackList.tsx).
@@ -202,10 +204,10 @@ export default function DashboardCRM() {
     void queryClient.invalidateQueries({ queryKey: ["crm-agent-profile-facts"] });
   }, [queryClient]);
 
-  // Roles with no contracting access only ever see the list; the owner alone sees Logins.
+  // The roster and its map share permissions. Other views require workspace access.
   const requested = modeFromParam(searchParams.get("view")) ?? "team";
-  const views = VIEWS.filter((v) => (!v.adminOnly || isAdmin) && (!v.adminOrManager || isAdmin || isManager));
-  const mode: Mode = team.contractingEnabled && views.some((v) => v.key === requested) ? requested : "team";
+  const views = VIEWS.filter((v) => (team.contractingEnabled || v.key === "team" || v.key === "map") && (!v.adminOnly || isAdmin) && (!v.adminOrManager || isAdmin || isManager));
+  const mode: Mode = views.some((v) => v.key === requested) ? requested : "team";
   const showView = (m: Mode) => {
     const next = new URLSearchParams(searchParams);
     if (m === "team") next.delete("view");
@@ -435,6 +437,10 @@ export default function DashboardCRM() {
           </div>
         ) : null}
 
+        {mode === "map" && !team.contractingEnabled && <Button variant="outline" className="self-start" onClick={() => showView("team")}>Back to team roster</Button>}
+        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={rows} onOpen={team.openPerson} />
+          : rosterStatus === "error" ? <p role="alert">The team map could not load. <Button variant="outline" onClick={() => void rosterQuery.refetch()}>Retry</Button></p>
+          : <p role="status">Loading team hierarchy…</p>)}
         {mode === "team" ? (
           <TeamList
             members={members}
@@ -473,9 +479,9 @@ export default function DashboardCRM() {
           <ContractingCallList />
         ) : mode === "clock" ? (
           <LicensedHireClockTab onOpenPerson={team.openPerson} />
-        ) : (
+        ) : mode === "logins" ? (
           <TeamEngagementPanel defaultOpen />
-        )}
+        ) : null}
       </div>
 
       <TeamPersonDrawer

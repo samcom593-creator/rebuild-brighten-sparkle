@@ -1,3 +1,4 @@
+import { RaceMeter } from "@/components/competition/RaceMeter";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
@@ -34,6 +35,7 @@ export function CarrierContractsPanel({ agentId, readOnly = false }: { agentId: 
 
   if (!canSee || !agentId) return null;
   const s = query.data;
+  const eligibleCarriers = RECEIPT_CARRIERS.filter(carrier => carrier.key !== "ahl" || !s?.ahl_exempt);
 
   const toggle = async (carrier: ReceiptCarrierKey, next: boolean) => {
     if (readOnly || inFlight.current) return;
@@ -68,6 +70,7 @@ export function CarrierContractsPanel({ agentId, readOnly = false }: { agentId: 
         </p>
       ) : s ? (
         <div className="flex flex-col gap-2">
+          <RaceMeter title="Carrier receipt progress" tone="teal" value={eligibleCarriers.filter(carrier => s[carrier.key]).length} target={eligibleCarriers.length} detail="Verified receipts for applicable carriers in this tracker" />
           {RECEIPT_CARRIERS.map((c) => {
             if (c.key === "ahl" && s.ahl_exempt) {
               return (

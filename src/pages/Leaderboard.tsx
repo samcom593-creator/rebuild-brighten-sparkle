@@ -41,6 +41,7 @@ import { useSetCheer, useTeamBoard } from "@/hooks/useTeamBoard";
 import { useAgencyGrowthBoard, useRecruitingBoard } from "@/hooks/useRecruitingBoard";
 import { celebrate } from "@/lib/celebrate";
 import { BUSINESS_TIMEZONE } from "@/lib/dateUtils";
+import { BoardPodium } from "@/components/competition/BoardPodium";
 import { personInitials } from "@/lib/personInitials";
 import { TONE_CLASS, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
@@ -218,6 +219,7 @@ function SalesRow({
   const shownName = row.name ?? "this agent";
   return (
     <motion.li
+      id={"galaxy-standing-" + row.agentKey} tabIndex={-1}
       data-place={row.rank}
       data-viewer={row.isViewer || undefined}
       layout="position"
@@ -370,6 +372,7 @@ function SalesBoardBody({
           <strong className="text-xl tabular-nums text-foreground">{exactPremium.format(todayPremium)}</strong>
         </section>
       )}
+      <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 
       {board.minimum > 0 && <div className="flex items-start gap-3 rounded-xl border border-tone-gold/35 bg-card px-4 py-3">
@@ -462,10 +465,11 @@ function AgencyGrowthBoardView({ window, when, customInstants }: { window: Board
     >
       {query.data?.length ? (
         <section aria-label="Agency rankings" className="space-y-3">
+          <BoardPodium unit="Agency recruits" entries={query.data.slice(0, 3).map(row => ({ id: row.agency_id, name: row.agency_name, rank: row.rank, value: row.recruits }))} />
           <p className="text-sm text-muted-foreground">Ranked by recruits in these dates. Hires and client referrals break ties. Downline counts show the current active team.</p>
           <RevealList as="ol" className="growth-board-rows divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {query.data.map((row) => (
-              <li key={row.agency_id} className="growth-board-row px-3 py-3 sm:px-5" data-place={row.rank} data-podium={row.rank <= 3 || undefined}>
+              <li key={row.agency_id} id={"galaxy-standing-" + row.agency_id} tabIndex={-1} className="growth-board-row px-3 py-3 sm:px-5" data-place={row.rank} data-podium={row.rank <= 3 || undefined}>
                 <div className="flex items-center gap-3">
                   <RankMark rank={row.rank} />
                   <div className="min-w-0 flex-1">
@@ -506,6 +510,7 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
     >
       {query.data ? (
         <div className="space-y-3">
+          <BoardPodium unit={kind === "referrals" ? "Referred applicants" : "Recruits"} entries={query.data.rows.slice(0, 3).map(row => ({ id: row.ownerId, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.applications }))} />
           {query.data.capped ? (
             <p role="status" className="rounded-xl border border-tone-warm/35 bg-tone-warm/8 px-4 py-3 text-[15px] text-foreground">
               This window has more applications than one read returns, so these counts may be low.
@@ -513,7 +518,7 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
           ) : null}
           <RevealList as="ol" className="growth-board-rows divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {query.data.rows.map((row) => (
-              <li key={row.ownerId} className="growth-board-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-3 sm:gap-x-4 sm:px-5" data-place={row.rank} data-podium={row.rank <= 3 || undefined}>
+              <li key={row.ownerId} id={"galaxy-standing-" + row.ownerId} tabIndex={-1} className="growth-board-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-3 sm:gap-x-4 sm:px-5" data-place={row.rank} data-podium={row.rank <= 3 || undefined}>
                 <div className="flex items-center gap-2.5">
                   <RankMark rank={row.rank} />
                   <Face name={row.name} url={row.avatarUrl} />

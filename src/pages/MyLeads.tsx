@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
+import { RaceMeter } from "@/components/competition/RaceMeter";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { POS_POLICY_AGE_OPTIONS, LEAD_STATUS_BUTTONS, TIER_STYLE, canDial, flagBadges, formatLabel, isOpenLead, leadStatusLabel, tierLabel, tierLegendFor } from "@/lib/leadBundles";
 import { recordDialTap } from "@/lib/leadDialTap";
@@ -509,6 +510,8 @@ export default function MyLeads() {
           </span>
         </div>
       )}
+      {q.isSuccess && rows.length > 0 && <RaceMeter title="My lead progress" tone="blue" value={myWorked} target={rows.length}
+        detail="Assigned leads with a completed outcome" />}
       {heldCount > 0 && <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="lead-holds">
         {heldCount} lead{heldCount === 1 ? " is" : "s are"} held from contact. Open Held to review the reason; calling and pipeline actions are disabled.
       </div>}

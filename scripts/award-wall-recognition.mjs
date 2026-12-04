@@ -24,9 +24,9 @@ export function weeklyTeamAwards(posted, bonus, hires) {
     const total = (Math.round(posted * 100) + bonus * 100) / 100;
     awards.push({
       file: "weekly-team-production.png",
-      title: total >= 100_000 ? "$100,000 Weekly Team Award" : "Weekly Team Award",
-      value: dollars.format(total), caption: "Team award total",
-      detail: "",
+      title: "Team production",
+      value: dollars.format(total), caption: "Recognition total",
+      detail: total >= 100_000 ? "Six-figure week" : "",
     });
     if (posted >= 100_000) awards.push({
       file: "weekly-posted-milestone.png", title: "$100,000 Posted in One Week", value: dollars.format(100_000),

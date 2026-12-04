@@ -28,8 +28,9 @@ test("recognizes deal volume regardless of leaderboard position", () => {
 
 test("the weekly team award counts the bonus once and distinguishes actual posted premium", () => {
   const award = posted => weeklyTeamAwards(posted, 10_000, {total: 0, licensed: 0});
-  assert.equal(award(89_999.99)[0].title, "Weekly Team Award");
-  assert.equal(award(90_000)[0].title, "$100,000 Weekly Team Award");
+  assert.equal(award(89_999.99)[0].title, "Team production");
+  assert.equal(award(89_999.99)[0].detail, "");
+  assert.equal(award(90_000)[0].detail, "Six-figure week");
   assert.equal(award(96_361.56)[0].value, "$106,361.56");
   assert.doesNotMatch(JSON.stringify(award(96_361.56)), /bonus|cushion|adjustment|posted annual premium/i);
   assert.equal(award(99_999.99).length, 1);

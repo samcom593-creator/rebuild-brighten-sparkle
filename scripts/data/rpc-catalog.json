@@ -15448,6 +15448,36 @@
         "unnamed": false,
         "raw": "p_user uuid"
       }
+    ],
+    "log_team_dashboard_call": [
+      {
+        "all": [
+          "p_id",
+          "p_agent_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "required": [
+          "p_id",
+          "p_agent_id",
+          "p_outcome",
+          "p_note"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_agent_id uuid, p_outcome text, p_note text"
+      }
+    ],
+    "team_dashboard_call_history": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
     ]
   }
 }

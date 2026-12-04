@@ -28,7 +28,7 @@ describe("My Team check-in panel", () => {
       <TeamCheckInPanel member={lead} members={[lead, report]} today="2026-11-30" openPerson={openPerson} />
     </MemoryRouter></QueryClientProvider>);
 
-    expect(screen.getByRole("link", { name: "Record with Fireflies" })).toHaveAttribute("href", "https://app.fireflies.ai/");
+    expect(screen.getByRole("link", { name: "Record check-in" })).toHaveAttribute("href", "/dashboard/team-recording?person=lead");
     expect(await screen.findByText(/Jordan Report · Verify the carrier reply/)).toBeInTheDocument();
     expect(screen.getByText(/1 open · 1 due/)).toBeInTheDocument();
     fireEvent.click(screen.getByText(/Downline · 1 direct/));

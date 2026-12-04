@@ -3,6 +3,32 @@
   "_generated_by": "scripts/refresh-rpc-catalog.sh",
   "_note": "PostgREST resolves an RPC by name AND parameter names. A key the function does not declare is PGRST202, which supabase-js resolves with {error} rather than throwing.",
   "functions": {
+    "set_team_dashboard_contact": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_action"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_action"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_action text"
+      }
+    ],
+    "team_dashboard_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
     "galaxy_recognition_total": [
       {
         "all": [

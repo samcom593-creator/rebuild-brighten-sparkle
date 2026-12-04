@@ -711,7 +711,7 @@ function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, 
   ) : null;
   const checkin = meetingEnabled && theirs ? (
     <Button type="button" variant="outline" className="h-11 w-11 px-0 sm:w-auto sm:px-3"
-      aria-label={`Meet with ${name}`} title="Meet and record with Fireflies" onClick={onOpen}>
+      aria-label={`Meet with ${name}`} title="Open team check-in and recording" onClick={onOpen}>
       <Mic className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Meet</span>
     </Button>
   ) : null;

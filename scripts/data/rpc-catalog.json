@@ -3,6 +3,21 @@
   "_generated_by": "scripts/refresh-rpc-catalog.sh",
   "_note": "PostgREST resolves an RPC by name AND parameter names. A key the function does not declare is PGRST202, which supabase-js resolves with {error} rather than throwing.",
   "functions": {
+    "galaxy_recognition_total": [
+      {
+        "all": [
+          "p_start",
+          "p_end",
+          "p_true"
+        ],
+        "required": [
+          "p_start",
+          "p_end"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date, p_true boolean DEFAULT false"
+      }
+    ],
     "production_discord_recap": [
       {
         "all": [

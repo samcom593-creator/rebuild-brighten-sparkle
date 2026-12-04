@@ -247,7 +247,7 @@ export function AgentCloudHome() {
           {isAdmin && <ProducerFollowUp data={worklist.data} />}
           {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
           <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
-            <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
+            <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
           </div>
 
           <div className="space-y-3">

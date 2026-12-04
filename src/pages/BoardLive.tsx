@@ -1,4 +1,4 @@
-import { teamScore } from "@/lib/teamScore";
+import { TeamRecognitionTotal } from "@/components/leaderboard/TeamRecognitionTotal";
 /**
  * BoardLive (/board): the production board built to be screenshotted and posted.
  *
@@ -24,7 +24,7 @@ import { TonePill } from "@/components/ui/delight/ToneBubble";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { useBrand } from "@/hooks/useBrand";
 import { useTeamBoard } from "@/hooks/useTeamBoard";
-import { boardTotals, formatMoney, formatPostedAP, formatTileMoney, monthName, nextMilestone, plural, rankTone, tenureLabel, type BoardWindow } from "@/lib/leaderboardBoard";
+import { formatMoney, formatPostedAP, formatTileMoney, monthName, nextMilestone, plural, rankTone, tenureLabel, type BoardWindow } from "@/lib/leaderboardBoard";
 import { TONE_CLASS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,6 @@ export default function BoardLive() {
   const query = useTeamBoard(window);
   const board = query.data ?? null;
   const rows = board?.rows ?? [];
-  const totals = boardTotals(rows);
   const showEstimate = Boolean(board?.incomeBasis) && rows.some((r) => r.estEarnings !== null);
   const totalEstimate = showEstimate && rows.every((r) => r.estEarnings !== null) ? rows.reduce((sum, r) => sum + (r.estEarnings ?? 0), 0) : null;
   const leader = rows[0] ?? null;
@@ -70,25 +69,17 @@ export default function BoardLive() {
         </div>
         {board && board.access === "team" ? (
           <dl className="grid grid-cols-3 gap-3 sm:flex sm:gap-8">
-            <div>
-              <dt className="text-[13px] font-semibold text-muted-foreground">Team award (dollars)</dt>
-              <dd className="text-xl font-bold tabular-nums text-foreground sm:text-3xl"><CountUp value={teamScore(totals.sales)} format={formatMoney} /></dd>
-              <dd className="text-xs text-muted-foreground">{plural(totals.agents, "agent")} on the board</dd>
-            </div>
             {totalEstimate !== null ? (
               <div>
                 <dt className="text-[13px] font-semibold text-muted-foreground">Est. earnings</dt>
                 <dd className="text-xl font-bold tabular-nums text-tone-good sm:text-3xl"><CountUp value={totalEstimate} format={formatTileMoney} /></dd>
               </div>
             ) : null}
-            <div>
-              <dt className="text-[13px] font-semibold text-muted-foreground">Team deals</dt>
-              <dd className="text-xl font-bold tabular-nums text-foreground sm:text-3xl"><CountUp value={totals.deals} /></dd>
-              <dd className="text-xs text-muted-foreground">Ranked producer deal credits</dd>
-            </div>
           </dl>
         ) : null}
       </header>
+
+      {board?.access === "team" && <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} />}
 
       <QueryState
         {...describeQuery(query)}
@@ -202,14 +193,13 @@ export default function BoardLive() {
         ) : null}
       </QueryState>
 
-      <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
-        The team award includes the ranked producers’ posted annual premium plus the $10,000 team bonus.
-        {showEstimate
-          ? board?.incomeBasis === "contract"
-            ? " Estimated income uses recorded contract rates."
-            : " Estimated income uses 80% of posted annual premium."
-          : null}
-      </p>
+      {showEstimate && (
+        <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
+          {board?.incomeBasis === "contract"
+            ? "Estimated income uses recorded contract rates."
+            : "Estimated income uses 80% of posted annual premium."}
+        </p>
+      )}
     </div>
   );
 }

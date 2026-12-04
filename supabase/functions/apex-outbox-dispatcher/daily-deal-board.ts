@@ -33,13 +33,13 @@ function boardParts(board: DealBoard) {
   const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)} · ${dollars.format(board.sale.ap)} AP`;
   const title = `Daily leaderboard · ${dateLabel(board.day)}`;
   const award = leaderboardAward(board.totalAP, board.leaders.length);
-  const summary = `Team deals: ${board.totalDeals} · ${dollars.format(board.totalAP)} posted AP · ${award.amount} team award (includes $10,000 bonus)`;
+  const summary = `Team deals: ${board.totalDeals} · ${award.amount} team award`;
   const periods = [];
   for (const period of ["week", "month"] as const) {
     const total = board[period];
     if (total) periods.push({
       name: period === "week" ? "Week to date" : "Month to date",
-      value: `${dollars.format(total.totalAP)} posted AP · ${leaderboardAward(total.totalAP, total.agentCount, period).summary}`,
+      value: leaderboardAward(total.totalAP, total.agentCount, period).summary,
     });
   }
   const ranks = board.leaders.map((row, i) =>

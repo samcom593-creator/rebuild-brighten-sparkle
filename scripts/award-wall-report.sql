@@ -13,8 +13,6 @@ with edition as materialized (
     and p.annual_premium > 0 and d.agent_id is not null and d.posted_at is not null
   order by d.posted_at, d.id limit 1
 )
-select data || jsonb_build_object('ranked', ranked.producers, 'team_deals', (
-    select count(distinct c.source_key) from jsonb_to_recordset(galaxy_operations.deal_board_credits($DAY::date)) c(source_key text)
-  ), 'opener', (select to_jsonb(opener) from opener),
+select data || jsonb_build_object('ranked', ranked.producers, 'team_deals', team.team_deals, 'total_ap', team.posted_ap, 'opener', (select to_jsonb(opener) from opener),
   'saved_award_total', (select amount from galaxy_operations.production_poster_amounts where day=$DAY::date))
-from edition cross join ranked;
+from edition cross join ranked cross join galaxy_operations.team_policy_totals($DAY::date,$DAY::date+1) team;

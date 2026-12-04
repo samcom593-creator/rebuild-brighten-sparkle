@@ -14290,6 +14290,18 @@
         "raw": "p_id uuid, p_agent_id uuid, p_outcome text, p_note text"
       }
     ],
+    "team_dashboard_return_plans": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
     "team_dashboard_call_history": [
       {
         "all": [

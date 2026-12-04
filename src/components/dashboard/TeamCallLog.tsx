@@ -10,6 +10,9 @@ import { errorMessage } from "@/lib/queryState";
 const outcomes = {
   spoke: "Spoke",
   callback_requested: "Callback requested",
+  coming_back: "Coming back",
+  not_returning: "Not coming back",
+  undecided: "Undecided",
   no_answer: "No answer",
   left_voicemail: "Left voicemail",
   wrong_number: "Wrong number",
@@ -62,7 +65,9 @@ export default function TeamCallLog({ agentId, name, viewer, onClose }: {
     onSuccess: (entry) => {
       client.setQueryData<CallResult[]>(key, (prev) => [entry, ...(prev ?? []).filter((item) => item.id !== entry.id)].slice(0, 20));
       void client.invalidateQueries({ queryKey: key });
-      if (entry.outcome === "spoke" || entry.outcome === "callback_requested") {
+      const returnDecision = ["coming_back", "not_returning", "undecided"].includes(entry.outcome);
+      if (returnDecision) void client.invalidateQueries({ queryKey: ["hire-return-plans", viewer] });
+      if (returnDecision || entry.outcome === "spoke" || entry.outcome === "callback_requested") {
         void client.invalidateQueries({ queryKey: ["dashboard-contacts", viewer] });
         void client.invalidateQueries({ queryKey: ["team-checkins", viewer] });
       }

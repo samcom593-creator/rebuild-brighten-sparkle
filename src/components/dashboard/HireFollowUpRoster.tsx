@@ -1,3 +1,4 @@
+import { HireReturnFilter, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
 import { ContactRow } from "@/components/dashboard/DashboardContactActions";
 import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { useQuery } from "@tanstack/react-query";
@@ -50,7 +51,9 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
     },
   });
 
-  const hires = query.data?.hires.filter((hire) => !licensedOnly || hire.licensed) ?? [];
+  const cohort = query.data?.hires.filter((hire) => !licensedOnly || hire.licensed) ?? [];
+  const returnFilter = useHireReturnFilter(withContacts ? viewer : undefined, cohort.map((hire) => hire.agent_id));
+  const hires = cohort.filter((hire) => returnFilter.includes(hire.agent_id));
   const contacts = useDashboardContacts(withContacts ? viewer : undefined, hires.filter((hire) => hire.active).map((hire) => hire.agent_id));
   const title = licensedOnly ? "Today's licensed hires" : "Hire follow-ups";
 
@@ -58,7 +61,8 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
     <section aria-label={title} className="mb-4 space-y-2 rounded-lg border border-border p-3">
       <h3 className="font-semibold">{title}</h3>
       <QueryState {...describeQuery(query)} label="hire follow-ups" onRetry={() => void query.refetch()}>
-        {query.data && (
+        {query.data && withContacts && viewer && <HireReturnFilter filter={returnFilter} count={hires.length} />}
+        {query.data && !returnFilter.waiting && (
           <ul className="divide-y divide-border" aria-label="Confirmed hires">
             {hires.map((hire) => (
               <li key={hire.agent_id} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -80,7 +84,7 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
                 {withContacts && viewer && hire.active && <div className="sm:col-span-2"><ContactRow query={contacts} viewer={viewer} id={hire.agent_id} today={query.data.today} /></div>}
               </li>
             ))}
-            {hires.length === 0 && <li className="py-2 text-sm text-muted-foreground">{licensedOnly ? "No confirmed licensed hires today." : "No confirmed hires in this date range."}</li>}
+            {hires.length === 0 && <li className="py-2 text-sm text-muted-foreground">{returnFilter.active ? "No hires match this return plan." : licensedOnly ? "No confirmed licensed hires today." : "No confirmed hires in this date range."}</li>}
           </ul>
         )}
       </QueryState>

@@ -45,6 +45,36 @@ drop trigger if exists guard_recorded_license_expiry on public.agents;
 create trigger guard_recorded_license_expiry before update of license_expires_at on public.agents
   for each row execute function galaxy_operations.guard_recorded_license_expiry();
 
+-- Contracting evidence relies on the verified agent mirror remaining trusted.
+-- Own-row profile UPDATE is otherwise allowed, so an agent must not restore that
+-- mirror after changing NPN. The existing self-profile RPC already clears both
+-- fields; authorized SECURITY DEFINER verifiers and service writes keep working.
+create or replace function galaxy_operations.guard_npn_verification()
+returns trigger language plpgsql set search_path='' as $$
+begin
+  if current_user not in ('authenticated','anon') or coalesce(public.is_owner(),false) then
+    return new;
+  end if;
+  if tg_op='UPDATE' and new.nipr_number is distinct from old.nipr_number then
+    new.nipr_verified := false;
+    new.nipr_verified_at := null;
+    return new;
+  end if;
+  if tg_op='INSERT' then
+    if new.nipr_verified is true or new.nipr_verified_at is not null then
+      raise insufficient_privilege using message='NPN verification requires an authorized verifier.';
+    end if;
+  elsif row(new.nipr_verified,new.nipr_verified_at) is distinct from row(old.nipr_verified,old.nipr_verified_at)
+    and (new.nipr_verified is true or new.nipr_verified_at is not null) then
+    raise insufficient_privilege using message='NPN verification requires an authorized verifier.';
+  end if;
+  return new;
+end $$;
+revoke all on function galaxy_operations.guard_npn_verification() from public,anon,authenticated;
+drop trigger if exists guard_npn_verification on public.agents;
+create trigger guard_npn_verification before insert or update of nipr_number,nipr_verified,nipr_verified_at on public.agents
+  for each row execute function galaxy_operations.guard_npn_verification();
+
 -- Training belongs inside the workspace. Login depends only on the existing
 -- staffing approval and active identity; no lesson or film is an admission gate.
 create or replace function public.galaxy_workspace_admitted()

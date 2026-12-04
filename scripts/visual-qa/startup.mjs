@@ -132,6 +132,13 @@ try {
             const ready = async () => {
               if (target === "dashboard") {
                 await page.getByRole("heading", { name: /^Welcome back,/ }).waitFor({ timeout: 12_000 });
+                // PageHeader intentionally discloses secondary actions on
+                // phones. Exercise that real control; its click stays inside
+                // the same click-to-usable/recovery measurement below.
+                if (device === "mobile") {
+                  const header = page.locator("header").filter({ has: page.getByRole("heading", { name: /^Welcome back,/ }) });
+                  await header.getByRole("button", { name: "More (1)", exact: true }).click();
+                }
                 await page.getByRole("link", { name: "Log numbers", exact: true }).waitFor({ timeout: 2_000 });
               } else {
                 await page.getByRole("heading", { name: "My Leads", exact: true }).waitFor({ timeout: 12_000 });
@@ -174,7 +181,12 @@ try {
             if (evidence.mounts.some(mount => mount.at < evidence.membershipSettledAt)) problems.push("Private page mounted before membership confirmation");
             if (target === "leads" && evidence.inventoryReads.some(at => at < evidence.leadAccessSettledAt)) problems.push("Lead inventory fetched before the access verdict");
             if (evidence.unexpectedWrites.length) problems.push(`Unexpected write attempts: ${evidence.unexpectedWrites.join(", ")}`);
-          } catch (error) { problems.push(error.message); }
+          } catch (error) {
+            problems.push(error.message);
+            evidence ??= await page.evaluate(() => window.__startupQa).catch(() => null);
+            await page.screenshot({ path: path.join(output, `${name}-failed.png`), fullPage: true })
+              .catch(captureError => problems.push(`Failure screenshot unavailable: ${captureError.message}`));
+          }
           finally {
             if (errors.length) problems.push(...errors);
             if (external.length) problems.push("Fixture attempted an external request");

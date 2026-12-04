@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 // Synthetic production stays in this disposable database. Exercise the real
 // admission RPCs and existing RLS policies without manufacturing course passes.
@@ -163,6 +164,15 @@ export async function verifyProducerCourseExemption({db,id,value,migration,watch
 // The final policy moves training and verified licensing to Leads. The earlier
 // fixture above remains a regression test for the historical migration order.
 export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasses}) {
+  function sourceFunction(file,name) {
+    const source=migration(file);
+    const start=source.search(new RegExp("create (?:or replace )?function public\\."+name+"\\(","i"));
+    assert.ok(start>=0,"Missing production function "+name);
+    const rest=source.slice(start);
+    const delimiter=rest.match(/\$[a-zA-Z_]*\$/)?.[0];
+    assert.ok(delimiter);
+    return rest.slice(0,rest.indexOf(delimiter,rest.indexOf(delimiter)+delimiter.length)+delimiter.length+1);
+  }
   await db.exec("reset role");
   await db.exec(`
     alter table public.agents add column nipr_number text, add column nipr_verified boolean default false,
@@ -171,7 +181,8 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
       add column license_states text[], add column licensed_at timestamptz,
       add column contracting_contact_name text, add column eo_policy_number text,
       add column eo_expires_at date, add column eo_certificate_url text,
-      add column eft_ready boolean, add column created_at timestamptz default now();
+      add column eft_ready boolean, add column created_at timestamptz default now(),
+      add column invited_by_manager_id uuid, add column manager_id uuid;
     alter table public.applications add column nipr_number text, add column nipr_verified boolean default false,
       add column nipr_verified_at timestamptz;
     create table public.notification_log(notification_type text,status text,metadata jsonb,created_at timestamptz);
@@ -179,7 +190,9 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
       npn_verified_at timestamptz,npn_verified_source text,npn_verified_by uuid,
       license_verified_at timestamptz,license_evidence_ref text,license_verified_by uuid);
     create type public.license_status as enum ('licensed','unlicensed','pending');
+    create domain public.app_role as text check(value in ('admin','manager','agent','va_manager','va','recruiter'));
     create table public.profiles(user_id uuid,email text,created_at timestamptz default now());
+    create table public.contracting_intakes(agent_id uuid,email text,npn text);
     create table public.audit_log(action text,actor_role text,actor_user_id uuid,
       entity_type text,entity_id text,before_data jsonb,after_data jsonb);
   `);
@@ -189,6 +202,11 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
   // Use the production self-service reader/writer, not a substitute function.
   // Its SECURITY DEFINER update path must obey the same expiry boundary.
   await db.exec(migration("20260902190000_agent_self_profile_rpc.sql"));
+  await db.exec(sourceFunction("20260812140000_apex_contracting_intake.sql","fn_normalize_contracting_npn"));
+  // A domain keeps the pre-existing text-role fixture compatible with the exact
+  // production has_role predicate and catalog-captured policy expressions.
+  await db.exec(sourceFunction("20260110020505_c77cf6c5-2796-4b4b-ae09-876e386c3fbc.sql","has_role"));
+  await db.exec(migration("20260317032216_59c5ecff-1866-44f2-82b5-341082e6c03f.sql"));
   const leadTables=["lead_bundles","lead_bundle_items","lead_bundle_grants","lead_bundle_events","lead_item_recordings"];
   for (const table of leadTables) {
     await db.exec(`create table public.${table}(id integer primary key,fixture text);
@@ -405,14 +423,14 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
   await assert.rejects(()=>route("/rpc/my_lead_bundles"),/license|training|course|leads/i);
   await privateRows(1); // Existing staff lead administration remains available.
 
-  // Give the synthetic novice real own-row write permission. A rejection here
-  // must come from the historical-sale trigger, not an incidental missing grant.
+  // Use the catalog-captured production policies, including permissive own-row
+  // UPDATE and the restrictive agents_update_scoped rule. Keep NPN itself outside
+  // SELECT permissions, just as the production column lockdown does.
   await db.exec("reset role");
   await db.exec(`grant usage on schema auth to authenticated;
-    grant select(id,user_id,first_deal_at,display_name,license_expires_at),insert,update on public.agents to authenticated;
-    alter table public.agents enable row level security;
-    create policy producer_course_fixture_own_write on public.agents for all to authenticated
-      using(user_id=auth.uid()) with check(user_id=auth.uid());`);
+    grant select(id,user_id,first_deal_at,display_name,license_expires_at,nipr_verified,nipr_verified_at),insert,update on public.agents to authenticated;
+    grant select on public.user_roles to authenticated;`);
+  await db.exec(readFileSync(new URL("../../fixtures/personal-task-agents-policies.sql",import.meta.url),"utf8"));
   await signIn(61);
   assert.equal((await access()).has_recorded_sale,false);
   await db.query("update agents set display_name='A real profile update' where id=$1",[id(61)]);
@@ -439,6 +457,44 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
   await db.query("insert into agents(id,user_id,first_deal_at) values($1,$2,'2023-01-01')",[id(60600),id(60)]);
   await db.query("update agents set first_deal_at='2022-01-01' where id=$1",[id(60600)]);
   assert.ok(await value("select first_deal_at from agents where id=$1",[id(60600)]),"The verified owner retains direct historical correction access");
+
+  // A prior contracting receipt belongs to the verified identity at review time.
+  // The real self-profile RPC clears its mirror when the user changes NPN; the
+  // user's otherwise-permitted direct UPDATE must not promote it again.
+  await signIn(66);
+  assert.equal((await access()).allowed,true);
+  const changedNpn=await value("select public.update_my_agent_profile($1::jsonb)",[{nipr_number:"7654366"}]);
+  assert.equal(changedNpn.nipr_verified,false);
+  assert.equal(changedNpn.nipr_verified_at,null);
+  assert.equal((await access()).allowed,false);
+  assert.equal(await value("select has_column_privilege('authenticated','public.agents','nipr_verified','UPDATE')"),true);
+  assert.equal(await value("select has_column_privilege('authenticated','public.agents','nipr_number','SELECT')"),false);
+  const refusesVerificationForgery=async write=>assert.rejects(write,error=>{
+    assert.equal(error.code,"42501");
+    assert.match(error.message,/NPN verification.*authorized/i);
+    assert.doesNotMatch(error.message,/permission denied for (table|schema)/i);
+    return true;
+  });
+  await refusesVerificationForgery(()=>db.query("update agents set nipr_verified=true where id=$1",[id(66)]));
+  await refusesVerificationForgery(()=>db.query("update agents set nipr_verified_at=now() where id=$1",[id(66)]));
+  assert.equal((await access()).allowed,false,"Old contracting evidence cannot verify a changed NPN");
+
+  await signIn(60);
+  await db.query("update agents set nipr_verified=true,nipr_verified_at=now() where id=$1",[id(66)]);
+  await signIn(66);
+  assert.equal((await access()).allowed,true,"The existing administrator verification path remains available");
+  await db.query("update agents set nipr_number='7654367' where id=$1",[id(66)]);
+  const directlyChangedNpn=await value("select public.my_agent_profile()");
+  assert.equal(directlyChangedNpn.nipr_verified,false);
+  assert.equal(directlyChangedNpn.nipr_verified_at,null);
+  assert.equal((await access()).allowed,false,"A direct NPN change invalidates trusted mirror fields");
+  await db.query("update agents set nipr_number='7654368',nipr_verified=true,nipr_verified_at=now() where id=$1",[id(66)]);
+  assert.equal((await value("select public.my_agent_profile()")).nipr_verified,false,"A combined direct edit cannot preserve verification");
+  assert.equal((await access()).allowed,false);
+  await owner("update agents set nipr_verified=true,nipr_verified_at=now() where id=$1",[id(66)]);
+  assert.equal((await access()).allowed,true,"Trusted server verification still works");
+  await signIn(94);
+  assert.equal((await access()).allowed,true,"Registry evidence still works without a copied agent verification flag");
 
   // Even inside the actual SECURITY DEFINER profile RPC, the authenticated role
   // cannot clear/extend an existing expiry and revive a stale verified receipt.
@@ -476,6 +532,7 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
   assert.equal((await access()).allowed,false);
   await db.exec("reset role; grant select,update on public.agents to service_role; alter role service_role bypassrls; set role service_role");
   await db.query("update agents set license_expires_at='2099-12-31' where id=$1",[id(67)]);
+  await db.query("update agents set nipr_verified=true,nipr_verified_at=now() where id=$1",[id(66)]);
   await signIn(67);
   assert.equal((await access()).allowed,true,"Trusted service verification can extend expiry");
 
@@ -485,5 +542,5 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
   await db.exec("reset role; set role anon");
   await assert.rejects(()=>access(),/permission denied/);
   await assert.rejects(()=>value("select public.galaxy_leads_admitted()"),/permission denied/);
-  console.log("Verified unrestricted eligible login, separate verified-license and sales-course Leads gates, trusted registry/staff evidence, producer course exemption, owner/staff administration, expired and spoofed proof rejection, protected first-sale history and recorded expiry through the actual self-profile RPC, saved completion, direct API/RLS denial and preserved account controls.");
+  console.log("Verified unrestricted eligible login, separate verified-license and sales-course Leads gates, trusted registry/staff evidence, producer course exemption, owner/staff administration, expired and spoofed proof rejection, protected first-sale history, NPN verification and recorded expiry through the actual self-profile RPC and catalog policies, saved completion, direct API/RLS denial and preserved account controls.");
 }

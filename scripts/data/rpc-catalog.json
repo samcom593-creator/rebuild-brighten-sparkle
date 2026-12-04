@@ -8849,6 +8849,21 @@
         "raw": ""
       }
     ],
+    "galaxy_recognition_total": [
+      {
+        "all": [
+          "p_start",
+          "p_end",
+          "p_true"
+        ],
+        "required": [
+          "p_start",
+          "p_end"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date, p_true boolean DEFAULT false"
+      }
+    ],
     "galaxy_require_workspace": [
       {
         "all": [],
@@ -12022,6 +12037,18 @@
         ],
         "unnamed": false,
         "raw": "p_agent_id uuid"
+      }
+    ],
+    "production_discord_recap": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
       }
     ],
     "production_period_totals": [

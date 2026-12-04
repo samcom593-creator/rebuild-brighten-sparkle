@@ -21,6 +21,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args: Record<string, unknown> = {}) => {
       db.calls.push({ fn, args });
+      if (fn === "galaxy_recognition_total") return Promise.resolve({ data: {amount:89609, deals:47}, error:null });
       if (fn === "leaderboard_team_board") return Promise.resolve({ data: db.board, error: null });
       return Promise.resolve({ data: null, error: null });
     },
@@ -34,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     removeChannel: () => {},
   },
 }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "viewer" } }) }));
 vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), prefersReducedMotion: () => true }));
 
 import BoardLive from "@/pages/BoardLive";
@@ -82,13 +83,12 @@ describe("BoardLive", () => {
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
     expect(screen.getByText("Ranked by today’s posted annual premium.")).toBeInTheDocument();
     expect(db.calls.find((c) => c.fn === "leaderboard_team_board")?.args).toEqual({ p_start: "2026-10-29", p_end: "2026-10-30" });
-    const totals = screen.getByText("Team award (dollars)").closest("dl") as HTMLElement;
-    expect(within(totals).getByText("$89,609")).toBeInTheDocument();
-    expect(screen.getByText(/plus the \$10,000 team bonus/)).toBeInTheDocument();
+    const totals = await screen.findByRole("region", {name:"Team award"});
+    expect(await within(totals).findByText("$89,609.00")).toBeInTheDocument();
+    expect(screen.queryByText(/team bonus|includes.*10,000/i)).toBeNull();
     expect(document.body).not.toHaveTextContent(/\bpoints?\b/i);
-    expect(within(totals).getByText("2 agents on the board")).toBeInTheDocument();
-    expect(within(totals).getByText("47")).toBeInTheDocument();
-    expect(within(totals).getByText("$47,766")).toBeInTheDocument();
+    expect(within(totals).getByText("Team deals · 47")).toBeInTheDocument();
+    expect(screen.getByText("$47,766")).toBeInTheDocument();
     expect(screen.getByText("3 cheers")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/lead spend/i);
     expect(screen.getByText(/Jontay Taylor leads · next milestone \$45,000/)).toBeInTheDocument();

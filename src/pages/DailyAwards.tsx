@@ -62,7 +62,9 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
   // Older team editions already printed the total and recorded the position of the ribbon below it.
   const printed = poster.summary.match(/^(\$[\d,]+) posted annual premium(?: · ★ First month:|$)/);
   const printedAmount = poster.printedAmount ?? (printed ? Number(printed[1].replace(/[$,]/g, "")) : undefined);
-  const originalAmount = poster.baseAmount ?? printedAmount;
+  const printedAward = poster.printedAmount !== undefined && /team award/i.test(poster.summary);
+  const originalAmount = poster.baseAmount ?? (printedAward && printedAmount !== undefined
+    ? Math.max(0, Math.round((printedAmount - teamScore(0)) * 100) / 100) : printedAmount);
   const amountBox = poster.amountBox ?? (box && printed && box.y > 162
     ? { x: 0, y: 162, width: 1080, height: box.y - 162 } : undefined);
   const amount = useQuery({
@@ -73,10 +75,13 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
       return data;
     },
   });
-  const awardTotal = originalAmount === undefined ? undefined : (amount.data ?? teamScore(originalAmount));
+  const awardTotal = originalAmount === undefined ? undefined : (amount.data ?? (printedAward ? printedAmount : teamScore(originalAmount)));
+  const displaySummary = poster.summary
+    .replace(/ · includes? \$10,000(?:\.00)? (?:team )?bonus/gi, "")
+    .replace(/ · \$[\d,.]+ posted annual premium \+ \$[\d,.]+ team bonus/gi, "");
   const summary = amountBox && awardTotal !== undefined
-    ? poster.summary.replace(/^\$[\d,.]+ (?:posted annual premium|team award · includes \$10,000 team bonus)/,
-      posterDollars(awardTotal) + " team award · includes $10,000 team bonus") : poster.summary;
+    ? displaySummary.replace(/^\$[\d,.]+ (?:posted annual premium|team award)/,
+      posterDollars(awardTotal) + " team award") : displaySummary;
   const headline = useQuery({
     queryKey: ["award-poster-headline", userId, day], enabled: Boolean(box), staleTime: 30_000,
     queryFn: async () => {

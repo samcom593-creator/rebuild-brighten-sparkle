@@ -1,3 +1,4 @@
+import { TeamRecognitionTotal } from "@/components/leaderboard/TeamRecognitionTotal";
 import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
 /**
  * Leaderboard (/dashboard/leaderboard, OVERHAUL-leaderboards 2026-10-29).
@@ -59,8 +60,8 @@ import {
   customRangePhrase,
   emptyBoardText,
   formatMoney,
+  formatPostedAP,
   formatTileMoney,
-  fullBoardPremium,
   isBoardWindow,
   isValidCustomRange,
   monthName,
@@ -80,7 +81,6 @@ import "@/styles/growth-leaderboard.css";
 
 type BoardKind = "sales" | "agency" | RecruitingKind;
 
-const exactPremium = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -254,7 +254,7 @@ function SalesRow({
         ) : null}
       </div>
       <div className="flex flex-col items-end gap-2 sm:flex-row-reverse sm:items-center sm:gap-5">
-        <span className="pt-0.5 text-lg font-bold leading-6 tabular-nums text-foreground sm:min-w-[6.5rem] sm:pt-0 sm:text-right sm:text-xl"><CountUp value={row.ap} format={formatMoney} /></span>
+        <span className="pt-0.5 text-lg font-bold leading-6 tabular-nums text-foreground sm:min-w-[6.5rem] sm:pt-0 sm:text-right sm:text-xl"><CountUp value={row.ap} format={formatPostedAP} /> <small className="text-xs">AP</small></span>
         {can ? (
           <Button
             type="button"
@@ -358,20 +358,11 @@ function SalesBoardBody({
   }));
   const empty = emptyBoardText(board, window, todayKey);
   const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);
-  const todayPremium = window === "today" ? fullBoardPremium(board) : null;
   const below = board.fullReader && board.belowBarAp !== null && board.belowBarAp > 0 ? board.belowBarAp : null;
 
   return (
     <div className="space-y-4">
-      {todayPremium !== null && (
-        <section aria-label="Today's agency production" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-          <div>
-            <h2 className="text-base font-semibold text-foreground">Today’s agency production</h2>
-            <p className="text-sm text-muted-foreground">Annual premium across the agency · Phoenix time</p>
-          </div>
-          <strong className="text-xl tabular-nums text-foreground">{exactPremium.format(todayPremium)}</strong>
-        </section>
-      )}
+      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} />
       <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 

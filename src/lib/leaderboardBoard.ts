@@ -337,6 +337,8 @@ export function monthName(monthStart: string, todayKey: string = getBusinessDayK
 
 const MONEY = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0, minimumFractionDigits: 0 });
 
+export const formatPostedAP = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format;
+
 /** Whole dollars, "$41,307". */
 export function formatMoney(value: number): string {
   return MONEY.format(Math.round(value));

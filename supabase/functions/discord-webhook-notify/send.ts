@@ -28,6 +28,7 @@ export class WebhookDeadError extends Error {
 export type SendDeps = {
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  editMessageId?: string;
   attachments?: ReadonlyArray<{ name: string; blob: Blob }>;
 };
 
@@ -53,7 +54,10 @@ export async function sendToDiscord(
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt > 0) await sleep(backoff[attempt]);
     const target = new URL(webhookUrl);
-    target.searchParams.set("wait", "true");
+    if (deps.editMessageId !== undefined) {
+      if (!isDiscordMessageId(deps.editMessageId)) throw new Error("Invalid Discord message receipt");
+      target.pathname += "/messages/" + deps.editMessageId;
+    } else target.searchParams.set("wait", "true");
     const form = deps.attachments?.length ? new FormData() : null;
     if (form) {
       const attachments = deps.attachments!;
@@ -61,7 +65,7 @@ export async function sendToDiscord(
       attachments.forEach((file, id) => form.append(`files[${id}]`, file.blob, file.name));
     }
     const res = await fetchImpl(target.toString(), {
-      method: "POST",
+      method: deps.editMessageId ? "PATCH" : "POST",
       headers: form ? undefined : { "Content-Type": "application/json" },
       body: form ?? JSON.stringify(payload),
     });
@@ -74,7 +78,14 @@ export async function sendToDiscord(
     if (res.ok) {
       let messageId: unknown;
       try {
-        messageId = (await res.json())?.id;
+        const message = await res.json();
+        messageId = message?.id;
+        if (deps.editMessageId && (messageId !== deps.editMessageId ||
+            (typeof payload.content === "string" && message.content !== payload.content) ||
+            (deps.attachments && message.attachments?.length !== deps.attachments.length) ||
+            (Array.isArray(payload.embeds) && payload.embeds[0]?.description !== message.embeds?.[0]?.description))) {
+          throw new DiscordReceiptMissingError();
+        }
       } catch {
         throw new DiscordReceiptMissingError();
       }

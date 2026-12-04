@@ -131,7 +131,7 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
   const copy = milestone ? `<h1>${escapeHTML(milestone.title)}</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
     <p class="amount">${escapeHTML(milestone.value)}</p><h2 class="ribbon">${escapeHTML(milestone.caption)}</h2>
     ${milestone.detail ? `<p class="growth-sub">${escapeHTML(milestone.detail)}</p>` : ""}` : growth ? hireCopy : producer ? `
-    <h1>${escapeHTML(channelScore ? "Top Producer" : award)}</h1>
+    <h1>${escapeHTML(award)}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
     <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${exactDollars.format(opener ? opener.ap : producer.ap)}</p>
     <p class="ribbon">${opener ? "FIRST POSTED ANNUAL PREMIUM" : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
@@ -171,12 +171,12 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
 }
 
 async function requestDelivery(posters) {
-  const serviceToken = await databaseQuery("select value from public.system_settings where key = 'apex_bot_token';");
-  if (!serviceToken) throw new Error("The approved Galaxy bot token is missing");
+  const serviceToken = await databaseQuery("select value from public.system_settings where key = 'service_role_key';");
+  if (!serviceToken) throw new Error("The configured Galaxy delivery service key is missing");
   const response = await fetch(new URL("/functions/v1/discord-webhook-notify", baseUrl), {
     method: "POST",
     signal: AbortSignal.timeout(35_000),
-    headers: { Authorization: `Bearer ${serviceToken}`, "Content-Type": "application/json" },
+    headers: { apikey: serviceToken, Authorization: `Bearer ${serviceToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ event_type: "daily_production_poster", production_day: day, posters }),
   });
   return { response, result: await response.json() };

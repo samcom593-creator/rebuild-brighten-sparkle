@@ -54,7 +54,7 @@ const album = period === "daily" ? "editions" : period;
 const artPrefix = period === "daily" ? `artwork/${day}` : `artwork/${period}/${day}`;
 const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", ...(period === "daily" ? [] : [period]), day, ...(liveWeek ? ["in-progress"] : []));
 const fixture = {
-  day, headline: "One Day Production", total_ap: 31548, agent_count: 8, hires: { total: 30, licensed: 10 },
+  day, headline: "One Day Production", total_ap: 31548, team_deals: 18, agent_count: 8, hires: { total: 30, licensed: 10 },
   producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
     id: String(index), name: `Sample Producer ${String.fromCharCode(65 + index)}`, ap, deals: 7 - index, photo_url: null, first_month: index === 0 || index === 3,
   })),
@@ -135,9 +135,9 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
     <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${exactDollars.format(opener ? opener.ap : producer.ap)}</p>
     <p class="ribbon">${opener ? "FIRST POSTED ANNUAL PREMIUM" : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
-    `<p class="amount">${channelScore?.amount ?? fmt(teamAward)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team Award" : report.headline)}"></canvas>
-    ${Number.isSafeInteger(report.team_deals) ? `<p class="team-deals">Team deals: ${report.team_deals} · ${exactDollars.format(report.total_ap)} posted AP</p>` : ""}
-    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}${channelScore ? channelScore.count : "TEAM AWARD INCLUDES $10,000 BONUS"}</p>`;
+    `<p class="amount">${channelScore ? report.team_deals : fmt(teamAward)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team deals" : report.headline)}"></canvas>
+    ${channelScore ? `<p class="team-deals">${exactDollars.format(report.total_ap)} posted AP · ${exactDollars.format(report.total_ap + teamScore(0))} team award</p>` : Number.isSafeInteger(report.team_deals) ? `<p class="team-deals">Team deals: ${report.team_deals} · ${exactDollars.format(report.total_ap)} posted AP</p>` : ""}
+    <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}${channelScore ? channelScore.count + " · $10,000 BONUS INCLUDED IN TEAM AWARD" : "TEAM AWARD INCLUDES $10,000 BONUS"}</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
     @font-face{font-family:"Hanken Grotesk";src:url("${art.font}");font-weight:100 900}
     *{box-sizing:border-box}
@@ -331,7 +331,7 @@ try {
         await page.setContent(poster({ report, art, teamAward, ...variation, channelScore }));
         await page.evaluate(() => document.fonts.ready);
         if (variation.team) {
-          await page.locator("#production-headline").evaluate(drawProductionHeadline, { text: "Team Award" });
+          await page.locator("#production-headline").evaluate(drawProductionHeadline, { text: "Team deals" });
         }
         publicPng = await posterPng(page);
       }

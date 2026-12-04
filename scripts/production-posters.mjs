@@ -1,9 +1,9 @@
 // Scheduled team production graphics. A missing local flag defaults to preview only.
-import { producerAwards } from "./award-wall-recognition.mjs";
+import { producerAwards, weeklyTeamAwards, weekEnding } from "./award-wall-recognition.mjs";
 import { renderProducerHighlight } from "./producer-highlight.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir, writeFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
@@ -25,7 +25,7 @@ if (archiveDay !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(archiveDay) || arch
   !process.argv.includes("--gallery-only") || process.argv.some(arg => ["--live-gallery","--publish","--preflight","--sample"].includes(arg)))) {
   throw new Error("A dated backfill requires a completed day and gallery-only mode");
 }
-const day = archiveDay ?? (live ? today : dayKey.format(priorDay));
+
 const publish = process.argv.includes("--publish");
 const sample = process.argv.includes("--sample");
 const preflight = process.argv.includes("--preflight");
@@ -33,7 +33,10 @@ const galleryOnly = process.argv.includes("--live-gallery") || process.argv.incl
 if (live && (publish || preflight)) throw new Error("Live gallery updates cannot deliver to Discord");
 if (sample && (publish || preflight || galleryOnly)) throw new Error("A sample cannot use the publishing connection");
 const period = process.argv.find(arg => arg.startsWith("--period="))?.slice(9) ?? "daily";
-if (!["daily","weekly","monthly"].includes(period) || (period !== "daily" && (!archiveDay || !galleryOnly))) throw new Error("Expected a completed award period");
+const liveWeek = period === "weekly" && process.argv.includes("--live-gallery");
+if (!["daily","weekly","monthly"].includes(period) || (period !== "daily" && !liveWeek && (!archiveDay || !galleryOnly))) throw new Error("Expected a completed award period");
+const day = liveWeek ? weekEnding(today) : archiveDay ?? (live ? today : dayKey.format(priorDay));
+const through = liveWeek ? today : day;
 const end = new Date(day + "T12:00:00Z");
 const start = new Date(end);
 const next = new Date(end);
@@ -49,7 +52,7 @@ if (period === "monthly") {
 const startDay = start.toISOString().slice(0, 10);
 const album = period === "daily" ? "editions" : period;
 const artPrefix = period === "daily" ? `artwork/${day}` : `artwork/${period}/${day}`;
-const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", ...(period === "daily" ? [] : [period]), day);
+const output = process.env.GALAXY_POSTER_DIR ?? path.join(home, "business-ops", "production-posters", ...(period === "daily" ? [] : [period]), day, ...(liveWeek ? ["in-progress"] : []));
 const fixture = {
   day, headline: "One Day Production", total_ap: 31548, agent_count: 8, hires: { total: 30, licensed: 10 },
   producers: [10367, 8602, 4765, 3244, 2115, 1320, 1135].map((ap, index) => ({
@@ -111,10 +114,11 @@ const graphics = async () => ({
   font: await asset("fonts/hanken-grotesk.woff2", "font/woff2"),
 });
 
-function poster({ report, producer, photo, art, growth, channelScore, award, opener, teamAward }) {
+function poster({ report, producer, photo, art, growth, channelScore, award, opener, teamAward, milestone }) {
   const dateLabel = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" }).format(new Date(report.day));
-  const stamp = live ? dateLabel + " · Day in progress" : period === "weekly"
-    ? new Intl.DateTimeFormat("en-US", { dateStyle:"medium", timeZone:"UTC" }).formatRange(start,end)
+  const weekDates = new Intl.DateTimeFormat("en-US", { dateStyle:"medium", timeZone:"UTC" });
+  const stamp = liveWeek ? weekDates.formatRange(start, new Date(through + "T12:00:00Z")) + " · Week to date" : live ? dateLabel + " · Day in progress" : period === "weekly"
+    ? weekDates.formatRange(start,end)
     : period === "monthly" ? new Intl.DateTimeFormat("en-US", { month:"long",year:"numeric", timeZone:"UTC" }).format(end) : dateLabel;
   const star = '<span class="first-month-star">★</span>';
   const hasFirstMonth = report.producers.some(person => person.first_month);
@@ -124,7 +128,9 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
   const hireCopy = `<h1>AGENCY GROWTH</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
     <p class="amount">${hires}</p><h2 class="ribbon">${hires === licensed ? "LICENSED HIRES IN ONE DAY" : "HIRES IN ONE DAY"}</h2>
     <p class="growth-sub">${hires === licensed ? "Verified across the agency" : `${licensed} licensed hires in one day`}</p>`;
-  const copy = growth ? hireCopy : producer ? `
+  const copy = milestone ? `<h1>${escapeHTML(milestone.title)}</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
+    <p class="amount">${escapeHTML(milestone.value)}</p><h2 class="ribbon">${escapeHTML(milestone.caption)}</h2>
+    <p class="growth-sub">${escapeHTML(milestone.summary)}</p>` : growth ? hireCopy : producer ? `
     <h1>${escapeHTML(channelScore ? "Top Producer" : award)}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
     <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${channelScore ? producer.deals : (opener ? exactDollars.format(opener.ap) : fmt(producer.ap))}</p>
@@ -158,8 +164,9 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     .single h2{font-size:66px;padding:4px 5px;overflow-wrap:anywhere}.single .amount{font-size:139px}
     .single .ribbon{font:italic 850 28px/1.2 "Hanken Grotesk",sans-serif}
     .growth .amount{font-size:185px}.growth .ribbon{font-size:49px}
+    .weekly-milestone h1{font-size:68px}.weekly-milestone .amount{font-size:100px}.weekly-milestone .growth-sub{font-size:26px}
     .growth-sub{margin:17px 0 10px;font-size:32px;font-style:italic;font-weight:850;text-transform:uppercase}
-  </style><main class="${growth ? "growth" : producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
+  </style><main class="${milestone ? "growth weekly-milestone" : growth ? "growth" : producer ? "single" : "team"}"><img class="logo" src="${art.logo}" alt="Galaxy Financial">${copy}<p class="date">${escapeHTML(stamp)}</p></main></html>`;
 }
 
 async function requestDelivery(posters) {
@@ -185,13 +192,13 @@ if (preflight) {
 
 const sql = await readFile(new URL(period === "daily" ? "./award-wall-report.sql" : "./award-period-report.sql", import.meta.url), "utf8");
 const report = sample ? { ...fixture, ranked: fixture.producers, opener: { id: "1", ap: 1250 } }
-  : JSON.parse(await databaseQuery(sql.replaceAll("$START", () => `'${startDay}'`).replaceAll("$DAY", () => `'${day}'`)));
-if (report.day !== day || !Array.isArray(report.producers) || !Array.isArray(report.ranked)) throw new Error("Incomplete production report");
+  : JSON.parse(await databaseQuery(sql.replaceAll("$START", () => `'${startDay}'`).replaceAll("$DAY", () => `'${through}'`).replaceAll("$WEEKLY", period === "weekly" ? "true" : "false")));
+if (report.day !== through || !Array.isArray(report.producers) || !Array.isArray(report.ranked)) throw new Error("Incomplete production report");
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
-const hasGrowth = Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4;
+const hasGrowth = period === "daily" && (Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4);
 const stage = live ? "live" : "final";
 const reportHash = createHash("sha256").update("award-wall-personal-recognition-v2").update(JSON.stringify(report)).digest("hex");
-const manifestPath = `${album}/${day}.json`;
+const manifestPath = `${album}/${day}${liveWeek ? ".live" : ""}.json`;
 const galleryUrl = `${baseUrl}/storage/v1/object/galaxy-award-posters`;
 async function galleryHeaders() {
   const key = (await readFile(path.join(credentials, "supabase-service-role.key"), "utf8")).trim();
@@ -219,13 +226,16 @@ async function store(objectPath, type, bytes) {
 async function savePacket(cards) {
   if (!archiveDay) return;
   await mkdir(output, { recursive: true, mode: 0o700 });
-  await writeFile(path.join(output, "recognition-edition.json"), JSON.stringify({ period, day, startDay, cards, stage }), { mode: 0o600 });
+  const packet = path.join(output, "recognition-edition.json");
+  const pending = packet + "." + process.pid + ".tmp";
+  await writeFile(pending, JSON.stringify({ period, day, startDay, cards, stage }), { mode: 0o600 });
+  await rename(pending, packet);
 }
 async function saveManifest(cards) {
-  if (live && dayKey.format(new Date()) !== day) throw new Error("Phoenix day rolled over during rendering");
+  if (live && dayKey.format(new Date()) !== today) throw new Error("Phoenix day rolled over during rendering");
   await store(manifestPath, "application/json", JSON.stringify({ day, startDay, period, stage, reportHash, cards }));
 }
-const eligible = hasProduction || hasGrowth;
+const eligible = hasProduction || hasGrowth || (period === "weekly" && (report.total_ap > 0 || report.hires.total >= 16));
 const previous = ((!previewToday && live) || (!eligible && (publish || galleryOnly))) ? await readManifest() : null;
 if (previous?.stage === stage && previous.reportHash === reportHash) {
   console.log(`Award wall for ${day} is current.`);
@@ -251,6 +261,9 @@ const firstMonthNames = report.producers.filter(person => person.first_month).ma
 const featured = new Map(report.producers.map(p => [p.id, p]));
 const photos = new Map();
 const variations = [
+  ...(period === "weekly" ? weeklyTeamAwards(report.total_ap, teamScore(0), report.hires).map(milestone => ({
+    milestone, title: milestone.title, file: milestone.file, summary: milestone.value + " " + milestone.caption.toLowerCase() + " · " + milestone.summary,
+  })) : []),
   ...(period === "daily" && hasProduction ? [{ team: true, channel: true, title: report.headline, summary: fmt(teamAward) + " team award · includes $10,000 team bonus" +
     (firstMonthNames.length ? " · ★ First month: " + firstMonthNames.join(", ") : ""), file: "team-production.png" }] : []),
   ...(hasGrowth ? [{ growth: true, channel: true, title: "Agency Growth", summary: report.hires.total + " hires · " + report.hires.licensed + " licensed", file: "agency-growth.png" }] : []),
@@ -258,7 +271,7 @@ const variations = [
 const entries = period === "daily" ? producerAwards(report.ranked, report.opener) : report.ranked.map(producer => {
   const leader = producer.ap === report.ranked[0].ap;
   const top = report.ranked[1]?.ap === report.ranked[0].ap ? "Co-Top Producer" : "Top Producer";
-  const award = period === "weekly" ? (leader ? top + " of the Week" : "Weekly Achievement") : (leader ? top + " of the Month" : "Monthly Achievement");
+  const award = period === "weekly" ? (leader ? top + (liveWeek ? " This Week" : " of the Week") : "Weekly Achievement") : (leader ? top + " of the Month" : "Monthly Achievement");
   return { producer, award, kind: "producer", leader };
 });
 for (const entry of entries) {

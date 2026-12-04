@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { useSaveDashboardContact } from "@/hooks/useDashboardContacts";
-import { TeamRecordingLink } from "@/components/team/TeamRecordingLink";
+import { Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { checkinNextAction, checkinTeam, firefliesTranscriptUrl,
+import { checkinNextAction, checkinTeam, firefliesTranscriptUrl, FIREFLIES_HOME,
   type TeamCheckin, type TeamCheckinWorkspace } from "@/lib/teamCheckins";
 import { teamStage, type TeamMember } from "@/lib/teamList";
 import { num, plural, usdOrNull } from "@/lib/teamRoster";
@@ -36,8 +35,6 @@ export function TeamCheckInPanel({ member, members, today, openPerson }: {
   member: TeamMember; members: readonly TeamMember[]; today: string; openPerson: (id: string) => void;
 }) {
   const { row } = member;
-  const { user } = useAuth();
-  const risk = useSaveDashboardContact(user?.id, row.agent_id);
   const { data, isError, isPending, refetch } = useTeamCheckins(row.agent_id, true);
   const team = checkinTeam(row.agent_id, members);
   const [open, setOpen] = useState(false);
@@ -53,15 +50,12 @@ export function TeamCheckInPanel({ member, members, today, openPerson }: {
   return <section aria-label="Check-in" className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="text-base font-semibold">Check-in</h3>
-      <div className="flex flex-wrap gap-2">
-        {member.flaggedHighRisk !== undefined && <Button type="button" size="sm" variant="outline" aria-pressed={member.flaggedHighRisk}
-          disabled={risk.isPending} onClick={() => risk.mutate(member.flaggedHighRisk ? "clear" : "flag")}>
-          {member.flaggedHighRisk ? "Clear high-risk flag" : "Flag high drop-off risk"}
-        </Button>}
-        <TeamRecordingLink agentId={row.agent_id} />
-      </div>
+      <Button asChild size="sm" className="min-h-11">
+        <a href={FIREFLIES_HOME} target="_blank" rel="noopener noreferrer" title="Open Fireflies to capture the meeting" onClick={startCheckIn}>
+          <Mic aria-hidden className="mr-1.5 h-4 w-4" />Record with Fireflies
+        </a>
+      </Button>
     </div>
-    {risk.isError && <p role="alert" className="text-sm text-destructive">{errorMessage(risk.error)}</p>}
     <div className="space-y-1">
       <p className="text-sm font-semibold">Next action</p>
       <p className="text-sm">{first ? `${first.agent_id === row.agent_id ? "" : `${first.name} · `}${first.action}` : checkinNextAction(member, team.roster.length > 0)}</p>

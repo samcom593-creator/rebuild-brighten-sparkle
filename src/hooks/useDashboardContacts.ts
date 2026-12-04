@@ -4,7 +4,7 @@ import type { Database } from "@/integrations/supabase/types";
 
 export type ContactCard = Database["public"]["Functions"]["team_dashboard_contacts"]["Returns"][number];
 type ContactMap = Record<string, ContactCard>;
-export type ContactAction = "talked" | "flag" | "clear";
+export type ContactAction = "talked";
 
 export function useDashboardContacts(viewer: string | undefined, ids: string[]) {
   const visible = Array.from(new Set(ids)).sort();
@@ -33,8 +33,7 @@ export async function saveDashboardContact(agentId: string, action: ContactActio
   const { data, error } = await supabase.rpc("set_team_dashboard_contact", { p_agent_id: agentId, p_action: action });
   if (error) throw error;
   const card = data as unknown as ContactCard | null;
-  if (card?.agent_id !== agentId || typeof card.high_risk !== "boolean" ||
-    (action === "talked" ? !card.talked_at : card.high_risk !== (action === "flag"))) {
+  if (card?.agent_id !== agentId || !card.talked_at) {
     throw new Error("Galaxy could not confirm the update. Reopen the row to check it.");
   }
   return card;

@@ -87,7 +87,7 @@ vi.mock("@/integrations/supabase/client", () => {
       case "crm_agent_free_leads_status":
         return { data: roster.map((r) => ({ agent_id: r.agent_id, qualifies: r.free_leads_qualified ?? false, reason: "", needed_for_qual: r.free_leads_needed_for_qual ?? null })), error: null };
       case "set_team_dashboard_contact":
-        return { data: { agent_id: args?.p_agent_id, high_risk: false, talked_at: new Date().toISOString() }, error: null };
+        return { data: { agent_id: args?.p_agent_id, name: "Ann Lee", talked_at: new Date().toISOString() }, error: null };
       case "team_checkin_workspace":
         return { data: { today: "2026-10-31", deadlines: [], history: [], recent_checkins: [], due_count: 0, open_count: 0 }, error: null };
       case "crm_agent_profile_facts":
@@ -252,13 +252,13 @@ describe("My Team: four numbers, one list", () => {
     expect(within(screen.getByRole("list", { name: "Everyone" })).queryByText(/overdue|behind|follow-up|first contract|agentlink/i)).toBeNull();
   });
 
-  it("Meet opens the named person's check-in and Galaxy recorder", async () => {
+  it("Meet opens the named person's check-in and Fireflies capture", async () => {
     renderPage();
     await screen.findByText("Ann Lee");
     fireEvent.click(rowOf("Ann Lee").getByRole("button", { name: "Meet with Ann Lee" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(card().getByRole("heading", { name: "Ann Lee" })).toBeInTheDocument();
-    expect(card().getByRole("link", { name: "Record check-in" })).toHaveAttribute("href", "/dashboard/team-recording?person=ann");
+    expect(card().getByRole("link", { name: "Record with Fireflies" })).toHaveAttribute("href", "https://app.fireflies.ai/");
   });
 
   it("Call dials and opens the person's card; dialing records nothing", async () => {

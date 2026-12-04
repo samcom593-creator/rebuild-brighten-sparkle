@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
-import { ContactPhone, ContactRow } from "@/components/dashboard/DashboardContactActions";
+import { ContactRow } from "@/components/dashboard/DashboardContactActions";
 import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
 import { FirstCommissionEditor } from "@/components/dashboard/FirstCommissionEditor";
@@ -123,7 +123,6 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                       <div className="min-w-0">
                         <p className="break-words font-semibold">{hire.name}</p>
                         <p className="text-sm text-muted-foreground">Day {hire.hire_age} · {hire.manager_name ?? "Manager unassigned"}</p>
-                        {!hire.inactive_reason && <ContactPhone card={contacts.data?.[hire.agent_id]} name={hire.name} />}
                       </div>
                       <div className="text-sm">
                         <p className="text-xs font-semibold text-muted-foreground">Next step</p>
@@ -152,7 +151,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                           due={hire.follow_up_on} note={hire.follow_up_note} />}
                       </div>
                       {!hire.inactive_reason && viewer && <div className="sm:col-span-3">
-                        <ContactRow query={contacts} viewer={viewer} id={hire.agent_id} name={hire.name} today={data.today} />
+                        <ContactRow query={contacts} viewer={viewer} id={hire.agent_id} today={data.today} />
                       </div>}
                     </li>
                   ))}
@@ -193,7 +192,6 @@ export function ProducerFollowUp({ data, viewer }: { viewer?: string; data: Work
                 <p className="text-xs text-muted-foreground">
                   {agent.manager_name ?? "Manager unassigned"} · {agent.hit_days}/5 days at goal · Last verified deal {displayDate(agent.last_deal)}
                 </p>
-                <ContactPhone card={contacts.data?.[agent.agent_id]} name={agent.name} />
               </div>
               <div>
                 <p className="text-xs font-semibold text-muted-foreground">Next step</p>
@@ -206,7 +204,7 @@ export function ProducerFollowUp({ data, viewer }: { viewer?: string; data: Work
                 <ProductionFollowUpEditor id={agent.agent_id} name={agent.name} today={data.today}
                   due={agent.follow_up_on} note={agent.follow_up_note} />
               </div>
-              {viewer && <div className="sm:col-span-2"><ContactRow query={contacts} viewer={viewer} id={agent.agent_id} name={agent.name} today={data.today} /></div>}
+              {viewer && <div className="sm:col-span-2"><ContactRow query={contacts} viewer={viewer} id={agent.agent_id} today={data.today} /></div>}
             </li>
           ))}
         </ul>

@@ -172,7 +172,6 @@ export default function DashboardCRM() {
     () => rows.map((row) => ({
       row, facts: factsById.get(row.agent_id) ?? null, profile: profiles.data?.[row.agent_id] ?? null,
       lastCheckin: checkinByAgent.get(row.agent_id)?.last_checkin ?? undefined,
-      flaggedHighRisk: checkinWorkspace ? checkinByAgent.get(row.agent_id)?.high_risk === true : undefined,
     })),
     [rows, factsById, profiles.data, checkinByAgent, checkinWorkspace],
   );

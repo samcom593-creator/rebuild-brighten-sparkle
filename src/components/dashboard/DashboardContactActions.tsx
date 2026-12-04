@@ -1,14 +1,18 @@
-import { Check, Instagram } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
+import { Check, Instagram, PhoneCall } from "lucide-react";
 import { useSaveDashboardContact, type useDashboardContacts, type ContactCard } from "@/hooks/useDashboardContacts";
 import { businessDateKey } from "@/lib/businessClock";
 import { instagramProfileLink } from "@/lib/instagram";
 import { errorMessage } from "@/lib/queryState";
+
+const TeamCallLog = lazy(() => import("./TeamCallLog"));
 
 const actionStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted disabled:opacity-60";
 
 export function DashboardContactActions({ viewer, card, today }: {
   viewer?: string; card: ContactCard; today: string;
 }) {
+  const [logging, setLogging] = useState(false);
   const save = useSaveDashboardContact(viewer, card.agent_id);
   const instagram = instagramProfileLink(card.instagram);
   const day = card.talked_at ? businessDateKey(Date.parse(card.talked_at)) : null;
@@ -23,6 +27,12 @@ export function DashboardContactActions({ viewer, card, today }: {
       onClick={() => save.mutate("talked")}>
       <Check className="size-4" aria-hidden />{talkedToday ? "Talked today" : "Mark talked"}
     </button>
+    <button type="button" className={actionStyle} onClick={() => setLogging(true)}>
+      <PhoneCall className="size-4" aria-hidden />Log call
+    </button>
+    {logging && <Suspense fallback={<span role="status" className="text-sm">Opening call log…</span>}>
+      <TeamCallLog agentId={card.agent_id} name={card.name} viewer={viewer} onClose={() => setLogging(false)} />
+    </Suspense>}
     {day && !talkedToday && <p className="px-2 text-xs text-muted-foreground">Last talked {day}</p>}
     {save.isError && <p role="alert" className="px-2 text-sm text-destructive">{errorMessage(save.error)}</p>}
   </div>;

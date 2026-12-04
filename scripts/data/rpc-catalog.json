@@ -2252,6 +2252,14 @@
         "raw": "p_user uuid, p_deal uuid"
       }
     ],
+    "client_service_due_count": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "client_service_list": [
       {
         "all": [
@@ -2262,6 +2270,16 @@
         ],
         "unnamed": false,
         "raw": "p_user uuid"
+      }
+    ],
+    "client_service_open_overdue_cases": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 100"
       }
     ],
     "client_service_record_booking": [

@@ -1,7 +1,9 @@
 -- Two small corrections. Each statement replaces one function body in place, so
 -- the signature, owner, grants, SECURITY DEFINER setting and search_path stay as
 -- they are. No trigger, table, schedule or row is touched, and nothing is sent.
--- Safe to run twice.
+-- Safe to run twice. Preserve the Galaxy booking URL installed by
+-- 20261203063400_galaxy_booking_links.sql (main PR #207), including when
+-- this older pending migration is applied after that migration is recorded.
 
 -- 1. Chargeback date (protect_active_book, 20261202221000).
 -- The stamp set chargeback_at to now() on every change into chargeback, even when
@@ -41,7 +43,7 @@ declare
   app public.applications%rowtype;
   hire public.agents%rowtype;
   v_owner constant uuid := '71826bba-5577-4810-a226-1f6f2ad5288a';
-  v_call constant text := 'https://calendly.com/apexfinancialempire/licensed-prospect-call-clone';
+  v_call constant text := 'https://galaxyfinancial.org/booking/licensed-call';
   v_hub constant text := 'https://mgnagenthub.com/dashboard';
   v_profile constant text := 'https://galaxyfinancial.org/dashboard/contracting-profile';
   v_pipeline constant text := 'https://galaxyfinancial.org/dashboard/recruiting/licensed';

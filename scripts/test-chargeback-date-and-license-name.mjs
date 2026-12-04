@@ -6,7 +6,7 @@
  *   2. public.fn_recruit_license_handoff names a team member who has no application.
  *
  * Every scenario runs twice, on the ORIGINAL definitions (loaded from the migrations that
- * created them, byte-identical to production on 2026-12-02) and again after the fix. The
+ * created them, followed by main's real booking-URL migration) and again after the fix. The
  * first run is the negative control: it must show the defect, or the checks prove nothing.
  *
  * PGLITE_MODULE=/path/to/@electric-sql/pglite/dist/index.js node scripts/test-chargeback-date-and-license-name.mjs
@@ -235,6 +235,23 @@ try {
   await db.exec(definition(hireLane, 'fn_hire_lane_email_enqueue'));
   const handoffOrigin = await read(HANDOFF_ORIGIN);
   await db.exec(handoffOrigin);
+  // Rehearse the actual current-main URL migration, including its pg_get_functiondef
+  // rewrite: a textual CREATE FUNCTION scan alone misses this newer behavior.
+  await db.exec(`
+    create table public.system_settings(key text,value text,updated_at timestamptz);
+    create table public.next_step_stages(next_action_url text,email_body_template text,sms_template text,
+      telegram_template text,candidate_message_template text,manager_alert_template text,updated_at timestamptz);
+    create table public.license_milestone_templates(body text,updated_at timestamptz);
+    create table public.outreach_queue(html_body text,text_body text,status text);
+    create function public.fn_reissue_40d_html(text,text) returns text language sql as $$select ''::text$$;
+    create function public.fn_reissue_40d_text(text,text) returns text language sql as $$select ''::text$$;
+    create function public.fn_course_lane_questions_link(text) returns text language sql as $$select ''::text$$;
+    create function public.apex_agent_onboarding_roadmap(uuid) returns text language sql as $$select ''::text$$;
+    create function public.fn_unlicensed_slack_digest() returns text language sql as $$select ''::text$$;
+  `);
+  const bookingMigration = await read('20261203063400_galaxy_booking_links.sql');
+  await db.exec(bookingMigration);
+
   const owner = handoffOrigin.match(/v_owner constant uuid := '([0-9a-f-]{36})'/)?.[1];
   assert(owner, 'The handoff names the owner who receives the alert.');
   await query('insert into auth.users(id,email) values($1,$2)', [owner, 'owner@fixture.invalid']);
@@ -356,6 +373,14 @@ try {
     assert.equal(replay[id(515)].name_under_new_rule, 'Galaxy hire', 'no name on file anywhere');
     assert.equal(replay[id(521)].name_under_new_rule, 'Pat Applicant', 'an application name is replayed as sent');
     assert.equal(replay[id(521)].subject_sent, 'License reported: Pat Applicant');
+  });
+  await check('current-main Galaxy booking links survive the fix in either migration order', async () => {
+    const body = async () => (await query("select prosrc from pg_proc where oid = 'public.fn_recruit_license_handoff(uuid,uuid,boolean)'::regprocedure")).rows[0].prosrc;
+    const before = await body();
+    assert(before.includes("v_call constant text := 'https://galaxyfinancial.org/booking/licensed-call'"));
+    assert(!before.includes('https://calendly.com/apexfinancialempire/licensed-prospect-call-clone'));
+    await db.exec(bookingMigration);
+    assert.equal(await body(), before, 'fresh replay and already-deployed-main upgrade converge');
   });
   await check('this test runs against the newest definition of both functions', async () => {
     const later = (await readdir(MIGRATIONS)).filter(name => name.endsWith('.sql') && name > FIX).sort();

@@ -19,14 +19,16 @@
 --    Both times: owner postgres, acl {postgres=X/postgres,service_role=X/postgres},
 --    security_definer true, settings {"search_path=\"\""} for the stamp (an empty
 --    search_path) and {search_path=public} for the handoff.
+--    The handoff hashes include current main's Galaxy booking URL from PR #207.
 --    'OTHER' means the function was edited by hand since 2026-12-02: stop and
 --    compare pg_get_functiondef with the migration before trusting anything else.
 select p.pronamespace::regnamespace::text || '.' || p.proname as fn,
        case md5(p.prosrc)
          when '59564e24e8a0ec2da94a6f51a7067f6c' then 'original'
          when 'b2f8cdd7453dd3937cee05073d2a10a3' then 'original'
+         when 'f52e877e71c9d64c83a4d9b23d0120e3' then 'original'
          when '10beb8a04592cfae3ade89756eee2e5f' then 'fixed'
-         when '4a0745fa2391f3b396bf2ad756147a44' then 'fixed'
+         when 'd0f19d57b0111be1d354326be4cfd628' then 'fixed'
          else 'OTHER'
        end as body,
        p.proowner::regrole::text as owner,

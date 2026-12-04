@@ -1194,7 +1194,7 @@ function BundleManage({ bundle, onChange }: { bundle: RecentBundle; onChange: ()
   // Same shared always-alive roster as the main picker (one query key, one cache,
   // one self-heal) — rendered through the same AgentDropdown; picking a name
   // grants immediately.
-  const { roster, degraded } = useAgentRoster();
+  const { roster, degraded, isLoading: loadingRoster, isError: rosterFailed, refetch: retryRoster } = useAgentRoster();
   const holderIds = new Set(bundle.holders.map((h) => h.user_id));
   const candidates = roster.filter((a) => !holderIds.has(a.user_id));
 
@@ -1252,7 +1252,7 @@ function BundleManage({ bundle, onChange }: { bundle: RecentBundle; onChange: ()
                 <AgentDropdown
                   agents={candidates}
                   degraded={degraded}
-                  isLoading={roster.length === 0}
+                  isLoading={loadingRoster}
                   selectedId={null}
                   onPick={(a) => void grant(a)}
                   placeholder="Add an agent to this pack…"
@@ -1260,10 +1260,13 @@ function BundleManage({ bundle, onChange }: { bundle: RecentBundle; onChange: ()
                   widthClass="w-full sm:w-72"
                 />
               )}
-              {roster.length === 0 && (
+              {roster.length === 0 && !loadingRoster && !rosterFailed && (
+                <p className="text-xs text-muted-foreground">No agents are currently eligible to receive leads.</p>
+              )}
+              {roster.length === 0 && rosterFailed && (
                 <span className="flex items-center gap-1.5 text-xs text-amber-400">
-                  <AlertTriangle className="h-3 w-3" /> Loading agents — retrying automatically.
-                  <button type="button" className="underline hover:text-amber-300" onClick={hardReset}>Reload fresh</button>
+                  <AlertTriangle className="h-3 w-3" /> Could not load eligible agents.
+                  <button type="button" className="underline hover:text-amber-300" onClick={() => void retryRoster()}>Retry</button>
                 </span>
               )}
             </div>
@@ -1358,7 +1361,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
     },
     staleTime: 30_000,
   });
-  const { roster, degraded } = useAgentRoster();
+  const { roster, degraded, isLoading: loadingRoster } = useAgentRoster();
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [everyone, setEveryone] = useState(false);
@@ -1452,7 +1455,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                       </Button>
                     ))}
                     {h.unworked > 0 && (
-                      <AgentDropdown agents={others} degraded={degraded} isLoading={roster.length === 0} selectedId={null}
+                      <AgentDropdown agents={others} degraded={degraded} isLoading={loadingRoster} selectedId={null}
                         onPick={(a) => void moveTo(h, a)} placeholder={`Move ${h.unworked} to another agent…`}
                         disabled={busy !== null} widthClass="w-full sm:w-64" />
                     )}

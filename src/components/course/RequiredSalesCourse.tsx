@@ -98,13 +98,16 @@ export function RequiredSalesCourse({ onComplete }: { onComplete?: () => void })
   const [gateLesson, setGateLesson] = useState<string | null>(null);
   const key = ["required-sales-course", user?.id];
   const course = useQuery({ queryKey: key, queryFn: readSalesCourse, enabled: !!user?.id, staleTime: 60_000, retry: 1 });
-  const informed = useRef(false);
+  const informed = useRef<string | null>(null);
   useEffect(() => {
-    if (course.data?.complete && !informed.current && onComplete) {
-      informed.current = true;
-      onComplete();
-    }
-  }, [course.data?.complete, onComplete]);
+    if (!user?.id || informed.current === user.id || !course.data?.complete || course.data.passed_count !== 6 ||
+        course.data.modules.length !== 6 || course.data.modules.some(module => !module.progress.passed)) return;
+    informed.current = user.id;
+    const receipt = { userId: user.id, at: Date.now() };
+    window.dispatchEvent(new CustomEvent("galaxy-training-finished", { detail: receipt }));
+    onComplete?.();
+    try { localStorage.setItem("galaxy-training-finished", JSON.stringify(receipt)); } catch { return; }
+  }, [course.data, onComplete, user?.id]);
   if (!course.data) return <div className="space-y-2">{course.isError ? <><p role="alert">{course.error.message}</p>
     <Button onClick={() => void course.refetch()}>Retry loading lessons</Button></> : <p role="status">Loading your six sales lessons…</p>}</div>;
   const { modules, passed_count, complete } = course.data;

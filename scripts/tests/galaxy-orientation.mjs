@@ -1,6 +1,7 @@
 // Disposable PostgreSQL. Pass a local @electric-sql/pglite/dist/index.js if it is not installed.
 import assert from "node:assert/strict";
 import { verifyCourseServices } from "./fixtures/verify-course-services.mjs";
+import { verifyProducerCourseExemption, verifyLeadTrainingAccess } from "./fixtures/verify-producer-course-exemption.mjs";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -279,4 +280,6 @@ try {
   await assert.rejects(()=>status(),/permission denied/);
   console.log("Verified required-course admission for existing producers, managers, an owner/admin, independent applicants and blocked accounts, with RLS, exact RPC paths, resumption and revocation.");
   await verifyCourseServices({db,id,signIn,value,migration});
+  await verifyProducerCourseExemption({db,id,value,migration,watch,salesPasses});
+  await verifyLeadTrainingAccess({db,id,value,migration,salesPasses});
 } finally { await db.close(); }

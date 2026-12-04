@@ -56,8 +56,9 @@ const db = vi.hoisted(() => ({
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
-    let rows: Array<Record<string, unknown>> = table === "v_agent_canonical_map" ? db.canonical : table === "agents" ? db.agents : table === "applications" ? [{ id: "app-ann" }] : [];
+    let rows: Array<Record<string, unknown>> = table === "v_agent_canonical_map" ? db.canonical : table === "agents" ? db.agents : [];
     let values: Record<string, unknown> | null = null;
+    if (table === "applications") rows = [{ id: "app-ann" }];
     const chain = {
       select: () => chain,
       update: (v: Record<string, unknown>) => { values = v; return chain; },

@@ -25,15 +25,44 @@ begin
   end if;
 end $$;
 
--- Provider callbacks have their own credentials. Bind their work to the
--- established owner and restore both supported JWT subject settings on exit.
+-- Verify the calendar token owner's receipts without changing the worker's JWT.
 create or replace function public.galaxy_worker_workspace_admitted(p_user uuid)
-returns boolean language plpgsql security definer set search_path='' set "request.jwt.claim.sub"='' set "request.jwt.claims"='{}' as $$
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare
+  roots uuid[];
+  root public.agents%rowtype;
+  track text;
 begin
-  if p_user is null then return false; end if;
-  perform set_config('request.jwt.claim.sub', p_user::text, true);
-  perform set_config('request.jwt.claims', jsonb_build_object('sub',p_user,'role','authenticated')::text, true);
-  return public.galaxy_workspace_admitted();
+  if p_user is null or not exists(select 1 from auth.users u where u.id=p_user)
+     or public.fn_user_login_blocked(p_user) or public.fn_user_is_suspended(p_user)
+     or galaxy_operations.workspace_membership(p_user) is null
+     or not galaxy_operations.free_sales_course_completed(p_user) then
+    return false;
+  end if;
+
+  -- Apply the same canonical-family checks as personal_task_identity() for the supplied owner.
+  select array_agg(distinct coalesce(nullif(a.canonical_agent_id,a.id),a.id)) into roots
+    from public.agents a where a.user_id=p_user;
+  if roots is not null then
+    if cardinality(roots)<>1 then return false; end if;
+    select a.* into root from public.agents a where a.id=roots[1];
+    if not found or coalesce(root.canonical_agent_id,root.id)<>root.id
+       or coalesce(root.status::text,'') not in ('active','pending')
+       or coalesce(root.is_inactive,false) or coalesce(root.is_deactivated,false)
+       or public.fn_agent_is_suspended(root.id)
+       or (select count(*) from public.agents a where coalesce(nullif(a.canonical_agent_id,a.id),a.id)=root.id) not between 1 and 200 then
+      return false;
+    end if;
+    track := case when root.license_status::text='licensed' then 'licensed' else 'unlicensed' end;
+  else
+    -- Staff without an agent row follow the track on their most recent confirmed-email application.
+    select case when a.license_status::text='licensed' or a.license_progress::text='licensed'
+                then 'licensed' else 'unlicensed' end into track
+      from auth.users u join public.applications a on lower(a.email)=lower(u.email)
+      where u.id=p_user and u.email_confirmed_at is not null order by a.created_at desc,a.id limit 1;
+    track := coalesce(track,'unlicensed');
+  end if;
+  return not exists(select 1 from galaxy_operations.next_required_orientation(p_user,track));
 end $$;
 revoke all on function public.galaxy_worker_workspace_admitted(uuid) from public,anon,authenticated;
 grant execute on function public.galaxy_worker_workspace_admitted(uuid) to service_role;

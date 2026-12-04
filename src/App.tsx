@@ -134,7 +134,7 @@ const LaunchBoard = lazy(() => import("./pages/LaunchBoard"));
 const Agencies = lazy(() => import("./pages/Agencies"));
 const SharePage = lazy(() => import("./pages/SharePage"));
 const BuildersDashboard = lazy(() => import("./pages/BuildersDashboard"));
-const DashboardApplicants = lazy(() => import("./pages/DashboardApplicants"));
+const DashboardApplicants = lazy(() => import("./pages/DashboardRecruiting"));
 const DashboardAccounts = lazy(() => import("./pages/DashboardAccounts"));
 const Storefront = lazy(() => import("./pages/Storefront"));
 const XcelPipeline = lazy(() => import("./pages/XcelPipeline"));

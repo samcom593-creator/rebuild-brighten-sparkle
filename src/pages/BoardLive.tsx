@@ -31,8 +31,9 @@ import { cn } from "@/lib/utils";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function BoardLive() {
-  const [params] = useSearchParams();
-  const window: BoardWindow = params.get("m") === "-1" ? "last_month" : params.get("m") === "0" ? "month" : "today";
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("window");
+  const window: BoardWindow = selected === "week" || selected === "month" || selected === "last_month" || selected === "today" ? selected : params.get("m") === "-1" ? "last_month" : params.get("m") === "0" ? "month" : "today";
   const brand = useBrand();
   const query = useTeamBoard(window);
   const board = query.data ?? null;
@@ -59,11 +60,11 @@ export default function BoardLive() {
             Shareable competition board
           </p>
           <h1 className="mt-1.5 text-[1.75rem] font-bold leading-tight text-foreground sm:text-4xl">
-            {brand.platformName} <span className="text-tone-gold">{window === "today" ? "Today" : month ?? " "}</span>
+            {brand.platformName} <span className="text-tone-gold">{window === "today" ? "Today" : window === "week" ? "This week" : month ?? " "}</span>
           </h1>
           {board ? (
             <p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">
-              {window === "today" ? "Ranked by today’s posted annual premium." : <>Ranked: agents with {formatMoney(board.minimum)} or more in {month}.</>}
+              {window === "today" ? "Ranked by today’s posted annual premium." : window === "week" ? "Ranked by this week’s posted annual premium." : <>Ranked: agents with {formatMoney(board.minimum)} or more in {month}.</>}
             </p>
           ) : null}
         </div>
@@ -78,6 +79,16 @@ export default function BoardLive() {
           </dl>
         ) : null}
       </header>
+
+      <nav aria-label="Standings period" className="flex flex-wrap gap-2">
+        {([["today", "Today"], ["week", "This week"], ["month", "This month"], ["last_month", "Last month"]] as const).map(([value, label]) => (
+          <button type="button" key={value} aria-pressed={window === value}
+            className={cn("rounded-full border px-3 py-1.5 text-sm font-semibold", window === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card")}
+            onClick={() => { const next = new URLSearchParams(params); next.delete("m"); next.set("window", value); setParams(next); }}>
+            {label}
+          </button>
+        ))}
+      </nav>
 
       {board?.access === "team" && <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} />}
 
@@ -110,7 +121,7 @@ export default function BoardLive() {
 
             {rows.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-[15px] text-muted-foreground">
-                {window === "today" ? "No ranked production today." : <>Nobody has reached {formatMoney(board.minimum)} in {month} yet.</>}
+                {window === "today" ? "No ranked production today." : window === "week" ? "No ranked production this week." : <>Nobody has reached {formatMoney(board.minimum)} in {month} yet.</>}
               </p>
             ) : (
               <ol key={`${window}:${board.windowStart}:${board.windowEnd}`} className="standing-list">

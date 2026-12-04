@@ -255,11 +255,11 @@ describe("Slack delivery lease + interview no-show (20260826053000)", () => {
       ],
     })!;
     expect(board).toContain(":first_place_medal: Edwin");
-    expect(board).toContain("$68,978 team award · 13 agents on the board sold this week");
+    expect(board).toContain("$68,977.72 team award · 13 agents on the board sold this week");
     expect(board).not.toMatch(/points|team score/i);
     expect(board).toContain("Edwin · $9,000.00 AP");
     expect(board).toContain("Morgan · $2,000.00 AP");
-    expect(board.match(/\$[\d,]+/g)).toEqual(["$9,000", "$5,000", "$4,000", "$3,000", "$2,000", "$68,978"]);
+    expect(board.match(/\$[\d,]+(?:\.\d+)?/g)).toEqual(["$9,000.00", "$5,000.00", "$4,000.00", "$3,000.00", "$2,000.00", "$68,977.72"]);
     expect(board).toContain("5. Morgan");
     expect(board).not.toContain("Sixth");
     expect(board).not.toContain("Ramirez");

@@ -13,6 +13,7 @@ import {
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
+import { PosOwnerReport } from "@/components/training/PosOwnerReport";
 import { PosCallActivity } from "@/components/training/PosCallActivity";
 import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
@@ -651,6 +652,7 @@ function LeadAssignmentWorkspace() {
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
         </div>
+        {isAdmin && <PosOwnerReport />}
       </section>
 
       {/* POOL SWITCH */}

@@ -878,6 +878,7 @@
   "plaque_auto_generate_svg": "trigger",
   "plaque_color": "text",
   "plaque_label": "text",
+  "pos_owner_report": "jsonb",
   "pos_training_examples": "SETOF jsonb",
   "post_hiring_bottleneck_alert": "jsonb",
   "posted_ethos_policy_review": "jsonb",

@@ -30,7 +30,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function BoardLive() {
   const [params] = useSearchParams();
-  const window: BoardWindow = params.get("m") === "-1" ? "last_month" : "month";
+  const window: BoardWindow = params.get("m") === "-1" ? "last_month" : params.get("m") === "0" ? "month" : "today";
   const brand = useBrand();
   const query = useTeamBoard(window);
   const board = query.data ?? null;
@@ -58,11 +58,11 @@ export default function BoardLive() {
             Shareable competition board
           </p>
           <h1 className="mt-1.5 text-[1.75rem] font-bold leading-tight text-foreground sm:text-4xl">
-            {brand.platformName} <span className="text-tone-gold">{month ?? " "}</span>
+            {brand.platformName} <span className="text-tone-gold">{window === "today" ? "Today" : month ?? " "}</span>
           </h1>
           {board ? (
             <p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">
-              Ranked: agents with {formatMoney(board.minimum)} or more in {month}.
+              {window === "today" ? "Ranked by today’s posted annual premium." : <>Ranked: agents with {formatMoney(board.minimum)} or more in {month}.</>}
             </p>
           ) : null}
         </div>
@@ -115,7 +115,7 @@ export default function BoardLive() {
 
             {rows.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-[15px] text-muted-foreground">
-                Nobody has reached {formatMoney(board.minimum)} in {month} yet.
+                {window === "today" ? "No ranked production today." : <>Nobody has reached {formatMoney(board.minimum)} in {month} yet.</>}
               </p>
             ) : (
               <ol key={`${window}:${board.windowStart}:${board.windowEnd}`} className="standing-list">

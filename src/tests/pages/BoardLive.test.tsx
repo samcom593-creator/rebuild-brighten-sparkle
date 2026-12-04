@@ -77,10 +77,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("BoardLive", () => {
-  it("prints the $5,000 rule under the title and adds up exactly the rows shown", async () => {
+  it("opens on today and adds the team bonus once", async () => {
     renderBoard();
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
-    expect(screen.getByText("Ranked: agents with $5,000 or more in October.")).toBeInTheDocument();
+    expect(screen.getByText("Ranked by today’s posted annual premium.")).toBeInTheDocument();
+    expect(db.calls.find((c) => c.fn === "leaderboard_team_board")?.args).toEqual({ p_start: "2026-10-29", p_end: "2026-10-30" });
     const totals = screen.getByText("Team award (dollars)").closest("dl") as HTMLElement;
     expect(within(totals).getByText("$89,609")).toBeInTheDocument();
     expect(screen.getByText(/plus the \$10,000 team bonus/)).toBeInTheDocument();

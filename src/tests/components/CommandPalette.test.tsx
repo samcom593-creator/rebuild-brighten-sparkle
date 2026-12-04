@@ -117,6 +117,13 @@ describe("Shared people search", () => {
     expect(screen.getByRole("option", { name: "Get licensed" })).toBeInTheDocument();
   });
 
+  it("finds the first-shift video by Samuel James for signed-in agents", () => {
+    mocks.admin = false;
+    mount(); input("Samuel James");
+    fireEvent.click(screen.getByRole("option", { name: /Your first Galaxy shift.*Samuel James/ }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/dashboard/training/sales-course");
+  });
+
   it("links Seminar directly to its canonical workspace", () => {
     mount(); input("seminar");
     fireEvent.click(screen.getByRole("option", { name: "Seminar Control" }));

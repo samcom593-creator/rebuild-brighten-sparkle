@@ -54,7 +54,7 @@ function FieldGuide({ expanded = false }: { expanded?: boolean }) {
   return (
       <details id="field-guide" open={expanded || undefined} className="scroll-mt-24 rounded-xl border border-primary/25 bg-card p-4">
         <summary className="cursor-pointer font-semibold">{FIELD_GUIDE.title} · {FIELD_GUIDE.durationLabel}</summary>
-        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">Galaxy, Discord meeting notes, ReadyMode, Ethos and posting a deal.</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
+        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">{FIELD_GUIDE.description}</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
       </details>
   );
 }
@@ -391,7 +391,7 @@ function CourseLessons() {
           <Award className="h-6 w-6 shrink-0" />
           <div>
             <p className="font-bold">Course complete — you cleared every knowledge check.</p>
-            <p className="text-sm opacity-80">Your launch roadmap will show the next receipt-backed milestone.</p>
+            <Button asChild variant="link" className="h-auto px-0"><Link to={FIELD_GUIDE.path}>Watch {FIELD_GUIDE.title}</Link></Button>
           </div>
         </div>
       )}

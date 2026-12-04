@@ -13,10 +13,15 @@ export const ONBOARDING_VIDEO = {
   ready: true,
 } as const;
 
-function trainingFilm(file: string, title: string, durationLabel: string) {
-  return { title, durationLabel, src: `/media/agent-training/2026-12-02/${file}.mp4`, poster: `/media/agent-training/2026-12-02/${file}.jpg`, captions: `/captions/galaxy-${file}.en.vtt` };
+function trainingFilm(file: string, title: string, durationLabel: string, revision = "") {
+  return { title, durationLabel, src: `/media/agent-training/2026-12-02/${file}.mp4${revision}`, poster: `/media/agent-training/2026-12-02/${file}.jpg${revision}`, captions: `/captions/galaxy-${file}.en.vtt${revision}` };
 }
 
 export const LICENSED_HANDOFF = trainingFilm("licensed-handoff", "Your next step in MGN Agent Hub", "0:56");
-export const FIELD_GUIDE = trainingFilm("field-guide", "Your first Galaxy shift", "5:49");
+export const FIELD_GUIDE = {
+  ...trainingFilm("field-guide", "Your first Galaxy shift", "2:18", "?v=20261203"),
+  description: "Find your assigned lead, connect ReadyMode and post a written deal. If Ethos is your only approved option, sell only through Ethos.",
+  path: "/dashboard/training/sales-course#field-guide",
+  featuredAgent: "Samuel James",
+} as const;
 export const LICENSED_BOOKING = trainingFilm("licensed-booking", "Book your Galaxy hire call", "0:14");

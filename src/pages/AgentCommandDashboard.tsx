@@ -52,7 +52,7 @@ import { priorityBadgeClasses } from "@/lib/priority";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { ApplicantHome } from "@/components/onboarding/ApplicantHome";
-import { RegionPeerCard, UpcomingChargebackCard } from "@/components/dashboard/AgentPeerAndChargebackCards";
+import { UpcomingChargebackCard } from "@/components/dashboard/AgentPeerAndChargebackCards";
 import { LapsesDrilldownModal } from "@/components/dashboard/LapsesDrilldownModal";
 import { RecentActivationsPanel } from "@/components/dashboard/RecentActivationsPanel";
 import { ManagerPostCounter } from "@/components/dashboard/ManagerPostCounter";
@@ -691,11 +691,8 @@ export default function AgentCommandDashboard() {
         </GlassCard>
       </div>
 
-      {/* ── PL-040 · Region peers + Upcoming chargebacks ────────── */}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <RegionPeerCard agentId={agentId} />
-        <UpcomingChargebackCard agentId={agentId} />
-      </div>
+      {/* ── PL-040 · Upcoming chargebacks ────────────────────────── */}
+      <UpcomingChargebackCard agentId={agentId} />
 
       {/* ── RECENT DEALS + DAILY DEAL BAR ──────────────────────── */}
       <div className="grid gap-3 lg:grid-cols-3">

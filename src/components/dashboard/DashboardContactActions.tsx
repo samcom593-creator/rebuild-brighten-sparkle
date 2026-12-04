@@ -1,6 +1,7 @@
-import { Check } from "lucide-react";
+import { Check, Instagram } from "lucide-react";
 import { useSaveDashboardContact, type useDashboardContacts, type ContactCard } from "@/hooks/useDashboardContacts";
 import { businessDateKey } from "@/lib/businessClock";
+import { instagramProfileLink } from "@/lib/instagram";
 import { errorMessage } from "@/lib/queryState";
 
 const actionStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted disabled:opacity-60";
@@ -9,9 +10,15 @@ export function DashboardContactActions({ viewer, card, today }: {
   viewer?: string; card: ContactCard; today: string;
 }) {
   const save = useSaveDashboardContact(viewer, card.agent_id);
+  const instagram = instagramProfileLink(card.instagram);
   const day = card.talked_at ? businessDateKey(Date.parse(card.talked_at)) : null;
   const talkedToday = day === today;
-  return <div className="min-w-0 border-t border-border/70 pt-1.5">
+  return <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/70 pt-1.5">
+    {instagram && <a href={instagram.href} target="_blank" rel="noopener noreferrer"
+      aria-label={`Open @${instagram.handle} on Instagram`} title={`Open @${instagram.handle} on Instagram`}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-pink-400 hover:bg-pink-500/10 hover:underline">
+      <Instagram className="size-4" aria-hidden />@{instagram.handle}
+    </a>}
     <button className={actionStyle} type="button" disabled={save.isPending || talkedToday}
       onClick={() => save.mutate("talked")}>
       <Check className="size-4" aria-hidden />{talkedToday ? "Talked today" : "Mark talked"}

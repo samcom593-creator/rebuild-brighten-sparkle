@@ -27179,6 +27179,21 @@
     "manager",
     "pending"
    ]
+  },
+  "team_dashboard_contacts.instagram": {
+   "candidates": [
+    "profiles.instagram_handle",
+    "applications.instagram_handle"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
   }
  }
 }

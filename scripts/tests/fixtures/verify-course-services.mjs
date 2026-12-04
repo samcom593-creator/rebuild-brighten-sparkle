@@ -49,7 +49,7 @@ export async function verifyCourseServices({db,id,signIn,value,migration}) {
   await db.query("insert into cron.job values (1,'apex-daily-churn-check',$1,false),(2,'untouched-fixture',$1,false)",[command]);
   await db.query("insert into public.ics_feed_tokens values('pending-token',$1),('complete-token',$2)",[id(1),id(2)]);
   await db.query("update public.agents set contracted_at=now() where user_id=$1",[id(2)]);
-  const controls=migration("20261204041000_course_access_storage_and_workers.sql");
+  const controls=migration("20261204075328_course_access_storage_and_workers.sql");
   await db.exec(controls);
   await db.exec(controls);
   for (const [learner, expected] of [[1,0],[2,1]]) {

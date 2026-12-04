@@ -136,7 +136,7 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${exactDollars.format(opener ? opener.ap : producer.ap)}</p>
     <p class="ribbon">${opener ? "FIRST POSTED ANNUAL PREMIUM" : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
     `<p class="amount">${channelScore ? report.team_deals : exactDollars.format(teamAward)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team deals" : report.headline)}"></canvas>
-    ${channelScore ? `<p class="team-deals">${exactDollars.format(teamAward)} team award</p>` : Number.isSafeInteger(report.team_deals) ? `<p class="team-deals">Team award · ${report.team_deals} team deals</p>` : ""}
+    ${channelScore ? `<p class="team-deals">Team production · ${exactDollars.format(teamAward)} recognition total</p>` : Number.isSafeInteger(report.team_deals) ? `<p class="team-deals">Recognition total · ${report.team_deals} team deals</p>` : ""}
     <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${[hasFirstMonth && star + " FIRST MONTH", channelScore?.count].filter(Boolean).join(" · ")}</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
     @font-face{font-family:"Hanken Grotesk";src:url("${art.font}");font-weight:100 900}
@@ -198,7 +198,7 @@ if (report.day !== through || !Array.isArray(report.producers) || !Array.isArray
 const hasProduction = report.producers.length > 0 && Number(report.total_ap) > 0;
 const hasGrowth = period === "daily" && (Number(report.hires?.total) >= 4 || Number(report.hires?.licensed) >= 4);
 const stage = live ? "live" : "final";
-const reportHash = createHash("sha256").update(period === "weekly" ? "weekly-team-awards-v3" : "award-wall-personal-recognition-v5").update(JSON.stringify(report)).digest("hex");
+const reportHash = createHash("sha256").update(period === "weekly" ? "weekly-team-awards-v4" : "award-wall-personal-recognition-v6").update(JSON.stringify(report)).digest("hex");
 const manifestPath = `${album}/${day}${liveWeek ? ".live" : ""}.json`;
 const galleryUrl = `${baseUrl}/storage/v1/object/galaxy-award-posters`;
 async function galleryHeaders() {
@@ -263,13 +263,13 @@ const featured = new Map(report.producers.map(p => [p.id, p]));
 const photos = new Map();
 const variations = [
   ...(period === "monthly" && report.total_ap > 0 ? [{
-    milestone: { title: "Monthly Team Award", value: exactDollars.format(teamAward), caption: "Team award total", detail: "" },
-    title: "Monthly Team Award", file: "monthly-team-award.png", summary: exactDollars.format(teamAward) + " team award",
+    milestone: { title: "Team production", value: exactDollars.format(teamAward), caption: "Recognition total", detail: "" },
+    title: "Team production", file: "monthly-team-award.png", summary: exactDollars.format(teamAward) + " recognition total",
   }] : []),
   ...(period === "weekly" ? weeklyTeamAwards(report.total_ap, teamScore(0), report.hires).map(milestone => ({
     milestone, title: milestone.title, file: milestone.file, summary: [milestone.value + " " + milestone.caption.toLowerCase(), milestone.detail].filter(Boolean).join(" · "),
   })) : []),
-  ...(period === "daily" && hasProduction ? [{ team: true, channel: true, title: report.headline, summary: exactDollars.format(teamAward) + " team award" +
+  ...(period === "daily" && hasProduction ? [{ team: true, channel: true, title: report.headline === "One Day Production" ? "Team production" : report.headline, summary: exactDollars.format(teamAward) + " recognition total" +
     (firstMonthNames.length ? " · ★ First month: " + firstMonthNames.join(", ") : ""), file: "team-production.png" }] : []),
   ...(hasGrowth ? [{ growth: true, channel: true, title: "Agency Growth", summary: report.hires.total + " hires · " + report.hires.licensed + " licensed", file: "agency-growth.png" }] : []),
 ];
@@ -351,7 +351,7 @@ try {
       videos.set(videoPath, video);
     }
     assertAwardPresentation(variation.title + "\n" + variation.summary);
-    galleryCards.push({ ...(headlineBox ? { headlineBox, amountBox, printedAmount: teamAward } : {}),
+    galleryCards.push({ ...(headlineBox ? { headlineBox, recognition: { box: amountBox, amount: teamAward } } : {}),
       ...(variation.producer ? { producerId: variation.producer.id, name: variation.producer.name, ap: variation.producer.ap,
         deals: variation.producer.deals, kind: variation.kind, honor: variation.award, leader: variation.leader ?? false } : {}),
       ...(videoPath ? { videoPath } : {}), title: variation.title, summary: variation.summary, path: `${artPrefix}/${hash}.png` });

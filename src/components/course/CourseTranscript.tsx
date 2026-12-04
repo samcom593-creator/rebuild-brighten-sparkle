@@ -16,7 +16,7 @@ const KIND_LABEL: Record<OnboardingModule["transcript_kind"], string> = {
   "lesson-notes": "Lesson notes",
 };
 
-export function CourseTranscript({ module }: { module: OnboardingModule }) {
+export function CourseTranscript({ module }: { module: Pick<OnboardingModule, "id" | "media_has_audio" | "transcript_segments" | "transcript_kind"> }) {
   const [narration, setNarration] = useState<NarrationState>("idle");
   const narrationText = useMemo(
     () => module.transcript_segments.map((segment) => segment.text).join(" "),

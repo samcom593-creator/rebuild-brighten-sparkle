@@ -21,8 +21,9 @@ this repo (14032B repo vs 13682B recovered, 346 diff lines):
 **Why they are not in `supabase/functions/`.** `deploy-supabase.yml` deploys every
 directory under `supabase/functions/` on both its deploy-all and deploy-changed paths.
 Putting a mirror there would push a machine-recovered transpilation over live prod the
-moment a working Management PAT exists — and for `create-va-account` / `set-va-account`
-that is a live auth-level ban/unban path.
+moment a working Management PAT exists. The VA create/access actions were promoted on
+2026-12-03 after their v385 bodies were compared with the mirrors and their role and
+workspace checks were exercised against disposable accounts.
 
 **What that cost, and how it was actually closed.** Recovery alone left the repo guards that
 walk `supabase/functions` — `check-ilike-user-input`, `check-phone-gateway-source`,

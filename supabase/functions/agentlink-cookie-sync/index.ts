@@ -14,6 +14,7 @@
  *   that local agent
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 type AdminClient = ReturnType<typeof createClient<any>>;
@@ -146,6 +147,8 @@ async function authorize(req: Request, sb: AdminClient) {
   const validTokens = await resolveBotTokens(sb);
   if (validTokens.includes(presented)) return { ok: true, mode: "bot" };
 
+  const denied = await workspaceDenial(req);
+  if (denied) return { ok: false as const, status: denied.status, error: "Workspace access is required." };
   const { data: userData } = await sb.auth.getUser(presented);
   const userId = userData?.user?.id;
   if (!userId) return { ok: false, status: 401, error: "Unauthorized" };

@@ -1,4 +1,5 @@
 // send-agent-onboarding-email
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { SPAM_NOTE_HTML, SPAM_NOTE_TEXT } from "../_shared/spam-note.ts";
 import { humanize } from "../_shared/humanize.ts";
 //
@@ -807,6 +808,8 @@ async function drainQueue(sb: any, settings: Settings, dryRun: boolean): Promise
 }
 
 serve(async (req: Request): Promise<Response> => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { ETHOS_CONSUMER_COVERAGE_URL } from "../_shared/ethos-consumer-campaign.ts";
 import { CLIENT_SERVICE_EVENTS, UUID_PATTERN } from "../_shared/client-service-calendly.ts";
@@ -132,6 +133,8 @@ async function callback(body: Record<string, unknown>, request: Request) {
 }
 
 async function staff(action: string, body: Record<string, unknown>, request: Request) {
+  const denied = await workspaceDenial(request);
+  if (denied) return denied;
   const token = request.headers.get("authorization")?.replace(/^Bearer /i, "");
   if (!token) return response({ ok: false }, 401);
   const { data: { user }, error: authError } = await database.auth.getUser(token);

@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { ledgerDealKeys } from "@/lib/commissionLedger";
 import { useAuth } from "@/hooks/useAuth";
+import { RECOVERY_DUE_COUNT_KEY } from "@/lib/recoveryDueCount";
 
 const labels = { policy: "Policy service", application: "Application help", coverage: "Coverage review" };
 const reasons: Record<string, string> = {
@@ -95,6 +96,8 @@ export default function ClientServiceWorklist() {
       if (variables.action === "claim" && typeof variables.id === "string") setFilter("all");
       setEditing(undefined);
       void queryClient.invalidateQueries({ queryKey });
+      // Home shows how many of these cases are due. Refresh that count after any change.
+      void queryClient.invalidateQueries({ queryKey: RECOVERY_DUE_COUNT_KEY });
     },
   });
 

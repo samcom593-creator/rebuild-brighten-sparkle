@@ -14,7 +14,7 @@ describe("Hire return plans", () => {
       abortSignal: async () => {
         if (fail) return { error: new Error("Offline") };
         return { data: Object.fromEntries(p_agent_ids.filter((id: string) => id !== "hire-7").map((id: string) =>
-          [id, id === "hire-63" ? "not_returning" : id === "hire-8" ? "undecided" : "unconfirmed"])), error: null };
+          [id, { plan: id === "hire-63" ? "not_returning" : id === "hire-8" ? "undecided" : "unconfirmed", note: "", recorded_at: "2026-12-04T18:00:00Z" }])), error: null };
       },
     }));
     function Roster() {

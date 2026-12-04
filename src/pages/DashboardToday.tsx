@@ -266,7 +266,7 @@ export default function DashboardToday() {
 
   return (
     <div className="page-enter px-4 sm:px-6 pb-24 space-y-5 max-w-4xl mx-auto">
-      <PageHeader eyebrow={headerDate} title="Galaxy Today" subtitle="One screen. Every item leads to an action." />
+      <PageHeader eyebrow={headerDate} title="Galaxy Today" subtitle="One screen. Every item leads to an action." secondaryActions={<Button asChild variant="outline"><Link to="/dashboard/training/library?tab=objections&amp;scope=pos">Practice POS objections</Link></Button>} />
 
       <Section title="PRIORITIES" icon={<Flame className="h-4 w-4 text-rose-500" />} badge={tasks.isSuccess ? `${openTasks.length} open` : undefined}>
         {taskGate ?? (

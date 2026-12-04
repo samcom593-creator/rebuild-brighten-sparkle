@@ -480,6 +480,7 @@ export default function MyLeads() {
           </Button>
         }
         secondaryActions={<>
+          <Button asChild variant="outline"><Link to="/dashboard/training/library?tab=objections&amp;scope=pos">Practice POS objections</Link></Button>
           <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
           {dialerRequest.isSuccess ? (
             <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track dialer request</Link></Button>

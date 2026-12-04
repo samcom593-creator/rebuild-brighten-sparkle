@@ -5,6 +5,7 @@
 // birth dates and numbers are removed from the text and muted in the audio, and a call without a clean team copy
 // is not returned at all. Ordered by teaching value (grade, objections turned, on script, short enough to finish).
 import { useMemo, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, GraduationCap, ShieldCheck, Star } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -57,14 +58,17 @@ const turns = (v: unknown): Turn[] =>
 const minutes = (s: number | null) => (s == null ? "" : `${Math.max(1, Math.round(s / 60))} min`);
 const tagLabel = (t: string) => t.replace(/-/g, " ");
 
-async function fetchLibrary(): Promise<LibraryRow[]> {
-  const { data, error } = await supabase.rpc("call_training_library" as never);
+async function fetchLibrary(pos: boolean): Promise<LibraryRow[]> {
+  const { data, error } = pos
+    ? await supabase.rpc("pos_training_examples" as never, { p_kind: "calls" } as never)
+    : await supabase.rpc("call_training_library" as never);
   if (error) throw new Error((error as { message?: string }).message ?? "The training calls did not load.");
   return (Array.isArray(data) ? data : []) as LibraryRow[];
 }
 
-export function TopCallsTab() {
-  const q = useQuery({ queryKey: ["call-training-library"], queryFn: fetchLibrary, staleTime: 5 * 60_000 });
+export function TopCallsTab({ pos = false }: { pos?: boolean }) {
+  const { user } = useAuth();
+  const q = useQuery({ queryKey: ["call-training-library", pos, user?.id], enabled: !!user, gcTime: 0, queryFn: () => fetchLibrary(pos), staleTime: 5 * 60_000 });
   const [view, setView] = useState<ViewKey>("start");
   const [openId, setOpenId] = useState<string | null>(null);
   const { heardCalls, mark } = useTrainingProgress();
@@ -162,7 +166,7 @@ export function TopCallsTab() {
         </div>
       )}
 
-      <MyCallsPanel />
+      {!pos && <MyCallsPanel />}
     </div>
   );
 }

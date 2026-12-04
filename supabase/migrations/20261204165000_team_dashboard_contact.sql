@@ -9,7 +9,7 @@ alter table galaxy_operations.team_contact_status enable row level security;
 revoke all on galaxy_operations.team_contact_status from public, anon, authenticated;
 
 create or replace function public.team_dashboard_contacts(p_agent_ids uuid[])
-returns table(agent_id uuid, name text, talked_at timestamptz)
+returns table(agent_id uuid, name text, talked_at timestamptz, instagram text)
 language plpgsql stable security definer set search_path = public set statement_timeout = '2s'
 as $$
 begin
@@ -21,14 +21,27 @@ begin
   end if;
   return query
     select a.id, a.display_name::text,
-      greatest(s.talked_at, ap.last_contacted_at, meeting.created_at)
+      greatest(s.talked_at, ap.last_contacted_at, meeting.created_at), ig.handle
     from public.agents a
     left join public.applications ap on ap.id = a.source_application_id
+    left join public.profiles pu on pu.user_id = a.user_id
+    left join public.profiles pp on pp.id = a.profile_id
     left join galaxy_operations.team_contact_status s on s.agent_id = a.id
     left join lateral (
       select m.created_at from galaxy_operations.team_checkins m where m.agent_id = a.id
       order by m.created_at desc limit 1
     ) meeting on true
+    left join lateral (
+      select v.handle
+      from (values
+        (1, public.fn_instagram_handle(pu.instagram_handle)),
+        (2, public.fn_instagram_handle(pp.instagram_handle)),
+        (3, public.fn_instagram_handle(ap.instagram_handle))
+      ) v(priority, handle)
+      where v.handle is not null
+      order by v.priority
+      limit 1
+    ) ig on true
     where a.id = any(p_agent_ids) and public.crm_can_read_agent_scope(a.id)
       and (a.canonical_agent_id is null or a.canonical_agent_id = a.id)
       and coalesce(a.account_mode,'agent') in ('agent','manager','admin')

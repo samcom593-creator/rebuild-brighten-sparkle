@@ -211404,7 +211404,7 @@ export type Database = {
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
       team_dashboard_contacts: {
         Args: { p_agent_ids: string[] }
-        Returns: { agent_id: string; name: string | null; talked_at: string | null }[]
+        Returns: { agent_id: string; name: string | null; talked_at: string | null; instagram: string | null }[]
       }
       set_team_dashboard_contact: { Args: { p_agent_id: string; p_action: string }; Returns: Json }
       team_checkin_workspace: {

@@ -8,5 +8,5 @@ export function leaderboardAward(totalAP: number, agents: number, period?: "week
   }
   const amount = formatTeamScore(totalAP);
   const count = `${agents} ${agents === 1 ? "agent" : "agents"} on the board${period ? ` sold this ${period}` : ""}`;
-  return { amount, count, summary: `${amount} team award · ${count}` };
+  return { amount, count, summary: `Team production · ${amount} recognition total · ${count}` };
 }

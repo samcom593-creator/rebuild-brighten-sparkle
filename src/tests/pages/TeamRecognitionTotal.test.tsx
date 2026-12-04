@@ -12,7 +12,7 @@ const period = {start:"2026-12-01",end:"2026-12-04"};
 function mount(home: boolean) {
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
   return render(<QueryClientProvider client={client}>{home
-    ? <HomeTeamRecognition {...period} presenting={false} onBreakdown={() => {}} />
+    ? <HomeTeamRecognition {...period} presenting={false} onBreakdown={() => {}}>Private agency breakdown</HomeTeamRecognition>
     : <TeamRecognitionTotal {...period} />}</QueryClientProvider>);
 }
 beforeEach(() => {
@@ -23,6 +23,9 @@ it("shows one award amount in every leaderboard and keeps the owner switch off p
   mock.owner=true;
   mount(false);
   expect(await screen.findByText("$12,000.16")).toBeVisible();
+  expect(screen.getByRole("heading", {name:"Team production"})).toBeVisible();
+  expect(screen.getByText("Recognition total")).toBeVisible();
+  expect(screen.queryByText("Team award")).toBeNull();
   expect(screen.queryByText(/true production|bonus|cushion/i)).toBeNull();
   expect(mock.rpc.mock.calls.every(([,args]) => !args.p_true)).toBe(true);
 });
@@ -31,10 +34,16 @@ it("fetches the owner's unique-policy amount only on request and restores the aw
   mount(true);
   await screen.findByText("$12,000.16");
   expect(mock.rpc.mock.calls.every(([,args]) => !args.p_true)).toBe(true);
+  expect(screen.queryByText("Private agency breakdown")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Show true production"}));
+  expect(screen.getByText("Private agency breakdown")).toBeInTheDocument();
   expect(await screen.findByText("$2,000.16 AP")).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:"Hide true production"}));
+  expect(screen.queryByText("Private agency breakdown")).not.toBeInTheDocument();
   expect(await screen.findByText("$12,000.16")).toBeVisible();
+  expect(screen.getByRole("heading", {name:"Team production"})).toBeVisible();
+  expect(screen.getByText("Recognition total")).toBeVisible();
+  expect(screen.queryByText("Team award")).toBeNull();
   expect(screen.queryByText("$2,000.16 AP")).toBeNull();
 });
 it("keeps other signed-in home viewers on the award", async () => {

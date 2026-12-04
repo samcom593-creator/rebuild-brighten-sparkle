@@ -392,7 +392,7 @@ export default function DashboardCRM() {
           subtitle={subtitle}
         />
 
-        {views.length > 1 ? (
+        {team.contractingEnabled ? (
           // On a phone the views are one menu, so the list starts on the first screen; from 640px they are tabs.
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -417,7 +417,7 @@ export default function DashboardCRM() {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        {views.length > 1 ? (
+        {team.contractingEnabled ? (
           <div role="group" aria-label="Team view" className="hidden flex-wrap gap-1 rounded-xl border border-border bg-muted/30 p-1 sm:flex">
             {views.map((v) => {
               const Icon = v.icon;
@@ -437,6 +437,7 @@ export default function DashboardCRM() {
           </div>
         ) : null}
 
+        {mode === "map" && !team.contractingEnabled && <Button variant="outline" className="self-start" onClick={() => showView("team")}>Back to team roster</Button>}
         {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={rows} onOpen={team.openPerson} />
           : rosterStatus === "error" ? <p role="alert">The team map could not load. <Button variant="outline" onClick={() => void rosterQuery.refetch()}>Retry</Button></p>
           : <p role="status">Loading team hierarchy…</p>)}

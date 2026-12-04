@@ -632,6 +632,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
   // its own group; everyone else groups under the sub-agency head who sits one hop below Sam; Sam's own
   // direct sellers group under "<Brand> — direct". Sorted by AP so the biggest agency leads.
   const agentGroups = useMemo(() => groupScoreboardAgents(data?.by_agent ?? []), [data]);
+  const showGroupSubtotals = !control?.homeRecognition || agentGroups.length > 1;
 
   return (
     <Card className="dashboard-production overflow-hidden border-primary/35 bg-primary/[0.035]">
@@ -896,7 +897,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{data.earnings.basis}</p>
               </div>
 
-              <div className="p-4">
+              {showGroupSubtotals && <div className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="dashboard-board-eyebrow">
                     <Building2 className="h-3.5 w-3.5" /> Hierarchy / production ranks
@@ -911,7 +912,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     {data.reconciliation.duplicate_candidate_groups} possible duplicate {data.reconciliation.duplicate_candidate_groups === 1 ? "group" : "groups"} in this window
                   </p>
                 )}
-              </div>
+              </div>}
             </div>
 
             <div className="border-t border-border">
@@ -995,7 +996,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                             </span>
                           </TableCell>
                           <TableCell className="text-right tabular-nums">{group.policies.toLocaleString()}</TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums text-foreground">{money(group.ap)}</TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums text-foreground">{showGroupSubtotals && money(group.ap)}</TableCell>
                           <TableCell className="text-right tabular-nums text-muted-foreground">{money(group.est)}</TableCell>
                           <TableCell />
                         </TableRow>

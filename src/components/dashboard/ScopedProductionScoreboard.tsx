@@ -1,3 +1,4 @@
+import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
 import { HomeTeamRecognition } from "@/components/leaderboard/TeamRecognitionTotal";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -711,8 +712,13 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
           <>
             {/* One dominant total, with the overlapping scopes kept separate below it. */}
             <div className="dashboard-production__totals" data-admin={isAdmin}>
-              {isAdmin && data.imo && control?.homeRecognition && (
-                <HomeTeamRecognition key={user?.id + window.start + window.end + presenting} start={window.start} end={window.end} presenting={presenting} onBreakdown={() => setShowProductionBreakdown(true)} />
+              {control?.homeRecognition && (
+                <HomeTeamRecognition key={user?.id + window.start + window.end + presenting} start={window.start} end={window.end} presenting={presenting} onBreakdown={() => setShowProductionBreakdown(true)}>
+                  <details className="col-span-full rounded-xl border p-3">
+                    <summary className="cursor-pointer font-medium">Agency breakdown</summary>
+                    <ImoByAgency start={window.start} end={window.end} windowLabel={window.label} />
+                  </details>
+                </HomeTeamRecognition>
               )}
               {isAdmin && data.imo && !control?.homeRecognition && (
                 <KPIStat
@@ -737,6 +743,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 unit="ALP"
                 value={money(data.personal.ap)}
               />
+              {!control?.homeRecognition && <>
               <KPIStat
                 detail={`${policies(data.direct_team.policies)} · ${plural(data.direct_team.agents_current ?? data.direct_team.agents, "current direct agent")}`}
                 icon={Users}
@@ -753,6 +760,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 unit="ALP"
                 value={data.downline_only ? money(data.downline_only.ap) : "Unavailable"}
               />
+              </>}
             </div>
 
             {isAdmin && data.imo && <AgencyProductionBreakdown

@@ -6,7 +6,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { AccessDeniedPanel } from "@/components/AccessDeniedPanel";
 import { describeAccessRequirement, safeHomeHref } from "@/lib/accessRequirement";
 
-const ApplicantHome = lazy(() => import("@/components/onboarding/ApplicantHome").then(m => ({ default: m.ApplicantHome })));
+const WorkspaceOnboarding = lazy(() => import("@/components/onboarding/WorkspaceOnboarding").then(m => ({ default: m.WorkspaceOnboarding })));
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -149,7 +149,7 @@ export function ProtectedRoute({
     );
   }
 
-  if (workspacePending) return <main className="mx-auto max-w-3xl px-4 py-8"><Suspense fallback={<PageSkeleton />}><ApplicantHome /></Suspense></main>;
+  if (workspacePending) return <Suspense fallback={<PageSkeleton />}><WorkspaceOnboarding key={user.id} /></Suspense>;
 
   // Admin required but user is not admin (or manager/presenter/allowed-role when opted-in).
   // Say so instead of bouncing to another home (the silent redirect went away on

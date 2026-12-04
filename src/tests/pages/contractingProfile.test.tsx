@@ -9,7 +9,7 @@ const backend = vi.hoisted(() => ({
   userId: "agent-a",
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (n: string, a?: Record<string, unknown>) => backend.current!.rpc(n, a) } }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: backend.userId } }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: backend.userId } }), useOptionalAuth: () => null }));
 vi.mock("@/hooks/usePageTitle", () => ({ usePageTitle: vi.fn() }));
 
 import ContractingProfile from "@/pages/ContractingProfile";

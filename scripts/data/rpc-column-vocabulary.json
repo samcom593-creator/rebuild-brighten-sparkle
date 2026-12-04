@@ -6,6 +6,8 @@
  "_vocabulary_source": "scripts/data/enum-catalog.json (check_vocab + column_enum + enums). Not copied here on purpose, so the two guards read one snapshot and cannot drift.",
  "_uncoverable_why": "Public functions with no named output columns (jsonb / scalar / setof record). A `<row>.<col> === \"lit\"` comparison has nothing to key on for these, so they are structurally uncoverable, not a catalog gap. check-rpc-status-literals.mjs prints the two populations separately so a pass states what it did NOT look at.",
  "uncoverable": {
+  "posted_ethos_policy_review": "jsonb",
+  "record_ethos_deal_review": "uuid",
   "_agent_credentials_key": "text",
   "acknowledge_strike": "agent_strikes",
   "admin_assign_dialer_seat": "jsonb",
@@ -68,8 +70,8 @@
   "apex_provision_licensed_applicant": "jsonb",
   "apex_records_and_bounties": "jsonb",
   "apex_render_plaque": "text",
-  "apex_request_dialer_access": "jsonb",
   "apex_set_agent_contract_status": "agent_carrier_comp",
+  "apex_request_dialer_access": "jsonb",
   "apex_submit_support_request": "uuid",
   "apex_support_requests": "jsonb",
   "apex_toolkit_can_work_application": "boolean",
@@ -504,6 +506,14 @@
   "fn_morning_leads_cron": "jsonb",
   "fn_morning_leads_grant_one": "jsonb",
   "fn_morning_leads_recycle": "jsonb",
+  "get_daily_production_targets": "jsonb",
+  "get_owner_advance_forecast": "jsonb",
+  "get_my_agent_momentum": "jsonb",
+  "my_readymode_recordings": "jsonb",
+  "save_award_poster_amount": "numeric",
+  "save_award_poster_headline": "text",
+  "save_my_agent_momentum_targets": "jsonb",
+  "record_my_agent_call_review": "jsonb",
   "fn_my_daily_standard": "jsonb",
   "fn_my_leads_state_gate": "uuid",
   "fn_native_deal_reconcile_context": "jsonb",
@@ -683,22 +693,18 @@
   "fn_yz_agent_origin_default": "trigger",
   "free_leads_qualification_rows": "SETOF v_free_leads_qualification",
   "free_leads_summary_rows": "SETOF v_free_leads_summary",
-  "galaxy_workspace_admitted": "boolean",
   "generate_invite_token": "jsonb",
   "generate_weekly_dialer_invoices": "integer",
   "get_agent_free_leads_status": "jsonb",
   "get_agent_id": "uuid",
   "get_application_seminar_invite": "jsonb",
   "get_application_status": "jsonb",
-  "get_daily_production_targets": "jsonb",
   "get_invite_token_prefill": "jsonb",
   "get_licensing_requirements_for_application": "jsonb",
   "get_my_agency_branding": "jsonb",
-  "get_my_agent_momentum": "jsonb",
   "get_my_contracting_profile": "jsonb",
   "get_my_insuracloud_token": "text",
   "get_or_create_ics_token": "text",
-  "get_owner_advance_forecast": "jsonb",
   "get_partial_application_resume": "jsonb",
   "get_team_downline_production": "SETOF v_agent_with_downline_production",
   "gin_extract_query_trgm": "internal",
@@ -815,9 +821,9 @@
   "my_agent_account_gaps": "SETOF v_agent_account_gaps",
   "my_agent_profile": "jsonb",
   "my_course_progress": "jsonb",
-  "my_dialer_activity_today": "jsonb",
   "my_lead_call_evidence": "jsonb",
   "my_lead_detail": "jsonb",
+  "my_dialer_activity_today": "jsonb",
   "my_lead_dial_tap": "jsonb",
   "my_lead_reveal_phone": "jsonb",
   "my_lead_schedule_outcome": "jsonb",
@@ -827,7 +833,6 @@
   "my_leads_state_prompt": "jsonb",
   "my_licensing_step": "jsonb",
   "my_new_hire_showup": "SETOF v_new_hire_showup",
-  "my_readymode_recordings": "jsonb",
   "my_recruiting_link": "jsonb",
   "my_recruiting_standing": "jsonb",
   "my_referral_status": "jsonb",
@@ -845,10 +850,7 @@
   "onboarding_funnel_rows": "SETOF v_onboarding_funnel",
   "onboarding_funnel_summary_rows": "SETOF v_onboarding_funnel_summary",
   "orphan_deal_audit": "jsonb",
-  "owner_carrier_debt": "jsonb",
   "owner_daily_overview": "jsonb",
-  "owner_daily_roster": "jsonb",
-  "owner_hire_followup_roster": "jsonb",
   "owner_licensed_leads_board": "jsonb",
   "owner_licensed_leads_board_uncached": "jsonb",
   "owner_log_onboarding_contact": "void",
@@ -856,9 +858,10 @@
   "owner_monday_rollcall_mark": "jsonb",
   "owner_monday_rollcall_set_states": "jsonb",
   "owner_monday_rollcall_uncached": "jsonb",
+  "owner_daily_roster": "jsonb",
+  "owner_hire_followup_roster": "jsonb",
   "owner_onboarding_dashboard": "jsonb",
   "owner_overview_settings": "jsonb",
-  "owner_priority_resolve": "boolean",
   "owner_production_worklist": "jsonb",
   "owner_record_first_commission": "void",
   "owner_record_production_followup": "void",
@@ -870,19 +873,10 @@
   "personal_task_identity": "jsonb",
   "personal_task_list": "jsonb",
   "personal_task_set_completed": "jsonb",
-  "pipeline_my_writer_ids": "SETOF uuid",
-  "pipeline_save_shared_fields": "void",
-  "pipeline_share_deal": "uuid",
-  "pipeline_shared_call": "boolean",
-  "pipeline_shared_client_ids": "SETOF uuid",
-  "pipeline_stop_sharing": "void",
   "plaque_auto_generate_svg": "trigger",
   "plaque_color": "text",
   "plaque_label": "text",
-  "pos_owner_report": "jsonb",
-  "pos_training_examples": "SETOF jsonb",
   "post_hiring_bottleneck_alert": "jsonb",
-  "posted_ethos_policy_review": "jsonb",
   "prelicensing_check_list": "jsonb",
   "prelicensing_set": "jsonb",
   "preview_ethos_consumer_campaign": "jsonb",
@@ -916,12 +910,9 @@
   "record_contracting_link_open": "jsonb",
   "record_discord_deal_ingestion_exception": "jsonb",
   "record_discord_deal_ingestion_heartbeat": "void",
-  "record_ethos_deal_review": "uuid",
   "record_hire_release": "void",
   "record_invitation_share": "jsonb",
-  "record_my_agent_call_review": "jsonb",
   "record_onboarding_call_outcome": "jsonb",
-  "record_owner_recruit_call": "timestamp with time zone",
   "record_recruiting_outcome": "jsonb",
   "record_snap_stats_public": "jsonb",
   "record_start_outcome": "jsonb",
@@ -958,12 +949,9 @@
   "sam_todo_dismiss": "void",
   "sam_todo_snooze": "void",
   "save_apex_deal_draft": "jsonb",
-  "save_award_poster_amount": "numeric",
-  "save_award_poster_headline": "text",
   "save_contract_review_profile": "jsonb",
   "save_hub_course_progress": "jsonb",
   "save_my_agency_branding": "jsonb",
-  "save_my_agent_momentum_targets": "jsonb",
   "save_my_contract_handoff": "jsonb",
   "save_my_contracting_details": "jsonb",
   "save_my_contracting_profile": "jsonb",
@@ -1058,7 +1046,6 @@
   "sync_automation_status": "jsonb",
   "sync_health_summary": "jsonb",
   "sync_lead_counter": "trigger",
-  "sync_owner_recruit_callbacks": "boolean",
   "team_attendance_day": "jsonb",
   "team_carrier_book_summary": "jsonb",
   "team_carrier_contract_status": "jsonb",
@@ -1150,7 +1137,20 @@
   "word_similarity_dist_commutator_op": "real",
   "word_similarity_dist_op": "real",
   "word_similarity_op": "boolean",
-  "zz_money": "numeric"
+  "zz_money": "numeric",
+  "owner_carrier_debt": "jsonb",
+  "galaxy_workspace_admitted": "boolean",
+  "record_owner_recruit_call": "timestamp with time zone",
+  "sync_owner_recruit_callbacks": "boolean",
+  "owner_priority_resolve": "boolean",
+  "pipeline_my_writer_ids": "SETOF uuid",
+  "pipeline_save_shared_fields": "void",
+  "pipeline_shared_call": "boolean",
+  "pipeline_share_deal": "uuid",
+  "pipeline_shared_client_ids": "SETOF uuid",
+  "pipeline_stop_sharing": "void",
+  "pos_owner_report": "jsonb",
+  "pos_training_examples": "SETOF jsonb"
  },
  "columns": {
   "active_manager_emails.email": {
@@ -23314,42 +23314,6 @@
     "zap"
    ]
   },
-  "my_workspace_application.created_at": {
-   "candidates": [
-    "applications.created_at"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.first_name": {
-   "candidates": [
-    "applications.first_name"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.id": {
-   "candidates": [
-    "applications.id"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.license_progress": {
-   "candidates": [
-    "applications.license_progress"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.license_status": {
-   "candidates": [
-    "applications.license_status"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.status": {
-   "candidates": [
-    "applications.status"
-   ],
-   "body_literals": []
-  },
   "next_step_message_stats_24h.channel": {
    "candidates": [
     "next_step_messages.channel"
@@ -24514,20 +24478,6 @@
     "voided_check"
    ]
   },
-  "owner_pos_transcripts.call_at": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "owner_pos_transcripts.source": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "owner_pos_transcripts.transcript": {
-   "candidates": [
-    "call_transcripts.transcript"
-   ],
-   "body_literals": []
-  },
   "phc_admin_lead_stats.today": {
    "candidates": [],
    "body_literals": [
@@ -24683,73 +24633,6 @@
     "admin",
     "public",
     "spam"
-   ]
-  },
-  "pipeline_jv_partners.agent_id": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "pipeline_jv_partners.name": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "pipeline_selling_agents.agent_code": {
-   "candidates": [
-    "agents.agent_code",
-    "v_apex_roster.agent_code"
-   ],
-   "body_literals": []
-  },
-  "pipeline_selling_agents.agent_id": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "pipeline_selling_agents.name": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "pos_call_activity.graded_calls": {
-   "candidates": [],
-   "body_literals": [
-    "POS",
-    "admin",
-    "completed sale",
-    "g",
-    "grade-v1",
-    "public"
-   ]
-  },
-  "pos_call_activity.logged_calls": {
-   "candidates": [],
-   "body_literals": [
-    "POS",
-    "admin",
-    "completed sale",
-    "g",
-    "grade-v1",
-    "public"
-   ]
-  },
-  "pos_call_activity.marked_sold": {
-   "candidates": [],
-   "body_literals": [
-    "POS",
-    "admin",
-    "completed sale",
-    "g",
-    "grade-v1",
-    "public"
-   ]
-  },
-  "pos_call_activity.recording_links": {
-   "candidates": [],
-   "body_literals": [
-    "POS",
-    "admin",
-    "completed sale",
-    "g",
-    "grade-v1",
-    "public"
    ]
   },
   "production_attribution_exceptions.alp": {
@@ -24990,18 +24873,6 @@
     "slack",
     "verified"
    ]
-  },
-  "recent_team_deal_meteors.id": {
-   "candidates": [
-    "deals.id"
-   ],
-   "body_literals": []
-  },
-  "recent_team_deal_meteors.name": {
-   "candidates": [
-    "agents.display_name"
-   ],
-   "body_literals": []
   },
   "recover_partial_applications.email": {
    "candidates": [
@@ -27186,6 +27057,135 @@
   "zz_probe.n": {
    "candidates": [],
    "body_literals": []
+  },
+  "my_workspace_application.id": {
+   "candidates": [
+    "applications.id"
+   ],
+   "body_literals": []
+  },
+  "owner_pos_transcripts.call_at": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "my_workspace_application.first_name": {
+   "candidates": [
+    "applications.first_name"
+   ],
+   "body_literals": []
+  },
+  "recent_team_deal_meteors.name": {
+   "candidates": [
+    "agents.display_name"
+   ],
+   "body_literals": []
+  },
+  "recent_team_deal_meteors.id": {
+   "candidates": [
+    "deals.id"
+   ],
+   "body_literals": []
+  },
+  "owner_pos_transcripts.source": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "my_workspace_application.license_progress": {
+   "candidates": [
+    "applications.license_progress"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.status": {
+   "candidates": [
+    "applications.status"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.license_status": {
+   "candidates": [
+    "applications.license_status"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.created_at": {
+   "candidates": [
+    "applications.created_at"
+   ],
+   "body_literals": []
+  },
+  "owner_pos_transcripts.transcript": {
+   "candidates": [
+    "call_transcripts.transcript"
+   ],
+   "body_literals": []
+  },
+  "pipeline_jv_partners.agent_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_jv_partners.name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.agent_code": {
+   "candidates": [
+    "agents.agent_code",
+    "v_apex_roster.agent_code"
+   ],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.agent_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pos_call_activity.graded_calls": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.logged_calls": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.marked_sold": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.recording_links": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
   }
  }
 }

@@ -37,8 +37,14 @@ import {
 type Field = "first_name" | "last_name" | "email" | "phone" | "npn";
 const EMPTY: Record<Field, string> = { first_name: "", last_name: "", email: "", phone: "", npn: "" };
 
+const UPDATE_STATUS: Record<string, string> = {
+  queued: "Queued for MGN", attempting: "Sending to MGN", delivered: "Delivered to MGN",
+  manual_review: "Needs review", failed: "Delivery failed", not_configured: "Delivery setup required",
+  unknown_outcome: "Delivery unconfirmed", dead_letter: "Delivery stopped",
+};
+
 function levelOptions(cap: number | null | undefined, defaultPct: number) {
-  return ETHOS_LEVELS.filter((l) => cap == null || l.pct <= cap).map((l) => ({ ...l, label: `${l.pct}%${l.pct === defaultPct ? " (default)" : ""}` }));
+  return ETHOS_LEVELS.filter((l) => cap == null || l.pct <= cap).map((l) => ({ ...l, label: `${l.pct}% · ${l.level}${l.pct === defaultPct ? " (default)" : ""}` }));
 }
 
 function VerdictBadge({ v }: { v: Verdict | null | undefined }) {
@@ -52,6 +58,7 @@ function VerdictBadge({ v }: { v: Verdict | null | undefined }) {
 export default function ContractingDownlines({ contracts = false }: { contracts?: boolean }) {
   usePageTitle(contracts ? "Contracts · Galaxy" : "Grow my team · Galaxy");
   const [checkingHub, setCheckingHub] = useState<BoardRow | null>(null);
+  const [agentSearch, setAgentSearch] = useState("");
   const [exceptionsOnly, setExceptionsOnly] = useState(false);
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -214,7 +221,11 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const rows = boardQ.data ?? [];
   const needsCheck = (row: BoardRow) => (row.licensed_once || (row.intake_id && row.npn) || row.on_sheet || row.ethos_listed) &&
     (!row.galaxy_profile_ok || !row.hub_id || row.hub_status === "inactive");
-  const board = contracts && exceptionsOnly ? rows.filter(needsCheck) : rows;
+  const query = agentSearch.trim().toLowerCase();
+  const board = rows.filter((row) =>
+    (!contracts || !exceptionsOnly || needsCheck(row)) &&
+    [row.display_name, row.npn, row.email].some((value) => value?.toLowerCase().includes(query))
+  );
 
   return (
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 px-4 pb-24 pt-6 sm:px-6">
@@ -378,8 +389,9 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           <Button type="button" variant="outline" size="sm" className="h-10" onClick={() => void boardQ.refetch()}><RefreshCw className="mr-1 h-4 w-4" aria-hidden /> Refresh</Button>
         </div>
         <p className="text-xs text-muted-foreground">A sheet receipt confirms submission to MGN. Carrier approval is confirmed separately on the agent&apos;s contracting review.</p>
+        <Input type="search" aria-label="Find an agent" placeholder="Find by name, NPN or email" value={agentSearch} onChange={(event) => setAgentSearch(event.target.value)} />
         {contracts && <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={exceptionsOnly} onChange={e=>setExceptionsOnly(e.target.checked)} /> Show only profile gaps ({rows.filter(needsCheck).length})</label>}
-        {boardQ.isLoading ? <p className="text-sm text-muted-foreground" role="status">Loading…</p> : boardQ.isError ? <p className="text-sm text-destructive" role="alert">The board did not load. <button type="button" className="underline" onClick={() => void boardQ.refetch()}>Try again</button></p> : !board.length ? <p className="text-sm text-muted-foreground">No downlines yet.</p> : (
+        {boardQ.isLoading ? <p className="text-sm text-muted-foreground" role="status">Loading…</p> : boardQ.isError ? <p className="text-sm text-destructive" role="alert">The board did not load. <button type="button" className="underline" onClick={() => void boardQ.refetch()}>Try again</button></p> : !board.length ? <p className="text-sm text-muted-foreground">{rows.length ? "No agents match these filters." : "No downlines yet."}</p> : (
           <div className="rounded-lg border border-border md:overflow-x-auto">
             <table className="block w-full text-sm md:table md:text-xs">
               <thead className="sr-only bg-muted/40 text-left md:not-sr-only md:table-header-group"><tr><th className="p-2">Name</th><th className="p-2">Status</th><th className="p-2">NPN</th><th className="p-2">Comp</th><th className="p-2"></th></tr></thead>
@@ -399,6 +411,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
                     <td className="order-4 p-2 font-mono md:table-cell"><span className="md:sr-only">NPN </span>{r.npn ?? "—"}</td>
                     <td className="order-2 whitespace-nowrap p-2 text-right md:table-cell md:text-left">
                       <span className="block font-semibold tabular-nums">{r.comp_pct != null ? `${r.comp_pct}%` : "Comp not set"}</span>
+                      {r.ethos_level && <span className="block text-muted-foreground">{r.ethos_level}</span>}
+                      {r.last_update_status && <span className="block whitespace-normal text-xs text-muted-foreground">Latest agent update · {UPDATE_STATUS[r.last_update_status] ?? "Status unavailable"}</span>}
                       {r.agent_id && <Button type="button" size="sm" variant="link" className="min-h-11 px-0" aria-label={`Edit comp for ${r.display_name}`} onClick={(event) => openEdit(r, "comp", event.currentTarget)}>Edit comp</Button>}
                     </td>
                     <td className="order-5 col-span-2 p-2 md:table-cell">

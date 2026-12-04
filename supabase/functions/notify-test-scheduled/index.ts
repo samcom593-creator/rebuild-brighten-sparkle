@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { DEPARTED_AGENT_COLUMNS, isDepartedAgent } from "../_shared/departed.ts";
 
@@ -7,6 +8,8 @@ const corsHeaders = {
 };
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

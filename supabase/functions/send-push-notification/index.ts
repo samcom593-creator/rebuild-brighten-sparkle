@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 // 2026-08-17: bumped off supabase-js@2.50.0 — esm.sh resolves transitive deps at
 // request time, so that pin pinned nothing underneath it and now fails to resolve
@@ -243,6 +244,8 @@ async function hkdfExpand(prk: Uint8Array, info: Uint8Array, length: number): Pr
 }
 
 const handler = async (req: Request): Promise<Response> => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

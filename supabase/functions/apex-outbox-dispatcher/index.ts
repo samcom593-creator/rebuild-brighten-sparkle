@@ -5,6 +5,7 @@
 // Skool posting an explicit manual action instead of reporting false success.
 
 // deno-lint-ignore-file no-explicit-any
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import {
   FAILURE_OVERWRITABLE_STATES,
@@ -1241,6 +1242,8 @@ async function dispatch(sb: any, event: any): Promise<DispatchResult> {
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
   if (!SUPABASE_URL || !SERVICE_KEY) return json({ ok: false, error: "Server configuration missing" }, 503);

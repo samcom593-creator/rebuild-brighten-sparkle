@@ -10,8 +10,8 @@ export function completionOwner(reply: IdentityReply, userId: string, agentId: s
   return { ok: true, status: 200 };
 }
 
-export async function confirmFieldTrainingStage(db: { from: (name: string) => any }, agentId: string) {
+export async function confirmFieldTrainingStage(db: { from: (name: string) => any }, agentId: string, currentStage: string) {
   const { data, error } = await db.from("agents").update({ onboarding_stage: "in_field_training" })
-    .eq("id", agentId).select("id, onboarding_stage").single();
+    .eq("id", agentId).eq("onboarding_stage", currentStage).is("first_deal_at", null).select("id, onboarding_stage").single();
   if (error || data?.id !== agentId || data?.onboarding_stage !== "in_field_training") throw new Error("The training stage update could not be confirmed.");
 }

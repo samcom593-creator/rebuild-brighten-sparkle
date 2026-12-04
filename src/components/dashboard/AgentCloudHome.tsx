@@ -114,7 +114,8 @@ export function AgentCloudHome() {
   const range = { start: win.start, end: windowLastDay(win) };
   const [view, setView] = useState("overview");
   const dailyRoster = useOwnerDailyRoster(todayKey, isAdmin && view === "overview" ? user?.id : undefined);
-  const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin && view === "overview");
+  // Give the daily roster the first read. The longer worklist can run after either outcome.
+  const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin && view === "overview" && dailyRoster.isFetched);
   // F24: the analytics panel mounts on the first expansion and stays mounted
   // afterwards, so re-opening does not refetch the chunk or lose chart state.
   const [analyticsOpened, setAnalyticsOpened] = useState(false);

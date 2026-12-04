@@ -58,11 +58,11 @@ export interface SoldCallKeys {
   has: (phone?: string | null, first?: string | null, last?: string | null) => boolean;
 }
 
-export function useSoldCallKeys(): SoldCallKeys {
+export function useSoldCallKeys(enabled = true): SoldCallKeys {
   const { canView } = useCanViewSoldCalls();
   const q = useQuery({
     queryKey: ["sold-call-keys"],
-    enabled: canView,
+    enabled: enabled && canView,
     staleTime: 120_000,
     queryFn: async () => {
       // Every ReadyMode Completed Sale, packet or not: 33 sales have no packet (no recording,

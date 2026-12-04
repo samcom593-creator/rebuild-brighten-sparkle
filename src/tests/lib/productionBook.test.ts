@@ -5,7 +5,7 @@
  * Review fix (2026-10-15): the first cut continued the list only after a page
  * of 3,000 rows, but PostgREST here answers at most 1,000 rows per request, so
  * "Load more" never appeared and 373 of 1,373 deals could not be reached. The
- * continuation tests below are written against that real cap.
+ * continuation tests below keep each request below that cap.
  *
  * OVERHAUL-book (2026-10-29): the page leads with who is on the books (Active,
  * Pending, Lapsing, Gone) from v_book_of_business and book_of_business_counts();
@@ -19,7 +19,7 @@ import {
   DEALS_PAGE_SIZE,
   dealsCursorAfter,
   dealsPageCursorFilter,
-  dealsPageMayContinue,
+  bookPageFromRows,
   quoteFilterValue,
 } from "@/lib/productionBook";
 
@@ -46,40 +46,34 @@ describe("keyset cursor for the book (posted_date desc nulls last, row_key asc)"
     expect(dealsPageCursorFilter({ posted_date: null, row_key: "ffe532f2" })).toBe('and(posted_date.is.null,row_key.gt."ffe532f2")');
   });
 
-  // The server caps a response at 1,000 rows whatever .limit() asks for, so a
-  // page's length alone cannot say whether more rows exist. The page carries
-  // the server's exact count of rows matching from its cursor on.
-  it("a page the server cut short continues (the F09 failure: 1,000 of 1,373)", () => {
-    expect(dealsPageMayContinue(1000, 1373)).toBe(true);
-    // The old rule asked for a page of DEALS_PAGE_SIZE rows, which never arrives.
-    expect(1000).toBeLessThan(DEALS_PAGE_SIZE);
+  it.each([0, 1, 60, 61, 120, 2296])("returns every one of %i policies once, without an extra final fetch", (size) => {
+    // Transitions inside a tied date and inside the undated tail both fall on page boundaries.
+    const book = Array.from({ length: size }, (_, i) => ({
+      posted_date: i < 122 ? "2026-12-01" : null,
+      row_key: String(i).padStart(4, "0"),
+    }));
+    const shown = [];
+    let cursor: ReturnType<typeof dealsCursorAfter> | null = null;
+    let reads = 0;
+    do {
+      const start: number = cursor ? book.findIndex(r => r.row_key === cursor!.row_key) + 1 : 0;
+      const response = book.slice(start, start + Math.min(1000, DEALS_PAGE_SIZE + 1));
+      const page = bookPageFromRows(response);
+      shown.push(...page.rows);
+      cursor = page.next;
+      reads++;
+      expect(reads).toBeLessThanOrEqual(1 + Math.ceil(size / DEALS_PAGE_SIZE));
+    } while (cursor);
+    expect(reads).toBe(Math.max(1, Math.ceil(size / DEALS_PAGE_SIZE)));
+    expect(shown).toEqual(book);
   });
 
-  it("the page holding the last matching rows ends the list, with no extra request", () => {
-    expect(dealsPageMayContinue(373, 373)).toBe(false);
-    expect(dealsPageMayContinue(1000, 1000)).toBe(false);
-    expect(dealsPageMayContinue(999, 999)).toBe(false);
-  });
-
-  it("an empty page always ends the list, whatever the count says", () => {
-    expect(dealsPageMayContinue(0, 0)).toBe(false);
-    expect(dealsPageMayContinue(0, 12)).toBe(false);
-    expect(dealsPageMayContinue(0, null)).toBe(false);
-  });
-
-  it("without a count, a non-empty page continues so the list can over-ask once but never stop early", () => {
-    expect(dealsPageMayContinue(1000, null)).toBe(true);
-    expect(dealsPageMayContinue(1, null)).toBe(true);
-  });
-
-  it("a count lower than the page (rows removed meanwhile) ends the list", () => {
-    expect(dealsPageMayContinue(1000, 990)).toBe(false);
-  });
 });
 
 describe("src/pages/MyDeals.tsx keeps the contracts", () => {
   it("reads the book in server pages of DEALS_PAGE_SIZE with a deterministic order and a keyset cursor (F09)", () => {
-    expect(page).toContain(`.limit(${DEALS_PAGE_SIZE})`);
+    expect(DEALS_PAGE_SIZE).toBe(60);
+    expect(page).toContain(".limit(DEALS_PAGE_SIZE + 1)");
     expect(page).toContain('.order("posted_date", { ascending: false, nullsFirst: false })');
     expect(page).toContain('.order("row_key", { ascending: true })');
     expect(page).toContain("dealsPageCursorFilter(");
@@ -91,10 +85,9 @@ describe("src/pages/MyDeals.tsx keeps the contracts", () => {
     expect(page).toContain('"Load more"');
   });
 
-  it("continues on the server's count, not on the page length, and never ends a short list silently (F09)", () => {
-    expect(page).toContain('.select("*", { count: "exact" })');
-    expect(page).toContain("dealsPageMayContinue(lastPage.rows.length, lastPage.matching)");
-    expect(page).not.toMatch(/dealsPageMayContinue\(lastPage\.length\)/);
+  it("uses the lookahead to continue without counting again on every page", () => {
+    expect(page).toContain("getNextPageParam: (lastPage) => lastPage.next");
+    expect(page).not.toContain('.select("*", { count: "exact" })');
     // Fewer rows loaded than the exact count, with no next page known: say so, offer a reload.
     expect(page).toContain("deals.length < countQuery.data");
     expect(page).toContain("shortLoaded) && (");
@@ -172,7 +165,7 @@ describe("src/pages/MyDeals.tsx keeps the contracts", () => {
   it("keeps the MP-304 sold-call packet on the deal row itself, outside the expand (Sam 2026-10-15: nothing hidden)", () => {
     expect(page).toContain('import { SoldCallPanel } from "@/components/clients/SoldCallPanel";');
     // Rendered on the row, gated on a sold call being on file, and NOT inside the expanded-row branch.
-    expect(page).toMatch(/\{soldCall && \(\s*<div[^>]*>\s*<SoldCallPanel\s/);
+    expect(page).toMatch(/\{soldCall && \(\s*<BookCallPacket>\s*<SoldCallPanel\s/);
     const expanded = page.match(/\{isOpen && \(\s*<>([\s\S]*?)<\/>\s*\)\}/);
     expect(expanded?.[1] ?? "").not.toMatch(/<SoldCallPanel\s/);
     expect(page).toContain("const { firstName, lastName } = splitClientName(d.client_name);");

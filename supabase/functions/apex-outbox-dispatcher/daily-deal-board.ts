@@ -1,4 +1,4 @@
-import { leaderboardScore } from "./leaderboard-score.ts";
+import { leaderboardAward } from "./leaderboard-score.ts";
 
 // The same dated snapshot is rendered for both team channels. Only producer
 // names, credited annual premium and counts are read from it.
@@ -32,13 +32,13 @@ function boardParts(board: DealBoard) {
   const opening = opener ? `🏆 First deal of the day: ${clean(opener.name)}` : "";
   const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)}`;
   const title = `Daily leaderboard · ${dateLabel(board.day)}`;
-  const { summary } = leaderboardScore(board.totalAP, board.leaders.length);
+  const { summary } = leaderboardAward(board.totalAP, board.leaders.length);
   const periods = [];
   for (const period of ["week", "month"] as const) {
     const total = board[period];
     if (total) periods.push({
       name: period === "week" ? "Week to date" : "Month to date",
-      value: leaderboardScore(total.totalAP, total.agentCount, period).summary,
+      value: leaderboardAward(total.totalAP, total.agentCount, period).summary,
     });
   }
   const ranks = board.leaders.map((row, i) =>

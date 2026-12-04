@@ -1,4 +1,4 @@
-import { teamScore, formatPoints } from "@/lib/teamScore";
+import { teamScore } from "@/lib/teamScore";
 /**
  * BoardLive (/board): the production board built to be screenshotted and posted.
  *
@@ -30,7 +30,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function BoardLive() {
   const [params] = useSearchParams();
-  const window: BoardWindow = params.get("m") === "-1" ? "last_month" : "month";
+  const window: BoardWindow = params.get("m") === "-1" ? "last_month" : params.get("m") === "0" ? "month" : "today";
   const brand = useBrand();
   const query = useTeamBoard(window);
   const board = query.data ?? null;
@@ -58,19 +58,19 @@ export default function BoardLive() {
             Shareable competition board
           </p>
           <h1 className="mt-1.5 text-[1.75rem] font-bold leading-tight text-foreground sm:text-4xl">
-            {brand.platformName} <span className="text-tone-gold">{month ?? " "}</span>
+            {brand.platformName} <span className="text-tone-gold">{window === "today" ? "Today" : month ?? " "}</span>
           </h1>
           {board ? (
             <p className="mt-1.5 text-[15px] leading-6 text-muted-foreground">
-              Ranked: agents with {formatMoney(board.minimum)} or more in {month}.
+              {window === "today" ? "Ranked by today’s posted annual premium." : <>Ranked: agents with {formatMoney(board.minimum)} or more in {month}.</>}
             </p>
           ) : null}
         </div>
         {board && board.access === "team" ? (
           <dl className="grid grid-cols-3 gap-3 sm:flex sm:gap-8">
             <div>
-              <dt className="text-[13px] font-semibold text-muted-foreground">Team score</dt>
-              <dd className="text-xl font-bold tabular-nums text-foreground sm:text-3xl"><CountUp value={teamScore(totals.sales)} format={formatPoints} /></dd>
+              <dt className="text-[13px] font-semibold text-muted-foreground">Team award (dollars)</dt>
+              <dd className="text-xl font-bold tabular-nums text-foreground sm:text-3xl"><CountUp value={teamScore(totals.sales)} format={formatMoney} /></dd>
               <dd className="text-xs text-muted-foreground">{plural(totals.agents, "agent")} on the board</dd>
             </div>
             {totalEstimate !== null ? (
@@ -115,7 +115,7 @@ export default function BoardLive() {
 
             {rows.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-[15px] text-muted-foreground">
-                Nobody has reached {formatMoney(board.minimum)} in {month} yet.
+                {window === "today" ? "No ranked production today." : <>Nobody has reached {formatMoney(board.minimum)} in {month} yet.</>}
               </p>
             ) : (
               <ol key={`${window}:${board.windowStart}:${board.windowEnd}`} className="standing-list">
@@ -199,7 +199,7 @@ export default function BoardLive() {
       </QueryState>
 
       <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
-        Team score includes 10,000 starting points plus the ranked producers’ posted annual premium.
+        The team award includes the ranked producers’ posted annual premium plus the $10,000 team bonus.
         {showEstimate
           ? board?.incomeBasis === "contract"
             ? " Estimated income uses recorded contract rates."

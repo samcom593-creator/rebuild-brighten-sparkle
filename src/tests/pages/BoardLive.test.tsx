@@ -2,7 +2,7 @@
  * The postable board (/board, src/pages/BoardLive.tsx), OVERHAUL-leaderboards 2026-10-29.
  *
  * Pinned: it reads the same team board as the Leaderboard; the $5,000 rule is printed under the
- * title so it is in every screenshot; Team score adds the starting points to the ranked sales. Policies count the rows on
+ * title so it is in every screenshot; The team award adds the $10,000 bonus to the ranked sales. Policies count the rows on
  * it; the income estimate is shown only to a viewer the server sent it to for every row (Sam),
  * never to an agent; no lead spend; ?m=-1 is last month; the board is closed to logins that are
  * not active agents.
@@ -77,12 +77,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("BoardLive", () => {
-  it("prints the $5,000 rule under the title and adds up exactly the rows shown", async () => {
+  it("opens on today and adds the team bonus once", async () => {
     renderBoard();
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
-    expect(screen.getByText("Ranked: agents with $5,000 or more in October.")).toBeInTheDocument();
-    const totals = screen.getByText("Team score").closest("dl") as HTMLElement;
-    expect(within(totals).getByText("89,609")).toBeInTheDocument();
+    expect(screen.getByText("Ranked by today’s posted annual premium.")).toBeInTheDocument();
+    expect(db.calls.find((c) => c.fn === "leaderboard_team_board")?.args).toEqual({ p_start: "2026-10-29", p_end: "2026-10-30" });
+    const totals = screen.getByText("Team award (dollars)").closest("dl") as HTMLElement;
+    expect(within(totals).getByText("$89,609")).toBeInTheDocument();
+    expect(screen.getByText(/plus the \$10,000 team bonus/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/\bpoints?\b/i);
     expect(within(totals).getByText("2 agents on the board")).toBeInTheDocument();
     expect(within(totals).getByText("47")).toBeInTheDocument();
     expect(within(totals).getByText("$47,766")).toBeInTheDocument();

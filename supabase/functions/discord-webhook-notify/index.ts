@@ -20,7 +20,7 @@ import {
   resolveDiscordWebhook,
   type DiscordAudience,
 } from "../_shared/apex.ts";
-import { leaderboardScore } from "../apex-outbox-dispatcher/leaderboard-score.ts";
+import { leaderboardAward } from "../apex-outbox-dispatcher/leaderboard-score.ts";
 import { discordDealBoard } from "../apex-outbox-dispatcher/daily-deal-board.ts";
 import { sendToDiscord, WebhookDeadError } from "./send.ts";
 import { DiscordReceiptMissingError } from "../_shared/discord-message-receipt.ts";
@@ -318,7 +318,7 @@ function embedDailyLeaderboard(d: Record<string, unknown>) {
       title:       `📊 Daily Leaderboard — ${date}`,
       description: desc,
       color:       CLR.blue,
-      footer:      { text: leaderboardScore(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.aop), 0)), Number(d.agentCount ?? entries.length)).summary },
+      footer:      { text: leaderboardAward(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.aop), 0)), Number(d.agentCount ?? entries.length)).summary },
       timestamp:   new Date().toISOString(),
     }],
   };
@@ -339,7 +339,7 @@ function embedWeeklyLeaderboard(d: Record<string, unknown>) {
       title:       `🏆 Weekly Leaderboard — ${weekRange}`,
       description: desc,
       color:       CLR.purple,
-      footer:      { text: leaderboardScore(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.weekly_alp), 0)), Number(d.agentCount ?? entries.length), "week").summary },
+      footer:      { text: leaderboardAward(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.weekly_alp), 0)), Number(d.agentCount ?? entries.length), "week").summary },
       timestamp:   new Date().toISOString(),
     }],
   };

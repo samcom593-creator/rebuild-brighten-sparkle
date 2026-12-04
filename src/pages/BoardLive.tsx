@@ -24,7 +24,7 @@ import { TonePill } from "@/components/ui/delight/ToneBubble";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { useBrand } from "@/hooks/useBrand";
 import { useTeamBoard } from "@/hooks/useTeamBoard";
-import { boardTotals, formatMoney, formatTileMoney, monthName, nextMilestone, plural, rankTone, tenureLabel, type BoardWindow } from "@/lib/leaderboardBoard";
+import { boardTotals, formatMoney, formatPostedAP, formatTileMoney, monthName, nextMilestone, plural, rankTone, tenureLabel, type BoardWindow } from "@/lib/leaderboardBoard";
 import { TONE_CLASS } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
@@ -82,8 +82,9 @@ export default function BoardLive() {
               </div>
             ) : null}
             <div>
-              <dt className="text-[13px] font-semibold text-muted-foreground">Policies</dt>
+              <dt className="text-[13px] font-semibold text-muted-foreground">Team deals</dt>
               <dd className="text-xl font-bold tabular-nums text-foreground sm:text-3xl"><CountUp value={totals.deals} /></dd>
+              <dd className="text-xs text-muted-foreground">Ranked producer deal credits</dd>
             </div>
           </dl>
         ) : null}
@@ -181,7 +182,7 @@ export default function BoardLive() {
                         >
                           <div className="sm:text-right">
                             <dt className="text-[13px] font-semibold text-muted-foreground">Production</dt>
-                            <dd className="text-lg font-bold tabular-nums text-foreground sm:text-2xl"><CountUp value={r.ap} format={formatMoney} /></dd>
+                            <dd className="text-lg font-bold tabular-nums text-foreground sm:text-2xl"><CountUp value={r.ap} format={formatPostedAP} /> <small className="text-xs">AP</small></dd>
                           </div>
                           {showEstimate ? (
                             <div className="sm:text-right">

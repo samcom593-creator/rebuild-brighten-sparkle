@@ -122,7 +122,7 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     : period === "monthly" ? new Intl.DateTimeFormat("en-US", { month:"long",year:"numeric", timeZone:"UTC" }).format(end) : dateLabel;
   const star = '<span class="first-month-star">★</span>';
   const hasFirstMonth = report.producers.some(person => person.first_month);
-  const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}${p.first_month ? " " + star : ""}</span><strong>${channelScore ? `${p.deals} ${p.deals === 1 ? "deal" : "deals"}` : fmt(p.ap)}</strong></li>`).join("");
+  const results = report.producers.map((p, i) => `<li><b>${ordinal(i)}</b><span>${escapeHTML(p.name)}${p.first_month ? " " + star : ""}</span><strong>${exactDollars.format(p.ap)} AP<small>${p.deals} ${p.deals === 1 ? "deal" : "deals"}</small></strong></li>`).join("");
   const licensed = Number(report.hires?.licensed ?? 0);
   const hires = Number(report.hires?.total ?? 0);
   const hireCopy = `<h1>AGENCY GROWTH</h1><div class="growth-emblem"><img src="${art.emblem}" alt=""></div>
@@ -133,9 +133,10 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     <p class="growth-sub">${escapeHTML(milestone.detail)}</p>` : growth ? hireCopy : producer ? `
     <h1>${escapeHTML(channelScore ? "Top Producer" : award)}</h1>
     <div class="photo ${photo ? "photo-live" : ""}"><img alt="" src="${photo || art.emblem}"></div>
-    <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${channelScore ? producer.deals : (opener ? exactDollars.format(opener.ap) : fmt(producer.ap))}</p>
-    <p class="ribbon">${channelScore ? "POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") : opener ? "FIRST POSTED ANNUAL PREMIUM" : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
+    <h2>${escapeHTML(producer.name)}</h2>${producer.first_month ? '<p class="first-month-label">★ FIRST MONTH</p>' : ""}<p class="amount">${exactDollars.format(opener ? opener.ap : producer.ap)}</p>
+    <p class="ribbon">${opener ? "FIRST POSTED ANNUAL PREMIUM" : producer.deals + " POSTED " + (producer.deals === 1 ? "DEAL" : "DEALS") + " · ANNUAL PREMIUM"}</p>` :
     `<p class="amount">${channelScore?.amount ?? fmt(teamAward)}</p><canvas id="production-headline" width="960" height="88" aria-label="${escapeHTML(channelScore ? "Team Award" : report.headline)}"></canvas>
+    ${Number.isSafeInteger(report.team_deals) ? `<p class="team-deals">Team deals: ${report.team_deals} · ${exactDollars.format(report.total_ap)} posted AP</p>` : ""}
     <h2 class="featured">FEATURED PRODUCERS</h2><ol>${results}</ol><p class="caption">${hasFirstMonth ? star + " FIRST MONTH · " : ""}${channelScore ? channelScore.count : "TEAM AWARD INCLUDES $10,000 BONUS"}</p>`;
   return `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><style>
     @font-face{font-family:"Hanken Grotesk";src:url("${art.font}");font-weight:100 900}
@@ -154,8 +155,8 @@ function poster({ report, producer, photo, art, growth, channelScore, award, ope
     .first-month-label{font-size:24px;font-weight:800;letter-spacing:.12em}
     .featured{margin:30px 0 10px;font-size:51px}
     ol{list-style:none;padding:5px 16px;border:2px solid #8a2820;border-radius:4px;background:linear-gradient(100deg,#100908eb,#160b0bd9);box-shadow:0 9px 15px #0e0004}
-    li{min-height:56px;display:grid;grid-template-columns:52px minmax(0,1fr) 145px;align-items:center;gap:9px;padding:5px 7px;text-align:left;border-bottom:1px solid #972425;font-size:31px;line-height:1.03}
-    li:last-child{border:0}li b{color:#dcc7a4}li span{overflow-wrap:anywhere}li strong{text-align:right;white-space:nowrap}
+    li{min-height:56px;display:grid;grid-template-columns:52px minmax(0,1fr) 255px;align-items:center;gap:9px;padding:5px 7px;text-align:left;border-bottom:1px solid #972425;font-size:31px;line-height:1.03}
+    li:last-child{border:0}li b{color:#dcc7a4}li span{overflow-wrap:anywhere}li strong{text-align:right;white-space:nowrap;font-size:28px}li small{display:block;font-size:19px;color:#ead8c4}.team-deals{margin:6px 0;font-size:26px;font-weight:800}.single .amount{font-size:130px}
     .caption,.date{font-size:18px;letter-spacing:.10em;font-weight:850;text-transform:uppercase;text-shadow:0 2px 5px #000}
     .caption{margin-top:14px}.date{position:absolute;bottom:31px;left:40px;right:40px;color:#f2dec8}
     .photo,.growth-emblem{flex:1;min-height:0;display:grid;place-items:center;margin:10px 0}

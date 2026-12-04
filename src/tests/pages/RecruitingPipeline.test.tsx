@@ -498,10 +498,10 @@ it("filters license status across pages and resets paging when the status change
   }));
   renderPage();
   await screen.findByText("Applicant 0");
-  fireEvent.change(screen.getByRole("combobox", { name: "License status", exact: true }), { target: { value: "unlicensed" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "unlicensed" } });
   await screen.findByText("Applicant 62");
   expect(screen.queryByText("Applicant 0")).toBeNull();
-  fireEvent.change(screen.getByRole("combobox", { name: "License status", exact: true }), { target: { value: "licensed" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "licensed" } });
   await screen.findByText("Applicant 0");
   expect(screen.queryByText("Applicant 62")).toBeNull();
 });

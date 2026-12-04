@@ -722,10 +722,10 @@ describe("New hires", () => {
 it("filters New hires by recorded license status", async () => {
   renderPage();
   await screen.findByText("Ana Ruiz");
-  fireEvent.change(screen.getByRole("combobox", { name: "License status", exact: true }), { target: { value: "licensed" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "licensed" } });
   expect(screen.getByText("Di Park")).toBeInTheDocument();
   expect(screen.queryByText("Ana Ruiz")).toBeNull();
-  fireEvent.change(screen.getByRole("combobox", { name: "License status", exact: true }), { target: { value: "unlicensed" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "unlicensed" } });
   expect(screen.getByText("Ana Ruiz")).toBeInTheDocument();
   expect(screen.queryByText("Di Park")).toBeNull();
 });

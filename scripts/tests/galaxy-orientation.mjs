@@ -279,4 +279,34 @@ try {
   await assert.rejects(()=>status(),/permission denied/);
   console.log("Verified required-course admission for existing producers, managers, an owner/admin, independent applicants and blocked accounts, with RLS, exact RPC paths, resumption and revocation.");
   await verifyCourseServices({db,id,signIn,value,migration});
+
+  // Sam 2026-12-04: training is offered, never required. A team member with
+  // unwatched films opens the workspace and can post; non-members and blocked
+  // logins stay closed; the function keeps its OID for realtime policies.
+  await db.exec("reset role");
+  const optional = migration("20261204144500_training_optional_for_workspace.sql");
+  await db.exec(optional);
+  await db.exec(optional);
+  assert.equal(await value("select 'public.galaxy_workspace_admitted()'::regprocedure::oid"),oid);
+  assert.equal(await value("select oid from pg_policy where polname='team_workspace_admission'"),policyOid);
+  // verifyCourseServices leaves auth.uid() reading request.jwt.claims, so set both claim forms
+  // and confirm the identity actually switched before trusting any verdict.
+  const signInAs = async (n) => {
+    await signIn(n);
+    await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:id(n),role:"authenticated"})]);
+    assert.equal((await owner("select auth.uid() u")).rows[0].u,id(n));
+  };
+  await signInAs(1); // Producer: six lessons passed, licensed-handoff film never watched.
+  assert.notEqual((await status()).film,null);
+  assert.equal(await admitted(),true);
+  assert.equal((await status()).admitted,true);
+  await route("/deals");
+  await route("/rpc/lead_pool_assign");
+  await signInAs(4); // Signed in, no agent row or staff role: not a team member.
+  assert.equal(await admitted(),false);
+  await assert.rejects(()=>route("/deals"),/awaiting team access/);
+  await signInAs(5); // Admin whose login is blocked.
+  assert.equal(await admitted(),false);
+  await assert.rejects(()=>route("/deals"),/awaiting team access/);
+  console.log("Verified training is optional: team members are admitted with unwatched films, non-members and blocked logins are refused, OIDs preserved.");
 } finally { await db.close(); }

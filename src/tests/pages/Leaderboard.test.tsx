@@ -310,6 +310,7 @@ describe("Leaderboard", () => {
     await waitFor(() => expect(screen.getByRole("radio", { name: "This week" })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByRole("radio", { name: "This week" })).toHaveFocus();
     expect(screen.getByTestId("search")).toHaveTextContent("?window=week");
+    expect(screen.getByRole("link", { name: "Weekly awards" })).toHaveAttribute("href", "/dashboard/awards?period=weekly");
     fireEvent.keyDown(screen.getByRole("radio", { name: "This week" }), { key: "ArrowRight" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "This month" })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByTestId("search")).toHaveTextContent(/^$/);

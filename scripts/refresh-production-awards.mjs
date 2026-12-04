@@ -15,8 +15,8 @@ async function receipt(filename) {
   try { return JSON.parse(await readFile(filename, "utf8")); }
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }
-function run(mode) {
-  execFileSync(process.execPath, [worker, mode], { stdio: "inherit", timeout: 900_000 });
+function run(...args) {
+  execFileSync(process.execPath, [worker, ...args], { stdio: "inherit", timeout: 900_000 });
 }
 async function closeYesterday() {
   if (parts.hour === "00" && Number(parts.minute) < 20) return;
@@ -39,6 +39,8 @@ catch (error) {
 }
 try { run("--live-gallery"); }
 catch (error) { console.error("Live awards will retry.", error.message); process.exitCode = 1; }
+try { run("--live-gallery", "--period=weekly"); }
+catch (error) { console.error("Weekly awards will retry.", error.message); process.exitCode = 1; }
 const appreciation = fileURLToPath(new URL("./award_appreciation.py", import.meta.url));
 try { execFileSync("/opt/homebrew/bin/python3", [appreciation, "--scheduled"], { stdio: "inherit", timeout: 1_800_000 }); }
 catch (error) { console.error("Producer appreciation will retry.", error.message); process.exitCode = 1; }

@@ -12,9 +12,9 @@ const day = "2026-11-30";
 const path = `artwork/${day}/${"a".repeat(64)}.png`;
 const poster = { title: "Agency Growth", summary: "6 hires · 3 licensed", path };
 let cards: unknown[];
-function mount(studio = false) {
+function mount(studio = false, search = "") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><DailyAwards studio={studio} /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/dashboard/awards" + search]}><DailyAwards studio={studio} /></MemoryRouter></QueryClientProvider>);
 }
 beforeEach(() => {
   cards = [poster];
@@ -36,6 +36,26 @@ describe("daily recognition", () => {
     expect(save.getAttribute("href")).toBe(screen.getByRole("img").getAttribute("src"));
     expect(save).toHaveAttribute("download", "Galaxy-2026-11-30-Agency-Growth.png");
     expect(api.download.mock.calls.map(call => call[0])).toEqual([`editions/${day}.json`, path]);
+  });
+  it.each([false, true])("keeps a live week separate from the closed Monday feature (Monday %s)", async monday => {
+    const sunday = new Date();
+    // Anchor to the production Phoenix calendar, including Sundays near UTC midnight.
+    const phoenix = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Phoenix", year: "numeric", month: "2-digit", day: "2-digit" }).format(sunday);
+    const end = new Date(phoenix + "T12:00:00Z");
+    end.setUTCDate(end.getUTCDate() + (7 - end.getUTCDay()) % 7);
+    const current = end.toISOString().slice(0,10);
+    end.setUTCDate(end.getUTCDate() - 7);
+    const previous = end.toISOString().slice(0,10);
+    api.list.mockResolvedValue({ data: [{name: current + ".live.json"}, {name: previous + ".live.json"}, {name: previous + ".json"}], error: null });
+    const selected = monday ? previous : current;
+    const file = `artwork/weekly/${selected}/${"b".repeat(64)}.png`;
+    const title = monday ? "Top Producer of the Week · Prior Winner" : "Top Producer This Week · Current Leader";
+    api.download.mockImplementation(async (key: string) => ({ data: key === file ? new Blob(["award"], {type:"image/png"}) :
+      {text: async () => JSON.stringify({day:selected,period:"weekly",stage:monday ? "final" : "live",cards:[{title,summary:"$12,000 posted",path:file,leader:true}]})}, error:null }));
+    mount(false, monday ? "?view=monday" : "?period=weekly");
+    expect(await screen.findByRole("heading", {name:title})).toBeVisible();
+    expect(api.download).toHaveBeenCalledWith(`weekly/${selected}${monday ? "" : ".live"}.json`);
+    if (!monday) expect(screen.getByText(/Week in progress/)).toBeVisible();
   });
   it("saves the owner headline on the production card only, and offers future use", async () => {
     cards = [{ ...poster, title: "One Day Production", headlineBox: { x: 65, y: 400, width: 950, height: 88 } },

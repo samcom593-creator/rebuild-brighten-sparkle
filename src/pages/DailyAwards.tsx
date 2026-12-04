@@ -21,18 +21,29 @@ type Period = "daily" | "weekly" | "monthly";
 const albumFolder = (period: Period) => period === "daily" ? "editions" : period;
 interface Poster { leader?: boolean; producerId?: string; title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; printedAmount?: number; baseAmount?: number; videoPath?: string }
 
-async function editionDays(period: Period) {
-  const { data, error } = await bucket().list(albumFolder(period), { limit: 31, sortBy: { column: "name", order: "desc" } });
+async function editionDays(period: Period, includeLiveWeek: boolean, today: string) {
+  const { data, error } = await bucket().list(albumFolder(period), { limit: period === "weekly" ? 64 : 31, sortBy: { column: "name", order: "desc" } });
   if (error) throw error;
-  return data.filter(entry => /^\d{4}-\d{2}-\d{2}\.json$/.test(entry.name)).map(entry => ({ day: entry.name.slice(0, -5), revision: entry.updated_at }));
+  const days = new Map<string, { day: string; revision: string; liveWeek: boolean }>();
+  const lastDay = new Date(today + "T12:00:00Z");
+  lastDay.setUTCDate(lastDay.getUTCDate() + (7 - lastDay.getUTCDay()) % 7);
+  const currentEnd = lastDay.toISOString().slice(0, 10);
+  for (const entry of data) {
+    const match = /^(\d{4}-\d{2}-\d{2})(\.live)?\.json$/.exec(entry.name);
+    if (!match) continue;
+    const [, day, live] = match;
+    if (live && (!includeLiveWeek || day !== currentEnd || days.has(day))) continue;
+    days.set(day, { day, revision: entry.updated_at, liveWeek: Boolean(live) });
+  }
+  return [...days.values()].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 31);
 }
 
-async function loadEdition(day: string, period: Period): Promise<{ cards: Poster[]; live: boolean }> {
-  const { data, error } = await bucket().download(`${albumFolder(period)}/${day}.json`);
+async function loadEdition(day: string, period: Period, liveWeek: boolean): Promise<{ cards: Poster[]; live: boolean }> {
+  const { data, error } = await bucket().download(`${albumFolder(period)}/${day}${liveWeek ? ".live" : ""}.json`);
   if (error) throw error;
   const edition = JSON.parse(await data.text());
   const prefix = period === "daily" ? `artwork/${day}/` : `artwork/${period}/${day}/`;
-  if ((edition?.period ?? "daily") !== period || !dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) ||
+  if ((liveWeek && edition?.stage !== "live") || (edition?.period ?? "daily") !== period || !dayPattern.test(day) || edition?.day !== day || !Array.isArray(edition.cards) ||
     (!edition.cards.length && !["live", "final"].includes(edition.stage)) ||
     !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
       (card.headlineBox === undefined || isHeadlineBox(card.headlineBox)) &&
@@ -133,21 +144,24 @@ function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
   const requestedDay = params.get("day") ?? "";
   const producer = params.get("producer");
   const label = monday ? "Galaxy Monday Overview" : period === "weekly" ? "Weekly achievements" : period === "monthly" ? "Monthly achievements" : "Daily posters";
-  const days = useQuery({ queryKey: ["award-poster-days", userId, period], queryFn: () => editionDays(period), staleTime: 60_000, refetchInterval: 60_000 });
+  const today = phoenixDay();
+  const includeLiveWeek = period === "weekly" && !monday;
+  const days = useQuery({ queryKey: ["award-poster-days", userId, period, includeLiveWeek, today], queryFn: () => editionDays(period, includeLiveWeek, today), staleTime: 60_000, refetchInterval: 60_000 });
   const chosen = dayPattern.test(requestedDay) ? requestedDay : "";
   const selected = chosen ? days.data?.find(entry => entry.day === chosen) : days.data?.[0];
   const day = chosen || selected?.day;
   const changeDay = (value: string) => { const next = new URLSearchParams(params); next.set("day", value); setParams(next); };
   const base = studio ? "/awards" : "/dashboard/awards";
+  const liveWeek = selected?.liveWeek ?? false;
   const edition = useQuery({
-    queryKey: ["award-poster-edition", userId, period, day, selected?.revision], enabled: Boolean(day),
-    queryFn: () => loadEdition(day!, period), staleTime: 60_000,
+    queryKey: ["award-poster-edition", userId, period, day, liveWeek, selected?.revision], enabled: Boolean(day && days.isSuccess),
+    queryFn: () => loadEdition(day!, period, liveWeek), staleTime: 60_000,
     refetchInterval: query => day === phoenixDay() || query.state.data?.live ? 60_000 : false,
   });
   return <main className="daily-awards">
     <header className="daily-awards__header">
       <div><h1>{monday ? label : studio ? "Win Post Studio" : "Wins & Awards"}</h1>
-      {day && <p>{edition.data?.live ? "Day in progress" : period === "weekly" ? "Week ending" : period === "monthly" ? "Month ending" : label} · <time dateTime={day}>{formatDay(day)}</time></p>}</div>
+      {day && <p>{liveWeek ? "Week in progress · Week ending" : edition.data?.live ? "Day in progress" : period === "weekly" ? "Week ending" : period === "monthly" ? "Month ending" : label} · <time dateTime={day}>{formatDay(day)}</time></p>}</div>
       {(days.data?.length ?? 0) > 1 && <label>Edition <select value={day} onChange={e => changeDay(e.target.value)}>
         {chosen && !selected && <option value={chosen}>{formatDay(chosen)}</option>}
         {days.data?.map(({ day: d }) => <option key={d} value={d}>{formatDay(d)}</option>)}
@@ -159,7 +173,7 @@ function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
     </nav>
     {days.isError || edition.isError ? <div role="alert">Daily posters could not be loaded. <Button size="sm" variant="outline" onClick={() => void (days.isError ? days.refetch() : edition.refetch())}>Try again</Button></div>
       : days.isPending || (day && edition.isPending) ? <p role="status">Loading daily posters…</p>
-      : !day ? <p>{period === "daily" ? "No daily posters are available yet." : "Awards appear after the period closes."}</p>
+      : !day ? <p>{period === "daily" ? "No daily posters are available yet." : period === "weekly" && !monday ? "Weekly awards appear with the first qualifying result." : "Awards appear after the period closes."}</p>
       : edition.data?.cards.length === 0 ? <p>No qualifying awards for this date.</p> : null}
     {day && <div className="daily-awards__grid">{edition.data?.cards.filter(card => (!monday || card.leader) && (!producer || card.producerId === producer)).map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} studio={studio && !edition.data.live} />)}</div>}
     <nav aria-label="More recognition">

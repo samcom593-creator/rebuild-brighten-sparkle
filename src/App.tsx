@@ -305,7 +305,6 @@ const BookReconciliation = lazy(() => import("./pages/BookReconciliation"));
 const BookFlips = lazy(() => import("./pages/BookFlips"));
 const SoldCalls = lazy(() => import("./pages/SoldCalls"));
 const EasyResells = lazy(() => import("./pages/EasyResells"));
-const TeamRecording = lazy(() => import("./pages/TeamRecording"));
 const CallTraining = lazy(() => import("./pages/CallTraining"));
 const MyLeads = lazy(() => import("./pages/MyLeads"));
 const LeadManager = lazy(() => import("./pages/LeadManager"));
@@ -578,7 +577,6 @@ const App = () => (
                       reached /apply). The visitor's own ?utm_* and #hash now
                       ride along with the code. */}
                   <Route path="/r/:code" element={<RecruitingShortLink />} />
-                  <Route path="/dashboard/team-recording" element={<ProtectedRoute requireAdmin allowManagers><TeamRecording /></ProtectedRoute>} />
                   {/* Authenticated shell - sidebar mounted once */}
                   <Route element={<AuthenticatedShell />}>
                     {/* Launch dashboard: role preview, live source-of-truth

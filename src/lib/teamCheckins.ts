@@ -27,7 +27,7 @@ export interface TeamCheckinWorkspace {
   due_count: number;
   deadlines: TeamDeadline[];
   history: TeamCheckin[];
-  recent_checkins: Array<{agent_id: string; last_checkin: string | null; high_risk?: boolean}>;
+  recent_checkins: Array<{agent_id: string; last_checkin: string | null}>;
 }
 
 export const FIREFLIES_HOME = "https://app.fireflies.ai/";

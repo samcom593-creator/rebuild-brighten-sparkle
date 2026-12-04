@@ -1152,124 +1152,6 @@
   "pipeline_stop_sharing": "void"
  },
  "columns": {
-  "team_dashboard_contacts.agent_id": {
-   "candidates": [
-    "ethos_callsheet_people.agent_id"
-   ],
-   "body_literals": [
-    "Do not contact",
-    "Phone marked invalid",
-    "Request up to 60 team members at a time",
-    "Team leadership access required",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending",
-    "phone",
-    "public"
-   ]
-  },
-  "team_dashboard_contacts.contact_block": {
-   "candidates": [],
-   "body_literals": [
-    "Do not contact",
-    "Phone marked invalid",
-    "Request up to 60 team members at a time",
-    "Team leadership access required",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending",
-    "phone",
-    "public"
-   ]
-  },
-  "team_dashboard_contacts.high_risk": {
-   "candidates": [],
-   "body_literals": [
-    "Do not contact",
-    "Phone marked invalid",
-    "Request up to 60 team members at a time",
-    "Team leadership access required",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending",
-    "phone",
-    "public"
-   ]
-  },
-  "team_dashboard_contacts.name": {
-   "candidates": [],
-   "body_literals": [
-    "Do not contact",
-    "Phone marked invalid",
-    "Request up to 60 team members at a time",
-    "Team leadership access required",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending",
-    "phone",
-    "public"
-   ]
-  },
-  "team_dashboard_contacts.phone": {
-   "candidates": [
-    "applications.phone",
-    "ethos_callsheet_people.phone",
-    "profiles.phone"
-   ],
-   "body_literals": [
-    "Do not contact",
-    "Phone marked invalid",
-    "Request up to 60 team members at a time",
-    "Team leadership access required",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending",
-    "phone",
-    "public"
-   ]
-  },
-  "team_dashboard_contacts.sms_allowed": {
-   "candidates": [],
-   "body_literals": [
-    "Do not contact",
-    "Phone marked invalid",
-    "Request up to 60 team members at a time",
-    "Team leadership access required",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending",
-    "phone",
-    "public"
-   ]
-  },
-  "team_dashboard_contacts.talked_at": {
-   "candidates": [],
-   "body_literals": [
-    "Do not contact",
-    "Phone marked invalid",
-    "Request up to 60 team members at a time",
-    "Team leadership access required",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending",
-    "phone",
-    "public"
-   ]
-  },
   "active_manager_emails.email": {
    "candidates": [
     "profiles.email"
@@ -27259,6 +27141,44 @@
   "pipeline_selling_agents.name": {
    "candidates": [],
    "body_literals": []
+  },
+  "team_dashboard_contacts.agent_id": {
+   "candidates": [
+    "agents.id"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.name": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.talked_at": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
   }
  }
 }

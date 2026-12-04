@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { GlassCard } from "@/components/ui/glass-card";
+import { RaceMeter } from "@/components/competition/RaceMeter";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -354,6 +355,8 @@ export default function EthosCallSheet({
           actions={importButton ?? undefined}
         />
       )}
+      {sheet.isSuccess && scoped.length > 0 && <RaceMeter title="Ethos outreach coverage" tone="teal" value={scoped.filter(row => row.calls > 0).length} target={scoped.length}
+        detail="People in this roster with a call outcome logged" />}
       {embedded && importButton && <div className="flex justify-end">{importButton}</div>}
       {/* Kept outside the header: the header counts every child of `actions` as a control. */}
       {seesAll && (

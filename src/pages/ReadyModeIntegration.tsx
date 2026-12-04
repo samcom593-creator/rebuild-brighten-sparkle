@@ -30,6 +30,8 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DialerWarmup } from "@/components/competition/DialerWarmup";
+import { RaceMeter } from "@/components/competition/RaceMeter";
 import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { toast } from "sonner";
@@ -631,6 +633,9 @@ export default function ReadyModeIntegration() {
 
         {/* TODAY'S CALLS */}
         <TabsContent value="calls" className="mt-4 space-y-2">
+          {dailyTotal.isSuccess && <RaceMeter title="Today’s dialing milestones" tone="blue" value={dailyTotal.data} target={Math.max(25, Math.ceil(dailyTotal.data / 25) * 25)}
+            detail={dailyTotal.data > 0 && dailyTotal.data % 25 === 0 ? "Call milestone reached · synced calls today" : "Every 25 synced calls earns a milestone"} />}
+          <DialerWarmup />
           <FeedNotice label="Daily call total" feed={dailyTotal} />
           {calls.isPending ? <SkelList /> : !calls.isSuccess ? <FeedNotice label="Recent calls" feed={calls} />
           : calls.data.length === 0 ? (

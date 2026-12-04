@@ -223,3 +223,14 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
   min-height: min(32dvh, var(--available-half));
   max-height: var(--available-half);
 }
+
+/* Two stage lights sweep around the portrait while the posted win stays readable. */
+@media (prefers-reduced-motion: no-preference) {
+  .celebration-spotlight-card::before, .celebration-spotlight-card::after {
+    content: ""; position: absolute; z-index: -1; inset: -55% 0 -40%; pointer-events: none;
+    background: conic-gradient(from 163deg at 50% 0%, transparent 0 4deg, hsl(42 95% 78% / .15) 6deg 15deg, transparent 18deg);
+    transform-origin: 50% 0; animation: galaxy-win-lights 3.6s ease-in-out 2 alternate both;
+  }
+  .celebration-spotlight-card::after { animation-direction: alternate-reverse; }
+  @keyframes galaxy-win-lights { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+}

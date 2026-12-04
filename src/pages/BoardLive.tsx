@@ -17,6 +17,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { PartyPopper } from "lucide-react";
 import { LiveRankMovement, ProductionTrack } from "@/components/leaderboard/Standing";
 import "@/styles/workspace-motion.css";
+import "@/styles/galaxy-competition.css";
+import { BoardPodium } from "@/components/competition/BoardPodium";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { TonePill } from "@/components/ui/delight/ToneBubble";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
@@ -44,7 +46,7 @@ export default function BoardLive() {
   const month = board ? monthName(board.monthStart, query.todayKey) : null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 pb-28">
+    <div className="competition-screen mx-auto w-full max-w-5xl space-y-5 pb-28">
       {query.isError && board ? (
         <div role="alert" className="rounded-xl border border-tone-hot/35 bg-tone-hot/8 px-4 py-3 text-[15px] font-semibold text-tone-hot">
           Live production is not updating right now. Do not post this board until it reconnects.
@@ -99,6 +101,7 @@ export default function BoardLive() {
           </p>
         ) : board ? (
           <div className="space-y-4">
+            <BoardPodium unit="Posted premium" money entries={rows.slice(0, 3).map(row => ({ id: row.agentKey, rank: row.rank, name: row.name, photo: row.avatarUrl, value: row.ap }))} />
             {leader ? (
               <div className="rounded-2xl border border-tone-gold/35 bg-tone-gold/8 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[15px]">
@@ -124,7 +127,7 @@ export default function BoardLive() {
                   const tenure = tenureLabel(r.firstPolicyDate, query.todayKey);
                   return (
                     <motion.li
-                      key={r.agentKey}
+                      key={r.agentKey} id={"galaxy-standing-" + r.agentKey} tabIndex={-1}
                       layout="position"
                       layoutDependency={r.rank}
                       transition={{ layout: { duration: 0.36 } }}

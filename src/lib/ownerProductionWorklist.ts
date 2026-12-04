@@ -43,6 +43,7 @@ export interface OwnerProductionWorklist {
   producers_at_goal_today: number;
   producers_at_goal?: Array<Pick<ProductionFollowUp, "agent_id" | "name" | "deals_today">>;
   production_degraded: boolean;
+  stale_production_sources?: { origin: string; last_posted: string | null }[];
   has_verified_payouts: boolean;
   hires: ProductionHire[];
   producers: ProductionFollowUp[];
@@ -85,7 +86,7 @@ export function getHireIntervention(hire: ProductionHire, today: string, degrade
         `/dashboard/training/progress?agentId=${encodeURIComponent(hire.agent_id)}`);
     }
     if (!hire.field_day) return result("Run coached field block", "Field activity unverified");
-    if (degraded) return result("Review first deal", "Production feed incomplete");
+    if (degraded) return result("Review first deal", "Confirm whether a first deal was posted");
     if (hire.calls_7d === 0) return result("Restart coached dialing", "No recent call activity verified");
     return result("Coach the close", "Field activity verified");
   }

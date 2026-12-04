@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { ContactPhone, ContactRow } from "@/components/dashboard/DashboardContactActions";
+import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
 import { FirstCommissionEditor } from "@/components/dashboard/FirstCommissionEditor";
 import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
@@ -41,7 +43,7 @@ function WorkLink({ href, children }: { href: string; children: React.ReactNode 
   );
 }
 
-export function OwnerProductionWorklist({ query, label, fallback }: { query: ReturnType<typeof useOwnerProductionWorklist>; label: string; fallback?: React.ReactNode }) {
+export function OwnerProductionWorklist({ query, label, fallback, viewer }: { viewer?: string; query: ReturnType<typeof useOwnerProductionWorklist>; label: string; fallback?: React.ReactNode }) {
   const [lens, setLens] = useState<HireLens>("all");
   const [allHires, setAllHires] = useState(false);
   const [age, setAge] = useState<number | null>(null);
@@ -64,6 +66,9 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
       || Number(!!a.hire.inactive_reason) - Number(!!b.hire.inactive_reason)
       || (a.hire.follow_up_on ?? a.step.checkpoint ?? "9999").localeCompare(b.hire.follow_up_on ?? b.step.checkpoint ?? "9999")
       || a.hire.name.localeCompare(b.hire.name));
+
+  const shown = allHires ? rows : rows.slice(0, 3);
+  const contacts = useDashboardContacts(viewer, shown.filter(({ hire }) => !hire.inactive_reason).map(({ hire }) => hire.agent_id));
 
   return (
     <section aria-labelledby="new-agents-heading" className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -112,14 +117,16 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
               )}
               {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
-                  {(allHires ? rows : rows.slice(0, 3)).map(({ hire, step }) => (
+                  {shown.map(({ hire, step }) => (
                     <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",
                       step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
                       <div className="min-w-0">
                         <p className="break-words font-semibold">{hire.name}</p>
                         <p className="text-sm text-muted-foreground">Day {hire.hire_age} · {hire.manager_name ?? "Manager unassigned"}</p>
+                        {!hire.inactive_reason && <ContactPhone card={contacts.data?.[hire.agent_id]} name={hire.name} />}
                       </div>
                       <div className="text-sm">
+                        <p className="text-xs font-semibold text-muted-foreground">Next step</p>
                         <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
                         {hire.first_deal && <p className="mt-0.5 text-xs text-muted-foreground">
                           First deal {displayDate(hire.first_deal)}{hire.paid_day ? ` · First commission ${displayDate(hire.paid_day)}` : ""}
@@ -144,6 +151,9 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
                         {!hire.inactive_reason && <ProductionFollowUpEditor id={hire.agent_id} name={hire.name} today={data.today}
                           due={hire.follow_up_on} note={hire.follow_up_note} />}
                       </div>
+                      {!hire.inactive_reason && viewer && <div className="sm:col-span-3">
+                        <ContactRow query={contacts} viewer={viewer} id={hire.agent_id} name={hire.name} today={data.today} />
+                      </div>}
                     </li>
                   ))}
                 </ul>
@@ -160,12 +170,14 @@ export function OwnerProductionWorklist({ query, label, fallback }: { query: Ret
   );
 }
 
-export function ProducerFollowUp({ data }: { data: Worklist | undefined }) {
+export function ProducerFollowUp({ data, viewer }: { viewer?: string; data: Worklist | undefined }) {
   const [allProducers, setAllProducers] = useState(false);
-  if (!data) return null;
-  const atRisk = data.producers
+  const atRisk = (data?.producers ?? [])
     .filter((producer) => producer.hit_days < 3 || producer.deal_days_recent === 0 || producer.follow_up_on)
-    .sort((a, b) => Number(!!b.follow_up_on && b.follow_up_on <= data.today) - Number(!!a.follow_up_on && a.follow_up_on <= data.today));
+    .sort((a, b) => Number(!!b.follow_up_on && b.follow_up_on <= (data?.today ?? "")) - Number(!!a.follow_up_on && a.follow_up_on <= (data?.today ?? "")));
+  const shown = allProducers ? atRisk : atRisk.slice(0, 3);
+  const contacts = useDashboardContacts(viewer, shown.map((agent) => agent.agent_id));
+  if (!data) return null;
   return (
     <section aria-labelledby="producer-follow-up-heading" className="rounded-2xl border border-border bg-card p-4 sm:px-6">
       <h2 id="producer-follow-up-heading" className="flex items-center gap-2 text-lg font-semibold">
@@ -174,15 +186,17 @@ export function ProducerFollowUp({ data }: { data: Worklist | undefined }) {
       <p className="mt-1 text-sm text-muted-foreground">Agents who posted in the past 30 days. Pace uses the last five completed selling days.</p>
       {atRisk.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No recent producers flagged for follow-up.</p> : (
         <ul className="mt-3 divide-y divide-border rounded-xl border border-border">
-          {(allProducers ? atRisk : atRisk.slice(0, 3)).map((agent) => (
-            <li key={agent.agent_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
+          {shown.map((agent) => (
+            <li key={agent.agent_id} className="grid gap-2 px-3 py-3 sm:grid-cols-2 sm:items-start sm:px-4">
               <div>
                 <p className="font-semibold">{agent.name}</p>
                 <p className="text-xs text-muted-foreground">
                   {agent.manager_name ?? "Manager unassigned"} · {agent.hit_days}/5 days at goal · Last verified deal {displayDate(agent.last_deal)}
                 </p>
+                <ContactPhone card={contacts.data?.[agent.agent_id]} name={agent.name} />
               </div>
               <div>
+                <p className="text-xs font-semibold text-muted-foreground">Next step</p>
                 {agent.follow_up_on && <p className={cn("max-w-sm break-words text-xs", agent.follow_up_on <= data.today ? "text-warning" : "text-muted-foreground")}>
                   Follow-up {displayDate(agent.follow_up_on)} · {agent.follow_up_note}
                 </p>}
@@ -192,6 +206,7 @@ export function ProducerFollowUp({ data }: { data: Worklist | undefined }) {
                 <ProductionFollowUpEditor id={agent.agent_id} name={agent.name} today={data.today}
                   due={agent.follow_up_on} note={agent.follow_up_note} />
               </div>
+              {viewer && <div className="sm:col-span-2"><ContactRow query={contacts} viewer={viewer} id={agent.agent_id} name={agent.name} today={data.today} /></div>}
             </li>
           ))}
         </ul>

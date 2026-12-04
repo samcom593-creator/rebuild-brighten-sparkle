@@ -38,6 +38,7 @@ import { teamStepTone, type Tone } from "@/lib/tones";
 /** A person as My Team lists them: their roster row, and the team facts when this viewer may read them. */
 export interface TeamMember {
   lastCheckin?: string;
+  flaggedHighRisk?: boolean;
   row: RosterRow;
   /**
    * Training stage, work days and login (team_people_facts). null when this viewer cannot read the facts
@@ -252,6 +253,7 @@ export function dropOffRisk(member: TeamMember, todayKey: string, opts: { isMe?:
   if (opts.isMe) return { score: 0, level: "none", days: null, why: "This is you" };
   const raw = lastTalkedDays(member, todayKey);
   const days = raw === null ? null : Math.max(0, raw);
+  if (member.flaggedHighRisk) return { score: (SILENCE_CAP_DAYS + 1) * 3 + 1, level: "high", days, why: "Flagged by team leadership" };
   const step = teamStep(row);
   const talk = days === null ? "Never talked to" : `Last talked ${daysAgoWords(days)}`;
   if (step === "selling") {

@@ -211402,6 +211402,11 @@ export type Database = {
       }
       sync_health_summary: { Args: never; Returns: Json }
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
+      team_dashboard_contacts: {
+        Args: { p_agent_ids: string[] }
+        Returns: { agent_id: string; name: string | null; phone: string | null; contact_block: string | null; sms_allowed: boolean; talked_at: string | null; high_risk: boolean }[]
+      }
+      set_team_dashboard_contact: { Args: { p_agent_id: string; p_action: string }; Returns: Json }
       team_checkin_workspace: {
         Args: { p_agent_id?: string | null }
         Returns: Json

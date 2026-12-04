@@ -67,6 +67,13 @@ describe("teamStep: where a person is", () => {
 });
 
 describe("dropOffRisk: how long since anyone talked to them, weighted by step", () => {
+  it("keeps a leadership flag high after a conversation and restores computed risk when cleared", () => {
+    const active = { ...member({ l30_deals: 2, lifetime_deals: 2, last_posted_date: TODAY }), lastCheckin: TODAY, flaggedHighRisk: true };
+    expect(dropOffRisk(active, TODAY)).toMatchObject({ level: "high", days: 0 });
+    expect(dropOffRisk({ ...active, flaggedHighRisk: false }, TODAY).level).toBe("none");
+    expect(dropOffRisk(active, TODAY, { isMe: true }).level).toBe("none");
+  });
+
   it("never talked to is the worst, and a new agent outranks a seller talked to yesterday", () => {
     const neverLicensing = member({ license_status: "unlicensed", last_contacted_at: null });
     const sellerYesterday = member({ l30_deals: 2, lifetime_deals: 2, last_posted_date: "2026-10-16", last_contacted_at: talkedDaysAgo(1) });

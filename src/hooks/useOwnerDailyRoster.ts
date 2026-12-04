@@ -36,7 +36,10 @@ export function useOwnerDailyRoster(today: string, viewer?: string) {
     queryKey: ["owner-daily-roster", viewer, today],
     enabled: Boolean(viewer),
     staleTime: 60_000,
-    retry: false,
+    retry: (failures, error) =>
+      failures === 0 && typeof error === "object" && error !== null &&
+      "code" in error && error.code === "57014" && /statement timeout/i.test(error.message),
+    retryDelay: 750,
     select: summarizeRoster,
     queryFn: async ({ signal }): Promise<DailyRoster> => {
       const { data, error } = await supabase.rpc("owner_daily_roster").abortSignal(signal);

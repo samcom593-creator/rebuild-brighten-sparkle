@@ -48,7 +48,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface Totals { ap: number; policies: number }
+interface Totals { ap: number; policies: number; assists?: number; pending_assists?: number }
 // agents = everyone ever placed under this node (historical graph size);
 // agents_current = canonical, non-placeholder, not deactivated, not terminated people today.
 interface TeamTotals extends Totals { agents: number; agents_current?: number }
@@ -90,6 +90,8 @@ export interface ScoreboardAgentRow {
   agency: string;
   policies: number;
   ap: number;
+  assists?: number;
+  pending_assists?: number;
   seller_pct: number;
   seller_pct_provenance: string;
   override_pct_for_viewer: number;
@@ -104,6 +106,13 @@ export interface ScoreboardAgentRow {
 }
 
 const exactProductionMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+function creditedPolicies(row: { policies: number; assists?: number; pending_assists?: number }) {
+  const parts = [policies(row.policies)];
+  if (row.assists) parts.push(`${row.assists} ${row.assists === 1 ? "assist" : "assists"}`);
+  if (row.pending_assists) parts.push(`${row.pending_assists} awaiting AP split`);
+  return parts.join(" · ");
+}
 
 function AgencyProductionBreakdown({ open, onOpenChange, onCloseAutoFocus, rows, total, label, endExclusive, today, hideNames }: {
   open: boolean;
@@ -146,7 +155,7 @@ function AgencyProductionBreakdown({ open, onOpenChange, onCloseAutoFocus, rows,
                   <span className="break-words text-sm font-semibold"><Reveal on={hideNames}>{row.name}</Reveal></span>
                   {!row.external && !hideNames && <ProductionMilestone firstDate={row.first_policy_date} endExclusive={endExclusive} today={today} />}
                 </div>
-                <p className="text-xs text-muted-foreground">{row.external ? "Agency-reported production" : row.agency} · {policies(row.policies)}</p>
+                <p className="text-xs text-muted-foreground">{row.external ? "Agency-reported production" : row.agency} · {creditedPolicies(row)}</p>
               </div>
               <strong className="shrink-0 text-sm tabular-nums">{exactProductionMoney.format(row.ap)}</strong>
             </li>
@@ -715,7 +724,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 />
               )}
               <KPIStat
-                detail={`${policies(data.personal.policies)} you sold`}
+                detail={creditedPolicies(data.personal)}
                 icon={TrendingUp}
                 label="My personal production"
                 prominent={!isAdmin}
@@ -950,7 +959,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                       <TableRow>
                         <TableHead>Agent</TableHead>
                         <TableHead>Agency</TableHead>
-                        <TableHead className="text-right">Policies</TableHead>
+                        <TableHead className="text-right">Policy credits</TableHead>
                         <TableHead className="text-right">ALP</TableHead>
                         <TableHead className="text-right">Est. override</TableHead>
                         <TableHead>Last sale</TableHead>
@@ -984,7 +993,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                             {row.is_self && <span className="ml-1.5 text-[11px] uppercase tracking-wide text-primary">you</span>}
                           </TableCell>
                           <TableCell><AgencyChip agency={row.agency} /></TableCell>
-                          <TableCell className="text-right tabular-nums">{row.policies.toLocaleString()}</TableCell>
+                          <TableCell className="text-right tabular-nums">{row.policies.toLocaleString()}{!!row.assists && <span className="block text-xs text-muted-foreground">{row.assists} assisted</span>}</TableCell>
                           <TableCell className="text-right tabular-nums">{money(row.ap)}</TableCell>
                           <TableCell className="text-right tabular-nums text-foreground">{money(row.est_override)}</TableCell>
                           <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{row.last_sale_date ?? "—"}</TableCell>

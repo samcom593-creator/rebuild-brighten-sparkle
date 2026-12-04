@@ -12,6 +12,7 @@
  *  8. pipeline_leaderboard — stage_counts, fastest[], completion_rates[]
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
@@ -468,6 +469,8 @@ async function publishDailyPosters(sb: SupabaseClient, body: Record<string, unkn
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
 Deno.serve(async (req: Request) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }

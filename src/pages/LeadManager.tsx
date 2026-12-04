@@ -163,6 +163,10 @@ type DropRequest = {
   agent: AssignableAgent; pool: PoolKey; filters: Record<string, unknown>; limit: number; note: string;
 };
 
+class EmptyDrop extends Error {
+  readonly detectedAt = Date.now();
+}
+
 class UnconfirmedDrop extends Error {
   constructor(agent: string) {
     super(`Couldn’t confirm delivery to ${agent}. Check Recent drops before sending another pack.`);
@@ -544,6 +548,9 @@ function LeadAssignmentWorkspace() {
         throw new UnconfirmedDrop(request.agent.display_name);
       }
       if (result.error) {
+        if (result.error.code === "22023" && result.error.message.startsWith("No assignable leads remain")) {
+          throw new EmptyDrop(result.error.message);
+        }
         // These PostgreSQL errors roll the transaction back. A missing HTTP response cannot confirm that.
         if (["22023", "23514", "42501", "40001", "40P01", "55P03", "57014"].includes(result.error.code ?? "")) {
           if (result.error.code === "57014") throw new Error("The drop timed out. No leads were assigned. Try a smaller pack or narrow the filters.");
@@ -566,7 +573,11 @@ function LeadAssignmentWorkspace() {
       void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
       void queryClient.invalidateQueries({ queryKey: ["lead-pool"], refetchType: "none" });
     },
-    onError: (error: Error) => {
+    onError: (error: Error, request: DropRequest) => {
+      if (error instanceof EmptyDrop) {
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool", request.pool, request.filters], exact: true });
+        setPreviewFilters(request.filters);
+      }
       if (error instanceof UnconfirmedDrop) {
         setAgent(null);
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
@@ -576,8 +587,13 @@ function LeadAssignmentWorkspace() {
     onSettled: () => { dropInFlight.current = false; },
   });
 
+  const emptyAttempt = assign.variables?.pool === pool && assign.variables.filters === filters && assign.error instanceof EmptyDrop
+    ? assign.error : null;
+  const emptyInventory = counts?.total === 0 || (emptyAttempt &&
+    !(previewCurrent && counts.total > 0 && countsQuery.dataUpdatedAt >= emptyAttempt.detectedAt));
+
   function dropPack() {
-    if (!agent || !validSize || filterProblems.length || dropInFlight.current) return;
+    if (!agent || !validSize || filterProblems.length || emptyInventory || dropInFlight.current) return;
     dropInFlight.current = true;
     if (countsQuery.isFetching) {
       setPreviewFilters(null);
@@ -932,14 +948,20 @@ function LeadAssignmentWorkspace() {
             onChange={(e) => setNote(e.target.value)} className="max-w-md" aria-label="Pack note" />
 
           <Button type="button" data-primary-action size="lg" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
-            disabled={!agent || !validSize || filterProblems.length > 0 || assign.isPending}
+            disabled={!agent || !validSize || filterProblems.length > 0 || emptyInventory || assign.isPending}
             onClick={dropPack}>
             <Send className="mr-1.5 h-4 w-4 shrink-0" />
             {assign.isPending ? "Dropping…"
               : agent && validSize ? `Drop up to ${limit.toLocaleString()} into ${agent.display_name}'s portal` : "Drop leads"}
           </Button>
           {assign.isSuccess && <p role="status" className="text-sm font-medium">{assign.data}</p>}
-          {assign.isError && <p role="alert" className="text-sm text-destructive">{assign.error.message}</p>}
+          {emptyInventory && <div className="space-y-1 text-sm" role="status">
+            <p>No leads are ready for these filters.{previewCurrent && !!counts.review_excluded &&
+              ` ${counts.review_excluded.toLocaleString()} awaiting import review.`}</p>
+            <Button type="button" size="sm" variant="outline" disabled={countsQuery.isFetching}
+              onClick={() => void countsQuery.refetch()}>{countsQuery.isFetching ? "Checking availability…" : "Recheck availability"}</Button>
+          </div>}
+          {assign.isError && !(assign.error instanceof EmptyDrop) && <p role="alert" className="text-sm text-destructive">{assign.error.message}</p>}
         </CardContent>
       </Card>
 

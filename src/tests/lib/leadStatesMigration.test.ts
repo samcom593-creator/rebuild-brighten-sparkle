@@ -19,9 +19,14 @@ const migration = fs.readFileSync(
   "utf8",
 );
 
-function blocks(name: string): string[] {
+const optimizedReport = fs.readFileSync(
+  path.resolve(__dirname, "../../../supabase/migrations/20261203185500_stream_lead_state_report.sql"),
+  "utf8",
+);
+
+function blocks(name: string, sql = migration): string[] {
   const re = new RegExp(`-- ${name}: begin\\n([\\s\\S]*?)\\n\\s*-- ${name}: end`, "g");
-  return [...migration.matchAll(re)].map((m) => m[1]);
+  return [...sql.matchAll(re)].map((m) => m[1]);
 }
 
 describe("one way to read a book row's phone", () => {
@@ -32,6 +37,8 @@ describe("one way to read a book row's phone", () => {
     expect(joins).toHaveLength(2);
     expect(phone[0]).toBe(phone[1]);
     expect(joins[0]).toBe(joins[1]);
+    expect(blocks("book-row-phone", optimizedReport)).toEqual([phone[0]]);
+    expect(blocks("book-row-joins", optimizedReport)).toEqual([joins[0]]);
     // The client must match as well as the policy number (72 numbers are shared by more than one client).
     expect(joins[0]).toContain("dp.client_key = public.book_flip_client_key(book.client_name, null::integer, null::text)");
   });

@@ -405,11 +405,14 @@ export default function AgentCommandDashboard() {
             <Link to={shortcut.to}>{shortcut.label} <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden /></Link>
           </Button>
         }
-        secondaryActions={
+        secondaryActions={<>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/dashboard/training/library?tab=objections&amp;scope=pos">Practice POS objections</Link>
+          </Button>
           <Button asChild variant="outline" size="sm">
             <Link to="/numbers"><Activity className="mr-1.5 h-4 w-4" aria-hidden /> Log numbers</Link>
           </Button>
-        }
+        </>}
       />
 
       {agentId && !meAgent?.first_deal_at && !stats?.last_production_date && (

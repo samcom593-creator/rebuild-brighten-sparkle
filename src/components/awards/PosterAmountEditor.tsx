@@ -37,11 +37,11 @@ export function PosterAmountEditor({ day, userId, original, saved }: {
   });
   return <div className="daily-awards__editor">
     {open ? <form onSubmit={e => { e.preventDefault(); if (parsed !== null && !save.isPending) save.mutate(teamScore(parsed)); }}>
-      <label>Production before team bonus ($)
+      <label>Posted annual premium ($)
         <Input type="text" inputMode="decimal" required autoFocus value={draft} disabled={save.isPending}
           onChange={e => setDraft(e.target.value)} aria-invalid={parsed === null} />
       </label>
-      <p>{parsed === null ? "Enter a dollar amount with up to two decimal places." : `Team award with the $10,000 bonus: ${posterDollars(teamScore(parsed))}.`}</p>
+      <p>{parsed === null ? "Enter a dollar amount with up to two decimal places." : `Team award: ${posterDollars(teamScore(parsed))}.`}</p>
       <div className="daily-awards__actions">
         <Button size="sm" type="submit" disabled={parsed === null || save.isPending}>{save.isPending ? "Saving…" : "Save amount"}</Button>
         <Button size="sm" type="button" variant="outline" disabled={save.isPending} onClick={() => { setOpen(false); setMessage(""); }}>Cancel</Button>

@@ -33,5 +33,5 @@ with posted as materialized (
 ), summary as (
   select coalesce(jsonb_agg(to_jsonb(r) order by r.ap desc,r.deals desc,r.id),'[]'::jsonb) as people from ranked r
 )
-select jsonb_build_object('day',$DAY::date,'ranked',people,'producers',people,'total_ap',(select coalesce(round(sum(annual_premium),2),0) from posted),
+select jsonb_build_object('day',$DAY::date,'ranked',people,'producers',people,'total_ap',(select posted_ap from galaxy_operations.team_policy_totals($START::date,$DAY::date+1)),
   'agent_count',jsonb_array_length(people),'hires',(select to_jsonb(hires) from hires)) from summary;

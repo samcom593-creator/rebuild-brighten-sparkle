@@ -209949,6 +209949,10 @@ export type Database = {
         Args: { p_agent_code: string; p_user_id: string }
         Returns: boolean
       }
+      galaxy_recognition_total: {
+        Args: { p_start: string; p_end: string; p_true?: boolean }
+        Returns: Json
+      }
       is_sam: { Args: never; Returns: boolean }
       is_vantage_agent: { Args: { p_agent_id: string }; Returns: boolean }
       issue_strike: {

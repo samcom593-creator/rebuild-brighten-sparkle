@@ -758,6 +758,7 @@
   "is_placeholder_agent": "boolean",
   "is_recruiting_owner_eligible": "boolean",
   "is_recruiting_staff": "boolean",
+  "galaxy_recognition_total": "jsonb",
   "is_sam": "boolean",
   "is_vantage_agent": "boolean",
   "issue_strike": "agent_strikes",

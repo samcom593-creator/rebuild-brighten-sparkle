@@ -1,3 +1,4 @@
+import { HomeTeamRecognition } from "@/components/leaderboard/TeamRecognitionTotal";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
@@ -411,6 +412,7 @@ export interface ScoreboardDateControl {
   customStart?: string | null;
   /** The page draws its own date bar above; the scoreboard shows the dates and no second picker. */
   hideControls?: boolean;
+  homeRecognition?: boolean;
 }
 
 /** Canonical first-hop identity keeps separate teams distinct even when their names match. */
@@ -709,7 +711,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
           <>
             {/* One dominant total, with the overlapping scopes kept separate below it. */}
             <div className="dashboard-production__totals" data-admin={isAdmin}>
-              {isAdmin && data.imo && (
+              {isAdmin && data.imo && control?.homeRecognition && (
+                <HomeTeamRecognition key={user?.id + window.start + window.end + presenting} start={window.start} end={window.end} presenting={presenting} onBreakdown={() => setShowProductionBreakdown(true)} />
+              )}
+              {isAdmin && data.imo && !control?.homeRecognition && (
                 <KPIStat
                   accent
                   prominent

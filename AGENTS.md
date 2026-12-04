@@ -83,6 +83,9 @@ Prepare routine changes on isolated branches and queue their tested commits usin
 - Two Sam auth accounts: `71826bba` (sam.com593@gmail.com, **canonical**) and `811fc5f4` (info@kingofsales.net).
 - KJ Vaughn departed APEX on 2026-08-17. Auth `75b17131-...` is banned; agent `431dff0d-...` is deactivated/terminated and must never receive live routing, manager access, calendar traffic, queues, or alerts. Preserve historical production and recruiting attribution only.
 
+### Galaxy award and leaderboard copy
+Show the team award as one dollar total for the selected period. Keep its calculation internal on every award, leaderboard, download, email and channel post. Use “Team deals” for the count. Pair each producer’s deal count with their verified credited AP. The owner's home dashboard provides the private true-production switch, with shared policies counted once. Sam’s canonical owner login has a course exemption only with an active session and eligible workspace membership. All other logins retain the standard course requirements.
+
 ### Important Notes
 - **`apex-financial.org`** — this domain points to the SAME Vercel deployment as the OS now; AGENTS.md previously said "separate minimal page" — that's stale. Verify before relying on this.
 - **`deals.posted_at` is the canonical deal date.** `submitted_at` and `close_date` are always NULL.

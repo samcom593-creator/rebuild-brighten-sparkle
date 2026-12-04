@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { HireReturnFilter, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
 import { ContactRow } from "@/components/dashboard/DashboardContactActions";
 import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
@@ -59,7 +60,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
     const timer = window.setInterval(tick, 60_000);
     return () => window.clearInterval(timer);
   }, [hasCheckpointToday]);
-  const rows = (data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
+  const cohort = (data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
     .filter((hire) => age === null || Math.min(hire.hire_age, 6) === age)
     .map((hire) => ({ hire, step: getHireIntervention(hire, data.today, data.production_degraded) })) : [])
     .sort((a, b) => Number(b.step.urgent) - Number(a.step.urgent)
@@ -67,6 +68,8 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
       || (a.hire.follow_up_on ?? a.step.checkpoint ?? "9999").localeCompare(b.hire.follow_up_on ?? b.step.checkpoint ?? "9999")
       || a.hire.name.localeCompare(b.hire.name));
 
+  const returnFilter = useHireReturnFilter(viewer, cohort.map(({ hire }) => hire.agent_id));
+  const rows = cohort.filter(({ hire }) => returnFilter.includes(hire.agent_id));
   const shown = allHires ? rows : rows.slice(0, 3);
   const contacts = useDashboardContacts(viewer, shown.filter(({ hire }) => !hire.inactive_reason).map(({ hire }) => hire.agent_id));
 
@@ -109,13 +112,14 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                   </button>
                 ))}
               </div>
+              {viewer && <HireReturnFilter filter={returnFilter} count={rows.length} />}
               {data.production_degraded && <p className="mb-3 rounded-lg border border-warning/35 bg-warning/5 px-3 py-2 text-sm text-warning">Production feeds are incomplete. Missing deals need verification.</p>}
               {lens === "paid" && !data.has_verified_payouts && (
                 <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
                   The payout feed is unavailable. Record verified carrier statement evidence on the agent’s row.
                 </p>
               )}
-              {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
+              {returnFilter.waiting ? null : rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
                   {shown.map(({ hire, step }) => (
                     <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",

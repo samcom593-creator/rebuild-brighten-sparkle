@@ -17,7 +17,7 @@ import ContractingDownlines from "@/pages/ContractingDownlines";
 beforeEach(() => {
   vi.clearAllMocks(); mocks.auth.user.id = "owner-one";
   mocks.actor.mockImplementation(async () => ({ data: { ok: true, is_manager: true, is_admin: false, ref_slug: mocks.auth.user.id, default_pct: 60, writes_enabled: false }, error: null }));
-  mocks.downlines.mockResolvedValue({ data: { ok: true, rows: [{ agent_id: "agent-1", display_name: "Fixture Producer", email: "fixture@example.com", npn: "1234567", agent_status: "active", on_sheet: true, ethos_state: "delivered", comp_pct: 60 }] }, error: null });
+  mocks.downlines.mockResolvedValue({ data: { ok: true, rows: [{ agent_id: "agent-1", display_name: "Fixture Producer", email: "fixture@example.com", npn: "1234567", agent_status: "active", on_sheet: true, ethos_state: "delivered", comp_pct: 80, ethos_level: "Level 16", last_update_status: "delivered" }] }, error: null });
   mocks.rpc.mockImplementation(async () => ({ data: { active: true, ref_slug: mocks.auth.user.id, link: "https://old-preview.invalid/apply" }, error: null }));
 });
 function mount() {
@@ -56,5 +56,17 @@ describe("Grow my team workflow", () => {
     mount();
     expect(await screen.findByRole("alert")).toHaveTextContent("Your recruiting link did not load.");
     expect(screen.queryByText("Your recruiting link is not set up. Ask an admin.")).not.toBeInTheDocument();
+  });
+  it("finds an agent by NPN and shows their roster rate and MGN delivery receipt", async () => {
+    mount();
+    const search = await screen.findByRole("searchbox", { name: "Find an agent" });
+    await screen.findByText("Fixture Producer");
+    fireEvent.change(search, { target: { value: "absent agent" } });
+    expect(screen.getByText("No agents match these filters.")).toBeVisible();
+    fireEvent.change(search, { target: { value: "1234567" } });
+    expect(screen.getByText("Fixture Producer")).toBeVisible();
+    expect(screen.getByText("80%")).toBeVisible();
+    expect(screen.getByText("Level 16")).toBeVisible();
+    expect(screen.getByText("Latest agent update · Delivered to MGN")).toBeVisible();
   });
 });

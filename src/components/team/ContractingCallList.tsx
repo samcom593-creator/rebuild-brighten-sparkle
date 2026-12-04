@@ -12,6 +12,10 @@ import {
 } from "@/lib/contractingRequests";
 import { ChevronDown, Copy, MessageSquare, Phone, Search } from "lucide-react";
 
+import { stateName } from "@/lib/teamProfile";
+
+const licenseStates = (row: CallRow) => (row.license_states ?? []).map((state) => state.trim().toUpperCase()).filter(Boolean);
+
 const QK = ["contracting-call-list"];
 
 /**
@@ -26,6 +30,8 @@ export function ContractingCallList() {
   const [params] = useSearchParams();
   const q = useQuery({ queryKey: QK, queryFn: fetchCallList, staleTime: 30_000, refetchOnWindowFocus: true });
   const [search, setSearch] = useState("");
+  const [licenseState, setLicenseState] = useState("");
+  const stateOptions = useMemo(() => Array.from(new Set((q.data?.rows ?? []).flatMap(licenseStates))).sort(), [q.data]);
   const [showNotNow, setShowNotNow] = useState(false);
   const [showFinished, setShowFinished] = useState(false);
   const [showSelling, setShowSelling] = useState(false);
@@ -42,8 +48,11 @@ export function ContractingCallList() {
 
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase();
-    return (q.data?.rows ?? []).filter((r) => !s || r.display_name.toLowerCase().includes(s) || (r.phone ?? "").includes(s));
-  }, [q.data, search]);
+    return (q.data?.rows ?? []).filter((r) =>
+      (!licenseState || licenseStates(r).includes(licenseState)) &&
+      (!s || r.display_name.toLowerCase().includes(s) || (r.phone ?? "").includes(s))
+    );
+  }, [q.data, search, licenseState]);
   const toCall = rows.filter((r) => r.bucket === "to_call");
   const called = rows.filter((r) => r.bucket === "called_recently");
   const notNow = rows.filter((r) => r.bucket === "not_now");
@@ -112,15 +121,21 @@ export function ContractingCallList() {
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl border border-primary/50 bg-primary/5 px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{c.to_call}</p><p className="text-xs text-muted-foreground">to call</p></div>
-        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{c.called_recently}</p><p className="text-xs text-muted-foreground">called this week</p></div>
-        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{c.finished}</p><p className="text-xs text-muted-foreground">previous queue complete</p></div>
+        <div className="rounded-xl border border-primary/50 bg-primary/5 px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{toCall.length}</p><p className="text-xs text-muted-foreground">to call</p></div>
+        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{called.length}</p><p className="text-xs text-muted-foreground">called this week</p></div>
+        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{finished.length}</p><p className="text-xs text-muted-foreground">previous queue complete</p></div>
       </div>
       <p className="text-xs text-muted-foreground">
-        {c.selling > 0 ? `${c.selling} ${c.selling === 1 ? "person is" : "people are"} already selling, so they are listed below the call list, not in it. ` : ""}{c.unlicensed} unlicensed {c.unlicensed === 1 ? "person is" : "people are"} not shown; they cannot contract until licensed.
+        Across all states: {c.selling > 0 ? `${c.selling} ${c.selling === 1 ? "person is" : "people are"} already selling, so they are listed below the call list, not in it. ` : ""}{c.unlicensed} unlicensed {c.unlicensed === 1 ? "person is" : "people are"} not shown; they cannot contract until licensed.
         {c.no_phone > 0 ? ` ${c.no_phone} on the list ${c.no_phone === 1 ? "has" : "have"} no phone on file.` : ""}
       </p>
 
+      <label className="block text-sm font-medium">Licensed in
+        <select className="mt-1 block h-11 w-full rounded-md border border-input bg-card px-3 sm:w-64" value={licenseState} onChange={(event) => setLicenseState(event.target.value)}>
+          <option value="">All states</option>
+          {stateOptions.map((state) => <option key={state} value={state}>{stateName(state)}</option>)}
+        </select>
+      </label>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a name or number" aria-label="Search people" className="h-11 pl-9" />
@@ -140,7 +155,7 @@ export function ContractingCallList() {
 
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-foreground">To call · {toCall.length}</h3>
-        <List items={toCall} empty={search ? "No one on the list matches that." : "No agents are in this follow-up bucket. Current carrier approval is checked separately."} />
+        <List items={toCall} empty={search || licenseState ? "No one on the list matches that." : "No agents are in this follow-up bucket. Current carrier approval is checked separately."} />
       </div>
 
       {called.length > 0 ? (

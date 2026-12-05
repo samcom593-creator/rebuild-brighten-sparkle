@@ -21,6 +21,9 @@ const LENSES: ReadonlyArray<readonly [HireLens, string]> = [
   ["regular", "Regular production"],
   ["carryover", "Earlier unresolved"],
 ];
+const SOURCE_NAMES: Record<string, string> = {
+  agentcloud_producer: "AgentCloud", discord_external: "Discord", apex_native: "Galaxy", agentlink: "AgentLink",
+};
 const AGES = [1, 2, 3, 4, 5, 6];
 
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -109,11 +112,26 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                   </button>
                 ))}
               </div>
-              {data.production_degraded && <p className="mb-3 rounded-lg border border-warning/35 bg-warning/5 px-3 py-2 text-sm text-warning">Production feeds are incomplete. Missing deals need verification.</p>}
+              {data.production_degraded && lens !== "paid" && (
+                <div className="mb-3 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
+                  <p>Some sources have no recent deal posts. Verify missing deals before following up.</p>
+                  {!!data.stale_production_sources?.length && <details className="mt-1">
+                    <summary className="w-fit cursor-pointer font-medium text-foreground">See affected sources</summary>
+                    <ul className="mt-1 space-y-1">
+                      {data.stale_production_sources.map(({ origin, last_posted }) => (
+                        <li key={origin}>{SOURCE_NAMES[origin] ?? origin.replaceAll("_", " ")} · {last_posted ? `Last deal ${displayDate(last_posted)}` : "Last deal date unknown"}</li>
+                      ))}
+                    </ul>
+                  </details>}
+                </div>
+              )}
               {lens === "paid" && !data.has_verified_payouts && (
-                <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
-                  The payout feed is unavailable. Record verified carrier statement evidence on the agent’s row.
-                </p>
+                <div className="mb-3 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
+                  <p>The commission ledger has no confirmed payments. Verified carrier statements count toward first commission.</p>
+                  {data.hires.some(hire => hire.in_range && hire.first_deal && !hire.paid_day) &&
+                    <button type="button" className="min-h-11 font-semibold text-primary hover:underline"
+                      onClick={() => { setLens("deal"); setAge(null); setAllHires(false); }}>Review first deals</button>}
+                </div>
               )}
               {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
@@ -127,8 +145,11 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                       <div className="text-sm">
                         <p className="text-xs font-semibold text-muted-foreground">Next step</p>
                         <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
-                        {hire.first_deal && <p className="mt-0.5 text-xs text-muted-foreground">
-                          First deal {displayDate(hire.first_deal)}{hire.paid_day ? ` · First commission ${displayDate(hire.paid_day)}` : ""}
+                        {(hire.first_deal || hire.paid_day) && <p className="mt-0.5 text-xs text-muted-foreground">
+                          {[
+                            hire.first_deal && `First deal ${displayDate(hire.first_deal)}`,
+                            hire.paid_day && `First commission ${displayDate(hire.paid_day)} · ${hire.recorded_paid_day === hire.paid_day ? "Carrier statement" : "Commission ledger"}`,
+                          ].filter(Boolean).join(" · ")}
                         </p>}
                         {hire.follow_up_on && (
                           <p className={cn("mt-0.5 break-words text-xs", hire.follow_up_on <= data.today ? "text-warning" : "text-muted-foreground")}>

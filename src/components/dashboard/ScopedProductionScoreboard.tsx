@@ -1,3 +1,4 @@
+import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
 import { HomeTeamRecognition } from "@/components/leaderboard/TeamRecognitionTotal";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -631,6 +632,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
   // its own group; everyone else groups under the sub-agency head who sits one hop below Sam; Sam's own
   // direct sellers group under "<Brand> — direct". Sorted by AP so the biggest agency leads.
   const agentGroups = useMemo(() => groupScoreboardAgents(data?.by_agent ?? []), [data]);
+  const showGroupSubtotals = !control?.homeRecognition || agentGroups.length > 1;
 
   return (
     <Card className="dashboard-production overflow-hidden border-primary/35 bg-primary/[0.035]">
@@ -711,8 +713,13 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
           <>
             {/* One dominant total, with the overlapping scopes kept separate below it. */}
             <div className="dashboard-production__totals" data-admin={isAdmin}>
-              {isAdmin && data.imo && control?.homeRecognition && (
-                <HomeTeamRecognition key={user?.id + window.start + window.end + presenting} start={window.start} end={window.end} presenting={presenting} onBreakdown={() => setShowProductionBreakdown(true)} />
+              {control?.homeRecognition && (
+                <HomeTeamRecognition key={user?.id + window.start + window.end + presenting} start={window.start} end={window.end} presenting={presenting} onBreakdown={() => setShowProductionBreakdown(true)}>
+                  <details className="col-span-full rounded-xl border p-3">
+                    <summary className="cursor-pointer font-medium">Agency breakdown</summary>
+                    <ImoByAgency start={window.start} end={window.end} windowLabel={window.label} />
+                  </details>
+                </HomeTeamRecognition>
               )}
               {isAdmin && data.imo && !control?.homeRecognition && (
                 <KPIStat
@@ -737,6 +744,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 unit="ALP"
                 value={money(data.personal.ap)}
               />
+              {!control?.homeRecognition && <>
               <KPIStat
                 detail={`${policies(data.direct_team.policies)} · ${plural(data.direct_team.agents_current ?? data.direct_team.agents, "current direct agent")}`}
                 icon={Users}
@@ -753,6 +761,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 unit="ALP"
                 value={data.downline_only ? money(data.downline_only.ap) : "Unavailable"}
               />
+              </>}
             </div>
 
             {isAdmin && data.imo && <AgencyProductionBreakdown
@@ -888,7 +897,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{data.earnings.basis}</p>
               </div>
 
-              <div className="p-4">
+              {showGroupSubtotals && <div className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="dashboard-board-eyebrow">
                     <Building2 className="h-3.5 w-3.5" /> Hierarchy / production ranks
@@ -903,7 +912,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     {data.reconciliation.duplicate_candidate_groups} possible duplicate {data.reconciliation.duplicate_candidate_groups === 1 ? "group" : "groups"} in this window
                   </p>
                 )}
-              </div>
+              </div>}
             </div>
 
             <div className="border-t border-border">
@@ -987,7 +996,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                             </span>
                           </TableCell>
                           <TableCell className="text-right tabular-nums">{group.policies.toLocaleString()}</TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums text-foreground">{money(group.ap)}</TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums text-foreground">{showGroupSubtotals && money(group.ap)}</TableCell>
                           <TableCell className="text-right tabular-nums text-muted-foreground">{money(group.est)}</TableCell>
                           <TableCell />
                         </TableRow>

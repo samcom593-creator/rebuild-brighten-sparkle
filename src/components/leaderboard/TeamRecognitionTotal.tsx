@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
@@ -29,12 +29,13 @@ export function TeamRecognitionTotal({ start, end, privateView = false, onToggle
     },
   });
   useProductionRealtime(() => { if (user) void query.refetch(); });
-  const title = privateView ? "True production" : "Team award";
+  const title = privateView ? "True production" : "Team production";
   return (
     <section aria-label={title} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
       <div>
         <h2 className="text-sm font-semibold text-muted-foreground">{title}</h2>
         {query.data ? <>
+          {!privateView && <p className="text-xs text-muted-foreground">Recognition total</p>}
           <strong className="text-2xl font-bold tabular-nums text-foreground">{dollars.format(query.data.amount)}{privateView && " AP"}</strong>
           <p className="mt-1 text-sm text-muted-foreground">Team deals · {query.data.deals}</p>
         </> : query.isError ? <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Retry team total</Button>
@@ -49,10 +50,11 @@ export function TeamRecognitionTotal({ start, end, privateView = false, onToggle
   );
 }
 
-export function HomeTeamRecognition({ start, end, presenting, onBreakdown }: Period & { presenting: boolean; onBreakdown: () => void }) {
+export function HomeTeamRecognition({ start, end, presenting, onBreakdown, children }: Period & { presenting: boolean; onBreakdown: () => void; children?: ReactNode }) {
   const owner = useSamPrivateAccess();
   const [revealed, setRevealed] = useState(false);
   const mayReveal = owner.allowed && !presenting;
-  return <TeamRecognitionTotal start={start} end={end} privateView={mayReveal && revealed}
-    onToggle={mayReveal ? () => setRevealed(value => !value) : undefined} onBreakdown={onBreakdown} />;
+  return <><TeamRecognitionTotal start={start} end={end} privateView={mayReveal && revealed}
+    onToggle={mayReveal ? () => setRevealed(value => !value) : undefined} onBreakdown={onBreakdown} />
+    {mayReveal && revealed && children}</>;
 }

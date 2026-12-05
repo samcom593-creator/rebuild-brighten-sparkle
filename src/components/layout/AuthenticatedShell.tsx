@@ -114,6 +114,7 @@ function useRetryReadsAfterSessionRefresh() {
 }
 
 export function AuthenticatedShell() {
+  const home = useMatch("/dashboard");
   const profile = useMatch("/dashboard/profile");
   useRetryReadsAfterSessionRefresh();
   // Default tab title for every signed-in page. Without it, any /dashboard/*
@@ -139,7 +140,7 @@ export function AuthenticatedShell() {
             <Suspense fallback={null}><PriorityBanner /></Suspense>
             <OfflineSyncStatus />
             <CelebrationProvider />
-            <DealMeteor />
+            {!home && <DealMeteor />}
             <HireCelebrationProvider />
             <CommandPalette />
             <PushNotificationPrompt />

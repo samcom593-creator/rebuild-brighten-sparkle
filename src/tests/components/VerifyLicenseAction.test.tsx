@@ -61,13 +61,12 @@ describe("verifyLicenseBlocker mirrors the server's refusals", () => {
   it("lets an admin verify a licensed application with a 1 to 10 digit NPN", () => {
     expect(verifyLicenseBlocker(ok)).toBeNull();
     expect(verifyLicenseBlocker({ ...ok, npn: " 7 " })).toBeNull();
-    expect(verifyLicenseBlocker({ ...ok, npn: "1234567890", verified: null })).toBeNull();
+    expect(verifyLicenseBlocker({ ...ok, npn: "1234567890" })).toBeNull();
   });
   it("names the reason for every case the server would refuse or that needs no action", () => {
     expect(verifyLicenseBlocker({ ...ok, isAdmin: false })).toBe("not_admin");
     expect(verifyLicenseBlocker({ ...ok, licenseStatus: "unlicensed" })).toBe("not_licensed");
     expect(verifyLicenseBlocker({ ...ok, licenseStatus: null })).toBe("not_licensed");
-    expect(verifyLicenseBlocker({ ...ok, verified: true })).toBe("already_verified");
     expect(verifyLicenseBlocker({ ...ok, npn: null })).toBe("no_npn");
     expect(verifyLicenseBlocker({ ...ok, npn: "   " })).toBe("no_npn");
     expect(verifyLicenseBlocker({ ...ok, npn: "NPN 1234567" })).toBe("bad_npn");
@@ -231,8 +230,9 @@ describe("Verify license action", () => {
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
 
-  it("offers no button the server would refuse: already verified, not licensed, or no usable NPN", () => {
+  it("offers verification for eligible applications and supports a previously flagged license", () => {
     mount({ verified: true });
+    expect(screen.getByRole("button", { name: "Record registry check" })).toBeInTheDocument();
     mount({ licenseStatus: "unlicensed" });
     mount({ npn: null });
     mount({ npn: "NPN-12" });

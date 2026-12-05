@@ -76,7 +76,8 @@ describe("Licensed inbox: Verify license", () => {
     mount();
     expect(await screen.findByText("Jordan Fixture")).toBeInTheDocument();
     expect(row("Jordan Fixture").getByRole("button", { name: "Verify license" })).toBeEnabled();
-    // No NPN on file, already verified, and a staff-added agent (not an application record).
+    // A legacy badge can coexist with a missing handoff receipt.
+    expect(row("Morgan Checked").getByRole("button", { name: "Record registry check" })).toBeInTheDocument();
     expect(row("Casey NoNumber").queryByRole("button", { name: "Verify license" })).not.toBeInTheDocument();
     expect(row("Morgan Checked").queryByRole("button", { name: "Verify license" })).not.toBeInTheDocument();
     expect(row("Taylor Added").queryByRole("button", { name: "Verify license" })).not.toBeInTheDocument();

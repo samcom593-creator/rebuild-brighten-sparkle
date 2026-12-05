@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
  * Nothing is marked verified in the browser: the caller refetches from the server in onRecorded.
  */
 
-export type VerifyLicenseBlocker = "not_admin" | "not_licensed" | "already_verified" | "no_npn" | "bad_npn";
+export type VerifyLicenseBlocker = "not_admin" | "not_licensed" | "no_npn" | "bad_npn";
 
 /**
  * Mirrors the server's own refusals so nobody is shown a button the server will refuse:
@@ -42,11 +42,9 @@ export function verifyLicenseBlocker(input: {
   isAdmin: boolean;
   licenseStatus: string | null | undefined;
   npn: string | null | undefined;
-  verified: boolean | null | undefined;
 }): VerifyLicenseBlocker | null {
   if (!input.isAdmin) return "not_admin";
   if (input.licenseStatus !== "licensed") return "not_licensed";
-  if (input.verified === true) return "already_verified";
   const npn = (input.npn ?? "").trim();
   if (!npn) return "no_npn";
   if (!/^[0-9]{1,10}$/.test(npn)) return "bad_npn";
@@ -115,7 +113,7 @@ export function VerifyLicenseAction({
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>({ step: "confirm" });
 
-  const blocker = verifyLicenseBlocker({ isAdmin, licenseStatus, npn, verified });
+  const blocker = verifyLicenseBlocker({ isAdmin, licenseStatus, npn });
   const storedNpn = (npn ?? "").trim();
   const first = firstName?.trim() || name.trim().split(/\s+/)[0] || "this person";
   const recipient = email?.trim() || "";
@@ -187,7 +185,7 @@ export function VerifyLicenseAction({
       }}
     >
       <BadgeCheck className="h-3.5 w-3.5 shrink-0" />
-      <span className="truncate">Verify license</span>
+      <span className="truncate">{verified ? "Record registry check" : "Verify license"}</span>
     </Button>
   ) : showNpnHint && (blocker === "no_npn" || blocker === "bad_npn") ? (
     <span className="text-xs text-muted-foreground">

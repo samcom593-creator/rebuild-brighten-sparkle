@@ -51,11 +51,13 @@ const db = vi.hoisted(() => ({
   updates: [] as Array<{ table: string; values: Record<string, unknown>; id: unknown }>,
   rosterError: null as string | null,
   rosterGate: null as Promise<void> | null,
+  contactGate: null as Promise<void> | null,
   team: null as null | { rpc: (n: string, a?: Record<string, unknown>) => Promise<unknown> },
   calls: [] as string[],
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
+    if (table === "v_agent_canonical_map") db.calls.push(table);
     let rows: Array<Record<string, unknown>> = table === "v_agent_canonical_map" ? db.canonical : table === "agents" ? db.agents : [];
     let values: Record<string, unknown> | null = null;
     const chain = {
@@ -82,6 +84,7 @@ vi.mock("@/integrations/supabase/client", () => {
       case "crm_agent_sales_pulse":
         return { data: roster.map((r) => ({ agent_id: r.agent_id, today_alp: r.today_alp ?? 0, today_deals: r.today_deals ?? 0, selling_streak_days: r.selling_streak_days ?? 0 })), error: null };
       case "crm_agent_contacts":
+        if (db.contactGate) await db.contactGate;
         return { data: roster.map((r) => ({ agent_id: r.agent_id, full_name: r.full_name, email: r.email, phone: r.phone })), error: null };
       case "crm_agent_free_leads_status":
         return { data: roster.map((r) => ({ agent_id: r.agent_id, qualifies: r.free_leads_qualified ?? false, reason: "", needed_for_qual: r.free_leads_needed_for_qual ?? null })), error: null };
@@ -184,6 +187,7 @@ beforeEach(() => {
   db.updates = [];
   db.rosterError = null;
   db.rosterGate = null;
+  db.contactGate = null;
   db.calls = [];
   fb = fakeTeamBackend(FACTS, []);
   db.team = fb;
@@ -191,6 +195,17 @@ beforeEach(() => {
 });
 
 describe("My Team: four numbers, one list", () => {
+  it("starts resolving merged people while contacts load and only shows the complete list", async () => {
+    let finishContacts!: () => void;
+    db.contactGate = new Promise<void>((resolve) => { finishContacts = resolve; });
+    renderPage();
+    await waitFor(() => expect(db.calls).toContain("v_agent_canonical_map"));
+    expect(screen.queryByText("Ann Lee")).not.toBeInTheDocument();
+    await act(async () => finishContacts());
+    await screen.findByText("Ann Lee");
+    expect(shownNames()).toHaveLength(7);
+  });
+
   it("shows four numbers that each equal the list they open, and they add up to Everyone", async () => {
     renderPage();
     await screen.findByText("Ann Lee");

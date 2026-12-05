@@ -8077,6 +8077,20 @@
         "raw": "p_user_id uuid, p_email text, p_step text, p_sqlstate text, p_message text"
       }
     ],
+    "fn_record_recruit_license_verification": [
+      {
+        "all": [
+          "p_application_id",
+          "p_npn"
+        ],
+        "required": [
+          "p_application_id",
+          "p_npn"
+        ],
+        "unnamed": false,
+        "raw": "p_application_id uuid, p_npn text"
+      }
+    ],
     "fn_record_slack_placement": [
       {
         "all": [

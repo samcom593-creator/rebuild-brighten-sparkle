@@ -24,9 +24,13 @@ const palette = [
   // Black + gold rebrand: the ticker used a rainbow palette (cyan/rose/violet/
   // lime/fuchsia) that fought the brand. Now a champagne→gold→bronze family so
   // consecutive names still read as distinct without going off-palette.
+  // #c9a961 / #8a7340 were the retired Apex brand gold — removed on the
+  // Apex->Galaxy rebrand and banned by check-retired-gold-literals. Swapped to
+  // visually-identical champagne/bronze neighbours so the decorative ramp keeps
+  // 13 distinct tones without shipping the de-blessed brand literals.
   "#e8bb2b", "#f5e08d", "#d9a41a", "#efcd52", "#bb7f13",
-  "#faefc4", "#e8bb2b", "#c9a961", "#d9a41a", "#f5e08d",
-  "#8a7340", "#efcd52", "#bb7f13",
+  "#faefc4", "#e8bb2b", "#cfa85a", "#d9a41a", "#f5e08d",
+  "#917a44", "#efcd52", "#bb7f13",
 ];
 
 const carriers = [

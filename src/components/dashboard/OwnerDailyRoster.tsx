@@ -53,7 +53,7 @@ export function OwnerDailyRoster({ query }: { query: ReturnType<typeof useOwnerD
               <p className="text-xs text-muted-foreground">
                 {roster.producersAtGoal} at goal · {roster.deals_goal} {roster.deals_goal === 1 ? "deal" : "deals"} each
               </p>
-              {roster.production_degraded && <p className="text-xs text-muted-foreground">Production feed incomplete.</p>}
+              {roster.production_degraded && <p className="text-xs text-muted-foreground">Some sources have no recent deal posts. Verify missing deals before following up.</p>}
               {roster.producers.length > 0 ? (
                 <ul className={listStyle} aria-label="All active producers from the last 30 days" tabIndex={0}>
                   {roster.producers.map((producer) => (

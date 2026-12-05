@@ -1,4 +1,3 @@
-import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,7 +41,7 @@ import { cn } from "@/lib/utils";
 import { WP5_RELATION } from "@/lib/wp5Relations";
 import { formatTimeAgo } from "@/lib/dateUtils";
 import { createCanonicalHire, promoteApplicationToAgent } from "@/lib/hireToOnboarding";
-import { startSmsThread } from "@/lib/phone";
+import { formatPhoneDisplay, phoneHref, startPhoneCall, startSmsThread } from "@/lib/phone";
 
 /**
  * /dashboard/recruiting/licensed (the "Licensed" recruiting tab; /admin/licensed-inbox redirects here):
@@ -307,14 +306,15 @@ export default function LicensedInbox() {
     return data;
   }
 
-  async function logCallStart(row: LicensedRow) {
+  async function startCall(row: LicensedRow) {
     if (!row.phone) return;
     const key = `${licensedRowKey(row)}:call_started`;
     setBusy(key);
     try {
       await queueContactAction(row, "call", crypto.randomUUID());
+      if (!startPhoneCall(row.phone)) throw new Error("This phone number cannot be dialed.");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Could not log the call attempt";
+      const message = caught instanceof Error ? caught.message : "Call could not start";
       toast.error(message);
     } finally {
       setBusy(null);
@@ -606,9 +606,16 @@ export default function LicensedInbox() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <PhoneNumberLink phone={r.phone} name={name}
-                    disabled={busy === `${licensedRowKey(r)}:call_started`}
-                    onClick={() => void logCallStart(r)} />
+                  {phoneHref(r.phone) ? (
+                    <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium tabular-nums underline underline-offset-4"
+                      aria-label={`Call ${name} at ${formatPhoneDisplay(r.phone)}`}
+                      disabled={busy === `${licensedRowKey(r)}:call_started`}
+                      onClick={(event) => { event.stopPropagation(); void startCall(r); }}>
+                      {formatPhoneDisplay(r.phone)}
+                    </button>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">{formatPhoneDisplay(r.phone) || "No phone on file"}</span>
+                  )}
                   {r.email && (
                     <button
                       type="button"

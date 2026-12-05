@@ -281,7 +281,10 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
   await staff(74,{alias:true});
   await staff(86,{future:true});
   await staff(90,{alias:true});
-  await owner("update agents set license_expires_at=now()-interval '1 day' where id=$1",[id(67)]);
+  const expireYesterday = () => owner(`update agents set license_expires_at =
+    (((now() at time zone 'America/Phoenix')::date - 1)::timestamp at time zone 'UTC')
+    where id=$1`,[id(67)]);
+  await expireYesterday();
   await owner("update agents set nipr_number=$2,nipr_verified=true,nipr_verified_at=now()-interval '1 day',license_expires_at=now()+interval '1 year' where id=$1",[id(68),npn(68)]);
   await owner("update agents set source_application_id=$2 where id=$1",[id(83),id(6000+62)]);
   await owner("update agents set nipr_number=null where id=$1",[id(84)]);
@@ -305,7 +308,7 @@ export async function verifyLeadTrainingAccess({db,id,value,migration,salesPasse
   const originalProfile=await value("select public.update_my_agent_profile($1::jsonb)",[{license_expires_at:null}]);
   assert.equal(originalProfile.license_expires_at,null);
   assert.equal(originalProfile.nipr_verified,true);
-  await owner("update agents set license_expires_at=now()-interval '1 day' where id=$1",[id(67)]);
+  await expireYesterday();
 
   const migrationSql=migration("20261204145000_lead_training_access.sql");
   await db.exec("reset role");

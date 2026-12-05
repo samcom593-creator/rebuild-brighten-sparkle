@@ -211402,6 +211402,13 @@ export type Database = {
       }
       sync_health_summary: { Args: never; Returns: Json }
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
+      log_team_dashboard_call: { Args: { p_id: string; p_agent_id: string; p_outcome: string; p_note: string }; Returns: Json }
+      team_dashboard_call_history: { Args: { p_agent_id: string }; Returns: Json }
+      team_dashboard_contacts: {
+        Args: { p_agent_ids: string[] }
+        Returns: { agent_id: string; name: string | null; talked_at: string | null; instagram: string | null }[]
+      }
+      set_team_dashboard_contact: { Args: { p_agent_id: string; p_action: string }; Returns: Json }
       team_checkin_workspace: {
         Args: { p_agent_id?: string | null }
         Returns: Json

@@ -1051,6 +1051,9 @@
   "team_carrier_book_summary": "jsonb",
   "team_carrier_contract_status": "jsonb",
   "team_checkin_workspace": "jsonb",
+  "log_team_dashboard_call": "jsonb",
+  "team_dashboard_call_history": "jsonb",
+  "set_team_dashboard_contact": "jsonb",
   "team_contracting_status": "jsonb",
   "team_meeting_attendance_day": "jsonb",
   "team_people_facts": "jsonb",
@@ -26724,6 +26727,59 @@
   "sum_plaque_amounts.total": {
    "candidates": [],
    "body_literals": []
+  },
+  "team_dashboard_contacts.agent_id": {
+   "candidates": [
+    "agents.id"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.name": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.talked_at": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.instagram": {
+   "candidates": [
+    "profiles.instagram_handle",
+    "applications.instagram_handle"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
   },
   "telegram_due_nudges.chat_id": {
    "candidates": [

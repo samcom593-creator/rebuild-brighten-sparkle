@@ -238,12 +238,12 @@ export function AgentCloudHome() {
                 onPeriodChange={setPeriod}
                 onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
               />
-              <OwnerProductionWorklist query={worklist} label={win.label}
-                  fallback={<HireFollowUpRoster start={range.start} end={range.end} viewer={user?.id} />} />
+              <OwnerProductionWorklist viewer={user?.id} query={worklist} label={win.label}
+                  fallback={<HireFollowUpRoster withContacts start={range.start} end={range.end} viewer={user?.id} />} />
             </div>
           )}
           {isAdmin && <MyDailyStandard />}
-          {isAdmin && <ProducerFollowUp data={worklist.data} />}
+          {isAdmin && <ProducerFollowUp viewer={user?.id} data={worklist.data} />}
           {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
           <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
             <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />

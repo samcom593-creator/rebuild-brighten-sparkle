@@ -60,6 +60,7 @@ vi.mock("@/integrations/supabase/client", () => {
     if (table === "v_agent_canonical_map") db.calls.push(table);
     let rows: Array<Record<string, unknown>> = table === "v_agent_canonical_map" ? db.canonical : table === "agents" ? db.agents : [];
     let values: Record<string, unknown> | null = null;
+    if (table === "applications") rows = [{ id: "app-ann" }];
     const chain = {
       select: () => chain,
       update: (v: Record<string, unknown>) => { values = v; return chain; },
@@ -88,6 +89,8 @@ vi.mock("@/integrations/supabase/client", () => {
         return { data: roster.map((r) => ({ agent_id: r.agent_id, full_name: r.full_name, email: r.email, phone: r.phone })), error: null };
       case "crm_agent_free_leads_status":
         return { data: roster.map((r) => ({ agent_id: r.agent_id, qualifies: r.free_leads_qualified ?? false, reason: "", needed_for_qual: r.free_leads_needed_for_qual ?? null })), error: null };
+      case "set_team_dashboard_contact":
+        return { data: { agent_id: args?.p_agent_id, name: "Ann Lee", talked_at: new Date().toISOString() }, error: null };
       case "team_checkin_workspace":
         return { data: { today: "2026-10-31", deadlines: [], history: [], recent_checkins: [], due_count: 0, open_count: 0 }, error: null };
       case "crm_agent_profile_facts":
@@ -530,6 +533,15 @@ describe("My Team: the person card manages the training stage and work days", ()
     expect(card().queryByRole("combobox", { name: /Stage for/ })).toBeNull();
     expect(card().queryByRole("checkbox")).toBeNull();
     expect(card().queryByRole("button", { name: "Mark checked in" })).toBeNull();
+  });
+
+  it("lets a direct hire without an application be marked talked", async () => {
+    db.agents = [{ id: "ann", source_application_id: null }];
+    renderPage("/dashboard/team?person=ann");
+    fireEvent.click(await (await openCard()).findByRole("button", { name: "Mark checked in" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Ann Lee marked checked in"));
+    expect(db.calls).toContain("set_team_dashboard_contact");
+    expect(db.updates).toEqual([]);
   });
 
   it("Mark checked in writes the time to the person's application and says so", async () => {

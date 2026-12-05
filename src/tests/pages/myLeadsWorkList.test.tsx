@@ -133,12 +133,15 @@ describe("My Leads work list", () => {
     expect(rowNames()).toEqual(["Lead3"]);
   });
 
-  it("recording a result on the open lead opens the next one down", async () => {
+  it("saving a result focuses the next callable lead and keeps numbers masked", async () => {
+    db.leads = [lead(1), lead(2, { phone10: "000" }), lead(3)];
     renderPage();
     await screen.findAllByTestId("lead-row");
     fireEvent.click(screen.getByRole("button", { name: "No answer" }));
     await waitFor(() => expect(db.logged).toEqual([{ item: "item-1", status: "no_answer" }]));
-    await waitFor(() => expect(openRows()[0]?.textContent).toContain("Lead2"));
+    await waitFor(() => expect(openRows()[0]?.textContent).toContain("Lead3"));
+    expect(openRows()[0]).toHaveFocus();
+    expect(within(openRows()[0]).getByTestId("lead-reveal-number")).toBeInTheDocument();
     expect(openRows()).toHaveLength(1);
   });
 

@@ -68,23 +68,29 @@ function useFieldCourse() {
   };
 }
 
-function usePracticeCount() {
+function usePassedPracticeCount() {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ["training-center-practice", user?.id],
+    queryKey: ["training-center-passed-practice", user?.id],
     enabled: !!user?.id,
     staleTime: 60_000,
     queryFn: async () => {
-      const { count, error } = await supabase.from("call_lab_sessions").select("id", { count: "exact", head: true }).eq("user_id", user!.id).eq("status", "complete");
+      const { count, error } = await supabase.from("call_lab_sessions")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user!.id)
+        .eq("provider", "composed")
+        .eq("status", "complete")
+        .eq("scorecard->>passState", "pass");
       if (error) throw error;
-      return count ?? 0;
+      if (count === null) throw new Error("Practice result count unavailable.");
+      return count;
     },
   });
 }
 
 export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab: string) => void; callsAvailable: number | null }) {
   const course = useFieldCourse();
-  const practice = usePracticeCount();
+  const practice = usePassedPracticeCount();
   const { heardCalls, heardObjections } = useTrainingProgress();
   const [showModules, setShowModules] = useState(false);
   const brand = resolveBrand().shortName;
@@ -92,7 +98,7 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
   const callGoal = callsAvailable == null ? START_CALL_COUNT : Math.min(START_CALL_COUNT, callsAvailable);
   const callsHeard = Math.min(heardCalls.size, callGoal);
   const objectionsHeard = Math.min(heardObjections.size, OBJECTION_TYPES_GOAL);
-  const practiced = practice.data ?? 0;
+  const passed = practice.data ?? 0;
 
   const steps: Step[] = [
     {
@@ -134,8 +140,8 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
       title: "Practice a call",
       blurb: "Run the script out loud against a live roleplay before you dial.",
       icon: Mic,
-      done: practice.isSuccess && practiced > 0,
-      status: practice.isPending ? "Checking practice…" : practice.isError ? "Practice history unavailable" : practiced > 0 ? `${practiced} practice call${practiced === 1 ? "" : "s"} done` : "No practice calls yet",
+      done: practice.isSuccess && passed > 0,
+      status: practice.isPending ? "Checking practice…" : practice.isError ? "Practice history unavailable" : passed > 0 ? `${passed} practice call${passed === 1 ? "" : "s"} passed` : "Pass a scored Call Lab run to complete this step.",
       cta: "Practice",
       go: () => undefined,
       href: "/dashboard/call-lab",

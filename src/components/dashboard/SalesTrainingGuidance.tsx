@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useLeadAccess } from "@/hooks/useLeadAccess";
-import { useProducerWorkspace } from "@/hooks/useProducerWorkspace";
+import { useProducerWorkspace, useRecordedProductionGoal } from "@/hooks/useProducerWorkspace";
 import { producerPace } from "@/lib/producerWorkspace";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 
@@ -9,9 +9,12 @@ import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 export function SalesTrainingGuidance({ agentId }: { agentId: string }) {
   const access = useLeadAccess();
   const plan = useProducerWorkspace(agentId, access.data?.has_recorded_sale === true);
+  const workspace = !plan.isError && plan.data?.target_source === "assigned_personal_goal" ? plan.data : undefined;
+  const goal = useRecordedProductionGoal(workspace);
   if (access.isPending || access.isError || !access.data?.workspace_eligible) return null;
   const firstSale = access.data.has_recorded_sale === false;
-  const behind = !plan.isError && Boolean(plan.data && producerPace(plan.data).status === "Behind pace");
+  const behind = Boolean(workspace && !goal.isError && goal.data &&
+    producerPace({ ...workspace, target_ap: goal.data }).status === "Behind pace");
   if (!firstSale && !behind) return null;
 
   const resume = access.data.course_required && !access.data.course_complete;

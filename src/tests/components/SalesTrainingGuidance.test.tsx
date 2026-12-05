@@ -8,9 +8,10 @@ import { producerWorkspaceFixture } from "@/tests/helpers/producerWorkspaceFixtu
 const facts = vi.hoisted(() => ({
   access: { data: undefined as LeadAccessStatus | undefined, isPending: false, isError: false },
   plan: { data: undefined as ProducerWorkspace | undefined, isError: false },
+  goal: { data: null as number | null, isError: false },
 }));
 vi.mock("@/hooks/useLeadAccess", () => ({ useLeadAccess: () => facts.access }));
-vi.mock("@/hooks/useProducerWorkspace", () => ({ useProducerWorkspace: () => facts.plan }));
+vi.mock("@/hooks/useProducerWorkspace", () => ({ useProducerWorkspace: () => facts.plan, useRecordedProductionGoal: () => facts.goal }));
 import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuidance";
 
 const open = () => render(<MemoryRouter><SalesTrainingGuidance agentId="producer-a" /></MemoryRouter>);
@@ -19,6 +20,7 @@ beforeEach(() => {
     license_verified: true, license_required: true, course_complete: false, course_required: true,
     course_passed_count: 3, has_recorded_sale: false } };
   facts.plan = { isError: false, data: undefined };
+  facts.goal = { isError: false, data: null };
 });
 
 describe("Home sales-training guidance", () => {
@@ -40,7 +42,8 @@ describe("Home sales-training guidance", () => {
 
   it("uses the established personal production pace to suggest review for an experienced producer", () => {
     Object.assign(facts.access.data!, { allowed: true, has_recorded_sale: true, course_required: false });
-    facts.plan.data = producerWorkspaceFixture();
+    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "assigned_personal_goal" };
+    facts.goal.data = 20000;
     open();
     expect(screen.getByRole("heading", { name: "Bring your production back on pace" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Review sales training" })).toBeVisible();
@@ -49,8 +52,20 @@ describe("Home sales-training guidance", () => {
 
   it("does not call an on-pace producer behind or require more training", () => {
     Object.assign(facts.access.data!, { allowed: true, has_recorded_sale: true, course_required: false });
-    facts.plan.data = { ...producerWorkspaceFixture(), production_ap: 18000 };
+    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "assigned_personal_goal", production_ap: 18000 };
+    facts.goal.data = 20000;
     const { container } = open();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("honors a smaller saved goal and never substitutes the agency default", () => {
+    Object.assign(facts.access.data!, { has_recorded_sale: true, course_required: false });
+    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "assigned_personal_goal", production_ap: 6000 };
+    facts.goal.data = 6000;
+    const { container, rerender } = open();
+    expect(container).toBeEmptyDOMElement();
+    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "agency_standard", production_ap: 0 };
+    rerender(<MemoryRouter><SalesTrainingGuidance agentId="producer-a" /></MemoryRouter>);
     expect(container).toBeEmptyDOMElement();
   });
 

@@ -152,7 +152,7 @@ const handler = async (req: Request): Promise<Response> => {
       ${isLicensed ? `
       <div class="step" style="border-left-color:#D4AF37;">
         <h3 style="color:#D4AF37;"><span class="step-number" style="background:#D4AF37;color:#111;">2</span> Book Your Onboarding Call</h3>
-        <p>Book the 30-minute onboarding call so your first-week plan and carrier setup are clear.</p>
+        <p>Book the 10-minute onboarding call so your first-week plan and carrier setup are clear.</p>
         <a href="${ONBOARDING_CALL_LINK}" class="button" style="background:#D4AF37;color:#111 !important;">Book My Onboarding Call →</a>
       </div>
       <div class="step">

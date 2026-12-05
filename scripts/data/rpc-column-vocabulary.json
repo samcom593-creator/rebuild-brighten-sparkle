@@ -1051,7 +1051,6 @@
   "team_carrier_contract_status": "jsonb",
   "team_checkin_workspace": "jsonb",
   "log_team_dashboard_call": "jsonb",
-  "team_dashboard_return_plans": "jsonb",
   "team_dashboard_call_history": "jsonb",
   "set_team_dashboard_contact": "jsonb",
   "team_contracting_status": "jsonb",

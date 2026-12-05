@@ -1,4 +1,3 @@
-import { HireReturnFilter, ReturnDecisionNote, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
 import { ContactRow } from "@/components/dashboard/DashboardContactActions";
 import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { useQuery } from "@tanstack/react-query";
@@ -51,9 +50,7 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
     },
   });
 
-  const cohort = query.data?.hires.filter((hire) => !licensedOnly || hire.licensed) ?? [];
-  const returnFilter = useHireReturnFilter(withContacts ? viewer : undefined, cohort.map((hire) => hire.agent_id));
-  const hires = cohort.filter((hire) => returnFilter.includes(hire.agent_id));
+  const hires = query.data?.hires.filter((hire) => !licensedOnly || hire.licensed) ?? [];
   const contacts = useDashboardContacts(withContacts ? viewer : undefined, hires.filter((hire) => hire.active).map((hire) => hire.agent_id));
   const title = licensedOnly ? "Today's licensed hires" : "Hire follow-ups";
 
@@ -61,8 +58,7 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
     <section aria-label={title} className="mb-4 space-y-2 rounded-lg border border-border p-3">
       <h3 className="font-semibold">{title}</h3>
       <QueryState {...describeQuery(query)} label="hire follow-ups" onRetry={() => void query.refetch()}>
-        {query.data && withContacts && viewer && <HireReturnFilter filter={returnFilter} count={hires.length} />}
-        {query.data && !returnFilter.waiting && (
+        {query.data && (
           <ul className="divide-y divide-border" aria-label="Confirmed hires">
             {hires.map((hire) => (
               <li key={hire.agent_id} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -74,7 +70,6 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
                     {hire.hire_day} · {hire.manager_name ?? "Manager unassigned"} · {hire.licensed ? "Licensed" : "License pending"}
                     {!hire.active && " · Inactive"}
                   </p>
-                  {returnFilter.active && <ReturnDecisionNote entry={returnFilter.query.data?.[hire.agent_id]} />}
                   {hire.account_state && <p className="mt-1 font-medium">{accountLabels[hire.account_state]}</p>}
                   {hire.follow_up_on && <p className="mt-1">{hire.follow_up_on} · {hire.follow_up_note}</p>}
                 </div>
@@ -85,7 +80,7 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, w
                 {withContacts && viewer && hire.active && <div className="sm:col-span-2"><ContactRow query={contacts} viewer={viewer} id={hire.agent_id} today={query.data.today} /></div>}
               </li>
             ))}
-            {hires.length === 0 && <li className="py-2 text-sm text-muted-foreground">{returnFilter.active ? "No hires match this return plan." : licensedOnly ? "No confirmed licensed hires today." : "No confirmed hires in this date range."}</li>}
+            {hires.length === 0 && <li className="py-2 text-sm text-muted-foreground">{licensedOnly ? "No confirmed licensed hires today." : "No confirmed hires in this date range."}</li>}
           </ul>
         )}
       </QueryState>

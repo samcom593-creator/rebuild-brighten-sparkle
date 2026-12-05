@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
-import { HireReturnFilter, ReturnDecisionNote, useHireReturnFilter } from "@/components/dashboard/HireReturnFilter";
 import { ContactRow } from "@/components/dashboard/DashboardContactActions";
 import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
@@ -22,9 +21,6 @@ const LENSES: ReadonlyArray<readonly [HireLens, string]> = [
   ["regular", "Regular production"],
   ["carryover", "Earlier unresolved"],
 ];
-const SOURCE_NAMES: Record<string, string> = {
-  agentcloud_producer: "AgentCloud", discord_external: "Discord", apex_native: "Galaxy", agentlink: "AgentLink",
-};
 const AGES = [1, 2, 3, 4, 5, 6];
 
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -63,7 +59,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
     const timer = window.setInterval(tick, 60_000);
     return () => window.clearInterval(timer);
   }, [hasCheckpointToday]);
-  const cohort = (data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
+  const rows = (data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
     .filter((hire) => age === null || Math.min(hire.hire_age, 6) === age)
     .map((hire) => ({ hire, step: getHireIntervention(hire, data.today, data.production_degraded) })) : [])
     .sort((a, b) => Number(b.step.urgent) - Number(a.step.urgent)
@@ -71,10 +67,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
       || (a.hire.follow_up_on ?? a.step.checkpoint ?? "9999").localeCompare(b.hire.follow_up_on ?? b.step.checkpoint ?? "9999")
       || a.hire.name.localeCompare(b.hire.name));
 
-  const returnFilter = useHireReturnFilter(viewer, cohort.map(({ hire }) => hire.agent_id));
-  const rows = cohort.filter(({ hire }) => returnFilter.includes(hire.agent_id));
   const shown = allHires ? rows : rows.slice(0, 3);
-  const declinedView = returnFilter.active && returnFilter.selected === "not_returning";
   const contacts = useDashboardContacts(viewer, shown.filter(({ hire }) => !hire.inactive_reason).map(({ hire }) => hire.agent_id));
 
   return (
@@ -116,55 +109,33 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                   </button>
                 ))}
               </div>
-              {viewer && <HireReturnFilter filter={returnFilter} count={rows.length} />}
-              {data.production_degraded && lens !== "paid" && (
-                <div className="mb-3 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
-                  <p>Some sources have no recent deal posts. Verify missing deals before following up.</p>
-                  {!!data.stale_production_sources?.length && <details className="mt-1">
-                    <summary className="w-fit cursor-pointer font-medium text-foreground">See affected sources</summary>
-                    <ul className="mt-1 space-y-1">
-                      {data.stale_production_sources.map(({ origin, last_posted }) => (
-                        <li key={origin}>{SOURCE_NAMES[origin] ?? origin.replaceAll("_", " ")} · {last_posted ? `Last deal ${displayDate(last_posted)}` : "Last deal date unknown"}</li>
-                      ))}
-                    </ul>
-                  </details>}
-                </div>
-              )}
+              {data.production_degraded && <p className="mb-3 rounded-lg border border-warning/35 bg-warning/5 px-3 py-2 text-sm text-warning">Production feeds are incomplete. Missing deals need verification.</p>}
               {lens === "paid" && !data.has_verified_payouts && (
-                <div className="mb-3 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
-                  <p>The commission ledger has no confirmed payments. Verified carrier statements count toward first commission.</p>
-                  {data.hires.some(hire => hire.in_range && hire.first_deal && !hire.paid_day) &&
-                    <button type="button" className="min-h-11 font-semibold text-primary hover:underline"
-                      onClick={() => { setLens("deal"); returnFilter.setSelected("all"); setAge(null); setAllHires(false); }}>Review first deals</button>}
-                </div>
+                <p role="status" className="mb-3 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
+                  The payout feed is unavailable. Record verified carrier statement evidence on the agent’s row.
+                </p>
               )}
-              {returnFilter.waiting ? null : rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
+              {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
                   {shown.map(({ hire, step }) => (
                     <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",
-                      !declinedView && step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
+                      step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
                       <div className="min-w-0">
                         <p className="break-words font-semibold">{hire.name}</p>
                         <p className="text-sm text-muted-foreground">Day {hire.hire_age} · {hire.manager_name ?? "Manager unassigned"}</p>
                       </div>
                       <div className="text-sm">
-                        {returnFilter.active && <ReturnDecisionNote entry={returnFilter.query.data?.[hire.agent_id]} />}
-                        {!declinedView && <>
-                          <p className="text-xs font-semibold text-muted-foreground">Next step</p>
-                          <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
-                        </>}
-                        {(hire.first_deal || hire.paid_day) && <p className="mt-0.5 text-xs text-muted-foreground">
-                          {[
-                            hire.first_deal && `First deal ${displayDate(hire.first_deal)}`,
-                            hire.paid_day && `First commission ${displayDate(hire.paid_day)} · ${hire.recorded_paid_day === hire.paid_day ? "Carrier statement" : "Commission ledger"}`,
-                          ].filter(Boolean).join(" · ")}
+                        <p className="text-xs font-semibold text-muted-foreground">Next step</p>
+                        <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
+                        {hire.first_deal && <p className="mt-0.5 text-xs text-muted-foreground">
+                          First deal {displayDate(hire.first_deal)}{hire.paid_day ? ` · First commission ${displayDate(hire.paid_day)}` : ""}
                         </p>}
                         {hire.follow_up_on && (
                           <p className={cn("mt-0.5 break-words text-xs", hire.follow_up_on <= data.today ? "text-warning" : "text-muted-foreground")}>
                             Follow-up {displayDate(hire.follow_up_on)} · {hire.follow_up_note}
                           </p>
                         )}
-                        {!declinedView && step.checkpoint && !hire.inactive_reason && (
+                        {step.checkpoint && !hire.inactive_reason && (
                           <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", step.urgent ? "text-warning" : "text-muted-foreground")}>
                             <Clock3 className="size-3.5 shrink-0" aria-hidden />
                             {checkpointLabel(step.checkpoint, data.today, now)}
@@ -172,7 +143,7 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                         )}
                       </div>
                       <div>
-                        {declinedView ? (!hire.inactive_reason && <WorkLink href={`/dashboard/team?person=${encodeURIComponent(hire.agent_id)}`}>View hire</WorkLink>) : !hire.manager_name && !hire.inactive_reason ? (
+                        {!hire.manager_name && !hire.inactive_reason ? (
                           <ReassignManagerButton kind="agent" targetId={hire.agent_id} onReassigned={() => void query.refetch()} />
                         ) : step.href && <WorkLink href={step.href}>{step.action}</WorkLink>}
                         {hire.first_deal && (!hire.paid_day || hire.recorded_paid_day) && <FirstCommissionEditor hire={hire} today={data.today} />}

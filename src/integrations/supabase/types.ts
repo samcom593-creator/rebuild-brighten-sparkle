@@ -211403,7 +211403,6 @@ export type Database = {
       sync_health_summary: { Args: never; Returns: Json }
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
       log_team_dashboard_call: { Args: { p_id: string; p_agent_id: string; p_outcome: string; p_note: string }; Returns: Json }
-      team_dashboard_return_plans: { Args: { p_agent_ids: string[] }; Returns: Json }
       team_dashboard_call_history: { Args: { p_agent_id: string }; Returns: Json }
       team_dashboard_contacts: {
         Args: { p_agent_ids: string[] }

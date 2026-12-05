@@ -29,11 +29,22 @@ import { supabase } from "@/integrations/supabase/client";
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: vi.fn(),
 }));
+vi.mock("@/components/onboarding/ApplicantHome", () => ({
+  ApplicantHome: () => <div>Application status remains available</div>,
+}));
 
 import { useAuth } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
 const mockUseAuth = vi.mocked(useAuth);
+
+it("shows application status without a required video when team approval is still pending", async () => {
+  mockUseAuth.mockReturnValue({ ...mockUseAuth(), workspacePending: true });
+  renderRoute("/dashboard");
+  expect(await screen.findByText("Application status remains available")).toBeVisible();
+  expect(screen.queryByText("Protected content")).toBeNull();
+  expect(screen.queryByText(/Licensed agent onboarding|Free sales course|Checking your training progress/)).toBeNull();
+});
 
 // Stands in for Login.tsx, which reads state.from (pathname + search) to send
 // the visitor back where they were headed after signing in.

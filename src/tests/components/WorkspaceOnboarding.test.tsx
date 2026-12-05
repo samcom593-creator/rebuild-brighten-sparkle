@@ -69,3 +69,21 @@ it("keeps an unapproved applicant in their application status after the whole co
   expect(screen.queryByRole("button", { name: "Check workspace access" })).toBeNull();
   expect(retryRoles).not.toHaveBeenCalled();
 });
+
+it("lets a new agent leave the voluntary onboarding guide without watching the video", async () => {
+  vi.mocked(readOrientation).mockResolvedValue({ film: "field-guide", track: "licensed", position: 12,
+    admitted: true, training_required: true });
+  openWorkspace();
+  expect(await screen.findByRole("heading", { name: "Your first Galaxy shift" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Back Home" })).toHaveAttribute("href", "/dashboard");
+  expect(retryRoles).not.toHaveBeenCalled();
+});
+
+it("offers experienced agents voluntary review without replaying required onboarding", async () => {
+  vi.mocked(readOrientation).mockResolvedValue({ film: null, track: "licensed", position: 0,
+    admitted: true, training_required: false, orientation_complete: false, sales_complete: false });
+  openWorkspace();
+  expect(await screen.findByRole("heading", { name: "Review training when you need it" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open training library" })).toHaveAttribute("href", "/dashboard/training/library");
+  expect(retryRoles).not.toHaveBeenCalled();
+});

@@ -167,6 +167,7 @@ export default function TrainingHub() {
   // ?tab=team falls back to their own path instead of an empty pane — the RPC
   // behind that view fails closed server-side, so this is only the UI half.
   // "courses" was its own tab; courses now sit under My training, so old links land there.
+  const pos = searchParams.get("scope") === "pos";
   const rawTab = searchParams.get("tab") || "";
   const requestedTab = rawTab === "courses" ? "path" : rawTab;
   const legalTabs = ["personal", "path", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
@@ -307,6 +308,18 @@ export default function TrainingHub() {
             </TabsTrigger>
           )}
         </TabsList>
+        {(tab === "calls" || tab === "objections") && (
+          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Call source">
+            {[false, true].map((onlyPos) => (
+              <Button key={String(onlyPos)} size="sm" variant={pos === onlyPos ? "default" : "outline"} aria-pressed={pos === onlyPos}
+                onClick={() => setSearchParams(current => {
+                  const next = new URLSearchParams(current);
+                  if (onlyPos) next.set("scope", "pos"); else next.delete("scope");
+                  return next;
+                })}>{onlyPos ? "POS leads" : "All lead sources"}</Button>
+            ))}
+          </div>
+        )}
 
         <TabsContent value="path">
           <TrainingJourney onOpenTab={setTab} callsAvailable={callsAvailable} />
@@ -319,10 +332,10 @@ export default function TrainingHub() {
           <TrainingCallAudit />
         </TabsContent>
         <TabsContent value="calls">
-          <TopCallsTab />
+          <TopCallsTab pos={pos} />
         </TabsContent>
         <TabsContent value="objections">
-          <ObjectionsTab />
+          <ObjectionsTab pos={pos} />
         </TabsContent>
         <TabsContent value="recordings">
           <div className="space-y-4">

@@ -4,6 +4,7 @@
 // not have to sit through 30-minute calls to find the answer: pick the objection, read what was said back, hear that
 // 45 seconds. call_training_objections() reads the team copy only, so no client data reaches this page.
 import { useMemo, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { MessageCircleQuestion, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,14 +42,17 @@ const CATEGORIES: Array<{ key: string; label: string }> = [
   { key: "other", label: "Other" },
 ];
 
-async function fetchObjections(): Promise<ObjectionRow[]> {
-  const { data, error } = await supabase.rpc("call_training_objections" as never);
+async function fetchObjections(pos: boolean): Promise<ObjectionRow[]> {
+  const { data, error } = pos
+    ? await supabase.rpc("pos_training_examples" as never, { p_kind: "objections" } as never)
+    : await supabase.rpc("call_training_objections" as never);
   if (error) throw new Error((error as { message?: string }).message ?? "The objection library did not load.");
   return (Array.isArray(data) ? data : []) as ObjectionRow[];
 }
 
-export function ObjectionsTab() {
-  const q = useQuery({ queryKey: ["call-training-objections"], queryFn: fetchObjections, staleTime: 5 * 60_000 });
+export function ObjectionsTab({ pos = false }: { pos?: boolean }) {
+  const { user } = useAuth();
+  const q = useQuery({ queryKey: ["call-training-objections", pos, user?.id], enabled: !!user, gcTime: 0, queryFn: () => fetchObjections(pos), staleTime: 5 * 60_000 });
   const [category, setCategory] = useState<string>("price");
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);

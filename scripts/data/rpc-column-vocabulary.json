@@ -1148,7 +1148,9 @@
   "pipeline_shared_call": "boolean",
   "pipeline_share_deal": "uuid",
   "pipeline_shared_client_ids": "SETOF uuid",
-  "pipeline_stop_sharing": "void"
+  "pipeline_stop_sharing": "void",
+  "pos_owner_report": "jsonb",
+  "pos_training_examples": "SETOF jsonb"
  },
  "columns": {
   "active_manager_emails.email": {
@@ -27140,6 +27142,50 @@
   "pipeline_selling_agents.name": {
    "candidates": [],
    "body_literals": []
+  },
+  "pos_call_activity.graded_calls": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.logged_calls": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.marked_sold": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.recording_links": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
   }
  }
 }

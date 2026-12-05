@@ -13,6 +13,8 @@ import {
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
+import { PosOwnerReport } from "@/components/training/PosOwnerReport";
+import { PosCallActivity } from "@/components/training/PosCallActivity";
 import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { PrivateAudioPlayer } from "@/components/calls/PrivateAudioPlayer";
@@ -634,6 +636,7 @@ function LeadAssignmentWorkspace() {
       <div className="flex flex-wrap gap-2">
         <Button asChild className="h-11"><a href="#drop-lead-pack">Go to drop form</a></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => { selectPool("marketing"); setWorkFilters({ ...EMPTY_WORK_FILTERS, outcome: "never_called", maxAttempts: "0" }); setAdvancedOpen(true); }}>Unworked marketing leads</Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/consumer-import">Import consumers</Link></Button>
         {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
       </div>
@@ -642,11 +645,14 @@ function LeadAssignmentWorkspace() {
         <div>
           <h2 className="font-semibold">POS inventory</h2>
           <p className="text-sm text-muted-foreground">Preview and assign POS leads by source, state and availability.</p>
+          {isAdmin && <PosCallActivity />}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link to="/dashboard/training/library?tab=calls&amp;scope=pos">Hear POS calls</Link></Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
         </div>
+        {isAdmin && <PosOwnerReport />}
       </section>
 
       {/* POOL SWITCH */}

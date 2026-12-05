@@ -623,7 +623,7 @@ export default function Leaderboard() {
         title={<span className="standing-heading">Leaderboard<span className="standing-chevrons" aria-hidden><ChevronRight /><ChevronRight /><ChevronRight /></span></span>}
         subtitle={subtitle}
         primaryAction={<Button asChild variant="outline"><Link to={window === "week" ? "/dashboard/awards?period=weekly" : "/dashboard/awards"}>{window === "week" ? "Weekly awards" : "Wins & Awards"}</Link></Button>}
-        secondaryActions={<Button asChild variant="outline"><Link to="/dashboard/hall-of-fame">Hall of Fame</Link></Button>}
+        secondaryActions={<><Button asChild variant="outline"><Link to="/dashboard/hall-of-fame">Hall of Fame</Link></Button><Button asChild variant="outline"><Link to="/dashboard/training/library?tab=calls&amp;scope=pos">Study POS calls</Link></Button></>}
         viewControls={<WindowSwitch value={window} onChange={pickWindow} />}
       />
 

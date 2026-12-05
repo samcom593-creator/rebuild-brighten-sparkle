@@ -30,6 +30,11 @@ vi.mock("@/integrations/supabase/client", () => {
     db.calls.push({ fn, args: args ?? {} });
     const ok = (data: unknown) => Promise.resolve({ data, error: null });
     switch (fn) {
+      case "pos_call_activity": return ok([{ logged_calls: 12, recording_links: 10, graded_calls: 6, marked_sold: 3 }]);
+      case "pos_owner_report": return ok({ refreshed_at: "2026-12-04T11:00:00Z", data: {
+        closers: [{ closer: "Example Closer", deals: 4, ap: 6400 }], agents: [], calls: [], marketingLeads: [],
+        posLeads: Array.from({length: 11}, (_, i) => ({rm_lead_id: "POS-TEST-" + i, state: "AZ"})),
+      } });
       case "lead_pool_tiles":
         return ok({ marketing: { total: 195000, by_tier: { A: 70000, B: 39000, C: 65000, D: 20000 } }, dialer: { total: 380000, by_tier: { pos: 427, A: 1300, B: 430, F: 220000, C: 120000, D: 38000 } }, rewrite: { total: 213, by_tier: { S: 157 } }, winback: { total: 190, by_tier: { A: 62 } } });
       case "lead_pool_counts":
@@ -99,6 +104,26 @@ describe("Lead Manager pools", () => {
   });
   afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
   beforeEach(() => { db.calls.length = 0; db.signed.length = 0; db.invoked.length = 0; db.recent = []; db.packRows = []; db.isAdmin = false; db.assignment.mockReset(); db.preview.mockReset(); vi.mocked(HTMLMediaElement.prototype.play).mockClear(); localStorage.clear(); });
+
+  it("loads the owner report on demand and pages through lead IDs", async () => {
+    db.isAdmin = true;
+    renderPage();
+    const open = await screen.findByRole("button", { name: "Open POS report and lead lists" });
+    expect(db.calls.some(c => c.fn === "pos_owner_report")).toBe(false);
+    fireEvent.click(open);
+    expect(await screen.findByText("Example Closer")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "POS report view" }), { target: { value: "posLeads" } });
+    expect(screen.getByText("POS-TEST-0")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Next$/ }));
+    expect(screen.getByText("POS-TEST-10")).toBeInTheDocument();
+  });
+
+  it("keeps the private field report out of the manager workflow", async () => {
+    renderPage();
+    await screen.findByRole("button", { name: "Readymode POS" });
+    expect(screen.queryByRole("button", { name: "Open POS report and lead lists" })).toBeNull();
+    expect(db.calls.some(c => c.fn === "pos_owner_report")).toBe(false);
+  });
 
   it("loads inventory navigation without running the exact assignment preview until requested", async () => {
     renderPage();

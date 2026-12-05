@@ -15422,6 +15422,34 @@
         "unnamed": false,
         "raw": "p_user uuid"
       }
+    ],
+    "pos_call_activity": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "pos_owner_report": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "pos_training_examples": [
+      {
+        "all": [
+          "p_kind"
+        ],
+        "required": [
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_kind text"
+      }
     ]
   }
 }

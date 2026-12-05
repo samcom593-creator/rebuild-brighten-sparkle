@@ -877,6 +877,9 @@ function ExecutiveDashboard({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Button asChild variant="outline" className="h-10 justify-between sm:h-9">
+          <Link to="/dashboard/training/library?tab=calls&amp;scope=pos"><span className="truncate">POS training calls</span> <ArrowRight className="ml-2 h-4 w-4 shrink-0" /></Link>
+        </Button>
+        <Button asChild variant="outline" className="h-10 justify-between sm:h-9">
           <Link to="/dashboard/leaderboard"><span className="truncate">Leaderboard</span> <ArrowRight className="ml-2 h-4 w-4 shrink-0" /></Link>
         </Button>
         <Button asChild variant="outline" className="h-10 justify-between sm:h-9">

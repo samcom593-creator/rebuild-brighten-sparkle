@@ -36,6 +36,17 @@ Deno.test("every reminder carries the booking link, a first name only, and no st
   }
 });
 
+Deno.test("the first reminder states the call length Calendly holds: 10 minutes", () => {
+  // Every live call is 10 minutes since 2026-12-01 (Calendly: apex-onboarding-call, duration 10).
+  const e = buildOnboardingCallReminderEmail("Di Park", "https://calendly.com/d/abc-123", "onboarding_call_reminder_d2");
+  assertStringIncludes(e.text, "It takes 10 minutes.");
+  assertStringIncludes(e.html, "It takes 10 minutes.");
+  for (const kind of REMINDER_KINDS) {
+    const r = buildOnboardingCallReminderEmail("Di Park", "https://calendly.com/d/abc-123", kind);
+    assertFalse(/\b(15|20|30)[- ]?min/i.test(`${r.subject}\n${r.html}\n${r.text}`), `${kind}: stale call length`);
+  }
+});
+
 Deno.test("reminder HTML escapes the name", () => {
   const e = buildOnboardingCallReminderEmail("<b>x</b>", "https://calendly.com/d/x", "onboarding_call_reminder_d2");
   assertFalse(e.html.includes("<b>x</b>"));

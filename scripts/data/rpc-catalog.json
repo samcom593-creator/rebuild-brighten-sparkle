@@ -12342,6 +12342,30 @@
         ],
         "unnamed": false,
         "raw": "p_search text, p_stage text, p_type text, p_monday text, p_active text, p_intent text, p_page integer"
+      },
+      {
+        "all": [
+          "p_active",
+          "p_intent",
+          "p_license",
+          "p_monday",
+          "p_page",
+          "p_search",
+          "p_stage",
+          "p_type"
+        ],
+        "required": [
+          "p_active",
+          "p_intent",
+          "p_license",
+          "p_monday",
+          "p_page",
+          "p_search",
+          "p_stage",
+          "p_type"
+        ],
+        "unnamed": false,
+        "raw": "p_search text, p_stage text, p_type text, p_monday text, p_active text, p_intent text, p_page integer, p_license text"
       }
     ],
     "recruiting_pipeline_rollup": [

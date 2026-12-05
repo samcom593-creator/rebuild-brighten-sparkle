@@ -260,7 +260,7 @@ export default function MyLeads() {
     setPosDepartedOnly(false);
     setActiveId(null);
   };
-  const orderRef = useRef<string[]>([]);
+  const nextInList = useRef<string | null>(null);
   const openRef = useRef<string | null>(null);
   // MP-LEAD-MANAGER-RM (2026-11-24): a recording is saved against its lead the moment the upload
   // finishes. Before this it rode along with the next result tap, so closing the card, reloading or
@@ -328,9 +328,9 @@ export default function MyLeads() {
       setNotes((n) => ({ ...n, [v.item]: "" }));
       setRecordingFor((cur) => (cur === v.item ? null : cur));
       // A result on the open lead opens the next one down, so a pack is worked without scrolling or hunting.
-      if (openRef.current === v.item) {
-        const at = orderRef.current.indexOf(v.item);
-        setActiveId(at >= 0 ? orderRef.current[at + 1] ?? null : null);
+      if (!workBundle && openRef.current === v.item) {
+        setActiveId(nextInList.current ?? "");
+        setFocusLeadId(nextInList.current);
       }
       void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
     },
@@ -424,18 +424,20 @@ export default function MyLeads() {
     if (index >= 0) setPage(Math.floor(index / pageSize));
   }, [activeId, visible, pageSize, setPage]);
   useEffect(() => {
-    if (!focusLeadId) return;
+    if (!focusLeadId || q.isFetching) return;
     const element = leadElements.current.get(focusLeadId);
     if (!element || openId !== focusLeadId) return;
-    element.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    element.scrollIntoView?.({ behavior: "auto", block: "nearest" });
     element.focus({ preventScroll: true });
     setFocusLeadId(null);
-  }, [focusLeadId, openId, pagination.page, pagination.items]);
+  }, [focusLeadId, q.isFetching, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
   const filtersActive = !!(search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
   const resetFilters = () => { setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
-  orderRef.current = visible.map((r) => r.item_id);
+  const openIndex = visible.findIndex((r) => r.item_id === openId);
+  const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
+  nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
   const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
   const nextLead = actionable[0];

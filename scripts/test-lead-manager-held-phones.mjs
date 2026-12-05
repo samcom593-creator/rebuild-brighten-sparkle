@@ -1,0 +1,65 @@
+// Disposable PostgreSQL regression: same live protections, cheaper hold membership.
+// PGLITE_MODULE=/path/to/@electric-sql/pglite/dist/index.js node scripts/test-lead-manager-held-phones.mjs
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+const root = process.env.REPO_ROOT ? pathToFileURL(process.env.REPO_ROOT + '/') : new URL('../', import.meta.url);
+const { PGlite } = await import(pathToFileURL(process.env.PGLITE_MODULE).href);
+const db = new PGlite();
+const previous = await readFile(new URL('supabase/migrations/20261204034500_live_reviewed_lead_imports.sql', root), 'utf8');
+const migration = await readFile(new URL('supabase/migrations/20261204193000_lead_manager_hashed_holds.sql', root), 'utf8');
+const oldView = previous.slice(previous.indexOf('create or replace view public.cached_book_lead_candidates'), previous.indexOf('-- Use the same source correction'));
+try {
+ await db.exec(`
+ create schema galaxy_operations;
+ create table mat_lead_pool(rid bigint primary key,source text,lead_id uuid,phone10 text,first_name text,last_name text,email text,state text,age int,tier text,tags text,flags jsonb,lead_age_days int,under_9mo boolean);
+ create table mat_lead_pool_slim(rid bigint primary key,source text,phone10 text,flag_true_dnc boolean,current_client boolean,needs_review boolean);
+ create table policy_repost_blocked_phones(phone10 text);
+ create table galaxy_operations.reviewed_lead_imports(lead_id uuid,phone10 text);
+ create function galaxy_operations.import_review_active(text,uuid,text,jsonb) returns boolean language sql as $$select coalesce(($4->>'review_active')::boolean,true)$$;
+ create table lead_contact_dnc(phone10 text);
+ create table lead_resale_ledger(phone10 text);
+ create table lead_bundle_items(phone10 text,removed_at timestamptz);
+ create table v_recent_pending_policy_leads(lead_id uuid);
+ create table v_recent_pending_policy_candidates as select m.source,m.lead_id,m.phone10,m.first_name,m.last_name,m.email,m.state,m.age,m.tier,m.tags,m.flags,m.lead_age_days,m.under_9mo,false true_dnc,false current_client,false needs_review,false already_sold,false in_bundle from mat_lead_pool m;
+ insert into mat_lead_pool select g,'marketing',md5(g::text)::uuid,lpad(g::text,10,'0'),'Fixture','Lead',null,'AZ',40,'A',null,'{"veteran":true}',100,true from generate_series(1,5000) g;
+ insert into mat_lead_pool_slim select rid,source,phone10,false,false,false from mat_lead_pool;
+ insert into policy_repost_blocked_phones select lpad(g::text,10,'0') from generate_series(1,200) g;
+ insert into policy_repost_blocked_phones values(null),('0000000001');
+ update mat_lead_pool set flags=flags||'{"replaced_phone10":"0000000001"}' where rid=201;
+ update mat_lead_pool set flags=flags||'{"replaced_phone10":null}' where rid=202;
+ update mat_lead_pool set flags=flags||'{"replaced_phone10":"9999999999"}' where rid=203;
+ update mat_lead_pool_slim set current_client=true where rid=204;
+ update mat_lead_pool_slim set needs_review=true where rid in(205,206);
+ insert into galaxy_operations.reviewed_lead_imports select lead_id,phone10 from mat_lead_pool where rid=206;
+ update mat_lead_pool set flags=flags||'{"import_review_required":true,"review_active":false}' where rid=206;
+ insert into lead_contact_dnc values('0000000207'),('9999999998');
+ update mat_lead_pool set flags=flags||'{"replaced_phone10":"9999999998"}' where rid=208;
+ insert into lead_resale_ledger values('0000000209');
+ insert into lead_bundle_items values('0000000210',null),('0000000211',now());
+ insert into v_recent_pending_policy_leads select lead_id from mat_lead_pool where rid=212;
+ insert into v_recent_pending_policy_candidates select source,lead_id,phone10,first_name,last_name,email,state,age,tier,tags,flags,lead_age_days,under_9mo,false,false,false,false,false from mat_lead_pool where rid=212;
+ insert into v_recent_pending_policy_candidates(source,phone10,flags) values('marketing',null,'{}'),('marketing','0000000001','{}');
+ `);
+ await db.exec(oldView);
+ const baseline=(await db.query('select * from cached_book_lead_candidates order by phone10 nulls first')).rows;
+ await db.exec(migration);
+ await db.exec(migration);
+ const actual=(await db.query('select * from cached_book_lead_candidates order by phone10 nulls first')).rows;
+ assert.deepEqual(actual,baseline,'Every field and duplicate/null behavior must match the released view');
+ const byPhone=new Map(actual.map(r=>[r.phone10,r]));
+ assert(!byPhone.has('0000000001') && !byPhone.has('0000000201'),'Primary and replaced-phone holds');
+ assert(byPhone.has(null) && byPhone.has('0000000202') && byPhone.has('0000000203'),'Missing and unheld aliases remain eligible');
+ assert(byPhone.get('0000000204').current_client,'Current clients remain protected');
+ assert(byPhone.get('0000000205').needs_review && !byPhone.get('0000000206').needs_review,'Live reviewed-import evidence preserved');
+ assert(byPhone.get('0000000207').true_dnc && byPhone.get('0000000208').true_dnc,'DNC on both phone identities');
+ assert(byPhone.get('0000000209').already_sold && byPhone.get('0000000210').in_bundle && !byPhone.get('0000000211').in_bundle,'Resale and active pack exclusions');
+ assert.equal(actual.filter(r=>r.phone10==='0000000212').length,1,'Recent pending overlay replaces old row');
+ await db.exec("insert into policy_repost_blocked_phones values('0000000202')");
+ assert.equal((await db.query("select count(*)::int n from cached_book_lead_candidates where phone10='0000000202'")).rows[0].n,0,'New holds apply immediately');
+ const options=(await db.query("select reloptions from pg_class where oid='cached_book_lead_candidates'::regclass")).rows[0].reloptions;
+ assert(options.includes('security_invoker=true'),'Preserve invoker security');
+ const plan=JSON.stringify((await db.query("explain (format json) select * from cached_book_lead_candidates where source='marketing' and tier='A'")).rows);
+ assert(plan.includes('hashed SubPlan'),'Hold membership is hashed, not rescanned per candidate');
+ console.log(`PASS: full-row parity for ${actual.length} rows; primary/alias/null holds, DNC, client, import review, resale, active pack, recent overlay, live holds, invoker security, idempotence, hashed plan`);
+} finally {await db.close();}

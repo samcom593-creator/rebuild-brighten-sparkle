@@ -195,8 +195,8 @@ function buildPhases(data: GuideData): Phase[] {
       detail: call.booked
         ? when ? `Booked for ${when}.` : "Booked."
         : call.url
-          ? "30 minutes with the team: contracting, your systems and your first-week plan. Pick a time that works."
-          : "30 minutes with the team: contracting, your systems and your first-week plan. Reply to your welcome email to get a time.",
+          ? "10 minutes with the team: contracting, your systems and your first-week plan. Pick a time that works."
+          : "10 minutes with the team: contracting, your systems and your first-week plan. Reply to your welcome email to get a time.",
       href: call.url, external: true, cta: "Book my call",
       done: call.booked,
     });

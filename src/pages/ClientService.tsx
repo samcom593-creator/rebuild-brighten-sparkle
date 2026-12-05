@@ -139,7 +139,7 @@ export default function ClientService() {
           {(book || quote || !showCallback) && (
             <div className="flex flex-wrap items-center gap-2">
               {book && <Button type="button" className="min-h-11" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
-                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 15-minute policy review" : "Choose a time with Sam"}
+                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 10-minute policy review" : "Choose a time with Sam"}
               </Button>}
               {quote && <Button asChild variant="outline" className="min-h-11"><a href={quote}>Get a quote through Ethos</a></Button>}
               {!showCallback && <Button type="button" variant="outline" className="min-h-11" onClick={() => setCallbackOpen(true)}>

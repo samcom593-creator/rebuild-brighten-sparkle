@@ -441,7 +441,7 @@ async function publishDailyPosters(sb: SupabaseClient, body: Record<string, unkn
   if (!data || !Array.isArray(data.leaders)) throw new Error("Daily production recap unavailable");
   const revising = body.revise_existing === true;
   if (revising && !data.messageId) return reply({ ok: false, reason: "no_confirmed_message" }, 409);
-  const team = `Team deals: ${data.teamDeals} · ${leaderboardAward(data.totalAP, data.leaders.length).amount} team award`;
+  const team = `Team deals: ${data.teamDeals} · Team production · ${leaderboardAward(data.totalAP, data.leaders.length).amount} recognition total`;
   const ranks = data.leaders.map((person: {name:string;ap:number;deals:number}) =>
     `${person.name.replace(/[\r\n]/g, " ")} · ${person.deals} ${person.deals === 1 ? "deal" : "deals"} · ${productionAP(person.ap)}`);
   const heading = `**Galaxy Financial | Daily production** · ${day}\n${team}`;

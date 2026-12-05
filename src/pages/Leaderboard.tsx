@@ -354,7 +354,7 @@ function SalesBoardBody({
     tone: t.tone,
     emphasis: t.emphasis,
     icon: TILE_ICON[t.key],
-    format: t.kind === "rank" ? formatRank : formatTileMoney,
+    format: t.kind === "count" ? (n: number) => n.toLocaleString("en-US") : t.kind === "rank" ? formatRank : formatTileMoney,
   }));
   const empty = emptyBoardText(board, window, todayKey);
   const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);

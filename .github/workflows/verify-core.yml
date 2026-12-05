@@ -155,8 +155,18 @@ jobs:
 
   visual-sql:
     runs-on: ubuntu-latest
+    env:
+      # This fixture models the old course-gated workspace policy. A moving PR
+      # base would eventually load the new policy and invalidate that comparison.
+      GALAXY_STARTUP_BASE: f5de63ce7117d1a9c40e12a161e8d603c35889fc
     steps:
       - uses: actions/checkout@v4
+
+      - name: Fetch historical startup comparison source
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$GALAXY_STARTUP_BASE"
+          git cat-file -e "${GALAXY_STARTUP_BASE}^{commit}"
 
       - uses: actions/setup-node@v4
         with:

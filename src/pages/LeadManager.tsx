@@ -127,7 +127,7 @@ type PoolFacets = { states: Facet[]; no_state: number; campaigns: Facet[] };
 /** One person holding leads (lead_holder_board). */
 type Holder = {
   user_id: string; name: string; packs: number; live_leads: number; unworked: number; worked: number;
-  follow_ups: number; sold: number; oldest_unworked_at: string | null; last_worked_at: string | null;
+  follow_ups: number; sold: number; pause_reason?: string | null; oldest_unworked_at: string | null; last_worked_at: string | null;
   last_sign_in_at: string | null; recordings: number; paused: boolean;
 };
 type LeadRecording = {
@@ -1418,7 +1418,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
           <>
             <p className="text-sm text-muted-foreground">
               {untouched.toLocaleString()} lead{untouched === 1 ? "" : "s"} handed out and never touched, across {rows.filter((h) => h.unworked > 0).length} people.
-              Taking leads back leaves the ones they have worked with them.
+              Use Take back for untouched leads. After 48 consecutive hours without recorded website lead work, Galaxy removes all assignments and pauses automatic drops. Use Resume to restart drops.
             </p>
             {shown.length === 0 && <p className="text-sm text-muted-foreground">Everyone has touched every lead they hold.</p>}
             {shown.map((h) => {
@@ -1428,7 +1428,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                 <div key={h.user_id} className="space-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="holder-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-sm font-medium">{h.name}</span>
-                    {h.paused && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300">automatic leads paused</Badge>}
+                    {h.paused && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300">{h.pause_reason || "Automatic leads paused"}</Badge>}
                     <span className={cn("text-sm tabular-nums", h.unworked > 0 ? "font-semibold text-amber-400" : "text-muted-foreground")}>
                       {h.unworked} untouched of {h.live_leads}
                     </span>

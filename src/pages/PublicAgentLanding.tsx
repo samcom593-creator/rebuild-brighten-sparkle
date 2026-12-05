@@ -33,28 +33,36 @@ export default function PublicAgentLanding() {
     (async () => {
       if (!userId) { setLoading(false); return; }
       try {
-        const [profileRes, agentRes] = await Promise.all([
-          supabase
-            .from("profiles" as any)
-            .select("full_name, email, phone, avatar_url, bio, city, state, instagram_handle, photo_url")
-            .eq("user_id", userId)
-            .maybeSingle(),
-          // Wave-6 brand-truth: data-bind the "Licensed · Active Producer" badge
-          // to actual agent state. Without this, the badge ships always-on for
-          // any profile that happens to render — a fake credential claim on a
-          // public surface (regulator-visible if an unlicensed agent shares
-          // their card link before getting their NPN).
-          supabase
-            .from("agents" as any)
-            .select("license_status, status")
-            .eq("user_id", userId)
-            .maybeSingle(),
-        ]);
-        setProfile(profileRes.data as unknown as PublicProfile);
-        setAgent(agentRes.data as unknown as AgentStatus);
-        if (profileRes.data) {
-          const name = (profileRes.data as any).full_name || "Galaxy Agent";
-          document.title = `${name} · Galaxy Financial`;
+        // This page is anonymous (prospects + Googlebot open the shared link), and
+        // profiles/agents are authenticated-only under RLS — a direct table read here
+        // returned null for every anonymous viewer and the card died to its "not
+        // available" fallback (WIB 2026-12-04). get_public_agent_card is a SECURITY
+        // DEFINER function that returns ONLY card-safe fields for a single
+        // non-deactivated producer, so the public card renders without granting anon
+        // any table access. The "Licensed · Active Producer" badge stays data-bound to
+        // real agent state (license_status + status) so it can't ship as a fake claim.
+        const { data, error } = await supabase
+          .rpc("get_public_agent_card" as any, { p_user_id: userId })
+          .maybeSingle();
+        if (error) throw error;
+        const row = data as any;
+        if (row) {
+          setProfile({
+            full_name: row.full_name,
+            email: row.email,
+            phone: row.phone,
+            avatar_url: row.avatar_url,
+            bio: row.bio,
+            city: row.city,
+            state: row.state,
+            instagram_handle: row.instagram_handle,
+            photo_url: row.photo_url,
+          } as unknown as PublicProfile);
+          setAgent({ license_status: row.license_status, status: row.status } as AgentStatus);
+          document.title = `${row.full_name || "Galaxy Agent"} · Galaxy Financial`;
+        } else {
+          setProfile(null);
+          setAgent(null);
         }
       } catch {
         setProfile(null);

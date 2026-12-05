@@ -1,7 +1,7 @@
 {
   "_why": "Floor for check-maybesingle-nonunique.mjs, keyed per file+table+filter so a regression in one file cannot be offset by a pay-down in another. No line numbers: they shift under unrelated edits. See MP-356 in the guard header.",
-  "_generated_from_catalog": "2026-11-23T22:23:06Z",
-  "total": 49,
+  "_generated_from_catalog": "2026-11-30T03:46:47Z",
+  "total": 44,
   "sites": {
     "src/components/dashboard/AddAgentModal.tsx::agents(user_id)": 1,
     "src/components/dashboard/AgentLinkConnectionPrompt.tsx::agents(user_id)": 1,
@@ -20,7 +20,6 @@
     "src/pages/Numbers.tsx::agents(user_id)": 1,
     "src/pages/PlaqueShare.tsx::plaque_awards(share_slug)": 1,
     "src/pages/PrelicensingManager.tsx::agents(user_id)": 1,
-    "src/pages/PublicAgentLanding.tsx::agents(user_id)": 1,
     "src/pages/RecruiterDashboard.tsx::agents(user_id)": 1,
     "src/pages/SeminarControl.tsx::agents(user_id)": 1,
     "src/pages/TransferRequests.tsx::agents(user_id)": 1,

@@ -188,7 +188,7 @@ function buildCompleteLaunchSteps(
       label: "Book your onboarding call",
       detail: callBooked
         ? "Your onboarding call is on the calendar."
-        : "Book the 30-minute fast-track call so contracting, training, and launch ownership are clear.",
+        : "Book the 10-minute fast-track call so contracting, training, and launch ownership are clear.",
       status: callBooked ? "complete" : licensed ? "available" : "locked",
       action_label: callBooked || !licensed ? null : "Book your onboarding call",
       action_url: callBooked || !licensed ? null : SCHEDULING_LINKS.onboarding,

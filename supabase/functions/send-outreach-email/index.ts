@@ -161,7 +161,7 @@ const emailTemplates = {
       </p>
       
       <p style="font-size:16px;line-height:1.6;color:#d1d5db;margin:0 0 24px 0;">
-        <strong style="color:#ffffff;">Would you be open to a quick 15-minute call</strong> to explore if this might be a good fit? No pressure, just a conversation about where you're at and where you want to go.
+        <strong style="color:#ffffff;">Would you be open to a quick 10-minute call</strong> to explore if this might be a good fit? No pressure, just a conversation about where you're at and where you want to go.
       </p>
       
       ${ctaButton(ctaUrl, "Schedule a Call")}
@@ -607,7 +607,7 @@ const emailTemplates = {
       </p>
       
       <p style="font-size:16px;line-height:1.6;color:#d1d5db;margin:0 0 16px 0;">
-        In our 15-minute call, I can walk you through:
+        In our 10-minute call, I can walk you through:
       </p>
       
       <div style="background:rgba(20,184,166,0.1);border-radius:8px;padding:20px;margin:20px 0;">

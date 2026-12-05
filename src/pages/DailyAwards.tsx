@@ -19,7 +19,7 @@ const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 const formatDay = (day: string) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" }).format(new Date(day + "T12:00:00Z"));
 type Period = "daily" | "weekly" | "monthly";
 const albumFolder = (period: Period) => period === "daily" ? "editions" : period;
-interface Poster { leader?: boolean; producerId?: string; title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; printedAmount?: number; baseAmount?: number; videoPath?: string }
+interface Poster { leader?: boolean; producerId?: string; title: string; summary: string; path: string; headlineBox?: HeadlineBox; amountBox?: HeadlineBox; recognition?: { box: HeadlineBox; amount: number }; printedAmount?: number; baseAmount?: number; videoPath?: string }
 
 async function editionDays(period: Period, includeLiveWeek: boolean, today: string) {
   const { data, error } = await bucket().list(albumFolder(period), { limit: period === "weekly" ? 64 : 31, sortBy: { column: "name", order: "desc" } });
@@ -47,6 +47,7 @@ async function loadEdition(day: string, period: Period, liveWeek: boolean): Prom
     (!edition.cards.length && !["live", "final"].includes(edition.stage)) ||
     !edition.cards.every((card: Poster) => card && typeof card.title === "string" && typeof card.summary === "string" &&
       (card.headlineBox === undefined || isHeadlineBox(card.headlineBox)) &&
+      (card.recognition === undefined || (card.recognition && isHeadlineBox(card.recognition.box) && Number.isFinite(card.recognition.amount) && card.recognition.amount >= 0)) &&
       (card.baseAmount === undefined || (Number.isFinite(card.baseAmount) && card.baseAmount >= 0 && card.amountBox !== undefined)) &&
       (card.videoPath === undefined || (typeof card.videoPath === "string" && card.videoPath.startsWith(prefix) &&
         /^[a-f0-9]{64}\.mp4$/.test(card.videoPath.slice(prefix.length)))) &&
@@ -61,11 +62,11 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
   const box = poster.headlineBox;
   // Older team editions already printed the total and recorded the position of the ribbon below it.
   const printed = poster.summary.match(/^(\$[\d,]+) posted annual premium(?: · ★ First month:|$)/);
-  const printedAmount = poster.printedAmount ?? (printed ? Number(printed[1].replace(/[$,]/g, "")) : undefined);
-  const printedAward = poster.printedAmount !== undefined && /team award/i.test(poster.summary);
-  const originalAmount = poster.baseAmount ?? (printedAward && printedAmount !== undefined
-    ? Math.max(0, Math.round((printedAmount - teamScore(0)) * 100) / 100) : printedAmount);
-  const amountBox = poster.amountBox ?? (box && printed && box.y > 162
+  const printedAmount = poster.recognition?.amount ?? poster.printedAmount ?? (printed ? Number(printed[1].replace(/[$,]/g, "")) : undefined);
+  const printedAward = Boolean(poster.recognition) || (poster.printedAmount !== undefined && /(?:team award|recognition total)/i.test(poster.summary));
+  const baseAmount = poster.baseAmount ?? printedAmount;
+  const editionTotal = printedAward ? printedAmount : baseAmount === undefined ? undefined : teamScore(baseAmount);
+  const amountBox = poster.recognition?.box ?? poster.amountBox ?? (box && printed && box.y > 162
     ? { x: 0, y: 162, width: 1080, height: box.y - 162 } : undefined);
   const amount = useQuery({
     queryKey: ["award-poster-amount", userId, day], enabled: Boolean(amountBox), staleTime: 30_000,
@@ -75,13 +76,14 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
       return data;
     },
   });
-  const awardTotal = originalAmount === undefined ? undefined : (amount.data ?? (printedAward ? printedAmount : teamScore(originalAmount)));
+  const awardTotal = amount.data ?? editionTotal;
   const displaySummary = poster.summary
     .replace(/ · includes? \$10,000(?:\.00)? (?:team )?bonus/gi, "")
     .replace(/ · \$[\d,.]+ posted annual premium \+ \$[\d,.]+ team bonus/gi, "");
+  const cleanedSummary = displaySummary.replace(/team award(?: total)?/gi, "recognition total");
   const summary = amountBox && awardTotal !== undefined
-    ? displaySummary.replace(/^\$[\d,.]+ (?:posted annual premium|team award)/,
-      posterDollars(awardTotal) + " team award") : displaySummary;
+    ? cleanedSummary.replace(/^\$[\d,.]+ (?:posted annual premium|recognition total)/,
+      posterDollars(awardTotal) + " recognition total") : cleanedSummary;
   const headline = useQuery({
     queryKey: ["award-poster-headline", userId, day], enabled: Boolean(box), staleTime: 30_000,
     queryFn: async () => {
@@ -90,7 +92,8 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
       return data;
     },
   });
-  const title = box ? headline.data ?? poster.title : poster.title;
+  const rawTitle = box ? headline.data ?? poster.title : poster.title;
+  const title = /^(?:One Day Production|(?:\$100,000 )?(?:Weekly |Monthly )?Team Award)$/i.test(rawTitle) ? "Team production" : rawTitle;
   const original = useQuery({
     queryKey: ["award-poster-image", userId, poster.path],
     queryFn: async () => {
@@ -135,7 +138,7 @@ function PosterCard({ poster, userId, day, studio }: { poster: Poster; userId: s
       {src && data && <SaveAwardMedia blob={data} url={src} filename={filename} />}
       {poster.videoPath && <ProducerHighlight path={poster.videoPath} title={poster.title} userId={userId} day={day} />}
       {studio && box && headline.isSuccess && <PosterHeadlineEditor day={day} title={title} saved={headline.data} userId={userId}
-        amount={amountBox && amount.isSuccess && originalAmount !== undefined ? { original: originalAmount, saved: amount.data } : undefined} />}
+        amount={amountBox && amount.isSuccess && editionTotal !== undefined ? { original: editionTotal, saved: amount.data } : undefined} />}
     </figcaption>
   </figure>;
 }

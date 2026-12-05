@@ -8,7 +8,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
-import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
 import { TrainingNextStep } from "@/components/dashboard/TrainingNextStep";
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
@@ -250,14 +249,7 @@ export function AgentCloudHome() {
             <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
           </div>
 
-          <div className="space-y-3">
-            {isAdmin && <SellingAgentsTile range={range} />}
-            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-1">
-              <h2 className="text-sm font-semibold text-foreground">Total IMO by agency</h2>
-              <p className="text-xs text-muted-foreground">{win.label} · same dates as the scoreboard</p>
-            </div>
-            <ImoByAgency start={win.start} end={win.end} windowLabel={win.label} hideTitle />
-          </div>
+          {isAdmin && <SellingAgentsTile range={range} />}
 
         </TabsContent>
         <TabsContent value="operations" className="space-y-4">

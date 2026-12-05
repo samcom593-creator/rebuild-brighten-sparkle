@@ -33,7 +33,7 @@ function boardParts(board: DealBoard) {
   const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)} · ${dollars.format(board.sale.ap)} AP`;
   const title = `Daily leaderboard · ${dateLabel(board.day)}`;
   const award = leaderboardAward(board.totalAP, board.leaders.length);
-  const summary = `Team deals: ${board.totalDeals} · ${award.amount} team award`;
+  const summary = `Team deals: ${board.totalDeals} · Team production · ${award.amount} recognition total`;
   const periods = [];
   for (const period of ["week", "month"] as const) {
     const total = board[period];

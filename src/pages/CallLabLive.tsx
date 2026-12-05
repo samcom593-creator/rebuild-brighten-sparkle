@@ -114,10 +114,10 @@ function Cockpit({ row, recovered }: { row: SessionRow; recovered: StampedEvent[
           {(ending || (!scoreFailed && (state.session === "ending" || state.session === "evaluating"))) && <p className="text-sm text-muted-foreground">Scoring the call…</p>}
           {(scoreFailed || (["ending", "evaluating"].includes(row.status) && !ending)) && <><Button onClick={() => finish("agent_ended")} disabled={ending}>Retry saving and scoring</Button><Button variant="outline" asChild><Link to={`/dashboard/call-lab/report/${row.id}`}>Open report</Link></Button></>}
         </div>
-        {live && row.provider !== "demo" && !ending && <form className="w-full max-w-lg space-y-2" onSubmit={async e => { e.preventDefault(); if (!draft.trim() || sending) return; const text = draft; setDraft(""); setSending(true); try { await sendText(text); } finally { setSending(false); } }}>
+        {isLiveState(state.session) && row.provider !== "demo" && !ending && <form className="w-full max-w-lg space-y-2" onSubmit={async e => { e.preventDefault(); if (!draft.trim() || sending) return; const text = draft; setDraft(""); setSending(true); try { await sendText(text); } finally { setSending(false); } }}>
           <label htmlFor="practice-response" className="text-sm font-medium">{textOnly ? "Your response" : "Speech not picking up? Type your response"}</label>
           <textarea id="practice-response" value={draft} onChange={e => setDraft(e.target.value)} maxLength={4000} rows={3} placeholder="Respond to the prospect…" className="w-full rounded-md border bg-background p-3 text-sm" disabled={sending} />
-          <Button type="submit" disabled={sending || !draft.trim()}>{sending ? "Prospect is responding…" : "Send response"}</Button>
+          <Button type="submit" className="scroll-mb-28" disabled={sending || !draft.trim()}>{sending ? "Prospect is responding…" : "Send response"}</Button>
         </form>}
       </section>
 

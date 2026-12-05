@@ -155,8 +155,18 @@ jobs:
 
   visual-sql:
     runs-on: ubuntu-latest
+    env:
+      # This fixture models the old course-gated workspace policy. A moving PR
+      # base would eventually load the new policy and invalidate that comparison.
+      GALAXY_STARTUP_BASE: f5de63ce7117d1a9c40e12a161e8d603c35889fc
     steps:
       - uses: actions/checkout@v4
+
+      - name: Fetch historical startup comparison source
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$GALAXY_STARTUP_BASE"
+          git cat-file -e "${GALAXY_STARTUP_BASE}^{commit}"
 
       - uses: actions/setup-node@v4
         with:
@@ -177,9 +187,11 @@ jobs:
         run: |
           referral_sql_runtime="$(mktemp -d "$RUNNER_TEMP/referral-sql.XXXXXX")"
           npm install --prefix "$referral_sql_runtime" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-recruiting-license-filter.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-workday-policy-reads.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-galaxy-referral-link-origin.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-personal-task-canonical.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-team-contact-lookup.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-pool-context.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-manager-held-phones.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-versioned-social-review.mjs

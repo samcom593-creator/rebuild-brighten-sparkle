@@ -448,9 +448,9 @@ describe("New hires", () => {
   it("Call and Text are labelled 44px buttons through the shared phone helpers, and a tap records nothing", async () => {
     renderPage();
     await screen.findByText("Ana Ruiz");
-    const call = screen.getByRole("link", { name: "Call Ana Ruiz" });
+    const call = screen.getByRole("link", { name: /^Call Ana Ruiz at/ });
     const text = screen.getByRole("link", { name: "Text Ana Ruiz" });
-    expect(call).toHaveTextContent("Call");
+    expect(call).toHaveTextContent("(601) 555-1001");
     expect(text).toHaveTextContent("Text");
     expect(call.className).toMatch(/\bh-11\b/);
     expect(text.className).toMatch(/\bh-11\b/);
@@ -716,4 +716,16 @@ describe("New hires", () => {
     expect(playSoundEffect).toHaveBeenCalledTimes(1);
     expect(celebrate).not.toHaveBeenCalled();
   });
+});
+
+
+it("filters New hires by recorded license status", async () => {
+  renderPage();
+  await screen.findByText("Ana Ruiz");
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "licensed" } });
+  expect(screen.getByText("Di Park")).toBeInTheDocument();
+  expect(screen.queryByText("Ana Ruiz")).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "unlicensed" } });
+  expect(screen.getByText("Ana Ruiz")).toBeInTheDocument();
+  expect(screen.queryByText("Di Park")).toBeNull();
 });

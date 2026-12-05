@@ -255,9 +255,9 @@ describe("RecruitingWorklist Up next (OVERHAUL-calllist)", () => {
     expect(within(card).getByRole("region", { name: "What to do next" }).textContent).toMatch(/^Call back/);
     // The page's one gold button is on the card; the header has none.
     expect(screen.queryByRole("button", { name: /Start calling/ })).toBeNull();
-    const call = within(card).getByRole("link", { name: "Call Sample A2" });
+    const call = within(card).getByRole("link", { name: /^Call Sample A2 at/ });
     expect(call.getAttribute("href")).toBeTruthy();
-    expect(call.className).toMatch(/bg-primary/);
+    expect(call).toHaveTextContent("(555) 555-0123");
     fireEvent.click(call);
     const sheet = await screen.findByRole("dialog");
     expect((await within(sheet).findAllByRole("heading", { level: 2, name: "Sample A2" })).length).toBeGreaterThan(0);
@@ -346,7 +346,7 @@ describe("RecruitingWorklist table columns (F28 configurable)", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Phone" }));
 
     await waitFor(() => expect(within(screen.getByRole("table")).queryByRole("columnheader", { name: "Phone" })).toBeNull());
-    expect(within(screen.getByRole("table")).queryByText("(555) 555-0123")).toBeNull();
+    expect(within(screen.getByRole("table")).getAllByRole("link", { name: /Call Sample/ })).toHaveLength(2);
     expect(screen.getByRole("table").style.minWidth).toBe("876px");
     expect(screen.getByRole("button", { name: /Columns \(1 hidden\)/ })).toBeTruthy();
     expect(JSON.parse(window.localStorage.getItem(COLUMNS_KEY) ?? "[]")).not.toContain("phone");

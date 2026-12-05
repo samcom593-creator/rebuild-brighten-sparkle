@@ -615,6 +615,7 @@
   "fn_readymode_ingest": "jsonb",
   "fn_reconcile_licensing_vocabularies": "trigger",
   "fn_record_auth_provision_failure": "void",
+  "fn_record_recruit_license_verification": "void",
   "fn_record_slack_placement": "uuid",
   "fn_recover_stale_applicant": "jsonb",
   "fn_recruit_campaign_touch_ok": "boolean",

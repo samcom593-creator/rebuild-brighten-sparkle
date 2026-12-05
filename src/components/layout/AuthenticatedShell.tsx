@@ -64,6 +64,7 @@ function InnerPageLoader() {
 }
 
 function StartupProductionSpotlight() {
+  const practicing = useMatch("/dashboard/call-lab/*");
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // Let the destination page and its critical requests start before the
@@ -71,7 +72,7 @@ function StartupProductionSpotlight() {
     const timer = window.setTimeout(() => setReady(true), 600);
     return () => window.clearTimeout(timer);
   }, []);
-  if (!ready) return null;
+  if (!ready || practicing) return null;
 
   return (
     <ComponentErrorBoundary name="daily-production-spotlight">

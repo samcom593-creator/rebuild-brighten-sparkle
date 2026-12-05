@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 import { WP5_RELATION } from "@/lib/wp5Relations";
 import { formatTimeAgo } from "@/lib/dateUtils";
 import { createCanonicalHire, promoteApplicationToAgent } from "@/lib/hireToOnboarding";
-import { startPhoneCall, startSmsThread } from "@/lib/phone";
+import { formatPhoneDisplay, phoneHref, startPhoneCall, startSmsThread } from "@/lib/phone";
 
 /**
  * /dashboard/recruiting/licensed (the "Licensed" recruiting tab; /admin/licensed-inbox redirects here):
@@ -313,7 +313,7 @@ export default function LicensedInbox() {
     setBusy(key);
     try {
       await queueContactAction(row, "call", crypto.randomUUID());
-      if (!startPhoneCall(row.phone)) throw new Error(`Cannot dial ${row.phone ?? "this number"}`);
+      if (!startPhoneCall(row.phone)) throw new Error("This phone number cannot be dialed.");
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Call could not start";
       toast.error(message);
@@ -607,23 +607,15 @@ export default function LicensedInbox() {
                 </div>
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {r.phone ? (
-                    <button
-                      type="button"
-                      className="inline-flex h-10 min-w-0 items-center gap-2 rounded-sm border border-border bg-background px-3 text-sm font-semibold tabular-nums text-foreground transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:h-9"
-                      aria-label={`Call ${name} at ${r.phone}`}
+                  {phoneHref(r.phone) ? (
+                    <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium tabular-nums underline underline-offset-4"
+                      aria-label={`Call ${name} at ${formatPhoneDisplay(r.phone)}`}
                       disabled={busy === `${licensedRowKey(r)}:call_started`}
-                      onClick={() => void startCall(r)}
-                    >
-                      {busy === `${licensedRowKey(r)}:call_started`
-                        ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-                        : <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                      <span className="truncate">{r.phone}</span>
+                      onClick={(event) => { event.stopPropagation(); void startCall(r); }}>
+                      {formatPhoneDisplay(r.phone)}
                     </button>
                   ) : (
-                    <span className="text-[12px] text-muted-foreground">
-                      No phone on file
-                    </span>
+                    <span className="text-sm text-muted-foreground">{formatPhoneDisplay(r.phone) || "No phone on file"}</span>
                   )}
                   {r.email && (
                     <button

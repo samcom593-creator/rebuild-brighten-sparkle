@@ -212,6 +212,7 @@ export default function Interviews() {
   const [sortMode, setSortMode] = useState<SortMode>("priority");
   const [hireFilter, setHireFilter] = useState<HireFilter>("all");
   const [focusIndex, setFocusIndex] = useState(0);
+  const [savingMeeting, setSavingMeeting] = useState<string | null>(null);
   const [sendingGap, setSendingGap] = useState<string | null>(null);
   const [pending, setPending] = useState<{ row: Applicant; action: PendingAction } | null>(null);
   const [appointmentAt, setAppointmentAt] = useState("");
@@ -281,6 +282,26 @@ export default function Interviews() {
   // a KPI tile saying 26 hires have no onboarding call.
   const onboardingUpcoming = onboarding.data?.calls.filter((call) => call.bucket === "upcoming").length ?? 0;
   const onboardingWork = onboardingUpcoming + (onboarding.data?.gaps.length ?? 0);
+
+  const recordMeeting = async (id: string, outcome: "attended" | "no_show" | "rescheduled") => {
+    setSavingMeeting(id);
+    try {
+      const { data, error } = await supabase.rpc("record_onboarding_call_outcome" as never, {
+        p_event_id: id, p_outcome: outcome, p_note: null,
+      } as never);
+      if (error) throw new Error(error.message);
+      const receipt = data as { ok?: boolean; event_id?: string; outcome?: string } | null;
+      if (!receipt?.ok || receipt.event_id !== id || receipt.outcome !== (outcome === "attended" ? "completed" : outcome)) {
+        throw new Error("Meeting outcome could not be confirmed. Refresh before retrying.");
+      }
+      toast.success("Meeting outcome saved.");
+      await onboarding.refetch();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the meeting outcome.");
+    } finally {
+      setSavingMeeting(null);
+    }
+  };
 
   const sendBookingLink = async (gap: OnboardingGap) => {
     setSendingGap(gap.agent_id);
@@ -470,7 +491,7 @@ export default function Interviews() {
                 return (
                   <div key={row.id} className={`grid grid-cols-1 gap-3 p-4 md:grid-cols-[175px_minmax(0,1fr)_auto] md:items-center ${index ? "border-t border-border" : ""}`}>
                     <div className="text-xs">
-                      <p className={`inline-flex items-center gap-1.5 font-semibold ${meta.tone}`}><span className={`h-2 w-2 rounded-full ${meta.dot}`} />{meta.label}</p>
+                      <p className={`inline-flex items-center gap-1.5 font-semibold ${meta.tone}`}><span className={`h-2 w-2 rounded-full ${meta.dot}`} />{row.bucket === "completed" && row.outcome ? (row.outcome === "completed" ? "Attended" : row.outcome.replace(/_/g, " ")) : meta.label}</p>
                       <p className="mt-1 text-muted-foreground">{formatPhoenix(row.scheduled_at)} Phoenix</p>
                     </div>
                     <div className="min-w-0">
@@ -487,6 +508,12 @@ export default function Interviews() {
                       {callHref && <Button asChild size="icon" aria-label={`Call ${name}`} className="h-11 w-11 sm:h-9 sm:w-9"><a href={callHref} {...contactLinkProps(callHref)}><Phone className="h-4 w-4" /></a></Button>}
                       {textHref && <Button asChild size="icon" variant="outline" aria-label={`Text ${name}`} className="h-11 w-11 sm:h-9 sm:w-9"><a href={textHref} {...contactLinkProps(textHref)}><MessageSquare className="h-4 w-4" /></a></Button>}
                       {row.invitee_email && <Button asChild size="icon" variant="outline" aria-label={`Email ${name}`} className="h-11 w-11 sm:h-9 sm:w-9"><a href={`mailto:${row.invitee_email}`}><Mail className="h-4 w-4" /></a></Button>}
+                      {row.bucket === "overdue" && <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-11" disabled={savingMeeting !== null} aria-label={`Record meeting outcome for ${name}`}>{savingMeeting === row.id ? "Saving…" : "Record outcome"}</Button></DropdownMenuTrigger>
+                        <DropdownMenuContent>{(["attended", "no_show", "rescheduled"] as const).map(outcome =>
+                          <DropdownMenuItem key={outcome} onSelect={() => void recordMeeting(row.id, outcome)}>{outcome === "attended" ? "Attended" : outcome === "no_show" ? "No-show" : "Rescheduled"}</DropdownMenuItem>
+                        )}</DropdownMenuContent>
+                      </DropdownMenu>}
                       {row.bucket === "upcoming" && row.reschedule_url && <Button asChild size="sm" variant="outline" className="h-11 sm:h-9"><a href={row.reschedule_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /> Reschedule</a></Button>}
                     </div>
                   </div>

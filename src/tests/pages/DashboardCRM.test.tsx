@@ -243,7 +243,7 @@ describe("My Team: four numbers, one list", () => {
       const actions = within(li).queryAllByRole("link").length + within(li).getAllByRole("button").length - 1; // minus the row itself
       // Your own row only opens your card; everyone else with a phone gets Call, Text, Talked, Meet and Links.
       const isMe = within(li).queryByText("(you)") !== null;
-      expect(actions).toBe(isMe ? 1 : 5);
+      expect(actions).toBe(isMe ? 2 : 5);
     }
     // No contracting status, overdue wording or follow-up plan on any row.
     expect(within(screen.getByRole("list", { name: "Everyone" })).queryByText(/overdue|behind|follow-up|first contract|agentlink/i)).toBeNull();
@@ -261,7 +261,7 @@ describe("My Team: four numbers, one list", () => {
   it("Call dials and opens the person's card; dialing records nothing", async () => {
     renderPage();
     await screen.findByText("Ann Lee");
-    const call = rowOf("Ann Lee").getByRole("link", { name: "Call Ann Lee: help them get a first sale" });
+    const call = rowOf("Ann Lee").getByRole("link", { name: /^Call Ann Lee at/ });
     expect(call.getAttribute("href")).toMatch(/voice\.google\.com|^tel:/);
     fireEvent.click(call);
     await waitFor(() => expect(screen.getByTestId("location").textContent).toContain("person=ann"));

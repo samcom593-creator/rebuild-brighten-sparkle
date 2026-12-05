@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   User,
-  Mail,
   Phone,
   MapPin,
   Save,
@@ -25,6 +24,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { GlassCard } from "@/components/ui/glass-card";
+import { SignInEmailSettings } from "@/components/dashboard/SignInEmailSettings";
+import { requestPasswordReset } from "@/lib/accountRecovery";
 import { AvatarUpload } from "@/components/dashboard/AvatarUpload";
 import { toast } from "sonner";
 import { getAllFlags, setFeatureFlag, FEATURE_FLAG_LABELS, type FeatureFlagName } from "@/lib/featureFlags";
@@ -108,7 +109,7 @@ function DiscordWebhookSection() {
 }
 
 export function ProfileSettings() {
-  const { user, profile, refreshProfile, isAdmin } = useAuth();
+  const { user, session, profile, refreshProfile, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const passwordSectionRef = useRef<HTMLDivElement>(null);
@@ -121,7 +122,6 @@ export function ProfileSettings() {
   
   const [formData, setFormData] = useState({
     fullName: "",
-    email: "",
     phone: "",
     city: "",
     state: "",
@@ -155,7 +155,6 @@ export function ProfileSettings() {
     if (profile) {
       setFormData({
         fullName: profile.full_name || "",
-        email: profile.email || "",
         phone: profile.phone || "",
         city: profile.city || "",
         state: profile.state || "",
@@ -196,15 +195,11 @@ export function ProfileSettings() {
         instagramHandle = instagramHandle.substring(1);
       }
 
-      // Check if email changed
-      const emailChanged = formData.email !== profile?.email;
-
       // Update profile
       const { error: profileError } = await supabase
         .from("profiles")
         .update({
           full_name: formData.fullName,
-          email: formData.email,
           phone: formData.phone,
           city: formData.city,
           state: formData.state,
@@ -216,31 +211,9 @@ export function ProfileSettings() {
 
       if (profileError) throw profileError;
 
-      // If email changed, also update auth email
-      if (emailChanged) {
-        const response = await fetch(
-          `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/update-user-email`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
-            },
-            body: JSON.stringify({ newEmail: formData.email }),
-          }
-        );
-
-        if (!response.ok) {
-          const result = await response.json();
-          throw new Error(result.error || "Failed to update email");
-        }
-      }
-
       await refreshProfile();
       setSaved(true);
-      toast("Profile Updated", { description: emailChanged 
-          ? "Your profile and email have been saved successfully."
-          : "Your profile has been saved successfully." });
+      toast.success("Profile saved");
 
       setTimeout(() => setSaved(false), 3000);
     } catch (err: any) {
@@ -299,24 +272,18 @@ export function ProfileSettings() {
   };
 
   const handlePasswordReset = async () => {
-    if (!formData.email) {
-      toast.error("No Email", { description: "Please enter your email address first." });
+    const email = session?.user.email ?? user?.email;
+    if (!email) {
+      toast.error("This account has no sign-in email.");
       return;
     }
 
     setResetLoading(true);
     try {
-      // Use our custom edge function to send branded reset email via Resend
-      const { error } = await supabase.functions.invoke("send-password-reset", {
-        body: { email: formData.email, type: "reset" },
-      });
-
-      if (error) throw error;
-
-      toast("Password Reset Sent! 📧", { description: `Check ${formData.email} for a link to reset your password.` });
-    } catch (err: any) {
-      console.error("Error sending password reset:", err);
-      toast.error("Error", { description: err.message || "Failed to send password reset. Please try again." });
+      await requestPasswordReset(email);
+      toast.success("Reset requested. Check your sign-in email and spam folder.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not request a password reset.");
     } finally {
       setResetLoading(false);
     }
@@ -324,6 +291,7 @@ export function ProfileSettings() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
+      {!forcePasswordChange && !isRecovery && <SignInEmailSettings />}
       {forcePasswordChange && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -349,7 +317,7 @@ export function ProfileSettings() {
         {!forcePasswordChange && (
           <div className="p-3 rounded-lg bg-muted/50 border border-border">
             <p className="text-sm text-muted-foreground">
-              💡 <strong>Quick tip:</strong> Only your name and email are required. All other fields (phone, Instagram, bio, photo) are optional and can be completed at any time.
+              💡 <strong>Quick tip:</strong> Only your name is required here. All other fields (phone, Instagram, bio, photo) are optional and can be completed at any time.
             </p>
           </div>
         )}
@@ -373,7 +341,7 @@ export function ProfileSettings() {
             )}
             <div className="text-center mt-4">
               <h3 className="font-semibold">{formData.fullName || "Your Name"}</h3>
-              <p className="text-sm text-muted-foreground">{formData.email}</p>
+              <p className="text-sm text-muted-foreground">{session?.user.email ?? user?.email}</p>
               {formData.instagramHandle && (
                 <a 
                   href={`https://instagram.com/${formData.instagramHandle}`}
@@ -398,22 +366,6 @@ export function ProfileSettings() {
                   onChange={handleChange}
                   className="pl-10"
                   placeholder="John Doe"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="pl-10"
-                  placeholder="you@example.com"
                 />
               </div>
             </div>

@@ -255,7 +255,7 @@ describe("Slack delivery lease + interview no-show (20260826053000)", () => {
       ],
     })!;
     expect(board).toContain(":first_place_medal: Edwin");
-    expect(board).toContain("$68,977.72 team award · 13 agents on the board sold this week");
+    expect(board).toContain("Team production · $68,977.72 recognition total · 13 agents on the board sold this week");
     expect(board).not.toMatch(/points|team score/i);
     expect(board).toContain("Edwin · $9,000.00 AP");
     expect(board).toContain("Morgan · $2,000.00 AP");

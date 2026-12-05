@@ -292,7 +292,7 @@ export function renderSlackEventText(
     const score = complete
       ? leaderboardAward(Number(p.teamAP), Number(p.agentCount), "week").summary
       : leaderboardAward(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length, "week").summary
-          .replace("team award", entries.length === 5 ? "top 5 award" : "team award");
+          .replace("Team production", entries.length === 5 ? "Top 5 production" : "Team production");
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.productionDashboard);
     return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n${score}\n<${url}|Open production dashboard>`;
   }

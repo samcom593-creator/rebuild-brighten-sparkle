@@ -238,8 +238,9 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
 /* ------------------------------------------------------------------
    MP-HYPE takeover (Sam, 2026-12-07): every win covers the screen for
    about four seconds. Red strike, slash streaks, slammed headline, the
-   person's photo and name centre stage, then out. Clicking anywhere or
-   the close button ends it early; nothing stays behind.
+   person's photo and name centre stage, then out. The layer is
+   click-through (only the card takes taps), so nobody loses a tap or a
+   keystroke to someone else's win; the close button ends it early.
    ------------------------------------------------------------------ */
 .celebration-spotlight.celebration-takeover {
   inset: 0;
@@ -247,9 +248,18 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
   place-items: center;
   align-content: center;
   gap: clamp(.5rem, 2vh, 1.25rem);
-  pointer-events: auto;
+  pointer-events: none;
   animation: takeover-out 4s linear both;
 }
+.celebration-takeover-backdrop, .celebration-takeover-slashes, .celebration-takeover-slam { pointer-events: none; }
+/* A deal and a hire at the same moment: deal up top, hire below, one backdrop and one headline. */
+.celebration-takeover.deal-celebration:has(~ .hire-celebration) { align-content: start; padding-top: max(1rem, 4vh); }
+.deal-celebration ~ .celebration-takeover.hire-celebration { align-content: end; padding-bottom: max(1rem, 4vh); }
+.deal-celebration ~ .hire-celebration .celebration-takeover-backdrop,
+.deal-celebration ~ .hire-celebration .celebration-takeover-slashes,
+.deal-celebration ~ .hire-celebration .celebration-takeover-slam { display: none; }
+.celebration-takeover.deal-celebration:has(~ .hire-celebration) .celebration-spotlight-card,
+.deal-celebration ~ .celebration-takeover.hire-celebration .celebration-spotlight-card { max-height: 38vh; max-height: 38dvh; }
 .celebration-takeover-backdrop {
   position: fixed; inset: 0; z-index: -1;
   background:

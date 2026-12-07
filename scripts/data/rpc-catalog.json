@@ -3,6 +3,32 @@
   "_generated_by": "scripts/refresh-rpc-catalog.sh",
   "_note": "PostgREST resolves an RPC by name AND parameter names. A key the function does not declare is PGRST202, which supabase-js resolves with {error} rather than throwing.",
   "functions": {
+    "galaxy_checkin_today": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_checkins_admin": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_day date DEFAULT NULL::date"
+      }
+    ],
+    "galaxy_hype_bar": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "galaxy_recognition_total": [
       {
         "all": [
@@ -16,6 +42,23 @@
         ],
         "unnamed": false,
         "raw": "p_start date, p_end date, p_true boolean DEFAULT false"
+      }
+    ],
+    "galaxy_submit_checkin": [
+      {
+        "all": [
+          "p_ap",
+          "p_hires",
+          "p_referrals",
+          "p_states"
+        ],
+        "required": [
+          "p_ap",
+          "p_hires",
+          "p_referrals"
+        ],
+        "unnamed": false,
+        "raw": "p_ap integer, p_referrals integer, p_hires integer, p_states text[] DEFAULT NULL::text[]"
       }
     ],
     "production_discord_recap": [

@@ -20,7 +20,11 @@ export function CelebrationSpotlight({ kind, title, children, people = [], onDis
     navigator.vibrate(isHire ? 45 : [60, 55, 130]);
   }, [isHire]);
   return (
-    <aside className={`celebration-spotlight ${kind}-celebration`} aria-label={isHire ? "New hire celebration" : "Production celebration"}>
+    <aside className={`celebration-spotlight celebration-takeover ${kind}-celebration`} aria-label={isHire ? "New hire celebration" : "Production celebration"}>
+      {/* MP-HYPE takeover: full-screen strike, slash streaks and a slammed headline. Decorative only. */}
+      <div className="celebration-takeover-backdrop" aria-hidden="true" onClick={onDismiss} />
+      <div className="celebration-takeover-slashes" aria-hidden="true"><i /><i /><i /></div>
+      <p className="celebration-takeover-slam" aria-hidden="true">{isHire ? "New hire" : "Deal closed"}</p>
       {typeof document !== "undefined" && createPortal(
         <div className={`celebration-screen-burst celebration-screen-burst--${kind}`} aria-hidden="true">
           <span /><span /><span />
@@ -38,6 +42,7 @@ export function CelebrationSpotlight({ kind, title, children, people = [], onDis
         <div className="celebration-spotlight-content" role="status" aria-live="polite" aria-atomic="true">
           <p className="celebration-spotlight-label">{isHire ? "New hire" : "New deal"}</p>
           <p className="celebration-spotlight-title">{title}</p>
+          <p className="celebration-takeover-powerup" aria-hidden="true">{isHire ? "⚡ Team power-up · +1 agent" : "⚡ Power-up · +1 on the board"}</p>
           {children}
         </div>
         <button className="celebration-spotlight-dismiss" type="button" aria-label={`Dismiss ${kind} celebration`} onClick={onDismiss}>

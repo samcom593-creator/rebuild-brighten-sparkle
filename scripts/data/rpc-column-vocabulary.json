@@ -6,6 +6,9 @@
  "_vocabulary_source": "scripts/data/enum-catalog.json (check_vocab + column_enum + enums). Not copied here on purpose, so the two guards read one snapshot and cannot drift.",
  "_uncoverable_why": "Public functions with no named output columns (jsonb / scalar / setof record). A `<row>.<col> === \"lit\"` comparison has nothing to key on for these, so they are structurally uncoverable, not a catalog gap. check-rpc-status-literals.mjs prints the two populations separately so a pass states what it did NOT look at.",
  "uncoverable": {
+  "galaxy_checkin_today": "jsonb",
+  "galaxy_hype_bar": "jsonb",
+  "galaxy_submit_checkin": "jsonb",
   "posted_ethos_policy_review": "jsonb",
   "record_ethos_deal_review": "uuid",
   "_agent_credentials_key": "text",

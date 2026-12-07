@@ -507,6 +507,21 @@ function LeadAssignmentWorkspace() {
   const agents = agentsRoster.roster;
   const agent = agents.find((row) => row.user_id === selectedAgentId);
   const refreshAgents = () => { void agentsRoster.refetch(); };
+  // MP-HYPE: the picked agent's licensed states (same resolver the hourly
+  // refill uses), so a pack can be matched to what they can actually write.
+  const agentStatesQuery = useQuery<string[]>({
+    queryKey: ["lead-agent-states", agent?.agent_id],
+    enabled: Boolean(agent?.agent_id),
+    queryFn: async () => {
+      const { data, error } = await rpc("fn_agent_states_bulk", { p_agent_ids: [agent!.agent_id] });
+      if (error) throw error;
+      const row = ((data ?? []) as Array<{ states: string[] | null }>)[0];
+      return row?.states ?? [];
+    },
+    staleTime: 60_000,
+  });
+  const agentStates = agentStatesQuery.data ?? [];
+  const statesMatchAgent = agentStates.length > 0 && agentStates.length === states.size && agentStates.every((code) => states.has(code));
   // internal-nav-href-allow:auth-recovery — a dead/stale session needs a full app reboot, not an in-SPA nav that keeps the broken client in memory.
   const goLogin = () => window.location.assign("/login");
 
@@ -926,6 +941,21 @@ function LeadAssignmentWorkspace() {
               <RotateCcw className={cn("h-4 w-4", agentsRoster.isFetching && "animate-spin")} />
             </Button>
           </div>
+          {agent && agentStatesQuery.isSuccess && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {agentStates.length ? (
+                <>
+                  <span className="text-muted-foreground">Licensed in <span className="font-medium text-foreground">{agentStates.join(", ")}</span></span>
+                  <Button type="button" size="sm" variant={statesMatchAgent ? "secondary" : "outline"} className="h-8"
+                    disabled={statesMatchAgent} onClick={() => setStates(new Set(agentStates))}>
+                    {statesMatchAgent ? "Filtered to their states" : "Filter to their states"}
+                  </Button>
+                </>
+              ) : (
+                <span className="text-amber-500">No license state on file for {agent.display_name} yet.</span>
+              )}
+            </div>
+          )}
 
           {agents.length === 0 && !agentsRoster.isLoading && !agentsRoster.isError && (
             <p className="text-sm text-muted-foreground">No agents are currently eligible to receive leads.</p>

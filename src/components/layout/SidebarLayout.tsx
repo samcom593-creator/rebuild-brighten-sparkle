@@ -6,6 +6,8 @@ import { TopBar } from "./TopBar";
 import { NotificationBell } from "./NotificationBell";
 import { agentCloudBreadcrumb } from "./agentCloudNavigation";
 import { AmbientBubbles } from "./AmbientBubbles";
+import { CompetitionNav } from "@/components/competition/CompetitionNav";
+import "@/styles/galaxy-competition.css";
 import { ScrollProgress } from "./ScrollProgress";
 import { PhonePromptBanner } from "@/components/dashboard/PhonePromptBanner";
 import { Button } from "@/components/ui/button";
@@ -22,6 +24,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
 import { DemoNumberEditorButton } from "@/components/demo/ProductionDemoProvider";
 import "@/styles/galaxy-workspace.css";
+import "@/styles/workspace-motion.css";
 
 const GlobalSidebar = lazy(() =>
   import("./GlobalSidebar").then((m) => ({ default: m.GlobalSidebar })),
@@ -152,6 +155,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         {isDesktop && <TopBar />}
         <div className="apex-content-frame px-3 py-3 sm:p-4 lg:p-5">
           <DecemberWorkspaceDate />
+          <CompetitionNav />
           <PageContent showPhoneBanner={showPhoneBanner}>
             {children}
           </PageContent>

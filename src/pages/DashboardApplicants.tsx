@@ -86,8 +86,6 @@ import { APPLICATION_RECORD_TYPE } from "@/shared/api/applicationRecordType";
 import { RecruitingWorkspaceNav } from "@/components/recruiting/RecruitingWorkspaceNav";
 import { RecruitingCommandHero } from "@/components/recruiting/RecruitingCommandHero";
 import { NoHireLeftBehindPanel } from "@/components/recruiting/NoHireLeftBehindPanel";
-import { RecruitingWorklist } from "@/components/pipeline/worklist/RecruitingWorklist";
-import { RecruitSlaQueue } from "@/components/pipeline/worklist/RecruitSlaQueue";
 import { RecruitingIncomeEstimateCard } from "@/components/dashboard/RecruitingIncomeEstimateCard";
 
 interface Application {
@@ -255,27 +253,7 @@ function licenseTrust(app: Application): LicenseTrust {
   return { level: "claimed_bare", label: "unverified", tint: "text-muted-foreground", title: "Self-reported licensed — no NPN on file yet. Hover/verify before relying on it." };
 }
 
-/**
- * /dashboard/recruiting — APEX OS §5: the recruiting worklist is the default view.
- * `?view=classic` keeps the previous applicants table (terminate/restore, scoring,
- * interviews, speed-to-lead) reachable while its capabilities move into the worklist.
- */
-export default function DashboardApplicants() {
-  const [searchParams] = useSearchParams();
-  const { isAdmin, isManager, isVaManager, isVa } = useAuth();
-  if (searchParams.get("view") === "classic") return <ApplicantsClassicView />;
-  return (
-    <div className="page-enter w-full space-y-5 pb-24">
-      <RecruitingWorkspaceNav />
-      {/* WP3: the SLA queue is the first thing staff see; rows open the person below. */}
-      {(isAdmin || isManager || isVaManager || isVa) && <RecruitSlaQueue />}
-      <RecruitingWorklist />
-      {(isAdmin || isManager || isVaManager || isVa) && <NoHireLeftBehindPanel />}
-    </div>
-  );
-}
-
-function ApplicantsClassicView() {
+export default function ApplicantsClassicView() {
   const { user, isAdmin, isManager, isVaManager, isVa, isRecruiter } = useAuth();
   // VA ops staff (2026-07-27): backed by applications_va_read/_va_update RLS.
   // They see the full queue like admins — they have no agents row to scope by.

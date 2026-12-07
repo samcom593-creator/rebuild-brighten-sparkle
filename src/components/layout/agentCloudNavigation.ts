@@ -291,6 +291,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       { label: "Agent Duplicates", href: "/admin/agent-duplicates", icon: IdCard, adminOnly: true },
       { label: "Strikes", href: "/dashboard/strikes", icon: Shield, adminOnly: true },
       // MP-302: subscriptions, integrations and what is owed, in one place.
+      { label: "ReadyMode calls", href: "/dashboard/readymode", icon: PhoneCall, adminOnly: true },
       { label: "Dialer Commands", href: "/dashboard/dialer-commands", icon: PhoneCall, adminOnly: true, samOnly: true },
       { label: "System", href: "/dashboard/system-health", icon: Activity, adminOnly: true, samOnly: true },
     ],

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { getAvatarUrl } from "@/components/ui/AgentAvatar";
+import { useState, type CSSProperties } from "react";
+import { CelebrationPortrait } from "./CelebrationPortrait";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import "./daily-production-spotlight.css";
 
@@ -13,38 +13,31 @@ export type ProductionSpotlight = {
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const dayLabel = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 
-const boardPageMs = 1500;
+
 
 export function ProductionSpotlightSequence({ result, onClose }: { result: ProductionSpotlight; onClose: () => void }) {
   const winner = result.producer;
   const runners = result.leaders?.filter(row => row.id !== winner.id) ?? [];
   const hasBoard = Boolean(result.leaders?.length);
   const [showWinner, setShowWinner] = useState(false);
-  const [photoFailed, setPhotoFailed] = useState(false);
   const onBoard = hasBoard && !showWinner;
-  const avatar = photoFailed ? null : getAvatarUrl(winner.photo_url);
-  const latestClose = useRef(onClose);
-  useEffect(() => { latestClose.current = onClose; }, [onClose]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (onBoard) setShowWinner(true);
-      else latestClose.current();
-    }, onBoard ? boardPageMs : hasBoard ? 1500 : 3000);
-    return () => window.clearTimeout(timer);
-  }, [onBoard, hasBoard]);
   const date = dayLabel.format(new Date(result.day));
-  return <Dialog open modal={false} onOpenChange={open => { if (!open) onClose(); }}>
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent
       className="daily-spotlight p-0"
-      onOpenAutoFocus={event => event.preventDefault()}
-      onCloseAutoFocus={event => event.preventDefault()}
+      onInteractOutside={event => event.preventDefault()}
     >
       {onBoard ? <div className="daily-spotlight-board">
         <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
         <DialogTitle>Production leaderboard</DialogTitle>
         <DialogDescription>{date} · Posted annual premium</DialogDescription>
         <ol className="daily-spotlight-ranks" aria-label="Ranked producers">
-          <li className="daily-spotlight-rank-first"><span>01</span><b>{winner.name}</b><strong>{money.format(winner.ap)}</strong></li>
+          <li className="daily-spotlight-rank-first">
+            <span>01</span><div className="daily-spotlight-board-winner">
+              <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
+              <div><small>Top Producer</small><b>{winner.name}</b></div>
+            </div><strong>{money.format(winner.ap)}</strong>
+          </li>
           {runners.map((person, index) =>
             <li key={person.id} value={index + 2} className="daily-spotlight-runner" style={{ "--drop-delay": `${index * 65}ms` } as CSSProperties}>
               <span>{String(index + 2).padStart(2, "0")}</span><b>{person.name}</b><strong>{money.format(person.ap)}</strong>
@@ -55,7 +48,7 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         </div>
       </div> : <div className="daily-spotlight-reveal">
         <div className="daily-spotlight-portrait" aria-hidden="true">
-          {avatar && <img src={avatar} alt="" decoding="async" fetchPriority="low" onError={() => setPhotoFailed(true)} referrerPolicy="no-referrer" />}
+          <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
         </div>
         <div className="daily-spotlight-copy">
           <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
@@ -63,6 +56,7 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
           <p className="daily-spotlight-name">{winner.name}</p>
           <p className="daily-spotlight-ap">{money.format(winner.ap)}</p>
           <DialogDescription>{winner.deals} posted {winner.deals === 1 ? "deal" : "deals"} · {date} · Annual premium</DialogDescription>
+          {hasBoard && <button type="button" onClick={() => setShowWinner(false)}>View leaderboard</button>}
         </div>
       </div>}
     </DialogContent>

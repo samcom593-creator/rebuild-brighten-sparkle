@@ -38,7 +38,7 @@ export function ProtectedRoute({
   allowPresenters = false,
   allowRoles,
 }: ProtectedRouteProps) {
-  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole, rolesUnavailable, retryRoles, workspacePending } = useAuth();
+  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole, rolesUnavailable, retryRoles, workspacePending, signOut } = useAuth();
   const location = useLocation();
   const [isPresenter, setIsPresenter] = useState(false);
   const [presenterLoading, setPresenterLoading] = useState(false);
@@ -141,6 +141,7 @@ export function ProtectedRoute({
             <h1 className="text-xl font-semibold">Account access couldn’t be checked</h1>
             <p className="mt-2 text-sm text-muted-foreground">Your session is still signed in. Retry to check your access.</p>
           </div>
+          <Button type="button" variant="ghost" onClick={() => void signOut()}>Sign out</Button>
           <Button type="button" onClick={retryRoles} disabled={isLoading}>
             {isLoading ? "Checking access…" : "Retry access check"}
           </Button>
@@ -149,7 +150,7 @@ export function ProtectedRoute({
     );
   }
 
-  if (workspacePending) return <main className="mx-auto max-w-3xl px-4 py-8"><Suspense fallback={<PageSkeleton />}><ApplicantHome /></Suspense></main>;
+  if (workspacePending) return <Suspense fallback={<PageSkeleton />}><ApplicantHome key={user.id} /></Suspense>;
 
   // Admin required but user is not admin (or manager/presenter/allowed-role when opted-in).
   // Say so instead of bouncing to another home (the silent redirect went away on

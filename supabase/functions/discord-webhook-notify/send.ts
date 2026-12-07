@@ -10,6 +10,8 @@
 //
 // Pure module (no Deno.serve, no Supabase client) so the deno test can drive it.
 
+import { DiscordReceiptMissingError, isDiscordMessageId } from "../_shared/discord-message-receipt.ts";
+
 export const DEAD_WEBHOOK_CODES: Readonly<Record<number, number>> = {
   404: 10015, // Unknown Webhook
   401: 50027, // Invalid Webhook Token
@@ -26,6 +28,7 @@ export class WebhookDeadError extends Error {
 export type SendDeps = {
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
+  editMessageId?: string;
   attachments?: ReadonlyArray<{ name: string; blob: Blob }>;
 };
 
@@ -44,14 +47,17 @@ export async function sendToDiscord(
   webhookUrl: string,
   payload: Record<string, unknown>,
   deps: SendDeps = {},
-): Promise<{ httpStatus: number; messageId: string | null }> {
+): Promise<{ httpStatus: number; messageId: string }> {
   const fetchImpl = deps.fetchImpl ?? fetch;
   const sleep = deps.sleep ?? defaultSleep;
   const backoff = [0, 800, 2000, 5000];
   for (let attempt = 0; attempt < 4; attempt++) {
     if (attempt > 0) await sleep(backoff[attempt]);
     const target = new URL(webhookUrl);
-    target.searchParams.set("wait", "true");
+    if (deps.editMessageId !== undefined) {
+      if (!isDiscordMessageId(deps.editMessageId)) throw new Error("Invalid Discord message receipt");
+      target.pathname += "/messages/" + deps.editMessageId;
+    } else target.searchParams.set("wait", "true");
     const form = deps.attachments?.length ? new FormData() : null;
     if (form) {
       const attachments = deps.attachments!;
@@ -59,7 +65,7 @@ export async function sendToDiscord(
       attachments.forEach((file, id) => form.append(`files[${id}]`, file.blob, file.name));
     }
     const res = await fetchImpl(target.toString(), {
-      method: "POST",
+      method: deps.editMessageId ? "PATCH" : "POST",
       headers: form ? undefined : { "Content-Type": "application/json" },
       body: form ?? JSON.stringify(payload),
     });
@@ -69,14 +75,21 @@ export async function sendToDiscord(
       await sleep(wait);
       continue;
     }
-    if (res.ok || res.status === 204) {
-      const body = await res.text();
-      let messageId: string | null = null;
+    if (res.ok) {
+      let messageId: unknown;
       try {
-        messageId = String(JSON.parse(body)?.id ?? "") || null;
-      } catch { // empty-catch-allow:discord-204-has-no-json-body
-        // Discord may return 204 without a response body.
+        const message = await res.json();
+        messageId = message?.id;
+        if (deps.editMessageId && (messageId !== deps.editMessageId ||
+            (typeof payload.content === "string" && message.content !== payload.content) ||
+            (deps.attachments && message.attachments?.length !== deps.attachments.length) ||
+            (Array.isArray(payload.embeds) && payload.embeds[0]?.description !== message.embeds?.[0]?.description))) {
+          throw new DiscordReceiptMissingError();
+        }
+      } catch {
+        throw new DiscordReceiptMissingError();
       }
+      if (!isDiscordMessageId(messageId)) throw new DiscordReceiptMissingError();
       return { httpStatus: res.status, messageId };
     }
     const text = await res.text().catch(() => "");

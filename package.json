@@ -185,6 +185,7 @@
     "check:unit-tests-wired": "node scripts/check-unit-tests-wired.mjs",
     "check:native-deals": "node scripts/check-native-deals.mjs",
     "check:typecheck-authority": "node scripts/check-typecheck-authority.mjs",
+    "check:typecheck-authority-selftest": "node scripts/check-typecheck-authority.mjs --selftest",
     "check:control-font": "node scripts/check-control-font.mjs",
     "check:brand-literals": "node scripts/check-brand-literals.mjs",
     "check:manifest-brand": "node scripts/check-manifest-brand.mjs",

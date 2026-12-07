@@ -1,3 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
+import { RequiredSalesCourse } from "@/components/course/RequiredSalesCourse";
+import { readSalesCourse } from "@/lib/requiredSalesCourse";
+import { AgentTrainingVideo } from "@/components/onboarding/AgentTrainingVideo";
+import { FIELD_GUIDE } from "@/lib/onboardingMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveTrainingIdentity } from "@/lib/trainingIdentity";
 import { emailPattern } from "@/lib/like-escape";
@@ -20,7 +25,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { CourseQuiz } from "@/components/course/CourseQuiz";
 import { CourseTranscript } from "@/components/course/CourseTranscript";
@@ -48,7 +53,59 @@ function formatDuration(seconds: number | null): string {
   return `${minutes} min`;
 }
 
+function FieldGuide({ expanded = false }: { expanded?: boolean }) {
+  return (
+      <details id="field-guide" open={expanded || undefined} className="scroll-mt-24 rounded-xl border border-primary/25 bg-card p-4">
+        <summary className="cursor-pointer font-semibold">{FIELD_GUIDE.title} · {FIELD_GUIDE.durationLabel}</summary>
+        <div className="mx-auto mt-3 max-w-3xl space-y-2"><p className="text-sm text-muted-foreground">{FIELD_GUIDE.description}</p><AgentTrainingVideo film={FIELD_GUIDE} /></div>
+      </details>
+  );
+}
+
 export default function CourseCatalog() {
+  const { hash, pathname } = useLocation();
+  if (hash === "#field-guide") {
+    return (
+      <div className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6">
+        <TrainingWorkspaceNav />
+        <FieldGuide expanded />
+        <Button asChild variant="outline"><Link to={pathname}>Open course lessons</Link></Button>
+      </div>
+    );
+  }
+  return <AdmittedCatalog />;
+}
+
+function AdmittedCatalog() {
+  const { user } = useAuth();
+  const [params] = useSearchParams();
+  const curriculum = useQuery({ queryKey: ["required-sales-course", user?.id], queryFn: readSalesCourse, enabled: !!user, staleTime: 60_000 });
+  const ids = useMemo(() => curriculum.data?.modules.map(m => m.id) ?? [], [curriculum.data]);
+  const extra = useQuery({
+    queryKey: ["additional-sales-modules", user?.id, ids],
+    enabled: !!user && ids.length === 6,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("onboarding_modules").select("id").eq("is_active", true);
+      if (error) throw new Error(error.message);
+      return (data ?? []).map(module => module.id).filter(id => !ids.includes(id));
+    },
+  });
+  const requested = params.get("module") ?? "";
+  const additional = params.get("curriculum") === "additional" || (requested && extra.data?.includes(requested));
+  if (additional && extra.data?.length) return <><div className="mx-auto max-w-7xl px-4 pt-3"><Button asChild variant="outline">
+    <Link to={TRAINING_ROUTES.fieldCourse}>Return to required sales course</Link></Button></div><CourseLessons requiredIds={ids} /></>;
+  return <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6">
+    <TrainingWorkspaceNav />
+    <h1 className="text-3xl font-bold">Free sales course</h1>
+    {!!extra.data?.length && <Button asChild variant="outline"><Link to="?curriculum=additional">Additional sales lessons</Link></Button>}
+    {extra.isError && <p role="alert">Additional sales lessons couldn’t load. <Button variant="ghost" onClick={() => void extra.refetch()}>Retry</Button></p>}
+    <RequiredSalesCourse />
+    <FieldGuide />
+  </main>;
+}
+
+function CourseLessons({ requiredIds }: { requiredIds: string[] }) {
   const brand = resolveBrand();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -204,7 +261,7 @@ export default function CourseCatalog() {
     canReviewCourse,
     reviewMode,
     setReviewMode,
-  } = useOnboardingCourse(agentId);
+  } = useOnboardingCourse(agentId, requiredIds);
 
   useEffect(() => {
     if (identityLoading || loading || loadError || resumeSelectedRef.current || modules.length === 0) return;
@@ -311,6 +368,7 @@ export default function CourseCatalog() {
         </Link>
       </Button>
 
+      <FieldGuide />
       <motion.section
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -365,7 +423,7 @@ export default function CourseCatalog() {
           <Award className="h-6 w-6 shrink-0" />
           <div>
             <p className="font-bold">Course complete — you cleared every knowledge check.</p>
-            <p className="text-sm opacity-80">Your launch roadmap will show the next receipt-backed milestone.</p>
+            <Button asChild variant="link" className="h-auto px-0"><Link to={FIELD_GUIDE.path}>Watch {FIELD_GUIDE.title}</Link></Button>
           </div>
         </div>
       )}

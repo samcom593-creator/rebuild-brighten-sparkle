@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 // send-calendly-invite edge function (MP-224)
 // Sends a personal Calendly invite to unlicensed applicants via Resend.
 //
@@ -36,7 +37,7 @@ const corsHeaders = {
 const SOURCE_RUN = "calendly-invite";
 const FROM = "Sam James <sam@galaxyfinancial.org>";
 const SUBJECT = "Personal invite from Samuel James — let's talk about your career";
-const CALENDLY_URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const CALENDLY_URL = SCHEDULING_LINKS.licensed;
 const RESEND_SEND_URL = "https://api.resend.com/emails";
 const DEFAULT_BATCH = 25;
 const MAX_BATCH = 200;
@@ -97,7 +98,7 @@ function buildHtml(firstName: string): string {
                 Sam James here, Managing Partner at Galaxy Financial. I personally read every application that comes through, and yours caught my eye.
               </p>
               <p style="font-size:16px;line-height:1.65;margin:0 0 16px;color:#1a1a1a;">
-                I want to spend 15 minutes with you on a call — no pitch, no pressure. Just a straight conversation about where you are, where you want to go, and whether what we're building at Galaxy actually fits.
+                I want to spend 10 minutes with you on a call. No pitch, no pressure, just a straight conversation about where you are, where you want to go, and whether what we're building at Galaxy actually fits.
               </p>
               <p style="font-size:16px;line-height:1.65;margin:0 0 20px;color:#1a1a1a;">
                 Pick a time that works for you and lock it in below:

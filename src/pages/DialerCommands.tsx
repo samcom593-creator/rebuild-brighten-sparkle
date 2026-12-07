@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
 import { Activity, ArrowUpRight, ListChecks, PhoneCall, RefreshCw, Users } from "lucide-react";
+import { RaceMeter } from "@/components/competition/RaceMeter";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Input } from "@/components/ui/input";
@@ -273,9 +274,12 @@ function CommandWorkspace({ userId }: { userId: string }) {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={board.isFetching}
             onClick={() => void board.refetch()}><RefreshCw className="mr-1 size-4" /> Refresh</Button>
-          <Button asChild variant="outline" size="sm"><Link to="/dashboard/readymode">Readymode reporting</Link></Button>
+          <Button asChild variant="outline" size="sm"><Link to="/dashboard/readymode">ReadyMode calls</Link></Button>
         </div>
       </header>
+      {board.isSuccess && history.some(command => command.status !== "canceled") && <RaceMeter title="Dialer command progress" tone="blue"
+        value={history.filter(command => command.status === "verified").length} target={history.filter(command => command.status !== "canceled").length}
+        detail="Verified commands in the current list · canceled commands excluded" />}
       <div className="grid gap-3 sm:grid-cols-3">
         <GlassCard className="space-y-1 p-4">
           <p className="flex items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" /> Agent seats</p>

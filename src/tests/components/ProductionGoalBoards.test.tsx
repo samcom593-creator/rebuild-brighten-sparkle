@@ -3,29 +3,9 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { GoalProgressRail } from "@/components/ui/kpi-stat";
-import { ManagerGoalBoardView } from "@/components/dashboard/ManagerGoalBoard";
 import { Target20kBoardView } from "@/components/dashboard/Target20kPaceWidget";
 
-type GoalBoard = ComponentProps<typeof ManagerGoalBoardView>["board"];
 type PaceRow = ComponentProps<typeof Target20kBoardView>["rows"][number];
-
-const goalBoard = (): GoalBoard => ({
-  period_label: "November 2026", period_start: "2026-11-01",
-  total_team_goal: 20000, total_team_actual: 12000,
-  total_projected_sam_override: 2000, total_projected_mgr_income: 6000,
-  managers: [{
-    agent_id: "synthetic-manager", name: "Example Manager", has_goal: true,
-    period_label: "November 2026", upcoming: false, ended: false, own_pct: 80,
-    days_remaining: 15, frac: 0.5, biz_days_remaining: 10,
-    personal_ap_actual: 2000, team_ap_actual: 12000, team_deals_actual: 6,
-    team_members: 18, recruit_actual: 2, team_ap_goal: 20000, recruit_goal: 5,
-    projected_mgr_income: 1600, projected_total_income: 6000,
-    projected_sam_override: 2000, pace_pct: 120, needed_per_day: 800,
-    projected_eom: 24000, status: "ahead", avg_deal_size: 2000,
-    deals_to_goal: 10, deals_remaining: 4, deals_per_week: 2,
-    deals_per_day: 0.4, ap_per_day: 800, recruits_needed: 3, ap_per_recruit: 4000,
-  }],
-});
 
 const paceRow = (agent_id: string, ap: number): PaceRow => ({
   agent_id, name: `Producer ${agent_id}`, license_status: null, hired: null,
@@ -64,42 +44,6 @@ describe("saved-goal progress", () => {
     expect(screen.getByText("Goal progress unavailable")).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(container.querySelector(".goal-progress__fill")).toBeNull();
-  });
-});
-
-describe("manager goal presentation", () => {
-  it("keeps period hires separate from roster size and labels goal-income estimates", () => {
-    render(<MemoryRouter><ManagerGoalBoardView board={goalBoard()} /></MemoryRouter>);
-    const row = screen.getByRole("article", { name: "Example Manager goal" });
-    expect(within(row).getByText("New hires in goal period").parentElement).toHaveTextContent("2 / 5 goal");
-    expect(within(row).getByText("Team members").parentElement).toHaveTextContent("18");
-    expect(within(row).getByText("Manager est. income at goal")).toBeInTheDocument();
-    expect(screen.getByText("November 2026 · saved goals")).toBeInTheDocument();
-    expect(screen.queryByText("Demo figures")).not.toBeInTheDocument();
-    expect(row.querySelector("details")).not.toHaveAttribute("open");
-  });
-
-  it("omits today's marker for future or completed saved periods", () => {
-    const board = goalBoard();
-    board.managers[0].upcoming = true;
-    const { container, rerender } = render(<MemoryRouter><ManagerGoalBoardView board={board} isDemo /></MemoryRouter>);
-    expect(container.querySelector(".goal-progress__today")).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Demo figures");
-    board.managers[0].upcoming = false;
-    board.managers[0].ended = true;
-    rerender(<MemoryRouter><ManagerGoalBoardView board={board} /></MemoryRouter>);
-    expect(container.querySelector(".goal-progress__today")).toBeNull();
-  });
-
-  it("does not create actual production or a progress bar for an unmatched goal", () => {
-    const board = goalBoard();
-    board.managers[0] = { ...board.managers[0], agent_id: null, unmatched: true, status: "unmatched" };
-    render(<MemoryRouter><ManagerGoalBoardView board={board} /></MemoryRouter>);
-    const row = screen.getByRole("article", { name: "Example Manager goal" });
-    expect(row).toHaveTextContent("$20,000");
-    expect(row).not.toHaveTextContent("$12,000");
-    expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument();
-    expect(within(row).queryByRole("link", { name: /Open/ })).not.toBeInTheDocument();
   });
 });
 

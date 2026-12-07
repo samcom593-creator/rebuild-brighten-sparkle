@@ -1,6 +1,7 @@
 // Native APEX recruiting interview pipeline.
 // Reads and writes the proven hh_* tables without leaving the APEX product.
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 
@@ -486,6 +487,8 @@ async function listOnboardingCalls(actor: Actor) {
 }
 
 serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "GET" && req.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), {

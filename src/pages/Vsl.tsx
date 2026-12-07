@@ -55,12 +55,13 @@ export default function Vsl() {
               preload="metadata"
               poster={video.poster}
               aria-label={video.title}
-              onError={playback.onError}
+              onError={event => { if (event.target === event.currentTarget) playback.onError(); }}
               onCanPlay={playback.onCanPlay}
               onPlay={() => trackRecruitingEvent("hero_vsl_play", { video: analyticsId, position: "vsl" })}
               className="absolute inset-0 h-full w-full bg-black object-contain"
             >
-              <source src={video.src} type="video/mp4" onError={playback.onError} />
+              <source src={video.src} type="video/mp4" />
+              <source src={video.backupSrc} type="video/mp4" onError={playback.onError} />
               <track kind="captions" src={video.captions} srcLang="en" label="English" />
               Your browser cannot play this video. You can still use the application link below.
             </video>

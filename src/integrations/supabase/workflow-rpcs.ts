@@ -11,8 +11,37 @@ export interface PendingPolicyNumber {
   lead_id: string | null;
 }
 
+export interface OrientationStatus {
+  track: "licensed" | "unlicensed" | null;
+  film: "licensed-handoff" | "field-guide" | "licensing-roadmap" | "new-agent-welcome" | null;
+  position: number;
+  orientation_complete?: boolean;
+  sales_complete?: boolean;
+  sales_passed_count?: number;
+  workspace_eligible?: boolean;
+  admitted?: boolean;
+  training_required?: boolean;
+}
+
+export interface LeadAccessStatus {
+  allowed: boolean;
+  workspace_eligible: boolean;
+  license_verified: boolean;
+  license_required: boolean;
+  course_complete: boolean;
+  course_required: boolean;
+  course_passed_count: number;
+  has_recorded_sale: boolean;
+}
+
 /** Authored migration contracts kept separate from the generated database snapshot. */
 export interface WorkflowFunctions {
+  galaxy_lead_access: { Args: undefined; Returns: LeadAccessStatus };
+  galaxy_orientation_status: { Args: undefined; Returns: OrientationStatus };
+  galaxy_orientation_checkpoint: {
+    Args: { p_film: NonNullable<OrientationStatus["film"]>; p_position: number };
+    Returns: OrientationStatus;
+  };
   training_canonical_self_id: { Args: undefined; Returns: string };
   training_progress_access: { Args: undefined; Returns: Json };
   save_hub_course_progress: {

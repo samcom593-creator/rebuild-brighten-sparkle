@@ -4,6 +4,9 @@ import { privateHandoffIntent } from "../../../supabase/functions/manychat-webho
 describe("unmatched recruiting messages", () => {
   it("captures the three screenshot handoffs without marking final expense as license proof", () => {
     expect(privateHandoffIntent("I’m licensed life and health what I gotta do to work with you", false)).toBe("licensed");
+    expect(privateHandoffIntent("Licensed", false)).toBe("licensed");
+    expect(privateHandoffIntent("I'm a licensed producer", false)).toBe("licensed");
+    expect(privateHandoffIntent("I sell final expense", false)).toBe("opportunity");
     expect(privateHandoffIntent("FE mostly", false)).toBe("opportunity");
     expect(privateHandoffIntent("202-555-0164. Can call tomorrow or text a link", false)).toBe("opportunity");
   });

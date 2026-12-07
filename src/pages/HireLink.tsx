@@ -1,3 +1,4 @@
+import { LicensedHandoff } from "@/components/onboarding/AgentTrainingVideo";
 /**
  * /hire/:token — MP-233 magic hire link.
  *
@@ -43,6 +44,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { US_STATES } from "@/lib/constants";
 import ReleaseQuestion, { emptyRelease, releasePayload } from "@/components/contracting/ReleaseQuestion";
 import { MGN_CONTRACTING_URL, safeMgnUrl } from "@/lib/contractingLinks";
+import { readOrientation } from "@/lib/orientationProgress";
 import { loginTokenFromRedirect, signInWithLoginToken } from "@/lib/magicLoginSession";
 import {
   PostSubmitOnboardingVideo,
@@ -107,6 +109,7 @@ export default function HireLink() {
   const [licensedHire, setLicensedHire] = useState<boolean | null>(null);
   const [lockedLicenseStatus, setLockedLicenseStatus] = useState<"licensed" | "unlicensed" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [licensedDestination, setLicensedDestination] = useState<string | null>(null);
   const onboardingPlayerRef = useRef<PostSubmitOnboardingVideoHandle>(null);
 
   useEffect(() => {
@@ -184,7 +187,7 @@ export default function HireLink() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!token || !canSubmit || submitting) return;
-    const onboardingPrepared = onboardingPlayerRef.current?.prepare() ?? false;
+    const onboardingPrepared = licensedHire !== true && (onboardingPlayerRef.current?.prepare() ?? false);
     setSubmitting(true);
     try {
       const { data, error } = await supabase.functions.invoke(
@@ -249,12 +252,25 @@ export default function HireLink() {
       // it for good (Danon Turner, 2026-11-10). If this fails, nextUrl stays
       // /magic-login?token=… and that page retries.
       const loginToken = loginTokenFromRedirect(redirect);
-      if (loginToken && (await signInWithLoginToken(loginToken))) {
+      const signedIn = !!loginToken && await signInWithLoginToken(loginToken);
+      if (signedIn) {
         nextUrl = "/agent-portal?welcome=1";
       }
       if (data.license_path === "licensed") {
         const hub = safeMgnUrl(data.mgn_url) ?? MGN_CONTRACTING_URL;
         nextUrl = loginToken && nextUrl === redirect ? `${nextUrl}&mgn=${encodeURIComponent(hub)}` : hub;
+        if (onboardingPrepared) await onboardingPlayerRef.current?.cancel();
+        setLicensedDestination(nextUrl);
+        return;
+      }
+      if (signedIn && onboardingPrepared) {
+        // A signed-in hire can start the saved licensing pair immediately.
+        const orientation = await readOrientation().catch(() => null); // empty-catch-allow:public-welcome-fallback; workspace still checks saved progress
+        if (orientation?.track === "unlicensed" && orientation.film) {
+          await onboardingPlayerRef.current?.cancel();
+          finishHire(nextUrl);
+          return;
+        }
       }
       if (onboardingPrepared) {
         await onboardingPlayerRef.current?.start(nextUrl);
@@ -277,6 +293,9 @@ export default function HireLink() {
   const offerExceptions = offeredTerms?.carrier_exceptions ?? [];
   const showOffer = offerComp != null || offerExceptions.length > 0 || !!offeredTerms?.upline_name;
 
+  if (licensedDestination) {
+    return <main className="mx-auto max-w-2xl px-4 py-10"><LicensedHandoff agentEmail={email} onContinue={() => finishHire(licensedDestination)} /></main>;
+  }
   if (invalid === "invite_already_used" && token) {
     return <ActivatedLinkResume token={token} />;
   }

@@ -1,3 +1,5 @@
+import { ContactRow } from "@/components/dashboard/DashboardContactActions";
+import { useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
@@ -28,7 +30,7 @@ const accountLabels = {
   complete: "Account form complete",
 } satisfies Record<NonNullable<HireFollowUp["account_state"]>, string>;
 
-export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false }: { start: string; end: string; viewer?: string; licensedOnly?: boolean }) {
+export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false, withContacts = false }: { start: string; end: string; viewer?: string; licensedOnly?: boolean; withContacts?: boolean }) {
   const query = useQuery({
     queryKey: ["owner-hire-followup-roster", viewer, start, end],
     enabled: Boolean(viewer),
@@ -49,6 +51,7 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false }:
   });
 
   const hires = query.data?.hires.filter((hire) => !licensedOnly || hire.licensed) ?? [];
+  const contacts = useDashboardContacts(withContacts ? viewer : undefined, hires.filter((hire) => hire.active).map((hire) => hire.agent_id));
   const title = licensedOnly ? "Today's licensed hires" : "Hire follow-ups";
 
   return (
@@ -74,6 +77,7 @@ export function HireFollowUpRoster({ start, end, viewer, licensedOnly = false }:
                   <ProductionFollowUpEditor id={hire.agent_id} name={hire.name} today={query.data.today}
                     due={hire.follow_up_on} note={hire.follow_up_note} />
                 )}
+                {withContacts && viewer && hire.active && <div className="sm:col-span-2"><ContactRow query={contacts} viewer={viewer} id={hire.agent_id} today={query.data.today} /></div>}
               </li>
             ))}
             {hires.length === 0 && <li className="py-2 text-sm text-muted-foreground">{licensedOnly ? "No confirmed licensed hires today." : "No confirmed hires in this date range."}</li>}

@@ -5,6 +5,7 @@
 //
 // The Todoist token lives in system_settings.todoist_api_token and is only ever read here, with the service role.
 // Only tasks recorded in day_plan_todoist_map are ever updated or deleted, so Sam's own Todoist tasks are never touched.
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { buildDesired, planSync, type MapRow, type PlanTask } from "../_shared/myday-sync.ts";
 
@@ -19,6 +20,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
 

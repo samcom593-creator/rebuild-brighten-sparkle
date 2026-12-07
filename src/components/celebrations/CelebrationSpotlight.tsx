@@ -2,15 +2,17 @@ import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Trophy, UserRoundPlus, X } from "lucide-react";
 import "./celebration-spotlight.css";
+import { CelebrationPortrait } from "./CelebrationPortrait";
 
 interface CelebrationSpotlightProps {
   kind: "deal" | "hire";
   title: string;
   children: ReactNode;
+  people?: { id: string; name: string }[];
   onDismiss: () => void;
 }
 
-export function CelebrationSpotlight({ kind, title, children, onDismiss }: CelebrationSpotlightProps) {
+export function CelebrationSpotlight({ kind, title, children, people = [], onDismiss }: CelebrationSpotlightProps) {
   const isHire = kind === "hire";
   const Icon = isHire ? UserRoundPlus : Trophy;
   useEffect(() => {
@@ -31,7 +33,7 @@ export function CelebrationSpotlight({ kind, title, children, onDismiss }: Celeb
           {Array.from({ length: 8 }, (_, index) => <span key={index} />)}
         </div>
         <div className="celebration-spotlight-emblem" aria-hidden="true">
-          <Icon size={32} strokeWidth={1.7} />
+          {people.length ? people.slice(0, 3).map(person => <CelebrationPortrait key={person.id} {...person} />) : <Icon size={32} strokeWidth={1.7} />}
         </div>
         <div className="celebration-spotlight-content" role="status" aria-live="polite" aria-atomic="true">
           <p className="celebration-spotlight-label">{isHire ? "New hire" : "New deal"}</p>

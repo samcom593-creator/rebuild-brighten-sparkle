@@ -54,7 +54,7 @@ export function validateCandidate(pr, sha) {
     throw new Error("Expected an open, ready, same-repository main PR at the exact supplied commit.");
   }
   const verify = pr.statusCheckRollup.filter(c => c.name === "verify" && c.workflowName === "Verify core checks");
-  const preview = pr.statusCheckRollup.filter(c => c.context === "Vercel");
+  const preview = pr.statusCheckRollup.filter(c => c.context === "Vercel" || c.context === "Vercel – rebuild-brighten-sparkle");
   if (!verify.length || verify.some(c => c.conclusion !== "SUCCESS") || !preview.length || preview.some(c => c.state !== "SUCCESS")) {
     throw new Error("The required test suite and Vercel preview must both pass on this commit.");
   }

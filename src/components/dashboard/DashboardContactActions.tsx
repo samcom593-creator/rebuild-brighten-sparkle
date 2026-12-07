@@ -4,6 +4,7 @@ import { useSaveDashboardContact, type useDashboardContacts, type ContactCard } 
 import { businessDateKey } from "@/lib/businessClock";
 import { instagramProfileLink } from "@/lib/instagram";
 import { errorMessage } from "@/lib/queryState";
+import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
 
 const TeamCallLog = lazy(() => import("./TeamCallLog"));
 
@@ -46,10 +47,10 @@ export function DashboardContactActions({ viewer, card, today }: {
   }
   return <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/70 pt-1.5 animate-in fade-in slide-in-from-bottom-1 duration-300">
     {phone && <>
-      <a className={phoneStyle} href={`tel:${phone}`} aria-label={`Call ${card.name}`}><Phone className="size-4" aria-hidden />Call</a>
-      <a className={phoneStyle} href={`sms:${phone}`} aria-label={`Text ${card.name}`}><MessageSquare className="size-4" aria-hidden />Text</a>
-      <a className={phoneStyle} href={`sms:${phone}?&body=${encodeURIComponent(comeBackText(card.name))}`} aria-label={`Text ${card.name} their login link`}><Link2 className="size-4" aria-hidden />Send link</a>
-      <a className={phoneStyle} href={`sms:${phone}?&body=${encodeURIComponent(contractingText(card.name))}`} aria-label={`Text ${card.name} the contracting link`}><FileSignature className="size-4" aria-hidden />Contracting link</a>
+      <a className={phoneStyle} href={phoneHref(phone) ?? undefined} {...contactLinkProps(phoneHref(phone))} aria-label={`Call ${card.name}`}><Phone className="size-4" aria-hidden />Call</a>
+      <a className={phoneStyle} href={smsHref(phone) ?? undefined} {...contactLinkProps(smsHref(phone))} aria-label={`Text ${card.name}`}><MessageSquare className="size-4" aria-hidden />Text</a>
+      <a className={phoneStyle} href={smsHref(phone, comeBackText(card.name)) ?? undefined} {...contactLinkProps(smsHref(phone, comeBackText(card.name)))} aria-label={`Text ${card.name} their login link`}><Link2 className="size-4" aria-hidden />Send link</a>
+      <a className={phoneStyle} href={smsHref(phone, contractingText(card.name)) ?? undefined} {...contactLinkProps(smsHref(phone, contractingText(card.name)))} aria-label={`Text ${card.name} the contracting link`}><FileSignature className="size-4" aria-hidden />Contracting link</a>
     </>}
     {instagram && <a href={instagram.href} target="_blank" rel="noopener noreferrer"
       aria-label={`Open @${instagram.handle} on Instagram`} title={`Open @${instagram.handle} on Instagram`}

@@ -22,14 +22,14 @@ function openSpotlight(fallback?: string) {
 }
 
 describe("daily production spotlight", () => {
-  it("gives the first visible visit five seconds and remembers it across remounts", async () => {
+  it("keeps the first visible visit open until dismissed and remembers dismissal", async () => {
     const timeout = vi.spyOn(window, "setTimeout");
     const view = openSpotlight();
     expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
     expect(screen.getByText("$8,500")).toBeInTheDocument();
     const expiry = timeout.mock.calls.find(([, delay]) => delay === 3000);
-    expect(expiry).toBeDefined();
-    act(() => { (expiry?.[0] as () => void)(); });
+    expect(expiry).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     view.unmount();
     const calls = context.calls;
@@ -40,7 +40,7 @@ describe("daily production spotlight", () => {
     timeout.mockRestore();
   });
 
-  it("shows all nine producers and completes its winner reveal in three seconds", () => {
+  it("shows all nine producers and keeps both pages open until the viewer acts", () => {
     vi.useFakeTimers();
     try {
       const leaders = Array.from({ length: 9 }, (_, i) => ({ id: String(i), name: "Producer " + (i + 1), ap: 9000 - i * 1000, deals: 9 - i }));
@@ -50,14 +50,17 @@ describe("daily production spotlight", () => {
       expect(screen.getByText("Producer 5")).toBeVisible();
 
       expect(screen.getByText("Producer 9")).toBeVisible();
-      expect(screen.getByText("Producer 1")).toBeVisible();
-      act(() => vi.advanceTimersByTime(1500));
+      expect(screen.getAllByText("Producer 1")[0]).toBeVisible();
+      act(() => vi.advanceTimersByTime(60000));
+      expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Show top producer" }));
       expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
       expect(screen.queryByText("Producer 9")).toBeNull();
-      expect(screen.getByText("Producer 1")).toBeVisible();
+      expect(screen.getAllByText("Producer 1")[0]).toBeVisible();
       act(() => vi.advanceTimersByTime(1499));
       expect(close).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(1));
+      act(() => vi.advanceTimersByTime(60000));
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
       expect(close).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }
   });
@@ -79,20 +82,11 @@ describe("daily production spotlight", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("leaves focus and pointer access with the page while the intro plays", () => {
-    const followLink = vi.fn();
+  it("keeps keyboard focus inside the spotlight until dismissal", () => {
     const producer = { id: "producer", name: "Verified Producer", ap: 8500, deals: 3, photo_url: null };
-    const { rerender } = render(<button onClick={followLink}>Open My Leads</button>);
-    const pageButton = screen.getByRole("button", { name: "Open My Leads" });
-    pageButton.focus();
-    rerender(<>
-      <button onClick={followLink}>Open My Leads</button>
-      <ProductionSpotlightSequence result={{ day: "2026-11-30", producer }} onClose={vi.fn()} />
-    </>);
-    expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
-    expect(document.activeElement).toBe(pageButton);
-    expect(document.body.style.pointerEvents).not.toBe("none");
-    fireEvent.click(pageButton);
-    expect(followLink).toHaveBeenCalledOnce();
+    render(<><button>Open My Leads</button><ProductionSpotlightSequence result={{ day: "2026-11-30", producer }} onClose={vi.fn()} /></>);
+    const dialog = screen.getByRole("dialog", { name: "Top Producer" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    expect(screen.queryByRole("button", { name: "Open My Leads" })).toBeNull();
   });
 });

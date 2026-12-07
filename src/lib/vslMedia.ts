@@ -3,26 +3,16 @@ import { LICENSING_VIDEO } from "@/lib/licensingMedia";
 import type { PublicRecruitingTrack } from "@/lib/publicRecruitingFlow";
 
 const VSL_MEDIA_BASE =
-  "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/vsl/2026-09-02";
+  "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/galaxy-orientation/2026-12-02";
 const BRAND = resolveBrand();
 
-/**
- * Canonical media for the public APEX recruiting VSL.
- *
- * Single source of truth, same contract as LICENSING_VIDEO and
- * ONBOARDING_VIDEO: every surface reads from here, so a future re-cut is one
- * file change and every link Sam has already handed out keeps working.
- *
- * durationSeconds is the ffprobe-measured length of the published object
- * (346.112s), not an estimate — the label is derived from it so the two
- * cannot drift the way a hand-typed "6:04" can.
- */
-const DURATION_SECONDS = 346;
+const DURATION_SECONDS = 52;
 
 export const VSL_VIDEO = {
   title: `Why Producers Build With ${BRAND.platformName}`,
   description: `The full ${BRAND.platformName} walkthrough: the platform, the three paths, how production is tracked, and exactly how a licensed producer starts.`,
-  src: `${VSL_MEDIA_BASE}/apex-vsl.mp4`,
+  src: `${VSL_MEDIA_BASE}/producer-overview.mp4`,
+  backupSrc: "/media/agent-training/2026-12-02/producer-overview.mp4",
   captions: "/captions/producer-overview.en.vtt",
   poster: `${VSL_MEDIA_BASE}/galaxy-vsl-poster.jpg`,
   pageUrl: "https://galaxyfinancial.org/vsl",
@@ -62,14 +52,14 @@ export function recruitingVslForTrack(track: PublicRecruitingTrack | null) {
     return {
       video: LICENSING_VIDEO,
       schema: LICENSING_VSL_SCHEMA,
-      analyticsId: "licensing-2026-09-15",
+      analyticsId: "licensing-2026-12-03",
       label: "Licensing walkthrough",
     } as const;
   }
   return {
     video: VSL_VIDEO,
     schema: VSL_VIDEO_SCHEMA,
-    analyticsId: "vsl-2026-09-02",
+    analyticsId: "vsl-2026-12-02",
     label: `${BRAND.shortName} producer overview`,
   } as const;
 }

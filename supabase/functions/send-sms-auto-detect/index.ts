@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 // MP-273: this said @2.50.0, and that pin is why the function was DEAD in prod.
 // esm.sh resolves TRANSITIVE deps at request time, so pinning supabase-js pinned
@@ -114,6 +115,8 @@ async function callerCanWorkLead(supabase: any, caller: Caller, lead: any): Prom
 }
 
 const handler = async (req: Request): Promise<Response> => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

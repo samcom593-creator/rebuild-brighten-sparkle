@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 // outreach-sender edge function
 // Drains pending email rows from outreach_queue and sends via Resend.
 //
@@ -146,7 +147,7 @@ function defaultHtml(firstName: string | null, templateKey: string): string {
   return `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;color:#0a0a0a;">
 <p>${greeting},</p>
 <p>This is Galaxy Financial. We're following up on your interest. Let's connect.</p>
-<p><a href="https://calendly.com/apexfinancialempire/licensed-prospect-call-clone">Schedule a call</a></p>
+<p><a href="${SCHEDULING_LINKS.licensed}">Schedule a call</a></p>
 <p>(template: ${templateKey})</p>
 </body></html>`;
 }

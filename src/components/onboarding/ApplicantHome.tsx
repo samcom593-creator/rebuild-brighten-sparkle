@@ -150,7 +150,7 @@ export function ApplicantHome() {
   const { user, workspacePending } = useAuth();
   const email = user?.email ?? null;
 
-  const { data: app, isLoading, isError } = useQuery({
+  const { data: app, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["my-application", email],
     enabled: !!email,
     queryFn: async (): Promise<MyApplication | null> => {
@@ -170,7 +170,18 @@ export function ApplicantHome() {
     );
   }
 
-  if (!app || isError) {
+  if (isError && !app) {
+    return (
+      <section className="space-y-3 px-4 py-6">
+        <p role="status">Galaxy couldn’t load your application status.</p>
+        <Button type="button" variant="outline" onClick={() => void refetch()} disabled={isFetching}>
+          Retry application status
+        </Button>
+      </section>
+    );
+  }
+
+  if (!app) {
     return (
       <div className="page-enter px-4 sm:px-6 pb-24">
         <PageHeader

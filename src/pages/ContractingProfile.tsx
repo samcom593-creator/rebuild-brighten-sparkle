@@ -1,3 +1,4 @@
+import { LicensedHandoff } from "@/components/onboarding/AgentTrainingVideo";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -56,7 +57,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
   const [values, setValues] = useState<IntakeValues>(EMPTY);
   const [problem, setProblem] = useState<{ field: IntakeField | "all" | null; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState(false);
+  const [handoffUrl, setHandoffUrl] = useState<string | null>(null);
 
   // Fill the form once per load of the person's record, never on a re-render that would erase what they typed.
   const loadedAt = mine.dataUpdatedAt;
@@ -70,7 +71,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
     if (d?.ok) setValues({ npn: d.npn ?? "", first_name: d.first_name ?? "", last_name: d.last_name ?? "", email: d.email ?? "", resident_state: d.resident_state ?? "" });
   }, [loadedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const set = (k: IntakeField, v: string) => { setValues((s) => ({ ...s, [k]: v })); if (problem?.field === k) setProblem(null); setDone(false); };
+  const set = (k: IntakeField, v: string) => { setValues((s) => ({ ...s, [k]: v })); if (problem?.field === k) setProblem(null); setHandoffUrl(null); };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,7 +87,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
       const { data, error } = await supabase.rpc("save_my_contract_handoff", { p: { ...values, ...disclosure } });
       const r = data as unknown as { ok?: boolean; field?: string; error?: string; mgn_url?: string } | null;
       if (error || !r) { setProblem({ field: "all", text: error?.message ?? "The profile could not be saved." }); return; }
-      if (r.ok) { setProblem(null); setDone(true); void qc.invalidateQueries({ queryKey: ["my-contracting-profile", userId] }); window.location.assign(safeMgnUrl(r.mgn_url) ?? MGN_CONTRACTING_URL); }
+      if (r.ok) { setProblem(null); setHandoffUrl(safeMgnUrl(r.mgn_url) ?? MGN_CONTRACTING_URL); void qc.invalidateQueries({ queryKey: ["my-contracting-profile", userId] }); }
       else setProblem({ field: (r.field as IntakeField | "all" | null) ?? null, text: r.error ?? "Not saved. Try again." });
     } finally { setSaving(false); }
   };
@@ -108,6 +109,11 @@ function ContractingProfileForm({ userId }: { userId: string }) {
         </div>
       ) : !mine.data?.ok ? (
         <GlassCard className="p-4"><p className="text-sm text-foreground" role="status">{mine.data?.error ?? "We could not find your profile."}</p><p className="mt-1 text-xs text-muted-foreground">Ask the person who invited you to check your account.</p></GlassCard>
+      ) : handoffUrl ? (
+        <>
+          <p role="status" className="flex gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-primary" aria-hidden />Profile saved. Continue to MGN Agent Hub to complete contracting.</p>
+          <LicensedHandoff agentEmail={values.email} onContinue={() => window.location.assign(handoffUrl)} />
+        </>
       ) : (
         <form onSubmit={submit} noValidate className="galaxy-card space-y-4 border p-4 sm:p-5" aria-label="Contracting profile">
           {mine.data.saved ? <p className="text-xs text-muted-foreground">Your saved details are ready to review.</p> : <p className="text-xs text-muted-foreground">Check the details pulled from your account.</p>}
@@ -148,11 +154,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
           <ReleaseQuestion value={release} onChange={setRelease} />
           {problem && (problem.field === "all" || problem.field === null) ? <p role="alert" className="text-sm text-destructive">{problem.text}</p> : null}
           <Button type="submit" className="h-11 w-full sm:w-auto" disabled={saving}>{saving ? "Saving…" : "Save my profile"}</Button>
-          {done ? (
-            <p role="status" className="flex items-start gap-2 text-sm text-foreground"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /> Profile saved. Continue to MGN Agent Hub to complete contracting.</p>
-          ) : (
-            <p className="text-xs text-muted-foreground">Carrier approval is confirmed separately.</p>
-          )}
+          <p className="text-xs text-muted-foreground">Carrier approval is confirmed separately.</p>
         </form>
       )}
       {mine.data?.ok ? <CarrierDetails mine={mine.data} onSaved={() => void qc.invalidateQueries({ queryKey: ["my-contracting-profile", userId] })} /> : null}

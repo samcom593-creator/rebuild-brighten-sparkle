@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { ETHOS_CONSUMER_COVERAGE_URL } from "../_shared/ethos-consumer-campaign.ts";
 import { CLIENT_SERVICE_EVENTS, UUID_PATTERN } from "../_shared/client-service-calendly.ts";
@@ -49,6 +50,52 @@ async function scope(state: string) {
   return { licensed, ethos };
 }
 
+const agentEvents: Record<string, string> = {
+  "licensed-call": "8c2e9805-4638-44b9-bdce-1fe969ad47d8",
+  "onboarding-call": "9e76c9f9-263b-4c39-9689-3b3941f6b15f",
+  "licensing-call": "08e15973-dee6-4c55-91a1-9cd5e630383e",
+  "licensing-questions": "395e89b9-9bc0-456c-8b1a-d03e2d6d331a",
+  "manager-call": "7f420081-5873-4aa6-a20a-d48497dcb484",
+  "one-on-one": "70f514ee-3535-4daa-9581-3dced830b1d8",
+};
+
+async function booking(body: Record<string, unknown>, request: Request) {
+  const key = field(body, "event");
+  const consumer = Object.entries(CLIENT_SERVICE_EVENTS).find(([, item]) =>
+    item.intent === key && item.slug !== "mortgage-review");
+  if (!consumer && !Object.hasOwn(agentEvents, key)) return response({ ok: false }, 400);
+  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const { data: allowed, error } = await database.rpc("check_rate_limit", {
+    _bucket_key: `booking-widget:${ip}`, _max_requests: 40, _window_seconds: 300,
+  });
+  if (error || allowed !== true) return response({ ok: false }, error ? 503 : 429);
+  if (consumer) {
+    const state = field(body, "state");
+    if (Deno.env.get("CLIENT_SERVICE_BOOKING_ENABLED") !== "true" ||
+        (key !== "policy" && (!states.test(state) || !(await scope(state)).licensed))) {
+      return response({ ok: false }, 403);
+    }
+  }
+  const owner = consumer?.[0] ?? `https://api.calendly.com/event_types/${agentEvents[key]}`;
+  const token = Deno.env.get("CALENDLY_API_TOKEN");
+  if (!token) return response({ ok: false }, 503);
+  try {
+    const result = await fetch("https://api.calendly.com/scheduling_links", {
+      method: "POST", signal: AbortSignal.timeout(8000),
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ owner, owner_type: "EventType", max_event_count: 1 }),
+    });
+    if (!result.ok) return response({ ok: false }, 503);
+    const link = (await result.json())?.resource;
+    if (link?.owner !== owner || typeof link.booking_url !== "string" ||
+        !/^https:\/\/calendly\.com\/d\/[a-z0-9-]+(?:\/[a-z0-9-]+)?\/?$/i.test(link.booking_url) ||
+        /apex/i.test(link.booking_url)) return response({ ok: false }, 503);
+    return response({ ok: true, url: link.booking_url });
+  } catch {
+    return response({ ok: false }, 503);
+  }
+}
+
 async function callback(body: Record<string, unknown>, request: Request) {
   if (isHoneypotTripped(body)) return response({ ok: false }, 400);
   const intent = field(body, "intent"), first_name = field(body, "first_name");
@@ -86,6 +133,8 @@ async function callback(body: Record<string, unknown>, request: Request) {
 }
 
 async function staff(action: string, body: Record<string, unknown>, request: Request) {
+  const denied = await workspaceDenial(request);
+  if (denied) return denied;
   const token = request.headers.get("authorization")?.replace(/^Bearer /i, "");
   if (!token) return response({ ok: false }, 401);
   const { data: { user }, error: authError } = await database.auth.getUser(token);
@@ -137,6 +186,7 @@ Deno.serve(async (request) => {
       .map(({ intent }) => [intent, CLIENT_SERVICE_SCHEDULING_LINKS[intent]]));
     return response({ ok: true, links, quote: quoteActive && eligibility.ethos ? ETHOS_CONSUMER_COVERAGE_URL : null });
   }
+  if (action === "booking") return await booking(body, request);
   if (action === "callback") return await callback(body, request);
   if (["list", "claim", "update"].includes(action)) return await staff(action, body, request);
   return response({ ok: false }, 400);

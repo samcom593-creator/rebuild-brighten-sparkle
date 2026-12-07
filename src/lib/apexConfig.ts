@@ -112,24 +112,56 @@ export const PROGRESS_COLUMNS = [
 // holds the two equal, and scripts/check-scheduling-links.mjs refuses a new
 // 'calendly.com/apexfinancialempire/' literal anywhere else. Change both files together.
 export const SCHEDULING_LINKS = {
+  manager: "https://galaxyfinancial.org/booking/manager-call",
+  oneOnOne: "https://galaxyfinancial.org/booking/one-on-one",
   /** Unlicensed: the licensing call, booked after the course receipt is uploaded. */
-  licensing: "https://calendly.com/apexfinancialempire/licensing-call",
+  licensing: "https://galaxyfinancial.org/booking/licensing-call",
   /** Legacy alias of `licensing`. */
-  unlicensed: "https://calendly.com/apexfinancialempire/licensing-call",
+  unlicensed: "https://galaxyfinancial.org/booking/licensing-call",
   /** Applied + licensed: the licensed-prospect call with Sam (Sam's 2026-11-10 choice; N2 may change it). */
-  licensed: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
+  licensed: "https://galaxyfinancial.org/booking/licensed-call",
   /** Canonical post-hire contracting/onboarding call (invite recipients: system_settings.onboarding_call_invite_recipients). */
-  onboarding: "https://calendly.com/apexfinancialempire/apex-onboarding-call",
+  onboarding: "https://galaxyfinancial.org/booking/onboarding-call",
   /**
    * "Not ready to buy? Ask us first" — a 10-minute questions call any unlicensed applicant can
    * book BEFORE buying the course (live 2026-11-11: 72 unlicensed applicants in 90 days, 4 bought
    * the course while the only call was locked behind a receipt). null hides the link and
    * surfaces fall back to the owner's direct contact.
    */
-  questions: "https://calendly.com/apexfinancialempire/licensing-questions" as string | null,
-  samLicensed: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
-  samUnlicensed: "https://calendly.com/apexfinancialempire/licensing-call",
+  questions: "https://galaxyfinancial.org/booking/licensing-questions" as string | null,
+  samLicensed: "https://galaxyfinancial.org/booking/licensed-call",
+  samUnlicensed: "https://galaxyfinancial.org/booking/licensing-call",
 } as const;
+
+const bookingPaths = new Set(Object.values(SCHEDULING_LINKS).filter(Boolean).map(link => new URL(link!).pathname));
+
+export function galaxyBookingKey(address: string): string | null {
+  try {
+    const url = new URL(address);
+    if (url.origin !== "https://galaxyfinancial.org" || url.username || url.password) return null;
+    const path = url.pathname.replace(/\/$/, "");
+    if (bookingPaths.has(path)) return path.split("/").pop()!;
+    const intent = url.searchParams.get("intent");
+    if (path === "/client-service" && intent && ["coverage", "policy", "application"].includes(intent)) return intent;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function privateBookingWidget(address: string, bookingUrl: string): string {
+  const provider = new URL(bookingUrl);
+  if (provider.origin !== "https://calendly.com" || provider.username || provider.password ||
+      !/^\/d\/[a-z0-9-]+(?:\/[a-z0-9-]+)?\/?$/i.test(provider.pathname) || /apex/i.test(provider.pathname)) {
+    throw new Error("Booking link unavailable");
+  }
+  const prefill = new URL(address).searchParams;
+  for (const key of ["name", "first_name", "last_name", "email", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+    const value = prefill.get(key);
+    if (value) provider.searchParams.set(key, value);
+  }
+  return provider.href;
+}
 
 export interface BookingPrefill {
   applicationId?: string | null;
@@ -198,6 +230,7 @@ const CALENDLY_HOST_NAMES: Record<string, string> = {
 export function getCalendlyHostName(url: string): string {
   try {
     const parsed = new URL(url);
+    if (parsed.origin === "https://galaxyfinancial.org" && parsed.pathname.startsWith("/booking/")) return "Samuel James";
     const slug = (parsed.pathname.split("/").filter(Boolean)[0] ?? "").toLowerCase();
     return CALENDLY_HOST_NAMES[slug] ?? "your Galaxy strategist";
   } catch {

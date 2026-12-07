@@ -50,9 +50,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { getNextBestAction } from "@/lib/nextBestAction";
 import { priorityBadgeClasses } from "@/lib/priority";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
-import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { ApplicantHome } from "@/components/onboarding/ApplicantHome";
-import { RegionPeerCard, UpcomingChargebackCard } from "@/components/dashboard/AgentPeerAndChargebackCards";
+import { UpcomingChargebackCard } from "@/components/dashboard/AgentPeerAndChargebackCards";
 import { LapsesDrilldownModal } from "@/components/dashboard/LapsesDrilldownModal";
 import { RecentActivationsPanel } from "@/components/dashboard/RecentActivationsPanel";
 import { ManagerPostCounter } from "@/components/dashboard/ManagerPostCounter";
@@ -63,6 +62,7 @@ import { RecruiterBountyCard } from "@/components/dashboard/RecruiterBountyCard"
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { AgentOnboardingStepper } from "@/components/dashboard/AgentOnboardingStepper";
 import { FirstLoginGuide } from "@/components/dashboard/FirstLoginGuide";
+import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuidance";
 // v26 audit fix: AgentLinkBookTruthCard + CarrierBreakdownCard + BookTrendCard
 // imports removed. They lived in the deleted whole-book footer. KPIs now
 // truth-sourced from agentlink_deals_snapshot, so the redundant footer was
@@ -412,22 +412,7 @@ export default function AgentCommandDashboard() {
         }
       />
 
-      {agentId && !meAgent?.first_deal_at && !stats?.last_production_date && (
-        <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold">Start calling on Day 1</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Work your assigned leads with your manager. When you close through another agent’s carrier portal, use Comp split in Post a Deal so both agents get credit.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 sm:shrink-0">
-            <Button asChild variant="outline" className="h-11">
-              <Link to="/dashboard/my-leads"><Phone className="mr-1.5 h-4 w-4" aria-hidden /> Open My Leads</Link>
-            </Button>
-            <SubmitDealDialog trigger={<Button className="h-11"><FileCheck className="mr-1.5 h-4 w-4" aria-hidden /> Post a Deal</Button>} />
-          </div>
-        </GlassCard>
-      )}
+      {agentId && <SalesTrainingGuidance agentId={agentId} />}
 
       {/* This is the real post-login destination. Keep the complete launch
           roadmap here—not only on the retired legacy portal—so every new
@@ -691,11 +676,8 @@ export default function AgentCommandDashboard() {
         </GlassCard>
       </div>
 
-      {/* ── PL-040 · Region peers + Upcoming chargebacks ────────── */}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <RegionPeerCard agentId={agentId} />
-        <UpcomingChargebackCard agentId={agentId} />
-      </div>
+      {/* ── PL-040 · Upcoming chargebacks ────────────────────────── */}
+      <UpcomingChargebackCard agentId={agentId} />
 
       {/* ── RECENT DEALS + DAILY DEAL BAR ──────────────────────── */}
       <div className="grid gap-3 lg:grid-cols-3">

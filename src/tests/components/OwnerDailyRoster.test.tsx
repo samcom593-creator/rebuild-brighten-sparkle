@@ -29,6 +29,13 @@ function renderRoster(hires: DailyRoster["hires"]) {
 }
 
 describe("OwnerDailyRoster", () => {
+  it("recovers from one database timeout without a manual retry", async () => {
+    rpc.mockReturnValueOnce({ abortSignal: async () => ({
+      data: null, error: { code: "57014", message: "canceling statement due to statement timeout" },
+    }) });
+    renderRoster([]);
+    expect(await screen.findByRole("list", { name: "All active producers from the last 30 days" }, { timeout: 2500 })).toBeInTheDocument();
+  });
   it("shows all recent producers and keeps the seven-day licensed list visible at zero hires today", async () => {
     renderRoster(Array.from({ length: 10 }, (_, i) => hire(i, "2026-11-29", true)));
     const producerList = await screen.findByRole("list", { name: "All active producers from the last 30 days" });

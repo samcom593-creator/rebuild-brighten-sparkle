@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
@@ -9,7 +10,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const CALENDLY_LINK = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone-1";
+const CALENDLY_LINK = SCHEDULING_LINKS.manager;
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {

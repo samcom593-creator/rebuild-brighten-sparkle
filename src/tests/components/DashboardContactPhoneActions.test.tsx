@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comeBackText, dialable } from "@/components/dashboard/DashboardContactActions";
+import { comeBackText, contractingText, dialable } from "@/components/dashboard/DashboardContactActions";
 
 describe("worklist phone actions", () => {
   it("normalises US numbers for tel and sms links", () => {
@@ -12,5 +12,6 @@ describe("worklist phone actions", () => {
     const text = comeBackText("Cyril Onyia");
     expect(text.startsWith("Hey Cyril,")).toBe(true);
     expect(text).toContain("https://galaxyfinancial.org/login");
+    expect(contractingText("Cyril Onyia")).toContain("https://mgnagenthub.com/dashboard");
   });
 });

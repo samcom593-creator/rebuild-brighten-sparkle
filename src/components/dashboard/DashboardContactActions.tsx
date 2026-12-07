@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { Check, Instagram, PhoneCall } from "lucide-react";
+import { Check, Instagram, Link2, MessageSquare, Phone, PhoneCall, UserX } from "lucide-react";
 import { useSaveDashboardContact, type useDashboardContacts, type ContactCard } from "@/hooks/useDashboardContacts";
 import { businessDateKey } from "@/lib/businessClock";
 import { instagramProfileLink } from "@/lib/instagram";
@@ -8,6 +8,19 @@ import { errorMessage } from "@/lib/queryState";
 const TeamCallLog = lazy(() => import("./TeamCallLog"));
 
 const actionStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted disabled:opacity-60";
+const phoneStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-semibold hover:bg-muted";
+const LOGIN_URL = "https://galaxyfinancial.org/login";
+
+export function dialable(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length === 10) return "+1" + digits;
+  if (digits.length === 11 && digits.startsWith("1")) return "+" + digits;
+  return null;
+}
+export function comeBackText(name: string): string {
+  const first = name.trim().split(/\s+/)[0] || "there";
+  return `Hey ${first}, it's Sam from Galaxy. Here's your login: ${LOGIN_URL} Let's get your next deal on the board this week.`;
+}
 
 export function DashboardContactActions({ viewer, card, today }: {
   viewer?: string; card: ContactCard; today: string;
@@ -17,7 +30,21 @@ export function DashboardContactActions({ viewer, card, today }: {
   const instagram = instagramProfileLink(card.instagram);
   const day = card.talked_at ? businessDateKey(Date.parse(card.talked_at)) : null;
   const talkedToday = day === today;
+  const phone = dialable(card.phone);
+  const notReturning = Boolean(card.not_returning_at);
+  if (notReturning) {
+    return <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border/70 pt-1.5">
+      <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground"><UserX className="size-4" aria-hidden />Not coming back</span>
+      <button type="button" className={actionStyle} disabled={save.isPending} onClick={() => save.mutate("returning")}>Undo</button>
+      {save.isError && <p role="alert" className="px-2 text-sm text-destructive">{errorMessage(save.error)}</p>}
+    </div>;
+  }
   return <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/70 pt-1.5">
+    {phone && <>
+      <a className={phoneStyle} href={`tel:${phone}`} aria-label={`Call ${card.name}`}><Phone className="size-4" aria-hidden />Call</a>
+      <a className={phoneStyle} href={`sms:${phone}`} aria-label={`Text ${card.name}`}><MessageSquare className="size-4" aria-hidden />Text</a>
+      <a className={phoneStyle} href={`sms:${phone}?&body=${encodeURIComponent(comeBackText(card.name))}`} aria-label={`Text ${card.name} their login link`}><Link2 className="size-4" aria-hidden />Send link</a>
+    </>}
     {instagram && <a href={instagram.href} target="_blank" rel="noopener noreferrer"
       aria-label={`Open @${instagram.handle} on Instagram`} title={`Open @${instagram.handle} on Instagram`}
       className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-pink-400 hover:bg-pink-500/10 hover:underline">
@@ -29,6 +56,10 @@ export function DashboardContactActions({ viewer, card, today }: {
     </button>
     <button type="button" className={actionStyle} onClick={() => setLogging(true)}>
       <PhoneCall className="size-4" aria-hidden />Log call
+    </button>
+    <button type="button" className={actionStyle + " text-muted-foreground"} disabled={save.isPending}
+      onClick={() => { if (window.confirm(`Mark ${card.name} as not coming back?`)) save.mutate("not_returning"); }}>
+      <UserX className="size-4" aria-hidden />Not coming back
     </button>
     {logging && <Suspense fallback={<span role="status" className="text-sm">Opening call log…</span>}>
       <TeamCallLog agentId={card.agent_id} name={card.name} viewer={viewer} onClose={() => setLogging(false)} />

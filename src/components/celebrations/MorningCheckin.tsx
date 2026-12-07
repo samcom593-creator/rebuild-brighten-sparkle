@@ -53,7 +53,11 @@ export default function MorningCheckin() {
     if (!userId || !s?.eligible || s.done || !s.day) return;
     // empty-catch-allow:storage-blocked — private mode blocks storage; we simply ask again.
     try { if (sessionStorage.getItem(dismissKey(userId, s.day))) return; } catch { /* still ask */ }
-    setOpen(true);
+    // Never stack on the startup leaderboard or a win takeover: wait until the screen is clear.
+    const busy = () => Boolean(document.querySelector(".daily-spotlight, .celebration-takeover"));
+    if (!busy()) { setOpen(true); return; }
+    const poll = window.setInterval(() => { if (!busy()) { window.clearInterval(poll); setOpen(true); } }, 1_000);
+    return () => window.clearInterval(poll);
   }, [userId, s]);
 
   if (!userId || !s?.eligible || s.done) return null;
@@ -96,22 +100,22 @@ export default function MorningCheckin() {
         <form onSubmit={submit} className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="checkin-ap">What's your AP goal today?</Label>
-            <Input id="checkin-ap" inputMode="numeric" placeholder="$3,000" value={ap} onChange={(e) => setAp(e.target.value)} autoFocus />
+            <Input id="checkin-ap" inputMode="numeric" placeholder="e.g. 3000" value={ap} onChange={(e) => setAp(e.target.value)} autoFocus />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="checkin-ref">Referral closes today?</Label>
-              <Input id="checkin-ref" inputMode="numeric" placeholder="1" value={referrals} onChange={(e) => setReferrals(e.target.value)} />
+              <Input id="checkin-ref" inputMode="numeric" placeholder="e.g. 2" value={referrals} onChange={(e) => setReferrals(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="checkin-hires">Hires today?</Label>
-              <Input id="checkin-hires" inputMode="numeric" placeholder="1" value={hires} onChange={(e) => setHires(e.target.value)} />
+              <Input id="checkin-hires" inputMode="numeric" placeholder="e.g. 1" value={hires} onChange={(e) => setHires(e.target.value)} />
             </div>
           </div>
           {s.needs_states && (
             <div className="grid gap-1.5">
               <Label htmlFor="checkin-states">Which states are you licensed in?</Label>
-              <Input id="checkin-states" placeholder="AZ, TX, FL" value={states} onChange={(e) => setStates(e.target.value)} />
+              <Input id="checkin-states" placeholder="e.g. AZ, TX, FL" value={states} onChange={(e) => setStates(e.target.value)} />
               <p className="text-xs text-muted-foreground">
                 {parsedStates.length ? `We'll load your leads for ${parsedStates.join(", ")}.` : "We use these to load leads you can actually close."}
               </p>

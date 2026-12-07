@@ -79,6 +79,7 @@ export default function HypeBar() {
   const hit = pct >= 100;
   return (
     <div className={`hype-bar hype-bar--${phase}${hit ? " hype-bar--hit" : ""}`} role="status" aria-live="polite">
+      <span className="hype-bar__live" aria-hidden="true">{phase === "urgent" ? "Last call" : phase === "lunch" ? "Close" : "Live"}</span>
       {phase === "urgent" && <span className="hype-bar__flag" aria-hidden="true">🏁</span>}
       <div className="hype-bar__lane">
         {current

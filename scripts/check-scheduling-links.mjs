@@ -33,22 +33,10 @@ const SKIP = (rel) =>
   /\.test\.(tsx?|jsx?|mjs)$/.test(rel) ||
   rel.includes("/node_modules/");
 
-const SLUG_RE = /calendly\.com\/apexfinancialempire\//;
+const SLUG_RE = /(?:calendly\.com\/apexfinancialempire|galaxyfinancial\.org\/booking)\//;
 const SLUG_OWNERS = new Set(["src/lib/apexConfig.ts", "supabase/functions/_shared/scheduling-links.ts"]);
-// Measured 2026-11-10 after WP2 swept its own files to 0. Other packages own these.
-const SLUG_BASELINE = {
-  "src/components/instagram/igCopy.ts": 1,
-  "supabase/functions/manychat-webhook/index.ts": 2,
-  "supabase/functions/notify-low-close-rate/index.ts": 1,
-  "supabase/functions/notify-missed-dialer/index.ts": 1,
-  "supabase/functions/notify-no-deal-today/index.ts": 1,
-  "supabase/functions/outreach-sender/index.ts": 1,
-  "supabase/functions/send-abandoned-followup/index.ts": 1,
-  "supabase/functions/send-calendly-invite/index.ts": 1,
-  "supabase/functions/send-candidate-confirmation/email.ts": 1,
-  "supabase/functions/test-email-flows/index.ts": 6,
-  "supabase/functions/welcome-new-agent/index.ts": 1,
-};
+// Booking destinations are centralized. One historical comment names a dead vendor route.
+const SLUG_BASELINE = { "supabase/functions/send-candidate-confirmation/email.ts": 1 };
 
 const COST_RES = [
   /\bwe (cover|pay for|reimburse)\b[^.<\n"`]{0,40}?\b(cost|course|licens|fee|exam|this)/i,

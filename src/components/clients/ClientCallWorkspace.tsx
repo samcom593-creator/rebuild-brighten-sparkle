@@ -1,5 +1,6 @@
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useRef, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSharedFieldSave } from "@/hooks/useSharedFieldSave";
 import { CheckCircle2, Save, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
@@ -122,27 +123,25 @@ function rpc<T>(name: string, args: Record<string, unknown>) {
 
 export function ClientCallWorkspace({ clientId, values }: { clientId: string; values: Record<string, unknown> }) {
   const queryClient = useQueryClient();
+  const live = useSharedFieldSave(clientId, values.jv_active === true);
+  const local = useRef<Record<string,string>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [schedule, setSchedule] = useState({ callbackDate: "", callbackTime: "", nextAction: "" });
   const [notes, setNotes] = useState({ communication: "", reminder: "", objectives: "", medical: "" });
   const [outcome, setOutcome] = useState<CallOutcome | "">("");
 
   useEffect(() => {
+    const value = (key: string, type?: string) => {
+      const saved = valueForInput(values[key], type);
+      if (local.current[key] === saved) delete local.current[key];
+      return local.current[key] ?? saved;
+    };
     const next: Record<string, string> = {};
-    for (const field of ALL_FIELDS) next[field.key] = valueForInput(values[field.key], field.type);
-    next.is_smoker = valueForInput(values.is_smoker);
+    for (const field of ALL_FIELDS) next[field.key] = value(field.key, field.type);
+    next.is_smoker = value("is_smoker");
     setDraft(next);
-    setSchedule({
-      callbackDate: valueForInput(values.callback_date, "date"),
-      callbackTime: valueForInput(values.callback_time),
-      nextAction: valueForInput(values.next_action_date, "date"),
-    });
-    setNotes({
-      communication: valueForInput(values.communication_notes),
-      reminder: valueForInput(values.reminder_notes),
-      objectives: valueForInput(values.objectives),
-      medical: valueForInput(values.medical_notes),
-    });
+    setSchedule({ callbackDate: value("callback_date","date"), callbackTime: value("callback_time"), nextAction: value("next_action_date","date") });
+    setNotes({ communication: value("communication_notes"), reminder: value("reminder_notes"), objectives: value("objectives"), medical: value("medical_notes") });
   }, [clientId, values]);
 
   const completed = useMemo(() => REQUIRED_KEYS.filter((key) => (draft[key] ?? "").trim() !== "").length, [draft]);
@@ -155,6 +154,7 @@ export function ClientCallWorkspace({ clientId, values }: { clientId: string; va
       if (!followUpProtected) {
         throw new Error("Choose a callback or next-action date for today or later before closing this call");
       }
+      if (values.jv_active === true) await live.flush();
       const patch: Record<string, string> = {};
       for (const field of ALL_FIELDS) {
         const before = valueForInput(values[field.key], field.type);
@@ -215,7 +215,22 @@ export function ClientCallWorkspace({ clientId, values }: { clientId: string; va
     onError: (error) => toast.error(error instanceof Error ? error.message : "Call progress could not be saved"),
   });
 
-  const update = (key: string, value: string) => setDraft((current) => ({ ...current, [key]: value }));
+  const track = (key: string, value: string) => {
+    local.current[key] = value;
+    live.stage(key, value);
+  };
+  const update = (key: string, value: string) => {
+    track(key, value);
+    setDraft(current => ({...current, [key]: value}));
+  };
+  const updateNote = (key: keyof typeof notes, value: string) => {
+    track(({communication:"communication_notes", reminder:"reminder_notes", objectives:"objectives", medical:"medical_notes"})[key], value);
+    setNotes(current => ({...current,[key]:value}));
+  };
+  const updateSchedule = (key: keyof typeof schedule, value: string) => {
+    track(({callbackDate:"callback_date", callbackTime:"callback_time", nextAction:"next_action_date"})[key], value);
+    setSchedule(current => ({...current,[key]:value}));
+  };
   const renderFields = (fields: Field[]) => (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {fields.map((field) => (
@@ -243,6 +258,7 @@ export function ClientCallWorkspace({ clientId, values }: { clientId: string; va
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      {values.jv_active === true && <p role="status" className="text-sm text-muted-foreground">{live.status || "JV sharing is on. Call-sheet edits save automatically."}</p>}
       <section className="overflow-hidden rounded-xl border border-primary/30 bg-card">
         <div className="border-b border-border bg-primary/5 p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -281,9 +297,9 @@ export function ClientCallWorkspace({ clientId, values }: { clientId: string; va
                   <option value="">Select</option><option value="false">No</option><option value="true">Yes</option>
                 </select>
               </div>
-              <div className="space-y-1.5"><Label htmlFor="call-objectives" className="text-xs">What are they protecting?</Label><Textarea id="call-objectives" value={notes.objectives} onChange={(event) => setNotes((current) => ({ ...current, objectives: event.target.value }))} rows={2} placeholder="Mortgage, income, burial, legacy…" /></div>
+              <div className="space-y-1.5"><Label htmlFor="call-objectives" className="text-xs">What are they protecting?</Label><Textarea id="call-objectives" value={notes.objectives} onChange={(event) => updateNote("objectives", event.target.value)} rows={2} placeholder="Mortgage, income, burial, legacy…" /></div>
             </div>
-            <div className="mt-3 space-y-1.5"><Label htmlFor="call-medical" className="text-xs">Health, medications, and conditions</Label><Textarea id="call-medical" value={notes.medical} onChange={(event) => setNotes((current) => ({ ...current, medical: event.target.value }))} rows={3} placeholder="Capture the underwriting facts while the client is answering." /></div>
+            <div className="mt-3 space-y-1.5"><Label htmlFor="call-medical" className="text-xs">Health, medications, and conditions</Label><Textarea id="call-medical" value={notes.medical} onChange={(event) => updateNote("medical", event.target.value)} rows={3} placeholder="Capture the underwriting facts while the client is answering." /></div>
           </section>
 
           <section>
@@ -299,17 +315,17 @@ export function ClientCallWorkspace({ clientId, values }: { clientId: string; va
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5"><Label htmlFor="call-callback-date" className="text-xs">Callback date</Label><Input id="call-callback-date" type="date" value={schedule.callbackDate} onChange={(event) => setSchedule((current) => ({ ...current, callbackDate: event.target.value }))} /></div>
-              <div className="space-y-1.5"><Label htmlFor="call-callback-time" className="text-xs">Callback time</Label><Input id="call-callback-time" type="time" value={schedule.callbackTime} onChange={(event) => setSchedule((current) => ({ ...current, callbackTime: event.target.value }))} /></div>
-              <div className="space-y-1.5"><Label htmlFor="call-next-action" className="text-xs">Next action date {outcome && <span className="text-rose-500">*</span>}</Label><Input id="call-next-action" type="date" value={schedule.nextAction} onChange={(event) => setSchedule((current) => ({ ...current, nextAction: event.target.value }))} /></div>
+              <div className="space-y-1.5"><Label htmlFor="call-callback-date" className="text-xs">Callback date</Label><Input id="call-callback-date" type="date" value={schedule.callbackDate} onChange={(event) => updateSchedule("callbackDate", event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="call-callback-time" className="text-xs">Callback time</Label><Input id="call-callback-time" type="time" value={schedule.callbackTime} onChange={(event) => updateSchedule("callbackTime", event.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="call-next-action" className="text-xs">Next action date {outcome && <span className="text-rose-500">*</span>}</Label><Input id="call-next-action" type="date" value={schedule.nextAction} onChange={(event) => updateSchedule("nextAction", event.target.value)} /></div>
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              {([[1, "Tomorrow"], [3, "+3 days"], [7, "Next week"]] as const).map(([days, label]) => <Button key={days} type="button" size="sm" variant="outline" onClick={() => setSchedule((current) => ({ ...current, nextAction: futureDateInput(days) }))}>{label}</Button>)}
+              {([[1, "Tomorrow"], [3, "+3 days"], [7, "Next week"]] as const).map(([days, label]) => <Button key={days} type="button" size="sm" variant="outline" onClick={() => updateSchedule("nextAction", futureDateInput(days))}>{label}</Button>)}
             </div>
             {!followUpProtected && <p className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">Choose today or a future date so this client cannot disappear from the follow-up queue.</p>}
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5"><Label htmlFor="call-notes" className="text-xs">Call notes</Label><Textarea id="call-notes" value={notes.communication} onChange={(event) => setNotes((current) => ({ ...current, communication: event.target.value }))} rows={3} placeholder="Objections, preferences, family context…" /></div>
-              <div className="space-y-1.5"><Label htmlFor="call-reminder" className="text-xs">Exact next step</Label><Textarea id="call-reminder" value={notes.reminder} onChange={(event) => setNotes((current) => ({ ...current, reminder: event.target.value }))} rows={3} placeholder="What must happen next?" /></div>
+              <div className="space-y-1.5"><Label htmlFor="call-notes" className="text-xs">Call notes</Label><Textarea id="call-notes" value={notes.communication} onChange={(event) => updateNote("communication", event.target.value)} rows={3} placeholder="Objections, preferences, family context…" /></div>
+              <div className="space-y-1.5"><Label htmlFor="call-reminder" className="text-xs">Exact next step</Label><Textarea id="call-reminder" value={notes.reminder} onChange={(event) => updateNote("reminder", event.target.value)} rows={3} placeholder="What must happen next?" /></div>
             </div>
           </section>
 
@@ -330,4 +346,22 @@ export function ClientCallWorkspace({ clientId, values }: { clientId: string; va
       </div>
     </form>
   );
+}
+
+export function SharedCallSheet({writer, values}: {writer: string | null; values: Record<string, unknown>}) {
+  const fields = [
+    {key: "communication_notes", label: "Call notes"}, {key: "reminder_notes", label: "Exact next step"},
+    {key: "callback_date", label: "Callback date"}, {key: "callback_time", label: "Callback time"},
+    {key: "next_action_date", label: "Next action"}, {key: "objectives", label: "Objectives"},
+    {key: "medical_notes", label: "Medical notes"}, {key: "is_smoker", label: "Smoker"},
+    ...ALL_FIELDS,
+  ].filter(f => values[f.key] != null && values[f.key] !== "");
+  return <section className="rounded-lg border bg-card p-4">
+    <h2 className="font-semibold">Shared call sheet</h2>
+    <p className="mb-4 text-sm text-muted-foreground">{writer ?? "The writing agent"} shared this deal. Saved changes appear here automatically.</p>
+    <dl className="grid gap-3 sm:grid-cols-2">{fields.map(f => <div key={f.key}>
+      <dt className="text-xs text-muted-foreground">{f.label}</dt>
+      <dd className="whitespace-pre-wrap break-words">{typeof values[f.key] === "boolean" ? (values[f.key] ? "Yes" : "No") : String(values[f.key])}</dd>
+    </div>)}</dl>
+  </section>;
 }

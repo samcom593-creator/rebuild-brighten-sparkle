@@ -2,14 +2,8 @@
   "_why": "Floor for check-function-contracts.mjs, keyed per function name so a new violation cannot be offset by an unrelated pay-down in the same tree. See the WHY block in the guard for the proof. Regenerate with --write-baseline.",
   "_generated_from": "supabase/config.toml + supabase/functions + src invocation scan",
   "buckets": {
-    "missing_config_block": [
-      "create-va-account",
-      "set-va-account"
-    ],
-    "missing_local_source": [
-      "create-va-account",
-      "set-va-account"
-    ],
+    "missing_config_block": [],
+    "missing_local_source": [],
     "unallowlisted_public": [
       "add-agent",
       "admin-sql",

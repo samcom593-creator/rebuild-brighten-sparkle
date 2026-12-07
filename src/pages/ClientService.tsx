@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, FileCheck, Phone, ShieldCheck } from "lucide-react";
+import { CalendlyEmbed } from "@/components/landing/CalendlyEmbed";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +24,7 @@ export default function ClientService() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("intent");
   const intent: Intent = requested === "application" || requested === "coverage" ? requested : "policy";
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [state, setState] = useState("");
   const [config, setConfig] = useState<{ state: string; result: ServiceConfig | null }>();
@@ -68,7 +70,11 @@ export default function ClientService() {
 
   const currentConfig = config?.state === state ? config.result : undefined;
   const calendarLink = intent === "policy" ? config?.result?.links.policy : currentConfig?.links[intent];
-  const bookingUrl = calendarLink ? new URL(calendarLink) : null;
+  // A positive config result permits booking for this intent. Each widget visit
+  // requests a fresh neutral link, including when an older server supplied a legacy URL.
+  const bookingUrl = calendarLink ? new URL("https://galaxyfinancial.org/client-service") : null;
+  bookingUrl?.searchParams.set("intent", intent);
+  if (state) bookingUrl?.searchParams.set("state", state);
   bookingUrl?.searchParams.set("utm_source", "client_service");
   bookingUrl?.searchParams.set("utm_medium", "website");
   bookingUrl?.searchParams.set("utm_campaign", intent);
@@ -86,6 +92,7 @@ export default function ClientService() {
     }, { replace: true });
     setSent(false);
     setCallbackOpen(false);
+    setCalendarOpen(false);
     setMessage("");
     setRequestKey(crypto.randomUUID());
   }
@@ -95,7 +102,7 @@ export default function ClientService() {
       <label className="grid max-w-sm gap-1.5 text-sm font-medium">
         State of residence
         <select form="client-service-callback" required value={state} disabled={submitting || sent}
-          onChange={(event) => setState(event.target.value)}
+          onChange={(event) => { setCalendarOpen(false); setState(event.target.value); }}
           className="min-h-11 rounded-md border border-input bg-background px-3 text-foreground">
           <option value="">Choose your state</option>
           {states.map((code) => <option key={code} value={code}>{code}</option>)}
@@ -131,15 +138,16 @@ export default function ClientService() {
           {intent !== "policy" && statePicker()}
           {(book || quote || !showCallback) && (
             <div className="flex flex-wrap items-center gap-2">
-              {book && <Button asChild className="min-h-11"><a href={book}>
-                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 15-minute policy review" : "Choose a time with Sam"}
-              </a></Button>}
+              {book && <Button type="button" className="min-h-11" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
+                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 10-minute policy review" : "Choose a time with Sam"}
+              </Button>}
               {quote && <Button asChild variant="outline" className="min-h-11"><a href={quote}>Get a quote through Ethos</a></Button>}
               {!showCallback && <Button type="button" variant="outline" className="min-h-11" onClick={() => setCallbackOpen(true)}>
                 <Phone className="size-4" aria-hidden /> Request a callback
               </Button>}
             </div>
           )}
+          {book && calendarOpen && <CalendlyEmbed key={book} url={book} />}
           {intent !== "policy" && !!state && currentConfig === undefined && <p role="status" className="text-sm text-muted-foreground">Checking online booking in your state…</p>}
           {intent !== "policy" && !!state && currentConfig !== undefined && !book && <p className="text-sm text-muted-foreground">Request a callback and we’ll review your request.</p>}
           {intent === "policy" && (

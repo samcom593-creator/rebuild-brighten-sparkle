@@ -114468,6 +114468,11 @@ export type Database = {
       }
       owner_priority_items: {
         Row: {
+          callback_source: string | null
+          callback_url: string | null
+          callback_verified: boolean
+          callback_appointment_at: string | null
+          callback_application_id: string | null
           agent_id: string | null
           carrier: string | null
           deal_id: string | null
@@ -114487,6 +114492,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          callback_source?: string | null
+          callback_url?: string | null
+          callback_verified?: boolean
+          callback_appointment_at?: string | null
+          callback_application_id?: string | null
           agent_id?: string | null
           carrier?: string | null
           deal_id?: string | null
@@ -114506,6 +114516,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          callback_source?: string | null
+          callback_url?: string | null
+          callback_verified?: boolean
+          callback_appointment_at?: string | null
+          callback_application_id?: string | null
           agent_id?: string | null
           carrier?: string | null
           deal_id?: string | null
@@ -114524,7 +114539,7 @@ export type Database = {
           transcript_count?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [{ foreignKeyName: "owner_priority_items_callback_application_id_fkey"; columns: ["callback_application_id"]; isOneToOne: false; referencedRelation: "applications"; referencedColumns: ["id"] }]
       }
       owner_sms_outbox: {
         Row: {
@@ -207715,6 +207730,8 @@ export type Database = {
     Functions: {
       galaxy_workspace_admitted: { Args: never; Returns: boolean }
       galaxy_require_workspace: { Args: never; Returns: undefined }
+      record_owner_recruit_call: { Args: { p_id: string }; Returns: string }
+      sync_owner_recruit_callbacks: { Args: { p_checked_at: string; p_rows: Json }; Returns: boolean }
       owner_priority_resolve: { Args: { p_id: string; p_note: string; p_outcome: string }; Returns: boolean }
       owner_carrier_debt: { Args: never; Returns: Json }
       owner_pos_transcripts: { Args: { p_id: string }; Returns: { source: string; call_at: string; transcript: string }[] }
@@ -209932,6 +209949,10 @@ export type Database = {
         Args: { p_agent_code: string; p_user_id: string }
         Returns: boolean
       }
+      galaxy_recognition_total: {
+        Args: { p_start: string; p_end: string; p_true?: boolean }
+        Returns: Json
+      }
       is_sam: { Args: never; Returns: boolean }
       is_vantage_agent: { Args: { p_agent_id: string }; Returns: boolean }
       issue_strike: {
@@ -210696,6 +210717,11 @@ export type Database = {
         }
         Returns: Json
       }
+      posted_ethos_policy_review: { Args: { p_deal_id: string }; Returns: Json }
+      record_ethos_deal_review: {
+        Args: { p_deal_id: string; p_request_id: string; p_policy_revision: string; p_source: string; p_status: string; p_note: string }
+        Returns: string
+      }
       record_apex_licensed_disposition: {
         Args: {
           p_outcome: string
@@ -211376,6 +211402,13 @@ export type Database = {
       }
       sync_health_summary: { Args: never; Returns: Json }
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
+      log_team_dashboard_call: { Args: { p_id: string; p_agent_id: string; p_outcome: string; p_note: string }; Returns: Json }
+      team_dashboard_call_history: { Args: { p_agent_id: string }; Returns: Json }
+      team_dashboard_contacts: {
+        Args: { p_agent_ids: string[] }
+        Returns: { agent_id: string; name: string | null; talked_at: string | null; instagram: string | null }[]
+      }
+      set_team_dashboard_contact: { Args: { p_agent_id: string; p_action: string }; Returns: Json }
       team_checkin_workspace: {
         Args: { p_agent_id?: string | null }
         Returns: Json

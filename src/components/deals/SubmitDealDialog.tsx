@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Clock3, FilePlus2, FileCheck2, Loader2, Plus, Search, Trash2, UserCheck, WifiOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { PendingSharedDeals } from "@/components/deals/PostedDealPartners";
+import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyDownline } from "@/hooks/useMyDownline";
 import { Button } from "@/components/ui/button";
@@ -62,6 +64,7 @@ interface DealForm {
   effectiveDate: string;
   leadSource: string;
   policyStatus: PolicyStatus;
+  policyStatusSelected?: boolean;
   premiumMode: PremiumMode;
   paymentMethod: PaymentMethod;
   draftDay: string;
@@ -98,6 +101,8 @@ interface Receipt {
   coverageMatches?: number;
   pipelineLinked?: boolean;
   compSplit?: boolean;
+  partnerInitiated?: boolean;
+  sharePending?: boolean;
 }
 
 /** Why this deal is on the device instead of confirmed by the server. The copy
@@ -170,6 +175,7 @@ const EMPTY_FORM: DealForm = {
   effectiveDate: "",
   leadSource: "",
   policyStatus: "Issued, Not Paid",
+  policyStatusSelected: false,
   premiumMode: "monthly",
   paymentMethod: "",
   draftDay: "",
@@ -196,7 +202,7 @@ function newIdempotencyKey() {
   return crypto.randomUUID();
 }
 
-type PolicyCheck = { state: "idle" | "checking" | "duplicate" | "error"; message?: string };
+type PolicyCheck = { state: "idle" | "checking" | "duplicate" | "shared" | "error"; message?: string };
 
 // A recovered draft that already used the optional fields opens them, so nothing
 // a person typed is hidden behind the fold.
@@ -295,6 +301,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const [splitSearch, setSplitSearch] = useState("");
   const [splitPartnerName, setSplitPartnerName] = useState("");
   const [policyCheck, setPolicyCheck] = useState<PolicyCheck>({ state: "idle" });
+  const policyLookup = useRef(0);
+  useEffect(() => {
+    policyLookup.current += 1;
+    setPolicyCheck({ state: "idle" });
+  }, [form.policyNumber, form.carrierId, selectedAgentId, open]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
@@ -340,6 +351,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   }, [open, initialDeal?.carrierName, form.carrierId, carriers.data]);
 
   const carrierName = carriers.data?.find(option => option.id === form.carrierId)?.name;
+  const isEthos = carrierName?.trim().toLowerCase() === "ethos";
+  const reportedStatus = isEthos && !form.policyStatusSelected && form.policyStatus === EMPTY_FORM.policyStatus
+    ? "Pending" : form.policyStatus;
   const carrierBook = useQuery({
     queryKey: ["agent-carrier-book", selectedAgentId, user?.id],
     enabled: Boolean(open && user?.id && selectedAgentId && carrierName),
@@ -518,7 +532,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       const draft = data as unknown as { id: string; current_section: DealSection; payload: Partial<DealForm> & { splitPartnerName?: string } } | null;
       if (draft) {
         setDraftId(draft.id);
-        setForm((current) => ({ ...current, ...draft.payload }));
+        setForm((current) => ({ ...current, ...draft.payload,
+          policyStatusSelected: draft.payload.policyStatusSelected ?? Boolean(draft.payload.policyStatus),
+        }));
         if (usesOptionalDetails(draft.payload)) setDetailsOpen(true);
         if (draft.payload.splitPartnerAgentId) {
           setSplitOpen(true);
@@ -600,13 +616,14 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
 
   const payload = useMemo(() => ({
     ...form,
+    policyStatus: reportedStatus,
     splitPartnerName,
     pipelineClientId: linkedClient?.id ?? initialClient?.id,
     policyNumber: normalizePolicyNumber(form.policyNumber),
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
-  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id, splitPartnerName]);
+  }), [calculatedAlp, calculatedAnnualPaid, evidence, form, initialClient?.id, linkedClient?.id, reportedStatus, splitPartnerName]);
 
   const saveSection = async (
     section: DealSection,
@@ -633,6 +650,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // that is what submit_apex_deal stores, and the server still refuses the
   // duplicate on its own.
   const checkPolicyNumber = async () => {
+    const lookup = ++policyLookup.current;
     const policyNumber = normalizePolicyNumber(form.policyNumber);
     if (!policyNumber || !form.carrierId || !selectedAgentId) { setPolicyCheck({ state: "idle" }); return; }
     const formatError = carrierPolicyNumberError(policyNumber, carrierName);
@@ -644,10 +662,31 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       .eq("carrier_id", form.carrierId)
       .eq("agent_id", selectedAgentId)
       .ilike("policy_number", likeLiteral(policyNumber));
+    if (lookup !== policyLookup.current) return;
     if (error) { setPolicyCheck({ state: "error", message: `The duplicate check could not run: ${error.message}` }); return; }
-    setPolicyCheck((count ?? 0) > 0
-      ? { state: "duplicate", message: `${policyNumber} is already on this agent’s book. You can still add split credit to the existing deal.` }
-      : { state: "idle" });
+    if ((count ?? 0) > 0) {
+      setPolicyCheck({ state: "duplicate", message: `${policyNumber} is already on this agent’s book. You can still add split credit to the existing deal.` });
+      return;
+    }
+    // The hint is advisory. An unavailable lookup must never prevent a real post.
+    const unavailable = () => {
+      if (lookup === policyLookup.current) {
+        setPolicyCheck({ state: "error", message: "The shared-policy check is unavailable. You can still post this deal." });
+      }
+    };
+    try {
+      const hint = await rpc<boolean>("deal_policy_split_hint", {
+        p_agent_id: selectedAgentId, p_carrier_id: form.carrierId, p_policy_number: policyNumber,
+      });
+      if (hint?.error) unavailable();
+      else if (lookup === policyLookup.current) {
+        setPolicyCheck(hint?.data === true
+          ? { state: "shared", message: "Another agent already posted this policy number." }
+          : { state: "idle" });
+      }
+    } catch {
+      unavailable();
+    }
   };
 
   // What still blocks Post, in the order the form asks for it. Shown live in the
@@ -717,7 +756,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // One receipt, one place. The live RPC answer and a receipt recovered from the
   // ledger both end here, so the celebration, the caller's callback and the cache
   // refresh cannot drift apart.
-  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean; compSplit?: boolean }) => {
+  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean; compSplit?: boolean; partnerInitiated?: boolean; sharePending?: boolean; replayed?: boolean }) => {
     const nextReceipt = {
       dealId: data.dealId,
       status: data.status || "submitted",
@@ -726,6 +765,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       coverageMatches: Number.isSafeInteger(data.coverageMatches) && (data.coverageMatches ?? 0) > 0 ? data.coverageMatches : undefined,
       pipelineLinked: data.pipelineLinked,
       compSplit: data.compSplit || data.status === "shared_recorded",
+      partnerInitiated: data.partnerInitiated,
+      sharePending: data.sharePending,
     };
     setReceipt(nextReceipt);
     setCoverageHold(null);
@@ -742,7 +783,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     invalidateOperationalTruth(queryClient);
     void queryClient.invalidateQueries({ queryKey: [COVERAGE_REVIEW_QUERY_KEY, user?.id] });
     if (nextReceipt.compSplit) {
-      toast.success("Shared deal saved. Both agents receive production credit.");
+      toast.success("Shared deal saved on the original policy.");
     } else if (data.status === "already_recorded") {
       toast.info("That carrier, policy number, and writing NPN are already recorded. Nothing was posted twice.");
     } else {
@@ -858,6 +899,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         correlationId?: string;
         replayed?: boolean;
         compSplit?: boolean;
+        partnerInitiated?: boolean;
+        sharePending?: boolean;
         ok?: boolean;
         reviewId?: string;
         reviewVersion?: number;
@@ -900,12 +943,24 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         if (error && isTransportError(error)) queueCurrentDeal(transportReason());
         else {
           const message = error?.message || "The deal could not be submitted. Your draft remains saved.";
-          setPostError(message);
-          toast.error(message);
+          if (!splitOpen && message.toLowerCase().includes("belongs to an active agent")) {
+            ++policyLookup.current;
+            setPolicyCheck({ state: "shared", message: "This client or policy is already on another active agent’s book." });
+            requestAnimationFrame(() => document.getElementById("deal-split-guidance")?.focus());
+          } else {
+            if (message.toLowerCase().includes("different agent than the one you selected")) {
+              update("splitPartnerAgentId", "");
+              setSplitPartnerName("");
+              setSplitSearch("");
+              requestAnimationFrame(() => document.getElementById("deal-split-partner")?.focus());
+            }
+            setPostError(message);
+            toast.error(message);
+          }
         }
         return;
       }
-      finishWithReceipt({ dealId: data.dealId, status: data.status, downstreamState: data.downstreamState, correlationId: data.correlationId, coverageMatches: data.coverageMatches, pipelineLinked: data.pipelineLinked, compSplit: data.compSplit });
+      finishWithReceipt({ ...data, dealId: data.dealId });
     } finally {
       release();
       setSaving(false);
@@ -986,7 +1041,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           <DialogDescription>
             {receipt
               ? receipt.compSplit
-                ? "Both agents receive production credit for the same carrier application."
+                ? receipt.status === "shared_recorded"
+                  ? "Your post is linked to your partner’s original deal. The policy counts once."
+                  : "Your split partner and you share this policy."
                 : "The deal is durable. Integration delivery continues independently."
               : offlineReceipt
                 ? OFFLINE_REASON_COPY[offlineReceipt.reason].description
@@ -1019,6 +1076,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
             <div className="mx-auto max-w-lg rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-5">
               <CheckCircle2 className="mb-3 h-8 w-8 text-emerald-500" />
               <h3 className="text-lg font-semibold">Safely submitted</h3>
+              {receipt.partnerInitiated && receipt.sharePending && <p className="mt-2 text-sm">
+                Your production share is pending until the writing agent confirms it in Book of Business.
+              </p>}
               {receipt.coverageMatches && <aside role="status" className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
                 <p className="font-semibold">{receipt.coverageMatches} possible {receipt.coverageMatches === 1 ? "coverage overlap" : "coverage overlaps"}</p>
                 <p className="mt-1">Your deal is posted. A reviewer has been assigned to check the existing coverage.</p>
@@ -1026,14 +1086,15 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               </aside>}
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 <ReviewItem label="Deal ID" value={receipt.dealId} />
-                <ReviewItem label="Saved status" value={receipt.status.replaceAll("_", " ")} />
+                <ReviewItem label="Submission status" value={receipt.status.replaceAll("_", " ")} />
                 <ReviewItem label="Delivery" value={receipt.downstreamState} />
                 {receipt.pipelineLinked !== undefined && <ReviewItem label="Pipeline client" value={receipt.pipelineLinked ? "Linked" : "Link needs review"} />}
                 <ReviewItem label="Correlation" value={receipt.correlationId} />
               </dl>
+              {isEthos && <EthosPolicyReview key={receipt.dealId} dealId={receipt.dealId} />}
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Button asChild className="h-11 sm:h-10">
-                  <Link to={receipt.status === "shared_recorded" ? "/dashboard/production" : `/dashboard/production?deal=${encodeURIComponent(receipt.dealId)}`} onClick={() => setOpen(false)}>
+                  <Link to={`/dashboard/production?deal=${encodeURIComponent(receipt.status === "shared_recorded" ? "shared-deal:" + receipt.dealId : receipt.dealId)}`} onClick={() => setOpen(false)}>
                     {receipt.status === "shared_recorded" ? "View production" : "View deal"}
                   </Link>
                 </Button>
@@ -1081,6 +1142,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               <p className="mt-2 text-xs text-muted-foreground">Approval applies only to the exact reviewed draft. Changes are checked again before posting.</p>
             </aside>}
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              {user?.id && !initialClient && !initialDeal && ownAgent.data?.id === selectedAgentId && <PendingSharedDeals userId={user.id} onPosted={() => setOpen(false)} />}
               {recovering && <p className="text-sm text-muted-foreground">Recovering saved draft…</p>}
               {recovered && !recovering && (
                 <div className="rounded-md border border-info/30 bg-info/5 px-3 py-2 text-sm text-info dark:text-info">
@@ -1233,8 +1295,17 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                         }} />
                       Pending policy number
                     </label>
-                    {form.policyNumberPending ? (
+                    {form.policyNumberPending && (
                       <p className="text-sm text-muted-foreground">You have seven days from posting to add the number in Book of Business. After that, the deal is eligible to return as a POS lead.</p>
+                    )}
+                    {policyCheck.state === "shared" ? !splitOpen && (
+                      <div role="alert" className="mt-2 space-y-1 text-sm">
+                        <p>{policyCheck.message} If you closed it together, select the agent who posted it to track the same policy.</p>
+                        <Button id="deal-split-guidance" type="button" variant="outline" size="sm" onClick={() => {
+                          setSplitOpen(true);
+                          requestAnimationFrame(() => document.getElementById("deal-split-partner")?.focus());
+                        }}>This was a comp split</Button>
+                      </div>
                     ) : policyCheck.state !== "idle" && (
                       <p className={cn("text-xs", policyCheck.state === "checking" ? "text-muted-foreground" : "text-destructive")} role={policyCheck.state === "checking" ? "status" : "alert"}>
                         {policyCheck.state === "checking" ? "Checking for a duplicate…" : policyCheck.message}
@@ -1258,7 +1329,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                   {splitOpen && (
                     <div className="mt-2 space-y-3">
                       <p className="text-xs text-muted-foreground">
-                        Both agents get one deal on their dashboards. When your partner posts the same carrier application, Galaxy links it to the existing deal.
+                        If your partner already posted this sale, enter the same policy number and choose them below. Both of you can track the policy. The writing agent confirms how you split the AP.
                       </p>
                       {form.splitPartnerAgentId ? (
                         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -1362,7 +1433,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                   <Field label="Draft day" id="deal-draft-day" value={form.draftDay} onChange={(value) => update("draftDay", value)} type="number" min="1" max="28" step="1" inputMode="numeric" placeholder="1 to 28" />
                   <div className="space-y-1.5">
                     <Label htmlFor="deal-policy-status">Policy status</Label>
-                    <Select value={form.policyStatus} onValueChange={(value) => update("policyStatus", value as PolicyStatus)}>
+                    <Select value={reportedStatus} onValueChange={(value) => setForm(current => ({ ...current, policyStatus: value as PolicyStatus, policyStatusSelected: true }))}>
                       <SelectTrigger id="deal-policy-status" className="h-11 sm:h-10"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {(["Issued, Not Paid", "Active", "In Review", "Pending", "Approved", "Lapse Pending", "Lapsed", "Cancelled", "Withdrawn", "Not Taken", "Postponed", "Declined"] as PolicyStatus[]).map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}

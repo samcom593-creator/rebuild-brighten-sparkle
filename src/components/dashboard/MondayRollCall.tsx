@@ -11,6 +11,7 @@
  *   - order and wording: src/lib/mondayRollCall.ts.
  * The list is people, not a count: every row has the number to dial and one tap to record the result.
  */
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, MessageSquare, Phone } from "lucide-react";
@@ -248,6 +249,7 @@ export function MondayRollCall() {
           <h2 id="monday-rollcall-title" className="text-lg font-semibold text-foreground">
             {query.data?.monday ? `Call list for ${mondayLabel(query.data.monday)}` : "Call list for Monday"}
           </h2>
+          <Link className="text-sm font-semibold underline" to="/dashboard/awards?view=monday">Galaxy Monday Overview · Top Producer of the Week</Link>
           <p className="text-[13px] leading-5 text-muted-foreground">
             People who were sent the link and are not producing yet come first, then every hire of the last 45 days.
             Call each one, then tap the result.

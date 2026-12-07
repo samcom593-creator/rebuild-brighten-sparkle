@@ -251,7 +251,7 @@ export default function TrainingHub() {
   );
 
   return (
-    <div className="page-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 sm:px-6">
+    <div className="training-screen page-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 sm:px-6">
       {/* Staff run six training views; an agent has one center, so the second strip of links is noise for them. */}
       {(isLeader || isVa) && <TrainingWorkspaceNav />}
       <PageHeader
@@ -337,7 +337,7 @@ export default function TrainingHub() {
             <HubUnreachable refetch={refetch} isRefetching={isRefetching} />
           ) : (
             <div className="space-y-8">
-              <LibraryTab items={libraryItems} />
+              <LibraryTab key={searchParams.get("q")} items={libraryItems} initialQuery={searchParams.get("q") ?? ""} />
               {courses.length > 0 && (
                 <section className="space-y-3">
                   <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">Courses</h2>
@@ -480,9 +480,9 @@ function CoursesTab({
 
 /* ── Library ────────────────────────────────────────────────────────────── */
 
-function LibraryTab({ items }: { items: HubResource[] }) {
+function LibraryTab({ items, initialQuery }: { items: HubResource[]; initialQuery: string }) {
   const [filter, setFilter] = useState("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
 
   const filterCounts = useMemo(() => {
     const c: Record<string, number> = { all: items.length };

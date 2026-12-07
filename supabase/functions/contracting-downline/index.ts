@@ -21,6 +21,7 @@
 //
 // supabase-js is pinned to 2.90.1 like submit-contracting-intake: that is the dependency graph proven alive in
 // production; 2.50.0 is dead at boot on this project (esm.sh resolves transitive deps at request time).
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { validReleaseAnswer } from "../_shared/carrier-releases.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
@@ -117,6 +118,8 @@ async function provisionAndLink(
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return errorResponse("POST only", 405, "METHOD_NOT_ALLOWED");
   if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) return errorResponse("Server configuration missing", 503, "NOT_CONFIGURED");

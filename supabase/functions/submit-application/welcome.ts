@@ -92,7 +92,7 @@ function parts(input: WelcomeInput, variant: WelcomeVariant, name: string): Part
       subject: `${name}, book your call with Sam`,
       lines: [
         `${name}, I got your application and saw you're already licensed.`,
-        "Pick a time for a 15-minute call with me, and have your NPN ready.",
+        "Pick a time for a 10-minute call with me, and have your NPN ready.",
       ],
       primary: { label: "Pick a time", url: buildBookingUrl(SCHEDULING_LINKS.licensed, prefill) },
       secondary: { lead: "Your application page stays open any time.", label: "Open my page", url: statusUrl },

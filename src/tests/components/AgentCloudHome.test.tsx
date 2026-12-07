@@ -63,7 +63,6 @@ vi.mock("@/components/dashboard/MyDailyStandard", () => ({ MyDailyStandard: () =
 vi.mock("@/hooks/useOwnerDailyRoster", () => ({ useOwnerDailyRoster: () => ({ data: undefined }) }));
 vi.mock("@/components/dashboard/OwnerDailyRoster", () => ({ OwnerDailyRoster: () => null }));
 vi.mock("@/components/dashboard/DailyStandardCard", () => ({ DailyStandardCard: () => <div data-testid="daily-standard" /> }));
-vi.mock("@/components/dashboard/ManagerGoalBoard", () => ({ ManagerGoalBoard: () => <div data-testid="manager-goal-board" /> }));
 vi.mock("@/components/dashboard/OperationsCommandCenter", () => ({ OperationsCommandCenter: () => <div data-testid="ops" /> }));
 vi.mock("@/components/dashboard/HomeOperationsSummary", () => ({ HomeOperationsSummary: () => <div data-testid="ops-summary" /> }));
 vi.mock("@/components/dashboard/RecordsAndBounties", () => ({ RecordsAndBounties: () => <div data-testid="records" /> }));
@@ -174,8 +173,8 @@ describe("AgentCloudHome", () => {
     rpc.mockReturnValue(new Promise(() => undefined) as never);
     renderHome();
     expect(screen.getByRole("button", { name: "Year to date" })).toBeInTheDocument();
-    expect(screen.getByText("Total IMO by agency")).toBeInTheDocument();
-    for (const id of ["join-your-team", "conversions", "scoreboard", "selling-agents", "ops"]) {
+    expect(screen.queryByText("Total IMO by agency")).not.toBeInTheDocument();
+    for (const id of ["join-your-team", "conversions", "scoreboard", "selling-agents"]) {
       expect(screen.getByTestId(id)).toBeInTheDocument();
     }
     // The strip comes before production, so the funnel is the first thing Sam reads.
@@ -189,20 +188,20 @@ describe("AgentCloudHome", () => {
     }
     for (const id of ["ops-summary", "records"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Meeting attendance and leads" }));
+    expect(screen.queryByTestId("meeting-attendance")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Meeting attendance" }));
     expect(await screen.findByTestId("meeting-attendance")).toHaveAttribute("data-kind", "agency_meeting");
     expect(screen.getByRole("link", { name: "Hire onboarding calendar" })).toHaveAttribute("href", "/dashboard/calendar");
     expect(screen.getByRole("link", { name: "Lead follow-up" })).toHaveAttribute("href", "/dashboard/lead-manager?view=work");
     expect(screen.getByRole("tab", { name: "Operations" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByTestId("ops-summary")).toBeInTheDocument();
-    expect(screen.getByTestId("scoreboard")).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: "Dashboard views" }).parentElement).toHaveFocus();
+    expect(screen.queryByTestId("ops-summary")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("scoreboard")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Review new hires" }));
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("region", { name: "New hire reporting" })).toHaveFocus();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Reports" }), { button: 0, ctrlKey: false });
     expect(await screen.findByTestId("records")).toBeInTheDocument();
-    expect(screen.getByTestId("scoreboard")).toBeInTheDocument();
-    expect(screen.getByTestId("conversions")).toBeInTheDocument();
+    for (const id of ["scoreboard", "conversions", "manager-goal-board", "daily-standard"]) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
   });
 
   it("OVERHAUL-home: apex_admin_home_dashboard (~2.2s) is not called until its panel is opened", async () => {
@@ -217,18 +216,13 @@ describe("AgentCloudHome", () => {
     expect(rpcCalls()).toEqual([{ p_start: "2026-10-01", p_end: "2026-10-15" }]);
   });
 
-  it("one date bar: the RPC and Total IMO by agency read the scoreboard's month-to-date window", async () => {
+  it("the dashboard report and scoreboard use the same dates without a second public team total", async () => {
     rpc.mockResolvedValue({ data: HOME, error: null } as never);
     const { container } = renderHome();
     const board = screen.getByTestId("scoreboard");
     expect(board).toHaveAttribute("data-period", "month");
     expect(board).toHaveAttribute("data-through", "2026-10-14");
-    const imo = screen.getByTestId("imo");
-    // F22: the Phoenix business day 2026-10-14 gives Oct 1 through Oct 14, end-exclusive.
-    expect(imo).toHaveAttribute("data-start", "2026-10-01");
-    expect(imo).toHaveAttribute("data-end", "2026-10-15");
-    expect(imo).toHaveTextContent("Oct 1, 2026 – Oct 14, 2026");
-    expect(screen.getByText(/same dates as the scoreboard/)).toBeInTheDocument();
+    expect(screen.queryByTestId("imo")).not.toBeInTheDocument();
     openAnalytics(container);
     expect(await screen.findByTestId("analytics-panel")).toBeInTheDocument();
     expect(rpcCalls()).toEqual([{ p_start: "2026-10-01", p_end: "2026-10-15" }]);
@@ -254,7 +248,7 @@ describe("AgentCloudHome", () => {
     businessDay.key = "2026-10-15";
     rerender(tree());
     expect(screen.getByTestId("scoreboard")).toHaveAttribute("data-through", "2026-10-15");
-    expect(screen.getByTestId("imo")).toHaveAttribute("data-end", "2026-10-16");
+    expect(screen.queryByTestId("imo")).not.toBeInTheDocument();
     expect(rpcCalls().at(-1)).toEqual({ p_start: "2026-10-01", p_end: "2026-10-16" });
     // A picked date is a choice, not "today": it stays through the next rollover.
     fireEvent.click(screen.getByRole("button", { name: "Through Oct 10" }));
@@ -269,7 +263,7 @@ describe("AgentCloudHome", () => {
     const first = renderHome();
     expect(screen.getByTestId("conversions")).toHaveAttribute("data-start", "2026-10-01");
     expect(screen.getByTestId("conversions")).toHaveAttribute("data-end", "2026-10-14");
-    expect(screen.getByTestId("imo")).toHaveAttribute("data-end", "2026-10-15");
+    expect(screen.queryByTestId("imo")).not.toBeInTheDocument();
     first.unmount();
     // A link carrying a range lands on exactly that range, and a malformed one falls back.
     const linked = renderHome("/dashboard?period=custom&from=2026-10-03&through=2026-10-09");
@@ -291,11 +285,11 @@ describe("AgentCloudHome", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Year to date" }));
     expect(rpcCalls().at(-1)).toEqual({ p_start: "2026-01-01", p_end: "2026-10-15" });
-    expect(screen.getByTestId("imo")).toHaveAttribute("data-start", "2026-01-01");
+    expect(screen.queryByTestId("imo")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Through Oct 10" }));
     expect(rpcCalls().at(-1)).toEqual({ p_start: "2026-01-01", p_end: "2026-10-11" });
-    expect(screen.getByTestId("imo")).toHaveAttribute("data-end", "2026-10-11");
+    expect(screen.queryByTestId("imo")).not.toBeInTheDocument();
     expect(screen.getByTestId("scoreboard")).toHaveAttribute("data-through", "2026-10-10");
   });
 
@@ -312,7 +306,7 @@ describe("AgentCloudHome", () => {
     expect(alert).toHaveTextContent("Unavailable");
     expect(alert).toHaveTextContent("You do not have permission to view this.");
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Year to date" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Reports" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByTestId("analytics-panel")).not.toBeInTheDocument();
   });
 

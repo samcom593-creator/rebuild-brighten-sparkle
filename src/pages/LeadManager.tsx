@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -57,8 +57,9 @@ import { supabase } from "@/integrations/supabase/client";
 // MUST stay .bind(supabase): a bare `supabase.rpc as ...` detaches the method, so `this`
 // is undefined at call time and every query on this page throws before reaching the
 // network ("Cannot read properties of undefined (reading 'rest')") — live 11-03→11-09.
-type RpcResult = { data: unknown; error: { message: string } | null };
-const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => Promise<RpcResult>;
+type RpcResult = { data: unknown; error: { message: string; code?: string } | null };
+type RpcCall = PromiseLike<RpcResult> & { abortSignal: (signal: AbortSignal) => PromiseLike<RpcResult> };
+const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => RpcCall;
 
 type PoolKey = "marketing" | "dialer" | "rewrite" | "winback";
 
@@ -158,10 +159,18 @@ function downloadCsv(filename: string, headers: string[], rows: unknown[][]) {
   a.href = url; a.download = filename; a.click();
   URL.revokeObjectURL(url);
 }
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
-  return v;
+type DropRequest = {
+  agent: AssignableAgent; pool: PoolKey; filters: Record<string, unknown>; limit: number; note: string;
+};
+
+class EmptyDrop extends Error {
+  readonly detectedAt = Date.now();
+}
+
+class UnconfirmedDrop extends Error {
+  constructor(agent: string) {
+    super(`Couldn’t confirm delivery to ${agent}. Check Recent drops before sending another pack.`);
+  }
 }
 
 const ROSTER_CACHE_KEY = "lead-agent-roster-v2"; // v2: rows carry is_live
@@ -199,7 +208,7 @@ function useAgentRoster() {
       const { data, error } = await rpc("lead_assignable_agents", { p_search: null });
       if (error) throw error;
       const rows = (data as AssignableAgent[]) ?? [];
-      if (userId && rows.length > 0) writeRosterCache(userId, rows);
+      if (userId) writeRosterCache(userId, rows);
       return rows;
     },
     retry: 1,
@@ -213,9 +222,9 @@ function useAgentRoster() {
     refetchInterval: (query) => (query.state.status === "error" ? 20_000 : false),
   });
   const fallback = useMemo(() => userId ? readRosterCache(userId) ?? [] : [], [userId]);
-  const roster = q.data && q.data.length > 0 ? q.data : fallback;
+  const roster = q.data ?? fallback;
   // True when what's on screen is the cached list, not a confirmed live read.
-  const degraded = roster.length > 0 && (q.isError || !q.data || q.data.length === 0);
+  const degraded = roster.length > 0 && (q.isError || !q.data);
   return {
     roster,
     degraded,
@@ -358,9 +367,13 @@ function LeadAssignmentWorkspace() {
   const [vantageOnly, setVantageOnly] = useState(false);
   const [workFilters, setWorkFilters] = useState<LeadWorkFilters>({ ...EMPTY_WORK_FILTERS });
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [previewRequested, setPreviewRequested] = useState(false);
+  const [previewFilters, setPreviewFilters] = useState<Record<string, unknown> | null>(null);
+  const [report, setReport] = useState<"Recent drops" | "Top closers" | "Call recordings" | null>(null);
+  const dropInFlight = useRef(false);
   const [sort, setSort] = useState("tier");
-  const [limit, setLimit] = useState(100);
+  const [packSize, setPackSize] = useState("100");
+  const limit = Number(packSize);
+  const validSize = Number.isInteger(limit) && limit >= 1 && limit <= 5000;
   const [note, setNote] = useState("");
   // Sam 2026-11-10: a button to hide the packs that ARE being worked, so the ones an
   // agent is sitting on (dropped, still untouched) are all that's left on screen.
@@ -378,7 +391,7 @@ function LeadAssignmentWorkspace() {
     setPool(next);
     resetFilters();
     setAdvancedOpen(false);
-    setPreviewRequested(false);
+    setPreviewFilters(null);
   };
   const selectPos = (source: "dialer" | "marketing") => {
     selectPool(source);
@@ -390,7 +403,7 @@ function LeadAssignmentWorkspace() {
     setAdvancedOpen(true);
   };
 
-  const [agent, setAgent] = useState<AssignableAgent | null>(null);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
 
   const filters = useMemo(() => {
     const f: Record<string, unknown> = { ...workFilterParams(workFilters), sort };
@@ -407,7 +420,6 @@ function LeadAssignmentWorkspace() {
     return f;
   }, [tiers, flags, states, campaigns, minAge, maxAge, vantageOnly, workFilters, sort]);
 
-  const debouncedFilters = useDebounced(filters, 350);
   const showPosCarriers = pool === "marketing" && flags.has("pos_inventory");
   const carrierFlag = [...flags].find(flag => flag.startsWith("pos_carrier:")) ?? "";
   const policyAgeFlag = [...flags].find(flag => flag.startsWith("pos_age:")) ?? "";
@@ -449,29 +461,24 @@ function LeadAssignmentWorkspace() {
   });
   const totals = totalsQuery.data ?? {};
 
-  // The inventory tiles and filters are available immediately. Exact eligibility and
-  // sample rows are read when someone starts building a pack or asks for a preview.
-  const shouldPreview = previewRequested || filterCount > 0 || !!agent;
-  const previewFiltersSettled = filters === debouncedFilters;
+  // A preview is optional and describes exactly the filters selected when it was requested.
+  const shouldPreview = previewFilters === filters && filterProblems.length === 0;
   const countsQuery = useQuery<PoolCounts>({
-    queryKey: ["lead-pool", pool, debouncedFilters],
-    enabled: shouldPreview && previewFiltersSettled && filterProblems.length === 0,
-    queryFn: async () => {
-      const { data, error } = await rpc("lead_pool_counts", { p_source: pool, p_filters: debouncedFilters });
+    queryKey: ["lead-pool", pool, filters],
+    enabled: shouldPreview,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await rpc("lead_pool_counts", { p_source: pool, p_filters: filters }).abortSignal(signal);
       if (error) throw error;
       if (!data || typeof (data as PoolCounts).total !== "number") throw new Error("The matching lead count was not returned. Retry the preview.");
       return data as PoolCounts;
     },
     staleTime: 60_000,
-    // A marketing count reads the 10-min snapshot (~0.5s; the live scan it
-    // replaced took ~3s and hit the 8s API timeout under load — 57014 rows in
-    // function_errors on 2026-11-09, MP-15). Keep the previous numbers on screen
-    // with the spinner while a filter tweak recomputes, instead of blanking to "—".
-    placeholderData: (prev) => prev,
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 
-  const { data: counts, isFetching } = countsQuery;
-  const previewCurrent = shouldPreview && filterProblems.length === 0 && !!counts && previewFiltersSettled && !isFetching && !countsQuery.isPlaceholderData && !countsQuery.isError;
+  const counts = shouldPreview ? countsQuery.data : undefined;
+  const previewCurrent = !!counts && !countsQuery.isFetching && !countsQuery.isError;
   const countValue = (key: keyof PoolCounts) => {
     if (!shouldPreview || filterProblems.length || countsQuery.isError) return "—";
     if (!previewCurrent) return "…";
@@ -498,12 +505,29 @@ function LeadAssignmentWorkspace() {
   // Shared tap-roster (see useAgentRoster above) — the same list BundleManage taps from.
   const agentsRoster = useAgentRoster();
   const agents = agentsRoster.roster;
+  const agent = agents.find((row) => row.user_id === selectedAgentId);
   const refreshAgents = () => { void agentsRoster.refetch(); };
+  // MP-HYPE: the picked agent's licensed states (same resolver the hourly
+  // refill uses), so a pack can be matched to what they can actually write.
+  const agentStatesQuery = useQuery<string[]>({
+    queryKey: ["lead-agent-states", agent?.agent_id],
+    enabled: Boolean(agent?.agent_id),
+    queryFn: async () => {
+      const { data, error } = await rpc("fn_agent_states_bulk", { p_agent_ids: [agent!.agent_id] });
+      if (error) throw error;
+      const row = ((data ?? []) as Array<{ states: string[] | null }>)[0];
+      return row?.states ?? [];
+    },
+    staleTime: 60_000,
+  });
+  const agentStates = agentStatesQuery.data ?? [];
+  const statesMatchAgent = agentStates.length > 0 && agentStates.length === states.size && agentStates.every((code) => states.has(code));
   // internal-nav-href-allow:auth-recovery — a dead/stale session needs a full app reboot, not an in-SPA nav that keeps the broken client in memory.
   const goLogin = () => window.location.assign("/login");
 
   const recentQuery = useQuery<RecentBundle[]>({
     queryKey: ["lead-bundles-recent"],
+    enabled: report === "Recent drops",
     queryFn: async () => {
       const { data, error } = await rpc("lead_bundle_recent", { p_limit: 50 });
       if (error) throw error;
@@ -515,6 +539,7 @@ function LeadAssignmentWorkspace() {
 
   const closersQuery = useQuery<Closer[]>({
     queryKey: ["lead-closers"],
+    enabled: report === "Top closers",
     queryFn: async () => {
       const { data, error } = await rpc("lead_closers_leaderboard");
       if (error) throw error;
@@ -524,27 +549,74 @@ function LeadAssignmentWorkspace() {
   });
   const closers = closersQuery.data ?? [];
 
-  const dropCount = Math.min(limit, counts?.total ?? 0);
-
   const assign = useMutation({
-    mutationFn: async () => {
-      if (!agent) throw new Error("Pick a live agent first.");
-      if (!previewCurrent) throw new Error("Wait for the matching preview to finish.");
-      const { data, error } = await rpc("lead_pool_assign", {
-        p_source: pool, p_filters: filters, p_limit: limit,
-        p_agent_user_id: agent.user_id, p_name: null, p_note: note.trim() || null,
-      });
-      if (error) throw error;
-      return data as { items: number; agent: string };
+    retry: false,
+    // Never queue a delivery to run later when the browser comes back online.
+    networkMode: "always",
+    mutationFn: async (request: DropRequest) => {
+      let result: RpcResult;
+      try {
+        result = await rpc("lead_pool_assign", {
+          p_source: request.pool, p_filters: request.filters, p_limit: request.limit,
+          p_agent_user_id: request.agent.user_id, p_name: null, p_note: request.note.trim() || null,
+        });
+      } catch {
+        throw new UnconfirmedDrop(request.agent.display_name);
+      }
+      if (result.error) {
+        if (result.error.code === "22023" && result.error.message.startsWith("No assignable leads remain")) {
+          throw new EmptyDrop(result.error.message);
+        }
+        // These PostgreSQL errors roll the transaction back. A missing HTTP response cannot confirm that.
+        if (["22023", "23514", "42501", "40001", "40P01", "55P03", "57014"].includes(result.error.code ?? "")) {
+          if (result.error.code === "57014") throw new Error("The drop timed out. No leads were assigned. Try a smaller pack or narrow the filters.");
+          throw new Error(result.error.message);
+        }
+        throw new UnconfirmedDrop(request.agent.display_name);
+      }
+      const receipt = result.data as { bundle_id?: string; agent_user_id?: string; agent?: string; items?: number } | null;
+      const sameAgent = receipt?.agent_user_id === undefined
+        ? receipt?.agent === request.agent.display_name
+        : receipt.agent_user_id === request.agent.user_id;
+      if (!receipt || typeof receipt.bundle_id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(receipt.bundle_id)
+          || !sameAgent || typeof receipt.items !== "number" || !Number.isInteger(receipt.items) || receipt.items < 1 || receipt.items > request.limit) {
+        throw new UnconfirmedDrop(request.agent.display_name);
+      }
+      return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.`;
     },
-    onSuccess: (res) => {
-      toast.success(`${res.items} lead${res.items === 1 ? "" : "s"} dropped into ${res.agent}'s portal`);
-      setAgent(null); setNote("");
-      queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
-      queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
+    onSuccess: () => {
+      setSelectedAgentId(null); setNote(""); setPreviewFilters(null);
+      void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
+      void queryClient.invalidateQueries({ queryKey: ["lead-pool"], refetchType: "none" });
     },
-    onError: (e: unknown) => toast.error(e instanceof Error ? e.message : "Could not assign"),
+    onError: (error: Error, request: DropRequest) => {
+      if (error instanceof EmptyDrop) {
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool", request.pool, request.filters], exact: true });
+        setPreviewFilters(request.filters);
+      }
+      if (error instanceof UnconfirmedDrop) {
+        setSelectedAgentId(null);
+        void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
+        setReport("Recent drops");
+      }
+    },
+    onSettled: () => { dropInFlight.current = false; },
   });
+
+  const emptyAttempt = assign.variables?.pool === pool && assign.variables.filters === filters && assign.error instanceof EmptyDrop
+    ? assign.error : null;
+  const emptyInventory = counts?.total === 0 || (emptyAttempt &&
+    !(previewCurrent && counts.total > 0 && countsQuery.dataUpdatedAt >= emptyAttempt.detectedAt));
+
+  function dropPack() {
+    if (!agent || !validSize || filterProblems.length || emptyInventory || dropInFlight.current) return;
+    dropInFlight.current = true;
+    if (countsQuery.isFetching) {
+      setPreviewFilters(null);
+      void queryClient.cancelQueries({ queryKey: ["lead-pool", pool, filters], exact: true });
+    }
+    assign.mutate({ agent, pool, filters, limit, note });
+  }
 
   const archive = useMutation({
     mutationFn: async (bundleId: string) => {
@@ -573,10 +645,11 @@ function LeadAssignmentWorkspace() {
       <PageHeader
         eyebrowIcon={<Layers className="h-5 w-5" />}
         title="Lead Manager"
-        subtitle="Pick a pool, filter it, tap an agent in the drop-down, drop the pack into their portal."
+        subtitle="Choose a lead pool, set any filters, then send a pack to an agent’s My Leads."
       />
       <div className="flex flex-wrap gap-2">
-        <Button asChild className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>
+        <Button asChild className="h-11"><a href="#drop-lead-pack">Go to drop form</a></Button>
+        <Button asChild variant="outline" className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/consumer-import">Import consumers</Link></Button>
         {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
       </div>
@@ -670,7 +743,7 @@ function LeadAssignmentWorkspace() {
                   <Button key={t.v} type="button" size="sm" variant={on ? "default" : "outline"} className="h-11 rounded-full" aria-pressed={on}
                     onClick={() => toggleIn(setTiers)(t.v)}>
                     {t.label}
-                    {counts?.by_tier?.[t.v] != null && <span className="ml-1.5 text-xs opacity-70">{counts.by_tier[t.v].toLocaleString()}</span>}
+                    {previewCurrent && counts?.by_tier?.[t.v] != null && <span className="ml-1.5 text-xs opacity-70">{counts.by_tier[t.v].toLocaleString()}</span>}
                   </Button>
                 );
               })}
@@ -758,18 +831,12 @@ function LeadAssignmentWorkspace() {
                 Vantage only
               </label>
             )}
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-muted-foreground">Pack size</span>
-              <Input type="number" inputMode="numeric" value={limit}
-                onChange={(e) => setLimit(Math.max(1, Math.min(5000, Number(e.target.value) || 1)))}
-                className="h-11 w-24" aria-label="Pack size" />
-            </div>
           </div>
 
           {!shouldPreview && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/70 p-3">
               <p className="text-sm text-muted-foreground">Check assignable totals, hold counts, and a sample from this pool.</p>
-              <Button type="button" variant="outline" className="h-11" onClick={() => setPreviewRequested(true)}>Load exact preview</Button>
+              <Button type="button" variant="outline" className="h-11" disabled={filterProblems.length > 0} onClick={() => setPreviewFilters(filters)}>Load exact preview</Button>
             </div>
           )}
           {/* STAT TILES */}
@@ -847,9 +914,10 @@ function LeadAssignmentWorkspace() {
       </Card>
 
       {/* DROP TO AGENT */}
-      <Card>
+      <Card id="drop-lead-pack" tabIndex={-1} className="scroll-mt-24">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Drop into an agent's portal</CardTitle>
+          <p className="text-sm text-muted-foreground">{POOLS.find((entry) => entry.key === pool)?.label} · {filterCount ? `${filterCount} active filter${filterCount === 1 ? "" : "s"}` : "All eligible leads"}</p>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex items-center gap-2">
@@ -858,12 +926,13 @@ function LeadAssignmentWorkspace() {
               degraded={agentsRoster.degraded}
               isLoading={agentsRoster.isLoading}
               selectedId={agent?.user_id ?? null}
-              onPick={(a) => setAgent(agent?.user_id === a.user_id ? null : a)}
+              onPick={(a) => setSelectedAgentId(agent?.user_id === a.user_id ? null : a.user_id)}
               placeholder="Pick an agent…"
+              disabled={assign.isPending}
             />
             {agent && (
               <Button type="button" size="icon" variant="ghost" className="h-11 w-9 shrink-0"
-                onClick={() => setAgent(null)} aria-label="Clear picked agent">
+                disabled={assign.isPending} onClick={() => setSelectedAgentId(null)} aria-label="Clear picked agent">
                 <X className="h-4 w-4" />
               </Button>
             )}
@@ -872,10 +941,26 @@ function LeadAssignmentWorkspace() {
               <RotateCcw className={cn("h-4 w-4", agentsRoster.isFetching && "animate-spin")} />
             </Button>
           </div>
+          {agent && agentStatesQuery.isSuccess && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {agentStates.length ? (
+                <>
+                  <span className="text-muted-foreground">Licensed in <span className="font-medium text-foreground">{agentStates.join(", ")}</span></span>
+                  <Button type="button" size="sm" variant={statesMatchAgent ? "secondary" : "outline"} className="h-8"
+                    disabled={statesMatchAgent} onClick={() => setStates(new Set(agentStates))}>
+                    {statesMatchAgent ? "Filtered to their states" : "Filter to their states"}
+                  </Button>
+                </>
+              ) : (
+                <span className="text-amber-500">No license state on file for {agent.display_name} yet.</span>
+              )}
+            </div>
+          )}
 
-          {agents.length === 0 && !agentsRoster.isLoading && (
-            // Only reachable on a cold cache + hard failure; the roster query
-            // keeps retrying itself every 20s while this shows.
+          {agents.length === 0 && !agentsRoster.isLoading && !agentsRoster.isError && (
+            <p className="text-sm text-muted-foreground">No agents are currently eligible to receive leads.</p>
+          )}
+          {agents.length === 0 && agentsRoster.isError && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-red-400">
               <AlertTriangle className="h-4 w-4 shrink-0" /> Couldn't load agents — retrying automatically.
               <Button type="button" size="sm" variant="outline" onClick={refreshAgents}>Refresh now</Button>
@@ -884,22 +969,42 @@ function LeadAssignmentWorkspace() {
             </div>
           )}
 
-          <Input placeholder="Optional note (shown with the pack)" value={note}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Label htmlFor="drop-pack-size">Pack size</Label>
+            <Input id="drop-pack-size" type="number" min={1} max={5000} step={1} inputMode="numeric" value={packSize}
+              onChange={(event) => setPackSize(event.target.value)} disabled={assign.isPending} aria-invalid={!validSize}
+              aria-describedby={!validSize ? "pack-size-error" : undefined} className="h-11 w-24" />
+            {!validSize && <span id="pack-size-error" role="alert">Enter a whole number from 1 to 5,000.</span>}
+          </div>
+          <Input disabled={assign.isPending} placeholder="Optional note (shown with the pack)" value={note}
             onChange={(e) => setNote(e.target.value)} className="max-w-md" aria-label="Pack note" />
 
-          <Button type="button" data-primary-action size="lg"
-            disabled={!agent || dropCount < 1 || assign.isPending || !previewCurrent}
-            onClick={() => assign.mutate()}>
-            <Send className="mr-1.5 h-4 w-4" />
+          <Button type="button" data-primary-action size="lg" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
+            disabled={!agent || !validSize || filterProblems.length > 0 || emptyInventory || assign.isPending}
+            onClick={dropPack}>
+            <Send className="mr-1.5 h-4 w-4 shrink-0" />
             {assign.isPending ? "Dropping…"
-              : agent && counts ? `Drop ${dropCount.toLocaleString()} into ${agent.display_name}'s portal`
-                : agent ? `Checking leads for ${agent.display_name}…` : "Tap an agent above"}
+              : agent && validSize ? `Drop up to ${limit.toLocaleString()} into ${agent.display_name}'s portal` : "Drop leads"}
           </Button>
+          {assign.isSuccess && <p role="status" className="text-sm font-medium">{assign.data}</p>}
+          {emptyInventory && <div className="space-y-1 text-sm" role="status">
+            <p>No leads are ready for these filters.{previewCurrent && !!counts.review_excluded &&
+              ` ${counts.review_excluded.toLocaleString()} awaiting import review.`}</p>
+            <Button type="button" size="sm" variant="outline" disabled={countsQuery.isFetching}
+              onClick={() => void countsQuery.refetch()}>{countsQuery.isFetching ? "Checking availability…" : "Recheck availability"}</Button>
+          </div>}
+          {assign.isError && !(assign.error instanceof EmptyDrop) && <p role="alert" className="text-sm text-destructive">{assign.error.message}</p>}
         </CardContent>
       </Card>
 
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Lead activity">
+        {(["Recent drops", "Top closers", "Call recordings"] as const).map((name) => (
+          <Button key={name} type="button" variant={report === name ? "default" : "outline"} className="h-11"
+            aria-pressed={report === name} onClick={() => setReport(report === name ? null : name)}>{name}</Button>
+        ))}
+      </div>
       {/* CLOSERS LEADERBOARD */}
-      <Card>
+      {report === "Top closers" && <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Trophy className="h-4 w-4 text-primary" /> Top closers
@@ -928,10 +1033,10 @@ function LeadAssignmentWorkspace() {
             </div>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       {/* RECENT DROPS */}
-      <div className="space-y-3">
+      {report === "Recent drops" && <div className="space-y-3">
         {(() => {
           // Packs dropped to an agent and still untouched = the agent is sitting on
           // their leads. Oldest first so the worst offenders are at the top.
@@ -1014,10 +1119,10 @@ function LeadAssignmentWorkspace() {
         </>
           );
         })()}
-      </div>
+      </div>}
 
       {/* CALL RECORDINGS */}
-      <RecordingsCard />
+      {report === "Call recordings" && <RecordingsCard />}
     </div>
   );
 }
@@ -1119,7 +1224,7 @@ function BundleManage({ bundle, onChange }: { bundle: RecentBundle; onChange: ()
   // Same shared always-alive roster as the main picker (one query key, one cache,
   // one self-heal) — rendered through the same AgentDropdown; picking a name
   // grants immediately.
-  const { roster, degraded } = useAgentRoster();
+  const { roster, degraded, isLoading: loadingRoster, isError: rosterFailed, refetch: retryRoster } = useAgentRoster();
   const holderIds = new Set(bundle.holders.map((h) => h.user_id));
   const candidates = roster.filter((a) => !holderIds.has(a.user_id));
 
@@ -1177,7 +1282,7 @@ function BundleManage({ bundle, onChange }: { bundle: RecentBundle; onChange: ()
                 <AgentDropdown
                   agents={candidates}
                   degraded={degraded}
-                  isLoading={roster.length === 0}
+                  isLoading={loadingRoster}
                   selectedId={null}
                   onPick={(a) => void grant(a)}
                   placeholder="Add an agent to this pack…"
@@ -1185,10 +1290,13 @@ function BundleManage({ bundle, onChange }: { bundle: RecentBundle; onChange: ()
                   widthClass="w-full sm:w-72"
                 />
               )}
-              {roster.length === 0 && (
+              {roster.length === 0 && !loadingRoster && !rosterFailed && (
+                <p className="text-xs text-muted-foreground">No agents are currently eligible to receive leads.</p>
+              )}
+              {roster.length === 0 && rosterFailed && (
                 <span className="flex items-center gap-1.5 text-xs text-amber-400">
-                  <AlertTriangle className="h-3 w-3" /> Loading agents — retrying automatically.
-                  <button type="button" className="underline hover:text-amber-300" onClick={hardReset}>Reload fresh</button>
+                  <AlertTriangle className="h-3 w-3" /> Could not load eligible agents.
+                  <button type="button" className="underline hover:text-amber-300" onClick={() => void retryRoster()}>Retry</button>
                 </span>
               )}
             </div>
@@ -1283,7 +1391,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
     },
     staleTime: 30_000,
   });
-  const { roster, degraded } = useAgentRoster();
+  const { roster, degraded, isLoading: loadingRoster } = useAgentRoster();
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [everyone, setEveryone] = useState(false);
@@ -1377,7 +1485,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                       </Button>
                     ))}
                     {h.unworked > 0 && (
-                      <AgentDropdown agents={others} degraded={degraded} isLoading={roster.length === 0} selectedId={null}
+                      <AgentDropdown agents={others} degraded={degraded} isLoading={loadingRoster} selectedId={null}
                         onPick={(a) => void moveTo(h, a)} placeholder={`Move ${h.unworked} to another agent…`}
                         disabled={busy !== null} widthClass="w-full sm:w-64" />
                     )}

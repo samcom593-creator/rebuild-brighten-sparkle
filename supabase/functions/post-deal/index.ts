@@ -11,6 +11,7 @@
 // `agent_id` in the body.
 
 // deno-lint-ignore-file no-explicit-any
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { nanpTenDigits } from "../_shared/nanp-phone.ts";
 
@@ -28,6 +29,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "method not allowed" }, 405);
 

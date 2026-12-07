@@ -6,6 +6,11 @@
  "_vocabulary_source": "scripts/data/enum-catalog.json (check_vocab + column_enum + enums). Not copied here on purpose, so the two guards read one snapshot and cannot drift.",
  "_uncoverable_why": "Public functions with no named output columns (jsonb / scalar / setof record). A `<row>.<col> === \"lit\"` comparison has nothing to key on for these, so they are structurally uncoverable, not a catalog gap. check-rpc-status-literals.mjs prints the two populations separately so a pass states what it did NOT look at.",
  "uncoverable": {
+  "galaxy_checkin_today": "jsonb",
+  "galaxy_hype_bar": "jsonb",
+  "galaxy_submit_checkin": "jsonb",
+  "posted_ethos_policy_review": "jsonb",
+  "record_ethos_deal_review": "uuid",
   "_agent_credentials_key": "text",
   "acknowledge_strike": "agent_strikes",
   "admin_assign_dialer_seat": "jsonb",
@@ -613,6 +618,7 @@
   "fn_readymode_ingest": "jsonb",
   "fn_reconcile_licensing_vocabularies": "trigger",
   "fn_record_auth_provision_failure": "void",
+  "fn_record_recruit_license_verification": "void",
   "fn_record_slack_placement": "uuid",
   "fn_recover_stale_applicant": "jsonb",
   "fn_recruit_campaign_touch_ok": "boolean",
@@ -756,6 +762,7 @@
   "is_placeholder_agent": "boolean",
   "is_recruiting_owner_eligible": "boolean",
   "is_recruiting_staff": "boolean",
+  "galaxy_recognition_total": "jsonb",
   "is_sam": "boolean",
   "is_vantage_agent": "boolean",
   "issue_strike": "agent_strikes",
@@ -1047,6 +1054,9 @@
   "team_carrier_book_summary": "jsonb",
   "team_carrier_contract_status": "jsonb",
   "team_checkin_workspace": "jsonb",
+  "log_team_dashboard_call": "jsonb",
+  "team_dashboard_call_history": "jsonb",
+  "set_team_dashboard_contact": "jsonb",
   "team_contracting_status": "jsonb",
   "team_meeting_attendance_day": "jsonb",
   "team_people_facts": "jsonb",
@@ -1137,7 +1147,15 @@
   "zz_money": "numeric",
   "owner_carrier_debt": "jsonb",
   "galaxy_workspace_admitted": "boolean",
-  "owner_priority_resolve": "boolean"
+  "record_owner_recruit_call": "timestamp with time zone",
+  "sync_owner_recruit_callbacks": "boolean",
+  "owner_priority_resolve": "boolean",
+  "pipeline_my_writer_ids": "SETOF uuid",
+  "pipeline_save_shared_fields": "void",
+  "pipeline_shared_call": "boolean",
+  "pipeline_share_deal": "uuid",
+  "pipeline_shared_client_ids": "SETOF uuid",
+  "pipeline_stop_sharing": "void"
  },
  "columns": {
   "active_manager_emails.email": {
@@ -26713,6 +26731,59 @@
    "candidates": [],
    "body_literals": []
   },
+  "team_dashboard_contacts.agent_id": {
+   "candidates": [
+    "agents.id"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.name": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.talked_at": {
+   "candidates": [],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
+  "team_dashboard_contacts.instagram": {
+   "candidates": [
+    "profiles.instagram_handle",
+    "applications.instagram_handle"
+   ],
+   "body_literals": [
+    "Team leadership access required",
+    "Request up to 60 team members at a time",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending"
+   ]
+  },
   "telegram_due_nudges.chat_id": {
    "candidates": [
     "telegram_scheduled_messages.chat_id"
@@ -27105,6 +27176,29 @@
    "candidates": [
     "call_transcripts.transcript"
    ],
+   "body_literals": []
+  },
+  "pipeline_jv_partners.agent_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_jv_partners.name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.agent_code": {
+   "candidates": [
+    "agents.agent_code",
+    "v_apex_roster.agent_code"
+   ],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.agent_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.name": {
+   "candidates": [],
    "body_literals": []
   }
  }

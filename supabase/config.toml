@@ -879,3 +879,9 @@ verify_jwt = true
 
 [functions.owner-priority-sms]
 verify_jwt = true
+
+[functions.create-va-account]
+verify_jwt = true
+
+[functions.set-va-account]
+verify_jwt = true

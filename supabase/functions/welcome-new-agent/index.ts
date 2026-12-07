@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 // 2026-08-14: dead at boot on 2.50.0 — esm.sh resolves transitive deps at
 // request time so the pin pinned nothing underneath; same WORKER_ERROR class
@@ -34,7 +35,7 @@ const PORTAL_LINK = "https://galaxyfinancial.org/agent-portal";
 // WP7: read from system_settings.slack_community_invite_url (once per isolate
 // boot; never throws, falls back to the current invite).
 const SLACK_LINK = await readSlackInviteUrl();
-const ONBOARDING_CALL_LINK = "https://calendly.com/apexfinancialempire/apex-onboarding-call";
+const ONBOARDING_CALL_LINK = SCHEDULING_LINKS.onboarding;
 const APEX_TRAINING_LINK = "https://galaxyfinancial.org/dashboard/training/library";
 
 const handler = async (req: Request): Promise<Response> => {
@@ -151,7 +152,7 @@ const handler = async (req: Request): Promise<Response> => {
       ${isLicensed ? `
       <div class="step" style="border-left-color:#D4AF37;">
         <h3 style="color:#D4AF37;"><span class="step-number" style="background:#D4AF37;color:#111;">2</span> Book Your Onboarding Call</h3>
-        <p>Book the 30-minute onboarding call so your first-week plan and carrier setup are clear.</p>
+        <p>Book the 10-minute onboarding call so your first-week plan and carrier setup are clear.</p>
         <a href="${ONBOARDING_CALL_LINK}" class="button" style="background:#D4AF37;color:#111 !important;">Book My Onboarding Call →</a>
       </div>
       <div class="step">

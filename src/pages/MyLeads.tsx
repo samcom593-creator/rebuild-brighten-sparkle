@@ -5,7 +5,7 @@
 // good, and the number never goes into another bundle.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight } from "lucide-react";
+import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
+import { RaceMeter } from "@/components/competition/RaceMeter";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { POS_POLICY_AGE_OPTIONS, LEAD_STATUS_BUTTONS, TIER_STYLE, canDial, flagBadges, formatLabel, isOpenLead, leadStatusLabel, tierLabel, tierLegendFor } from "@/lib/leadBundles";
 import { recordDialTap } from "@/lib/leadDialTap";
@@ -202,7 +203,7 @@ const fetchMine = () => fetchMyLeads<MyLead>();
 export default function MyLeads() {
   usePageTitle("My Leads");
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000 });
+  const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000, refetchOnWindowFocus: true });
   const [show, setShow] = useState<Show>("open");
   const [notes, setNotes] = useState<Record<string, string>>({});
   // the one lead whose recorder is open, and per-lead saved recording paths
@@ -259,7 +260,7 @@ export default function MyLeads() {
     setPosDepartedOnly(false);
     setActiveId(null);
   };
-  const orderRef = useRef<string[]>([]);
+  const nextInList = useRef<string | null>(null);
   const openRef = useRef<string | null>(null);
   // MP-LEAD-MANAGER-RM (2026-11-24): a recording is saved against its lead the moment the upload
   // finishes. Before this it rode along with the next result tap, so closing the card, reloading or
@@ -327,9 +328,9 @@ export default function MyLeads() {
       setNotes((n) => ({ ...n, [v.item]: "" }));
       setRecordingFor((cur) => (cur === v.item ? null : cur));
       // A result on the open lead opens the next one down, so a pack is worked without scrolling or hunting.
-      if (openRef.current === v.item) {
-        const at = orderRef.current.indexOf(v.item);
-        setActiveId(at >= 0 ? orderRef.current[at + 1] ?? null : null);
+      if (!workBundle && openRef.current === v.item) {
+        setActiveId(nextInList.current ?? "");
+        setFocusLeadId(nextInList.current);
       }
       void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
     },
@@ -423,18 +424,20 @@ export default function MyLeads() {
     if (index >= 0) setPage(Math.floor(index / pageSize));
   }, [activeId, visible, pageSize, setPage]);
   useEffect(() => {
-    if (!focusLeadId) return;
+    if (!focusLeadId || q.isFetching) return;
     const element = leadElements.current.get(focusLeadId);
     if (!element || openId !== focusLeadId) return;
-    element.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    element.scrollIntoView?.({ behavior: "auto", block: "nearest" });
     element.focus({ preventScroll: true });
     setFocusLeadId(null);
-  }, [focusLeadId, openId, pagination.page, pagination.items]);
+  }, [focusLeadId, q.isFetching, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
   const filtersActive = !!(search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
   const resetFilters = () => { setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
-  orderRef.current = visible.map((r) => r.item_id);
+  const openIndex = visible.findIndex((r) => r.item_id === openId);
+  const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
+  nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
   const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
   const nextLead = actionable[0];
@@ -471,19 +474,24 @@ export default function MyLeads() {
       <PageHeader
         title="My Leads"
         subtitle="Leads given to you to work. Call, then record what happened."
-        secondaryActions={
-          <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
-        }
         primaryAction={
-          dialerRequest.isSuccess ? (
+          <Button type="button" variant="outline" disabled={q.isFetching}
+            onClick={() => void q.refetch({ cancelRefetch: false })}>
+            <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
+            {q.isFetching ? "Checking leads…" : "Refresh leads"}
+          </Button>
+        }
+        secondaryActions={<>
+          <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
+          {dialerRequest.isSuccess ? (
             <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track dialer request</Link></Button>
           ) : (
             <Button type="button" disabled={dialerRequest.isPending} onClick={() => dialerRequest.mutate()}>
               <Phone className="mr-2 h-4 w-4" aria-hidden />
               {dialerRequest.isPending ? "Requesting…" : "Get a Dialer"}
             </Button>
-          )
-        }
+          )}
+        </>}
       />
       <LeadStatePrompt />
       {q.isSuccess && rows.length > 0 && (
@@ -504,6 +512,8 @@ export default function MyLeads() {
           </span>
         </div>
       )}
+      {q.isSuccess && rows.length > 0 && <RaceMeter title="My lead progress" tone="blue" value={myWorked} target={rows.length}
+        detail="Assigned leads with a completed outcome" />}
       {heldCount > 0 && <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="lead-holds">
         {heldCount} lead{heldCount === 1 ? " is" : "s are"} held from contact. Open Held to review the reason; calling and pipeline actions are disabled.
       </div>}

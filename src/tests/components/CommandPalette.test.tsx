@@ -76,6 +76,18 @@ describe("Shared people search", () => {
     expect(screen.getByRole("combobox")).toHaveValue("");
   });
 
+  it("finds ReadyMode with spaced words and routes to the call workspace", () => {
+    mount(); input("ready mode");
+    fireEvent.click(screen.getByRole("option", { name: "ReadyMode calls" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/dashboard/readymode");
+  });
+
+  it("keeps ReadyMode out of a producer’s page search", () => {
+    mocks.admin = false;
+    mount(); input("ready mode");
+    expect(screen.queryByRole("option", { name: "ReadyMode calls" })).not.toBeInTheDocument();
+  });
+
   it("does not reintroduce Sam-only System through an extra route for another admin", () => {
     mount(); input("system");
     expect(screen.queryByRole("option", { name: /System/ })).not.toBeInTheDocument();
@@ -103,6 +115,13 @@ describe("Shared people search", () => {
     expect(screen.queryByRole("option", { name: "Lead Access" })).not.toBeInTheDocument();
     input("licensed");
     expect(screen.getByRole("option", { name: "Get licensed" })).toBeInTheDocument();
+  });
+
+  it("finds the first-shift video by Samuel James for signed-in agents", () => {
+    mocks.admin = false;
+    mount(); input("Samuel James");
+    fireEvent.click(screen.getByRole("option", { name: /Your first Galaxy shift.*Samuel James/ }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/dashboard/training/sales-course");
   });
 
   it("links Seminar directly to its canonical workspace", () => {

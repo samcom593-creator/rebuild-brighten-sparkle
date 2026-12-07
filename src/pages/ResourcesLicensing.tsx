@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { motion } from "framer-motion";
 import {
-  Crown,
   FileText,
   GraduationCap,
   Headphones,
@@ -17,6 +16,8 @@ import {
 import { GradientButton } from "@/components/ui/gradient-button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
+import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 
 /**
  * ResourcesLicensing — mirrors apex-resources.vercel.app content into
@@ -34,7 +35,8 @@ import { Badge } from "@/components/ui/badge";
  *   5. Quick links (Admin, Readymode, AgentLink, Recruits sheet)
  */
 
-const HUB_URL = "https://apex-resources.vercel.app";
+const librarySearch = (query: string) =>
+  `${TRAINING_ROUTES.home}?tab=library&q=${encodeURIComponent(query)}`;
 
 type Course = {
   title: string;
@@ -57,7 +59,7 @@ const COURSES: Course[] = [
       "Once you have been released from training, complete this course to start producing.",
     lessons: "5 lessons",
     duration: "41 min",
-    url: `${HUB_URL}/#library`,
+    url: `${TRAINING_ROUTES.home}/course/r-mqv77rk9`,
   },
   {
     title: "Galaxy Onboarding Course",
@@ -68,17 +70,17 @@ const COURSES: Course[] = [
       "Required before live training. Gets you accustomed to the Galaxy script and sales process.",
     lessons: "4 lessons",
     duration: "self-paced",
-    url: `${HUB_URL}/#library`,
+    url: `${TRAINING_ROUTES.home}/course/r-mpyl24wi`,
   },
   {
-    title: "Training Course",
+    title: "Vet Training Course",
     presenter: "Obi",
     role: "Senior Producer",
     category: "Core Curriculum",
     description: "The recorded live training. Watch, take notes, practice.",
     lessons: "1 lesson",
     duration: "full session",
-    url: `${HUB_URL}/#library`,
+    url: `${TRAINING_ROUTES.home}/course/r-mrja87o1`,
   },
 ];
 
@@ -96,7 +98,7 @@ const PDFS: PdfResource[] = [
     subtitle: "How Residual Income Works in Life Insurance",
     date: "May 29, 2026",
     isNew: true,
-    url: `${HUB_URL}/#library`,
+    url: librarySearch("The Long Game"),
   },
   {
     title: "Galaxy Agent Playbook",
@@ -104,7 +106,7 @@ const PDFS: PdfResource[] = [
       "The official Galaxy playbook — start-to-finish guide to onboarding, daily activity, and the systems that drive production.",
     date: "May 28, 2026",
     isNew: true,
-    url: `${HUB_URL}/#library`,
+    url: librarySearch("Agent Playbook"),
   },
   {
     title: "Needs Analysis Quiz",
@@ -112,7 +114,7 @@ const PDFS: PdfResource[] = [
       "A quick client needs-analysis quiz to uncover the real coverage gap before you present.",
     date: "May 28, 2026",
     isNew: true,
-    url: `${HUB_URL}/#library`,
+    url: librarySearch("Needs Analysis Quiz"),
   },
 ];
 
@@ -129,14 +131,14 @@ const SCRIPTS: Script[] = [
     subtitle:
       "Current Senior State Benefits / life insurance phone script — intro through the close.",
     date: "May 26, 2026",
-    url: `${HUB_URL}/#library`,
+    url: librarySearch("Senior Benefits"),
   },
   {
     title: "Galaxy Script — Veterans (VA Benefits)",
     subtitle:
       "Veteran burial-coverage opener and full call flow for VA-benefit prospects.",
     date: "May 24, 2026",
-    url: `${HUB_URL}/#library`,
+    url: librarySearch("Veterans"),
   },
 ];
 
@@ -267,19 +269,14 @@ const PRESENTERS = [
 
 const QUICK_LINKS = [
   {
-    label: "Admin Portal",
-    subtitle: "Manage resources + recordings",
-    url: `${HUB_URL}/admin/`,
+    label: "ReadyMode setup",
+    subtitle: "See how to sign in, select a queue, and start dialing.",
+    url: `${TRAINING_ROUTES.fieldCourse}#field-guide`,
   },
   {
-    label: "Readymode",
-    subtitle: "Power dialer",
-    url: "https://apexfinancial.readymode.com/",
-  },
-  {
-    label: "Galaxy Recruits Sheet",
-    subtitle: "See all applicants",
-    url: "https://docs.google.com/spreadsheets/d/1bRk9DAsg0xUvAxWlo9DsGC1WxdDaCwlSQ13JYIN1cO4/edit?usp=sharing",
+    label: "Galaxy training",
+    subtitle: "Find your course, field guide, and training library.",
+    url: "/training",
   },
 ];
 
@@ -336,8 +333,7 @@ export default function ResourcesLicensing() {
           </Link>
 
           <div className="flex items-center gap-2 mb-4">
-            <Crown className="h-8 w-8 text-primary" />
-            <span className="text-xl font-bold gradient-text">Galaxy Financial</span>
+            <GalaxyLogo className="h-12 w-auto" />
           </div>
 
           <div className="flex items-center gap-2 mb-3">
@@ -438,7 +434,7 @@ export default function ResourcesLicensing() {
                   {pdf.subtitle}
                 </p>
                 <div className="text-sm text-primary flex items-center gap-1 group-hover:gap-2 transition-all">
-                  Open PDF <ExternalLink className="h-3 w-3" />
+                  Find PDF in library <ExternalLink className="h-3 w-3" />
                 </div>
               </a>
             ))}
@@ -475,7 +471,7 @@ export default function ResourcesLicensing() {
                   {script.subtitle}
                 </p>
                 <div className="text-sm text-primary flex items-center gap-1 group-hover:gap-2 transition-all">
-                  Open script <ExternalLink className="h-3 w-3" />
+                  Find script in library <ExternalLink className="h-3 w-3" />
                 </div>
               </a>
             ))}
@@ -514,7 +510,7 @@ export default function ResourcesLicensing() {
             {RECORDINGS.map((rec, idx) => (
               <a
                 key={`${rec.title}-${idx}`}
-                href={`${HUB_URL}/#presentations`}
+                href={`${TRAINING_ROUTES.home}?tab=recordings`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-3 rounded-lg bg-muted/40 border border-border/60 hover:border-primary/40 transition-colors flex items-start gap-3 group"
@@ -554,7 +550,7 @@ export default function ResourcesLicensing() {
             icon={Award}
             title="Quick Links"
             count={QUICK_LINKS.length}
-            subtitle="Direct jumps to production tools + admin surfaces."
+            subtitle="Setup instructions and training for agents."
           />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {QUICK_LINKS.map((link) => (

@@ -134,7 +134,7 @@ const LaunchBoard = lazy(() => import("./pages/LaunchBoard"));
 const Agencies = lazy(() => import("./pages/Agencies"));
 const SharePage = lazy(() => import("./pages/SharePage"));
 const BuildersDashboard = lazy(() => import("./pages/BuildersDashboard"));
-const DashboardApplicants = lazy(() => import("./pages/DashboardApplicants"));
+const DashboardApplicants = lazy(() => import("./pages/DashboardRecruiting"));
 const DashboardAccounts = lazy(() => import("./pages/DashboardAccounts"));
 const Storefront = lazy(() => import("./pages/Storefront"));
 const XcelPipeline = lazy(() => import("./pages/XcelPipeline"));
@@ -166,6 +166,7 @@ const ApexTrainingEntry = lazy(() => import("./pages/ApexTrainingEntry"));
 const ClientService = lazy(() => import("./pages/ClientService"));
 const ClientServiceWorklist = lazy(() => import("./pages/ClientServiceWorklist"));
 const ClientDetail = lazy(() => import("./pages/ClientDetail"));
+const GalaxyBooking = lazy(() => import("./pages/GalaxyBooking"));
 const ScheduleCall = lazy(() => import("./pages/ScheduleCall"));
 const Settings = lazy(() => import("./pages/Settings"));
 const DeletedLeadsVault = lazy(() => import("./pages/DeletedLeadsVault"));
@@ -282,7 +283,8 @@ const MyPlaques = lazy(() => import("./pages/MyPlaques"));
 const EmailDeliveryLog = lazy(() => import("./pages/EmailDeliveryLog"));
 const CompTiersSettings = lazy(() => import("./pages/admin/CompTiersSettings"));
 const IntegrationsSettings = lazy(() => import("./pages/admin/IntegrationsSettings"));
-const MyDeals = lazy(() => import("./pages/MyDeals"));
+const loadMyDeals = () => import("./pages/MyDeals");
+const MyDeals = lazy(loadMyDeals);
 const SeminarControl = lazy(() => import("./pages/SeminarControl"));
 const ReferralSubmit = lazy(() => import("./pages/ReferralSubmit"));
 const ReferralPipeline = lazy(() => import("./pages/ReferralPipeline"));
@@ -305,6 +307,8 @@ const SoldCalls = lazy(() => import("./pages/SoldCalls"));
 const EasyResells = lazy(() => import("./pages/EasyResells"));
 const CallTraining = lazy(() => import("./pages/CallTraining"));
 const MyLeads = lazy(() => import("./pages/MyLeads"));
+const LeadAccessGate = lazy(() => import("./components/leads/LeadAccessGate").then(m => ({ default: m.LeadAccessGate })));
+const WorkspaceOnboarding = lazy(() => import("./components/onboarding/WorkspaceOnboarding").then(m => ({ default: m.WorkspaceOnboarding })));
 const LeadManager = lazy(() => import("./pages/LeadManager"));
 const ConsumerLeadImport = lazy(() => import("./pages/ConsumerLeadImport"));
 const SocialCommandCenter = lazy(() => import("./pages/SocialCommandCenter"));
@@ -400,13 +404,17 @@ function QueryShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
   const dashboardHome = pathname === "/dashboard" || pathname === "/dashboard/";
+  const policyBook = pathname === "/dashboard/production" || pathname === "/dashboard/production/";
   useEffect(() => {
-    if (!dashboardHome) return;
-    // Download the home screen alongside its providers. The route still controls access and rendering.
+    if (!dashboardHome && !policyBook) return;
+    // Fetch the requested workspace alongside its providers. Its route still controls access.
     // empty-catch-allow:dashboard-prefetch — route rendering handles any chunk failure.
     loadAuthenticatedShell().catch(() => {});
-    if (user) loadDashboard().catch(() => {}); // empty-catch-allow:dashboard-prefetch
-  }, [dashboardHome, user]);
+    if (user) {
+      const loadPage = policyBook ? loadMyDeals : loadDashboard;
+      loadPage().catch(() => {}); // empty-catch-allow:dashboard-prefetch
+    }
+  }, [dashboardHome, policyBook, user]);
   return (
     <LazyQueryRoot>
       <Outlet />
@@ -521,6 +529,7 @@ const App = () => (
                   <Route path="/agent-login" element={<AgentNumbersLogin />} />
                   <Route path="/agent/:userId" element={<PublicAgentLanding />} />
                   <Route path="/magic-login" element={<MagicLogin />} />
+                  <Route path="/booking/:event" element={<GalaxyBooking />} />
                   <Route path="/schedule-call" element={<ScheduleCall />} />
                   {/* Public, token-gated assistant intake — Sam texts the link
                       to his assistant; assistant submits a candidate + time and
@@ -600,6 +609,7 @@ const App = () => (
                         /dashboard/recruiting/training/* routes above redirect
                         here so every shared link keeps its filter and course. */}
                     <Route path="/dashboard/training" element={<ProtectedRoute><ApexTrainingEntry /></ProtectedRoute>} />
+                  <Route path="/dashboard/onboarding" element={<ProtectedRoute><WorkspaceOnboarding /></ProtectedRoute>} />
                     <Route path="/dashboard/training/library" element={<ProtectedRoute><TrainingHub /></ProtectedRoute>} />
                     <Route path="/dashboard/training/library/course/:courseId" element={<ProtectedRoute><TrainingHubCourse /></ProtectedRoute>} />
                     <Route path="/dashboard/training/sales-course" element={<ProtectedRoute><CourseCatalog /></ProtectedRoute>} />
@@ -909,7 +919,7 @@ const App = () => (
                            <Route path="/dashboard/call-training" element={<ProtectedRoute requireAdmin allowManagers><CallTraining /></ProtectedRoute>} />
                            {/* MP-LEAD-MANAGER: old dialer-only Lead Bundles merged into the unified Lead Manager; URL kept so bookmarks/links still work. */}
                            <Route path="/dashboard/lead-bundles" element={<ProtectedRoute requireAdmin allowManagers><LegacyWorkspaceRedirect to="/dashboard/lead-manager" /></ProtectedRoute>} />
-                           <Route path="/dashboard/my-leads" element={<ProtectedRoute><MyLeads /></ProtectedRoute>} />
+                           <Route path="/dashboard/my-leads" element={<ProtectedRoute><LeadAccessGate><MyLeads /></LeadAccessGate></ProtectedRoute>} />
                            <Route path="/dashboard/lead-manager" element={<ProtectedRoute requireAdmin allowManagers><LeadManager /></ProtectedRoute>} />
                            <Route path="/dashboard/consumer-import" element={<ProtectedRoute requireAdmin allowManagers><ConsumerLeadImport /></ProtectedRoute>} />
                            {/* Ayro Financial is off the site (Sam, 2026-11-23); an old bookmark lands on the book. */}

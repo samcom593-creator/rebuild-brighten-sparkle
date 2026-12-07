@@ -169,14 +169,14 @@ describe("Leaderboard", () => {
     expect(screen.getByText("Morgan Agent")).toBeVisible();
   });
 
-  it("ranks exactly the rows the server ranked and adds them up for Team sales", async () => {
+  it("ranks the producers without showing a second team dollar amount", async () => {
     renderPage();
     await screen.findByText("Jontay Taylor");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(4);
     const standing = screen.getByRole("region", { name: /Your standing in October/ });
     // 41,307.32 + 38,302 + 10,205.04 + 7,000
-    expect(within(standing).getByText("$96,814")).toBeInTheDocument();
-    expect(within(standing).getByText("4 agents on the board")).toBeInTheDocument();
+    expect(within(standing).queryByText("$96,814")).not.toBeInTheDocument();
+    expect(within(standing).getByText("Ranked producers")).toBeInTheDocument();
     expect(within(standing).getByText("#3")).toBeInTheDocument();
     expect(within(standing).getByText("of 4 agents on the board")).toBeInTheDocument();
     // Gap to #2: 38,302 - 10,205.04
@@ -310,6 +310,7 @@ describe("Leaderboard", () => {
     await waitFor(() => expect(screen.getByRole("radio", { name: "This week" })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByRole("radio", { name: "This week" })).toHaveFocus();
     expect(screen.getByTestId("search")).toHaveTextContent("?window=week");
+    expect(screen.getByRole("link", { name: "Weekly awards" })).toHaveAttribute("href", "/dashboard/awards?period=weekly");
     fireEvent.keyDown(screen.getByRole("radio", { name: "This week" }), { key: "ArrowRight" });
     await waitFor(() => expect(screen.getByRole("radio", { name: "This month" })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByTestId("search")).toHaveTextContent(/^$/);

@@ -10,14 +10,18 @@ export function LeadAccessGate({ children }: { children: ReactNode }) {
   const access = useLeadAccess();
   const status = access.data;
   if (!access.isError && status?.allowed === true) return <>{children}</>;
+  const paused = !access.isError && status?.paused_by_owner === true;
 
   return <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Before you open Leads</h1>
-      <p className="text-muted-foreground">Your license and saved sales training determine access to leads. Home and the rest of your workspace stay available.</p>
+      <h1 className="text-3xl font-bold">{paused ? "Your leads are paused" : "Before you open Leads"}</h1>
+      <p className="text-muted-foreground">{paused
+        ? "Get on camera in the Discord room and message Sam. Your leads are saved and come back as soon as you are resumed."
+        : "Your license and saved sales training determine access to leads. Home and the rest of your workspace stay available."}</p>
     </header>
     {access.isPending ? <p role="status">Checking your license and training…</p>
       : access.isError || !status ? <p role="alert">Galaxy couldn’t verify your lead access. Retry the check.</p>
+      : paused ? null
       : !status.workspace_eligible ? <p role="alert">Your account is not cleared for Leads. Ask your manager to review your workspace access.</p>
       : <ul className="space-y-3" aria-label="Lead access requirements">
         {status.license_required && <li className="space-y-3 rounded-xl border bg-card p-4">

@@ -1,0 +1,182 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EyeOff, Phone, ToggleRight } from "lucide-react";
+import { toast } from "sonner";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { formatTimeAgo } from "@/lib/dateUtils";
+import { cn } from "@/lib/utils";
+
+/**
+ * Owner switchboard (2026-12-08): one row per person, a Dialer switch (their ReadyMode login) and a Leads switch
+ * (whether they can see any lead on Galaxy). The dialer switch records the decision; a job on the office Mac makes
+ * ReadyMode match it within about a minute, and switches off again any login someone restores by hand.
+ */
+type RpcResult = PromiseLike<{ data: unknown; error: { message: string } | null }>;
+const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => RpcResult;
+
+export type AccessRow = {
+  uid: number | null; login: string | null; kind: "Admin" | "Agent" | null; name: string; user_id: string | null;
+  allowed: boolean | null; actual: "on" | "off" | "unknown" | null; actual_at: string | null; note: string | null;
+  leads_paused: boolean | null; live_leads: number; last_call_at: string | null;
+};
+
+const KEY = ["access-switchboard"];
+/** The decision is saved but ReadyMode has not caught up yet. */
+const isMoving = (r: AccessRow) => r.uid !== null && r.actual !== "unknown" && r.allowed !== (r.actual === "on");
+const rowKey = (r: AccessRow) => (r.uid !== null ? `d${r.uid}` : `u${r.user_id}`);
+
+function useAccessBoard() {
+  const { isAdmin } = useAuth();
+  return useQuery<AccessRow[]>({
+    queryKey: KEY,
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await rpc("dialer_access_board");
+      if (error) throw new Error(error.message);
+      return (data as AccessRow[]) ?? [];
+    },
+    staleTime: 10_000,
+    retry: false,
+    refetchInterval: (query) => (query.state.status === "error" ? false : (query.state.data ?? []).some(isMoving) ? 8_000 : 60_000),
+  });
+}
+
+/** One line for the top of Lead Manager: how many are on, and the way in to the switches. Owner only. */
+export function AccessSummary() {
+  const q = useAccessBoard();
+  if (!q.data) return null;
+  const logins = q.data.filter((r) => r.uid !== null && r.kind === "Agent");
+  const on = logins.filter((r) => r.allowed).length;
+  const leadsOff = new Set(q.data.filter((r) => r.leads_paused).map((r) => r.user_id)).size;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/50 px-3 py-2.5" data-testid="access-summary">
+      <p className="text-sm">
+        <span className="font-medium">Dialer:</span> {on} agent login{on === 1 ? "" : "s"} on, {logins.length - on} off.{" "}
+        <span className="font-medium">Leads:</span> {leadsOff === 0 ? "nobody is switched off." : `${leadsOff} ${leadsOff === 1 ? "person" : "people"} switched off.`}
+      </p>
+      <Button asChild className="min-h-11"><Link to="/dashboard/lead-manager?view=access"><ToggleRight className="mr-1.5 h-4 w-4" /> Dialer and lead switches</Link></Button>
+    </div>
+  );
+}
+
+export function AccessSwitchboard() {
+  const { isAdmin } = useAuth();
+  const queryClient = useQueryClient();
+  const q = useAccessBoard();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [find, setFind] = useState("");
+  const rows = q.data ?? [];
+  const needle = find.trim().toLowerCase();
+  const shown = needle ? rows.filter((r) => `${r.name} ${r.login ?? ""}`.toLowerCase().includes(needle)) : rows;
+  const dialerRows = shown.filter((r) => r.uid !== null);
+  const leadOnly = shown.filter((r) => r.uid === null);
+
+  async function flip(r: AccessRow, key: string, patch: Partial<AccessRow>, call: () => RpcResult, said: string) {
+    setBusy(key);
+    const before = queryClient.getQueryData<AccessRow[]>(KEY);
+    // Leads are per person: a person with two dialer logins has the same lead switch on both rows.
+    const same = (x: AccessRow) => ("leads_paused" in patch ? x.user_id === r.user_id : rowKey(x) === rowKey(r));
+    queryClient.setQueryData<AccessRow[]>(KEY, (old) => old?.map((x) => (same(x) ? { ...x, ...patch } : x)));
+    try {
+      const { error } = await call();
+      if (error) throw new Error(error.message);
+      toast.success(said);
+    } catch (e) {
+      queryClient.setQueryData(KEY, before);
+      toast.error(e instanceof Error ? e.message : "That did not go through");
+    } finally {
+      setBusy(null);
+      void queryClient.invalidateQueries({ queryKey: KEY });
+      void queryClient.invalidateQueries({ queryKey: ["lead-holders"] });
+    }
+  }
+  const setDialer = (r: AccessRow, on: boolean) => flip(r, `${rowKey(r)}:dialer`, { allowed: on, note: null },
+    () => rpc("dialer_access_set", { p_uid: r.uid, p_on: on }),
+    on ? `${r.name}: dialer login is turning on. It takes about a minute.` : `${r.name}: dialer login is turning off. It takes about a minute.`);
+  const setLeads = (r: AccessRow, on: boolean) => flip(r, `${rowKey(r)}:leads`, { leads_paused: !on },
+    () => rpc("lead_view_pause_set", { p_user: r.user_id, p_on: !on }),
+    on ? `${r.name} can see their leads again.` : `${r.name} cannot see any leads until you switch them back on.`);
+
+  const renderRow = (r: AccessRow) => {
+    const moving = isMoving(r);
+    return (
+      <div key={rowKey(r)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="access-row">
+        <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-sm font-medium">{r.name}</span>
+            {r.login && r.login.toLowerCase() !== r.name.toLowerCase() && <span className="text-xs text-muted-foreground">login “{r.login}”</span>}
+            {r.kind === "Admin" && <Badge variant="outline">Admin login</Badge>}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            {r.uid !== null && <span>{r.last_call_at ? `last dialer call ${formatTimeAgo(r.last_call_at)}` : "no dialer call in 30 days"}</span>}
+            {r.live_leads > 0 && <span>holds {r.live_leads.toLocaleString()} lead{r.live_leads === 1 ? "" : "s"}</span>}
+            {r.uid !== null && !r.user_id && <span>no Galaxy account matched to this login</span>}
+          </div>
+          {r.note && <p className="text-xs text-amber-400">{r.note}</p>}
+        </div>
+        <div className="flex items-center gap-5">
+          {r.uid !== null && (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <Phone className="h-4 w-4 text-muted-foreground" />
+              <span className="w-28">
+                <span className="block font-medium">Dialer</span>
+                <span className={cn("block text-xs", moving ? "text-amber-400" : r.allowed ? "text-green-400" : "text-muted-foreground")}>
+                  {moving ? (r.allowed ? "Turning on…" : "Turning off…") : r.actual === "unknown" ? "Login is gone" : r.allowed ? "On" : "Off"}
+                </span>
+              </span>
+              <Switch checked={Boolean(r.allowed)} disabled={busy !== null || r.actual === "unknown"} data-testid="dialer-switch"
+                aria-label={`Dialer login for ${r.name}`} onCheckedChange={(on) => void setDialer(r, on)} />
+            </label>
+          )}
+          {r.user_id && (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <EyeOff className="h-4 w-4 text-muted-foreground" />
+              <span className="w-20">
+                <span className="block font-medium">Leads</span>
+                <span className={cn("block text-xs", r.leads_paused ? "text-red-300" : "text-green-400")}>{r.leads_paused ? "Hidden" : "On"}</span>
+              </span>
+              <Switch checked={!r.leads_paused} disabled={busy !== null} data-testid="leads-switch"
+                aria-label={`Leads for ${r.name}`} onCheckedChange={(on) => void setLeads(r, on)} />
+            </label>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  if (!isAdmin || q.isError) {
+    return <p className="text-sm text-muted-foreground" data-testid="access-owner-only">Only the owner can use these switches.</p>;
+  }
+  return (
+    <Card data-testid="access-switchboard">
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base"><ToggleRight className="h-4 w-4 text-primary" /> Who can dial and who can see leads</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {q.isPending ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Dialer off means that person cannot sign in to ReadyMode, and anyone signed in is signed out. It takes about a minute to reach ReadyMode.
+              Leads off hides every lead from that person on Galaxy until you switch them back on; nothing is taken away.
+              A new dialer login starts off, and a login someone turns back on inside ReadyMode is switched off again.
+            </p>
+            <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person…" aria-label="Find a person" className="h-11 sm:w-72" />
+            {shown.length === 0 && <p className="text-sm text-muted-foreground">Nobody by that name.</p>}
+            {dialerRows.map(renderRow)}
+            {leadOnly.length > 0 && <p className="pt-3 text-sm font-medium">Holding leads, no dialer login</p>}
+            {leadOnly.map(renderRow)}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

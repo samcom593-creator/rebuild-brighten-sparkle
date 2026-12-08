@@ -1,6 +1,6 @@
 {
  "_generated_by": "scripts/refresh-rpc-column-vocabulary.sh (bot_sql -> pg_proc + pg_rewrite)",
- "_generated_at": "2026-12-07T23:20:11Z",
+ "_generated_at": "2026-12-08T18:22:37Z",
  "_project_ref": "xrzweoneiieddzxogewk",
  "_why": "check-enum-filter-literals.mjs grades literals inside supabase.from().eq() chains. This is the other half of the same class: a status word that arrives from an RPC and is compared in JavaScript, where the return type is text and every wrong word type-checks. Per (function, returned column) this records the relation columns of that name reachable from the function body and the literals the function synthesises itself. It deliberately records CANDIDATES rather than one resolved source: provenance from a body regex is a guess, so check-rpc-status-literals.mjs refuses a literal only when NO candidate vocabulary and no body literal accepts it.",
  "_vocabulary_source": "scripts/data/enum-catalog.json (check_vocab + column_enum + enums). Not copied here on purpose, so the two guards read one snapshot and cannot drift.",
@@ -259,6 +259,8 @@
   "decide_deal_coverage_review": "jsonb",
   "dedupe_applications_by_email": "jsonb",
   "detect_milestone_verge": "jsonb",
+  "dialer_access_board": "jsonb",
+  "dialer_access_set": "jsonb",
   "discord_audit_ok": "boolean",
   "discord_route": "jsonb",
   "disposition_interview": "void",
@@ -519,6 +521,7 @@
   "fn_my_daily_standard": "jsonb",
   "fn_my_leads_state_gate": "uuid",
   "fn_native_deal_reconcile_context": "jsonb",
+  "fn_new_agent_wins": "jsonb",
   "fn_new_hire_flow_claim": "jsonb",
   "fn_new_hire_flow_finish": "jsonb",
   "fn_new_hire_flow_retry_sweep": "jsonb",
@@ -629,6 +632,7 @@
   "fn_recruit_sla_open_untouched": "SETOF applications",
   "fn_recruit_sla_pager": "jsonb",
   "fn_recruit_sla_pager_settle": "jsonb",
+  "fn_recruit_testimonial_of_day": "text",
   "fn_recruit_touch_kind": "text",
   "fn_recruit_user_is_active": "boolean",
   "fn_recruiting_billing_weekly": "void",
@@ -675,6 +679,8 @@
   "fn_touch_messaging_updated_at": "trigger",
   "fn_training_text_leaks": "boolean",
   "fn_unlicensed_slack_digest": "text",
+  "fn_unlicensed_slack_push": "text",
+  "fn_unlicensed_wins_lines": "text",
   "fn_us_state_code": "text",
   "fn_us_state_send_zones": "text[]",
   "fn_user_is_suspended": "boolean",
@@ -707,8 +713,10 @@
   "galaxy_lead_access": "jsonb",
   "galaxy_leads_admitted": "boolean",
   "galaxy_my_dialer_session": "jsonb",
+  "galaxy_my_money_extras": "jsonb",
   "galaxy_orientation_checkpoint": "jsonb",
   "galaxy_orientation_status": "jsonb",
+  "galaxy_pulse": "jsonb",
   "galaxy_recognition_total": "jsonb",
   "galaxy_require_workspace": "void",
   "galaxy_sales_lesson_checkpoint": "jsonb",
@@ -832,6 +840,7 @@
   "lead_pull_back": "jsonb",
   "lead_recordings_recent": "jsonb",
   "lead_resale_pool_counts": "jsonb",
+  "lead_view_pause_set": "jsonb",
   "leaderboard_set_cheer": "jsonb",
   "leaderboard_team_board": "jsonb",
   "leaderboard_viewer_is_teammate": "boolean",
@@ -873,6 +882,7 @@
   "my_recruiting_link": "jsonb",
   "my_recruiting_standing": "jsonb",
   "my_referral_status": "jsonb",
+  "my_team_name_status": "jsonb",
   "my_training_next_step": "jsonb",
   "myday_alert_tick": "jsonb",
   "myday_counter_add": "jsonb",
@@ -1067,6 +1077,7 @@
   "set_meeting_attendance_bulk": "jsonb",
   "set_my_insuracloud_token": "void",
   "set_my_mgn_link": "jsonb",
+  "set_my_team_name": "jsonb",
   "set_owner_overview_settings": "jsonb",
   "set_recruit_instagram": "jsonb",
   "set_recruit_stage": "jsonb",
@@ -9709,6 +9720,165 @@
     "public"
    ]
   },
+  "deal_share_evidence.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "date of birth",
+    "likely",
+    "name",
+    "phone",
+    "policy number",
+    "premium",
+    "proven"
+   ]
+  },
+  "deal_share_evidence.strength": {
+   "candidates": [],
+   "body_literals": [
+    "date of birth",
+    "likely",
+    "name",
+    "phone",
+    "policy number",
+    "premium",
+    "proven"
+   ]
+  },
+  "deal_share_lookup.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.strength": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.writer_agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.writer_name": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_match.deal_id": {
+   "candidates": [
+    "deal_comp_splits.deal_id",
+    "deal_split_declined_claims.deal_id"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.strength": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.writer_agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
   "deal_split_partner_candidates.agent_id": {
    "candidates": [],
    "body_literals": [
@@ -16714,14 +16884,22 @@
     "readymode_agent_aliases.agent_id"
    ],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_readymode_accounts_to_lock.reason": {
@@ -16729,40 +16907,64 @@
     "agent_access_suspensions.reason"
    ],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_readymode_accounts_to_lock.rm_name": {
    "candidates": [],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_readymode_accounts_to_lock.rm_user_id": {
    "candidates": [],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_reconcile_first_deal_at.agent_id": {
@@ -17045,6 +17247,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17072,6 +17275,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17099,6 +17303,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17129,6 +17334,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17156,6 +17362,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17185,6 +17392,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17205,13 +17413,16 @@
    ]
   },
   "fn_starter_pack_candidates.reason": {
-   "candidates": [],
+   "candidates": [
+    "lead_agent_holds.reason"
+   ],
    "body_literals": [
     "active",
     "admin",
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17239,6 +17450,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17261,6 +17473,7 @@
   "fn_starter_pack_candidates.user_id": {
    "candidates": [
     "agents.user_id",
+    "lead_agent_holds.user_id",
     "lead_bundle_grants.user_id",
     "profiles.user_id"
    ],
@@ -17270,6 +17483,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -26908,6 +27122,14 @@
     "public"
    ]
   },
+  "posted_deal_split.auto_shared": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
   "posted_deal_split.carrier_name": {
    "candidates": [],
    "body_literals": [
@@ -26928,6 +27150,14 @@
    "candidates": [
     "deal_comp_splits.deal_id"
    ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.matched_on": {
+   "candidates": [],
    "body_literals": [
     "manager",
     "partner",

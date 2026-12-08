@@ -40,6 +40,9 @@ export async function checkPartnerClaims({ db, read, definition, A, C, as, reset
   const migration = await read("20261204041000_partner_claims_posted_deal.sql");
   await db.exec(migration);
   await db.exec(migration);
+  const autoShare = await read("20261208181500_auto_share_matched_deal.sql");
+  await db.exec(autoShare);
+  await db.exec(autoShare);
   await query("update public.carriers set name='Ethos' where id=$1",[C]);
   await query("update public.agents set license_status='unlicensed' where id=$1",[A.other]);
 
@@ -131,5 +134,109 @@ export async function checkPartnerClaims({ db, read, definition, A, C, as, reset
     await assert.rejects(claim({...p,policyNumber:"",policyNumberPending:true}),/More than one posted deal/);
     await as("agent");await assert.rejects(call("remove_partner_claim",[sale3]));
     await as("agent","anon");await assert.rejects(details(sale));await assert.rejects(hint(A.agent,base));
+  });
+
+  // Automatic sharing: the second agent never picks a partner.
+  const lookup = async (who,p) => (await query("select * from public.deal_share_lookup($1,$2)",[who,JSON.stringify(p)])).rows;
+  const splitRow = async sale => { await reset(); return (await query("select * from public.deal_comp_splits where deal_id=$1",[sale])).rows[0]; };
+  const writerName = async () => { await reset(); return scalar("select display_name as v from public.agents where id=$1",[A.agent]); };
+  await check("matching policy number and birth date share the posted deal with no partner picked",async()=>{
+    const p=salePayload(6,{clientDob:"1979-05-05"});
+    await as("agent");const first=(await submit(key(),p)).dealId;
+    const before=await counts();
+    await as("other");
+    const typed={...p,clientPhone:"2025557777",clientLastName:"Coverige"};
+    const found=await lookup(A.other,typed);
+    assert.deepEqual([found.length,found[0].writer_agent_id,found[0].strength,found[0].matched_on],[1,A.agent,"proven","policy number, date of birth, premium"]);
+    assert.deepEqual(await lookup(A.agent,typed),[]);
+    const retry=key();
+    const receipt=await submit(retry,typed,A.other);
+    assert.deepEqual([receipt.status,receipt.dealId,receipt.partnerInitiated,receipt.sharePending,receipt.autoShared,Number(receipt.yourSharePercent)],
+      ["shared_recorded",first,true,false,true,50]);
+    assert.equal(receipt.sharedWith,await writerName());
+    await as("other");
+    const again=await submit(retry,typed,A.other);
+    assert.deepEqual([again.replayed,again.autoShared,again.dealId],[true,true,first]);
+    assert.deepEqual(await counts(),before);
+    await as("other");const mine=await details(first);
+    assert.deepEqual([mine.viewer_role,Number(mine.writer_share_percent),mine.auto_shared,mine.matched_on,mine.policy_number],
+      ["partner",50,true,"policy number, date of birth, premium",p.policyNumber]);
+    assert.equal((await scope(first,"other"))[0].can_write,true);
+    // The writer sets the final terms once; after that the split is settled.
+    await as("other");await assert.rejects(confirm(first,10));await assert.rejects(remove(first));
+    await as("agent");assert.equal(await confirm(first,70),first);
+    const settled=await details(first);
+    assert.deepEqual([Number(settled.writer_share_percent),settled.auto_shared],[70,false]);
+    await assert.rejects(confirm(first,60));await assert.rejects(remove(first));
+  });
+  await check("writer can take an automatically shared agent off the sale and it stays off",async()=>{
+    const p=salePayload(7,{clientDob:"1979-06-06"});
+    await as("agent");const first=(await submit(key(),p)).dealId;
+    await as("other");assert.equal((await submit(key(),p,A.other)).autoShared,true);
+    await as("agent");assert.equal(await remove(first),first);
+    assert.equal(await splitRow(first),undefined);
+    const before=await counts();
+    await as("other");assert.deepEqual(await lookup(A.other,p),[]);
+    await assert.rejects(submit(key(),p,A.other),/belongs to an active agent|policy number already exists/);
+    await assert.rejects(claim(p),/writer removed/);
+    assert.deepEqual(await counts(),before);
+  });
+  await check("full identity with the exact premium and sale date shares a pending-number sale",async()=>{
+    const p=salePayload(8,{policyNumber:"",policyNumberPending:true,clientDob:"1979-07-07"});
+    await as("agent");const first=(await submit(key(),p)).dealId;
+    const before=await counts();
+    await as("other");
+    assert.deepEqual((await lookup(A.other,p)).map(r=>[r.strength,r.matched_on]),[["proven","date of birth, name, phone, premium"]]);
+    const receipt=await submit(key(),{...p,clientFirstName:" example ",clientPhone:"1-202-555-0908"},A.other);
+    assert.deepEqual([receipt.status,receipt.dealId,receipt.autoShared,receipt.sharePending,Number(receipt.yourSharePercent)],
+      ["shared_recorded",first,true,false,50]);
+    assert.deepEqual(await counts(),before);
+  });
+  await check("identity without the premium links the post but waits for the writer",async()=>{
+    const p=salePayload(9,{policyNumber:"",policyNumberPending:true,clientDob:"1979-08-08"});
+    await as("agent");const first=(await submit(key(),p)).dealId;
+    const before=await counts();
+    await as("other");
+    const typed={...p,modalPremium:"110",annualizedPaidPremium:"1320",annualizedCommissionablePremium:"1320"};
+    assert.deepEqual((await lookup(A.other,typed)).map(r=>r.strength),["likely"]);
+    const receipt=await submit(key(),typed,A.other);
+    assert.deepEqual([receipt.status,receipt.dealId,receipt.partnerInitiated,receipt.sharePending,receipt.autoShared],
+      ["shared_recorded",first,true,true,false]);
+    assert.deepEqual(await counts(),before);
+    const row=await splitRow(first);
+    assert.deepEqual([row.posting_share_percent,row.auto_shared_at,row.auto_matched_on],[null,null,"date of birth, name, phone"]);
+    // The same partner returning with proof is allocated without the writer.
+    await as("other");
+    const proof=await submit(key(),p,A.other);
+    assert.deepEqual([proof.dealId,proof.autoShared,proof.sharePending,Number(proof.yourSharePercent)],[first,true,false,50]);
+  });
+  await check("a hand-picked partner with proof is allocated at the stated share, capped at half",async()=>{
+    const p=salePayload(10,{clientDob:"1979-09-09"});
+    await as("agent");const first=(await submit(key(),p)).dealId;
+    await as("other");
+    const receipt=await claim(p);
+    assert.deepEqual([receipt.dealId,receipt.autoShared,Number(receipt.yourSharePercent)],[first,true,45]);
+    const q=salePayload(11,{clientDob:"1979-10-10"});
+    await as("agent");const second=(await submit(key(),q)).dealId;
+    await as("other");
+    const greedy=await submit(key(),{...q,splitPartnerAgentId:A.agent,splitSharePercent:"80"},A.other);
+    assert.deepEqual([greedy.dealId,greedy.autoShared,Number(greedy.yourSharePercent)],[second,true,50]);
+    assert.equal(Number((await splitRow(second)).partner_proposed_share_percent),80);
+  });
+  await check("same birthday with a different person or a different policy stays a separate sale",async()=>{
+    const p=salePayload(12,{clientDob:"1979-11-11"});
+    await as("agent");const first=(await submit(key(),p)).dealId;
+    const before=await counts();
+    await as("other");
+    const twin={...p,policyNumber:"GLX-78641299",clientFirstName:"Exampla",clientPhone:"2025553333"};
+    assert.deepEqual(await lookup(A.other,twin),[]);
+    const receipt=await submit(key(),twin,A.other);
+    assert.notEqual(receipt.status,"shared_recorded");assert.notEqual(receipt.dealId,first);
+    assert.equal((await counts()).deals,before.deals+1);
+    assert.equal(await splitRow(first),undefined);
+    // Same insured, same premium, but a different carrier-issued number is another policy.
+    await as("other");
+    assert.deepEqual(await lookup(A.other,{...p,policyNumber:"GLX-78641288"}),[]);
+    await as("agent","anon");await assert.rejects(lookup(A.agent,p));
   });
 }

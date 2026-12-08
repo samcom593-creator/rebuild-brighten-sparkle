@@ -32,6 +32,8 @@ export interface LeadAccessStatus {
   course_required: boolean;
   course_passed_count: number;
   has_recorded_sale: boolean;
+  /** Sam or Aisha hid this person's leads from the Lead Manager board. */
+  paused_by_owner?: boolean;
 }
 
 /** Authored migration contracts kept separate from the generated database snapshot. */

@@ -108,6 +108,28 @@ describe("RecruitingWorkspaceNav", () => {
     expect(screen.getByRole("link", { name: "New hires" })).toBeTruthy();
   });
 
+  it("shows the Licensing tab to admins and managers, after Pipeline, and to nobody else", () => {
+    auth = { isAdmin: true, isVaManager: false, isVa: false };
+    renderNav("/dashboard/prelicensing");
+    const licensing = screen.getByRole("link", { name: "Licensing" });
+    expect(licensing.getAttribute("href")).toBe("/dashboard/prelicensing");
+    expect(licensing.getAttribute("aria-current")).toBe("page");
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label")).slice(0, 4)).toEqual(["Call list", "Licensed", "Pipeline", "Licensing"]);
+    cleanup();
+    auth = { isAdmin: false, isVaManager: false, isVa: false, isManager: true };
+    renderNav("/dashboard/recruiting");
+    expect(screen.getByRole("link", { name: "Licensing" })).toBeTruthy();
+    cleanup();
+    // The page turns away VAs and recruiters, so the tab is not offered to them.
+    auth = { isAdmin: false, isVaManager: true, isVa: true, isRecruiter: true };
+    renderNav("/dashboard/recruiting");
+    expect(screen.queryByRole("link", { name: "Licensing" })).toBeNull();
+    cleanup();
+    auth = null;
+    renderNav("/dashboard/recruiting");
+    expect(screen.queryByRole("link", { name: "Licensing" })).toBeNull();
+  });
+
   it("does not send recruiter-only users to the manager and staff hire tracker", () => {
     auth = { isAdmin: false, isVaManager: false, isVa: false, isRecruiter: true, isManager: false };
     renderNav("/dashboard/recruiting");

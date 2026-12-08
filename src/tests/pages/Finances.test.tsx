@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 
 const state = vi.hoisted(() => ({ auth: { user: { id: "agent-user" }, isAdmin: false, isLoading: false }, preview: false }));
+// The money hero has its own RPCs; these tests are about tab permissions and management queries.
+vi.mock("@/components/finances/MoneyHero", () => ({ MoneyHero: () => null }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/hooks/useRolePreview", () => ({ useRolePreview: () => ({ isPreviewing: state.preview }) }));
 vi.mock("@/components/finances/CommissionsDashboard", () => ({ CommissionsDashboard: ({ embedded }: { embedded?: boolean }) => <div>Personal ledger {embedded ? "embedded" : "standalone"}</div> }));

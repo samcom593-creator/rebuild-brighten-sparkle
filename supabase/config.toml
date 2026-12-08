@@ -885,3 +885,6 @@ verify_jwt = true
 
 [functions.set-va-account]
 verify_jwt = true
+
+[functions.applicant-ask]
+verify_jwt = false

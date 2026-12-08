@@ -26,6 +26,7 @@ import { OwnerDailyRoster } from "@/components/dashboard/OwnerDailyRoster";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { ApplicantQuestionsCard } from "@/components/dashboard/ApplicantQuestionsCard";
 
 const HomeOperationsSummary = lazy(() =>
   import("@/components/dashboard/HomeOperationsSummary").then((m) => ({ default: m.HomeOperationsSummary })),
@@ -244,6 +245,7 @@ export function AgentCloudHome() {
           )}
           {isAdmin && <MyDailyStandard />}
           {isAdmin && <ProducerFollowUp viewer={user?.id} data={worklist.data} />}
+          {isAdmin && view === "overview" && <ApplicantQuestionsCard />}
           {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
           <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
             <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />

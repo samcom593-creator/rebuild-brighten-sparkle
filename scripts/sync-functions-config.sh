@@ -49,6 +49,7 @@ PUBLIC_ALLOWLIST=(
   "unsubscribe"
   "manager-signup"
   "applicant-checkin"
+  "applicant-ask"
   "get-public-recruiters"
   "submit-contracting-intake"
 

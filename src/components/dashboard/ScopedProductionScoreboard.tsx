@@ -42,7 +42,8 @@ import { productionRunRate } from "@/lib/productionRunRate";
 import { CarrierPolicyCohortCard } from "@/components/dashboard/CarrierPolicyCohortCard";
 import { suppressDealCelebrations } from "@/lib/dealCelebrations";
 import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
-import { EarningsMixChart, MonthPaceChart, ProductionMixChart } from "@/components/dashboard/ProductionVisuals";
+import { MonthPaceChart, ProductionMixChart } from "@/components/dashboard/ProductionVisuals";
+import { MoneyMiniTrend } from "@/components/finances/MoneyMiniTrend";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -868,21 +869,19 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     <SectionEye on={blur.earnings} onToggle={() => toggleBlur("earnings")} label="earnings" />
                   </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <p className="dashboard-earnings-value"><Reveal on={blur.earnings}>{money(data.earnings.estimated)}</Reveal></p>
+                <div className="money-mini mt-2">
+                  <p className="money-board__label">Selected dates · your deals plus overrides</p>
+                  <p className="money-mini__number is-gold"><Reveal on={blur.earnings}>{money(data.earnings.estimated)}</Reveal></p>
+                  <dl className="money-mini__split">
+                    <div><dt>Direct</dt><dd className="is-gold"><Reveal on={blur.earnings}>{money(data.earnings.direct)}</Reveal></dd></div>
+                    <div><dt>Overrides</dt><dd className="is-green"><Reveal on={blur.earnings}>{money(data.earnings.override)}</Reveal></dd></div>
+                    {data.earnings.external_gap_override
+                      ? <div><dt>External agency</dt><dd><Reveal on={blur.earnings}>{data.earnings.external_gap_override.est != null && Number.isFinite(data.earnings.external_gap_override.est) ? money(data.earnings.external_gap_override.est) : "—"}</Reveal></dd></div>
+                      : <div><dt>Deals to overrides</dt><dd>{data.earnings.estimated > 0 ? `${Math.round((data.earnings.direct / data.earnings.estimated) * 100)} / ${Math.round((data.earnings.override / data.earnings.estimated) * 100)}` : "—"}</dd></div>}
+                  </dl>
+                  <MoneyMiniTrend hidden={blur.earnings} />
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">Selected dates · estimated gross commission, not paid cash</p>
-                <EarningsMixChart direct={data.earnings.direct} override={data.earnings.override} externalOverride={data.earnings.external_gap_override ? data.earnings.external_gap_override.est ?? null : 0} hidden={blur.earnings} />
-                <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  <dt className="text-muted-foreground">Direct</dt>
-                  <dd className="tabular-nums text-foreground"><Reveal on={blur.earnings}>{money(data.earnings.direct)}</Reveal> on your own policies</dd>
-                  <dt className="text-muted-foreground">Override</dt>
-                  <dd className="tabular-nums text-foreground"><Reveal on={blur.earnings}>{money(data.earnings.override)}</Reveal> layered through your first hop</dd>
-                  {data.earnings.external_gap_override && <>
-                    <dt className="text-muted-foreground">External agency</dt>
-                    <dd className="tabular-nums text-foreground"><Reveal on={blur.earnings}>{data.earnings.external_gap_override.est != null && Number.isFinite(data.earnings.external_gap_override.est) ? money(data.earnings.external_gap_override.est) : "—"}</Reveal> estimated override</dd>
-                  </>}
-                </dl>
+                <p className="mt-2 text-xs text-muted-foreground">Estimated gross commission, not paid cash. Direct is your own policies; overrides are layered through your first hop.</p>
                 {unknownLevels > 0 && (
                   <p className="mt-3 text-xs text-muted-foreground">
                     Partial estimate: {unknownLevels} comp {unknownLevels === 1 ? "level" : "levels"} unknown, assumed {pct(data.comp.fallback_pct)}.

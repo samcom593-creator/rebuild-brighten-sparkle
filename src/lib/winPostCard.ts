@@ -53,6 +53,9 @@ const WHITE = "#F8F9FA";
 const MUTED = "#B0B6C2";
 const LINE = "#30343D";
 const FONT = '"Hanken Grotesk", system-ui, sans-serif';
+/** The other 1080x1350 posters (top earners) are cut from this same palette and type. */
+export const CARD_PALETTE = { RED, GREEN, CYAN, GOLD, BG, PANEL, WHITE, MUTED, LINE } as const;
+export const CARD_FONT = FONT;
 const UNAVAILABLE = "Not available";
 const PREMIUM_NAME = "Annual Life Premium";
 
@@ -261,7 +264,7 @@ export function loadCardImage(url: string | null | undefined): Promise<HTMLImage
 }
 
 let fontsReady: Promise<unknown> | null = null;
-function ensureFonts(): Promise<unknown> {
+export function ensureFonts(): Promise<unknown> {
   if (!fontsReady) {
     fontsReady = document.fonts?.load ? Promise.all([
       document.fonts.load(`italic 900 160px ${FONT}`),

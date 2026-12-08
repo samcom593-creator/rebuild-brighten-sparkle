@@ -47,6 +47,9 @@ const UnclaimedLeadsCommandCard = lazy(() =>
 const XcelStalledCard = lazy(() =>
   import("@/components/dashboard/XcelStalledCard").then((m) => ({ default: m.XcelStalledCard })),
 );
+const LicensingProgressCard = lazy(() =>
+  import("@/components/dashboard/LicensingProgressCard").then((m) => ({ default: m.LicensingProgressCard })),
+);
 const LicensedHiresRange = lazy(() =>
   import("@/components/dashboard/LicensedHiresRange").then((m) => ({ default: m.LicensedHiresRange })),
 );
@@ -814,6 +817,11 @@ function ExecutiveDashboard({
         <LazyPanel minHeight="h-32"><UnclaimedLeadsCommandCard /></LazyPanel>
         <LazyPanel minHeight="h-32"><XcelStalledCard /></LazyPanel>
       </div>
+
+      {/* Licensing progress (2026-12-08, Sam: "very easy for me to see a breakdown of agents who
+          pass their insurance license, pass their course"). The Pre-Licensing page had every name
+          and stage but no link anywhere in the app; each number here opens it on those people. */}
+      <LazyPanel minHeight="h-32"><LicensingProgressCard /></LazyPanel>
 
       {/* MP-268: earnings restored to the dashboard. ALP tiles above are premium volume,
           not income — this is the only honest income answer the data supports. */}

@@ -51,6 +51,8 @@ import { getNextBestAction } from "@/lib/nextBestAction";
 import { priorityBadgeClasses } from "@/lib/priority";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
 import { ApplicantHome } from "@/components/onboarding/ApplicantHome";
+import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
+import { QueryState } from "@/components/ui/query-state";
 import { UpcomingChargebackCard } from "@/components/dashboard/AgentPeerAndChargebackCards";
 import { LapsesDrilldownModal } from "@/components/dashboard/LapsesDrilldownModal";
 import { RecentActivationsPanel } from "@/components/dashboard/RecentActivationsPanel";
@@ -152,7 +154,7 @@ export default function AgentCommandDashboard() {
   // NOTE: All hooks below must run unconditionally (including for admins)
   // to preserve hook order across renders if isAdmin toggles. Queries are
   // gated by `enabled: !isAdmin && !!...` so admins don't waste requests.
-  const { data: meAgent } = useQuery({
+  const meAgentQuery = useQuery({
     queryKey: ["me-agent-row", user?.id],
     enabled: !isAdmin && !!user?.id,
     queryFn: async () => {
@@ -173,6 +175,7 @@ export default function AgentCommandDashboard() {
       return agent as { id: string; license_status: string | null; license_progress: string | null; first_deal_at: string | null } | null;
     },
   });
+  const meAgent = meAgentQuery.data;
 
   const agentId = meAgent?.id ?? null;
 
@@ -359,6 +362,20 @@ export default function AgentCommandDashboard() {
   // login and signs them straight in here; until 2026-09-07 this branch was a
   // "We're finishing your profile — Email Sam" dead end (399 logins, 2 that
   // day). ApplicantHome shows their status and the exact next steps instead.
+  // The agent lookup has three outcomes and only one of them is an applicant.
+  // Until 2026-12-08 "still loading" and "the read failed" fell through to the
+  // applicant branch as well: every producer saw the applicant welcome ("here's
+  // exactly what's next", "Book your onboarding call") on each Home load (13
+  // working agents in one day's request log), and kept seeing it for as long as
+  // the lookup failed.
+  if (meAgentQuery.isPending) return <PageLoadingSkeleton />;
+  if (meAgentQuery.isError && !meAgent) {
+    return (
+      <div className="px-4 py-6 sm:px-6">
+        <QueryState status="error" label="your workspace" error={meAgentQuery.error} onRetry={() => void meAgentQuery.refetch()} />
+      </div>
+    );
+  }
   if (!meAgent && !cc.isLoading) {
     return <ApplicantHome />;
   }

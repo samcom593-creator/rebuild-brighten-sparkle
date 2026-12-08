@@ -218,6 +218,45 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     fixture.rpc.mockClear().mockResolvedValue({ data: null, error: null });
   });
 
+  it("picks the partner on its own when the typed client matches a deal another agent posted", async () => {
+    localStorage.clear();
+    fixture.rows.agents = [{ id: "assist", display_name: "Assist Example" }];
+    fixture.rows.carriers = [{ id: "carrier", name: "Fixture Life" }];
+    fixture.rpc.mockImplementation(async (fn) => {
+      if (fn === "deal_share_lookup") {
+        return { data: [{ writer_agent_id: "writer", writer_name: "Writer Example", strength: "proven", matched_on: "policy number, date of birth" }] };
+      }
+      if (fn === "save_apex_deal_draft") return { data: { draftId: "draft" } };
+      if (fn !== "submit_apex_deal") return { data: null };
+      return { data: { dealId: "original", status: "shared_recorded", partnerInitiated: true, sharePending: false, autoShared: true, sharedWith: "Writer Example", yourSharePercent: 50 } };
+    });
+    const onPosted = vi.fn();
+    renderDialog(<SubmitDealDialog trigger={<button>Open sale</button>} onPosted={onPosted}
+      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6025550100" }}
+      initialDeal={{ carrierName: "Fixture Life", product: "Term", policyNumber: "AP789123", monthlyPremium: 100, faceAmount: 100000 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open sale" }));
+    await screen.findByText("Fixture Life");
+    fireEvent.click(screen.getByRole("button", { name: "Referral" }));
+    await screen.findByText("Ready to post.");
+    expect(await screen.findByText("Shared deal found.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(fixture.rpc).toHaveBeenCalledWith("deal_share_lookup", {
+      p_agent_id: "assist",
+      p_payload: expect.objectContaining({ carrierId: "carrier", clientDob: "1980-02-10", policyNumber: "AP789123", annualizedPaidPremium: "1200.00" }),
+    });
+    expect(screen.getByRole("checkbox", { name: "Comp split with another agent" })).toBeChecked();
+    expect(screen.getByText("Writer Example")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Find split partner")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+    expect(await screen.findByText(/Shared with Writer Example\. Your production share is 50%/)).toBeInTheDocument();
+    expect(screen.queryByText(/share is pending until the writing agent confirms/)).toBeNull();
+    expect(onPosted).toHaveBeenCalledTimes(1);
+    expect(fixture.rpc).toHaveBeenCalledWith("submit_apex_deal", expect.objectContaining({
+      p_agent_id: "assist", p_payload: expect.objectContaining({ splitPartnerAgentId: "writer" }),
+    }));
+    fixture.rows = {};
+    fixture.rpc.mockClear().mockResolvedValue({ data: null, error: null });
+  });
+
   it("source: optional controls live inside the disclosure, the guard's pins survive, and there is one submit", () => {
     const content = CODE.indexOf("<CollapsibleContent");
     const trigger = CODE.indexOf("<CollapsibleTrigger");

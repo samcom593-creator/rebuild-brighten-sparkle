@@ -9709,6 +9709,165 @@
     "public"
    ]
   },
+  "deal_share_evidence.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "date of birth",
+    "likely",
+    "name",
+    "phone",
+    "policy number",
+    "premium",
+    "proven"
+   ]
+  },
+  "deal_share_evidence.strength": {
+   "candidates": [],
+   "body_literals": [
+    "date of birth",
+    "likely",
+    "name",
+    "phone",
+    "policy number",
+    "premium",
+    "proven"
+   ]
+  },
+  "deal_share_lookup.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.strength": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.writer_agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.writer_name": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_match.deal_id": {
+   "candidates": [
+    "deal_comp_splits.deal_id",
+    "deal_split_declined_claims.deal_id"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.strength": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.writer_agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
   "deal_split_partner_candidates.agent_id": {
    "candidates": [],
    "body_literals": [
@@ -26908,6 +27067,14 @@
     "public"
    ]
   },
+  "posted_deal_split.auto_shared": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
   "posted_deal_split.carrier_name": {
    "candidates": [],
    "body_literals": [
@@ -26928,6 +27095,14 @@
    "candidates": [
     "deal_comp_splits.deal_id"
    ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.matched_on": {
+   "candidates": [],
    "body_literals": [
     "manager",
     "partner",

@@ -9133,6 +9133,36 @@
         "raw": ""
       }
     ],
+    "galaxy_money_board": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_agent_id uuid DEFAULT NULL::uuid"
+      }
+    ],
+    "galaxy_money_lanes": [
+      {
+        "all": [
+          "p_canons"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_canons uuid[] DEFAULT NULL::uuid[]"
+      }
+    ],
+    "galaxy_money_ledger": [
+      {
+        "all": [
+          "p_earners"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_earners uuid[] DEFAULT NULL::uuid[]"
+      }
+    ],
     "galaxy_my_dialer_session": [
       {
         "all": [],
@@ -9169,6 +9199,17 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "galaxy_owner_money_leaders": [
+      {
+        "all": [
+          "p_start",
+          "p_end"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_start date DEFAULT NULL::date, p_end date DEFAULT NULL::date"
       }
     ],
     "galaxy_pulse": [

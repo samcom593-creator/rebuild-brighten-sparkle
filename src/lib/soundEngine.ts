@@ -223,17 +223,17 @@ function playDealCheer(ctx: AudioContext): void {
     { freq: 330, to: 690, at: 0.18, dur: 0.75, type: "triangle", gain: 0.03 },
     { freq: 420, to: 820, at: 0.24, dur: 0.6, type: "sine", gain: 0.035 },
   ], "deal");
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate);
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.4), ctx.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
-  for (const at of [0, ...Array.from({ length: 30 }, (_, i) => 0.12 + i * 0.11)]) {
+  for (const at of [0, ...Array.from({ length: 10 }, (_, i) => 0.12 + i * 0.34)]) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.value = at === 0 ? 2100 : 1300;
     filter.Q.value = 0.7;
-    schedule(ctx, source, at, at === 0 ? 0.06 : 0.12, at === 0 ? 0.15 : 0.06 + 0.04 * Math.sin(Math.min(at, 3) / 3 * Math.PI), [filter], "deal");
+    schedule(ctx, source, at, at === 0 ? 0.06 : 0.36, at === 0 ? 0.15 : 0.06 + 0.04 * Math.sin(Math.min(at, 3.5) / 3.5 * Math.PI), [filter], "deal");
   }
   announceDeal();
 }

@@ -1,0 +1,32 @@
+/* Agency pulse (2026-12-08): compact, in flow, the colour follows today against yesterday. */
+.pulse-ticker {
+  --pulse: hsl(152 70% 45%); --pulse-soft: hsl(152 70% 45% / .18);
+  position: relative; display: grid; gap: .5rem; padding: .75rem .9rem; border-radius: .9rem;
+  border: 1px solid hsl(var(--border)); background: hsl(var(--card)); overflow: hidden; contain: layout paint;
+}
+.pulse-ticker--down { --pulse: hsl(352 85% 58%); --pulse-soft: hsl(352 85% 58% / .16); }
+.pulse-ticker__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; font-size: .8rem; }
+.pulse-ticker__title { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .7rem; color: hsl(var(--muted-foreground)); }
+.pulse-ticker__today { display: inline-flex; align-items: baseline; gap: .5rem; color: hsl(var(--muted-foreground)); }
+.pulse-ticker__today strong { font-size: 1.35rem; font-weight: 800; color: hsl(var(--foreground)); font-variant-numeric: tabular-nums; }
+.pulse-ticker__delta { display: inline-flex; align-items: center; gap: .2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pulse-ticker__delta--up, .pulse-ticker__good { color: hsl(152 70% 45%); }
+.pulse-ticker__delta--down, .pulse-ticker__bad { color: hsl(352 85% 58%); }
+.pulse-ticker__chart { display: block; width: 100%; height: 64px; }
+.pulse-ticker__area { fill: var(--pulse-soft); }
+.pulse-ticker__line { stroke: var(--pulse); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pulse-ticker__dot { fill: var(--pulse); stroke: hsl(var(--card)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-ticker__dot { animation: pulse-dot 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .pulse-ticker--flash { animation: pulse-flash 1.2s ease-out 3; }
+  .pulse-ticker--goal, .pulse-ticker--best_in_window { animation: pulse-flash .6s ease-out 8; }
+}
+@keyframes pulse-dot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.6); opacity: .55; } }
+@keyframes pulse-flash { 0% { box-shadow: 0 0 0 0 var(--pulse-soft), inset 0 0 0 1px var(--pulse); } 100% { box-shadow: 0 0 0 18px transparent, inset 0 0 0 1px transparent; } }
+.pulse-ticker__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.pulse-ticker__stats li { display: grid; gap: .1rem; min-width: 0; }
+.pulse-ticker__stats span { display: inline-flex; align-items: center; gap: .25rem; font-size: .65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.pulse-ticker__stats strong { font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.pulse-ticker__stats small { font-size: .68rem; color: hsl(var(--muted-foreground)); line-height: 1.2; }
+.pulse-ticker__flash-copy { margin: 0; font-size: .85rem; font-weight: 800; color: var(--pulse); letter-spacing: .02em; }
+@media (max-width: 480px) { .pulse-ticker__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pulse-ticker__stats small { display: none; } }

@@ -37263,6 +37263,39 @@ export type Database = {
           },
         ]
       }
+      applicant_faq: {
+        Row: {
+          active: boolean
+          answer: string
+          escalate: boolean
+          id: string
+          keywords: string[]
+          question: string
+          sort: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          answer: string
+          escalate?: boolean
+          id?: string
+          keywords?: string[]
+          question: string
+          sort?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          answer?: string
+          escalate?: boolean
+          id?: string
+          keywords?: string[]
+          question?: string
+          sort?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       applicant_questions: {
         Row: {
           answer: string | null

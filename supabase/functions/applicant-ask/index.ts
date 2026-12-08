@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
   }
 
   const [{ data: faq }, { data: step }] = await Promise.all([
-    sb.from("telegram_faq").select("question_pattern, answer_body, match_keywords, category").eq("active", true).limit(60),
+    sb.from("applicant_faq").select("question, answer, keywords, escalate").eq("active", true).order("sort").limit(60),
     sb.from("next_step_progress").select("current_stage_key").eq("application_id", applicationId)
       .order("entered_at", { ascending: false }).limit(1),
   ]);
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     licenseStatus: String(app.license_status ?? "unlicensed"),
     licenseProgress: String(app.license_progress ?? "unlicensed"),
     stageKey,
-    faq: (faq ?? []).map((f) => ({ q: String(f.question_pattern ?? "").replace(/^\[SEED\]\s*/, ""), a: String(f.answer_body ?? "") })),
+    faq: (faq ?? []).map((f) => ({ q: String(f.question ?? ""), a: String(f.answer ?? "") })),
     wins,
   });
 
@@ -119,10 +119,10 @@ Deno.serve(async (req) => {
     const kw = keywordAnswer(
       question,
       (faq ?? []).map((f) => ({
-        q: String(f.question_pattern ?? ""),
-        a: String(f.answer_body ?? ""),
-        keywords: Array.isArray(f.match_keywords) ? f.match_keywords.map(String) : [],
-        category: String(f.category ?? ""),
+        q: String(f.question ?? ""),
+        a: String(f.answer ?? ""),
+        keywords: Array.isArray(f.keywords) ? f.keywords.map(String) : [],
+        escalate: f.escalate === true,
       })),
       String(app.license_progress ?? "unlicensed"),
     );

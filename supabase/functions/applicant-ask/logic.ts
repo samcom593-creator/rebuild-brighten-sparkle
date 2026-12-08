@@ -76,7 +76,7 @@ export function parseModelReply(text: string): { answer: string; needs_human: bo
 // the applicant's own stage for "what's my next step", else hand the question to a human.
 // Rows that may be stale for applicants (Telegram, seminars, the ICA deposit, dollar figures,
 // pay talk) are never quoted automatically; those questions go to a recruiter.
-export type KwFaq = { q: string; a: string; keywords: string[]; category?: string };
+export type KwFaq = { q: string; a: string; keywords: string[]; category?: string; escalate?: boolean };
 
 const GENERIC = new Set([
   "how", "long", "what", "when", "where", "who", "why", "my", "do", "i", "need", "next", "can", "get",
@@ -92,13 +92,17 @@ export function keywordAnswer(question: string, faqs: KwFaq[], licenseProgress: 
     const where = STAGE_HELP[licenseProgress] ?? STAGE_HELP.unlicensed;
     return { answer: `Right now you ${where.replace(/^has |^is /, (m) => (m === "has " ? "have " : "are "))} Mark each step on this page as you finish it so your recruiter sees you move.`, needs_human: false };
   }
-  const tokens = q.match(/[a-z][a-z-]+/g) ?? [];
+  const tokens = [...new Set(q.match(/[a-z][a-z-]+/g) ?? [])];
+  const hit = (t: string, k: string) => t === k || (k.length >= 5 && t.startsWith(k)) || (t.length >= 5 && k.startsWith(t));
+  const usable = faqs.filter((f) => f.a && f.category !== "money" && f.category !== "seminar" && !UNSAFE.test(f.a) && !UNSAFE.test(f.q))
+    .map((f) => ({ f, strong: f.keywords.map((k) => k.toLowerCase()).filter((k) => k.length >= 3 && !GENERIC.has(k)) }));
+  // Each question word is worth 1 / (number of answers it matches): a rare word ("passed",
+  // "cost") outweighs one many answers share ("license"). Ties go to the earlier row.
+  const weight = new Map(tokens.map((t) => [t, usable.filter((u) => u.strong.some((k) => hit(t, k))).length]));
   let best: { faq: KwFaq; score: number } | null = null;
-  for (const f of faqs) {
-    if (!f.a || f.category === "money" || f.category === "seminar" || UNSAFE.test(f.a) || UNSAFE.test(f.q)) continue;
-    const strong = f.keywords.map((k) => k.toLowerCase()).filter((k) => k.length >= 3 && !GENERIC.has(k));
-    const score = strong.filter((k) => tokens.some((t) => t === k || (k.length >= 5 && t.startsWith(k)) || (t.length >= 5 && k.startsWith(t)))).length;
-    if (score > 0 && (!best || score > best.score)) best = { faq: f, score };
+  for (const u of usable) {
+    const score = tokens.reduce((sum, t) => (u.strong.some((k) => hit(t, k)) ? sum + 1 / (weight.get(t) || 1) : sum), 0);
+    if (score > 0 && (!best || score > best.score + 1e-9)) best = { faq: u.f, score };
   }
-  return best ? { answer: best.faq.a.trim().slice(0, 1200), needs_human: false } : null;
+  return best ? { answer: best.faq.a.trim().slice(0, 1200), needs_human: best.faq.escalate === true } : null;
 }

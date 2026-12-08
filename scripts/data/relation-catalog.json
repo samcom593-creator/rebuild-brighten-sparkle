@@ -159,6 +159,7 @@
     "public.apex_toolkit_agent_contact_log",
     "public.apex_toolkit_agents",
     "public.applicant_checkins",
+    "public.applicant_faq",
     "public.applicant_login_queue",
     "public.applicant_questions",
     "public.applicant_stage_moves",

@@ -50,3 +50,31 @@ Deno.test("what's next answers from the applicant's own stage", () => {
   const r = keywordAnswer("What's next for me?", FAQS, "finished_course");
   assert(r?.answer.startsWith("Right now you finished the course. Next step: book the state exam."));
 });
+
+Deno.test("an escalate row answers and still hands the question to a person", () => {
+  const r = keywordAnswer("how much do the fees cost?", [{ q: "Cost", a: "Depends on your state.", keywords: ["cost", "fees"], escalate: true }], "unlicensed");
+  assertEquals(r, { answer: "Depends on your state.", needs_human: true });
+});
+
+Deno.test("keyword variants of one word count once; earlier row wins a tie", () => {
+  const faqs = [
+    { q: "After passing", a: "Apply through NIPR.", keywords: ["nipr", "pass", "passed"] },
+    { q: "Before applying", a: "No license needed to apply.", keywords: ["apply", "applying", "unlicensed"] },
+  ];
+  assertEquals(keywordAnswer("I passed, how do I apply for the license", faqs, "passed_test")?.answer, "Apply through NIPR.");
+  assertEquals(keywordAnswer("Do I need a license before I apply?", faqs, "unlicensed")?.answer, "No license needed to apply.");
+});
+
+Deno.test("rare words outweigh shared ones", () => {
+  const faqs = [
+    { q: "Timeline", a: "3 to 6 weeks.", keywords: ["licensing", "licensed"] },
+    { q: "Course", a: "Use XCEL.", keywords: ["course", "xcel"] },
+    { q: "Cost", a: "Depends on state.", keywords: ["cost", "fees", "course"] },
+    { q: "After passing", a: "Apply through NIPR.", keywords: ["nipr", "passed"] },
+    { q: "Licensed", a: "Book the call.", keywords: ["licensed", "contracting"] },
+  ];
+  assertEquals(keywordAnswer("I passed, how do I apply for the license", faqs, "x")?.answer, "Apply through NIPR.");
+  assertEquals(keywordAnswer("how much does the course cost", faqs, "x")?.answer, "Depends on state.");
+  assertEquals(keywordAnswer("which course should I buy", faqs, "x")?.answer, "Use XCEL.");
+  assertEquals(keywordAnswer("how long to get licensed", faqs, "x")?.answer, "3 to 6 weeks.");
+});

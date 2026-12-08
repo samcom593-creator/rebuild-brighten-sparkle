@@ -33,7 +33,7 @@ import {
 import {
   Layers, Send, Download, Archive, DollarSign, AlertTriangle, UserRound, X,
   Trophy, Phone, RotateCcw, Boxes, ClipboardList, Users as UsersIcon, Check,
-  ChevronDown, ChevronsUpDown, Mic, Pause, Play, Undo2, Hourglass,
+  ChevronDown, ChevronsUpDown, Mic, EyeOff, Pause, Play, Undo2, Hourglass,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -128,7 +128,7 @@ type PoolFacets = { states: Facet[]; no_state: number; campaigns: Facet[] };
 type Holder = {
   user_id: string; name: string; packs: number; live_leads: number; unworked: number; worked: number;
   follow_ups: number; sold: number; pause_reason?: string | null; oldest_unworked_at: string | null; last_worked_at: string | null;
-  last_sign_in_at: string | null; recordings: number; paused: boolean;
+  last_sign_in_at: string | null; recordings: number; paused: boolean; view_paused?: boolean;
 };
 type LeadRecording = {
   id: string; created_at: string; path: string; summary: string | null; sentiment: string | null;
@@ -1396,8 +1396,10 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [everyone, setEveryone] = useState(false);
   const rows = q.data ?? [];
-  const sitting = rows.filter((h) => h.unworked > 0 || h.paused);
-  const shown = everyone ? rows : sitting;
+  const [find, setFind] = useState("");
+  const needle = find.trim().toLowerCase();
+  const sitting = rows.filter((h) => h.unworked > 0 || h.paused || h.view_paused);
+  const shown = needle ? rows.filter((h) => h.name.toLowerCase().includes(needle)) : everyone ? rows : sitting;
   const untouched = rows.reduce((n, h) => n + h.unworked, 0);
   const done = () => { void queryClient.invalidateQueries({ queryKey: ["lead-holders"] }); onChange(); };
 
@@ -1424,6 +1426,12 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
     if (error) throw new Error(error.message);
     return on ? `${h.name} gets no automatic leads until you resume them.` : `${h.name} gets automatic leads again.`;
   });
+  // Sam 2026-12-08: hide every lead from someone who is not at their camera, one tap, until he resumes them.
+  const setViewPaused = (h: Holder, on: boolean) => run(`${h.user_id}:view`, async () => {
+    const { error } = await rpc("lead_view_pause_set", { p_user: h.user_id, p_on: on });
+    if (error) throw new Error(error.message);
+    return on ? `${h.name} cannot see any leads until you resume them.` : `${h.name} can see their leads again.`;
+  });
 
   return (
     <Card data-testid="holder-board">
@@ -1448,9 +1456,11 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
           <>
             <p className="text-sm text-muted-foreground">
               {untouched.toLocaleString()} lead{untouched === 1 ? "" : "s"} handed out and never touched, across {rows.filter((h) => h.unworked > 0).length} people.
-              Use Take back for untouched leads. After 48 consecutive hours without recorded website lead work, Galaxy removes all assignments and pauses automatic drops. Use Resume to restart drops.
+              Pause their leads hides every lead from that agent until you resume them; nothing is taken away. Use Take back for untouched leads. After 48 consecutive hours without recorded website lead work, Galaxy removes all assignments and pauses automatic drops. Use Resume to restart drops.
             </p>
-            {shown.length === 0 && <p className="text-sm text-muted-foreground">Everyone has touched every lead they hold.</p>}
+            <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find an agent…" aria-label="Find an agent"
+              className="h-11 sm:w-72" />
+            {shown.length === 0 && <p className="text-sm text-muted-foreground">{needle ? "Nobody by that name holds leads." : "Everyone has touched every lead they hold."}</p>}
             {shown.map((h) => {
               const never = h.unworked > 0 && !h.last_worked_at;
               const others = roster.filter((a) => a.user_id !== h.user_id);
@@ -1458,7 +1468,8 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                 <div key={h.user_id} className="space-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="holder-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-sm font-medium">{h.name}</span>
-                    {h.paused && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300">{h.pause_reason || "Automatic leads paused"}</Badge>}
+                    {h.view_paused && <Badge variant="outline" className="border-red-500/50 bg-red-500/15 text-red-300"><EyeOff className="mr-1 h-3 w-3" /> Leads hidden from them</Badge>}
+                    {h.paused && !h.view_paused && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300">{h.pause_reason || "Automatic leads paused"}</Badge>}
                     <span className={cn("text-sm tabular-nums", h.unworked > 0 ? "font-semibold text-amber-400" : "text-muted-foreground")}>
                       {h.unworked} untouched of {h.live_leads}
                     </span>
@@ -1472,6 +1483,10 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                     <span>{h.last_sign_in_at ? `signed in ${formatTimeAgo(h.last_sign_in_at)}` : "has never signed in"}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" size="sm" variant={h.view_paused ? "default" : "destructive"} disabled={busy !== null}
+                      data-testid="lead-view-pause" onClick={() => void setViewPaused(h, !h.view_paused)}>
+                      {busy === `${h.user_id}:view` ? "Working…" : h.view_paused ? <><Play className="mr-1 h-3.5 w-3.5" /> Resume their leads</> : <><EyeOff className="mr-1 h-3.5 w-3.5" /> Pause their leads</>}
+                    </Button>
                     {h.unworked > 0 && (confirming === h.user_id ? (
                       <>
                         <Button type="button" size="sm" variant="destructive" disabled={busy !== null} onClick={() => void takeBack(h)}>
@@ -1489,7 +1504,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                         onPick={(a) => void moveTo(h, a)} placeholder={`Move ${h.unworked} to another agent…`}
                         disabled={busy !== null} widthClass="w-full sm:w-64" />
                     )}
-                    <Button type="button" size="sm" variant="ghost" disabled={busy !== null} onClick={() => void setPaused(h, !h.paused)}>
+                    <Button type="button" size="sm" variant="ghost" disabled={busy !== null || Boolean(h.view_paused)} onClick={() => void setPaused(h, !h.paused)}>
                       {h.paused ? <><Play className="mr-1 h-3.5 w-3.5" /> Resume automatic leads</> : <><Pause className="mr-1 h-3.5 w-3.5" /> Pause automatic leads</>}
                     </Button>
                   </div>

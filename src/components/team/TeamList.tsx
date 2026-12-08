@@ -544,8 +544,9 @@ function Facts({ member, todayKey, showUpline, myAgentId, id, carrier }: { membe
   if (training) parts.push({ key: "training", text: training });
   if (showUpline && row.manager_name && row.manager_id !== myAgentId) parts.push({ key: "upline", text: `Upline ${row.manager_name}` });
   const away = row.status === "active" ? loginNudge(member.profile) : null;
-  if (away) parts.push({ key: "login", text: away.text, className: cn("font-semibold", TONE_CLASS.warm.text) });
-  else if (facts && !facts.access.has_login && row.status === "active") parts.push({ key: "login", text: "No login yet", className: cn("font-semibold", TONE_CLASS.warm.text) });
+  // No login / never signed in already read on the second line; only the days-away fact is new here.
+  if (away && away.days !== null) parts.push({ key: "login", text: away.text, className: cn("font-semibold", TONE_CLASS.warm.text) });
+  if (facts && !facts.access.has_login && row.status === "active") parts.push({ key: "login", text: "No login yet", className: cn("font-semibold", TONE_CLASS.warm.text) });
   if (row.free_leads_qualified && row.status === "active") parts.push({ key: "free-leads", text: "Free leads", className: cn("font-semibold", TONE_CLASS.good.text) });
   // The phone number is a separate link outside the row-opening button.
   // Rendered even when empty, so the row's aria-describedby never names a missing element.

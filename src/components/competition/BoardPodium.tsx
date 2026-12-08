@@ -51,7 +51,7 @@ export function BoardPodium({ entries, unit, money = false, celebrateLeader = tr
   const number = new Intl.NumberFormat("en-US", money ? { style: "currency", currency: "USD" } : {});
   return <section className="galaxy-podium" aria-label={unit + " podium"}>
     <header><Crown size={18} aria-hidden="true" /><h2>The podium</h2><span>{unit}</span></header>
-    {first.rank === 1 && <p className="galaxy-podium__hooray" role="status"><PartyPopper size={16} aria-hidden="true" /><span>Top of the board: <b>{first.name || "Team member"}</b>. Hooray!</span></p>}
+    {first.rank === 1 && <p className="galaxy-podium__hooray" role="status"><PartyPopper size={16} aria-hidden="true" /><span className="font-semibold">{`Top of the board: ${first.name || "Team member"}. Hooray!`}</span></p>}
     <div className="galaxy-podium__places">{leaders.map(person => {
       const Icon = person.rank === 1 ? Crown : Medal;
       const amount = number.format(person.value);

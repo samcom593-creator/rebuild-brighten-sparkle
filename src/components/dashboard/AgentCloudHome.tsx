@@ -47,6 +47,7 @@ const NeedsAttention = lazy(() =>
 // F24: the only Recharts consumer on the Home route. Lazy, and rendered only
 // after the "Trend and policy status" disclosure has been opened once, so a
 // cold visit neither requests the vendor-charts chunk nor mounts the chart.
+const OwnerMoneyLeaders = lazy(() => import("@/components/finances/OwnerMoneyLeaders"));
 const HomeAnalyticsPanel = lazy(() =>
   import("@/components/dashboard/HomeAnalyticsPanel").then((m) => ({ default: m.HomeAnalyticsPanel })),
 );
@@ -251,6 +252,7 @@ export function AgentCloudHome() {
             <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
           </div>
 
+          {isAdmin && <Suspense fallback={null}><OwnerMoneyLeaders compact /></Suspense>}
           {isAdmin && <SellingAgentsTile range={range} />}
 
         </TabsContent>

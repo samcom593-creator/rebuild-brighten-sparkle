@@ -420,6 +420,7 @@ export default function RecruitPipeline() {
     const numbers = selectedRows.map((r) => (r.phone ?? "").replace(/\D/g, "")).filter((d) => d.length === 10 || (d.length === 11 && d.startsWith("1"))).map((d) => (d.length === 10 ? "+1" + d : "+" + d));
     if (numbers.length === 0) return null;
     const body = "Hey, it's Sam from Galaxy. Quick check-in: where are you at on your license? Reply here and I'll get you moving today.";
+    // contact-scheme-allow: operator group text to MANY recruits; smsHref() is single-recipient. On a desktop with no Messages app, Email all beside it is the route.
     return { n: numbers.length, href: `sms:${numbers.join(",")}?&body=${encodeURIComponent(body)}` };
   }, [selectedRows]);
   const bulkEmail = useMemo(() => {

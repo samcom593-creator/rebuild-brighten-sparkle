@@ -18,7 +18,7 @@
 export const HIRE_FRESHNESS_MS = 120_000;
 export const HIRE_BATCH_DELAY_MS = 600;
 export const HIRE_CELEBRATION_GAP_MS = 6_000;
-export const HIRE_CELEBRATION_DURATION_MS = 10_000;
+export const HIRE_CELEBRATION_DURATION_MS = 12_000;
 /** Names shown on one screen; the rest are counted. */
 export const HIRE_BATCH_NAMES_SHOWN = 4;
 

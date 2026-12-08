@@ -124,7 +124,13 @@ export default function PrelicensingManager() {
   });
 
   // People who became licensed in the last 30 days, under the same manager scope as the list above.
-  const { data: recentLicensed = [] } = useQuery({
+  // A failed read must never look like "0 newly licensed": the tile and the list both say it did not load.
+  const {
+    data: recentLicensed = [],
+    isError: recentLicensedFailed,
+    error: recentLicensedError,
+    refetch: refetchRecentLicensed,
+  } = useQuery({
     queryKey: ["prelicensing-recent-licensed", user?.id, currentAgentId, isAdmin, isManager],
     queryFn: async () => {
       let q = supabase
@@ -356,9 +362,9 @@ export default function PrelicensingManager() {
         >
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-500" />
-            <div className="text-2xl font-bold text-foreground">{recentLicensed.length}</div>
+            <div className="text-2xl font-bold text-foreground">{recentLicensedFailed ? "–" : recentLicensed.length}</div>
           </div>
-          <div className="text-xs text-muted-foreground truncate">{RECENTLY_LICENSED_LABEL}</div>
+          <div className="text-xs text-muted-foreground truncate">{recentLicensedFailed ? `${RECENTLY_LICENSED_LABEL}: did not load` : RECENTLY_LICENSED_LABEL}</div>
         </button>
       </div>
 
@@ -413,6 +419,10 @@ export default function PrelicensingManager() {
       {/* List */}
       {isLoading ? (
         <GlassCard className="p-8 text-center text-muted-foreground">Loading…</GlassCard>
+      ) : showingRecentLicensed && recentLicensedFailed ? (
+        <GlassCard className="p-4">
+          <QueryState status="error" label="the newly licensed list" error={recentLicensedError} onRetry={() => void refetchRecentLicensed()} />
+        </GlassCard>
       ) : filtered.length === 0 ? (
         <GlassCard className="p-8 text-center">
           <CheckCircle2 className="h-8 w-8 mx-auto mb-2 text-emerald-400" />

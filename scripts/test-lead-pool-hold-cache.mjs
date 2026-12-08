@@ -28,7 +28,9 @@ try {
  create function galaxy_operations.import_review_active(text,uuid,text,jsonb) returns boolean language sql as $$select true$$;
  create table lead_contact_dnc(phone10 text);
  create table lead_resale_ledger(phone10 text);
- create table lead_bundle_items(phone10 text primary key,removed_at timestamptz);
+ create table lead_bundle_items(phone10 text primary key,removed_at timestamptz,id uuid not null default gen_random_uuid(),bundle_id uuid);
+ create table policy_repost_blocked_items(item_id uuid);
+ create table galaxy_operations.my_leads_blocked_items(item_id uuid primary key);
  create table v_recent_pending_policy_leads(lead_id uuid);
  create table v_recent_pending_policy_candidates as select m.source,m.lead_id,m.phone10,m.first_name,m.last_name,m.email,m.state,m.age,m.tier,m.tags,m.flags,m.lead_age_days,m.under_9mo,false true_dnc,false current_client,false needs_review,false already_sold,false in_bundle from mat_lead_pool m;
  create table galaxy_operations.my_leads_released_phones(phone10 text primary key);
@@ -37,6 +39,8 @@ try {
  begin
    delete from galaxy_operations.my_leads_released_phones;
    insert into galaxy_operations.my_leads_released_phones select distinct phone10 from public.released_book_phones where phone10 is not null;
+   delete from galaxy_operations.my_leads_blocked_items;
+   insert into galaxy_operations.my_leads_blocked_items select distinct item_id from public.policy_repost_blocked_items where item_id is not null;
    insert into galaxy_operations.my_leads_book_snapshot values(true,clock_timestamp()) on conflict(only_row) do update set refreshed_at=excluded.refreshed_at;
    return clock_timestamp();
  end $$;
@@ -86,6 +90,24 @@ try {
      exit when v_n>0 or v_proposed=0;
    end loop;
    return jsonb_build_object('items',v_n);
+ end $fn$;
+ create function public.lead_bundle_items_manage(p_bundle uuid) returns jsonb
+ language plpgsql stable security definer set search_path to 'public' as $fn$
+ declare v jsonb;
+ begin
+   select coalesce(jsonb_agg(i.phone10 order by i.phone10),'[]') into v from public.lead_bundle_items i
+   where i.bundle_id = p_bundle and i.removed_at is null and i.id not in (select item_id from public.policy_repost_blocked_items);
+   return v;
+ end $fn$;
+ create function public.lead_bundle_export_detail(p_bundle uuid) returns jsonb
+ language plpgsql stable security definer set search_path to 'public' as $fn$
+ declare v jsonb;
+ begin
+   select coalesce(jsonb_agg(jsonb_build_object('phone10',i.phone10,'client',exists(select 1 from public.mat_lead_pool_slim m
+     where m.phone10=i.phone10 and m.current_client and m.phone10 not in (select release.phone10 from public.released_book_phones release))) order by i.phone10),'[]') into v
+   from public.lead_bundle_items i
+   where i.bundle_id=p_bundle and i.removed_at is null and i.id not in (select item_id from public.policy_repost_blocked_items);
+   return v;
  end $fn$;
  `);
  await db.exec(previous.slice(previous.indexOf('create or replace view public.cached_book_lead_candidates')));
@@ -139,19 +161,36 @@ try {
  assert.equal((await one(`select count(*)::int n from galaxy_operations.lead_pool_held_phones where phone10='${phone(70)}'`)).n, 1, 'The failed attempt refreshed the snapshot');
  assert(!(await phones(rows)).includes(phone(70)), 'The pool hides the client after the refresh');
 
+ // Opening a pack reads the same snapshot of held items.
+ const pack = '11111111-1111-4111-8111-111111111111';
+ await db.exec(`insert into lead_bundle_items(phone10,bundle_id) values('${phone(300)}','${pack}'),('${phone(301)}','${pack}')`);
+ const manage = async () => (await one(`select public.lead_bundle_items_manage('${pack}') r`)).r;
+ const detail = async () => (await one(`select public.lead_bundle_export_detail('${pack}') r`)).r.map(x => x.phone10);
+ assert.deepEqual(await manage(), [phone(300), phone(301)], 'The pack lists both leads');
+ await db.exec(`insert into policy_repost_blocked_items select id from lead_bundle_items where phone10='${phone(301)}'`);
+ assert.deepEqual(await manage(), [phone(300), phone(301)], 'Fresh snapshot: unchanged until the refresh');
+ await db.exec('select galaxy_operations.refresh_my_leads_book_snapshot()');
+ assert.deepEqual(await manage(), [phone(300)], 'After the refresh the held item leaves the pack list');
+ assert.deepEqual(await detail(), [phone(300)], 'and the pack detail');
+ assert((await one("select proconfig from pg_proc where oid='public.lead_bundle_export_detail(uuid)'::regprocedure")).proconfig.includes('statement_timeout=30s'), 'A full pack has thirty seconds to build its detail');
+
  // A hold the guard still refuses after the reread is reported, not retried forever.
  await db.exec(`create or replace function public.guard_items() returns trigger language plpgsql as $$
    begin if new.phone10='${phone(90)}' then raise exception 'This client is protected from lead assignment.' using errcode='23514'; end if; return new; end $$`);
  await assert.rejects(db.query("select public.lead_pool_assign('marketing','{}',30,gen_random_uuid())"), /protected from lead assignment/, 'A lasting refusal reaches the caller');
 
  // A stopped refresh: both lists come from the live book again.
- await db.exec(`insert into policy_repost_blocked_phones values('${phone(120)}'); insert into released_book_phones values('${phone(60)}')`);
+ await db.exec(`insert into policy_repost_blocked_phones values('${phone(120)}'); insert into released_book_phones values('${phone(60)}');
+   delete from policy_repost_blocked_items`);
  assert((await phones(rows)).includes(phone(120)), 'Fresh snapshot: not applied yet');
+ assert.deepEqual(await manage(), [phone(300)], 'Fresh snapshot: the pack list still hides the item');
  await db.exec(`update galaxy_operations.lead_pool_hold_snapshot set refreshed_at=now()-interval '16 minutes';
    update galaxy_operations.my_leads_book_snapshot set refreshed_at=now()-interval '16 minutes'`);
  const stale = (await db.query(rows)).rows;
  assert(!stale.some(r => r.phone10 === phone(120)), 'Stale snapshot: the live hold applies at once');
  assert.equal(stale.find(r => r.phone10 === phone(60)).current_client, false, 'Stale snapshot: the live release applies at once');
+ assert.deepEqual(await manage(), [phone(300), phone(301)], 'Stale snapshot: the pack list reads the live book');
+ assert.deepEqual(await detail(), [phone(300), phone(301)], 'Stale snapshot: so does the pack detail');
  await db.exec('delete from galaxy_operations.lead_pool_hold_snapshot');
  assert(!(await phones(rows)).includes(phone(120)), 'No snapshot at all reads the live book');
 
@@ -159,5 +198,5 @@ try {
  await db.exec(`create or replace function public.lead_pool_preview_candidates(p_source text,p_filters jsonb) returns table(phone10 text,current_client boolean)
    language sql stable as $$select s.phone10,false from public.mat_lead_pool_slim s where s.phone10 not in (select phone10 from public.policy_repost_blocked_phones)$$`);
  await assert.rejects(db.exec(migration), /Unrecognized public\.lead_pool_preview_candidates/, 'An unexpected definition aborts the migration');
- console.log(`PASS: full-row parity for ${baseline.length} rows; snapshot read, live fallback when stale or missing, drop rereads and reselects on a newer hold, lasting refusals surface, invoker security, no anon or signed-in access, idempotence, changed-definition abort`);
+ console.log(`PASS: full-row parity for ${baseline.length} rows; snapshot read, live fallback when stale or missing, drop rereads and reselects on a newer hold, lasting refusals surface, pack list and detail, invoker security, no anon or signed-in access, idempotence, changed-definition abort`);
 } finally { await db.close(); }

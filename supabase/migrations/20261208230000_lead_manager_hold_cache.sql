@@ -129,16 +129,22 @@ left join released r on c.current_client and r.phone10=c.phone10;
 
 -- Preserve every filter, sort and protection in the installed functions.
 -- Replace only the reads named below, and abort if a definition has changed.
+-- The pack list and pack detail are owner views: the same snapshot My Leads shows agents.
 do $migration$
 declare
   target text;
   edit record;
   body text;
   changed boolean;
+  held_items constant text := 'case when (select s.refreshed_at > now() - interval ''15 minutes'' from galaxy_operations.my_leads_book_snapshot s)'
+    ||' then not exists (select 1 from galaxy_operations.my_leads_blocked_items held where held.item_id = i.id)'
+    ||' else i.id not in (select item_id from public.policy_repost_blocked_items) end';
 begin
   foreach target in array array[
     'public.lead_pool_preview_candidates(text,jsonb)',
-    'public.lead_pool_assign(text,jsonb,integer,uuid,text,text)'
+    'public.lead_pool_assign(text,jsonb,integer,uuid,text,text)',
+    'public.lead_bundle_export_detail(uuid)',
+    'public.lead_bundle_items_manage(uuid)'
   ] loop
     body := pg_get_functiondef(target::regprocedure);
     changed := false;
@@ -163,7 +169,12 @@ begin
       perform galaxy_operations.refresh_my_leads_book_snapshot();
       continue;
     end;
-    exit when v_n>0 or v_proposed=0;$new$, 1)
+    exit when v_n>0 or v_proposed=0;$new$, 1),
+      -- Opening a pack read the whole book as well: the list of held items, and for the detail the released phones.
+      ('public.lead_bundle_export_detail(uuid)', 'i.id not in (select item_id from public.policy_repost_blocked_items)', held_items, 1),
+      ('public.lead_bundle_export_detail(uuid)', 'public.released_book_phones',
+       'galaxy_operations.lead_pool_released_phones_current', 1),
+      ('public.lead_bundle_items_manage(uuid)', 'i.id not in (select item_id from public.policy_repost_blocked_items)', held_items, 1)
     ) t(routine, anchor, replacement, occurrences) where t.routine = target
     loop
       continue when position(edit.replacement in body) > 0;
@@ -177,6 +188,9 @@ begin
   end loop;
 end;
 $migration$;
+
+-- A full pack of 5,000 leads builds its detail in more than the signed-in eight seconds.
+alter function public.lead_bundle_export_detail(uuid) set statement_timeout = '30s';
 
 -- Offset from the My Leads snapshot, which starts on minutes 1, 4, 7 and so on.
 select cron.schedule('galaxy-lead-pool-hold-snapshot', '2-59/3 * * * *',

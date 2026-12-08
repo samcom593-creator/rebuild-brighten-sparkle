@@ -167,6 +167,8 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "My Pipeline", href: "/dashboard/agent-pipeline", icon: FolderKanban, modes: PRODUCERS },
       { label: "Call Center", href: "/dashboard/call-center", icon: ContactRound },
+      // MP-311 pilot: owner-only in the menu until the pilot opens. The page itself admits only users with a dialer seat.
+      { label: "Galaxy Dialer", href: "/dashboard/dialer", icon: PhoneCall, adminOnly: true },
       // One Calendar entry for producers and the owner; recruiting staff have their role-specific entry below.
       { label: "Calendar", href: "/dashboard/calendar", icon: CalendarDays, modes: PRODUCERS },
     ],

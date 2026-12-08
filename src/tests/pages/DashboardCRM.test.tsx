@@ -261,7 +261,9 @@ describe("My Team: four numbers, one list", () => {
       const actions = within(li).queryAllByRole("link").length + within(li).getAllByRole("button").length - 1; // minus the row itself
       // Your own row only opens your card; everyone else with a phone gets Call, Text, Talked, Meet and Links.
       const isMe = within(li).queryByText("(you)") !== null;
-      expect(actions).toBe(isMe ? 2 : 5);
+      // Someone with no login, never in, or 3+ days away also gets Text login (2026-12-08).
+      const nudged = within(li).queryByRole("link", { name: /their login link/ }) !== null;
+      expect(actions).toBe(isMe ? 2 : nudged ? 6 : 5);
     }
     // No contracting status, overdue wording or follow-up plan on any row.
     expect(within(screen.getByRole("list", { name: "Everyone" })).queryByText(/overdue|behind|follow-up|first contract|agentlink/i)).toBeNull();

@@ -114,3 +114,22 @@
 .galaxy-personal-records dt { display:flex; align-items:center; gap:.35rem; font-size:.8rem; color:hsl(var(--muted-foreground)); }
 .galaxy-personal-records svg { color:hsl(var(--primary)); }
 .galaxy-personal-records dd { font-weight:750; }
+
+/* Champion reveal: the #1 place drops in, the crown bounces, the face dances, then it settles with a gold glow. */
+.galaxy-podium__hooray { display: flex; align-items: center; gap: .45rem; margin: -.2rem 0 .75rem; padding: .45rem .7rem; border-radius: .7rem;
+  background: linear-gradient(90deg, hsl(var(--gold, 45 93% 58%)/.18), transparent); color: hsl(var(--foreground)); font-size: .88rem;
+  animation: galaxy-hooray-in .6s cubic-bezier(.2,1.4,.4,1) both; }
+.galaxy-podium__hooray svg { color: hsl(var(--gold, 45 93% 58%)); animation: galaxy-crown-bounce 1.2s ease-in-out 3; }
+.galaxy-podium__place[data-rank="1"] { animation: galaxy-glow 3.2s ease-in-out infinite; }
+.galaxy-podium__place[data-champion="on"] { animation: galaxy-champion-drop .7s cubic-bezier(.2,1.5,.4,1) both, galaxy-glow 3.2s ease-in-out .7s infinite; }
+.galaxy-podium__place[data-champion="on"] .galaxy-podium__rank svg { animation: galaxy-crown-bounce .55s ease-in-out .5s 5; }
+.galaxy-podium__place[data-champion="on"] .galaxy-podium__face { animation: galaxy-dance .5s ease-in-out .7s 6; }
+@keyframes galaxy-hooray-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes galaxy-champion-drop { 0% { opacity: 0; transform: translateY(-28px) scale(.85); } 100% { opacity: 1; transform: none; } }
+@keyframes galaxy-crown-bounce { 0%,100% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-6px) rotate(-12deg); } 70% { transform: translateY(-2px) rotate(8deg); } }
+@keyframes galaxy-dance { 0%,100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-9deg) translateY(-4px) scale(1.06); } 75% { transform: rotate(9deg) translateY(-4px) scale(1.06); } }
+@keyframes galaxy-glow { 0%,100% { box-shadow: 0 0 0 0 hsl(var(--gold, 45 93% 58%)/0); } 50% { box-shadow: 0 0 1.4rem .1rem hsl(var(--gold, 45 93% 58%)/.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-podium__hooray, .galaxy-podium__hooray svg, .galaxy-podium__place[data-rank="1"], .galaxy-podium__place[data-champion="on"],
+  .galaxy-podium__place[data-champion="on"] .galaxy-podium__rank svg, .galaxy-podium__place[data-champion="on"] .galaxy-podium__face { animation: none; }
+}

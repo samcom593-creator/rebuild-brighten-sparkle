@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { isSamEmail } from "@/lib/samOnly";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { PersonalPolicyBook } from "@/components/finances/PersonalPolicyBook";
+import { MoneyHero } from "@/components/finances/MoneyHero";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { QueryState } from "@/components/ui/query-state";
@@ -82,6 +83,7 @@ export default function Finances() {
 
   return (
     <FinanceWorkspaceView tab={activeTab} onTabChange={setTab} canManage={canManage}>
+      {user && !isLoading && !isPreviewing && <MoneyHero onViewPolicies={() => setTab("policies")} />}
       {canManage && isSamEmail(user?.email) && <OwnerDebt />}
       <Suspense fallback={<QueryState status="loading" label="your finances" />}>
         {!user || isLoading ? <QueryState status="loading" label="your finances" /> : (activeTab === "management" || activeTab === "overrides") && canManage ? (

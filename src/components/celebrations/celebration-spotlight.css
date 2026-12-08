@@ -325,3 +325,61 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
   .celebration-takeover .celebration-spotlight-card, .celebration-takeover-powerup { animation: none !important; }
   .celebration-takeover-slashes { display: none; }
 }
+
+/* PL-BOB-ADD-SHARE-001: shared deal = its own look. Teal/violet, two slashes
+   meet in the middle and the headline clashes in from both sides (a high five). */
+.celebration-screen-burst--share { color: #2ee6d6; box-shadow: inset 0 0 7rem hsl(174 80% 50% / .28); }
+.celebration-takeover.share-celebration .celebration-takeover-backdrop {
+  background:
+    radial-gradient(ellipse at 30% 45%, hsl(174 85% 40% / .5), transparent 58%),
+    radial-gradient(ellipse at 70% 55%, hsl(268 85% 55% / .5), transparent 58%),
+    radial-gradient(ellipse at 50% 50%, hsl(240 50% 6% / .85), hsl(250 60% 3% / .94));
+}
+.celebration-takeover.share-celebration .celebration-takeover-slashes i { background: linear-gradient(90deg, transparent, #2ee6d6 30%, #fff 50%, #9b5cff 70%, transparent); box-shadow: 0 0 24px #2ee6d6, 0 0 60px hsl(268 85% 60% / .6); }
+.celebration-takeover.share-celebration .celebration-takeover-slashes i:nth-child(3) { display: none; }
+.celebration-takeover.share-celebration .celebration-takeover-slam {
+  text-shadow: 0 0 2px #fff, 0 0 28px #2ee6d6, 0 0 70px hsl(268 85% 60% / .8), 6px 6px 0 #3b137a;
+  -webkit-text-stroke: 1px hsl(174 85% 70%);
+  animation: share-clash .7s cubic-bezier(.2, 1.3, .3, 1) .12s both, takeover-shake .32s linear .7s 2;
+}
+.celebration-takeover.share-celebration .celebration-spotlight-card { border-color: hsl(174 80% 55% / .7); border-top-color: #2ee6d6; background: linear-gradient(160deg, hsl(200 70% 12% / .95), hsl(262 45% 8% / .96)); box-shadow: 0 30px 80px hsl(250 90% 4% / .7), 0 0 60px hsl(174 85% 45% / .35); }
+.celebration-takeover.share-celebration .celebration-spotlight-emblem { border-color: #2ee6d6; box-shadow: 0 0 0 3px hsl(174 85% 50% / .35), 0 0 30px hsl(268 85% 60% / .55); }
+.celebration-takeover.share-celebration .celebration-spotlight-label { color: #5ff3e6; }
+.celebration-takeover.share-celebration .celebration-takeover-powerup { background: linear-gradient(90deg, #2ee6d6, #9b5cff); color: #06121f; }
+@keyframes share-clash {
+  0% { opacity: 0; letter-spacing: .9em; transform: scale(1.3); }
+  55% { opacity: 1; letter-spacing: -.08em; transform: scale(.92); }
+  70% { transform: scale(1.08); }
+  100% { opacity: 1; letter-spacing: -.04em; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .celebration-takeover.share-celebration .celebration-takeover-slam { animation: none; } }
+
+/* PL-BOB-ADD-SHARE-001: shared deal has its own look. Teal + violet, two slashes
+   meeting from both sides (a high five) and a slam that clashes in from wide letters. */
+.celebration-takeover.share-celebration .celebration-takeover-backdrop {
+  background:
+    radial-gradient(ellipse at 30% 50%, hsl(174 90% 40% / .5), transparent 55%),
+    radial-gradient(ellipse at 70% 50%, hsl(268 90% 55% / .5), transparent 55%),
+    radial-gradient(ellipse at 50% 50%, hsl(230 50% 6% / .85), hsl(240 60% 3% / .95));
+}
+.celebration-takeover.share-celebration .celebration-takeover-slashes i { background: linear-gradient(90deg, transparent, #19e6c8 30%, #fff 50%, #9b5cff 70%, transparent); box-shadow: 0 0 24px #19e6c8, 0 0 60px hsl(268 90% 60% / .6); animation-name: share-meet-left; transform: none; width: 70%; }
+.celebration-takeover.share-celebration .celebration-takeover-slashes i:nth-child(2) { left: auto; right: -20%; animation-name: share-meet-right; }
+.celebration-takeover.share-celebration .celebration-takeover-slam {
+  color: #fff;
+  text-shadow: 0 0 2px #fff, 0 0 28px #19e6c8, 0 0 70px hsl(268 90% 60% / .8), 6px 6px 0 #3b1a8c;
+  -webkit-text-stroke: 1px hsl(174 90% 70%);
+  animation: share-clash .75s cubic-bezier(.2, 1.3, .3, 1) .12s both, takeover-shake .32s linear .8s 2;
+}
+.celebration-takeover.share-celebration .celebration-spotlight-card { border-color: hsl(174 90% 50% / .7); border-top-color: #19e6c8; background: linear-gradient(160deg, hsl(250 60% 16% / .95), hsl(200 50% 7% / .96)); box-shadow: 0 0 0 1px hsl(0 0% 100% / .06), 0 30px 80px hsl(240 90% 4% / .7), 0 0 60px hsl(174 90% 45% / .35); }
+.celebration-takeover.share-celebration .celebration-spotlight-emblem { border-color: #19e6c8; box-shadow: 0 0 0 3px hsl(174 90% 50% / .35), 0 0 30px hsl(268 90% 60% / .55); }
+.celebration-takeover.share-celebration .celebration-spotlight-label { color: #5ff5dc; }
+.celebration-takeover.share-celebration .celebration-takeover-powerup { background: linear-gradient(90deg, #19e6c8, #9b5cff); color: #08041a; box-shadow: 0 0 18px hsl(174 90% 55% / .6); }
+.celebration-screen-burst--share { color: #19e6c8; box-shadow: inset 0 0 7rem hsl(268 90% 60% / .3); }
+.share-celebration-detail { margin: .35rem 0 0; font-weight: 700; color: hsl(174 80% 85%); }
+@keyframes share-clash { 0% { opacity: 0; letter-spacing: .9em; transform: scale(1.4); } 55% { opacity: 1; letter-spacing: -.08em; transform: scale(.92); } 100% { opacity: 1; letter-spacing: -.04em; transform: scale(1); } }
+@keyframes share-meet-left { from { transform: rotate(-14deg) translateX(-120%); } to { transform: rotate(-14deg) translateX(0); } }
+@keyframes share-meet-right { from { transform: rotate(-14deg) translateX(120%); } to { transform: rotate(-14deg) translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .celebration-takeover.share-celebration .celebration-takeover-slam,
+  .celebration-takeover.share-celebration .celebration-takeover-slashes i { animation: none; }
+}

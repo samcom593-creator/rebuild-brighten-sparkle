@@ -92,9 +92,9 @@ function WriterSplit({ row }: { row: Split }) {
   </section>;
 }
 
-export function AddPostedDealPartner({ dealId, writerId }: { dealId: string; writerId: string }) {
+export function AddPostedDealPartner({ dealId, writerId, defaultOpen = false }: { dealId: string; writerId: string; defaultOpen?: boolean }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [search, setSearch] = useState("");
   const [partner, setPartner] = useState<Candidate | null>(null);
   const [share, setShare] = useState("");
@@ -120,7 +120,7 @@ export function AddPostedDealPartner({ dealId, writerId }: { dealId: string; wri
       if (data !== dealId) throw new Error("Galaxy could not confirm the split. Check the deal before retrying.");
     },
     onSuccess: () => {
-      toast.success("Partner added. They can post their share from Post a Deal.");
+      toast.success("Share deal added. Your partner can post their share from Post a Deal.");
       setOpen(false);
       invalidateOperationalTruth(queryClient);
     },

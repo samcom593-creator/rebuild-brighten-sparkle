@@ -16,6 +16,7 @@ import { CelebrationProvider } from "@/components/celebrations/CelebrationProvid
 // channel/read/removeChannel counts; mounting the hire stream inside it changed
 // them (and its agents reads) and turned Verify core red on a2327d37.
 import { HireCelebrationProvider } from "@/components/celebrations/HireCelebrationProvider";
+import { ShareCelebrationProvider } from "@/components/celebrations/ShareCelebrationProvider";
 import { ProductionDemoProvider } from "@/components/demo/ProductionDemoProvider";
 import { RequireProfilePicture } from "@/components/profile/RequireProfilePicture";
 import { AgentCloudSetupChecklist } from "@/components/layout/AgentCloudSetupChecklist";
@@ -143,6 +144,7 @@ export function AuthenticatedShell() {
             <OfflineSyncStatus />
             <CelebrationProvider />
             <HireCelebrationProvider />
+            <ShareCelebrationProvider />
             <CommandPalette />
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}

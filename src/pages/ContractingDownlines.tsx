@@ -264,7 +264,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           {recruitUrl ? (
             <div className="space-y-2">
               <Input readOnly value={recruitUrl} className="h-10 font-mono text-xs" aria-label="Your recruiting link" />
-              <ShareLinkRow url={recruitUrl} what="Recruiting link" message="Apply to join my team at Galaxy Financial here:" />
+              <ShareLinkRow url={recruitUrl} what="recruiting link" message="Apply to join my team at Galaxy Financial here:" />
               <Button asChild type="button" variant="ghost" className="h-10"><Link to="/dashboard/recruiting">See applicants</Link></Button>
             </div>
           ) : recruitQ.isLoading ? <p className="text-xs text-muted-foreground" role="status">Loading your link…</p> : recruitQ.isError ? <p className="text-xs text-destructive" role="alert">Your recruiting link did not load. <button type="button" className="underline" onClick={() => void recruitQ.refetch()}>Try again</button></p> : <p className="text-xs text-destructive">Your recruiting link is not set up. Ask an admin.</p>}
@@ -277,7 +277,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           {joinUrl ? (
             <div className="space-y-2">
               <Input readOnly value={joinUrl} className="h-10 font-mono text-xs" aria-label="Your contracting join link" />
-              <ShareLinkRow url={joinUrl} what="Contracting join link" message="You are hired. Open this link, enter your details, and your contracting starts:" />
+              <ShareLinkRow url={joinUrl} what="contracting join link" message="You are hired. Open this link, enter your details, and your contracting starts:" />
             </div>
           ) : <p className="text-xs text-destructive">Your agent record has no link slug yet. Ask an admin.</p>}
           <p className="text-xs text-muted-foreground">Pick any comp for your agent. Anything at or above your own level{actor.cap_pct != null ? ` (${actor.cap_pct}%)` : ""} is written at 5% below you{belowYou != null ? ` (${belowYou}%)` : ""}; the default is {actor.default_pct}% · {ADVANCE_TIER}. Unlicensed hires get licensed first and still show on your team.</p>

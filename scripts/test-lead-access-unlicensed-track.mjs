@@ -3,7 +3,8 @@
 //
 // Rule being pinned (Sam, 2026-12-08): a team member on the unlicensed track is
 // never held on a licence before opening My Leads, whether or not leads sit in
-// the account at that moment. Licensed-track rules stay as they were.
+// the account at that moment. Licensed-track rules stay as they were. What a person
+// with no licence loses is the ReadyMode login (test-readymode-lock-unlicensed.mjs).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -39,7 +40,7 @@ await db.exec(`
   create function galaxy_operations.free_sales_passed_count(p uuid) returns integer language sql stable as
     $$ select passed from public.people where user_id = p $$;
 `);
-await db.exec(readFileSync(new URL("../supabase/migrations/20261208163744_lead_access_unlicensed_track_no_license_wall.sql", import.meta.url), "utf8"));
+await db.exec(readFileSync(new URL("../supabase/migrations/20261208170744_lead_access_unlicensed_track_open_again.sql", import.meta.url), "utf8"));
 
 const cases = [
   // Unlicensed track.

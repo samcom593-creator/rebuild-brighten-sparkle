@@ -334,6 +334,11 @@ const PUBLIC_ALLOWLIST = new Set([
   // interview-outcome (2026-10-28, MP-309): the one-tap outcome links; HMAC(id:outcome) under APEX_BOT_TOKEN verified
   //   in constant time (`verify` → 401) before the service-role client does anything.
   "interview-outcome",
+  // applicant-ask (2026-12-08): the ask-a-question assistant on the applicant's own /status/:id page,
+  //   usually ANON. Same credential as submit-licensing-*: the application_id (a v4 uuid emailed only to
+  //   the applicant). Malformed id -> 400, unknown/do-not-contact/terminated -> 404 BEFORE anything is read
+  //   or written; 15 questions per application per 24h; returns only verified first-name wins + the answer.
+  "applicant-ask",
   // submit-licensing-proof + submit-licensing-milestone (WP2, 2026-11-10): the applicant's own /status/:id page,
   //   usually ANON. The credential is the application_id in that URL (a v4 uuid emailed only to the applicant):
   //   each handler rejects a malformed id (400 bad_application) and an id with no applications row (404
@@ -756,6 +761,7 @@ const PUBLIC_CONTRACT = {
   "consume-invite-token": "url_token",
   "submit-licensing-proof": "url_token",
   "submit-licensing-milestone": "url_token",
+  "applicant-ask": "url_token",
 
   // --- third-party webhook signature / shared secret ---------------------
   "stripe-webhook-lead-purchase": "provider_signature",

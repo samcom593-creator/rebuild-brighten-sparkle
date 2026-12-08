@@ -6769,6 +6769,16 @@
         "raw": "p_deal_id uuid"
       }
     ],
+    "fn_new_agent_wins": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 3"
+      }
+    ],
     "fn_new_hire_flow_claim": [
       {
         "all": [
@@ -7444,10 +7454,12 @@
     ],
     "fn_post_unlicensed_digest": [
       {
-        "all": [],
+        "all": [
+          "p_kind"
+        ],
         "required": [],
         "unnamed": false,
-        "raw": ""
+        "raw": "p_kind text DEFAULT 'digest'::text"
       }
     ],
     "fn_preview_xcel_progress": [
@@ -8122,6 +8134,14 @@
         "raw": ""
       }
     ],
+    "fn_recruit_testimonial_of_day": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "fn_recruit_touch_kind": [
       {
         "all": [
@@ -8675,6 +8695,24 @@
         "raw": ""
       }
     ],
+    "fn_unlicensed_slack_push": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "fn_unlicensed_wins_lines": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 3"
+      }
+    ],
     "fn_us_state_code": [
       {
         "all": [
@@ -9009,7 +9047,7 @@
         "raw": ""
       }
     ],
-    "galaxy_my_dialer_session": [
+    "galaxy_my_money_extras": [
       {
         "all": [],
         "required": [],
@@ -9032,6 +9070,14 @@
       }
     ],
     "galaxy_orientation_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_pulse": [
       {
         "all": [],
         "required": [],
@@ -11504,6 +11550,14 @@
       }
     ],
     "my_referral_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "my_team_name_status": [
       {
         "all": [],
         "required": [],
@@ -14481,6 +14535,18 @@
         ],
         "unnamed": false,
         "raw": "p_url text"
+      }
+    ],
+    "set_my_team_name": [
+      {
+        "all": [
+          "p_name"
+        ],
+        "required": [
+          "p_name"
+        ],
+        "unnamed": false,
+        "raw": "p_name text"
       }
     ],
     "set_owner_overview_settings": [

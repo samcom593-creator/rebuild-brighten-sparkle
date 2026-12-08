@@ -249,7 +249,7 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
   align-content: center;
   gap: clamp(.5rem, 2vh, 1.25rem);
   pointer-events: none;
-  animation: takeover-out 4s linear both;
+  animation: takeover-out 10s linear both;
 }
 .celebration-takeover-backdrop, .celebration-takeover-slashes, .celebration-takeover-slam { pointer-events: none; }
 /* A deal and a hire at the same moment: deal up top, hire below, one backdrop and one headline. */

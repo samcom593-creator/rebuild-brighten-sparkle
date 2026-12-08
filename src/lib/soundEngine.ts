@@ -12,7 +12,7 @@ let gestureUsers = 0;
 let removeGestures: (() => void) | null = null;
 let removePreference: (() => void) | null = null;
 const voices = new Set<Voice>();
-const dealCalls = ["Curry!", "Kobe!", "Touchdown!"] as const;
+const dealCalls = ["Goooooal! He scores!", "Gooooooal!", "What a goal!"] as const;
 let lastDealCall = -1;
 let dealAnnouncement: SpeechSynthesisUtterance | null = null;
 const listeners = new Set<() => void>();
@@ -200,9 +200,9 @@ function announceDeal(): void {
   if (!speech || typeof window.SpeechSynthesisUtterance !== "function" || speech.speaking || speech.pending) return;
   lastDealCall = (lastDealCall + 1) % dealCalls.length;
   const call = new SpeechSynthesisUtterance(dealCalls[lastDealCall]);
-  call.rate = 1.22;
-  call.pitch = 0.86;
-  call.volume = 0.66;
+  call.rate = 0.9;
+  call.pitch = 1.05;
+  call.volume = 0.9;
   const finished = () => { if (dealAnnouncement === call) dealAnnouncement = null; };
   call.onend = finished;
   call.onerror = finished;
@@ -223,17 +223,17 @@ function playDealCheer(ctx: AudioContext): void {
     { freq: 330, to: 690, at: 0.18, dur: 0.75, type: "triangle", gain: 0.03 },
     { freq: 420, to: 820, at: 0.24, dur: 0.6, type: "sine", gain: 0.035 },
   ], "deal");
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate);
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.4), ctx.sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
-  for (const at of [0, 0.12, 0.21, 0.33, 0.44, 0.55, 0.66, 0.81, 0.97]) {
+  for (const at of [0, ...Array.from({ length: 10 }, (_, i) => 0.12 + i * 0.34)]) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.value = at === 0 ? 2100 : 1300;
     filter.Q.value = 0.7;
-    schedule(ctx, source, at, at === 0 ? 0.06 : 0.1, at === 0 ? 0.15 : 0.08, [filter], "deal");
+    schedule(ctx, source, at, at === 0 ? 0.06 : 0.36, at === 0 ? 0.15 : 0.06 + 0.04 * Math.sin(Math.min(at, 3.5) / 3.5 * Math.PI), [filter], "deal");
   }
   announceDeal();
 }

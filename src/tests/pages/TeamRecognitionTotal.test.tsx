@@ -17,37 +17,31 @@ function mount(home: boolean) {
 }
 beforeEach(() => {
   mock.owner=false;
-  mock.rpc.mockReset().mockImplementation(async (_name, args) => ({data:{amount:args.p_true?2000.16:12000.16,deals:2},error:null}));
+  mock.rpc.mockReset().mockImplementation(async (_name, args) => ({data:{amount:2000.16,deals:2},error:null}));
 });
-it("shows one award amount in every leaderboard and keeps the owner switch off public views", async () => {
+it("shows real team production with no recognition label or deal counter", async () => {
   mock.owner=true;
   mount(false);
-  expect(await screen.findByText("$12,000.16")).toBeVisible();
+  expect(await screen.findByText("$2,000.16")).toBeVisible();
   expect(screen.getByRole("heading", {name:"Team production"})).toBeVisible();
-  expect(screen.getByText("Recognition total")).toBeVisible();
-  expect(screen.queryByText("Team award")).toBeNull();
+  expect(screen.queryByText(/Recognition total|Team deals|Team award/)).toBeNull();
   expect(screen.queryByText(/true production|bonus|cushion/i)).toBeNull();
   expect(mock.rpc.mock.calls.every(([,args]) => !args.p_true)).toBe(true);
 });
-it("fetches the owner's unique-policy amount only on request and restores the award on hide", async () => {
+it("lets the owner open and close the producer breakdown", async () => {
   mock.owner=true;
   mount(true);
-  await screen.findByText("$12,000.16");
-  expect(mock.rpc.mock.calls.every(([,args]) => !args.p_true)).toBe(true);
+  await screen.findByText("$2,000.16");
   expect(screen.queryByText("Private agency breakdown")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"Show true production"}));
+  fireEvent.click(screen.getByRole("button",{name:"Show breakdown"}));
   expect(screen.getByText("Private agency breakdown")).toBeInTheDocument();
-  expect(await screen.findByText("$2,000.16 AP")).toBeVisible();
-  fireEvent.click(screen.getByRole("button",{name:"Hide true production"}));
+  fireEvent.click(screen.getByRole("button",{name:"Hide breakdown"}));
   expect(screen.queryByText("Private agency breakdown")).not.toBeInTheDocument();
-  expect(await screen.findByText("$12,000.16")).toBeVisible();
+  expect(await screen.findByText("$2,000.16")).toBeVisible();
   expect(screen.getByRole("heading", {name:"Team production"})).toBeVisible();
-  expect(screen.getByText("Recognition total")).toBeVisible();
-  expect(screen.queryByText("Team award")).toBeNull();
-  expect(screen.queryByText("$2,000.16 AP")).toBeNull();
 });
 it("keeps other signed-in home viewers on the award", async () => {
   mount(true);
-  await screen.findByText("$12,000.16");
-  expect(screen.queryByRole("button",{name:"Show true production"})).toBeNull();
+  await screen.findByText("$2,000.16");
+  expect(screen.queryByRole("button",{name:"Show breakdown"})).toBeNull();
 });

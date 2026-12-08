@@ -88,6 +88,9 @@ grant select on galaxy_operations.lead_pool_held_phones_current, galaxy_operatio
   to service_role;
 
 -- Same rows and protections as before. Only the source of the two lists changes.
+-- The nightly pool rebuild holds the pool tables for about three minutes each
+-- hour. Wait for it instead of failing the release; nothing is locked while waiting.
+set local lock_timeout = '5min';
 create or replace view public.cached_book_lead_candidates with (security_invoker=true) as
 with held as materialized (select h.phone10 from galaxy_operations.lead_pool_held_phones_current h where h.phone10 is not null),
 base as (
@@ -126,6 +129,8 @@ select c.source,c.lead_id,c.phone10,c.first_name,c.last_name,c.email,c.state,c.a
   c.needs_review,c.already_sold,c.in_bundle
 from public.cached_book_lead_candidates c
 left join released r on c.current_client and r.phone10=c.phone10;
+
+set local lock_timeout = '2s';
 
 -- Preserve every filter, sort and protection in the installed functions.
 -- Replace only the reads named below, and abort if a definition has changed.

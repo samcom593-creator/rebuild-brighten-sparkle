@@ -101,3 +101,14 @@ describe("lead access requirements", () => {
     expect(inventory).not.toHaveBeenCalled();
   });
 });
+
+describe("owner pause", () => {
+  it("tells a paused agent what to do and keeps lead inventory unmounted", async () => {
+    rpc.mockResolvedValue({ data: state({ license_required: false, license_verified: true, course_required: false, paused_by_owner: true }), error: null });
+    open();
+    expect(await screen.findByRole("heading", { name: "Your leads are paused" })).toBeVisible();
+    expect(screen.getByText(/Get on camera in the Discord room and message Sam/)).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Before you open Leads" })).toBeNull();
+    expect(inventory).not.toHaveBeenCalled();
+  });
+});

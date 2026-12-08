@@ -15,6 +15,7 @@ import {
   FileSearch,
   FolderKanban,
   GraduationCap,
+  Bug,
   HelpCircle,
   IdCard,
   Import,
@@ -321,6 +322,7 @@ export const AGENT_CLOUD_ACCOUNT_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "Account settings", href: "/dashboard/settings", icon: Settings },
       { label: "Support desk", href: "/dashboard/help?tab=desk", icon: HelpCircle },
+      { label: "Report a bug", href: "/dashboard/help?tab=desk&topic=bug", icon: Bug, matchParams: ["topic"] },
       { label: `Install ${BRAND.shortName} app`, href: "/install", icon: Download },
     ],
   },

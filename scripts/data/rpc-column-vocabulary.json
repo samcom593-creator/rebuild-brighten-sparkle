@@ -706,6 +706,7 @@
   "galaxy_hype_bar": "jsonb",
   "galaxy_lead_access": "jsonb",
   "galaxy_leads_admitted": "boolean",
+  "galaxy_my_dialer_session": "jsonb",
   "galaxy_orientation_checkpoint": "jsonb",
   "galaxy_orientation_status": "jsonb",
   "galaxy_recognition_total": "jsonb",

@@ -52,10 +52,11 @@ import { GrowScoreboard, type ScoreTile } from "@/components/recruiting/GrowScor
 import { OverFiveKBadge } from "@/components/team/OverFiveKBadge";
 import { teamCarrierLine, useTeamCarrierSummary, type TeamCarrierStats } from "@/components/team/AgentCarrierBookPanel";
 import { useFirstStepLinks } from "@/hooks/useFirstStepLinks";
+import { comeBackText } from "@/components/dashboard/DashboardContactActions";
 import { buildFirstStepsText, firstNameOf, firstStepsLinkLines, type FirstStepLinks } from "@/lib/firstStepsLinks";
 import { contactLinkProps, formatPhoneDisplay, isDialablePhone, phoneHref, smsHref } from "@/lib/phone";
 import { firstGrapheme } from "@/lib/personInitials";
-import { carriersWords, ethosEvidenceDetail, ethosWords, instagramUrl, signInWords, soldWords, stateName, type TeamProfile } from "@/lib/teamProfile";
+import { carriersWords, ethosEvidenceDetail, ethosWords, instagramUrl, loginNudge, signInWords, soldWords, stateName, type TeamProfile } from "@/lib/teamProfile";
 import { plural, usdOrNull, type RosterRow } from "@/lib/teamRoster";
 import { TONE_CLASS, teamStepTone, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
@@ -542,6 +543,9 @@ function Facts({ member, todayKey, showUpline, myAgentId, id, carrier }: { membe
   const training = trainingStageWords(facts);
   if (training) parts.push({ key: "training", text: training });
   if (showUpline && row.manager_name && row.manager_id !== myAgentId) parts.push({ key: "upline", text: `Upline ${row.manager_name}` });
+  const away = row.status === "active" ? loginNudge(member.profile) : null;
+  // No login / never signed in already read on the second line; only the days-away fact is new here.
+  if (away && away.days !== null) parts.push({ key: "login", text: away.text, className: cn("font-semibold", TONE_CLASS.warm.text) });
   if (facts && !facts.access.has_login && row.status === "active") parts.push({ key: "login", text: "No login yet", className: cn("font-semibold", TONE_CLASS.warm.text) });
   if (row.free_leads_qualified && row.status === "active") parts.push({ key: "free-leads", text: "Free leads", className: cn("font-semibold", TONE_CLASS.good.text) });
   // The phone number is a separate link outside the row-opening button.
@@ -703,6 +707,7 @@ function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, 
   const theirs = onTeam(row) && !isMe;
   const call = theirs ? phoneHref(row.phone) : null;
   const text = call ? smsHref(row.phone) : null;
+  const loginText = call && row.status === "active" && loginNudge(member.profile) ? smsHref(row.phone, comeBackText(name)) : null;
   const sendLinks = theirs ? (
     <SendLinksMenu row={row} name={name} links={links} linksFailed={linksFailed} onEmailFirstSteps={onEmailFirstSteps} emailing={emailingFirstSteps} profile={member.profile} compact />
   ) : null;
@@ -734,6 +739,13 @@ function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, 
         <Button asChild variant="outline" className={compact}>
           <a href={text} {...contactLinkProps(text)} aria-label={`Text ${name}`} title="Text">
             <MessageSquare className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Text</span>
+          </a>
+        </Button>
+      ) : null}
+      {loginText ? (
+        <Button asChild variant="outline" className={cn(compact, "border-amber-500/50 text-amber-700 dark:text-amber-300")}>
+          <a href={loginText} {...contactLinkProps(loginText)} aria-label={`Text ${name} their login link`} title="Not signing in: text them the login link">
+            <Link2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Text login</span>
           </a>
         </Button>
       ) : null}

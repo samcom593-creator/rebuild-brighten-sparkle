@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
+import { AccessSummary, AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { formatTimeAgo } from "@/lib/dateUtils";
@@ -334,7 +335,19 @@ function AgentDropdown({
 
 export default function LeadManager() {
   const [params] = useSearchParams();
-  return params.get("view") === "work" ? <LeadWorkQueue /> : <LeadAssignmentWorkspace />;
+  const view = params.get("view");
+  return view === "work" ? <LeadWorkQueue /> : view === "access" ? <LeadAccessSwitches /> : <LeadAssignmentWorkspace />;
+}
+
+/** Owner switchboard: each person's dialer login and their leads, on or off. */
+function LeadAccessSwitches() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+      <PageHeader title="Dialer and lead switches" subtitle="Switch a person’s ReadyMode login and their Galaxy leads on or off." />
+      <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Back to Lead Manager</Link></Button>
+      <AccessSwitchboard />
+    </div>
+  );
 }
 
 function LeadWorkQueue() {
@@ -343,6 +356,7 @@ function LeadWorkQueue() {
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
+      <AccessSummary />
       <HolderBoard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
@@ -647,6 +661,7 @@ function LeadAssignmentWorkspace() {
         title="Lead Manager"
         subtitle="Choose a lead pool, set any filters, then send a pack to an agent’s My Leads."
       />
+      <AccessSummary />
       <div className="flex flex-wrap gap-2">
         <Button asChild className="h-11"><a href="#drop-lead-pack">Go to drop form</a></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>

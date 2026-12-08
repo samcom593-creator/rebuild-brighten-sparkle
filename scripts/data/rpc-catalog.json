@@ -3420,6 +3420,28 @@
         "raw": ""
       }
     ],
+    "dialer_access_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "dialer_access_set": [
+      {
+        "all": [
+          "p_on",
+          "p_uid"
+        ],
+        "required": [
+          "p_on",
+          "p_uid"
+        ],
+        "unnamed": false,
+        "raw": "p_uid integer, p_on boolean"
+      }
+    ],
     "dialer_payment_summary": [
       {
         "all": [

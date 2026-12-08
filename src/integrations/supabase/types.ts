@@ -37263,6 +37263,75 @@ export type Database = {
           },
         ]
       }
+      applicant_faq: {
+        Row: {
+          active: boolean
+          answer: string
+          escalate: boolean
+          id: string
+          keywords: string[]
+          question: string
+          sort: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          answer: string
+          escalate?: boolean
+          id?: string
+          keywords?: string[]
+          question: string
+          sort?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          answer?: string
+          escalate?: boolean
+          id?: string
+          keywords?: string[]
+          question?: string
+          sort?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      applicant_questions: {
+        Row: {
+          answer: string | null
+          application_id: string
+          created_at: string
+          escalated_at: string | null
+          id: string
+          model: string | null
+          needs_human: boolean
+          question: string
+          stage_key: string | null
+        }
+        Insert: {
+          answer?: string | null
+          application_id: string
+          created_at?: string
+          escalated_at?: string | null
+          id?: string
+          model?: string | null
+          needs_human?: boolean
+          question: string
+          stage_key?: string | null
+        }
+        Update: {
+          answer?: string | null
+          application_id?: string
+          created_at?: string
+          escalated_at?: string | null
+          id?: string
+          model?: string | null
+          needs_human?: boolean
+          question?: string
+          stage_key?: string | null
+        }
+        Relationships: []
+      }
       applicant_checkins: {
         Row: {
           application_id: string
@@ -81639,6 +81708,36 @@ export type Database = {
           request_id?: string | null
           request_payload?: Json | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      galaxy_recruit_testimonials: {
+        Row: {
+          active: boolean
+          attribution: string
+          created_at: string
+          id: string
+          quote: string
+          sort: number
+          source_clip_id: string | null
+        }
+        Insert: {
+          active?: boolean
+          attribution: string
+          created_at?: string
+          id?: string
+          quote: string
+          sort?: number
+          source_clip_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          attribution?: string
+          created_at?: string
+          id?: string
+          quote?: string
+          sort?: number
+          source_clip_id?: string | null
         }
         Relationships: []
       }

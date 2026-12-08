@@ -16387,6 +16387,24 @@
         "unnamed": false,
         "raw": "p_view text"
       }
+    ],
+    "fn_new_agent_wins": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 3"
+      }
+    ],
+    "fn_recruit_testimonial_of_day": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
     ]
   }
 }

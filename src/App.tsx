@@ -650,7 +650,7 @@ const App = () => (
                     <Route path="/dashboard/contracting/ethos" element={<LegacyWorkspaceRedirect to="/dashboard/team?view=contracting" />} />
                     <Route path="/dashboard/contracting/aflac" element={<LegacyWorkspaceRedirect to="/dashboard/contracting" />} />
                     <Route path="/dashboard/contracting/cases" element={<LegacyWorkspaceRedirect to="/dashboard/team?view=contracting" />} />
-                    <Route path="/dashboard/retention" element={<ProtectedRoute requireAdmin allowManagers><BookOfBusiness /></ProtectedRoute>} />
+                    <Route path="/dashboard/retention" element={<Navigate to="/dashboard/finances" replace />} />
                     <Route path="/dashboard/production" element={<ProtectedRoute><MyDeals /></ProtectedRoute>} />
                     {/* Agency-wide business analytics: carrier performance, agents needing
                       attention, inactive-agent rollups. Had NO admin gate and the page

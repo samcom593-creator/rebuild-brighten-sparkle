@@ -21,14 +21,16 @@ export function productionIntroVisit(today: string, accessToken: string | null |
   return today + ":" + (browserSessionId(accessToken) ?? "current");
 }
 
+// Sam 2026-12-09 ("it keeps popping up the leader board"): once a day on this browser, whatever the sign-in.
+// Agents sign in up to 8 times a day, and each new sign-in replayed the whole board. Any showing today counts.
+const dayOf = (visit: string) => visit.slice(0, 11); // "YYYY-MM-DD:"
+
 export function hasSeenProductionIntro(userId: string, visit: string) {
-  if (lastDayByUser.get(userId) === visit) return true;
+  const day = dayOf(visit);
+  if (lastDayByUser.get(userId)?.startsWith(day)) return true;
   try {
     const stored = localStorage.getItem(storageKey(userId));
-    if (stored === visit) return true;
-    // A record written before the change above ends in a sign-in time, not a session id. It still counts for its day.
-    const day = visit.slice(0, 11);
-    return !!stored && stored.startsWith(day) && /^\d{4}-\d\d-\d\dT/.test(stored.slice(day.length));
+    return !!stored && stored.startsWith(day);
   } catch { return false; }
 }
 

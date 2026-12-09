@@ -124,7 +124,7 @@ describe("daily production spotlight", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("does not replay when something else signs in on the account, only on a new sign-in in this browser", async () => {
+  it("plays once a day: no replay when anything signs in again, here or elsewhere (Sam 2026-12-09)", async () => {
     context.day = "2026-12-05"; context.sessionId = "browser-session-1"; context.lastSignIn = "2026-12-05T15:00:00Z";
     const first = openSpotlight();
     expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
@@ -140,12 +140,32 @@ describe("daily production spotlight", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(context.calls).toBe(calls);
     again.unmount();
-    // The person signs in again on this browser: the board plays once for that sign-in.
+    // The person signs in again on this browser: still seen today, no replay ("it keeps popping up the leader board").
     context.sessionId = "browser-session-2";
     const fresh = openSpotlight();
-    expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fresh.unmount();
+    // Next day it plays again.
+    context.day = "2026-12-06";
+    const tomorrow = openSpotlight();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    tomorrow.unmount();
     context.sessionId = undefined; context.lastSignIn = undefined;
+  });
+
+  it("a reload before it was closed does not start it over", async () => {
+    context.day = "2026-12-07"; context.sessionId = "reload-session";
+    const first = openSpotlight();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    first.unmount();
+    const calls = context.calls;
+    const again = openSpotlight();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(context.calls).toBe(calls);
+    again.unmount();
+    context.sessionId = undefined;
   });
 
   it("counts a record written the old way for its day", async () => {

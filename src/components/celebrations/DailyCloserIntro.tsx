@@ -53,6 +53,7 @@ export default function DailyCloserIntro() {
     if (!eligible || !key || !dayKey || !rows?.length) return;
     const show = () => {
       if (document.visibilityState !== "visible" || hasSeenProductionIntro(key, visit)) return;
+      rememberProductionIntro(key, visit);
       setActive({ key: dayKey, rows, team });
     };
     show();

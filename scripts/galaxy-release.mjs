@@ -45,7 +45,7 @@ function showQueue() {
 
 function loadPR(number) {
   return JSON.parse(gh(["pr", "view", number, "-R", repo, "--json",
-    "state,isDraft,baseRefName,headRefOid,headRepository,headRepositoryOwner,mergeable,mergeCommit,statusCheckRollup"]));
+    "state,isDraft,baseRefName,headRefOid,headRepository,headRepositoryOwner,mergeable,mergeStateStatus,mergeCommit,statusCheckRollup"]));
 }
 
 export function validateCandidate(pr, sha) {
@@ -58,6 +58,17 @@ export function validateCandidate(pr, sha) {
   if (!verify.length || verify.some(c => c.conclusion !== "SUCCESS") || !preview.length || preview.some(c => c.state !== "SUCCESS")) {
     throw new Error("The required test suite and Vercel preview must both pass on this commit.");
   }
+}
+
+// GitHub takes a few seconds to apply a new commit status to a PR's merge state. Merging right after
+// posting the gate was refused as "the base branch policy prohibits the merge" (PR #313, 2026-12-09),
+// leaving the gate pending. Wait until the PR is no longer BLOCKED, up to 60 seconds.
+export async function gateSeen(number, { read = () => loadPR(number).mergeStateStatus, wait = ms => new Promise(r => setTimeout(r, ms)), tries = 12 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    if (read() !== "BLOCKED") return true;
+    await wait(5000);
+  }
+  return false;
 }
 
 async function productionReady(mainSha) {
@@ -105,6 +116,7 @@ async function main([mode, number, sha, reason]) {
   let confirmed = false;
   try {
     post(sha, gateContext, "success", mode === "incident" ? reason : "Night window open for this verified commit");
+    await gateSeen(number);
     gh(["pr", "merge", number, "-R", repo, "--squash", "--match-head-commit", sha]);
     const merged = loadPR(number);
     if (merged.state !== "MERGED" || !merged.mergeCommit?.oid) throw new Error("GitHub has not confirmed the merge.");

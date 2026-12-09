@@ -214,7 +214,7 @@ export function CallCenterLeadCard({
                   "text-xs px-3 py-1 rounded-full font-medium",
                   lead.licenseStatus === "licensed"
                     ? "bg-green-500/20 text-green-700 dark:text-green-400 border border-green-500/30"
-                    : "bg-slate-500/20 text-muted-foreground border border-slate-500/30"
+                    : "bg-muted/60 text-muted-foreground border border-border"
                 )}
               >
                 {lead.licenseStatus === "licensed" ? "Licensed" : "Unlicensed"}

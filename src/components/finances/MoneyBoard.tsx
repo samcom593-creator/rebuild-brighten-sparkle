@@ -19,9 +19,8 @@ import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 import { moneyRpc, useMoneyBoard } from "@/hooks/useMoneyBoard";
 import { cn } from "@/lib/utils";
 import {
-  WORK_HOURS_PER_DAY, amountOf, averageFor, bucketValue, canShift, changePct, monthStart, overridesByReport, overridesBySeller,
-  paceFor, pctText, perHour, periodFor, priorPeriod, seriesFor, shiftAnchor, shortClient, shortDay, totalsBetween, usd, usdCompact,
-  workDays, workHours,
+  WORK_HOURS_PER_DAY, amountOf, averageFor, bucketValue, canShift, changeText, monthStart, overridesByReport, overridesBySeller,
+  paceFor, periodFor, priorPeriod, rateFor, seriesFor, shiftAnchor, shortClient, shortDay, totalsBetween, usd, usdCompact,
   type MoneyBoardData, type MoneyBucket, type MoneyMode, type MoneyView, NO_NAME
 } from "@/lib/moneyBoard";
 import "./money-board.css";
@@ -47,11 +46,13 @@ export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect
   const [hover, setHover] = useState<number | null>(null);
   const n = buckets.length;
   const vals = useMemo(() => buckets.map((b) => {
-    const k = view === "hour" ? 1 / Math.max(workHours(b.start, b.end < b.start ? b.start : b.end), WORK_HOURS_PER_DAY) : 1;
+    // The hour view plots each month's rate: its money over its full-time hours (the month in progress: last 30 days).
+    const t = view === "hour" ? b.rate.totals : b.totals;
+    const k = view === "hour" ? 1 / b.rate.hours : 1;
     // Gold: your own deals (referrals still waiting on payout). Green: overrides (referrals paid out).
-    const d = (b.totals.direct + b.totals.referralPending) * k;
-    const o = (b.totals.override + b.totals.referral) * k;
-    const cb = mode === "net" ? b.totals.chargebacks * k : 0;
+    const d = (t.direct + t.referralPending) * k;
+    const o = (t.override + t.referral) * k;
+    const cb = mode === "net" ? t.chargebacks * k : 0;
     return { d, o, cb, v: bucketValue(b, view, mode) };
   }), [buckets, view, mode]);
   const top = Math.max(1, ...vals.map((x) => Math.max(x.d + x.o, x.v)));
@@ -73,7 +74,7 @@ export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect
   return (
     <div className={cn("money-chart", up ? "money-chart--up" : "money-chart--down")}>
       <p className="money-chart__readout" aria-live="polite">
-        <span><strong>{b.label}</strong> · <strong>{fmt(x.v)}</strong>{b.partial && !b.future ? " so far" : ""}</span>
+        <span><strong>{b.label}</strong> · <strong>{fmt(x.v)}</strong>{b.partial && !b.future ? (view === "hour" ? " · last 30 days" : " so far") : ""}</span>
         <span className="money-chart__key money-chart__key--direct"><span>{referral ? "Pending payout" : "Your deals"} {fmt(x.d)}</span></span>
         {x.o > 0 && <span className="money-chart__key money-chart__key--override"><span>{referral ? "Paid out" : "Overrides"} {fmt(x.o)}</span></span>}
         {mode === "net" && <span className="money-chart__key money-chart__key--cb"><span>Chargebacks {x.cb > 0 ? `-${fmt(x.cb)}` : fmt(0)}</span></span>}
@@ -164,19 +165,21 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
     const totals = totalsBetween(rows, period.start, period.end);
     const before = totalsBetween(rows, prior.start, prior.end);
     const value = amountOf(totals, activeMode);
-    const hero = view === "hour" ? perHour(value, period.start, period.end) : value;
-    const heroBefore = view === "hour" ? perHour(amountOf(before, activeMode), prior.start, prior.end) : amountOf(before, activeMode);
-    const buckets = seriesFor(rows, view, anchor, asOf);
+    const rate = rateFor(rows, view, period, asOf, firstDay, activeMode);
+    // The hour view compares with the whole month before, never with a slice of it.
+    const rateBefore = rateFor(rows, "hour", periodFor("month", prior.start, asOf), asOf, firstDay, activeMode);
+    const hero = view === "hour" ? rate.value : value;
+    const heroBefore = view === "hour" ? rateBefore.value : amountOf(before, activeMode);
+    const buckets = seriesFor(rows, view, anchor, asOf, firstDay);
     const live = buckets.filter((b) => !b.future);
     const best = live.reduce<MoneyBucket | null>((top, b) => (!top || bucketValue(b, view, activeMode) > bucketValue(top, view, activeMode) ? b : top), null);
     return {
-      period, prior, totals, before, value, hero, heroBefore, buckets, best,
-      delta: changePct(hero, heroBefore),
+      period, prior, totals, before, value, hero, heroBefore, buckets, best, rate,
+      delta: changeText(hero, heroBefore, view === "hour" ? "/hr" : ""),
       average: averageFor(buckets, view, activeMode, firstDay),
-      pace: paceFor(value, view, period),
+      pace: paceFor(rows, view, period, firstDay, activeMode),
       reports: overridesByReport(rows, period.start, period.end, people),
       sellers: overridesBySeller(rows, period.start, period.end, people),
-      days: workDays(period.start, period.end),
     };
   }, [rows, people, view, anchor, asOf, activeMode, firstDay]);
 
@@ -184,11 +187,11 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
   const name = agent.name ?? NO_NAME;
   const spreadOnNew = Math.max(agent.pctUsed - 60, 0);
   const selectedKey = view === "day" ? anchor : view === "year" ? null : monthStart(anchor);
-  const compare = `vs ${m.prior.label}${m.period.partial ? " to date" : ""}`;
+  const compare = `vs ${m.prior.label}${m.period.partial && view !== "hour" ? " to date" : ""}`;
   const heroLabel = referral
     ? `Referral money · ${m.period.label}`
     : view === "hour"
-      ? `${activeMode === "net" ? "After chargebacks, you make per hour" : "You make per hour"} · ${m.period.label}`
+      ? `${activeMode === "net" ? "After chargebacks, you make per hour" : "You make per hour"} · ${m.rate.label}`
       : `${activeMode === "net" ? "After chargebacks" : "You made"} · ${m.period.label}${m.period.partial ? " so far" : ""}`;
   const left = Math.max(m.totals.wouldPay - m.totals.referral - m.totals.referralPending, 0);
   const recent = moreRecent ? data.recent : data.recent.slice(0, 8);
@@ -216,7 +219,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
 
         <div className="money-board__controls">
           <div className="money-seg" role="group" aria-label="Show money by">
-            {VIEWS.map((v) => (
+            {VIEWS.filter((v) => !referral || v.id !== "hour").map((v) => (
               <button key={v.id} type="button" aria-pressed={view === v.id}
                 onClick={() => setView(v.id)}>{v.label}</button>
             ))}
@@ -237,14 +240,14 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
             {view === "hour" && <span className="money-board__unit">/ hour</span>}
             <span className={cn("money-chip money-board__delta", up ? "money-chip--up" : "money-chip--down")}>
               {up ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-              {m.heroBefore > 0 ? `${pctText(m.delta)} ${compare}` : m.hero > 0 ? `New money ${compare}` : `Nothing yet ${compare}`}
+              {m.delta ? `${m.delta} ${compare}` : `Nothing yet ${compare}`}
             </span>
           </p>
           <p className="money-board__sub">
             {referral ? (
               <>{plural(Math.round((m.totals.referral + m.totals.referralPending) / 100), "deal")} at <b>$100</b> each · <b className="is-green">{usd(m.totals.referral)} paid out</b> · <b className="is-gold">{usd(m.totals.referralPending)} pending payout</b></>
             ) : view === "hour" ? (
-              <><b>{usd(m.value)}</b> over {plural(m.days * WORK_HOURS_PER_DAY, "work hour")} ({WORK_HOURS_PER_DAY}-hour days, Monday to Friday)</>
+              <><b>{usd(m.rate.amount)}</b> {m.rate.phrase}, over {plural(m.rate.hours, "full-time hour")} ({WORK_HOURS_PER_DAY}-hour days, Monday to Friday)</>
             ) : (
               <>Your deals <b>{usd(m.totals.direct)}</b> · <b className="is-green">Overrides {usd(m.totals.override)}</b>{activeMode === "net" ? <> · <b className="is-red">Chargebacks -{usd(m.totals.chargebacks)}</b></> : null}</>
             )}
@@ -296,13 +299,15 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
           </div>
           <div>
             {m.pace !== null
-              ? <><dt>On pace for</dt><dd>{usd(m.pace)}<small>{view === "year" ? "this year" : "this month"} at this rate</small></dd></>
+              ? <><dt>On pace for</dt><dd>{usd(m.pace)}<small>{view === "year" ? "this year" : "this month"}, at your last-30-day pace</small></dd></>
               : <><dt>Best {view === "day" ? "day" : "month"}</dt><dd>{m.best ? (view === "hour" ? perHourText(bucketValue(m.best, view, activeMode)) : usd(bucketValue(m.best, view, activeMode))) : "—"}<small>{m.best?.label ?? "No money yet"}</small></dd></>}
           </div>
           <div>
-            {view === "hour"
-              ? <><dt>Per work day</dt><dd>{usd(m.value / Math.max(m.days, 1))}<small>{plural(m.days, "work day")}</small></dd></>
-              : <><dt>Per hour</dt><dd>{perHourText(perHour(m.value, m.period.start, m.period.end))}<small>{WORK_HOURS_PER_DAY}-hour days, Mon to Fri</small></dd></>}
+            {referral
+              ? <><dt>Per deal</dt><dd>{usd(100)}<small>once the policy is issued and paid</small></dd></>
+              : view === "hour"
+              ? <><dt>Per work day</dt><dd>{usd(m.rate.amount / m.rate.days)}<small>{m.rate.label} · {plural(m.rate.days, "work day")}</small></dd></>
+              : <><dt>Per hour</dt><dd>{perHourText(m.rate.value)}<small>{m.rate.label} · 40-hour week</small></dd></>}
           </div>
           <div>
             <dt>Deals</dt>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths, averageFor, bucketValue, canShift, changePct, overridesByReport, paceFor, parseMoneyBoard, perHour, periodFor,
-  priorPeriod, seriesFor, shiftAnchor, shortClient, totalsBetween, usdCompact, workDays, type MoneyRow,
+  addMonths, averageFor, bucketValue, canShift, changePct, changeText, overridesByReport, paceFor, parseMoneyBoard, perHour, periodFor,
+  priorPeriod, rateFor, seriesFor, shiftAnchor, shortClient, totalsBetween, usdCompact, workDays, type MoneyRow,
 } from "@/lib/moneyBoard";
 
 const row = (d: string, kind: MoneyRow["kind"], amount: number, extra: Partial<MoneyRow> = {}): MoneyRow =>
@@ -101,26 +101,60 @@ describe("money periods", () => {
 });
 
 describe("per hour, averages and pace", () => {
-  it("counts Monday to Friday at eight hours", () => {
+  const TODAY = "2026-12-08"; const FIRST = "2026-11-03";
+  it("counts Monday to Friday at eight hours, and never an hour before the first day", () => {
     expect(workDays("2026-12-01", "2026-12-08")).toBe(6);
     expect(workDays("2026-12-05", "2026-12-06")).toBe(0);
     expect(perHour(4800, "2026-12-01", "2026-12-08")).toBe(100);
     expect(perHour(800, "2026-12-05", "2026-12-06")).toBe(100);
+    expect(perHour(4800, "2026-01-01", "2026-12-08", "2026-12-01")).toBe(100);
   });
-  it("averages finished months only, and plots dollars per hour in the hour view", () => {
-    const months = seriesFor(ROWS, "month", "2026-12-08", "2026-12-08");
-    const avg = averageFor(months, "month", "gross", "2026-11-03");
-    expect(avg).toMatchObject({ label: "Monthly average", value: 1400, basis: "1 month" });
-    const december = months[months.length - 1];
-    expect(bucketValue(december, "hour", "net")).toBeCloseTo(810 / 48, 6);
+  it("rates a finished month on its own hours and the month in progress on the last 30 days", () => {
+    const december = rateFor(ROWS, "month", periodFor("month", TODAY, TODAY), TODAY, FIRST, "gross");
+    // Nov 9 to Dec 8: 22 work days; the Nov 20 override is inside the window.
+    expect(december).toMatchObject({ amount: 1450, days: 22, hours: 176, start: "2026-11-09", label: "last 30 days", phrase: "in the last 30 days" });
+    expect(december.value).toBeCloseTo(1450 / 176, 6);
+    const november = rateFor(ROWS, "hour", periodFor("month", "2026-11-15", TODAY), TODAY, FIRST, "gross");
+    // The first deal was Nov 3, so November is 20 work days, not 21.
+    expect(november).toMatchObject({ amount: 1400, hours: 160, label: "November 2026", phrase: "in November 2026" });
+    expect(rateFor(ROWS, "month", periodFor("month", TODAY, TODAY), TODAY, "2026-12-01", "gross")).toMatchObject({ amount: 1050, hours: 48 });
+  });
+  it("rates the year from the first day, and a single day on the 30 days ending there", () => {
+    const year = rateFor(ROWS, "year", periodFor("year", TODAY, TODAY), TODAY, FIRST, "gross");
+    expect(year).toMatchObject({ amount: 2450, days: 26, label: "since Nov 3", phrase: "since Nov 3" });
+    expect(rateFor(ROWS, "year", periodFor("year", TODAY, TODAY), TODAY, "2025-06-01", "gross").label).toBe("2026 so far");
+    expect(rateFor(ROWS, "day", periodFor("day", "2026-12-02", TODAY), TODAY, FIRST, "gross")).toMatchObject({ start: "2026-11-03", label: "30 days to Dec 2" });
+    expect(rateFor(ROWS, "day", periodFor("day", TODAY, TODAY), TODAY, FIRST, "gross").label).toBe("last 30 days");
+  });
+  it("averages full finished months only, and plots the same hourly rate the headline shows", () => {
+    const months = seriesFor(ROWS, "month", TODAY, TODAY, FIRST);
+    expect(averageFor(months, "month", "gross", FIRST)).toMatchObject({ label: "Monthly average", value: 1400, basis: "1 full month" });
+    // Started on the 20th: November is the only finished month, so it still counts, but is not called full.
+    expect(averageFor(months, "month", "gross", "2026-11-20")).toMatchObject({ value: 1400, basis: "1 month" });
+    expect(averageFor(months, "hour", "gross", FIRST)).toMatchObject({ label: "Average per hour", value: 1400 / 160 });
+    const [november, december] = months.slice(-2);
+    expect(bucketValue(november, "hour", "gross")).toBeCloseTo(1400 / 160, 6);
+    expect(bucketValue(december, "hour", "net")).toBeCloseTo(1210 / 176, 6);
     expect(bucketValue(december, "month", "gross")).toBe(1050);
+    // A month before the first day has no rate at all, not a share of somebody else's hours.
+    expect(bucketValue(months[0], "hour", "gross")).toBe(0);
   });
-  it("projects a month in progress by work days and leaves a finished one alone", () => {
-    const period = periodFor("month", "2026-12-08", "2026-12-08");
-    expect(paceFor(600, "month", period)).toBeCloseTo((600 / 6) * 23, 6);
-    expect(paceFor(600, "month", periodFor("month", "2026-10-15", "2026-12-08"))).toBeNull();
+  it("projects a month in progress at the last-30-day pace and leaves a finished one alone", () => {
+    const period = periodFor("month", TODAY, TODAY);
+    // $1,050 in, plus 17 work days left at $1,450 over the last 22 work days.
+    expect(paceFor(ROWS, "month", period, FIRST, "gross")).toBeCloseTo(1050 + 17 * (1450 / 22), 6);
+    expect(paceFor(ROWS, "month", periodFor("month", "2026-10-15", TODAY), FIRST, "gross")).toBeNull();
+    expect(paceFor(ROWS, "day", periodFor("day", TODAY, TODAY), FIRST, "gross")).toBeNull();
     expect(changePct(150, 100)).toBe(0.5);
     expect(changePct(150, 0)).toBeNull();
+  });
+  it("compares in percent while a percent means something, and in dollars once it does not", () => {
+    expect(changeText(150, 100)).toBe("+50%");
+    expect(changeText(50, 100)).toBe("-50%");
+    expect(changeText(858, 100)).toBe("+$758");
+    expect(changeText(150, 0)).toBe("+$150");
+    expect(changeText(500, 0, "/hr")).toBe("+$500/hr");
+    expect(changeText(0, 0)).toBeNull();
   });
 });
 

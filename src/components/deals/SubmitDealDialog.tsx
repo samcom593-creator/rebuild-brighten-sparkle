@@ -656,7 +656,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       if (!selectedAgentId) return "A writing agent must be linked before the deal can be saved.";
       if (!form.carrierId || !form.product.trim()) return "Carrier and product are required.";
       if (!form.applicationDate) return "Application date is required.";
-      if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) return "Enter the carrier number or select Pending policy number.";
+      if (!normalizePolicyNumber(form.policyNumber)) return "Enter the application or policy number from the carrier. A deal cannot be posted without one.";
       if (splitOpen && !form.splitPartnerAgentId) return "Select the agent you split this deal with.";
       if (splitOpen && form.splitSharePercent && (!/^\d{1,2}(\.\d{1,2})?$/.test(form.splitSharePercent) ||
         Number(form.splitSharePercent) < 0.01 || Number(form.splitSharePercent) > 99.99)) {
@@ -687,6 +687,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     splitPartnerName,
     pipelineClientId: linkedClient?.id ?? initialClient?.id,
     policyNumber: normalizePolicyNumber(form.policyNumber),
+    // Posting without a number ended on 2026-12-08. A draft saved before then may still carry the flag.
+    policyNumberPending: false,
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
@@ -769,7 +771,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     if (safeNumber(form.modalPremium) <= 0) out.push("premium");
     if (factor === null && safeNumber(form.annualizedPaidPremium) <= 0) out.push("annual paid premium");
     if (safeNumber(form.faceAmount) <= 0) out.push("face amount");
-    if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) out.push("policy number or pending");
+    if (!normalizePolicyNumber(form.policyNumber)) out.push("policy number");
     if (!form.leadSource.trim()) out.push("lead type");
     return out;
   }, [factor, form]);
@@ -1092,7 +1094,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         clientPhone: current.clientPhone || initialClient?.phone || "",
         clientDob: current.clientDob || initialClient?.dob || "",
         product: current.product || initialDeal?.product || "",
-        policyNumber: current.policyNumberPending ? "" : current.policyNumber || initialDeal?.policyNumber || "",
+        policyNumber: current.policyNumber || initialDeal?.policyNumber || "",
         modalPremium: current.modalPremium || money(initialDeal?.monthlyPremium),
         premiumMode: current.modalPremium || !money(initialDeal?.monthlyPremium) ? current.premiumMode : "monthly",
         faceAmount: current.faceAmount || money(initialDeal?.faceAmount),
@@ -1360,23 +1362,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                       value={form.policyNumber}
                       onChange={(value) => { update("policyNumber", sanitizePolicyInput(value)); setPolicyCheck({ state: "idle" }); }}
                       onBlur={() => { void checkPolicyNumber(); }}
-                      disabled={form.policyNumberPending}
                       placeholder="Copy from the carrier portal"
                       autoComplete="off"
                     />
-                    <label className="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium">
-                      <input type="checkbox" className="size-4 accent-primary" checked={form.policyNumberPending}
-                        onChange={(event) => {
-                          const pending = event.target.checked;
-                          setForm((current) => ({ ...current, policyNumberPending: pending, policyNumber: pending ? "" : current.policyNumber }));
-                          setPolicyCheck({ state: "idle" });
-                          setPostError(null);
-                        }} />
-                      Pending policy number
-                    </label>
-                    {form.policyNumberPending && (
-                      <p className="text-sm text-muted-foreground">You have seven days from posting to add the number in Book of Business. After that, the deal is eligible to return as a POS lead.</p>
-                    )}
+                    <p className="mt-1 text-sm text-muted-foreground">Required. If the policy number is not issued yet, enter the application number.</p>
                     {policyCheck.state === "shared" ? !splitOpen && (
                       <div role="alert" className="mt-2 space-y-1 text-sm">
                         <p>{policyCheck.message} If you closed it together, select the agent who posted it to track the same policy.</p>

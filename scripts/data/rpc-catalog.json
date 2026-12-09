@@ -12012,6 +12012,18 @@
         "raw": ""
       }
     ],
+    "owner_agent_call_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
     "owner_log_onboarding_contact": [
       {
         "all": [

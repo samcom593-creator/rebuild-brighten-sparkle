@@ -48,6 +48,7 @@ const PARTNER_URL    = "https://kingofsales-brand.vercel.app/#f-collab";
 import { describeNtfyRefusal } from "../_shared/ntfy-post.ts";
 import { AGENT_SUPPORT_RE, BOT_CHECK_RE, LANE_REPLIES, NEED_HELP_RE, VENDOR_RE, WINBACK_RE } from "../_shared/brain-lanes.ts";
 import { escapeLikePattern } from "../_shared/like-escape.ts";
+const YOUTUBE_ASK_REPLY = "apply here and i\u2019ll get you going 📩 https://apex-financial.org/apply";
 
 const NTFY_TOPIC = "https://ntfy.sh/sams-agent-yrkv9kbqp9e987nb";
 
@@ -1273,6 +1274,9 @@ Deno.serve(async (req) => {
   if (channel === "comment" && decision.auto_reply && !decision.public_reply) decision.public_reply = ["sent you a message 🙏", "just messaged you", "check your messages 🙏"][text.length % 3];
   if (channel === "comment" && !decision.public_reply && decision.intent !== "spam") { decision.public_reply = commentFlavor(text) || null; decision.auto_reply = null; }
   if (channel === "story" && !decision.auto_reply && decision.intent !== "spam") { decision.auto_reply = "🔥"; decision.reply_path = "props"; }
+  // 2026-12-09: the pointer used to say "dm me 'apex' on ig @sell4daddy". That account is
+  // disabled (Dec 2026), so every hand-raiser was sent to a dead inbox. YouTube now points
+  // at the apply page, the one door that is open.
   // YouTube has no DM API: anything with intent gets a public pointer to the one
   // place the conversation can continue; props get the 🔥; nothing else is posted.
   if (channel === "youtube_comment" || channel === "tiktok_comment") {
@@ -1283,7 +1287,7 @@ Deno.serve(async (req) => {
     const ask = /\?|\b(how|put me on|link|info|dm|apex|join|team|mentor\w*|coach\w*|sign me up|i want|i need|tryna|let me|plug|tap in|price|cost|how much|curious|what (you|u) (do|did)|what do you do|teach me|show me|where do i|i wanna|help me)\b/i.test(text);
     const hater = /\b(stupid|idiot|dumb|dumbass|clown|loser|broke|fake|cap\b|scam|fraud|lame|trash|bum|corny|nobody cares|shut up|weird|cringe)\b/i.test(text);
     const strongIntent = !hater && ["opportunity", "licensed", "licensed_team", "mentorship", "partnership"].includes(decision.intent);
-    if (decision.auto_reply && !decision.public_reply && (strongIntent || (ask && !hater))) decision.public_reply = channel === "tiktok_comment" ? "dm me 'apex' and i'll get you going 📩" : "dm me 'apex' on ig @sell4daddy and i'll get you going 📩";
+    if (decision.auto_reply && !decision.public_reply && (strongIntent || (ask && !hater))) decision.public_reply = channel === "tiktok_comment" ? "dm me 'apex' and i'll get you going 📩" : YOUTUBE_ASK_REPLY;
     // Sam 2026-09-28: "YouTube is just about engagement. If it's a comment you
     // don't know what to say to, give it a fire emoji." Nothing goes unanswered.
     if (!decision.public_reply && decision.intent !== "spam") decision.public_reply = commentFlavor(text) || null;

@@ -132,6 +132,11 @@ describe("teamCounts", () => {
     expect(counts.byTier).toEqual({ first_deal: 2, quiet: 1, not_contracted: 0, finishing_licence: 0, not_licensed: 1 });
     expect(counts.stuckNoPhone).toBe(1);
     expect(counts.checkedToday).toBe(2);
+    expect(counts.licensedNoLogin).toBe(0);
+    const noLogin = new Map(contacts).set("first", { phone: PHONE, state: "AZ", hasLogin: false }).set("unlic", { phone: PHONE, state: "AZ", hasLogin: false });
+    // Licensed only: an unlicensed person with no login is not who this line is about.
+    expect(teamCounts(roster, noLogin, TODAY).licensedNoLogin).toBe(1);
+    expect(buildTeamQueue(roster, noLogin, TODAY).find((q) => q.agent.id === "first")?.hasLogin).toBe(false);
   });
 });
 

@@ -26375,6 +26375,24 @@
       "npn"
     ]
   },
+  "owner_agent_call_contacts.has_login": {
+    "candidates": [],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Owner dashboard access required",
+      "Profile",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
   "owner_agent_call_contacts.phone": {
     "candidates": [
       "applications.phone",

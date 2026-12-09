@@ -45,6 +45,8 @@ export function teamTierOf(agent: OnboardingAgent): TeamTier | null {
 export interface AgentContact {
   phone: string | null;
   state: string | null;
+  /** False when the agent has no Galaxy login: no step guide and no onboarding email reaches them. Null when not known. */
+  hasLogin?: boolean | null;
 }
 
 export interface TeamQueueItem {
@@ -52,6 +54,8 @@ export interface TeamQueueItem {
   tier: TeamTier;
   phone: string | null;
   state: string | null;
+  /** False when they have no Galaxy login yet: the call is the only thing that reaches them. */
+  hasLogin: boolean | null;
   /** What to get done on this call, from the same rules the onboarding page uses. */
   ask: string;
 }
@@ -141,7 +145,10 @@ export function buildTeamQueue(
     if (!tier || done.has(agent.id) || touchedOn(agent, today)) continue;
     const contact = contacts.get(agent.id);
     if (!callable(agent, contact)) continue;
-    items.push({ agent, tier, phone: contact.phone, state: contact.state, ask: nextOnboardingAction(agent, today).text });
+    items.push({
+      agent, tier, phone: contact.phone, state: contact.state, hasLogin: contact.hasLogin ?? null,
+      ask: nextOnboardingAction(agent, today).text,
+    });
   }
   return items.sort((a, b) => {
     const skipA = skipped.has(a.agent.id) ? 1 : 0;
@@ -164,6 +171,8 @@ export interface TeamCounts {
   stuckNoPhone: number;
   /** Stuck agents somebody checked in on today (Phoenix day). */
   checkedToday: number;
+  /** Stuck, licensed, and with no Galaxy login at all. */
+  licensedNoLogin: number;
 }
 
 export function teamCounts(
@@ -173,7 +182,7 @@ export function teamCounts(
   done: ReadonlySet<string> = new Set(),
 ): TeamCounts {
   const byTier = Object.fromEntries(TEAM_TIERS.map((t) => [t, 0])) as Record<TeamTier, number>;
-  const out: TeamCounts = { selling: 0, stuck: 0, stuckLicensed: 0, byTier, stuckNoPhone: 0, checkedToday: 0 };
+  const out: TeamCounts = { selling: 0, stuck: 0, stuckLicensed: 0, byTier, stuckNoPhone: 0, checkedToday: 0, licensedNoLogin: 0 };
   for (const agent of agents) {
     if (!agent.active) continue;
     if (agent.deals_30d > 0) {
@@ -185,6 +194,7 @@ export function teamCounts(
     out.stuck += 1;
     out.byTier[tier] += 1;
     if (agent.license === "licensed") out.stuckLicensed += 1;
+    if (agent.license === "licensed" && contacts.get(agent.id)?.hasLogin === false) out.licensedNoLogin += 1;
     if (!callable(agent, contacts.get(agent.id))) out.stuckNoPhone += 1;
     if (done.has(agent.id) || touchedOn(agent, today)) out.checkedToday += 1;
   }

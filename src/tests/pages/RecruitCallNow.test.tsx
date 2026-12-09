@@ -155,7 +155,10 @@ beforeEach(() => {
       return {
         data: ids.map((id) => {
           const profile = db.profiles.find((p) => p.id === `p-${id}`);
-          return { agent_id: id, phone: profile?.phone ?? null, state: profile?.state ?? null, source: profile?.phone ? "Profile" : null };
+          return {
+            agent_id: id, phone: profile?.phone ?? null, state: profile?.state ?? null,
+            source: profile?.phone ? "Profile" : null, has_login: id !== "paper",
+          };
         }),
         error: null,
       };
@@ -278,8 +281,9 @@ describe("Call now", () => {
     expect(within(card).getByText("Hired 4 days ago")).toBeTruthy();
     expect(within(card).getByText("Nobody has checked in")).toBeTruthy();
     expect(within(card).getByText(/Seat on My Leads and book the first field block/)).toBeTruthy();
-    expect(within(card).getByText(/1 more have no number/)).toBeTruthy();
+    expect(within(card).getByText(/1 more with no number/)).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Call Riley Rookie" }).getAttribute("href")).toBeTruthy();
+    expect(within(card).queryByText("No Galaxy login")).toBeNull();
     expect(checkIns()).toHaveLength(0);
   });
 
@@ -294,6 +298,11 @@ describe("Call now", () => {
     expect(String(args.p_note)).toBe("Reached. On it: Seat on My Leads and book the first field block. Starts Monday");
     expect(String(args.p_event_id)).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(cardName()).toBe("Pat Paper"));
+    // Pat has no login: the card says so and the first job on the call is the invite.
+    const pat = screen.getByRole("article", { name: "Call Pat Paper" });
+    expect(within(pat).getByText("No Galaxy login")).toBeTruthy();
+    expect(within(pat).getByRole("link", { name: "send the Galaxy invite" }).getAttribute("href")).toBe("/admin/invite-links");
+    expect(screen.getByText("1 licensed agent has no Galaxy login.")).toBeTruthy();
     expect(celebrate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toContain("Riley Rookie logged: On it.");
     expect(outcomeCalls()).toHaveLength(0);
@@ -334,7 +343,7 @@ describe("Call now", () => {
     db.team = db.team.filter((a) => a.id === "seller" || a.id === "nophone");
     renderAt("/dashboard/recruiting/call-now?lane=team");
     await waitFor(() => expect(screen.getByText("Every agent with a number is checked in on")).toBeTruthy());
-    expect(screen.getByText("1 agents who are not selling have no phone number on file.")).toBeTruthy();
+    expect(screen.getByText("1 agent who is not selling has no working phone number on file.")).toBeTruthy();
   });
 
   it("says so when nobody is left to call", async () => {

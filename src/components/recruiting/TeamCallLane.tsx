@@ -99,6 +99,14 @@ export function TeamCallLane({
       {counts && (
         <GoalBar label="Agents selling" value={counts.selling} target={SELLING_AGENT_GOAL} detail="a posted deal in the last 30 days" />
       )}
+      {counts && counts.licensedNoLogin > 0 && (
+        <span className="block text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {counts.licensedNoLogin} licensed {counts.licensedNoLogin === 1 ? "agent has" : "agents have"} no Galaxy login.
+          </span>{" "}
+          No steps and no emails reach them. A call does.
+        </span>
+      )}
 
       {lastMarked && (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" role="status">
@@ -123,7 +131,7 @@ export function TeamCallLane({
           <h2 className="mt-3 text-xl font-bold">Every agent with a number is checked in on</h2>
           <span className="mt-1 block text-sm text-muted-foreground">
             {counts && counts.stuckNoPhone > 0
-              ? `${counts.stuckNoPhone} agents who are not selling have no phone number on file.`
+              ? `${counts.stuckNoPhone} ${counts.stuckNoPhone === 1 ? "agent who is" : "agents who are"} not selling ${counts.stuckNoPhone === 1 ? "has" : "have"} no working phone number on file.`
               : "Nobody is left for today."}
           </span>
           <Button asChild variant="outline" className="mt-4 h-11">
@@ -212,7 +220,7 @@ function TeamCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-primary">{TEAM_TIER_LABEL[item.tier]}</span>
         <span className="text-xs tabular-nums text-muted-foreground">
-          {remaining.toLocaleString()} in the queue{noPhone > 0 ? ` · ${noPhone} more have no number` : ""}
+          {remaining.toLocaleString()} in the queue{noPhone > 0 ? ` · ${noPhone} more with no number` : ""}
         </span>
       </div>
 
@@ -246,6 +254,9 @@ function TeamCard({
         >
           {lastTouch(agent, today)}
         </span>
+        {item.hasLogin === false && (
+          <span className="inline-flex h-8 items-center rounded-full border border-primary/60 px-3 font-semibold text-primary">No Galaxy login</span>
+        )}
         {under && <span className="inline-flex h-8 items-center rounded-full border border-border px-3">Under {under}</span>}
       </div>
 
@@ -253,6 +264,11 @@ function TeamCard({
         <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 break-words">
           <span className="font-bold">Get done on this call: </span>
+          {item.hasLogin === false && (
+            <>
+              Get their email and <Link to="/admin/invite-links" className="font-semibold text-primary underline-offset-4 hover:underline">send the Galaxy invite</Link>. They have no login, so no steps and no emails reach them. Then:{" "}
+            </>
+          )}
           {item.ask}
         </span>
       </div>

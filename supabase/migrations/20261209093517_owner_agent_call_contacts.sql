@@ -4,11 +4,13 @@
 -- their profile or on the application they came in on, so they could not be called from the
 -- screen. 37 of the 42 have a number on the Ethos call sheet, matched to the agent by licence
 -- number. That table is closed to the browser because it also holds carrier money, so this
--- returns the number, the state and where the number came from, and nothing else.
+-- returns the number, the state, where the number came from and whether the agent has a
+-- login, and nothing else. 38 of the 89 licensed agents who were not selling had no login and
+-- no email on file: no step guide and no onboarding email can reach them, only a call.
 -- Owner only. Read only.
 
 create or replace function public.owner_agent_call_contacts(p_agent_ids uuid[])
-returns table (agent_id uuid, phone text, state text, source text)
+returns table (agent_id uuid, phone text, state text, source text, has_login boolean)
 language plpgsql stable security definer
 set search_path = public
 set statement_timeout = '10s'
@@ -28,7 +30,8 @@ begin
   select a.id,
          pick.phone,
          coalesce(nullif(btrim(p.state), ''), nullif(btrim(pu.state), ''), nullif(btrim(sa.state), '')),
-         pick.source
+         pick.source,
+         coalesce(a.user_id, p.user_id) is not null
   from public.agents a
   left join public.profiles p on p.id = a.profile_id
   left join public.profiles pu on pu.user_id = a.user_id
@@ -73,4 +76,4 @@ revoke all on function public.owner_agent_call_contacts(uuid[]) from public, ano
 grant execute on function public.owner_agent_call_contacts(uuid[]) to authenticated;
 
 comment on function public.owner_agent_call_contacts(uuid[]) is
-  'Owner only. One dialable phone number per agent for the Call now screen: profile, then application, then contracting intake, then the Ethos call sheet (licence-number, email or agent-record matches only).';
+  'Owner only. Whether each agent has a login, and one dialable phone number for the Call now screen: profile, then application, then contracting intake, then the Ethos call sheet (licence-number, email or agent-record matches only).';

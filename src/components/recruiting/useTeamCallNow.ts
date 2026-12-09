@@ -40,7 +40,7 @@ async function loadAgentContacts(ids: readonly string[]): Promise<Map<string, Ag
       if (FUNCTION_MISSING.has(error.code ?? "")) return loadAgentContactsFromTables(ids);
       throw error;
     }
-    for (const row of data ?? []) out.set(row.agent_id, { phone: clean(row.phone), state: clean(row.state) });
+    for (const row of data ?? []) out.set(row.agent_id, { phone: clean(row.phone), state: clean(row.state), hasLogin: row.has_login });
   }
   return out;
 }
@@ -82,6 +82,7 @@ async function loadAgentContactsFromTables(ids: readonly string[]): Promise<Map<
     out.set(link.id, {
       phone: clean(profile?.phone) ?? clean(app?.phone),
       state: clean(profile?.state) ?? clean(app?.state),
+      hasLogin: Boolean(link.user_id ?? profile?.user_id),
     });
   }
   return out;

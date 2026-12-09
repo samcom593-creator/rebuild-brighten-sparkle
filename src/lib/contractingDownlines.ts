@@ -93,7 +93,12 @@ async function call<T>(body: Record<string, unknown>, signal?: AbortSignal): Pro
         parsed = null;
       }
     }
-    if (parsed && typeof parsed === "object") return { data: parsed as T, error: String(parsed.error ?? parsed.message ?? error.message), status: ctx?.status ?? 400 };
+    if (parsed && typeof parsed === "object") {
+      // Shared errorResponse sends { error: { message, code } }; String() of that object read "[object Object]".
+      const raw = parsed.error ?? parsed.message;
+      const nested = raw && typeof raw === "object" ? (raw as { message?: unknown }).message : raw;
+      return { data: parsed as T, error: String(nested ?? error.message), status: ctx?.status ?? 400 };
+    }
     return { data: null, error: error.message ?? "Request failed", status: ctx?.status ?? 0 };
   }
   return { data: (data ?? null) as T, error: null, status: 200 };

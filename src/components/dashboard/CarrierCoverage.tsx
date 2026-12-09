@@ -21,6 +21,7 @@ import {
   REASON_LABEL,
   agentLine,
   dayLabel,
+  mergedLine,
   dealReasonLine,
   dealsForAgent,
   parseCarrierCoverage,
@@ -48,6 +49,7 @@ export function CarrierCoverage() {
   });
   const data = query.data;
   const trend = useMemo(() => (data ? trendLine(data.trend) : null), [data]);
+  const merged = data ? mergedLine(data.merged) : null;
 
   if (query.isLoading) return <Skeleton className="h-40 w-full" />;
   if (query.isError || !data) {
@@ -79,10 +81,9 @@ export function CarrierCoverage() {
               </span>
             );
           })}
-          {" · "}
-          <span className="font-semibold text-amber-300">Ayro last read {dayLabel(data.ayroLastRead)}</span>
         </p>
         {trend && <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{trend}</p>}
+        {merged && <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{merged}</p>}
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -103,7 +103,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     expect(screen.queryByRole("button", { name: /Review before submit/ })).toBeNull();
 
     // The footer says what blocks Post instead of leaving it to a toast after the click.
-    expect(screen.getByText(/Still needed: first name, last name, phone, date of birth, carrier, product, premium, face amount, policy number or pending, lead type\./)).toBeInTheDocument();
+    expect(screen.getByText(/Still needed: first name, last name, phone, date of birth, carrier, product, premium, face amount, policy number, lead type\./)).toBeInTheDocument();
   });
 
   it("the fold opens every optional field, and the required list shrinks as fields are filled", async () => {
@@ -123,23 +123,21 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Marisol" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Tovar" } });
     fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "(602) 555-0142" } });
-    await waitFor(() => expect(screen.getByText(/Still needed: date of birth, carrier, product, premium, face amount, policy number or pending, lead type\./)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Still needed: date of birth, carrier, product, premium, face amount, policy number, lead type\./)).toBeInTheDocument());
   });
 
-  it("requires a number or an explicit seven-day hold and keeps the two choices exclusive", async () => {
+  it("requires a number and offers no way to post without one", async () => {
     renderDialog(<SubmitDealDialog trigger={<button type="button">Open deal form</button>} />);
     fireEvent.click(screen.getByRole("button", { name: "Open deal form" }));
-    const pending = await screen.findByRole("checkbox", { name: "Pending policy number" });
-    const number = screen.getByLabelText("Policy number");
-    fireEvent.change(number, { target: { value: "ABC845783" } });
-    expect(screen.queryByText(/Still needed:.*policy number or pending/)).toBeNull();
-    fireEvent.click(pending);
-    expect(number).toBeDisabled();
-    expect(number).toHaveValue("");
-    expect(screen.getByText(/seven days from posting/)).toBeInTheDocument();
-    fireEvent.click(pending);
+    const number = await screen.findByLabelText("Policy number");
+    expect(screen.queryByRole("checkbox", { name: /Pending policy number/ })).toBeNull();
+    expect(screen.getByText("Required. If the policy number is not issued yet, enter the application number.")).toBeInTheDocument();
     expect(number).toBeEnabled();
-    expect(screen.getByText(/Still needed:.*policy number or pending/)).toBeInTheDocument();
+    expect(screen.getByText(/Still needed:.*policy number, lead type/)).toBeInTheDocument();
+    fireEvent.change(number, { target: { value: "ABC845783" } });
+    await waitFor(() => expect(screen.queryByText(/Still needed:.*policy number/)).toBeNull());
+    fireEvent.change(number, { target: { value: "" } });
+    await waitFor(() => expect(screen.getByText(/Still needed:.*policy number, lead type/)).toBeInTheDocument());
   });
 
   it("makes the partner, production share and portal options available only for a comp split", async () => {

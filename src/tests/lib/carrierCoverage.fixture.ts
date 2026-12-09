@@ -5,11 +5,11 @@ export const coveragePayload = (over: Record<string, unknown> = {}) => ({
     { carrier: "Combined", last_ok_at: "2026-11-24T00:17:29Z", hours_stale: 361.3 },
     { carrier: "Ethos", last_ok_at: "2026-12-09T01:27:27Z", hours_stale: 0.2 },
   ],
-  ayro_last_read: "2026-09-25T03:33:11Z",
+  merged: { linked: 5, numbers: 9, blocked: 5 },
   totals: { posted: 226, on_file: 57, other_code: 45, missing: 89, missing_ap: 140328.84, no_feed: 35, agents_missing: 14, agents_empty_tab: 4 },
   agents: [
     { agent_id: "a1", name: "Jordan Example", posted: 59, on_file: 0, other_code: 36, other_code_names: "Mike Example, Sam Example",
-      missing: 21, missing_ap: 30032.64, no_feed: 2, top_reason: "other_book", last_posted_on: "2026-12-08", tab_empty: false },
+      missing: 21, missing_ap: 30032.64, no_feed: 2, top_reason: "no_writing_code", last_posted_on: "2026-12-08", tab_empty: false },
     { agent_id: "a2", name: "Mia Example", posted: 14, on_file: 0, other_code: 0, other_code_names: null,
       missing: 13, missing_ap: 18433.44, no_feed: 1, top_reason: "no_writing_code", last_posted_on: "2026-12-05", tab_empty: true },
   ],

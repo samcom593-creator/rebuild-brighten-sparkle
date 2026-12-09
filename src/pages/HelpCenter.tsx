@@ -93,6 +93,7 @@ export default function HelpCenter() {
   const activeTab = searchParams.get("tab") === "desk" ? "desk" : "faq";
   const isLeadPackRequest = searchParams.get("topic") === "lead-packs";
   const isCaseDesignRequest = searchParams.get("topic") === "case-design";
+  const isBugReport = activeTab === "desk" && searchParams.get("topic") === "bug";
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState("All");
 
@@ -105,22 +106,24 @@ export default function HelpCenter() {
   }, [search, activeCat]);
 
   const showDesk = () => {
-    if (activeTab !== "desk") setSearchParams({ tab: "desk" });
+    if (activeTab !== "desk" || isBugReport) setSearchParams({ tab: "desk" });
   };
 
   return (
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 px-4 pb-24 pt-2 sm:px-6">
-      <PageHeader title={activeTab === "desk" ? "Support Desk" : "Help Center"} tone="cool" accent="cyan"
+      <PageHeader title={isBugReport ? "Report a bug" : activeTab === "desk" ? "Support Desk" : "Help Center"} tone="cool" accent="cyan"
         viewControls={
           <div className="flex flex-wrap gap-2" role="group" aria-label="Help views">
             <Button type="button" variant={activeTab === "faq" ? "default" : "outline"}
               aria-pressed={activeTab === "faq"} onClick={() => setSearchParams({})}>Find an answer</Button>
-            <Button type="button" variant={activeTab === "desk" ? "default" : "outline"}
-              aria-pressed={activeTab === "desk"} onClick={showDesk}>Support Desk</Button>
+            <Button type="button" variant={activeTab === "desk" && !isBugReport ? "default" : "outline"}
+              aria-pressed={activeTab === "desk" && !isBugReport} onClick={showDesk}>Support Desk</Button>
+            <Button type="button" variant={isBugReport ? "default" : "outline"}
+              aria-pressed={isBugReport} onClick={() => setSearchParams({ tab: "desk", topic: "bug" })}>Report a bug</Button>
           </div>
         }
       />
-      {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} /> : (
+      {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} bugReport={isBugReport} /> : (
         <div className="grid gap-5 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] md:gap-8">
           <div className="galaxy-card h-fit space-y-2 border p-3 sm:p-4">
             <label className="block text-sm font-semibold" htmlFor="help-topic">Topic</label>

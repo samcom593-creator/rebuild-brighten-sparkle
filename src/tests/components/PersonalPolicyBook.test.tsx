@@ -170,6 +170,24 @@ describe("personal financial policy book", () => {
     expect(screen.getByText("0 of 0 policies")).toBeInTheDocument();
   });
 
+  it("labels a policy filed under another agent's code and counts the viewer's posts the carrier does not list", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: {
+      ...payload("agent-own", [policy({ key: "Ethos:a", written_under: "Mike Example" }), policy({ key: "Ethos:b", policy_number: "SYNTHETIC-2", sold_by: "Jordan Example" })]),
+      posted_not_on_file: { count: 21, annual_premium: 30032.64 },
+    }, error: null } as never);
+    mount();
+    expect(await screen.findByText("Written under Mike Example's code")).toBeInTheDocument();
+    expect(screen.getByText("Sold by Jordan Example")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("21 policies you posted in the last 60 days ($30,032.64 a year) are not in the carrier's records yet. Check the policy number on each post.");
+  });
+
+  it("explains an empty book when the viewer has posts the carrier does not list", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: { ...payload("agent-own", []), posted_not_on_file: { count: 1, annual_premium: 1200 } }, error: null } as never);
+    mount();
+    expect(await screen.findByText("No carrier policies on file")).toBeInTheDocument();
+    expect(screen.getByText("1 policy you posted in the last 60 days ($1,200.00 a year) is not in the carrier's records yet. Check the policy number on each post.")).toBeInTheDocument();
+  });
+
   it("rejects a wrong-agent response and retries without reporting an empty book", async () => {
     vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: payload("other-agent"), error: null } as never).mockResolvedValueOnce({ data: payload(), error: null } as never);
     mount();

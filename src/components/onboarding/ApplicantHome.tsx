@@ -19,14 +19,13 @@ import {
 import { looseSupabase } from "@/lib/looseSupabase";
 import { useAuth } from "@/hooks/useAuth";
 import { APEX_BRAND } from "@/config/brand";
-import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 import { LicensingProofStep } from "@/components/landing/LicensingProofStep";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
-import { LICENSED_FIRST_TAPS, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import { LICENSED_FIRST_TAPS, ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
 import { TapWalkthroughVideo } from "./TapWalkthroughVideo";
 
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
@@ -105,9 +104,9 @@ function stepsFor(app: MyApplication, licensed: boolean): Step[] {
       {
         key: "call",
         icon: CalendarCheck,
-        title: "Book your onboarding call",
-        body: "A short call with our onboarding manager to get your systems, dialer, and first week set up.",
-        primary: { label: "Book the call", href: SCHEDULING_LINKS.onboarding, external: true },
+        title: "Watch your onboarding video",
+        body: "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+        primary: { label: "Watch the video", href: ONBOARDING_VIDEO.path },
       },
       {
         key: "training",

@@ -221,3 +221,6 @@ li.daily-spotlight-rank-first > strong { font-size: clamp(1.3rem, 4vw, 1.9rem); 
 .daily-spotlight-reveal .daily-spotlight-ap { order: 5; position: relative; margin: 0; }
 .daily-spotlight-reveal p[id]:not(.daily-spotlight-name):not(.daily-spotlight-ap) { order: 6; position: relative; }
 .daily-spotlight-reveal .daily-spotlight-copy button { order: 7; position: relative; }
+
+/* Sam, 2026-12-09: the top producer cannot be skipped. Until the reveal has been on screen, the close control is not there. */
+.daily-spotlight[data-locked="true"] > button { display: none; }

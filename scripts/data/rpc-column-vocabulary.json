@@ -723,6 +723,7 @@
   "galaxy_recognition_total": "jsonb",
   "galaxy_require_workspace": "void",
   "galaxy_sales_lesson_checkpoint": "jsonb",
+  "galaxy_team_daily": "jsonb",
   "galaxy_submit_checkin": "jsonb",
   "galaxy_submit_sales_quiz": "jsonb",
   "galaxy_worker_workspace_admitted": "boolean",

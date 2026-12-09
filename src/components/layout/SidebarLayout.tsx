@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect, useRef, memo, lazy, Suspense } from "react";
+import { ReactNode, useState, useEffect, useLayoutEffect, useRef, memo, lazy, Suspense } from "react";
 import { Menu, Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { GalaxyLogo } from "./GalaxyLogo";
@@ -25,6 +25,7 @@ import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
 import { DemoNumberEditorButton } from "@/components/demo/ProductionDemoProvider";
 import "@/styles/galaxy-workspace.css";
 import "@/styles/workspace-motion.css";
+import "@/styles/galaxy-money-theme.css";
 
 const GlobalSidebar = lazy(() =>
   import("./GlobalSidebar").then((m) => ({ default: m.GlobalSidebar })),
@@ -55,6 +56,14 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
 
   // Navigation guard: cleans up stuck overlays on route change
   useNavigationGuard();
+
+  // Money look (Sam 2026-12-08): the signed-in app wears the money board's black, gold and green. On <html> so
+  // portaled dialogs, menus and toasts match; removed on the way out so public pages keep their own look.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("galaxy-money");
+    return () => root.classList.remove("galaxy-money");
+  }, []);
 
   // Mobile sidebar state (separate from desktop collapse)
   const [mobileOpen, setMobileOpen] = useState(false);

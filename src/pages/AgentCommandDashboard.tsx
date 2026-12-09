@@ -33,6 +33,10 @@ import { ensureCurrentAgentRecord } from "@/lib/ensureCurrentAgentRecord";
 import { useAuth } from "@/hooks/useAuth";
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
 import { GoalTrackerCard } from "@/components/dashboard/GoalTrackerCard";
+import { GoldTrendChart, type GoldTrendPoint } from "@/components/charts/GoldTrendChart";
+import { rollingAverage } from "@/lib/rollingAverage";
+import { CountUp } from "@/components/ui/delight/CountUp";
+import { cn } from "@/lib/utils";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useAgentMomentum } from "@/hooks/useAgentMomentum";
@@ -321,9 +325,11 @@ export default function AgentCommandDashboard() {
     const map = new Map<string, Daily>();
     for (const d of daily.data ?? []) map.set(d.production_date, d);
     const out: { day: string; ap: number; deals: number; hours: number }[] = [];
+    // Phoenix business days, not UTC: after 5 PM Phoenix the UTC date is already tomorrow, which put an empty
+    // "tomorrow" bar at the end of the chart and dropped the oldest day.
+    const [by, bm, bd] = businessToday.split("-").map(Number);
     for (let i = 29; i >= 0; i--) {
-      const date = new Date(Date.now() - i * 86400000);
-      const key = date.toISOString().slice(0, 10);
+      const key = new Date(Date.UTC(by, bm - 1, bd - i)).toISOString().slice(0, 10);
       const row = map.get(key);
       out.push({
         day: key,
@@ -333,7 +339,25 @@ export default function AgentCommandDashboard() {
       });
     }
     return out;
-  }, [daily.data]);
+  }, [daily.data, businessToday]);
+
+  // Production board chart: gold bars per day, green 7-day average line (red when the last week fell).
+  const [chartMode, setChartMode] = useState<"ap" | "deals">("ap");
+  const chartPoints = useMemo<GoldTrendPoint[]>(() => {
+    const values = sparkline.map((d) => (chartMode === "ap" ? d.ap : d.deals));
+    const avg = rollingAverage(values, 7);
+    return sparkline.map((d, i) => {
+      const date = new Date(`${d.day}T12:00:00`);
+      return {
+        key: d.day, label: format(date, "EEE, MMM d"), short: format(date, "M/d"), bar: values[i], line: avg[i],
+        note: chartMode === "ap" ? `${d.deals} ${d.deals === 1 ? "deal" : "deals"}` : fmtUsd(d.ap, true),
+      };
+    });
+  }, [sparkline, chartMode]);
+  const lastWeek = chartPoints.slice(-7).reduce((sum, pt) => sum + pt.bar, 0);
+  const weekBefore = chartPoints.slice(-14, -7).reduce((sum, pt) => sum + pt.bar, 0);
+  const chartUp = lastWeek >= weekBefore;
+  const bestDay = sparkline.reduce<(typeof sparkline)[number] | null>((top, d) => (d.ap > 0 && (!top || d.ap > top.ap) ? d : top), null);
 
   // Goal pacing — projection to month end
   const [year, month, dayOfMonth] = businessToday.split("-").map(Number);
@@ -495,82 +519,119 @@ export default function AgentCommandDashboard() {
       {/* MP-303: this agent's production goal + pace + projected income. */}
       <GoalTrackerCard agentId={agentId} scope="personal" />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiTile
-          icon={DollarSign}
-          label="MTD Annual Premium"
-          value={fmtUsd(apMtd)}
-          subValue={`${fmtUsd(apWtd, true)} this week`}
-          trendPct={trend}
-          color="text-emerald-500 dark:text-emerald-400"
-          loading={cc.isLoading}
-        />
-        <KpiTile
-          icon={Trophy}
-          label="MTD Deals"
-          value={fmtNum(stats?.deals_mtd ?? 0)}
-          subValue={`${fmtNum(stats?.deals_wtd ?? 0)} this week`}
-          color="text-rose-500 dark:text-rose-400"
-          loading={cc.isLoading}
-        />
-        <KpiTile
-          icon={CircleDollarSign}
-          label="Estimated month-end commission"
-          value={monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}
-          subValue={!hasCompSet ? "Set your comp rate to see an estimate" : incomeGoal > 0 ? `${fmtPct(goalProgressPct)} of $${fmtNum(incomeGoal)} goal` : "Set a monthly goal →"}
-          color="text-primary"
-          loading={cc.isLoading}
-        />
-        <KpiTile
-          icon={Crown}
-          label="Agency rank · MTD"
-          value={Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd}` : "—"}
-          subValue={`Team: ${stats?.rank_team_mtd ? `#${stats.rank_team_mtd}` : "—"} · Close: ${fmtPct(closeRate, 0)}`}
-          color="text-primary"
-          loading={cc.isLoading}
-        />
-      </div>
+      {/* ── PRODUCTION BOARD ──────────────────────────────────── */}
+      {/* Sam 2026-12-08: "the analytics looked kind of cheap... I like graphs way more." The four KPI tiles, the
+          30-day area chart and the daily-deals bars are one board now, in the Finances money board's look. */}
+      <section className="money-board" aria-label="Your production">
+        <div className="money-board__top">
+          <div>
+            <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Your production</p>
+            <p className="money-board__who">Last 30 days · <strong>{fmtUsd(ap30)}</strong> premium · <strong>{fmtNum(stats?.deals_30d ?? 0)}</strong> deals</p>
+          </div>
+          <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
+            {Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd} in the agency this month` : "Not ranked yet this month"}
+          </span>
+        </div>
 
-      {/* ── PRODUCTION TREND + PIPELINE ───────────────────────── */}
+        <div className="money-board__hero">
+          <p className="money-board__label">Annual premium · {monthLabel} so far</p>
+          <p className="money-board__number">
+            <span className="money-board__figure">{cc.isLoading ? "—" : <CountUp value={apMtd} format={(n) => fmtUsd(n)} />}</span>
+            {trend != null && Number.isFinite(trend) && (
+              <span className={cn("money-chip money-board__delta", trend >= 0 ? "money-chip--up" : "money-chip--down")}>
+                {trend >= 0 ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
+                {trend >= 0 ? "+" : "-"}{Math.abs(trend).toFixed(0)}% vs last month
+              </span>
+            )}
+          </p>
+          <p className="money-board__sub">
+            This week <b>{fmtUsd(apWtd)}</b> · <b className="is-green">{fmtNum(stats?.deals_wtd ?? 0)} deals this week</b> · Close rate <b>{fmtPct(closeRate, 0)}</b>
+          </p>
+        </div>
+
+        <div className="money-board__controls">
+          <div className="money-seg" role="group" aria-label="Chart shows">
+            <button type="button" aria-pressed={chartMode === "ap"} onClick={() => setChartMode("ap")}>Premium</button>
+            <button type="button" aria-pressed={chartMode === "deals"} onClick={() => setChartMode("deals")}>Deals</button>
+          </div>
+        </div>
+
+        {daily.isLoading ? (
+          <div className="money-chart__frame" aria-hidden />
+        ) : sparkline.every((d) => d.ap === 0 && d.deals === 0) ? (
+          <p className="money-panel__empty">No production logged in the last 30 days. <Link to="/numbers" className="font-bold underline">Log today's numbers</Link> and your chart starts here.</p>
+        ) : (
+          <GoldTrendChart
+            points={chartPoints}
+            format={chartMode === "ap" ? (n) => fmtUsd(n) : (n) => (Number.isInteger(n) ? fmtNum(n) : n.toFixed(1))}
+            barLabel={chartMode === "ap" ? "Premium that day" : "Deals that day"}
+            lineLabel="7-day average"
+            up={chartUp}
+            ariaLabel={chartMode === "ap" ? "Annual premium by day, last 30 days" : "Deals by day, last 30 days"}
+          />
+        )}
+
+        <div className="money-split">
+          <BoardTile tone="green" label="Deals this month" value={fmtNum(stats?.deals_mtd ?? 0)} hint={`${fmtNum(stats?.deals_wtd ?? 0)} this week`} icon={<Trophy className="size-3.5" aria-hidden />} />
+          <BoardTile tone="gold" label="Est. month-end commission" icon={<CircleDollarSign className="size-3.5" aria-hidden />}
+            value={monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}
+            hint={!hasCompSet ? "Set your comp rate to see an estimate" : incomeGoal > 0 ? `${fmtPct(goalProgressPct)} of $${fmtNum(incomeGoal)} goal` : "Set a monthly goal"} />
+          <BoardTile tone="cyan" label="Best day · 30 days" icon={<Zap className="size-3.5" aria-hidden />}
+            value={bestDay ? fmtUsd(bestDay.ap, true) : "—"} hint={bestDay ? format(new Date(`${bestDay.day}T12:00:00`), "EEE, MMM d") : "No posted day yet"} />
+          <BoardTile tone="plain" label="Team rank · MTD" icon={<Users className="size-3.5" aria-hidden />}
+            value={stats?.rank_team_mtd ? `#${stats.rank_team_mtd}` : "—"} hint={`Agency WTD ${Number(stats?.ap_wtd ?? 0) > 0 && stats?.rank_agency_wtd ? `#${stats.rank_agency_wtd}` : "—"}`} />
+        </div>
+      </section>
+
+      {/* ── RECENT DEALS + PIPELINE ───────────────────────────── */}
       <div className="grid gap-3 lg:grid-cols-3">
-        {/* 30-day AP area */}
+        {/* Recent deals */}
         <GlassCard className="p-4 lg:col-span-2">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">30-day production</p>
-              <h3 className="text-lg font-bold">Annual premium by day</h3>
+              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Recent deals</p>
+              <h3 className="text-lg font-bold">Last 8 closed</h3>
             </div>
-            <Badge variant="outline" className="text-xs">{fmtUsd(ap30, true)} · last 30d</Badge>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/dashboard/my-deals">All deals <ArrowRight className="h-3 w-3 ml-1" /></Link>
+            </Button>
           </div>
-          {daily.isLoading ? (
-            <Skeleton className="h-[220px] w-full" />
-          ) : sparkline.every((d) => d.ap === 0) ? (
+          {deals.isLoading ? (
+            <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 w-full" />)}</div>
+          ) : deals.isError ? (
+            <p role="status" className="text-sm">Recent deals could not load.{" "}
+              <button className="font-semibold underline" type="button" onClick={() => void deals.refetch()}>Retry</button>
+            </p>
+          ) : (deals.data ?? []).length === 0 ? (
             <EmptyState
-              icon={<BarChart3 className="h-6 w-6" />}
-              title="No production logged in the last 30 days"
-              description="Log your daily numbers — calls, presentations, and deals — and they'll show up here."
-              actions={<Button asChild size="sm" variant="outline"><Link to="/numbers">Log today's numbers</Link></Button>}
+              icon={<Trophy className="h-6 w-6" />}
+              title="No deals yet"
+              description="First deal coming up? Log it the moment the policy submits — it shows here within seconds."
+              actions={<Button asChild size="sm" variant="outline"><Link to="/dashboard/agent-pipeline">Open pipeline</Link></Button>}
             />
           ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={sparkline}>
-                <defs>
-                  <linearGradient id="apGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%"  stopColor="hsl(var(--primary))" stopOpacity={0.6} />
-                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border)/0.4)" />
-                <XAxis dataKey="day" tickFormatter={(d) => format(new Date(d), "MMM d")} fontSize={13} stroke="hsl(var(--muted-foreground))" />
-                <YAxis fontSize={13} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
-                <Tooltip
-                  contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8 }}
-                  labelFormatter={(d) => format(new Date(d), "PPP")}
-                  formatter={(v: number) => fmtUsd(v)}
-                />
-                <Area type="monotone" dataKey="ap" stroke="hsl(var(--primary))" fill="url(#apGrad)" name="AP" />
-              </AreaChart>
-            </ResponsiveContainer>
+            <ul className="divide-y divide-border/40">
+              {(deals.data ?? []).map((d) => (
+                <li key={d.id} className="py-2.5 flex items-center justify-between gap-3 hover:bg-primary/[0.04] rounded px-2 -mx-2 transition-colors">
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">
+                      {d.shared ? "Comp split" : [d.client_first_name, d.client_last_name].filter(Boolean).join(" ") || "—"}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {d.product_sold ?? "—"} · {d.pipeline_stage ?? d.status ?? "—"}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-bold tabular-nums text-emerald-500 dark:text-emerald-400">
+                      {d.shared && d.annual_premium === null ? "Share pending" : fmtUsd(Number(d.annual_premium ?? 0), true)}
+                    </p>
+                    <p className="text-[12px] text-muted-foreground">
+                      {d.posted_at ? formatDistanceToNow(new Date(d.posted_at), { addSuffix: true }) : "—"}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </GlassCard>
 
@@ -696,87 +757,6 @@ export default function AgentCommandDashboard() {
       {/* ── PL-040 · Upcoming chargebacks ────────────────────────── */}
       <UpcomingChargebackCard agentId={agentId} />
 
-      {/* ── RECENT DEALS + DAILY DEAL BAR ──────────────────────── */}
-      <div className="grid gap-3 lg:grid-cols-3">
-        {/* Recent deals */}
-        <GlassCard className="p-4 lg:col-span-2">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Recent deals</p>
-              <h3 className="text-lg font-bold">Last 8 closed</h3>
-            </div>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/dashboard/my-deals">All deals <ArrowRight className="h-3 w-3 ml-1" /></Link>
-            </Button>
-          </div>
-          {deals.isLoading ? (
-            <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 w-full" />)}</div>
-          ) : deals.isError ? (
-            <p role="status" className="text-sm">Recent deals could not load.{" "}
-              <button className="font-semibold underline" type="button" onClick={() => void deals.refetch()}>Retry</button>
-            </p>
-          ) : (deals.data ?? []).length === 0 ? (
-            <EmptyState
-              icon={<Trophy className="h-6 w-6" />}
-              title="No deals yet"
-              description="First deal coming up? Log it the moment the policy submits — it shows here within seconds."
-              actions={<Button asChild size="sm" variant="outline"><Link to="/dashboard/agent-pipeline">Open pipeline</Link></Button>}
-            />
-          ) : (
-            <ul className="divide-y divide-border/40">
-              {(deals.data ?? []).map((d) => (
-                <li key={d.id} className="py-2.5 flex items-center justify-between gap-3 hover:bg-primary/[0.04] rounded px-2 -mx-2 transition-colors">
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">
-                      {d.shared ? "Comp split" : [d.client_first_name, d.client_last_name].filter(Boolean).join(" ") || "—"}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {d.product_sold ?? "—"} · {d.pipeline_stage ?? d.status ?? "—"}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-bold tabular-nums text-emerald-500 dark:text-emerald-400">
-                      {d.shared && d.annual_premium === null ? "Share pending" : fmtUsd(Number(d.annual_premium ?? 0), true)}
-                    </p>
-                    <p className="text-[12px] text-muted-foreground">
-                      {d.posted_at ? formatDistanceToNow(new Date(d.posted_at), { addSuffix: true }) : "—"}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </GlassCard>
-
-        {/* Daily deals bar */}
-        <GlassCard className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Daily deals · 30d</p>
-              <h3 className="text-lg font-bold">{fmtNum(stats?.deals_30d ?? 0)} total</h3>
-            </div>
-            <Flame className="h-5 w-5 text-rose-500 dark:text-rose-400" />
-          </div>
-          {daily.isLoading ? (
-            <Skeleton className="h-[180px] w-full" />
-          ) : (
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={sparkline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border)/0.4)" />
-                <XAxis dataKey="day" tickFormatter={(d) => format(new Date(d), "M/d")} fontSize={13} stroke="hsl(var(--muted-foreground))" />
-                <YAxis allowDecimals={false} fontSize={13} stroke="hsl(var(--muted-foreground))" />
-                <Tooltip
-                  contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8 }}
-                  labelFormatter={(d) => format(new Date(d), "PPP")}
-                  formatter={(v: number) => [fmtNum(v), "Deals"]}
-                />
-                <Bar dataKey="deals" fill="hsl(var(--primary))" name="Deals" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </GlassCard>
-      </div>
-
       {/* ── QUICK ACTIONS ──────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <QuickAction icon={Activity}  to="/numbers"                 label="Log production" desc="Calls, presentations, deals" />
@@ -791,41 +771,16 @@ export default function AgentCommandDashboard() {
 
 // ─── Sub-components ─────────────────────────────────────────────────────────
 
-interface KpiTileProps {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-  subValue: string;
-  trendPct?: number | null;
-  color: string;
-  loading: boolean;
-}
-function KpiTile({ icon: Icon, label, value, subValue, trendPct, color, loading }: KpiTileProps) {
+/** A tile on the production board, same look as the money board's split tiles. */
+function BoardTile({ label, value, hint, tone, icon }: {
+  label: string; value: string; hint: string; tone: "gold" | "green" | "cyan" | "plain"; icon: React.ReactNode;
+}) {
   return (
-    <GlassCard className="p-4">
-      <div className="flex items-start justify-between">
-        <div className="min-w-0">
-          <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">{label}</p>
-          {loading ? <Skeleton className="h-9 w-32 mt-1" /> : (
-            <p className={`text-3xl font-bold tabular-nums mt-1 ${color}`}>{value}</p>
-          )}
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">{subValue}</p>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <Icon className={`h-7 w-7 ${color} opacity-70`} />
-          {trendPct != null && Number.isFinite(trendPct) && (
-            <Badge variant="outline" className={`text-[11px] gap-0.5 ${
-              trendPct >= 0
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/40"
-                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/40"
-            }`}>
-              {trendPct >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-              {Math.abs(trendPct).toFixed(0)}%
-            </Badge>
-          )}
-        </div>
-      </div>
-    </GlassCard>
+    <div className={cn("money-tile", tone !== "plain" && `money-tile--${tone}`)}>
+      <p className="money-tile__label">{icon}{label}</p>
+      <p className="money-tile__value">{value}</p>
+      <p className="money-tile__hint">{hint}</p>
+    </div>
   );
 }
 
@@ -858,7 +813,7 @@ function RankCell({ label, rank }: RankCellProps) {
   return (
     <div className="rounded-md border border-border/40 p-2 text-center">
       <p className="text-[11px] uppercase text-muted-foreground">{label}</p>
-      <p className={`text-xl font-bold tabular-nums mt-0.5 ${isTop ? "text-rose-500 dark:text-rose-400" : ""}`}>
+      <p className={`text-xl font-bold tabular-nums mt-0.5 ${isTop ? "text-primary" : ""}`}>
         {rank != null ? `#${rank}` : "—"}
       </p>
     </div>

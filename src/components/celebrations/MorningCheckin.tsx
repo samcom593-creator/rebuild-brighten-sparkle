@@ -94,7 +94,7 @@ export default function MorningCheckin() {
     <Dialog open={open} onOpenChange={(next) => { if (!next) later(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Good morning{s.first_name ? `, ${s.first_name}` : ""}. Set today's targets.</DialogTitle>
+          <DialogTitle className="pr-8">Good morning{s.first_name ? `, ${s.first_name}` : ""}. Set today's targets.</DialogTitle>
           <DialogDescription>Momentum is everything. Three numbers, then go dial.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">

@@ -9,6 +9,7 @@
  * Admins and managers can read another agent they are allowed to see (the server checks apex_can_read_agent).
  * The pure rules (parsing, filters, CSV, wording) live in src/lib/commissionsDashboard.ts.
  */
+import { carrierStatusWords } from "@/lib/carrierStatusWords";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Search } from "lucide-react";
@@ -263,7 +264,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                   <TableHead>Policy</TableHead>
                   <TableHead className="text-right">Premium</TableHead>
                   {rateOnFile && <TableHead className="text-right">Estimated</TableHead>}
-                  <TableHead>Policy outcome</TableHead>
+                  <TableHead className="min-w-[15rem]">Policy outcome</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -272,7 +273,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                     <TableCell className="whitespace-nowrap tabular-nums">{shortDate(d.posted_date) || "No date"}</TableCell>
                     <TableCell className="font-medium">{d.client_name || "No name on the deal"}</TableCell>
                     <TableCell>{[d.carrier, d.product].filter(Boolean).join(" · ") || "Not recorded"}</TableCell>
-                    <TableCell className="font-mono text-xs">{d.policy_number || "None"}</TableCell>
+                    <TableCell className="font-mono text-xs">{d.policy_number || "Not on file"}</TableCell>
                     <TableCell className="text-right tabular-nums">{d.annual_premium === null ? "Not recorded" : money(d.annual_premium)}</TableCell>
                     {rateOnFile && <TableCell className="text-right tabular-nums">{d.est === null ? "Not recorded" : money(d.est)}</TableCell>}
                     <TableCell>
@@ -291,7 +292,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                         )}
                         {(d.status_raw || d.issued_on || d.lost_on) && (
                           <span className="text-xs text-muted-foreground">
-                            {d.status_raw}{d.issued_on ? ` · issued ${shortDate(d.issued_on)}` : ""}{d.lost_on ? ` · lost ${shortDate(d.lost_on)}` : ""}{d.close_reason ? ` · ${d.close_reason}` : ""}
+                            {carrierStatusWords(d.status_raw)}{d.issued_on ? ` · issued ${shortDate(d.issued_on)}` : ""}{d.lost_on ? ` · lost ${shortDate(d.lost_on)}` : ""}{d.close_reason ? ` · ${d.close_reason}` : ""}
                           </span>
                         )}
                         {lastKnownNote(d, data.book.feeds) && <span className="text-xs text-muted-foreground">{lastKnownNote(d, data.book.feeds)}</span>}

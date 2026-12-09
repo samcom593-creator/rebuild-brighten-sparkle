@@ -419,3 +419,11 @@
   text-shadow: 0 0 .9rem hsl(145 90% 45% / .35);
 }
 .galaxy-money.dark .standing-list > .standing-row[data-place="1"] { border-width: 2px; }
+/* night crawl 2026-12-09: "no gold anywhere". Tailwind amber/yellow utilities left in
+   components (status chips, "You" pill, Hall of Fame badges) read as gold; map them to the red brand. */
+:root.dark.galaxy-money :is([class*="text-amber-"], [class*="text-yellow-"]) { color: hsl(356 92% 66%); }
+:root.dark.galaxy-money :is([class*="bg-amber-"], [class*="bg-yellow-"]) { background-color: hsl(356 92% 56% / .14); }
+:root.dark.galaxy-money :is([class*="border-amber-"], [class*="border-yellow-"]) { border-color: hsl(356 92% 56% / .45); }
+:root.dark.galaxy-money :is([class~="bg-amber-300"], [class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-amber-700"], [class~="bg-yellow-300"], [class~="bg-yellow-400"], [class~="bg-yellow-500"], [class~="bg-yellow-600"], [class~="bg-yellow-700"]) { background-color: hsl(356 92% 56%); }
+:root.dark.galaxy-money [class*="from-amber-"] { --tw-gradient-from: hsl(356 92% 50%) var(--tw-gradient-from-position); }
+:root.dark.galaxy-money [class*="to-amber-"] { --tw-gradient-to: hsl(356 80% 12%) var(--tw-gradient-to-position); }

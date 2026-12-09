@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  agentLine, dayLabel, dealReasonLine, dealsForAgent, parseCarrierCoverage, sourceLine, trendLine,
+  agentLine, dayLabel, dealReasonLine, dealsForAgent, mergedLine, parseCarrierCoverage, sourceLine, trendLine,
   type CoverageDeal,
 } from "@/lib/carrierCoverage";
 import { coveragePayload } from "@/tests/lib/carrierCoverage.fixture";
@@ -53,5 +53,18 @@ describe("carrier coverage", () => {
     const data = parseCarrierCoverage(coveragePayload());
     expect(trendLine(data.trend)).toBe("Down 3 since 2026-12-07 (92 to 89).");
     expect(trendLine(data.trend.slice(1))).toBeNull();
+  });
+
+  it("reports the client-details merges and tolerates a payload from before Ayro was retired", () => {
+    const data = parseCarrierCoverage(coveragePayload());
+    expect(mergedLine(data.merged)).toBe("14 deals matched to the carrier on client details. 9 policy numbers corrected; 5 left as typed.");
+    expect(mergedLine({ linked: 0, numbers: 1, blocked: 0 })).toBe("1 deal matched to the carrier on client details. 1 policy number corrected.");
+    expect(mergedLine({ linked: 0, numbers: 0, blocked: 0 })).toBeNull();
+    const old = parseCarrierCoverage(coveragePayload({
+      merged: undefined, ayro_last_read: "2026-09-25T03:33:11Z",
+      deals: [{ ...coveragePayload().deals[0], reason: "other_book" }],
+    }));
+    expect(old.merged).toBeNull();
+    expect(old.deals[0].reason).toBe("no_writing_code");
   });
 });

@@ -1,0 +1,219 @@
+/*
+ * Money look, site-wide (Sam, 2026-12-08): "remove the rest of the boring grey and make the rest of the site
+ * match the exciting, aggressive graphics... I like the gold and green... make everything else match."
+ *
+ * The signed-in app takes the Finances money board's palette (src/components/finances/money-board.css):
+ * near-black ground, gold for brand and money, green for up and paid, red for down and lost, a gold glow and
+ * a fading grid behind every page. SidebarLayout adds `galaxy-money` to <html> while the signed-in shell is
+ * mounted, so dialogs, menus and toasts that portal to <body> pick up the same tokens, and the public
+ * recruiting pages (which never mount the shell) keep their own look. Light mode is untouched: every rule
+ * here needs `.dark` on <html> as well.
+ *
+ * Paint only: colors, borders, shadows and backgrounds. No layout, no filters, no animation loops.
+ */
+
+:root.dark.galaxy-money {
+  --background: 240 12% 4%;
+  --foreground: 0 0% 98%;
+  --card: 240 9% 8%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 9% 9%;
+  --popover-foreground: 0 0% 98%;
+
+  /* gold: the brand, the money, the primary action */
+  --primary: 45 96% 58%;
+  --primary-foreground: 47 100% 6%;
+  --brand-action: 45 96% 56%;
+  --brand-action-end: 36 92% 46%;
+  --brand-action-foreground: 47 100% 6%;
+  --ring: 45 96% 58%;
+  --gold: var(--primary);
+  --gold-bright: 48 100% 72%;
+  --gold-dim: 36 92% 46%;
+
+  --secondary: 240 8% 12%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 8% 12%;
+  --muted-foreground: 240 6% 70%;
+  --accent: 45 45% 12%;
+  --accent-foreground: 45 96% 74%;
+  --border: 240 6% 17%;
+  --input: 240 6% 32%;
+
+  /* green up, red down, orange heads-up, cyan info */
+  --success: 152 78% 48%;
+  --success-foreground: 240 12% 5%;
+  --destructive: 352 92% 63%;
+  --destructive-foreground: 240 12% 5%;
+  --warning: 30 96% 60%;
+  --warning-foreground: 240 12% 5%;
+  --info: 190 92% 56%;
+  --info-foreground: 240 12% 5%;
+
+  --chart-1: 45 96% 58%;
+  --chart-2: 152 78% 48%;
+  --chart-3: 190 92% 56%;
+  --chart-4: 352 92% 63%;
+  --chart-5: 270 85% 76%;
+  --apex-gold: var(--primary);
+  --apex-emerald: 152 78% 48%;
+  --apex-error: 352 92% 63%;
+  --apex-teal: 190 92% 56%;
+
+  --tone-good: 152 78% 48%;
+  --tone-warm: 30 96% 60%;
+  --tone-hot: 352 92% 63%;
+  --tone-cool: 190 92% 56%;
+  --tone-gold: var(--primary);
+  --tone-slate: 240 6% 70%;
+
+  --sidebar-background: 240 12% 3.5%;
+  --sidebar-accent: 45 45% 12%;
+  --sidebar-accent-foreground: 45 96% 74%;
+  --sidebar-border: 240 6% 13%;
+
+  --elev-2: 0 2px 10px hsl(0 0% 0% / 0.5);
+  --elev-3: 0 12px 32px hsl(0 0% 0% / 0.6);
+  --elev-4: 0 24px 60px hsl(0 0% 0% / 0.7);
+  --gradient-primary: linear-gradient(180deg, hsl(48 100% 68%), hsl(45 96% 56%) 55%, hsl(38 92% 48%));
+  --gradient-glow: radial-gradient(ellipse at center, hsl(45 96% 58% / 0.12), transparent 70%);
+}
+
+/* ---------- the ground: gold glow top right, green glow bottom left, grid that fades out ---------- */
+.galaxy-money.dark .galaxy-workspace {
+  --workspace-canvas: 240 12% 4%;
+  --workspace-panel: 240 9% 8%;
+  --workspace-rule: 240 6% 17%;
+  --workspace-sweep: 0.2;
+  --workspace-trace: 0.05;
+  --warning: 30 96% 60%;
+  --tone-warm: 30 96% 60%;
+  --warning-foreground: 240 12% 5%;
+}
+.galaxy-money.dark .galaxy-workspace .apex-main-canvas {
+  background:
+    radial-gradient(70rem 34rem at 100% 0%, hsl(45 95% 52% / 0.17), transparent 62%) no-repeat,
+    radial-gradient(60rem 30rem at 0% 100%, hsl(152 78% 42% / 0.08), transparent 65%) no-repeat,
+    linear-gradient(180deg, transparent 0, hsl(var(--workspace-canvas)) 30rem) no-repeat,
+    linear-gradient(hsl(0 0% 100% / 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, hsl(0 0% 100% / 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
+    hsl(var(--workspace-canvas));
+}
+
+/* ---------- panels ---------- */
+.galaxy-money.dark .galaxy-workspace .galaxy-card {
+  border-color: hsl(0 0% 100% / 0.09);
+  background-color: hsl(var(--workspace-panel));
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.05), 0 18px 48px -30px hsl(0 0% 0% / 0.9);
+}
+.galaxy-money.dark .galaxy-workspace :is(a, button).galaxy-card,
+.galaxy-money.dark .galaxy-workspace .galaxy-card[role="button"] {
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+@media (hover: hover) {
+  .galaxy-money.dark .galaxy-workspace :is(a, button).galaxy-card:hover,
+  .galaxy-money.dark .galaxy-workspace .galaxy-card[role="button"]:hover {
+    border-color: hsl(45 96% 58% / 0.45);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06), 0 20px 50px -28px hsl(45 95% 50% / 0.55);
+  }
+}
+
+/* page header: the same gold-edged slab the money board sits on */
+.galaxy-money.dark .galaxy-workspace .apex-page-header.galaxy-page-header {
+  border-color: hsl(45 92% 56% / 0.28);
+  border-inline-start-color: hsl(var(--primary));
+  background:
+    radial-gradient(ellipse at 100% 0%, hsl(45 95% 52% / 0.2), transparent 60%),
+    radial-gradient(ellipse at 0% 100%, hsl(152 78% 42% / 0.08), transparent 62%),
+    hsl(var(--workspace-panel));
+  box-shadow: inset 0 1px hsl(0 0% 100% / 0.07), 0 24px 70px -38px hsl(45 95% 50% / 0.5);
+}
+
+/* primary actions: gold bar with a glow, dark ink */
+.galaxy-money.dark :is(button, a).bg-primary {
+  background-image: var(--gradient-primary);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.35), 0 10px 26px -14px hsl(45 96% 50% / 0.85);
+}
+
+/* tabs and segmented controls: the active one goes solid gold like the money board's switch */
+.galaxy-money.dark .galaxy-workspace .galaxy-tab[data-state="active"] {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.14);
+  box-shadow: inset 0 -2px hsl(var(--primary));
+}
+
+/* tables */
+.galaxy-money.dark .galaxy-workspace .galaxy-table thead { background: hsl(var(--primary) / 0.08); }
+.galaxy-money.dark .galaxy-workspace .galaxy-table th { color: hsl(45 60% 80%); }
+
+/* ---------- chrome ---------- */
+.galaxy-money.dark .galaxy-workspace .galaxy-topbar {
+  background:
+    linear-gradient(100deg, hsl(45 95% 52% / 0.08), transparent 70%),
+    hsl(240 12% 4% / 0.96);
+  border-color: hsl(45 92% 56% / 0.22);
+}
+.galaxy-money.dark .galaxy-sidebar {
+  --workspace-rail: 240 12% 3.5%;
+  --workspace-rail-control: 240 9% 8%;
+  --workspace-rail-sweep: 0.1;
+  border-color: hsl(45 92% 56% / 0.18);
+}
+.galaxy-money.dark .galaxy-sidebar-nav .galaxy-nav-link[aria-current="page"],
+.galaxy-money.dark .galaxy-sidebar-nav :is(.galaxy-nav-group-trigger, .galaxy-nav-link)[data-active="true"] {
+  color: hsl(var(--primary));
+  background-color: hsl(var(--primary) / 0.12);
+  box-shadow: inset 2px 0 hsl(var(--primary));
+}
+.galaxy-money.dark .galaxy-workspace .galaxy-mobile-nav {
+  background: hsl(240 12% 4% / 0.97);
+  border-top-color: hsl(45 92% 56% / 0.3);
+}
+.galaxy-money.dark .galaxy-mobile-nav button[aria-current="page"] { color: hsl(var(--primary)); }
+
+/* ---------- Home: the production target board goes black and gold, the number gets the money figure ---------- */
+.galaxy-money.dark .galaxy-target-board .galaxy-production-target__amount {
+  background:
+    linear-gradient(100deg, hsl(240 12% 4% / 0.97) 14%, hsl(40 60% 10% / 0.8) 58%, hsl(45 100% 14% / 0.12)),
+    var(--production-art) right 52% / cover no-repeat, hsl(240 12% 4%);
+}
+.galaxy-money.dark .galaxy-workspace .galaxy-production-target {
+  border-color: hsl(45 92% 56% / 0.32);
+  box-shadow: 0 24px 70px -32px hsl(45 95% 50% / 0.55);
+}
+.galaxy-money.dark .galaxy-target-board .galaxy-production-target__number {
+  background: linear-gradient(180deg, hsl(48 100% 72%) 0%, hsl(45 96% 58%) 45%, hsl(36 92% 46%) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.galaxy-money.dark .galaxy-target-board .galaxy-production-target__amount[data-goal-hit="true"] .galaxy-production-target__number {
+  background-image: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(152 60% 80%) 60%, hsl(152 78% 48%) 100%);
+}
+.galaxy-money.dark .galaxy-goal-bubble[data-earned="true"] {
+  color: hsl(47 100% 6%);
+  border-color: hsl(45 96% 58%);
+  background: radial-gradient(ellipse at 32% 12%, hsl(0 0% 100% / 0.7), transparent 42%),
+    linear-gradient(145deg, hsl(48 100% 62%), hsl(38 92% 44%));
+  box-shadow: inset 0 1px hsl(0 0% 100% / 0.7), 0 1px 6px hsl(45 96% 50% / 0.35);
+}
+.galaxy-money.dark .galaxy-hire-milestone[data-earned="true"] {
+  background: linear-gradient(135deg, hsl(152 78% 48% / 0.18), transparent);
+  border-color: hsl(152 78% 48% / 0.4);
+}
+
+/* ---------- status text reads like the money board: green up, red down ---------- */
+.galaxy-money.dark .apex-app-shell :is(.text-emerald-400, .text-emerald-500, .text-green-400, .text-green-500) { color: hsl(152 78% 52%); }
+.galaxy-money.dark .apex-app-shell .text-destructive { color: hsl(352 92% 66%); }
+
+@media (forced-colors: active) {
+  .galaxy-money.dark .galaxy-target-board .galaxy-production-target__number { color: CanvasText; background: none; }
+}
+
+/* Add a Deal is the money action: gold bar, dark ink (Hire an Agent keeps its quiet outline) */
+.galaxy-money.dark .galaxy-button.win-action[data-win-action="deal"] {
+  border-color: hsl(45 96% 62%);
+  color: hsl(47 100% 6%);
+  background: var(--gradient-primary);
+  box-shadow: inset 0 1px hsl(0 0% 100% / 0.35), 0 10px 26px -14px hsl(45 96% 50% / 0.85);
+}

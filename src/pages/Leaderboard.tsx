@@ -362,7 +362,7 @@ function SalesBoardBody({
 
   return (
     <div className="space-y-4">
-      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} />
+      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board />
       <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 

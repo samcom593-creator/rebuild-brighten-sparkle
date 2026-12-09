@@ -20,6 +20,7 @@ import { usd } from "@/lib/moneyBoard";
 import {
   REASON_LABEL,
   agentLine,
+  dayLabel,
   dealReasonLine,
   dealsForAgent,
   parseCarrierCoverage,
@@ -32,12 +33,6 @@ type RpcFn<T> = (fn: string, args?: Record<string, unknown>) => Promise<{ data: 
 const QUERY_KEY = ["owner-carrier-coverage"] as const;
 const WINDOW_DAYS = 60;
 const FIRST_SHOWN = 8;
-
-function shortDay(value: string | null): string {
-  if (!value) return "never";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
 
 export function CarrierCoverage() {
   const [open, setOpen] = useState<string | null>(null);
@@ -85,7 +80,7 @@ export function CarrierCoverage() {
             );
           })}
           {" · "}
-          <span className="font-semibold text-amber-300">Ayro last read {shortDay(data.ayroLastRead)}</span>
+          <span className="font-semibold text-amber-300">Ayro last read {dayLabel(data.ayroLastRead)}</span>
         </p>
         {trend && <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{trend}</p>}
       </div>
@@ -148,7 +143,7 @@ export function CarrierCoverage() {
                             {deal.client ?? "Client not entered"} · {deal.carrier ?? "Carrier not entered"} · {deal.policyNumber ?? "no policy number"}
                             {deal.annualPremium !== null && <span className="tabular-nums"> · {usd(deal.annualPremium)}</span>}
                           </p>
-                          <p className="text-muted-foreground">Posted {shortDay(deal.postedOn)}. {dealReasonLine(deal)}</p>
+                          <p className="text-muted-foreground">Posted {dayLabel(deal.postedOn)}. {dealReasonLine(deal)}</p>
                         </li>
                       ))}
                     </ul>
@@ -176,7 +171,7 @@ export function CarrierCoverage() {
           <ul className="mt-2 space-y-1">
             {data.countedTwice.rows.map((row, index) => (
               <li key={`${row.policyNumber ?? "none"}-${index}`} className="text-[13px] leading-5 text-foreground">
-                {row.agent} · {row.policyNumber ?? "no policy number"} · {shortDay(row.postedOn)}
+                {row.agent} · {row.policyNumber ?? "no policy number"} · {dayLabel(row.postedOn)}
                 {row.extraAp !== null && <span className="tabular-nums"> · {usd(row.extraAp)} extra</span>}
               </li>
             ))}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  agentLine, dealReasonLine, dealsForAgent, parseCarrierCoverage, sourceLine, trendLine,
+  agentLine, dayLabel, dealReasonLine, dealsForAgent, parseCarrierCoverage, sourceLine, trendLine,
   type CoverageDeal,
 } from "@/lib/carrierCoverage";
 import { coveragePayload } from "@/tests/lib/carrierCoverage.fixture";
@@ -40,6 +40,13 @@ describe("carrier coverage", () => {
     expect(sourceLine(data.sources[1])).toEqual({ text: "Ethos read 12 minutes ago", stale: false });
     expect(sourceLine({ carrier: "Ethos", lastOkAt: "2026-12-09T01:27:27Z", hoursStale: -0.4 }).text).toBe("Ethos read 1 minute ago");
     expect(sourceLine({ carrier: "Ethos", lastOkAt: null, hoursStale: null })).toEqual({ text: "Ethos has never been read", stale: true });
+  });
+
+  it("prints a posted date as the calendar day it names, whatever the viewer's time zone", () => {
+    expect(dayLabel("2026-12-08")).toBe("Dec 8");
+    expect(dayLabel("2026-01-01")).toBe("Jan 1");
+    expect(dayLabel(null)).toBe("never");
+    expect(dayLabel("not a date")).toBe("not a date");
   });
 
   it("reports the daily change only once there are two days", () => {

@@ -67,7 +67,11 @@ as $function$
   ), hinted as (
     -- A deal the carrier does not list under its typed number may still be there under another
     -- number: same premium to the dollar, same week, same first name.
-    select k.*, h.hint_number, h.hint_writer, h.hint_writer_id, h.other_poster
+    select k.*, h.hint_number, h.hint_writer, h.hint_writer_id, h.other_poster,
+           exists (select 1 from public.carrier_book_policies p join public.agents w on w.id = p.agent_id
+                    where coalesce(w.canonical_agent_id, w.id) = k.agent_id) as has_code,
+           exists (select 1 from public.ayro_book b join public.agents ba on ba.id = b.agent_id
+                    where coalesce(ba.canonical_agent_id, ba.id) = k.agent_id) as in_ayro
       from linked k
       left join lateral (
         select p.policy_number as hint_number, coalesce(w.display_name, p.agent_name) as hint_writer,
@@ -99,11 +103,12 @@ as $function$
          when h.hint_number is not null and h.hint_writer_id = h.agent_id then 'number_mistyped'
          when h.hint_number is not null then 'match_other_code'
          when public.fn_policy_number_grade(h.policy_number) <> 'ok' then 'no_policy_number'
+         -- An agent with no code of their own in the carrier book will not show up on the next read,
+         -- so "too new" would be the wrong answer for them.
+         when not h.has_code and h.in_ayro then 'other_book'
+         when not h.has_code then 'no_writing_code'
          when h.posted_on >= (select t.d from today t) - 2 then 'too_new'
-         when exists (select 1 from public.ayro_book b join public.agents ba on ba.id = b.agent_id
-                       where coalesce(ba.canonical_agent_id, ba.id) = h.agent_id) then 'other_book'
-         when not exists (select 1 from public.carrier_book_policies p join public.agents w on w.id = p.agent_id
-                           where coalesce(w.canonical_agent_id, w.id) = h.agent_id) then 'no_writing_code'
+         when h.in_ayro then 'other_book'
          else 'not_listed' end as reason,
     case when h.is_linked and h.writer_id is distinct from h.agent_id then h.writer_name
          when not h.is_linked then h.hint_writer end as written_under,

@@ -209,3 +209,12 @@ export function trendLine(trend: readonly CoverageTrendPoint[]): string | null {
 export function dealsForAgent(deals: readonly CoverageDeal[], agentId: string): CoverageDeal[] {
   return deals.filter((deal) => deal.agentId === agentId);
 }
+
+/** "Dec 8" for a date key or a timestamp. A date key is a calendar day, never shifted by the viewer's zone. */
+export function dayLabel(value: string | null): string {
+  if (!value) return "never";
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const parsed = new Date(dateOnly ? `${value}T12:00:00Z` : value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(dateOnly ? { timeZone: "UTC" } : {}) });
+}

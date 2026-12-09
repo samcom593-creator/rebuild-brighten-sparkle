@@ -40,9 +40,19 @@ export interface MoneyRecent {
   state: "paid" | "pending" | "lost";
 }
 
+/**
+ * Later months already due on policies with no carrier status either way. Never part of money earned.
+ * Sent to the owner's screens only. seenInForce of seenKnown is how older policies that do have a status
+ * turned out, the only measure there is of how many of these are likely still in force.
+ */
+export interface MoneyUnbacked {
+  policies: number; month: number; year: number; seenInForce: number; seenKnown: number;
+}
+
 export interface MoneyBoardData {
   asOf: string; firstDay: string | null; viewingOther: boolean;
   agent: MoneyAgent; rows: MoneyRow[]; people: Record<string, string>; recent: MoneyRecent[];
+  unbacked: MoneyUnbacked | null;
 }
 
 export type MoneyView = "hour" | "day" | "month" | "year";
@@ -103,6 +113,10 @@ export function parseMoneyBoard(raw: unknown): MoneyBoardData | null {
     });
   }
   const first = str(o.first_day);
+  const u = obj(o.unbacked);
+  const unbacked: MoneyUnbacked | null = u && num(u.policies) > 0 && num(u.year) > 0
+    ? { policies: num(u.policies), month: num(u.month), year: num(u.year), seenInForce: num(u.seen_in_force), seenKnown: num(u.seen_known) }
+    : null;
   return {
     asOf, firstDay: first && ISO.test(first) ? first : null, viewingOther: o.viewing_other === true,
     agent: {
@@ -113,7 +127,7 @@ export function parseMoneyBoard(raw: unknown): MoneyBoardData | null {
       downline: num(a.downline),
       advanceMonths: typeof a.advance_months === "number" && a.advance_months > 0 && a.advance_months <= 12 ? a.advance_months : null,
     },
-    rows, people, recent,
+    rows, people, recent, unbacked,
   };
 }
 

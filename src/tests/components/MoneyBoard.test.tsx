@@ -10,8 +10,8 @@ import { MemoryRouter } from "react-router-dom";
 import { MoneyBoardView } from "@/components/finances/MoneyBoard";
 import { parseMoneyBoard, type MoneyBoardData } from "@/lib/moneyBoard";
 
-const board = (agent: Record<string, unknown>, rows: unknown[][], recent: unknown[] = []): MoneyBoardData => parseMoneyBoard({
-  ok: true, as_of: "2026-12-08", first_day: "2026-11-03", viewing_other: false,
+const board = (agent: Record<string, unknown>, rows: unknown[][], recent: unknown[] = [], extra: Record<string, unknown> = {}): MoneyBoardData => parseMoneyBoard({
+  ok: true, as_of: "2026-12-08", first_day: "2026-11-03", viewing_other: false, ...extra,
   agent: {
     id: "a", name: "Pat Lee", pct: 80, pct_used: 80, provenance: "admin_ui", ethos_level: "Level 16", sheet_level: null,
     licensed: true, ethos_contract: true, referral_lane: false, downline: 2, ...agent,
@@ -110,6 +110,43 @@ describe("money board for the owner", () => {
     expect(how.getByText(/Annual premium × 80% × 6\/12 when the deal posts/)).toBeInTheDocument();
     expect(how.getByText("$480")).toBeInTheDocument();
     expect(how.getByText(/Months 7 to 12 land one at a time/)).toBeInTheDocument();
+  });
+});
+
+// 233 older policies with no carrier status; 86 of the 278 older policies that do have one are in force.
+const UNBACKED = { unbacked: { policies: 233, month: 4374.45, year: 34877.3, seen_in_force: 86, seen_known: 278 } };
+
+describe("later months with no carrier record", () => {
+  it("tells the owner what is not counted, the most it could be, and what the known policies suggest", () => {
+    mount(board({ pct: 125, pct_used: 125, advance_months: 9 }, OWNER_ROWS, OWNER_RECENT, UNBACKED));
+    const note = within(screen.getByRole("region", { name: "How you get paid" })).getByTestId("money-unbacked");
+    expect(note).toHaveTextContent("Later months on 233 older policies with no carrier status on file.");
+    expect(note).toHaveTextContent("If every one is still in force that is $4,374 more this month and $34,877 this year.");
+    expect(note).toHaveTextContent("Of older policies that do have a status, 31% are still in force, which makes it closer to $1,353 and $10,789.");
+  });
+
+  it("gives no likely figure when too few older policies have a status to judge by", () => {
+    mount(board({ pct: 125, pct_used: 125, advance_months: 9 }, OWNER_ROWS, OWNER_RECENT,
+      { unbacked: { policies: 4, month: 120, year: 300, seen_in_force: 3, seen_known: 6 } }));
+    const note = screen.getByTestId("money-unbacked");
+    expect(note).toHaveTextContent("Later months on 4 older policies");
+    expect(note).not.toHaveTextContent("still in force, which makes it closer");
+  });
+
+  it("is never added to the money shown as earned", () => {
+    const withNote = board({ pct: 125, pct_used: 125, advance_months: 9 }, OWNER_ROWS, OWNER_RECENT, UNBACKED);
+    const without = board({ pct: 125, pct_used: 125, advance_months: 9 }, OWNER_ROWS, OWNER_RECENT);
+    expect(withNote.rows).toEqual(without.rows);
+    mount(withNote);
+    // December for the owner: $1,125 own deal + $1,350 override + $50 later month, with or without the note.
+    expect(screen.getAllByText("$2,525").length).toBeGreaterThan(0);
+  });
+
+  it("stays off an agent's page even if a payload carried it", () => {
+    mount(board({}, AGENT_ROWS, AGENT_RECENT, UNBACKED));
+    expect(screen.queryByTestId("money-unbacked")).not.toBeInTheDocument();
+    expect(page()).not.toMatch(/no carrier status/i);
+    expect(page()).not.toMatch(ADVANCE);
   });
 });
 

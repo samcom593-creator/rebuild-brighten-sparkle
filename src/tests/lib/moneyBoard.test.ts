@@ -36,6 +36,16 @@ describe("money board payload", () => {
     expect(parseMoneyBoard({ ok: false, reason: "no_agent_record" })).toBeNull();
     expect(parseMoneyBoard(null)).toBeNull();
   });
+
+  it("reads the owner's unbacked later months, and nothing when the server sent none", () => {
+    const base = { ok: true, as_of: "2026-12-08", agent: { id: "a", pct: 125, pct_used: 125 }, rows: [], people: {}, recent: [] };
+    expect(parseMoneyBoard({ ...base, unbacked: { policies: 233, month: 4374.45, year: 34877.3, seen_in_force: 86, seen_known: 278 } })?.unbacked)
+      .toEqual({ policies: 233, month: 4374.45, year: 34877.3, seenInForce: 86, seenKnown: 278 });
+    // An agent's payload carries null; an owner with nothing unbacked carries zeros. Neither shows a note.
+    expect(parseMoneyBoard(base)?.unbacked).toBeNull();
+    expect(parseMoneyBoard({ ...base, unbacked: null })?.unbacked).toBeNull();
+    expect(parseMoneyBoard({ ...base, unbacked: { policies: 0, month: 0, year: 0, seen_in_force: 86, seen_known: 278 } })?.unbacked).toBeNull();
+  });
   it("carries the advance length only when the server sent one, and keeps later-month lines", () => {
     const board = (agent: Record<string, unknown>) => parseMoneyBoard({
       ok: true, as_of: "2026-12-08", agent: { id: "a", pct: 80, pct_used: 80, ...agent },

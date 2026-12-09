@@ -111,7 +111,8 @@ try {
   assert.equal(gone.leads_returned, 200);
   assert.equal((await one(`select actor from galaxy_operations.lead_removal_runs where id=${gone.removal_run}`)).actor, OWNER);
   await db.exec(`insert into public.lead_bundle_items(bundle_id, phone10)
-    select (select id from public.lead_bundles limit 1), (select i.phone10 from galaxy_operations.lead_removal_items k join public.lead_bundle_items i on i.id=k.item_id where k.run_id=${gone.removal_run} limit 1)`);
+    -- into the owner's pack, by name: an unordered pick could land in the agent's own pack and count as one of theirs
+    select (select g.bundle_id from public.lead_bundle_grants g where g.user_id='${OWNER}' and g.revoked_at is null order by g.bundle_id limit 1), (select i.phone10 from galaxy_operations.lead_removal_items k join public.lead_bundle_items i on i.id=k.item_id where k.run_id=${gone.removal_run} limit 1)`);
   const back = (await one(`select galaxy_operations.lead_removal_restore(${gone.removal_run}) as r`)).r;
   assert.equal(back.leads_put_back, 199, 'a lead that has gone to someone else stays there');
   assert.equal((await card(FRESH)).live, 199);

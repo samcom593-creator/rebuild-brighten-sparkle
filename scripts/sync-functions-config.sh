@@ -286,6 +286,9 @@ PUBLIC_ALLOWLIST=(
   # reviewed public by the security guard. Listed here so a lost stanza can never flip it to
   # verify_jwt=true and silently kill the nudge sweep — the MP-491 sixteen-day death.
   "contracting-nudge-sweep"
+  # dialer-hook (MP-311, 2026-12-09): the Galaxy Dialer cannot present a JWT or a header; two keys in
+  # the URL, compared in constant time in the handler (403). Reviewed url_token by the security guard.
+  "dialer-hook"
 )
 
 is_public() {

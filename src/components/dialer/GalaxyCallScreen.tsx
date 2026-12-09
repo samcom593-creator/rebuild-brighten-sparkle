@@ -9,7 +9,6 @@ import {
   callView,
   fillScript,
   formatCallClock,
-  formatLeadPhone,
   leadAge,
   leadName,
   plainAlert,
@@ -19,6 +18,7 @@ import {
   type DialerCommand,
   type PendingMove,
 } from "@/lib/galaxyDialer";
+import { formatPhoneDisplay } from "@/lib/phone";
 
 type Props = {
   session: { login: string; pass: string };
@@ -286,7 +286,7 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
           <p className="gcs__facts">
             {place ? <span>{place}</span> : null}
             {age !== null ? <span>{age} years old</span> : null}
-            {lead?.phone_number ? <span>{formatLeadPhone(lead.phone_number)}</span> : null}
+            {lead?.phone_number ? <span>{formatPhoneDisplay(lead.phone_number)}</span> : null}
           </p>
           <label className="gcs__notes">
             <span>Notes</span>

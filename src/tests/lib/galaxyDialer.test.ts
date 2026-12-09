@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CALL_OUTCOMES, DIALER_AGENT_URL, DIALER_API_URL, DIALER_FRAME_ALLOW, DIALER_ORIGIN, PENDING_MS, callView, campaignLabel, dialerCommandFields,
-  dialerDateTime, dialerLoginFields, fillScript, formatCallClock, formatLeadPhone, leadAge, leadName, plainAlert, postDialerLogin, scriptForScreen, sendDialerCommand, spokenName,
+  dialerDateTime, dialerLoginFields, fillScript, formatCallClock, leadAge, leadName, plainAlert, postDialerLogin, scriptForScreen, sendDialerCommand, spokenName,
   type DialerState, type DialerStatus,
 } from "@/lib/galaxyDialer";
 
@@ -140,9 +140,6 @@ describe("galaxyDialer", () => {
       expect(leadAge("1961-12-25", new Date(2026, 11, 9))).toBe(64);
       expect(leadAge("0000-00-00")).toBeNull();
       expect(leadAge(undefined)).toBeNull();
-      expect(formatLeadPhone("6025550100")).toBe("(602) 555-0100");
-      expect(formatLeadPhone("16025550100")).toBe("(602) 555-0100");
-      expect(formatLeadPhone("12345")).toBe("12345");
       expect(formatCallClock(7)).toBe("0:07");
       expect(formatCallClock(765)).toBe("12:45");
       expect(formatCallClock(3723)).toBe("1:02:03");

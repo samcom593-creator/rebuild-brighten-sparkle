@@ -229,12 +229,6 @@ export function leadAge(dob: string | undefined, today: Date = new Date()): numb
   return age >= 0 && age <= 120 ? age : null;
 }
 
-/** (602) 555-0100 for ten digit numbers, the digits as given otherwise. */
-export function formatLeadPhone(raw: string | undefined): string {
-  const digits = (raw ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-  return digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : digits;
-}
-
 /** 0:07, 12:45, 1:02:03 */
 export function formatCallClock(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));

@@ -1,13 +1,13 @@
 /**
  * Gold trend chart (Sam, 2026-12-08): "I like graphs way more... reintroduce the whole graph", in the Finances
- * money board's look. Gold bars for the amount, a glowing green (or red, when falling) line for the running
+ * money board's look. Green bars for the amount (red brand, green money: Sam 12-08), a glowing white (or red, when falling) line for the running
  * average, a live readout that follows the pointer or keyboard, and a pulsing dot on the latest point.
  *
  * Plain SVG and the money board's own classes (src/components/finances/money-board.css): no chart library, so
  * Home pays nothing extra to draw it. Render it inside an element carrying `money-board`, `money-panel` or
  * `money-mini`, which hold the palette.
  */
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import "@/components/finances/money-board.css";
 
@@ -58,7 +58,7 @@ export function GoldTrendChart({ points, format, barLabel, lineLabel, up = true,
         <span><strong>{p.label}</strong> · <strong>{format(p.bar)}</strong>{p.note ? ` · ${p.note}` : ""}</span>
         <span className="money-chart__key money-chart__key--direct"><span>{barLabel}</span></span>
         {lineLabel && p.line !== null && (
-          <span className={cn("money-chart__key", up ? "money-chart__key--override" : "money-chart__key--cb")}>
+          <span className={cn("money-chart__key", up ? "money-chart__key--line" : "money-chart__key--cb")}>
             <span>{lineLabel} {format(p.line)}</span>
           </span>
         )}
@@ -67,7 +67,7 @@ export function GoldTrendChart({ points, format, barLabel, lineLabel, up = true,
         <svg className="money-chart__svg" viewBox={`0 0 ${n * 10} ${H}`} preserveAspectRatio="none" aria-hidden>
           {[0.25, 0.5, 0.75].map((f) => <line key={f} className="money-chart__grid" x1="0" x2={n * 10} y1={y(top * f)} y2={y(top * f)} />)}
           {points.map((pt, i) => pt.bar > 0 && (
-            <rect key={pt.key} x={i * 10 + 1.6} width="6.8" y={y(pt.bar)} height={Math.max(y(0) - y(pt.bar), 0)} rx=".6"
+            <rect key={pt.key} style={{ "--i": i } as CSSProperties} x={i * 10 + 1.6} width="6.8" y={y(pt.bar)} height={Math.max(y(0) - y(pt.bar), 0)} rx=".6"
               className={cn("money-chart__bar money-chart__bar--direct", hover !== null && hover !== i && "money-chart__bar--dim")} />
           ))}
           <line className="money-chart__zero" x1="0" x2={n * 10} y1={y(0)} y2={y(0)} />

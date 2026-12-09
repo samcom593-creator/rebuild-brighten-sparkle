@@ -215,4 +215,24 @@ describe("personal financial policy book", () => {
     await act(async () => {});
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
+
+  it("stacks policies as cards on a phone, ten at a time, with no sideways table", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("max-width: 639px"), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    try {
+      const rows = Array.from({ length: 12 }, (_, index) => policy({ key: `Combined:phone-${index}`, policy_number: `PHONE-${index}`, client: `Phone Client ${index}`, chargeback: index === 0 ? 250 : null }));
+      render(<PolicyBookView book={parseFinancePolicyBook(payload("agent-own", rows), "agent-own")} />);
+      const list = screen.getByRole("list", { name: "Policies" });
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(within(list).getAllByRole("listitem")).toHaveLength(10);
+      expect(within(list).getByText("Phone Client 0")).toBeVisible();
+      expect(within(list).getByText("Recorded chargeback: $250.00")).toBeVisible();
+      expect(within(list).queryByText("Phone Client 11")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Show 2 more of 12 policies" }));
+      expect(within(list).getAllByRole("listitem")).toHaveLength(12);
+      expect(screen.queryByRole("button", { name: /more of 12 policies/ })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });

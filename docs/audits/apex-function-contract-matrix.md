@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-08T15:08:18.843Z
-Repository: `/Users/samjames/projects/galaxy-ask-hype`
+Generated: 2026-12-09T19:58:43.529Z
+Repository: `/Users/samjames/projects/galaxy-spotlight`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **269**
-- Configured in `config.toml`: **270**
+- Total Local Edge Functions: **270**
+- Configured in `config.toml`: **271**
 - Invoked Edge Functions in Source: **104**
-- Invoked RPC Calls in Source: **418**
-- SQL Functions in Migrations: **1334**
+- Invoked RPC Calls in Source: **434**
+- SQL Functions in Migrations: **1381**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -252,6 +252,7 @@ Repository: `/Users/samjames/projects/galaxy-ask-hype`
 | `simple-login` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `siri-command` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `site-shell-watch` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `slack-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-announce` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-identity-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-integration-health` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -293,6 +294,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **418**
-- Also declared in this commit's migrations: **410**
+- Invoked RPCs: **434**
+- Also declared in this commit's migrations: **426**
 - Declared only in the database: **8**

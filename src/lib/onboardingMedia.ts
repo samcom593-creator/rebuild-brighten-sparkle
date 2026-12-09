@@ -7,7 +7,7 @@ const ONBOARDING_MEDIA_BASE =
 export const ONBOARDING_VIDEO = {
   title: "Welcome to Galaxy. Your briefing.",
   description: "Where to sign in, when to show up, your first week and where the training lives.",
-  durationLabel: "5:00",
+  durationLabel: "5:07",
   src: `${ONBOARDING_MEDIA_BASE}/galaxy-onboarding.mp4`,
   backupSrc: "/media/agent-training/2026-12-02/new-agent-welcome.mp4",
   poster: `${ONBOARDING_MEDIA_BASE}/galaxy-onboarding.jpg`,

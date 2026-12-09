@@ -1,13 +1,13 @@
 /**
- * The dashboard's money trend (2026-12-08): 30 days of what the agent made, the hourly rate this month and the
- * month-end pace, with a way into Finances. Shares the Finances query, so it costs one call for both pages.
+ * The dashboard's money trend (2026-12-08): 30 days of what the agent made, the hourly rate over those 30 days
+ * and the month-end pace at that rate, with a way into Finances. Shares the Finances query, so it costs one call for both pages.
  */
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, TrendingDown, TrendingUp } from "lucide-react";
 import { useMoneyBoard } from "@/hooks/useMoneyBoard";
 import { cn } from "@/lib/utils";
-import { amountOf, changePct, paceFor, pctText, perHour, periodFor, priorPeriod, seriesFor, totalsBetween, usd } from "@/lib/moneyBoard";
+import { amountOf, changeText, paceFor, periodFor, priorPeriod, rateFor, seriesFor, totalsBetween, usd } from "@/lib/moneyBoard";
 import "./money-board.css";
 
 const W = 300; const H = 60;
@@ -25,7 +25,7 @@ export function MoneyMiniTrend({ hidden = false }: { hidden?: boolean }) {
     const top = Math.max(1, ...days);
     const pts = days.map((v, i) => [(i / (days.length - 1)) * W, H - 4 - (v / top) * (H - 10)] as const);
     const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-    return { period, prior, now, before, line, area: `${line} L${W} ${H} L0 ${H} Z`, hourly: perHour(now, period.start, period.end), pace: paceFor(now, "month", period) };
+    return { period, prior, now, before, line, area: `${line} L${W} ${H} L0 ${H} Z`, hourly: rateFor(data.rows, "month", period, data.asOf, data.firstDay, "gross").value, pace: paceFor(data.rows, "month", period, data.firstDay, "gross"), delta: changeText(now, before) };
   }, [data]);
   if (!data || !m) return null;
   const up = m.now >= m.before;
@@ -41,9 +41,9 @@ export function MoneyMiniTrend({ hidden = false }: { hidden?: boolean }) {
       <div className="money-mini__foot">
         <span className={cn("money-chip", up ? "money-chip--up" : "money-chip--down")}>
           {up ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-          {hidden ? "This month" : m.before > 0 ? `${pctText(changePct(m.now, m.before))} vs ${m.prior.label} to date` : "This month"}
+          {hidden || !m.delta ? "This month" : `${m.delta} vs ${m.prior.label} to date`}
         </span>
-        {!hidden && <span className="money-chip">{usd(m.hourly)}/hr this month{m.pace !== null ? ` · pace ${usd(m.pace)}` : ""}</span>}
+        {!hidden && <span className="money-chip">{usd(m.hourly)}/hr, last 30 days{m.pace !== null ? ` · on pace for ${usd(m.pace)} this month` : ""}</span>}
         <Link to="/dashboard/finances?tab=commissions" className="money-link">Open your money <ArrowUpRight className="size-4" aria-hidden /></Link>
       </div>
     </div>

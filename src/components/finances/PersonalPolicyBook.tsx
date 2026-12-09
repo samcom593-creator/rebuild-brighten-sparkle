@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { monthStartKey, shiftDateKey, shiftMonthKey } from "@/lib/businessClock";
 import { CarrierPolicyCohortCard } from "@/components/dashboard/CarrierPolicyCohortCard";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,8 @@ import {
 
 const currency = (value: number | null) => value === null ? "Not reported" : value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const INITIAL_ROWS = 100;
+/** A phone shows a short stack of cards first: 100 six-column rows made the page 20,000 px tall. */
+const PHONE_ROWS = 10;
 const COVERAGE_COLORS: Record<PolicyCoverage, string> = {
   active: "bg-emerald-500", claim: "bg-emerald-300", pending: "bg-cyan-400", at_risk: "bg-amber-400",
   lapsed: "bg-rose-500", not_taken: "bg-orange-400", declined: "bg-red-600", abandoned: "bg-violet-400", unknown: "bg-slate-400", started: "bg-sky-300", quote: "bg-slate-300",
@@ -95,6 +98,10 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
       [policy.policyNumber, policy.client, policy.carrier, policy.product, policy.rawStatus, policy.preStatus, policy.statusLabel].some(value => value?.toLocaleLowerCase().includes(needle))));
   }, [book.policies, search, coverage, carrierStatus, carrier, payment, repeated, review, soldFrom, soldThrough]);
   const filteredActive = Boolean(soldFrom || soldThrough || review !== "all" || search || carrier !== "all" || coverage !== "all" || carrierStatus !== "all" || payment !== "all");
+  const phone = useIsPhone();
+  const [phoneCount, setPhoneCount] = useState(PHONE_ROWS);
+  // A new search or filter starts again from the top of the stack.
+  useEffect(() => { setPhoneCount(PHONE_ROWS); }, [filtered]);
   const clearFilters = () => { setReview("all"); setSoldFrom(""); setSoldThrough(""); setSearch(""); setCarrier("all"); setCoverage("all"); setCarrierStatus("all"); setPayment("all"); setVisibleCount(INITIAL_ROWS); };
   const metrics = [
     { label: "Policies", value: summary.policies.toLocaleString(), detail: "Carrier records", color: "text-cyan-700 dark:text-cyan-300" },
@@ -152,7 +159,27 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
             {filteredActive && <Button variant="ghost" type="button" onClick={clearFilters}>Clear filters</Button>}
           </div>
         </div>
-        <div className="overflow-x-auto">
+        {phone ? <ul aria-label="Policies" className="divide-y divide-border border-t border-border">
+          {filtered.slice(0, phoneCount).map(policy => <li key={policy.key} className="space-y-2 p-4 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 break-words text-base font-bold">{policy.client ?? "Client not reported"}</p>
+              <p className="shrink-0 font-bold tabular-nums">{currency(policy.annualPremium)}</p>
+            </div>
+            <p className="break-words text-muted-foreground">{policy.product ?? "Product not reported"} · {policy.policyNumber ?? "Policy number not reported"}</p>
+            <p className="break-words text-muted-foreground">{policy.carrier}{policy.underwriter ? ` · ${policy.underwriter}` : ""}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="text-sm">{POLICY_COVERAGE_LABELS[policy.coverage]}</Badge>
+              <span className={`font-semibold ${policy.statusConflict ? "text-amber-700 dark:text-amber-300" : ""}`}>{policy.statusLabel}</span>
+            </div>
+            <p className="text-muted-foreground">{policy.paymentLabel}</p>
+            {policy.closeReason && <p className="text-muted-foreground">{policy.closeReason}</p>}
+            <p className="text-muted-foreground">
+              Effective {policy.effectiveOn ?? "not reported"}{policy.soldOn ? ` · Sold ${policy.soldOn}` : ""}{policy.changedOn ? ` · Changed ${policy.changedOn}` : ""}
+            </p>
+            {policy.chargeback !== null && <p className="font-semibold tabular-nums">Recorded chargeback: {currency(policy.chargeback)}</p>}
+            {repeated.has(policy.key) && <p className="font-semibold">Review same-name coverage with this carrier</p>}
+          </li>)}
+        </ul> : <div className="overflow-x-auto">
           <table className="w-full min-w-[950px] text-sm">
             <caption className="sr-only">Carrier policy product, policy number, issue status, coverage, annual premium, effective date and recorded chargeback. No commission-payment inference.</caption>
             <thead className="bg-muted/40"><tr>{["Policy / product", "Carrier", "Status / payment", "Annual premium", "Effective date", "Recorded chargeback"].map(label => <th key={label} scope="col" className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wide text-muted-foreground">{label}</th>)}</tr></thead>
@@ -165,9 +192,11 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
               <td className="px-4 py-4 font-semibold tabular-nums">{policy.chargeback === null ? "Not recorded" : currency(policy.chargeback)}</td>
             </tr>)}</tbody>
           </table>
-        </div>
+        </div>}
         {filtered.length === 0 && <div className="space-y-3 p-6 text-base text-muted-foreground"><p>No policies match these filters.</p>{filteredActive && <Button type="button" variant="outline" onClick={clearFilters}>Show all policies</Button>}</div>}
-        {filtered.length > visibleCount && <div className="border-t border-border p-4"><Button variant="outline" type="button" onClick={() => setVisibleCount(value => value + 100)}>Show 100 more policies</Button></div>}
+        {phone
+          ? filtered.length > phoneCount && <div className="border-t border-border p-4"><Button variant="outline" type="button" className="w-full" onClick={() => setPhoneCount(value => value + PHONE_ROWS)}>Show {Math.min(PHONE_ROWS, filtered.length - phoneCount)} more of {filtered.length} policies</Button></div>
+          : filtered.length > visibleCount && <div className="border-t border-border p-4"><Button variant="outline" type="button" onClick={() => setVisibleCount(value => value + 100)}>Show 100 more policies</Button></div>}
       </section>
       <details className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"><summary className="cursor-pointer text-base font-bold text-foreground">Source coverage and definitions</summary><p className="mt-3">Carriers returned for your linked agent record: {carriers.length ? carriers.join(", ") : "none"}. Missing carriers have no records in this response. A lapse is a coverage status; only a separately recorded amount appears as a chargeback. Effective date is not an issue date or payment date. The source has no commission-payment receipts or issue dates. An issued or in-force policy does not confirm commission payment.</p></details>
     </div>

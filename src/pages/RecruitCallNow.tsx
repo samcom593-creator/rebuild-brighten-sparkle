@@ -162,7 +162,7 @@ function saveStreak(state: StreakState) {
 
 function licenceChip(row: WorklistRow) {
   if (row.license_status === "licensed") return { label: "Licensed", className: "border-success/50 bg-success/15 text-success" };
-  if (row.license_status === "pending") return { label: "Licence pending", className: "border-warning/50 bg-warning/15 text-warning" };
+  if (row.license_status === "pending") return { label: "Licence pending", className: "border-primary/50 bg-primary/15 text-primary" };
   return { label: "Unlicensed", className: "border-border text-foreground" };
 }
 
@@ -552,7 +552,7 @@ function CallCard({
           <span
             className={cn(
               "inline-flex h-8 items-center rounded-full border px-3 tabular-nums",
-              inWindow ? "border-border" : "border-warning/60 bg-warning/15 font-semibold text-warning",
+              inWindow ? "border-border" : "border-primary/60 bg-primary/15 font-semibold text-primary",
             )}
           >
             {clock} their time{inWindow ? "" : " · outside calling hours"}
@@ -621,7 +621,7 @@ function CallCard({
         How did it go?
       </h3>
       {!backendReady && (
-        <p role="alert" className="mt-2 text-sm text-warning">Saving outcomes is not switched on for this workspace yet.</p>
+        <p role="alert" className="mt-2 text-sm text-primary">Saving outcomes is not switched on for this workspace yet.</p>
       )}
       <div className="mt-2 grid grid-cols-2 gap-2">
         {TAP_DEFINITIONS.map((def) => {

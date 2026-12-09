@@ -239,7 +239,7 @@ function TeamCard({
           <span
             className={cn(
               "inline-flex h-8 items-center rounded-full border px-3 tabular-nums",
-              inWindow ? "border-border" : "border-warning/60 bg-warning/15 font-semibold text-warning",
+              inWindow ? "border-border" : "border-primary/60 bg-primary/15 font-semibold text-primary",
             )}
           >
             {clock} their time{inWindow ? "" : " · outside calling hours"}

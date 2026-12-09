@@ -90,7 +90,14 @@ export function RecruitSlaQueue({
             {error ? "Queue unavailable" : counts && data ? `${data.waiting.toLocaleString()} waiting. Licensed first, then longest wait.` : "Loading the queue…"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Call now (2026-12-09): the one-person calling screen, where a tap marks the call. */}
+          <Button asChild size="sm" className="h-11 gap-1.5 font-bold">
+            <Link to="/dashboard/recruiting/call-now">
+              <PhoneCall className="h-4 w-4" aria-hidden="true" />
+              Start calling
+            </Link>
+          </Button>
           {!mineOnly && (
             <Button
               variant={mineToggle ? "default" : "outline"}

@@ -1,5 +1,6 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { rememberError } from "@/lib/bugReportContext";
 import { canRecoverFromChunkError, isChunkLoadError, isChunkRecoveryReloading, recoverFromChunkError } from "@/lib/chunkRecovery";
 // wave-18 (2026-06-04): replaced shadcn <Button> with native <button>. Button
 // imports @radix-ui/react-slot for asChild — that single edge dragged the
@@ -42,6 +43,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
     // Fire-and-forget error logging
     this.logErrorToDb(error, errorInfo);
+    // Kept for the bug report form, which attaches it so the person never has to describe it.
+    rememberError(error.message);
 
     // A normal React retry cannot repair a route chunk whose old content hash
     // disappeared during a deployment. The global recovery clears the stale
@@ -157,7 +160,9 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Galaxy Financial • If this issue persists, contact support
+              Galaxy Financial • Still broken?{" "}
+              {/* internal-nav-href-allow:crash-screen-needs-a-fresh-load — the tree above has crashed and this boundary sits outside the router */}
+              <a className="font-medium text-foreground underline underline-offset-2" href="/dashboard/help?tab=desk&topic=bug">Report this problem</a>
             </p>
           </div>
         </div>

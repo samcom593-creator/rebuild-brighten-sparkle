@@ -237,6 +237,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // portal; resale ledger stops a lead going out twice. Supersedes the old dialer-only Lead Bundles page,
       // whose /dashboard/lead-bundles URL now redirects here.
       { label: "Lead Manager", href: "/dashboard/lead-manager", icon: Layers, grant: "sold_calls" },
+      { label: "Lead training", href: "/dashboard/lead-training", icon: Layers, grant: "sold_calls" },
       // The leads given to you to work (MP-310 wave 3). Every producer.
       { label: "My Leads", href: "/dashboard/my-leads", icon: Inbox },
       { label: "Finances", href: "/dashboard/finances", icon: WalletCards },

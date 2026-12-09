@@ -258,6 +258,8 @@ export interface RecordOutcomeInput {
   ownerUserId: string | null;
   /** The raw last_contact_outcome_at the viewer saw; the server refuses a stale save. */
   expectedLastOutcomeAt: string | null;
+  /** Which screen recorded it (application_contact_log.source_surface). Default: the call list. */
+  sourceSurface?: string;
 }
 
 export interface SetPlanInput {
@@ -321,7 +323,7 @@ export function useWorklistMutations() {
         p_owner_user_id: input.ownerUserId,
         p_expected_last_outcome_at: input.expectedLastOutcomeAt,
         p_check_conflict: true,
-        p_source_surface: "recruiting_worklist",
+        p_source_surface: input.sourceSurface ?? "recruiting_worklist",
       });
       if (error) throw new WorklistSaveError(error.message, error.code ?? null);
       return toRow(data);

@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { BadgeCheck, BookOpenCheck, CalendarClock, GraduationCap, LayoutList, UserCheck, Users } from "lucide-react";
+import { BadgeCheck, BookOpenCheck, CalendarClock, GraduationCap, LayoutList, PhoneCall, UserCheck, Users } from "lucide-react";
 
 import { resolveBrand } from "@/config/brand";
 import { useOptionalAuth } from "@/hooks/useAuth";
@@ -16,6 +16,7 @@ const trainingLabel = `${resolveBrand().platformName} Training`;
 // the team") sits right after the Call list, ahead of New hires: licensed people can write business the day
 // they join. It is staff-only like the page behind it (admin, VA manager, VA), so it only shows for them.
 const WORKSPACE_VIEWS = [
+  { label: "Call now", detail: "One tap marks the call", href: "/dashboard/recruiting/call-now", icon: PhoneCall, tone: "hot" },
   { label: "Call list", detail: "Contact, outcome, next step", href: "/dashboard/recruiting", icon: Users, tone: "gold", exact: true },
   { label: "Licensed", detail: "Licensed agents to bring on", href: "/dashboard/recruiting/licensed", icon: BadgeCheck, tone: "good", staffOnly: true },
   { label: "Pipeline", detail: "Everyone, one view", href: "/dashboard/recruiting/pipeline", icon: LayoutList, tone: "cool" },

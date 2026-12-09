@@ -13,8 +13,8 @@ const shortDay = (value: string | null) => value
   : "not yet";
 const dealWord = (n: number) => `${n.toLocaleString()} ${n === 1 ? "deal" : "deals"}`;
 const BAR: Record<IpGroupKey, string> = {
-  ip: "bg-emerald-500", pending: "bg-foreground/40", at_risk: "bg-red-500/50", fell_off: "bg-red-500/50",
-  none: "bg-red-500", unreadable: "bg-foreground/15", unclear: "bg-foreground/15", waiting: "bg-foreground/15",
+  ip: "bg-emerald-500", pending: "bg-emerald-500/40", at_risk: "bg-red-500/50", fell_off: "bg-red-500/50",
+  none: "bg-red-500", unreadable: "bg-transparent", unclear: "bg-transparent", waiting: "bg-transparent",
 };
 const refused = (error: unknown) => {
   const e = error as { code?: string; message?: string } | null;
@@ -35,7 +35,7 @@ function WindowBlock({ title, testId, window: w }: { title: string; testId: stri
       <p className="text-sm text-foreground">
         {ip.deals.toLocaleString()} of {dealWord(w.posted.deals)} posted {ip.deals === 1 ? "is" : "are"} issued and in force. Posted {usd(w.posted.ap)}.
       </p>
-      <div className="flex h-2 w-full overflow-hidden rounded-full" role="img"
+      <div className="flex h-2 w-full overflow-hidden rounded-full ring-1 ring-inset ring-primary/40" role="img"
         aria-label={`${ip.deals} of ${w.posted.deals} posted deals are issued and in force`}>
         {(["ip", ...IP_REST] as IpGroupKey[]).map(key => w.groups[key].deals > 0
           ? <span key={key} className={BAR[key]} style={{ width: `${(w.groups[key].deals / w.posted.deals) * 100}%` }} />

@@ -362,7 +362,7 @@ function OverviewTab({ scope, viewerId, overridesOnly = false }: { scope: FinSco
         <CardContent className="grid gap-4 grid-cols-2 xl:grid-cols-4">
           <TypeCard icon={DollarSign} label="Direct YTD" value={money(q.direct_ytd)} sub="Advance + trail, estimated" tone="text-primary" />
           <TypeCard icon={Users} label="Override pending" value={money(q.override_pending)} sub="From downline production" tone="text-success" />
-          <TypeCard icon={Clock} label="Trail pending" value={money(q.trail_pending)} sub="Later months not yet due, on policies in force or too new to tell" tone="text-info" />
+          <TypeCard icon={Clock} label="Trail pending" value={money(q.trail_pending)} sub="Later months still to come" tone="text-info" />
           <TypeCard icon={TrendingUp} label="Renewal pending" value={money(q.renewal_pending)} sub="Years 2+ renewals" tone="text-warning" />
         </CardContent>
       </Card>

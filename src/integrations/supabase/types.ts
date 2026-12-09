@@ -209036,6 +209036,14 @@ export type Database = {
         }
         Returns: Json
       }
+      crm_agent_activity: {
+        Args: never
+        Returns: {
+          activity_state: string
+          agent_id: string
+          last_active_at: string
+        }[]
+      }
       crm_agent_contacts: {
         Args: never
         Returns: {

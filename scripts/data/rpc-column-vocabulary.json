@@ -5384,6 +5384,39 @@
    "candidates": [],
    "body_literals": []
   },
+  "crm_agent_activity.activity_state": {
+   "candidates": [],
+   "body_literals": [
+    "60 days",
+    "UTC",
+    "active",
+    "new",
+    "public",
+    "quiet"
+   ]
+  },
+  "crm_agent_activity.agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "60 days",
+    "UTC",
+    "active",
+    "new",
+    "public",
+    "quiet"
+   ]
+  },
+  "crm_agent_activity.last_active_at": {
+   "candidates": [],
+   "body_literals": [
+    "60 days",
+    "UTC",
+    "active",
+    "new",
+    "public",
+    "quiet"
+   ]
+  },
   "crm_agent_contacts.agent_id": {
    "candidates": [],
    "body_literals": [

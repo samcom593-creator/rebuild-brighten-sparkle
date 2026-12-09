@@ -149,6 +149,17 @@ beforeEach(() => {
   ];
   db.rpc = (fn, args) => {
     if (fn === "record_recruiting_outcome") return { data: savedRow(args), error: null };
+    if (fn === "owner_agent_call_contacts") {
+      // One row per agent asked for, with the number the database found (or none).
+      const ids = (args?.p_agent_ids ?? []) as string[];
+      return {
+        data: ids.map((id) => {
+          const profile = db.profiles.find((p) => p.id === `p-${id}`);
+          return { agent_id: id, phone: profile?.phone ?? null, state: profile?.state ?? null, source: profile?.phone ? "Profile" : null };
+        }),
+        error: null,
+      };
+    }
     if (fn === "owner_onboarding_dashboard") {
       return { data: { today: "2026-12-09", mgn_fetched_at: null, ethos_snapshot_on: null, production_degraded: false, agents: db.team, unmatched: [] }, error: null };
     }
@@ -299,6 +310,24 @@ describe("Call now", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Owner access required"));
     expect(cardName()).toBe("Riley Rookie");
     expect(celebrate).not.toHaveBeenCalled();
+  });
+
+  it("asks the database for numbers once, for the stuck agents only", async () => {
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    const asks = db.rpcCalls.filter((c) => c.fn === "owner_agent_call_contacts");
+    expect(asks).toHaveLength(1);
+    expect(asks[0].args).toEqual({ p_agent_ids: ["nophone", "paper", "rookie"] });
+  });
+
+  it("still finds numbers from the profile when the database does not have the lookup yet", async () => {
+    const answer = db.rpc;
+    db.rpc = (fn, args) => (fn === "owner_agent_call_contacts"
+      ? { data: null, error: { message: "Could not find the function", code: "PGRST202" } }
+      : answer(fn, args));
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    expect(within(lanes()).getByRole("button", { name: /My agents/ }).textContent).toContain("2");
   });
 
   it("says so when every agent with a number is checked in on", async () => {

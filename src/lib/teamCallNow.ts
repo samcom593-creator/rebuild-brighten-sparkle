@@ -1,4 +1,4 @@
-import { isDialablePhone } from "@/lib/phone";
+import { isDialablePhone, nationalDigits } from "@/lib/phone";
 import { ageDays, nextOnboardingAction, phoenixDay, type OnboardingAgent } from "@/lib/ownerOnboarding";
 
 /**
@@ -56,8 +56,56 @@ export interface TeamQueueItem {
   ask: string;
 }
 
+/** How owner_onboarding_dashboard() labels a check-in a person logged. */
+const MANUAL_CONTACT = "Manual contact";
+
+/**
+ * When a person last logged a check-in with this agent. Automated emails and texts do not
+ * count (the dashboard's last_touch_at includes them): an agent who got a welcome email this
+ * morning has still not been called.
+ */
+export function lastCheckInAt(agent: Pick<OnboardingAgent, "communications">): string | null {
+  let latest: string | null = null;
+  let latestMs = -Infinity;
+  for (const record of agent.communications ?? []) {
+    if (record.kind !== MANUAL_CONTACT) continue;
+    const ms = Date.parse(record.at);
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+      latest = record.at;
+    }
+  }
+  return latest;
+}
+
 function touchedOn(agent: OnboardingAgent, today: string): boolean {
-  return phoenixDay(agent.last_touch_at) === today;
+  return phoenixDay(lastCheckInAt(agent)) === today;
+}
+
+/**
+ * True when the most recent phone check-in said this exact number is wrong. The agent stays
+ * out of the queue until a different number is on file, so the same dead number is not
+ * served again tomorrow.
+ */
+export function numberMarkedWrong(agent: Pick<OnboardingAgent, "communications">, phone: string | null | undefined): boolean {
+  const digits = nationalDigits(phone);
+  if (!digits) return false;
+  let last: OnboardingAgent["communications"][number] | null = null;
+  let lastMs = -Infinity;
+  for (const record of agent.communications ?? []) {
+    if (record.kind !== MANUAL_CONTACT || record.channel !== "Phone") continue;
+    const ms = Date.parse(record.at);
+    if (Number.isFinite(ms) && ms > lastMs) {
+      lastMs = ms;
+      last = record;
+    }
+  }
+  return last !== null && last.status === "Bad contact" && (last.note ?? "").replace(/\D/g, "").includes(digits);
+}
+
+/** A number on file that can be dialled and has not been marked wrong. */
+function callable(agent: OnboardingAgent, contact: AgentContact | undefined): contact is AgentContact {
+  return Boolean(contact) && isDialablePhone(contact?.phone) && !numberMarkedWrong(agent, contact?.phone);
 }
 
 const TIER_RANK: Record<TeamTier, number> = Object.fromEntries(TEAM_TIERS.map((t, i) => [t, i])) as Record<TeamTier, number>;
@@ -74,8 +122,8 @@ export interface TeamQueueOptions {
 }
 
 /**
- * The calling order for the team. Only people with a number that can be dialled, not
- * already checked in on today. Licensed and closest to a first deal first; inside a group
+ * The calling order for the team. Only people with a number that can be dialled and has not
+ * been marked wrong, not already checked in on today by a person. Licensed and closest to a first deal first; inside a group
  * the newest hire first (a new agent who hears nothing in week one is the one who leaves),
  * except quiet producers, who go by most recent sale.
  */
@@ -92,7 +140,7 @@ export function buildTeamQueue(
     const tier = teamTierOf(agent);
     if (!tier || done.has(agent.id) || touchedOn(agent, today)) continue;
     const contact = contacts.get(agent.id);
-    if (!contact || !isDialablePhone(contact.phone)) continue;
+    if (!callable(agent, contact)) continue;
     items.push({ agent, tier, phone: contact.phone, state: contact.state, ask: nextOnboardingAction(agent, today).text });
   }
   return items.sort((a, b) => {
@@ -112,7 +160,7 @@ export interface TeamCounts {
   stuck: number;
   stuckLicensed: number;
   byTier: Record<TeamTier, number>;
-  /** Stuck with no number on file that can be dialled. */
+  /** Stuck with no number on file that can be dialled, or with a number marked wrong. */
   stuckNoPhone: number;
   /** Stuck agents somebody checked in on today (Phoenix day). */
   checkedToday: number;
@@ -137,7 +185,7 @@ export function teamCounts(
     out.stuck += 1;
     out.byTier[tier] += 1;
     if (agent.license === "licensed") out.stuckLicensed += 1;
-    if (!isDialablePhone(contacts.get(agent.id)?.phone)) out.stuckNoPhone += 1;
+    if (!callable(agent, contacts.get(agent.id))) out.stuckNoPhone += 1;
     if (done.has(agent.id) || touchedOn(agent, today)) out.checkedToday += 1;
   }
   return out;
@@ -181,14 +229,15 @@ export interface TeamTapPlan {
 const NOTE_MAX = 500;
 
 /** The check-in one tap records: the outcome, plus a note that says what the call was about. */
-export function planForTeamTap(tap: TeamTap, item: Pick<TeamQueueItem, "ask" | "tier">, extraNote = ""): TeamTapPlan {
+export function planForTeamTap(tap: TeamTap, item: Pick<TeamQueueItem, "ask" | "tier" | "phone">, extraNote = ""): TeamTapPlan {
   const where = TEAM_TIER_LABEL[item.tier];
   const base: Record<TeamTap, Pick<TeamTapPlan, "outcome" | "note">> = {
     moving: { outcome: "Reached", note: `Reached. On it: ${item.ask}.` },
     stuck: { outcome: "Reached", note: `Reached. Stuck, needs help: ${item.ask}.` },
     no_answer: { outcome: "No reply", note: `No answer. (${where})` },
     voicemail: { outcome: "No reply", note: `Left a voicemail. (${where})` },
-    wrong_number: { outcome: "Bad contact", note: "Wrong number." },
+    // The number goes in the note: numberMarkedWrong() reads it back to keep this number out of the queue.
+    wrong_number: { outcome: "Bad contact", note: `Wrong number: ${nationalDigits(item.phone) ?? "none on file"}.` },
     out: { outcome: "Declined", note: "Says they are out." },
   };
   const extra = extraNote.trim();
@@ -207,9 +256,9 @@ export function hiredAgo(agent: Pick<OnboardingAgent, "hire_day" | "record_day">
   return `Hired ${Math.floor(days / 30)} months ago`;
 }
 
-/** "Nobody has checked in", "Last check-in today", "Last check-in 6 days ago". */
-export function lastTouch(agent: Pick<OnboardingAgent, "last_touch_at">, today: string): string {
-  const days = ageDays(today, agent.last_touch_at);
+/** "Nobody has checked in", "Last check-in today", "Last check-in 6 days ago". A person's check-in, not an automated email. */
+export function lastTouch(agent: Pick<OnboardingAgent, "communications">, today: string): string {
+  const days = ageDays(today, lastCheckInAt(agent));
   if (days === null) return "Nobody has checked in";
   if (days === 0) return "Last check-in today";
   if (days === 1) return "Last check-in yesterday";

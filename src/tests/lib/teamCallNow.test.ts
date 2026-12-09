@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildTeamQueue,
   hiredAgo,
+  lastCheckInAt,
   lastTouch,
+  numberMarkedWrong,
   planForTeamTap,
   teamCounts,
   teamOpenerFor,
@@ -16,6 +18,10 @@ import { makeOnboardingAgent as agent } from "@/tests/fixtures/onboardingAgent";
 // Synthetic people and numbers only.
 const TODAY = "2026-12-09";
 const PHONE = "+16028675309";
+/** A check-in a person logged, as owner_onboarding_dashboard() returns it. */
+const checkIn = (at: string, status = "Reached", note = "Reached.") => ({ channel: "Phone", kind: "Manual contact", status, at, note });
+/** An automated message from the same feed. */
+const autoEmail = (at: string) => ({ channel: "Email", kind: "welcome", status: "Sent", at, note: null });
 const book = (ids: string[], patch: Record<string, AgentContact> = {}) =>
   new Map<string, AgentContact>(ids.map((id) => [id, patch[id] ?? { phone: PHONE, state: "AZ" }]));
 
@@ -66,14 +72,38 @@ describe("buildTeamQueue", () => {
 
   it("leaves out people with no number, people checked in on today, and people done this session", () => {
     const contacts = book(ids, { oldhire: { phone: null, state: "AZ" }, quietold: { phone: "12", state: null } });
-    const touched = roster.map((a) => (a.id === "newhire" ? { ...a, last_touch_at: "2026-12-09T16:00:00Z" } : a));
+    const touched = roster.map((a) => (a.id === "newhire" ? { ...a, communications: [checkIn("2026-12-09T16:00:00Z")] } : a));
     const order = buildTeamQueue(touched, contacts, TODAY, { done: new Set(["course"]) }).map((q) => q.agent.id);
     expect(order).toEqual(["quietnew", "nocontract", "unlic"]);
   });
 
   it("keeps a check-in from yesterday in the queue", () => {
-    const touched = roster.map((a) => (a.id === "newhire" ? { ...a, last_touch_at: "2026-12-08T16:00:00Z" } : a));
+    const touched = roster.map((a) => (a.id === "newhire" ? { ...a, communications: [checkIn("2026-12-08T16:00:00Z")] } : a));
     expect(buildTeamQueue(touched, book(ids), TODAY)[0].agent.id).toBe("newhire");
+  });
+
+  it("does not count an automated email as a check-in: the agent still needs a call", () => {
+    const emailed = roster.map((a) => (a.id === "newhire"
+      ? { ...a, last_touch_at: "2026-12-09T15:00:00Z", communications: [autoEmail("2026-12-09T15:00:00Z")] }
+      : a));
+    expect(buildTeamQueue(emailed, book(ids), TODAY)[0].agent.id).toBe("newhire");
+    expect(teamCounts(emailed, book(ids), TODAY).checkedToday).toBe(0);
+    expect(lastTouch(emailed.find((a) => a.id === "newhire")!, TODAY)).toBe("Nobody has checked in");
+  });
+
+  it("stops serving a number marked wrong until a different number is on file", () => {
+    const wrong = planForTeamTap("wrong_number", { ask: "x", tier: "first_deal", phone: PHONE });
+    expect(wrong.note).toBe("Wrong number: 6028675309.");
+    const marked = roster.map((a) => (a.id === "newhire"
+      ? { ...a, communications: [checkIn("2026-12-08T16:00:00Z", wrong.outcome, wrong.note), checkIn("2026-12-01T16:00:00Z")] }
+      : a));
+    expect(buildTeamQueue(marked, book(ids), TODAY).map((q) => q.agent.id)).not.toContain("newhire");
+    expect(teamCounts(marked, book(ids), TODAY).stuckNoPhone).toBe(1);
+    const fixed = book(ids, { newhire: { phone: "+14805550199", state: "AZ" } });
+    expect(buildTeamQueue(marked, fixed, TODAY)[0].agent.id).toBe("newhire");
+    // A later call that got through clears it.
+    const reached = marked.map((a) => (a.id === "newhire" ? { ...a, communications: [checkIn("2026-12-08T18:00:00Z"), ...a.communications] } : a));
+    expect(numberMarkedWrong(reached.find((a) => a.id === "newhire")!, PHONE)).toBe(false);
   });
 
   it("moves a skipped agent behind everyone else", () => {
@@ -89,7 +119,7 @@ describe("teamCounts", () => {
       agent("sell1", { deals_30d: 1, first_posted: "2026-11-30" }),
       agent("sell2", { deals_30d: 4, first_posted: "2026-10-01", license: "unlicensed" }),
       agent("first"),
-      agent("first2", { last_touch_at: "2026-12-09T15:00:00Z" }),
+      agent("first2", { communications: [checkIn("2026-12-09T15:00:00Z")] }),
       agent("quiet", { first_posted: "2026-08-01", last_posted: "2026-09-01" }),
       agent("unlic", { license: "unlicensed", contracted: false, on_ethos: false }),
       agent("gone", { active: false }),
@@ -106,7 +136,7 @@ describe("teamCounts", () => {
 });
 
 describe("planForTeamTap", () => {
-  const item = { ask: "Seat on My Leads and book the first field block", tier: "first_deal" as const };
+  const item = { ask: "Seat on My Leads and book the first field block", tier: "first_deal" as const, phone: PHONE };
 
   it("records every tap as a phone check-in the database accepts", () => {
     const allowed = ["Reached", "No reply", "Bad contact", "Declined"];
@@ -142,9 +172,11 @@ describe("the words on the card", () => {
     expect(hiredAgo({ hire_day: "2026-06-09", record_day: "2026-06-09" }, TODAY)).toBe("Hired 6 months ago");
   });
 
-  it("says when somebody last checked in", () => {
-    expect(lastTouch({ last_touch_at: null }, TODAY)).toBe("Nobody has checked in");
-    expect(lastTouch({ last_touch_at: "2026-12-03T18:00:00Z" }, TODAY)).toBe("Last check-in 6 days ago");
+  it("says when a person last checked in", () => {
+    expect(lastTouch({ communications: [] }, TODAY)).toBe("Nobody has checked in");
+    const two = { communications: [checkIn("2026-11-20T18:00:00Z"), checkIn("2026-12-03T18:00:00Z"), autoEmail("2026-12-08T18:00:00Z")] };
+    expect(lastCheckInAt(two)).toBe("2026-12-03T18:00:00Z");
+    expect(lastTouch(two, TODAY)).toBe("Last check-in 6 days ago");
   });
 
   it("opens with their first name and the thing they are stuck on", () => {

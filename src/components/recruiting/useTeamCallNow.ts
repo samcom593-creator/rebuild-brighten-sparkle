@@ -24,8 +24,29 @@ interface ApplicationRow { id: string; phone: string | null; state: string | nul
 
 const clean = (value: string | null | undefined) => (value && value.trim() ? value.trim() : null);
 
-/** A phone number for each agent: their profile first, else the application they came in on. */
+/** PostgREST and Postgres codes for "this function is not here": the deploy has not reached the database yet. */
+const FUNCTION_MISSING = new Set(["PGRST202", "42883"]);
+
+/**
+ * A phone number for each agent, from owner_agent_call_contacts(): profile, then application,
+ * then contracting intake, then the Ethos call sheet. If the database does not have the
+ * function yet, the browser reads the first two itself so the lane still works.
+ */
 async function loadAgentContacts(ids: readonly string[]): Promise<Map<string, AgentContact>> {
+  const out = new Map<string, AgentContact>();
+  for (const part of chunk(ids, 400)) {
+    const { data, error } = await supabase.rpc("owner_agent_call_contacts", { p_agent_ids: part });
+    if (error) {
+      if (FUNCTION_MISSING.has(error.code ?? "")) return loadAgentContactsFromTables(ids);
+      throw error;
+    }
+    for (const row of data ?? []) out.set(row.agent_id, { phone: clean(row.phone), state: clean(row.state) });
+  }
+  return out;
+}
+
+/** The fallback: their profile first, else the application they came in on. */
+async function loadAgentContactsFromTables(ids: readonly string[]): Promise<Map<string, AgentContact>> {
   const out = new Map<string, AgentContact>();
   if (ids.length === 0) return out;
   const links: AgentLinkRow[] = [];

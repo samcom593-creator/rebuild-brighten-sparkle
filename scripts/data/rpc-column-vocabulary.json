@@ -26354,6 +26354,88 @@
     "voided_check"
    ]
   },
+  "owner_agent_call_contacts.agent_id": {
+    "candidates": [
+      "contracting_intakes.agent_id",
+      "ethos_callsheet_people.agent_id"
+    ],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Owner dashboard access required",
+      "Profile",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
+  "owner_agent_call_contacts.phone": {
+    "candidates": [
+      "applications.phone",
+      "ethos_callsheet_people.phone",
+      "profiles.phone"
+    ],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Owner dashboard access required",
+      "Profile",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
+  "owner_agent_call_contacts.source": {
+    "candidates": [],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Owner dashboard access required",
+      "Profile",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
+  "owner_agent_call_contacts.state": {
+    "candidates": [
+      "applications.state",
+      "profiles.state"
+    ],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Owner dashboard access required",
+      "Profile",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
   "owner_hire_calendar_window.event_at": {
    "candidates": [],
    "body_literals": [

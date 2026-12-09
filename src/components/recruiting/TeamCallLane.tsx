@@ -34,6 +34,7 @@ import {
   TEAM_TAP_DEFINITIONS,
   TEAM_TIER_LABEL,
   hiredAgo,
+  lastCheckInAt,
   lastTouch,
   planForTeamTap,
   teamOpenerFor,
@@ -240,7 +241,7 @@ function TeamCard({
         <span
           className={cn(
             "inline-flex h-8 items-center rounded-full border px-3",
-            agent.last_touch_at ? "border-border" : "border-primary/60 font-semibold text-primary",
+            lastCheckInAt(agent) ? "border-border" : "border-primary/60 font-semibold text-primary",
           )}
         >
           {lastTouch(agent, today)}

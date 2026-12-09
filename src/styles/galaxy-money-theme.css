@@ -328,6 +328,54 @@
 }
 @keyframes galaxy-nav-ping { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.8); opacity: 0; } }
 
+/* ---------- no grey anywhere (Sam, 2026-12-08: "no gray boxes anywhere ... not training, not anywhere") ----------
+ * The muted/secondary surfaces (about 900 boxes across the app) and every hard-coded grey or white-tint
+ * box become black with a thin Galaxy-red edge. Exact class matches only, so hover:/focus: variants keep
+ * their behaviour; `dark:bg-*` counts because the signed-in app is always dark. Public pages never get
+ * `galaxy-money`, so they keep their own look. */
+:root.dark.galaxy-money {
+  --muted: 356 18% 6%;
+  --secondary: 356 18% 6.5%;
+}
+:root.dark.galaxy-money :is(
+  [class^="bg-muted"], [class*=" bg-muted"], [class*="dark:bg-muted"],
+  [class^="bg-secondary"], [class*=" bg-secondary"], [class*="dark:bg-secondary"],
+  [class^="bg-gray-"], [class*=" bg-gray-"], [class*="dark:bg-gray-"],
+  [class^="bg-slate-"], [class*=" bg-slate-"], [class*="dark:bg-slate-"],
+  [class^="bg-zinc-"], [class*=" bg-zinc-"], [class*="dark:bg-zinc-"],
+  [class^="bg-neutral-"], [class*=" bg-neutral-"], [class*="dark:bg-neutral-"],
+  [class^="bg-stone-"], [class*=" bg-stone-"], [class*="dark:bg-stone-"],
+  [class~="bg-white/5"], [class~="bg-white/10"], [class~="bg-white/20"], [class~="dark:bg-white/5"], [class~="dark:bg-white/10"],
+  [class~="bg-foreground/5"], [class~="bg-foreground/10"]
+):not([class*="bg-muted-foreground"], [class*="bg-secondary-foreground"], .galaxy-button, svg, svg *) {
+  background-color: hsl(0 0% 3.5%);
+  box-shadow: inset 0 0 0 1px hsl(356 92% 60% / 0.16);
+}
+/* thin tracks and dots stay solid black, no edge (a hairline on a 4px bar reads as noise) */
+:root.dark.galaxy-money :is([class^="bg-muted"], [class*=" bg-muted"], [class*=" bg-slate-"], [class*=" bg-gray-"]):is(.h-1, .h-1\.5, .h-2, .h-2\.5, .w-1\.5, .w-2) {
+  background-color: hsl(0 0% 1.5%);
+  box-shadow: inset 0 0 0 1px hsl(356 92% 60% / 0.12);
+}
+/* the default panel edge: a faint red instead of a neutral grey line */
+:root.dark.galaxy-money { --border: 356 30% 13%; }
+
+/* ---------- full-screen agent profile (Sam, 2026-12-08: FIFA card + full screen) ---------- */
+.galaxy-money.dark .galaxy-profile-overlay {
+  background:
+    radial-gradient(60vmax 40vmax at 85% -10%, hsl(356 95% 50% / 0.18), transparent 70%),
+    radial-gradient(40vmax 30vmax at 0% 110%, hsl(145 90% 45% / 0.06), transparent 70%),
+    hsl(0 0% 2.5%);
+}
+.galaxy-money.dark .galaxy-profile-overlay__bar {
+  border-color: hsl(356 92% 60% / 0.28);
+  background: hsl(0 0% 3% / 0.92);
+  backdrop-filter: blur(10px);
+}
+.galaxy-money.dark .galaxy-profile-grid > * { animation: galaxy-land 420ms cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-money.dark .galaxy-profile-grid > * { animation: none; }
+}
+
 /* ---------- screen palettes: no slate, silver or blue-grey. Medals: 1st green, 2nd white, 3rd red-orange ---------- */
 .galaxy-money.dark :is(.competition-screen, .training-screen, .team-screen, .home-screen, .standing-list) {
   --aqua: 145 90% 50%;

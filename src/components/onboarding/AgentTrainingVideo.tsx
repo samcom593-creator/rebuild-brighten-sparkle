@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FIELD_GUIDE, LICENSED_HANDOFF } from "@/lib/onboardingMedia";
+import { FIELD_GUIDE, LICENSED_FIRST_TAPS, LICENSED_HANDOFF } from "@/lib/onboardingMedia";
+import { TapWalkthroughVideo } from "./TapWalkthroughVideo";
 
 import { Link } from "react-router-dom";
 import { useOptionalAuth } from "@/hooks/useAuth";
@@ -41,6 +42,7 @@ export function LicensedHandoff({ onContinue, agentEmail }: { onContinue: () => 
   }, [hireId]);
   return (
     <section aria-label="Your contracting handoff" className="space-y-3 rounded-xl border border-primary/25 bg-card p-4">
+      <TapWalkthroughVideo film={LICENSED_FIRST_TAPS} />
       <h2 className="text-lg font-semibold">{LICENSED_HANDOFF.title}</h2>
       <p className="text-sm">Your assigned MGN link opens after the video. Complete your profile and the 21 assigned courses. Your manager can help with any requested carrier releases.</p>
       {progress?.film === "licensed-handoff"

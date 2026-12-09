@@ -893,7 +893,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     <div><dt>Overrides</dt><dd className="is-green"><Reveal on={blur.earnings}>{money(data.earnings.override)}</Reveal></dd></div>
                     {data.earnings.external_gap_override
                       ? <div><dt>External agency</dt><dd><Reveal on={blur.earnings}>{data.earnings.external_gap_override.est != null && Number.isFinite(data.earnings.external_gap_override.est) ? money(data.earnings.external_gap_override.est) : "—"}</Reveal></dd></div>
-                      : <div><dt>Deals to overrides</dt><dd>{data.earnings.estimated > 0 ? `${Math.round((data.earnings.direct / data.earnings.estimated) * 100)} / ${Math.round((data.earnings.override / data.earnings.estimated) * 100)}` : "—"}</dd></div>}
+                      : <div><dt>Deals / overrides %</dt><dd>{data.earnings.estimated > 0 ? `${Math.round((data.earnings.direct / data.earnings.estimated) * 100)} / ${Math.round((data.earnings.override / data.earnings.estimated) * 100)}` : "—"}</dd></div>}
                   </dl>
                   <MoneyMiniTrend hidden={blur.earnings} />
                 </div>

@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-08T15:08:18.843Z
-Repository: `/Users/samjames/projects/galaxy-ask-hype`
+Generated: 2026-12-09T01:30:49.270Z
+Repository: `/Users/samjames/projects/galaxy-lockdown`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **269**
-- Configured in `config.toml`: **270**
-- Invoked Edge Functions in Source: **104**
-- Invoked RPC Calls in Source: **418**
-- SQL Functions in Migrations: **1334**
+- Total Local Edge Functions: **270**
+- Configured in `config.toml`: **271**
+- Invoked Edge Functions in Source: **105**
+- Invoked RPC Calls in Source: **424**
+- SQL Functions in Migrations: **1351**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -125,6 +125,7 @@ Repository: `/Users/samjames/projects/galaxy-ask-hype`
 | `licensing-stage-nudge` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `link-account` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `log-production` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
+| `login-guard` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `manager-daily-digest` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `manager-signup` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `manychat-webhook` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
@@ -293,6 +294,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **418**
-- Also declared in this commit's migrations: **410**
+- Invoked RPCs: **424**
+- Also declared in this commit's migrations: **416**
 - Declared only in the database: **8**

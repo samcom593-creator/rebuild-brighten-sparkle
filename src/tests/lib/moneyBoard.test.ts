@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths, averageFor, bucketValue, canShift, changePct, changeText, overridesByReport, paceFor, parseMoneyBoard, perHour, periodFor,
+  addMonths, averageFor, bucketValue, canShift, changePct, changeText, overridesByReport, overridesBySeller, paceFor, paceSeries, parseMoneyBoard, perHour, periodFor,
   priorPeriod, rateFor, seriesFor, shiftAnchor, shortClient, totalsBetween, usdCompact, workDays, type MoneyRow,
 } from "@/lib/moneyBoard";
 
@@ -36,6 +36,17 @@ describe("money board payload", () => {
     expect(parseMoneyBoard({ ok: false, reason: "no_agent_record" })).toBeNull();
     expect(parseMoneyBoard(null)).toBeNull();
   });
+  it("carries the advance length only when the server sent one, and keeps later-month lines", () => {
+    const board = (agent: Record<string, unknown>) => parseMoneyBoard({
+      ok: true, as_of: "2026-12-08", agent: { id: "a", pct: 80, pct_used: 80, ...agent },
+      rows: [["2026-12-03", "direct_trail", "a", null, 1, 1200, 80, 80], ["2026-12-03", "override_trail", "s2", "r1", 1, 2000, 20, 33.33]], people: {}, recent: [],
+    });
+    expect(board({ advance_months: 9 })?.agent.advanceMonths).toBe(9);
+    // An agent's payload has no such key. Anything that is not a real month count reads as absent too.
+    expect(board({})?.agent.advanceMonths).toBeNull();
+    for (const bad of ["6", 0, 13, null, true]) expect(board({ advance_months: bad })?.agent.advanceMonths).toBeNull();
+    expect(board({})?.rows.map((r) => r.kind)).toEqual(["direct_trail", "override_trail"]);
+  });
   it("uses the 60% starting rate when no rate is on file", () => {
     const data = parseMoneyBoard({ ok: true, as_of: "2026-12-08", agent: { id: "a", pct: null }, rows: [], people: {}, recent: [] });
     expect(data?.agent.pct).toBeNull();
@@ -52,6 +63,15 @@ describe("money totals", () => {
     expect(t.chargebacks).toBe(240);
     expect(t.net).toBe(810);
     expect(t.deals).toBe(1);
+  });
+  it("counts later-month lines as money in their lane, never as another deal or its premium", () => {
+    const rows = [...ROWS, row("2026-12-03", "direct_trail", 80, { ap: 2000 }), row("2026-12-03", "override_trail", 30, { via: "r1", seller: "s2", rate: 25, ap: 4000 })];
+    const before = totalsBetween(ROWS, "2026-12-01", "2026-12-08");
+    const t = totalsBetween(rows, "2026-12-01", "2026-12-08");
+    expect([t.direct, t.override, t.gross, t.net]).toEqual([680, 480, 1160, 920]);
+    expect([t.directLater, t.overrideLater]).toEqual([80, 30]);
+    expect([t.deals, t.ownAp, t.teamAp]).toEqual([before.deals, before.ownAp, before.teamAp]);
+    expect([before.directLater, before.overrideLater]).toEqual([0, 0]);
   });
   it("counts paid and pending referrals on the board, split apart, and keeps would-have-paid out of it", () => {
     const t = totalsBetween([row("2026-12-01", "referral", 100), row("2026-12-02", "referral_pending", 100), row("2026-12-02", "would_pay", 840)], "2026-12-01", "2026-12-08");
@@ -148,6 +168,39 @@ describe("per hour, averages and pace", () => {
     expect(changePct(150, 100)).toBe(0.5);
     expect(changePct(150, 0)).toBeNull();
   });
+  it("draws the month as a running total that finishes where the pace figure says", () => {
+    const pace = paceSeries(ROWS, TODAY, FIRST, "gross");
+    const perDay = 1450 / 22;
+    expect(pace.month).toBeCloseTo(paceFor(ROWS, "month", periodFor("month", TODAY, TODAY), FIRST, "gross") as number, 6);
+    expect([pace.soFar, pace.yearSoFar, pace.lastMonth, pace.lastMonthToDate, pace.workDaysLeft, pace.rateDays]).toEqual([1050, 2450, 1400, 1000, 17, 22]);
+    expect(pace.perWorkDay).toBeCloseTo(perDay, 6);
+    expect(pace.year).toBeCloseTo(2450 + 17 * perDay, 6);
+    expect(pace.nextYear).toBeCloseTo(workDays("2026-12-09", "2027-12-08") * perDay, 6);
+    expect(pace.points).toHaveLength(31);
+    // Day 1: only what is in. Today: both lines meet. The last day: the projection alone; November has no 31st.
+    expect(pace.points[0]).toEqual({ d: "2026-12-01", day: 1, actual: 600, projected: null, before: 0 });
+    expect(pace.points[7]).toEqual({ d: "2026-12-08", day: 8, actual: 1050, projected: 1050, before: 1000 });
+    expect(pace.points[29].before).toBe(1400);
+    expect(pace.points[30].actual).toBeNull();
+    expect(pace.points[30].before).toBeNull();
+    expect(pace.points[30].projected).toBeCloseTo(pace.month, 6);
+    // Weekends add nothing to the projection: Friday the 11th through Sunday the 13th is flat.
+    expect(pace.points[12].projected).toBeCloseTo(pace.points[10].projected as number, 6);
+    expect(pace.parts.own + pace.parts.override).toBeCloseTo(pace.month, 6);
+    expect(pace.parts.chargebacks).toBe(0);
+    expect([pace.monthLabel, pace.monthShort, pace.lastMonthLabel, pace.lastMonthShort, pace.yearLabel]).toEqual(["December 2026", "Dec", "November 2026", "Nov", "2026"]);
+  });
+  it("paces after chargebacks on the same lines, and stops projecting on the last day of the month", () => {
+    const net = paceSeries(ROWS, TODAY, FIRST, "net");
+    expect(net.soFar).toBe(810);
+    expect(net.month).toBeCloseTo(paceFor(ROWS, "month", periodFor("month", TODAY, TODAY), FIRST, "net") as number, 6);
+    expect(net.parts.own + net.parts.override - net.parts.chargebacks).toBeCloseTo(net.month, 6);
+    expect(net.points[7].actual).toBe(810);
+    const done = paceSeries(ROWS, "2026-11-30", FIRST, "gross");
+    expect([done.soFar, done.month, done.workDaysLeft]).toEqual([1400, 1400, 0]);
+    expect(done.points).toHaveLength(30);
+    expect(done.points[29]).toMatchObject({ actual: 1400, projected: 1400 });
+  });
   it("compares in percent while a percent means something, and in dollars once it does not", () => {
     expect(changeText(150, 100)).toBe("+50%");
     expect(changeText(50, 100)).toBe("-50%");
@@ -162,6 +215,14 @@ describe("overrides", () => {
   it("groups override money by the direct report it comes through, largest first", () => {
     const lines = overridesByReport(ROWS, "2026-12-01", "2026-12-08", { r1: "Riley", r2: "Sam" });
     expect(lines.map((l) => [l.name, l.amount, l.spread, l.lost])).toEqual([["Riley", 300, 25, 40], ["Sam", 100, 10, 0], ["Partner agency", 50, 50, 0]]);
+    expect(lines.map((l) => l.partner)).toEqual([false, false, true]);
+  });
+  it("adds later-month override money to its direct report and seller without counting the deal twice", () => {
+    const rows = [...ROWS, row("2026-12-03", "override_trail", 30, { via: "r1", seller: "s2", rate: 25, ap: 4000 })];
+    const riley = overridesByReport(rows, "2026-12-01", "2026-12-08", { r1: "Riley" })[0];
+    expect([riley.amount, riley.later, riley.deals, riley.ap, riley.spread]).toEqual([330, 30, 1, 600, 25]);
+    const seller = overridesBySeller(rows, "2026-12-01", "2026-12-08", { s2: "Sky" })[0];
+    expect([seller.name, seller.amount, seller.later, seller.deals, seller.ap]).toEqual(["Sky", 330, 30, 1, 600]);
   });
 });
 

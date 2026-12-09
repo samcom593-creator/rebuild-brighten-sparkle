@@ -443,3 +443,81 @@ export function heardObjections(notes: string, objections: ObjectionRow[]): Obje
   if (text.trim().length < 3) return [];
   return objections.filter((o) => taggedWith(o, "heard:").some((phrase) => text.includes(` ${words(phrase)} `)));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Leads and seats (Sam, 2026-12-09: "confirm leads are there give more of a menu and more options to get my team
+// on it im on 1 min still not 1 call"). He waited on an empty campaign with nothing on screen saying it was empty.
+// The counts are the dialer's own, read once a minute.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Leads in one of the caller's campaigns. `ready` = the dialer could call them right now. */
+export type CampaignLeads = { id: string; on: boolean; leads: number; ready: number };
+export type MyDialerLeads = { ok: false } | { ok: true; taken_at: string | null; fresh: boolean; campaigns: CampaignLeads[] };
+export type LeadsNote = { empty: boolean; text: string };
+
+const count = (n: number) => n.toLocaleString("en-US");
+
+/** What to tell someone about the leads in the campaign they picked. Null while the count is unknown or too old to trust. */
+export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string): LeadsNote | null {
+  if (!leads || !leads.ok || !leads.fresh) return null;
+  const row = leads.campaigns.find((c) => c.id === campaign);
+  if (!row) return null;
+  const where = campaignLabel(campaign);
+  if (row.ready > 0) return { empty: false, text: `${count(row.ready)} ${row.ready === 1 ? "lead" : "leads"} ready to call in ${where}.` };
+  if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
+  if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
+  return { empty: true, text: `No leads left to call in ${where} right now. All ${count(row.leads)} have been called or are outside calling hours, so nothing will ring.` };
+}
+
+export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number };
+export type FloorSeat = {
+  user_id: string; name: string; mine: boolean; dialer_user: string; on: boolean; can_switch: boolean;
+  campaigns: string[]; states: string[]; status: string; status_at: string | null;
+  calls_today: number; talk_today: number; access_sent_at: string | null;
+};
+export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };
+
+/** One state's line in the owner's menu. */
+export function campaignStanding(c: FloorCampaign): { tone: "live" | "idle" | "off"; text: string } {
+  if (c.active && c.dialable > 0) return { tone: "live", text: `On. ${count(c.dialable)} ready to call` };
+  if (c.active && c.total > 0) return { tone: "idle", text: `On. None left to call (${count(c.total)} loaded)` };
+  if (c.active) return { tone: "idle", text: "On. No leads loaded" };
+  if (c.total > 0) return { tone: "off", text: `Off. ${count(c.total)} loaded, not switched on` };
+  return { tone: "off", text: "Off. No leads loaded" };
+}
+
+/** True when no state has a single lead: only the test line can dial. */
+export function noRealLeads(floor: DialerFloor | null | undefined): boolean {
+  if (!floor) return false;
+  const states = floor.campaigns.filter((c) => c.id !== "GXTEST");
+  return states.length > 0 && states.every((c) => c.total === 0);
+}
+
+/** What one agent is doing right now, in words. */
+export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" | "off"; text: string } {
+  if (!seat.on) return { tone: "off", text: "Seat off" };
+  const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
+  const clock = since === null ? "" : ` ${formatCallClock(since)}`;
+  if (seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
+  if (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved") return { tone: "live", text: "Wrapping up a call" };
+  if (seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };
+  if (seat.status === "paused") return { tone: "idle", text: "Signed in, paused" };
+  if (seat.campaigns.length === 0) return { tone: "idle", text: "Seat on. Opens when their state has leads" };
+  return { tone: "idle", text: "Seat on. Not signed in" };
+}
+
+/** Talk time today: "0m", "42m", "1h 05m". */
+export function talkToday(seconds: number): string {
+  const m = Math.floor(Math.max(0, seconds) / 60);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+
+/** "just now", "2 min ago": how old the dialer's count is. */
+export function countAge(takenAt: string | null, now: number): string {
+  if (!takenAt) return "not counted yet";
+  const sec = Math.max(0, Math.floor((now - new Date(takenAt).getTime()) / 1000));
+  if (sec < 90) return "counted just now";
+  if (sec < 3600) return `counted ${Math.floor(sec / 60)} min ago`;
+  return `counted ${Math.floor(sec / 3600)} h ago`;
+}
+

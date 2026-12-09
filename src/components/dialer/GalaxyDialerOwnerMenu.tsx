@@ -1,0 +1,119 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { campaignLabel, campaignStanding, countAge, noRealLeads, seatNow, talkToday, type DialerFloor } from "@/lib/galaxyDialer";
+
+type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+const client = supabase as unknown as { rpc: Rpc };
+const KEY = ["galaxy-dialer", "floor"];
+
+async function call(fn: string, args?: Record<string, unknown>): Promise<DialerFloor> {
+  const { data, error } = await client.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data as DialerFloor;
+}
+
+/**
+ * The owner's menu on Galaxy Dialer: leads in every state, who is on, and a switch per agent.
+ * Sam, 2026-12-09: "confirm leads are there give more of a menu and more options to get my team on it".
+ */
+export function GalaxyDialerOwnerMenu() {
+  const cache = useQueryClient();
+  const floor = useQuery({ queryKey: KEY, queryFn: () => call("galaxy_owner_dialer_floor"), refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
+  const move = useMutation({
+    mutationFn: (seat: { user: string; on: boolean }) => call("galaxy_owner_dialer_seat", { p_user_id: seat.user, p_on: seat.on }),
+    onSuccess: (data) => cache.setQueryData(KEY, data),
+  });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  if (floor.isLoading) return <p className="gdm__note"><Loader2 className="mr-2 inline size-4 animate-spin" aria-hidden />Asking the dialer.</p>;
+  if (floor.isError || !floor.data) {
+    return (
+      <div role="alert" className="gdm__note">
+        The team list did not load. Nothing was changed.
+        <button type="button" className="gdm__retry" onClick={() => void floor.refetch()}>Try again</button>
+      </div>
+    );
+  }
+  const data = floor.data;
+  const states = data.campaigns.filter((c) => c.id !== "GXTEST");
+  const test = data.campaigns.find((c) => c.id === "GXTEST");
+  const team = data.seats.filter((s) => s.can_switch);
+  const others = data.seats.filter((s) => !s.can_switch);
+  const waiting = team.filter((s) => s.on && s.campaigns.length === 0).length;
+
+  return (
+    <div className="gdm">
+      <p className={data.fresh ? "gdm__age" : "gdm__age gdm__age--old"}>
+        The dialer's own numbers, {countAge(data.taken_at, now)}.{data.fresh ? "" : " The dialer has not answered since, so these may be out of date."}
+      </p>
+      {noRealLeads(data) ? (
+        <p className="gdm__flag" role="status">
+          <b>No real leads are loaded yet.</b> Every state list is empty, so only the test line can dial. Leads go in once they have been checked against the do-not-call list.
+        </p>
+      ) : null}
+
+      <section aria-labelledby="gdm-leads">
+        <h3 id="gdm-leads" className="gdm__h">Leads by state</h3>
+        <ul className="gdm__rows">
+          {states.map((c) => {
+            const standing = campaignStanding(c);
+            return (
+              <li key={c.id} className="gdm__row">
+                <b className="gdm__name">{campaignLabel(c.id)}</b>
+                <span className={`gdm__state gdm__state--${standing.tone}`}>{standing.text}</span>
+                <span className={c.dialable > 0 ? "gdm__num" : "gdm__num gdm__num--zero"} aria-label={`${c.dialable} ready to call`}>{c.dialable.toLocaleString("en-US")}</span>
+              </li>
+            );
+          })}
+          {test ? (
+            <li className="gdm__row gdm__row--test">
+              <b className="gdm__name">Test line</b>
+              <span className={`gdm__state gdm__state--${campaignStanding(test).tone}`}>{test.total === 1 ? "On. One number: your own cell" : campaignStanding(test).text}</span>
+              <span className={test.dialable > 0 ? "gdm__num" : "gdm__num gdm__num--zero"} aria-label={`${test.dialable} ready to call`}>{test.dialable}</span>
+            </li>
+          ) : null}
+        </ul>
+      </section>
+
+      <section aria-labelledby="gdm-team">
+        <h3 id="gdm-team" className="gdm__h">Team seats</h3>
+        <ul className="gdm__rows">
+          {[...others, ...team].map((seat) => {
+            const state = seatNow(seat, now);
+            const busy = move.isPending && move.variables?.user === seat.user_id;
+            return (
+              <li key={seat.user_id} className="gdm__row gdm__row--seat">
+                <div className="gdm__who">
+                  <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
+                  <small>{seat.states.length ? seat.states.join(", ") : seat.campaigns.map(campaignLabel).join(", ") || "No state on file"}</small>
+                </div>
+                <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>
+                <span className="gdm__today">{seat.calls_today} {seat.calls_today === 1 ? "call" : "calls"} · {talkToday(seat.talk_today)}</span>
+                {seat.can_switch ? (
+                  <button
+                    type="button" role="switch" aria-checked={seat.on} aria-label={`Dialer seat for ${seat.name}`}
+                    className="gdm__switch" disabled={busy}
+                    onClick={() => move.mutate({ user: seat.user_id, on: !seat.on })}
+                  >
+                    <i aria-hidden />{busy ? "Saving" : seat.on ? "On" : "Off"}
+                  </button>
+                ) : <span className="gdm__fixed">Always on</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {move.isError ? <p role="alert" className="gdm__note">That switch did not save. Nothing was changed.</p> : null}
+        <p className="gdm__note">
+          Switch a seat on and the dialer opens for that agent the moment one of their states has leads. They get an email with the steps then.
+          {waiting > 0 ? ` ${waiting} ${waiting === 1 ? "seat is" : "seats are"} on and waiting for leads.` : ""}
+        </p>
+      </section>
+    </div>
+  );
+}

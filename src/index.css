@@ -2417,6 +2417,58 @@ select:focus {
 }
 .galaxy-dialer .galaxy-dialer__ghost,
 .galaxy-dialer .galaxy-dialer__select { height: 3.4rem; border-color: rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.06); color: #fff; }
+/* Leads line on the start screen and the waiting screen: the dialer's own count. */
+.galaxy-dialer__leads, .gcs__leads {
+  margin: 0; max-width: 40rem; border-radius: 0.6rem; border: 1px solid hsl(148 90% 45% / 0.45);
+  background: hsl(148 90% 45% / 0.1); padding: 0.5rem 0.9rem; font-size: 0.98rem; font-weight: 700; color: #39f58f;
+}
+.galaxy-dialer__leads--empty, .gcs__leads--empty { border-color: hsl(var(--gx-red) / 0.7); background: hsl(var(--gx-red) / 0.16); color: #fff; }
+.galaxy-dialer__pill--menu { cursor: pointer; border-color: hsl(var(--gx-red) / 0.7); background: hsl(var(--gx-red) / 0.22); color: #fff; }
+.galaxy-dialer__pill--menu:hover, .galaxy-dialer__pill--menu:focus-visible { background: hsl(var(--gx-red) / 0.4); }
+
+/* The owner's Team and leads menu. Red, green and white on black. */
+.gdm-dialog { --gx-red: 0 78% 46%; max-width: min(56rem, calc(100vw - 1rem)); border: 1px solid hsl(var(--gx-red) / 0.5); background: #0a0305; color: #fff; }
+.gdm__title { margin: 0; font-size: 1.5rem; font-style: italic; font-weight: 900; text-transform: uppercase; color: #fff; }
+.gdm { display: grid; gap: 1.1rem; }
+.gdm section { display: grid; gap: 0.5rem; }
+.gdm__h { margin: 0; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #ff5a5a; }
+.gdm__age { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.72); }
+.gdm__age--old { color: #fff; font-weight: 700; }
+.gdm__flag { margin: 0; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red) / 0.7); background: hsl(var(--gx-red) / 0.16); padding: 0.65rem 0.9rem; font-size: 0.95rem; color: #fff; }
+.gdm__rows { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.gdm__row {
+  display: grid; grid-template-columns: minmax(7rem, 1.1fr) minmax(0, 2fr) max-content; align-items: center; gap: 0.5rem 0.9rem;
+  border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); padding: 0.5rem 0.75rem;
+}
+.gdm__row--seat { grid-template-columns: minmax(8rem, 1.3fr) minmax(0, 1.6fr) max-content max-content; }
+.gdm__row--test { border-style: dashed; }
+.gdm__name { font-size: 0.98rem; font-weight: 800; color: #fff; }
+.gdm__who { display: grid; min-width: 0; }
+.gdm__who small { font-size: 0.75rem; color: rgb(255 255 255 / 0.68); overflow-wrap: anywhere; }
+.gdm__state { font-size: 0.88rem; color: rgb(255 255 255 / 0.8); }
+.gdm__state--live { color: #39f58f; font-weight: 700; }
+.gdm__state--off { color: rgb(255 255 255 / 0.66); }
+.gdm__num { min-width: 3.5ch; text-align: right; font-size: 1.2rem; font-weight: 900; font-variant-numeric: tabular-nums; color: #39f58f; }
+.gdm__num--zero { color: #fff; }
+.gdm__today { font-size: 0.8rem; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / 0.74); white-space: nowrap; }
+.gdm__fixed { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.66); }
+.gdm__switch {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; min-width: 5.6rem; justify-content: center;
+  border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.3); background: transparent; padding: 0.3rem 0.85rem;
+  font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; cursor: pointer;
+}
+.gdm__switch i { width: 0.6rem; height: 0.6rem; border-radius: 999px; background: hsl(var(--gx-red)); }
+.gdm__switch[aria-checked="true"] { border-color: #39f58f; background: hsl(148 90% 45% / 0.16); color: #39f58f; }
+.gdm__switch[aria-checked="true"] i { background: #39f58f; box-shadow: 0 0 0.6rem #39f58f; }
+.gdm__switch:disabled { opacity: 0.6; cursor: progress; }
+.gdm__note { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.74); }
+.gdm__retry { margin-left: 0.6rem; text-decoration: underline; color: #fff; }
+@media (max-width: 640px) {
+  .gdm__row, .gdm__row--seat { grid-template-columns: minmax(0, 1fr) max-content; }
+  .gdm__row .gdm__state { grid-column: 1 / -1; order: 3; }
+  .gdm__row--seat .gdm__today { grid-column: 1; order: 4; }
+}
+
 .galaxy-dialer__rules {
   display: flex;
   flex-wrap: wrap;

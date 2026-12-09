@@ -97,8 +97,9 @@ describe("AccessSwitchboard", () => {
     await screen.findByText("Giovannie Scott-Ortiz");
     const lines = (await screen.findAllByTestId("inactive-line")).map((l) => l.textContent);
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatch(/^Turned off for inactivity .*Slack and Discord were told\.$/);
-    expect(lines[1]).toMatch(/Slack and Discord are told as soon as the dialer is off/);
+    // rows that need a look (still switching off) are listed first, so match without relying on order
+    expect(lines.filter((l) => /^Turned off for inactivity .*Slack and Discord were told\.$/.test(l ?? ""))).toHaveLength(1);
+    expect(lines.join(" ")).toMatch(/Slack and Discord are told as soon as the dialer is off/);
     // a login that is off for another reason keeps its own note and gets no Back on
     expect(screen.getByText("Off with leads")).toBeInTheDocument();
     expect(screen.getAllByTestId("back-on")).toHaveLength(2);
@@ -134,5 +135,20 @@ describe("AccessSwitchboard", () => {
   it("the summary counts agent logins that are on and off", async () => {
     show(<AccessSummary />);
     expect(await screen.findByText(/2 agent logins on, 1 off/)).toBeInTheDocument();
+  });
+});
+
+describe("AccessSwitchboard filters", () => {
+  it("the Off tile shows only people whose dialer is off, grouped under one heading", async () => {
+    rpc.mockReset();
+    rpc.mockImplementation((fn: string) => Promise.resolve(fn === "dialer_access_board" ? { data: BOARD, error: null } : { data: {}, error: null }));
+    auth.isAdmin = true;
+    show(<AccessSwitchboard />);
+    await screen.findByText("Giovannie Scott-Ortiz");
+    expect(screen.getByText("Needs a look", { selector: "h3" })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("access-show-off"));
+    expect(screen.queryByText("Giovannie Scott-Ortiz")).toBeNull();
+    expect(screen.getByText("Wendell")).toBeInTheDocument();
+    expect(screen.getByText("Dialer off", { selector: "h3" })).toBeInTheDocument();
   });
 });

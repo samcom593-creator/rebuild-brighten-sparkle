@@ -1,0 +1,234 @@
+import { isDialablePhone } from "@/lib/phone";
+import { ageDays, nextOnboardingAction, phoenixDay, type OnboardingAgent } from "@/lib/ownerOnboarding";
+
+/**
+ * Call now, "My agents" lane (2026-12-09). The same one-person screen, for people already
+ * on the team who are not selling yet.
+ *
+ * Why: on 2026-12-09 the roster held 102 active licensed agents and 13 had posted a deal in
+ * the last 30 days. 40 were contracted and had never sold, 34 of those hired inside the last
+ * 30 days, and 32 had never had an owner check-in. The owner onboarding page listed all of it
+ * and nobody had ever logged a contact there. This lane puts one agent on screen, licensed
+ * and closest to a first deal first, and one tap records the check-in through
+ * owner_log_onboarding_contact().
+ *
+ * Pure: who is stuck where, the order, the counts and what each tap records.
+ */
+
+/** Agents with a posted deal in the last 30 days that fills the goal bar. */
+export const SELLING_AGENT_GOAL = 30;
+
+export const TEAM_TIERS = ["first_deal", "quiet", "not_contracted", "finishing_licence", "not_licensed"] as const;
+export type TeamTier = (typeof TEAM_TIERS)[number];
+
+export const TEAM_TIER_LABEL: Record<TeamTier, string> = {
+  first_deal: "Licensed · contracted · no first deal",
+  quiet: "Licensed · sold before · quiet 30 days",
+  not_contracted: "Licensed · not contracted yet",
+  finishing_licence: "Finished the course · needs the exam",
+  not_licensed: "Not licensed yet",
+};
+
+/** Where an active agent is stuck, or null when they are selling (or not active). */
+export function teamTierOf(agent: OnboardingAgent): TeamTier | null {
+  if (!agent.active) return null;
+  if (agent.deals_30d > 0) return null;
+  if (agent.license !== "licensed") {
+    return agent.license_step === "finished_course" || agent.license_step === "course_purchased"
+      ? "finishing_licence"
+      : "not_licensed";
+  }
+  if (agent.first_posted) return "quiet";
+  return agent.contracted || agent.on_ethos ? "first_deal" : "not_contracted";
+}
+
+export interface AgentContact {
+  phone: string | null;
+  state: string | null;
+}
+
+export interface TeamQueueItem {
+  agent: OnboardingAgent;
+  tier: TeamTier;
+  phone: string | null;
+  state: string | null;
+  /** What to get done on this call, from the same rules the onboarding page uses. */
+  ask: string;
+}
+
+function touchedOn(agent: OnboardingAgent, today: string): boolean {
+  return phoenixDay(agent.last_touch_at) === today;
+}
+
+const TIER_RANK: Record<TeamTier, number> = Object.fromEntries(TEAM_TIERS.map((t, i) => [t, i])) as Record<TeamTier, number>;
+
+function startDay(agent: OnboardingAgent): string {
+  return agent.hire_day ?? agent.record_day ?? "";
+}
+
+export interface TeamQueueOptions {
+  /** Checked in on this session: out of the queue until the next load confirms it. */
+  done?: ReadonlySet<string>;
+  /** Skipped this session: kept, but moved behind everyone else. */
+  skipped?: ReadonlySet<string>;
+}
+
+/**
+ * The calling order for the team. Only people with a number that can be dialled, not
+ * already checked in on today. Licensed and closest to a first deal first; inside a group
+ * the newest hire first (a new agent who hears nothing in week one is the one who leaves),
+ * except quiet producers, who go by most recent sale.
+ */
+export function buildTeamQueue(
+  agents: readonly OnboardingAgent[],
+  contacts: ReadonlyMap<string, AgentContact>,
+  today: string,
+  options: TeamQueueOptions = {},
+): TeamQueueItem[] {
+  const done = options.done ?? new Set<string>();
+  const skipped = options.skipped ?? new Set<string>();
+  const items: TeamQueueItem[] = [];
+  for (const agent of agents) {
+    const tier = teamTierOf(agent);
+    if (!tier || done.has(agent.id) || touchedOn(agent, today)) continue;
+    const contact = contacts.get(agent.id);
+    if (!contact || !isDialablePhone(contact.phone)) continue;
+    items.push({ agent, tier, phone: contact.phone, state: contact.state, ask: nextOnboardingAction(agent, today).text });
+  }
+  return items.sort((a, b) => {
+    const skipA = skipped.has(a.agent.id) ? 1 : 0;
+    const skipB = skipped.has(b.agent.id) ? 1 : 0;
+    if (skipA !== skipB) return skipA - skipB;
+    if (a.tier !== b.tier) return TIER_RANK[a.tier] - TIER_RANK[b.tier];
+    if (a.tier === "quiet") return (b.agent.last_posted ?? "").localeCompare(a.agent.last_posted ?? "");
+    return startDay(b.agent).localeCompare(startDay(a.agent));
+  });
+}
+
+export interface TeamCounts {
+  /** Active agents with a posted deal in the last 30 days. The number to take to 30. */
+  selling: number;
+  /** Active, not selling. */
+  stuck: number;
+  stuckLicensed: number;
+  byTier: Record<TeamTier, number>;
+  /** Stuck with no number on file that can be dialled. */
+  stuckNoPhone: number;
+  /** Stuck agents somebody checked in on today (Phoenix day). */
+  checkedToday: number;
+}
+
+export function teamCounts(
+  agents: readonly OnboardingAgent[],
+  contacts: ReadonlyMap<string, AgentContact>,
+  today: string,
+  done: ReadonlySet<string> = new Set(),
+): TeamCounts {
+  const byTier = Object.fromEntries(TEAM_TIERS.map((t) => [t, 0])) as Record<TeamTier, number>;
+  const out: TeamCounts = { selling: 0, stuck: 0, stuckLicensed: 0, byTier, stuckNoPhone: 0, checkedToday: 0 };
+  for (const agent of agents) {
+    if (!agent.active) continue;
+    if (agent.deals_30d > 0) {
+      out.selling += 1;
+      continue;
+    }
+    const tier = teamTierOf(agent);
+    if (!tier) continue;
+    out.stuck += 1;
+    out.byTier[tier] += 1;
+    if (agent.license === "licensed") out.stuckLicensed += 1;
+    if (!isDialablePhone(contacts.get(agent.id)?.phone)) out.stuckNoPhone += 1;
+    if (done.has(agent.id) || touchedOn(agent, today)) out.checkedToday += 1;
+  }
+  return out;
+}
+
+export const TEAM_TAPS = ["moving", "stuck", "no_answer", "voicemail", "wrong_number", "out"] as const;
+export type TeamTap = (typeof TEAM_TAPS)[number];
+
+export interface TeamTapDefinition {
+  tap: TeamTap;
+  label: string;
+  detail: string;
+  /** Ends the relationship: ask once before saving. */
+  confirm: boolean;
+  /** They picked up. */
+  reached: boolean;
+}
+
+export const TEAM_TAP_DEFINITIONS: readonly TeamTapDefinition[] = [
+  { tap: "moving", label: "On it", detail: "Reached, doing the step", confirm: false, reached: true },
+  { tap: "stuck", label: "Stuck", detail: "Reached, needs help", confirm: false, reached: true },
+  { tap: "no_answer", label: "No answer", detail: "Try again tomorrow", confirm: false, reached: false },
+  { tap: "voicemail", label: "Left voicemail", detail: "Try again tomorrow", confirm: false, reached: false },
+  { tap: "wrong_number", label: "Wrong number", detail: "Number is bad", confirm: false, reached: false },
+  { tap: "out", label: "They are out", detail: "Not coming back", confirm: true, reached: true },
+] as const;
+
+export function teamTapDefinition(tap: TeamTap): TeamTapDefinition {
+  return TEAM_TAP_DEFINITIONS.find((d) => d.tap === tap) ?? TEAM_TAP_DEFINITIONS[0];
+}
+
+export interface TeamTapPlan {
+  /** onboarding_contact_events.channel */
+  channel: "Phone";
+  /** onboarding_contact_events.outcome */
+  outcome: "Reached" | "No reply" | "Bad contact" | "Declined";
+  /** 1 to 500 characters: the database refuses an empty note. */
+  note: string;
+}
+
+const NOTE_MAX = 500;
+
+/** The check-in one tap records: the outcome, plus a note that says what the call was about. */
+export function planForTeamTap(tap: TeamTap, item: Pick<TeamQueueItem, "ask" | "tier">, extraNote = ""): TeamTapPlan {
+  const where = TEAM_TIER_LABEL[item.tier];
+  const base: Record<TeamTap, Pick<TeamTapPlan, "outcome" | "note">> = {
+    moving: { outcome: "Reached", note: `Reached. On it: ${item.ask}.` },
+    stuck: { outcome: "Reached", note: `Reached. Stuck, needs help: ${item.ask}.` },
+    no_answer: { outcome: "No reply", note: `No answer. (${where})` },
+    voicemail: { outcome: "No reply", note: `Left a voicemail. (${where})` },
+    wrong_number: { outcome: "Bad contact", note: "Wrong number." },
+    out: { outcome: "Declined", note: "Says they are out." },
+  };
+  const extra = extraNote.trim();
+  const note = (extra ? `${base[tap].note} ${extra}` : base[tap].note).replace(/\.\./g, ".").slice(0, NOTE_MAX);
+  return { channel: "Phone", outcome: base[tap].outcome, note };
+}
+
+/** "Hired 12 days ago", from the hire day or the day the record was made. */
+export function hiredAgo(agent: Pick<OnboardingAgent, "hire_day" | "record_day">, today: string): string {
+  const days = ageDays(today, agent.hire_day ?? agent.record_day);
+  if (days === null) return "Hire date unknown";
+  if (days === 0) return "Hired today";
+  if (days === 1) return "Hired yesterday";
+  // timeago-allow: ageDays() clamps at zero, so a future date reads as today, never negative.
+  if (days < 60) return `Hired ${days} days ago`;
+  return `Hired ${Math.floor(days / 30)} months ago`;
+}
+
+/** "Nobody has checked in", "Last check-in today", "Last check-in 6 days ago". */
+export function lastTouch(agent: Pick<OnboardingAgent, "last_touch_at">, today: string): string {
+  const days = ageDays(today, agent.last_touch_at);
+  if (days === null) return "Nobody has checked in";
+  if (days === 0) return "Last check-in today";
+  if (days === 1) return "Last check-in yesterday";
+  // timeago-allow: ageDays() clamps at zero, so a future date reads as today, never negative.
+  return `Last check-in ${days} days ago`;
+}
+
+export function teamOpenerFor(item: Pick<TeamQueueItem, "tier" | "agent">): string {
+  const name = item.agent.name.trim().split(/\s+/)[0] || "there";
+  switch (item.tier) {
+    case "first_deal":
+      return `${name}, it's Sam. You're contracted and ready. What's between you and your first deal this week?`;
+    case "quiet":
+      return `${name}, it's Sam. You've written business before. What happened these last few weeks?`;
+    case "not_contracted":
+      return `${name}, it's Sam. You're licensed, so let's get your contracting finished today. Where did it stop?`;
+    case "finishing_licence":
+      return `${name}, it's Sam. You finished the course. When is your exam?`;
+    case "not_licensed":
+      return `${name}, it's Sam. Checking in on your licence. Where are you at with the course?`;
+  }
+}

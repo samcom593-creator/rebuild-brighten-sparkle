@@ -7,7 +7,6 @@ import {
   CalendarCheck,
   ChevronRight,
   Clock,
-  Flame,
   Loader2,
   MessageSquare,
   PhoneCall,
@@ -17,6 +16,8 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trophy,
+  UserPlus,
+  Users,
   Voicemail,
   type LucideIcon,
 } from "lucide-react";
@@ -26,9 +27,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CountUp } from "@/components/ui/delight/CountUp";
 import { SoundToggle } from "@/components/ui/delight/SoundToggle";
 import { RecruitingWorkspaceNav } from "@/components/recruiting/RecruitingWorkspaceNav";
+import { GoalBar, ScoreTiles, TapButton, UpNext } from "@/components/recruiting/callNowParts";
+import { TeamCallLane } from "@/components/recruiting/TeamCallLane";
+import { useTeamCallNow } from "@/components/recruiting/useTeamCallNow";
+import { SELLING_AGENT_GOAL } from "@/lib/teamCallNow";
 import { useRecruitingWorklist, useWorklistMutations } from "@/components/pipeline/worklist/useRecruitingWorklist";
 import { celebrate, type CelebrationKind } from "@/lib/celebrate";
 import { playSoundEffect } from "@/hooks/useSoundEffects";
@@ -156,23 +160,6 @@ function saveStreak(state: StreakState) {
   }
 }
 
-function Ring({ value, target }: { value: number; target: number }) {
-  const r = 26;
-  const c = 2 * Math.PI * r;
-  const pct = Math.min(1, target > 0 ? value / target : 0);
-  return (
-    <svg viewBox="0 0 64 64" className="h-16 w-16 shrink-0 -rotate-90" aria-hidden="true">
-      <circle cx="32" cy="32" r={r} fill="none" strokeWidth="6" className="stroke-border" />
-      <circle
-        cx="32" cy="32" r={r} fill="none" strokeWidth="6" strokeLinecap="round"
-        className="call-now-ring stroke-success"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - pct)}
-      />
-    </svg>
-  );
-}
-
 function licenceChip(row: WorklistRow) {
   if (row.license_status === "licensed") return { label: "Licensed", className: "border-success/50 bg-success/15 text-success" };
   if (row.license_status === "pending") return { label: "Licence pending", className: "border-warning/50 bg-warning/15 text-warning" };
@@ -180,13 +167,129 @@ function licenceChip(row: WorklistRow) {
 }
 
 export default function RecruitCallNow() {
-  const { user } = useAuth();
-  const [searchParams] = useSearchParams();
-  const pinnedId = searchParams.get("person");
+  const { user, isAdmin } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // "My agents" reads owner-only data, so the lane exists for the owner alone.
+  const lane: "applicants" | "team" = isAdmin && searchParams.get("lane") === "team" ? "team" : "applicants";
   const worklist = useRecruitingWorklist(Boolean(user?.id));
-  const { recordOutcome } = useWorklistMutations();
-  const monthly = useMonthlyAgents(Boolean(user?.id));
+  const team = useTeamCallNow(user?.id, Boolean(isAdmin));
+  // The owner's bar is agents selling; anyone else, or the owner if that read fails, gets new agents this month.
+  const monthly = useMonthlyAgents(Boolean(user?.id) && (!isAdmin || Boolean(team.error)));
 
+  const [streak, setStreak] = useState<StreakState>(loadStreak);
+  const streakRef = useRef(streak);
+  const bump = useCallback(() => {
+    const next = bumpStreak(streakRef.current, new Date());
+    streakRef.current = next;
+    setStreak(next);
+    saveStreak(next);
+    return next;
+  }, []);
+  const breakIt = useCallback(() => {
+    const next = breakStreak(streakRef.current, new Date());
+    streakRef.current = next;
+    setStreak(next);
+    saveStreak(next);
+  }, []);
+
+  // A tick a minute keeps "their time", calling hours and due follow-ups honest while the page sits open.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const now = useMemo(() => new Date(clock), [clock]);
+
+  const rows = worklist.data?.rows;
+  const applicantsWaiting = useMemo(() => (rows ? buildCallQueue(rows, now).length : null), [rows, now]);
+
+  const pickLane = (next: "applicants" | "team") => {
+    const params = new URLSearchParams(searchParams);
+    if (next === "team") params.set("lane", "team");
+    else params.delete("lane");
+    params.delete("person");
+    setSearchParams(params, { replace: true });
+  };
+
+  const goal = team.counts
+    ? <GoalBar label="Agents selling" value={team.counts.selling} target={SELLING_AGENT_GOAL} detail="a posted deal in the last 30 days" />
+    : monthly.data
+      ? <GoalBar label="New agents this month" value={monthly.data.total} target={MONTHLY_AGENT_GOAL} detail={`${monthly.data.licensed} licensed`} />
+      : null;
+
+  return (
+    <div className="page-enter call-now w-full space-y-4 pb-24">
+      <RecruitingWorkspaceNav />
+
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <PhoneCall className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+            Call now
+          </h1>
+          <span className="block text-sm text-muted-foreground">Licensed first. One tap marks the call.</span>
+        </div>
+        <SoundToggle />
+      </header>
+
+      {isAdmin && (
+        <div role="group" aria-label="Who to call" className="grid grid-cols-2 gap-2">
+          {([
+            { key: "applicants", label: "Applicants", detail: "Applied", icon: UserPlus, count: applicantsWaiting },
+            { key: "team", label: "My agents", detail: "Not selling yet", icon: Users, count: team.ready ? team.queue.length : null },
+          ] as const).map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={lane === option.key}
+              onClick={() => pickLane(option.key)}
+              className={cn(
+                "call-now-tap flex min-h-[3.5rem] items-center gap-3 rounded-xl border px-3 py-2 text-left",
+                lane === option.key ? "border-primary bg-accent text-foreground" : "border-border bg-card text-foreground",
+              )}
+            >
+              <option.icon className={cn("h-5 w-5 shrink-0", lane === option.key ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-bold leading-tight">{option.label}</span>
+                <span className="block truncate text-xs text-muted-foreground">{option.detail}</span>
+              </span>
+              <span className="text-xl font-extrabold tabular-nums">{option.count === null ? "…" : option.count.toLocaleString()}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {lane === "team" ? (
+        <TeamCallLane team={team} streak={streak} bumpStreak={bump} breakStreak={breakIt} now={now} />
+      ) : (
+        <ApplicantLane
+          userId={user?.id}
+          worklist={worklist}
+          pinnedId={searchParams.get("person")}
+          now={now}
+          streak={streak}
+          bumpStreak={bump}
+          breakStreak={breakIt}
+          goal={goal}
+        />
+      )}
+    </div>
+  );
+}
+
+function ApplicantLane({
+  userId, worklist, pinnedId, now, streak, bumpStreak: bump, breakStreak: breakIt, goal,
+}: {
+  userId: string | undefined;
+  worklist: ReturnType<typeof useRecruitingWorklist>;
+  pinnedId: string | null;
+  now: Date;
+  streak: StreakState;
+  bumpStreak: () => StreakState;
+  breakStreak: () => void;
+  goal: React.ReactNode;
+}) {
+  const { recordOutcome } = useWorklistMutations();
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => new Set());
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [calledId, setCalledId] = useState<string | null>(null);
@@ -195,17 +298,9 @@ export default function RecruitCallNow() {
   const [confirmTap, setConfirmTap] = useState<CallTap | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastMarked, setLastMarked] = useState<{ id: string; name: string; label: string } | null>(null);
-  const [streak, setStreak] = useState<StreakState>(loadStreak);
-  // A tick a minute keeps "their time", calling hours and due follow-ups honest while the page sits open.
-  const [clock, setClock] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setClock(Date.now()), 60_000);
-    return () => window.clearInterval(id);
-  }, []);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
   const rows = worklist.data?.rows;
-  const now = useMemo(() => new Date(clock), [clock]);
   const queue = useMemo(
     () => (rows ? buildCallQueue(rows, now, { pinnedId, skipped }) : []),
     [rows, now, pinnedId, skipped],
@@ -214,7 +309,11 @@ export default function RecruitCallNow() {
 
   // The card stays on one person through a call even if the list reorders behind it.
   const current = useMemo(() => queue.find((q) => q.row.id === currentId) ?? queue[0] ?? null, [queue, currentId]);
-  const upNext = useMemo(() => queue.filter((q) => q.row.id !== current?.row.id).slice(0, 3), [queue, current]);
+  const upNext = useMemo(
+    () => queue.filter((q) => q.row.id !== current?.row.id).slice(0, 3)
+      .map((q) => ({ id: q.row.id, name: fullName(q.row), why: TIER_LABEL[q.tier] })),
+    [queue, current],
+  );
   const extras = usePersonExtras(current?.row.id ?? null);
 
   const resetCard = useCallback(() => {
@@ -254,9 +353,7 @@ export default function RecruitCallNow() {
         expectedLastOutcomeAt: row.last_contact_outcome_at,
         sourceSurface: "call_now",
       });
-      const nextStreak = bumpStreak(streak, new Date());
-      setStreak(nextStreak);
-      saveStreak(nextStreak);
+      const nextStreak = bump();
       const kind = cheerFor(tap, nextStreak.streak);
       if (kind) void celebrate(kind, control ?? cardRef.current);
       setLastMarked({ id: row.id, name: fullName(row), label: tapDefinition(tap).label });
@@ -288,9 +385,7 @@ export default function RecruitCallNow() {
     if (!current) return;
     const id = current.row.id;
     setSkipped((prev) => new Set(prev).add(id));
-    const broken = breakStreak(streak, new Date());
-    setStreak(broken);
-    saveStreak(broken);
+    breakIt();
     playSoundEffect("whoosh");
     advanceFrom(id);
   };
@@ -305,103 +400,27 @@ export default function RecruitCallNow() {
     void save(timeTap, at, control);
   };
 
-  const loading = !user?.id || worklist.isLoading;
+  const loading = !userId || worklist.isLoading;
   const saving = recordOutcome.isPending;
   const backendReady = worklist.data?.backendReady ?? true;
 
   return (
-    <div className="page-enter call-now w-full space-y-4 pb-24">
-      <RecruitingWorkspaceNav />
-
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <PhoneCall className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-            Call now
-          </h1>
-          <p className="text-sm text-muted-foreground">Licensed first. One tap marks the call.</p>
-        </div>
-        <SoundToggle />
-      </header>
-
-      <section aria-label="Scoreboard" className="grid grid-cols-4 gap-2 sm:gap-3">
-        <div className="call-now-tile min-w-0 rounded-xl border border-primary/40 bg-card p-2 sm:p-3">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">To mark</p>
-          <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-foreground sm:text-3xl">
-            <CountUp value={counts ? counts.unmarked : null} />
-          </p>
-          <span className="hidden text-xs text-muted-foreground sm:block">Take this to zero</span>
-        </div>
-        <div className="call-now-tile min-w-0 rounded-xl border border-success/40 bg-card p-2 sm:p-3">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Licensed</p>
-          <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-success sm:text-3xl">
-            <CountUp value={counts ? counts.unmarkedLicensed : null} />
-          </p>
-          <span className="hidden text-xs text-muted-foreground sm:block">Waiting on a call</span>
-        </div>
-        <div className="call-now-tile flex min-w-0 items-center gap-3 rounded-xl border border-success/40 bg-card p-2 sm:p-3">
-          <div className="hidden sm:block">
-            <Ring value={counts?.markedToday ?? 0} target={DAILY_MARK_TARGET} />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Today</p>
-            <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-success sm:text-3xl">
-              <CountUp value={counts ? counts.markedToday : null} />
-              <span className="text-sm font-semibold text-muted-foreground">/{DAILY_MARK_TARGET}</span>
-            </p>
-            <span className="hidden text-xs text-muted-foreground sm:block">
-              {counts ? `${counts.reachedToday} reached · ${counts.bookedToday} booked` : "Loading"}
-            </span>
-          </div>
-        </div>
-        <div className="call-now-tile min-w-0 rounded-xl border border-primary/40 bg-card p-2 sm:p-3">
-          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">In a row</p>
-          <p className="mt-0.5 flex items-center gap-1 text-2xl font-extrabold tabular-nums text-foreground sm:text-3xl">
-            <Flame
-              key={streak.streak}
-              className={cn("h-5 w-5 shrink-0 sm:h-7 sm:w-7", streak.streak > 0 ? "call-now-flame text-primary" : "text-muted-foreground")}
-              aria-hidden="true"
-            />
-            <CountUp value={streak.streak} />
-          </p>
-          <span className="hidden text-xs text-muted-foreground sm:block">Best today {streak.best}. A skip resets it.</span>
-        </div>
-      </section>
-      {/* A span, not a p: the workspace clamps small muted paragraphs and would override sm:hidden. */}
-      <span className="block text-xs text-muted-foreground sm:hidden">
-        {counts ? `${counts.reachedToday} reached · ${counts.bookedToday} booked today. Best run ${streak.best}.` : "Loading"}
-      </span>
-
-      {monthly.data && (
-        <section aria-label="Goal" className="rounded-xl border border-success/40 bg-card p-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="flex items-center gap-1.5 text-sm font-semibold">
-              <Trophy className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-              New agents this month
-            </p>
-            <p className="text-sm tabular-nums">
-              <span className="text-lg font-extrabold text-success">{monthly.data.total}</span>
-              <span className="text-muted-foreground"> of {MONTHLY_AGENT_GOAL} · {monthly.data.licensed} licensed</span>
-            </p>
-          </div>
-          <div
-            className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={MONTHLY_AGENT_GOAL}
-            aria-valuenow={Math.min(MONTHLY_AGENT_GOAL, monthly.data.total)}
-            aria-label="New agents this month"
-          >
-            <div
-              className="call-now-goal h-full rounded-full bg-success"
-              style={{ width: `${Math.min(100, (monthly.data.total / MONTHLY_AGENT_GOAL) * 100)}%` }}
-            />
-          </div>
-        </section>
-      )}
+    <>
+      <ScoreTiles
+        toDo={{ label: "To mark", value: counts ? counts.unmarked : null, hint: "Take this to zero" }}
+        licensed={{ label: "Licensed", value: counts ? counts.unmarkedLicensed : null, hint: "Waiting on a call" }}
+        today={{
+          value: counts ? counts.markedToday : null,
+          target: DAILY_MARK_TARGET,
+          hint: counts ? `${counts.reachedToday} reached · ${counts.bookedToday} booked` : "Loading",
+        }}
+        streak={streak}
+        summary={counts ? `${counts.reachedToday} reached · ${counts.bookedToday} booked today. Best run ${streak.best}.` : "Loading"}
+      />
+      {goal}
 
       {lastMarked && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" role="status">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground" role="status">
           <BadgeCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
           <span>
             <span className="font-semibold text-foreground">{lastMarked.name}</span> marked {lastMarked.label}.
@@ -409,14 +428,14 @@ export default function RecruitCallNow() {
           <Link to={personHref(lastMarked.id)} className="font-medium text-primary underline-offset-4 hover:underline">
             Change it
           </Link>
-        </p>
+        </span>
       )}
 
       {worklist.error ? (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/50 bg-card p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
           <div className="space-y-2">
-            <p>Could not load the call list: {errorMessage(worklist.error)}</p>
+            <span className="block">Could not load the call list: {errorMessage(worklist.error)}</span>
             <Button size="sm" variant="outline" className="h-11" onClick={() => void worklist.refetch()}>Try again</Button>
           </div>
         </div>
@@ -426,11 +445,11 @@ export default function RecruitCallNow() {
         <div className="rounded-2xl border border-success/40 bg-card p-8 text-center">
           <Trophy className="mx-auto h-10 w-10 text-success" aria-hidden="true" />
           <h2 className="mt-3 text-xl font-bold">Nobody left to call right now</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <span className="mt-1 block text-sm text-muted-foreground">
             {counts && counts.unmarkedNoPhone > 0
               ? `${counts.unmarkedNoPhone} unmarked people have no working phone number. They are on the call list to email.`
               : "Everyone with a working number is marked. New applicants show up here the moment they apply."}
-          </p>
+          </span>
           <Button asChild variant="outline" className="mt-4 h-11">
             <Link to="/dashboard/recruiting">Open the call list</Link>
           </Button>
@@ -461,20 +480,8 @@ export default function RecruitCallNow() {
         />
       )}
 
-      {upNext.length > 0 && (
-        <section aria-label="Up next" className="rounded-xl border border-border bg-card p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Up next</p>
-          <ul className="mt-1 divide-y divide-border">
-            {upNext.map((item) => (
-              <li key={item.row.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate font-medium">{fullName(item.row)}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{TIER_LABEL[item.tier]}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+      <UpNext items={upNext} />
+    </>
   );
 }
 
@@ -621,26 +628,17 @@ function CallCard({
           const Icon = TAP_ICON[def.tap];
           const win = WIN_TAPS.has(def.tap);
           const armed = confirmTap === def.tap;
-          const open = timeTap === def.tap;
           return (
-            <button
+            <TapButton
               key={def.tap}
-              type="button"
+              icon={<Icon className={cn("h-5 w-5 shrink-0", win ? "text-success" : def.tap === "do_not_contact" ? "text-destructive" : "text-primary")} aria-hidden="true" />}
+              label={armed ? "Tap again to confirm" : def.label}
+              detail={def.detail}
+              tone={win ? "win" : "plain"}
+              pressed={timeTap === def.tap || armed}
               disabled={saving || !backendReady}
-              aria-pressed={open || armed}
-              onClick={(event) => onTap(def.tap, event.currentTarget)}
-              className={cn(
-                "call-now-tap flex min-h-[4rem] items-center gap-3 rounded-xl border px-3 py-2 text-left disabled:opacity-50",
-                win ? "border-success/60 bg-success/15 text-foreground" : "border-border bg-background text-foreground",
-                (open || armed) && "ring-2 ring-primary",
-              )}
-            >
-              <Icon className={cn("h-5 w-5 shrink-0", win ? "text-success" : def.tap === "do_not_contact" ? "text-destructive" : "text-primary")} aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="block text-base font-bold leading-tight">{armed ? "Tap again to confirm" : def.label}</span>
-                <span className="block text-xs text-muted-foreground">{def.detail}</span>
-              </span>
-            </button>
+              onPress={(control) => onTap(def.tap, control)}
+            />
           );
         })}
       </div>

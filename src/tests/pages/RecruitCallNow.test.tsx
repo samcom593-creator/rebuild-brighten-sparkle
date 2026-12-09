@@ -11,9 +11,13 @@ const NOW = new Date("2026-12-09T18:00:00Z");
 type Row = Record<string, unknown>;
 const db: {
   rows: Row[];
+  /** The team: what owner_onboarding_dashboard() returns, and the phone book behind it. */
+  team: Row[];
+  profiles: Row[];
   rpcCalls: Array<{ fn: string; args: Record<string, unknown> | undefined }>;
   rpc: (fn: string, args?: Record<string, unknown>) => { data: unknown; error: { message: string; code?: string } | null };
-} = { rows: [], rpcCalls: [], rpc: () => ({ data: null, error: null }) };
+} = { rows: [], team: [], profiles: [], rpcCalls: [], rpc: () => ({ data: null, error: null }) };
+const auth = { current: { user: { id: ME }, isAdmin: true, isManager: false, isVa: false, isVaManager: false, isRecruiter: false } };
 
 function makeRow(id: string, patch: Row = {}): Row {
   return {
@@ -31,8 +35,9 @@ function makeRow(id: string, patch: Row = {}): Row {
 
 vi.mock("@/integrations/supabase/client", () => {
   function from(table: string) {
-    const q: Record<string, unknown> & { head: boolean; narrow: boolean; single: string | null; range_: [number, number] | null } =
-      { head: false, narrow: false, single: null, range_: null };
+    const q: Record<string, unknown> & {
+      head: boolean; narrow: boolean; single: string | null; range_: [number, number] | null; in_: { col: string; values: string[] } | null;
+    } = { head: false, narrow: false, single: null, range_: null, in_: null };
     const chain = (fn?: (...a: unknown[]) => void) => (...a: unknown[]) => { fn?.(...a); return q; };
     Object.assign(q, {
       select: chain((_c: unknown, opts: unknown) => { q.head = Boolean((opts as { head?: boolean } | undefined)?.head); }),
@@ -42,11 +47,18 @@ vi.mock("@/integrations/supabase/client", () => {
       }),
       neq: chain(() => { q.narrow = true; }),
       is: chain(), or: chain(), order: chain(), gte: chain(),
+      in: chain((col: unknown, values: unknown) => { q.in_ = { col: String(col), values: values as string[] }; }),
       range: chain((a: unknown, b: unknown) => { q.range_ = [a as number, b as number]; }),
       maybeSingle: () => Promise.resolve({ data: { city: "Mesa", motivation: null, years_experience: null, previous_company: "Sample Mutual", availability: null, licensed_states: null }, error: null }),
       then(resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) {
         let result: unknown;
-        if (table === "applications") {
+        const picked = (list: Row[]) => list.filter((r) => q.in_?.values.includes(String(r[q.in_.col])));
+        if (q.in_) {
+          // The team lane's phone book: agents -> their profile -> the application they came in on.
+          result = table === "agents"
+            ? { data: picked(db.team.map((a) => ({ id: a.id, profile_id: `p-${String(a.id)}`, user_id: null, source_application_id: null }))), error: null }
+            : { data: table === "profiles" ? picked(db.profiles) : [], error: null };
+        } else if (table === "applications") {
           result = q.head
             ? { data: null, error: null, count: q.narrow ? 0 : db.rows.length }
             : { data: db.rows.slice(q.range_?.[0] ?? 0, (q.range_?.[1] ?? 999) + 1), error: null };
@@ -65,15 +77,14 @@ vi.mock("@/integrations/supabase/client", () => {
       from,
       rpc: (fn: string, args?: Record<string, unknown>) => {
         db.rpcCalls.push({ fn, args });
-        return Promise.resolve(db.rpc(fn, args));
+        const answer = Promise.resolve(db.rpc(fn, args));
+        return Object.assign(answer, { abortSignal: () => answer });
       },
     },
   };
 });
 
-vi.mock("@/hooks/useAuth", () => ({
-  useAuth: () => ({ user: { id: ME }, isAdmin: true, isManager: false, isVa: false, isVaManager: false, isRecruiter: false }),
-}));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth.current }));
 vi.mock("@/components/recruiting/RecruitingWorkspaceNav", () => ({ RecruitingWorkspaceNav: () => null }));
 vi.mock("@/components/ui/delight/SoundToggle", () => ({ SoundToggle: () => null }));
 vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), prefersReducedMotion: () => true }));
@@ -81,6 +92,7 @@ vi.mock("@/hooks/useSoundEffects", () => ({ playSoundEffect: vi.fn(), useSoundEf
 
 import { celebrate } from "@/lib/celebrate";
 import RecruitCallNow from "@/pages/RecruitCallNow";
+import { makeOnboardingAgent } from "@/tests/fixtures/onboardingAgent";
 
 function renderAt(path = "/dashboard/recruiting/call-now") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -94,6 +106,8 @@ function renderAt(path = "/dashboard/recruiting/call-now") {
 }
 
 const outcomeCalls = () => db.rpcCalls.filter((c) => c.fn === "record_recruiting_outcome");
+const checkIns = () => db.rpcCalls.filter((c) => c.fn === "owner_log_onboarding_contact");
+const lanes = () => screen.getByRole("group", { name: "Who to call" });
 const cardName = () => screen.getByRole("heading", { level: 2 }).textContent;
 
 /** What the server sends back after a save: the same row, now marked, with its next step. */
@@ -120,7 +134,26 @@ beforeEach(() => {
     makeRow("fresh"),
     makeRow("lic", { license_status: "licensed" }),
   ];
-  db.rpc = (fn, args) => (fn === "record_recruiting_outcome" ? { data: savedRow(args), error: null } : { data: null, error: null });
+  auth.current = { ...auth.current, isAdmin: true, isManager: false };
+  // One agent selling, two licensed and stuck, one of them with no number on file.
+  db.team = [
+    makeOnboardingAgent("seller", { deals_30d: 2, first_posted: "2026-11-20", last_posted: "2026-12-05" }),
+    makeOnboardingAgent("rookie", { name: "Riley Rookie", hire_day: "2026-12-05" }),
+    makeOnboardingAgent("paper", { name: "Pat Paper", contracted: false, on_ethos: false, stage: "Licensed", hire_day: "2026-11-20" }),
+    makeOnboardingAgent("nophone", { name: "Nico Nophone", hire_day: "2026-12-08" }),
+  ] as unknown as Row[];
+  db.profiles = [
+    { id: "p-rookie", user_id: null, phone: "+16028675309", state: "AZ" },
+    { id: "p-paper", user_id: null, phone: "+14808675309", state: "AZ" },
+    { id: "p-nophone", user_id: null, phone: null, state: "AZ" },
+  ];
+  db.rpc = (fn, args) => {
+    if (fn === "record_recruiting_outcome") return { data: savedRow(args), error: null };
+    if (fn === "owner_onboarding_dashboard") {
+      return { data: { today: "2026-12-09", mgn_fetched_at: null, ethos_snapshot_on: null, production_degraded: false, agents: db.team, unmatched: [] }, error: null };
+    }
+    return { data: null, error: null };
+  };
   vi.mocked(celebrate).mockClear();
 });
 
@@ -136,8 +169,26 @@ describe("Call now", () => {
     expect(within(card).getByText("Licensed · nobody has called")).toBeTruthy();
     expect(within(card).getByRole("link", { name: "Call Sample LIC" }).getAttribute("href")).toBeTruthy();
     await waitFor(() => expect(within(card).getByText("Was with Sample Mutual")).toBeTruthy());
-    expect(screen.getByText("New agents this month")).toBeTruthy();
     expect(outcomeCalls()).toHaveLength(0);
+  });
+
+  it("shows the owner both lanes, with a count on each, and the agents-selling goal", async () => {
+    renderAt();
+    await waitFor(() => expect(screen.getByRole("progressbar", { name: "Agents selling" }).getAttribute("aria-valuenow")).toBe("1"));
+    expect(screen.getByRole("progressbar", { name: "Agents selling" }).getAttribute("aria-valuemax")).toBe("30");
+    await waitFor(() => expect(within(lanes()).getByRole("button", { name: /My agents/ }).textContent).toContain("2"));
+    expect(within(lanes()).getByRole("button", { name: /Applicants/ }).textContent).toContain("3");
+    expect(within(lanes()).getByRole("button", { name: /Applicants/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("New agents this month")).toBeNull();
+  });
+
+  it("gives everyone but the owner one lane and the new-agents goal, and never reads the roster", async () => {
+    auth.current = { ...auth.current, isAdmin: false, isManager: true };
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Sample LIC"));
+    await waitFor(() => expect(screen.getByText("New agents this month")).toBeTruthy());
+    expect(screen.queryByRole("group", { name: "Who to call" })).toBeNull();
+    expect(db.rpcCalls.some((c) => c.fn === "owner_onboarding_dashboard")).toBe(false);
   });
 
   it("marks a call in one tap, with a dated next step, and moves to the next person", async () => {
@@ -204,6 +255,57 @@ describe("Call now", () => {
     renderAt("/dashboard/recruiting/call-now?person=old");
     await waitFor(() => expect(cardName()).toBe("Sample OLD"));
     expect(screen.getByText("Opened from an alert")).toBeTruthy();
+  });
+
+  it("puts the newest licensed agent with no first deal on screen in the team lane, with the step to get done", async () => {
+    renderAt();
+    await waitFor(() => expect(within(lanes()).getByRole("button", { name: /My agents/ }).textContent).toContain("2"));
+    fireEvent.click(within(lanes()).getByRole("button", { name: /My agents/ }));
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    const card = screen.getByRole("article", { name: "Call Riley Rookie" });
+    expect(within(card).getByText("Licensed · contracted · no first deal")).toBeTruthy();
+    expect(within(card).getByText("Hired 4 days ago")).toBeTruthy();
+    expect(within(card).getByText("Nobody has checked in")).toBeTruthy();
+    expect(within(card).getByText(/Seat on My Leads and book the first field block/)).toBeTruthy();
+    expect(within(card).getByText(/1 more have no number/)).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Call Riley Rookie" }).getAttribute("href")).toBeTruthy();
+    expect(checkIns()).toHaveLength(0);
+  });
+
+  it("logs a team check-in in one tap, with what was typed, and moves to the next agent", async () => {
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    fireEvent.change(screen.getByLabelText("What is going on with them (optional)"), { target: { value: "Starts Monday" } });
+    fireEvent.click(screen.getByRole("button", { name: /On it/ }));
+    await waitFor(() => expect(checkIns()).toHaveLength(1));
+    const args = checkIns()[0].args ?? {};
+    expect(args).toMatchObject({ p_agent_id: "rookie", p_channel: "Phone", p_outcome: "Reached" });
+    expect(String(args.p_note)).toBe("Reached. On it: Seat on My Leads and book the first field block. Starts Monday");
+    expect(String(args.p_event_id)).toMatch(/^[0-9a-f-]{36}$/);
+    await waitFor(() => expect(cardName()).toBe("Pat Paper"));
+    expect(celebrate).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toContain("Riley Rookie logged: On it.");
+    expect(outcomeCalls()).toHaveLength(0);
+  });
+
+  it("needs a second tap before logging that an agent is out, and says why when the log is refused", async () => {
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    fireEvent.click(screen.getByRole("button", { name: /They are out/ }));
+    expect(checkIns()).toHaveLength(0);
+    const answer = db.rpc;
+    db.rpc = (fn, args) => (fn === "owner_log_onboarding_contact" ? { data: null, error: { message: "Owner access required" } } : answer(fn, args));
+    fireEvent.click(screen.getByRole("button", { name: /Tap again to confirm/ }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Owner access required"));
+    expect(cardName()).toBe("Riley Rookie");
+    expect(celebrate).not.toHaveBeenCalled();
+  });
+
+  it("says so when every agent with a number is checked in on", async () => {
+    db.team = db.team.filter((a) => a.id === "seller" || a.id === "nophone");
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(screen.getByText("Every agent with a number is checked in on")).toBeTruthy());
+    expect(screen.getByText("1 agents who are not selling have no phone number on file.")).toBeTruthy();
   });
 
   it("says so when nobody is left to call", async () => {

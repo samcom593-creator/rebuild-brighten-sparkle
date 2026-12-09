@@ -210516,6 +210516,7 @@ export type Database = {
       }
       my_lead_detail: { Args: { p_item: string }; Returns: Json }
       my_dialer_activity_today: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_readymode_login: { Args: Record<PropertyKey, never>; Returns: Json }
       my_lead_dial_tap: { Args: { p_item_id: string }; Returns: Json }
       my_lead_source_history: { Args: { p_item: string }; Returns: Json }
       my_lead_to_pipeline: { Args: { p_item: string }; Returns: Json }

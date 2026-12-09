@@ -1,6 +1,7 @@
+import { FinePrint } from "@/components/ui/fine-print";
 import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
 import { HomeTeamRecognition } from "@/components/leaderboard/TeamRecognitionTotal";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
 import {
@@ -31,7 +32,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { KPIStat } from "@/components/ui/kpi-stat";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/hooks/useAuth";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useDemoNumberFields } from "@/hooks/useDemoNumberFields";
@@ -321,6 +321,11 @@ export function ScoreboardIssuePaidStrip({ metrics, hidden = false }: { metrics:
 // MP-372: freshness line formatters. Dates are business dates (no tz shift);
 // the sync instant is shown on the Phoenix clock the rest of the card uses.
 const shortDate = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+/** "today", "yesterday" or "Dec 2": a raw 2026-12-08 made the owner do date math on every row. */
+const saleDay = (ymd: string, today: string) => {
+  const gap = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${ymd}T12:00:00Z`)) / 86_400_000);
+  return gap === 0 ? "today" : gap === 1 ? "yesterday" : shortDate(ymd);
+};
 const shortTime = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: PHOENIX_TZ });
 
 // Provenance chips. Amber means "this number is an assumption", never "bad".
@@ -634,6 +639,9 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
   // direct sellers group under "<Brand> — direct". Sorted by AP so the biggest agency leads.
   const agentGroups = useMemo(() => groupScoreboardAgents(data?.by_agent ?? []), [data]);
   const showGroupSubtotals = !control?.homeRecognition || agentGroups.length > 1;
+  // Who sold: every bar is measured against the top producer in the window, so teams compare on one scale.
+  const whoSoldTotal = agentGroups.reduce((sum, group) => sum + group.ap, 0);
+  const whoSoldTop = Math.max(1, ...(data?.by_agent ?? []).map((row) => row.ap));
 
   return (
     <Card className="dashboard-production overflow-hidden border-primary/35 bg-primary/[0.035]">
@@ -715,7 +723,9 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
             {/* One dominant total, with the overlapping scopes kept separate below it. */}
             <div className="dashboard-production__totals" data-admin={isAdmin}>
               {control?.homeRecognition && (
-                <HomeTeamRecognition key={user?.id + window.start + window.end + presenting} start={window.start} end={window.end} presenting={presenting} onBreakdown={() => setShowProductionBreakdown(true)}>
+                <HomeTeamRecognition key={user?.id + window.start + window.end + presenting} start={window.start} end={window.end} presenting={presenting} onBreakdown={() => setShowProductionBreakdown(true)}
+                  board={isAdmin}
+                  aside={isAdmin ? <p className="money-board__sub">Your own sales in these dates: <b className="is-green">{money(data.personal.ap)}</b> · {creditedPolicies(data.personal)}</p> : undefined}>
                   <details className="col-span-full rounded-xl border p-3">
                     <summary className="cursor-pointer font-medium">Agency breakdown</summary>
                     <ImoByAgency start={window.start} end={window.end} windowLabel={window.label} />
@@ -736,7 +746,8 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                   value={money(data.imo.ap)}
                 />
               )}
-              <KPIStat
+              {/* On the owner Home the personal figure rides inside the team graph; a lone tile left two empty boxes. */}
+              {!(isAdmin && control?.homeRecognition) && <KPIStat
                 detail={creditedPolicies(data.personal)}
                 icon={TrendingUp}
                 label="My personal production"
@@ -744,7 +755,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 tone="good"
                 unit="ALP"
                 value={money(data.personal.ap)}
-              />
+              />}
               {!control?.homeRecognition && <>
               <KPIStat
                 detail={`${policies(data.direct_team.policies)} · ${plural(data.direct_team.agents_current ?? data.direct_team.agents, "current direct agent")}`}
@@ -794,7 +805,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     <p className="dashboard-board-eyebrow"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Pace / current month</p>
                     <h3 className="dashboard-board-title">Month-end projections</h3>
                     {projectionDemo.isDemo && <Badge variant="outline" role="status">Demo figures</Badge>}
-                    <p className="mt-1 text-xs text-muted-foreground">{projectionDemo.isDemo ? "Demo" : "Recorded"} MTD pace · Phoenix time · {projectionData.scope_label}. Current month only; separate from the selected dates above.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{projectionData.scope_label} · this month</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <p className="text-[12px] text-muted-foreground">{projectionData.completed_calendar_days ?? "—"} completed days of {projectionData.days_in_month}</p>
@@ -854,7 +865,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                   </details>
                 )}
 
-                <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">{projectionData.basis}</p>
+                <FinePrint>
+                  <p>{projectionDemo.isDemo ? "Demo" : "Recorded"} MTD pace · Phoenix time · {projectionData.scope_label}. Current month only; separate from the selected dates above.</p>
+                  <p>{projectionData.basis}</p>
+                </FinePrint>
               </section>
               )}
               </QueryState>
@@ -883,7 +897,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                   </dl>
                   <MoneyMiniTrend hidden={blur.earnings} />
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">Estimated gross commission, not paid cash. Direct is your own policies; overrides are layered through your first hop.</p>
+                <FinePrint>
+                  <p>Estimated gross commission, not paid cash. Direct is your own policies; overrides are layered through your first hop.</p>
+                  <p>{data.earnings.basis}</p>
+                </FinePrint>
                 {unknownLevels > 0 && (
                   <p className="mt-3 text-xs text-muted-foreground">
                     Partial estimate: {unknownLevels} comp {unknownLevels === 1 ? "level" : "levels"} unknown, assumed {pct(data.comp.fallback_pct)}.
@@ -895,13 +912,12 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     {money(data.reconciliation.unlinked_ap ?? 0)} of production is earning you 0% override. Set their manager in the roster.
                   </p>
                 )}
-                <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{data.earnings.basis}</p>
               </div>
 
               {showGroupSubtotals && <div className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="dashboard-board-eyebrow">
-                    <Building2 className="h-3.5 w-3.5" /> Hierarchy / production ranks
+                    <Building2 className="h-3.5 w-3.5" /> Production by agency
                   </p>
                   <SectionEye on={blur.split} onToggle={() => toggleBlur("split")} label="agency split" />
                 </div>
@@ -941,7 +957,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 </div>
               )}
               <div className="flex items-center justify-between gap-2 px-4 pt-3">
-                <p className="text-sm font-semibold uppercase tracking-[0.08em] text-muted-foreground">Who sold · by agency</p>
+                <p className="dashboard-board-eyebrow"><Users className="h-3.5 w-3.5" aria-hidden="true" /> Who sold · by agency</p>
                 <div className="flex items-center gap-2">
                   <p className="hidden text-xs text-muted-foreground sm:block">{data.by_agent.filter(row => !row.external).length} producers · {agentGroups.length} agencies</p>
                   <SectionEye on={blur.names} onToggle={() => toggleBlur("names")} label="names" />
@@ -968,58 +984,51 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                   )}
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Agent</TableHead>
-                        <TableHead>Agency</TableHead>
-                        <TableHead className="text-right">Policy credits</TableHead>
-                        <TableHead className="text-right">ALP</TableHead>
-                        <TableHead className="text-right">Est. override</TableHead>
-                        <TableHead>Last sale</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {agentGroups.map((group) => {
-                        const collapsed = collapsedGroups[group.id];
-                        return (
-                        <Fragment key={group.id}>
-                        <TableRow
-                          className="cursor-pointer bg-muted/40 hover:bg-muted/70"
-                          onClick={() => setCollapsedGroups((c) => ({ ...c, [group.id]: !c[group.id] }))}
-                        >
-                          <TableCell colSpan={2} className="font-semibold text-foreground">
-                            <span className="inline-flex items-center gap-1.5">
-                              {collapsed ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-                              <Reveal on={blur.names}>{group.label}</Reveal>
-                              <span className="text-xs font-normal text-muted-foreground">· {group.rows.length}</span>
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">{group.policies.toLocaleString()}</TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums text-foreground">{showGroupSubtotals && money(group.ap)}</TableCell>
-                          <TableCell className="text-right tabular-nums text-muted-foreground">{money(group.est)}</TableCell>
-                          <TableCell />
-                        </TableRow>
-                        {!collapsed && group.rows.map((row) => (
-                        <TableRow data-testid="who-sold-row" key={row.agent_id}>
-                          <TableCell className="whitespace-nowrap pl-8 font-medium text-foreground">
-                            <Reveal on={blur.names}>{row.name}</Reveal>
-                            {row.is_self && <span className="ml-1.5 text-[11px] uppercase tracking-wide text-primary">you</span>}
-                          </TableCell>
-                          <TableCell><AgencyChip agency={row.agency} /></TableCell>
-                          <TableCell className="text-right tabular-nums">{row.policies.toLocaleString()}{!!row.assists && <span className="block text-xs text-muted-foreground">{row.assists} assisted</span>}</TableCell>
-                          <TableCell className="text-right tabular-nums">{money(row.ap)}</TableCell>
-                          <TableCell className="text-right tabular-nums text-foreground">{money(row.est_override)}</TableCell>
-                          <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{row.last_sale_date ?? "—"}</TableCell>
-                        </TableRow>
+                <ol className="who-sold" aria-label="Who sold, by agency">
+                  {agentGroups.map((group, groupIndex) => {
+                    const collapsed = collapsedGroups[group.id];
+                    const share = whoSoldTotal > 0 ? group.ap / whoSoldTotal * 100 : 0;
+                    const toggle = () => setCollapsedGroups((c) => ({ ...c, [group.id]: !c[group.id] }));
+                    return (
+                    <li key={group.id} className="who-sold__group" data-rank={groupIndex + 1}>
+                      {/* The whole header folds the group; a blurred name keeps its own click to reveal. */}
+                      <div className="who-sold__head" onClick={(event) => { if (!(event.target as HTMLElement).closest("button, [role='button']")) toggle(); }}>
+                        <span className="who-sold__rank" aria-hidden="true">{groupIndex + 1}</span>
+                        <div className="who-sold__team">
+                          <p className="who-sold__team-name"><Reveal on={blur.names}>{group.label}</Reveal></p>
+                          <p className="who-sold__meta">{plural(group.rows.length, "producer")} · {policies(group.policies)}{showGroupSubtotals && whoSoldTotal > 0 ? ` · ${share.toFixed(0)}% of the total` : ""}</p>
+                        </div>
+                        <div className="who-sold__figures">
+                          {showGroupSubtotals && <p className="who-sold__team-ap">{money(group.ap)}</p>}
+                          <p className="who-sold__meta">Est. override {money(group.est)}</p>
+                        </div>
+                        <button type="button" className="who-sold__toggle" aria-expanded={!collapsed}
+                          aria-label={`${collapsed ? "Show" : "Hide"} producers, group ${groupIndex + 1}`} onClick={toggle}>
+                          {collapsed ? <ChevronRight className="h-5 w-5" aria-hidden="true" /> : <ChevronDown className="h-5 w-5" aria-hidden="true" />}
+                        </button>
+                      </div>
+                      {!collapsed && <ol className="who-sold__rows">
+                        {group.rows.map((row, rowIndex) => (
+                          <li data-testid="who-sold-row" key={row.agent_id} className="who-sold__row">
+                            <span className="who-sold__pos" aria-hidden="true">{rowIndex + 1}</span>
+                            <div className="who-sold__who">
+                              <p className="who-sold__name">
+                                <Reveal on={blur.names}>{row.name}</Reveal>
+                                {row.is_self && <span className="who-sold__you">you</span>}
+                                {/vantage/i.test(row.agency) && <AgencyChip agency={row.agency} />}
+                              </p>
+                              <p className="who-sold__meta">{policies(row.policies)}{row.assists ? ` · ${row.assists} assisted` : ""}{row.last_sale_date ? ` · last sale ${saleDay(row.last_sale_date, businessToday)}` : ""}</p>
+                            </div>
+                            <span className="who-sold__bar" aria-hidden="true"><span style={{ width: `${row.ap > 0 ? Math.max(row.ap / whoSoldTop * 100, 1.5) : 0}%` }} /></span>
+                            <p className="who-sold__override"><span>Est. override</span>{money(row.est_override)}</p>
+                            <p className="who-sold__ap">{money(row.ap)}</p>
+                          </li>
                         ))}
-                        </Fragment>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
+                      </ol>}
+                    </li>
+                    );
+                  })}
+                </ol>
               )}
             </div>
           </>

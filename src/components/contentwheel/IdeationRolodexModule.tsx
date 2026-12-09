@@ -30,7 +30,7 @@ type IdeaRow = {
 
 const STATUS_ORDER = ["backlog","queued","scripted","shot","sequenced","testing","posted","iterating","vault","killed"];
 const STATUS_COLORS: Record<string, string> = {
-  backlog: "bg-zinc-700/40 text-zinc-300",
+  backlog: "bg-muted/60 text-zinc-300",
   queued: "bg-amber-500/20 text-amber-300 border-amber-500/40",
   scripted: "bg-info/20 text-info border-info/30",
   shot: "bg-info/20 text-info border-info/30",
@@ -38,7 +38,7 @@ const STATUS_COLORS: Record<string, string> = {
   testing: "bg-orange-500/20 text-orange-300 border-orange-500/40",
   posted: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
   iterating: "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40",
-  vault: "bg-zinc-600/30 text-muted-foreground",
+  vault: "bg-muted/60 text-muted-foreground",
   killed: "bg-rose-700/20 text-rose-300 border-rose-700/40",
 };
 
@@ -165,8 +165,8 @@ export function IdeationRolodexModule() {
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] uppercase tracking-[0.12em] mb-2">
                     {idea.cw_pillars && <Badge variant="outline" className="text-amber-300 border-amber-500/40">{idea.cw_pillars.code} {idea.cw_pillars.name}</Badge>}
-                    <Badge variant="outline" className={idea.audience === "icp" ? "border-emerald-500/40 text-emerald-300" : "border-zinc-600 text-muted-foreground"}>{idea.audience}</Badge>
-                    <Badge className={STATUS_COLORS[idea.status] ?? "bg-zinc-700/40 text-zinc-300"}>{idea.status}</Badge>
+                    <Badge variant="outline" className={idea.audience === "icp" ? "border-emerald-500/40 text-emerald-300" : "border-border text-muted-foreground"}>{idea.audience}</Badge>
+                    <Badge className={STATUS_COLORS[idea.status] ?? "bg-muted/60 text-zinc-300"}>{idea.status}</Badge>
                     {idea.cw_dogmas && <Badge variant="outline" className="text-rose-300/80 border-rose-500/30">D{String(idea.cw_dogmas.number).padStart(2, "0")}</Badge>}
                     <span className="text-muted-foreground">· {formatDistanceToNow(parseISO(idea.created_at), { addSuffix: true })}</span>
                   </div>

@@ -41,6 +41,7 @@ import { toast } from "sonner";
 import { productionCardFilename, renderProductionCardBlob } from "@/lib/productionCard";
 import { sharePng } from "@/lib/winPostCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
+import { MyDialerLogin } from "@/components/dashboard/MyDialerLogin";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useAgentMomentum } from "@/hooks/useAgentMomentum";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -655,6 +656,8 @@ export default function AgentCommandDashboard() {
           ) : <p className="text-sm text-muted-foreground">Loading today’s calls…</p>}
         </GlassCard>
       )}
+
+      {agentId && !isAdmin && <MyDialerLogin />}
 
       {agentId && meAgent?.license_status !== "licensed" ? (
         <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -2494,7 +2497,7 @@ function AgencyCommandView() {
             rose:    { border: "border-rose-500/30",    bg: "bg-rose-500/[0.06]",    text: "text-rose-700 dark:text-rose-300",       chip: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30" },
             amber:   { border: "border-rose-500/30",   bg: "bg-rose-500/[0.06]",   text: "text-rose-700 dark:text-rose-300",     chip: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30" },
             emerald: { border: "border-emerald-500/30", bg: "bg-emerald-500/[0.06]", text: "text-emerald-700 dark:text-emerald-300", chip: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30" },
-            slate:   { border: "border-slate-500/30",   bg: "bg-slate-500/[0.06]",   text: "text-slate-700 dark:text-slate-300",     chip: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30" },
+            slate:   { border: "border-border",   bg: "bg-muted-foreground/50/[0.06]",   text: "text-slate-700 dark:text-slate-300",     chip: "bg-muted/60 text-slate-700 dark:text-slate-300 border-border" },
           };
           const t = tones[tone];
           // UNCONTACTED gets an urgent pulse — Sam: "make uncontacted more animated"
@@ -2529,7 +2532,7 @@ function AgencyCommandView() {
                       <Link
                         key={a.id}
                         to={`/dashboard/applicants?lead=${a.id}`}
-                        className="flex items-center gap-2 text-12 group hover:bg-white/30 dark:hover:bg-black/20 rounded-lg px-1.5 py-1 transition-colors"
+                        className="flex items-center gap-2 text-12 group hover:bg-muted-foreground/50 dark:hover:bg-black/20 rounded-lg px-1.5 py-1 transition-colors"
                       >
                         <span className={`h-6 w-6 rounded-full text-[11px] font-bold flex items-center justify-center ${t.chip}`}>
                           {initials.toUpperCase()}
@@ -2540,7 +2543,7 @@ function AgencyCommandView() {
                     );
                   })}
                   {items.length > 10 && (
-                    <Link to={href} className={`block text-12 ${t.text} hover:bg-white/30 dark:hover:bg-black/30 rounded-lg px-2 py-1.5 font-bold text-center border ${t.border} mt-2`}>
+                    <Link to={href} className={`block text-12 ${t.text} hover:bg-muted-foreground/50 dark:hover:bg-black/30 rounded-lg px-2 py-1.5 font-bold text-center border ${t.border} mt-2`}>
                       + {(items.length - 10).toLocaleString()} more · click to see all {items.length.toLocaleString()} →
                     </Link>
                   )}
@@ -2829,7 +2832,7 @@ function AgencyCommandView() {
                   >
                     <span className={`h-7 w-7 rounded-lg text-[13px] font-black flex items-center justify-center shrink-0 ${
                       i === 0 ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/40" :
-                      i === 1 ? "bg-slate-400/15 text-slate-200" :
+                      i === 1 ? "bg-muted/60 text-slate-200" :
                       i === 2 ? "bg-rose-700/20 text-rose-400" :
                       "bg-white/[0.04] text-white/50"
                     }`}>
@@ -2886,7 +2889,7 @@ function AgencyCommandView() {
                 <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-2">Agency funnel</p>
                 <FunnelStrip
                   steps={[
-                    { label: "Active applications", value: c?.total_applications ?? 0, color: "bg-slate-500" },
+                    { label: "Active applications", value: c?.total_applications ?? 0, color: "bg-muted-foreground/50" },
                     { label: "Contracts signed · MTD", value: c?.paid_mtd ?? 0,        color: "bg-emerald-500" },
                     { label: "Apps this week",      value: c?.apps_wtd ?? 0,           color: "bg-rose-500" },
                     { label: "Uncontacted >24h",    value: c?.uncontacted_24h ?? 0,    color: "bg-rose-500" },
@@ -3131,7 +3134,7 @@ function AgencyCommandView() {
                             <div
                               // stable-key-allow:fixed-4-bar-sparkline
                               key={i}
-                              className={`w-1.5 rounded-sm ${i === 3 ? (dropped ? "bg-rose-500" : "bg-teal-400") : "bg-slate-500"}`}
+                              className={`w-1.5 rounded-sm ${i === 3 ? (dropped ? "bg-rose-500" : "bg-teal-400") : "bg-muted-foreground/50"}`}
                               style={{ height: `${Math.max(2, (v / trendMax) * 100)}%` }}
                               title={`Week ${['-3','-2','-1','now'][i]}: ${fmtUsd(v, true)}`}
                             />
@@ -3173,9 +3176,9 @@ function AgencyCommandView() {
               <li key={a.agent_id} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/60">
                 <span className={`h-6 w-6 rounded-md text-[12px] font-black flex items-center justify-center shrink-0 ${
                   i === 0 ? "bg-rose-500/20 text-rose-400 border border-rose-500/50"
-                    : i === 1 ? "bg-slate-400/20 text-muted-foreground"
+                    : i === 1 ? "bg-muted/60 text-muted-foreground"
                     : i === 2 ? "bg-rose-500/10 text-rose-400"
-                    : "bg-white/5 text-muted-foreground"
+                    : "bg-muted/60 text-muted-foreground"
                 }`}>
                   {i + 1}
                 </span>
@@ -3425,7 +3428,7 @@ function CarrierMixPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <Skeleton className="h-40 w-full bg-white/5" />
+          <Skeleton className="h-40 w-full bg-muted/60" />
         ) : !data || chartData.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">First deal opens the board</p>
@@ -3513,7 +3516,7 @@ function TopMoversPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-white/5" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-muted/60" />)}</div>
         ) : data.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Momentum starts Monday</p>
@@ -3525,7 +3528,7 @@ function TopMoversPanel({ data, loading }: {
               const initials = m.name.split(" ").filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
               const pctClass = m.delta > 0 ? "text-emerald-300 bg-emerald-500/15 border-emerald-400/30"
                 : m.delta < 0 ? "text-rose-300 bg-rose-500/15 border-rose-400/30"
-                : "text-white/60 bg-white/5 border-white/10";
+                : "text-white/60 bg-muted/60 border-white/10";
               const pctText = m.pct == null ? "NEW" : `${m.delta >= 0 ? "+" : ""}${m.pct.toFixed(0)}%`;
               return (
                 <li key={m.agentId} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
@@ -3605,7 +3608,7 @@ function ConversionFunnelPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-white/5" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-muted/60" />)}</div>
         ) : !data || data.created === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Funnel boots on first application</p>
@@ -3629,7 +3632,7 @@ function ConversionFunnelPanel({ data, loading }: {
                       )}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div className="h-2 rounded-full bg-muted/60 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-emerald-500 transition-all"
                       style={{ width: `${Math.max(2, s.pctOfTop)}%` }}
@@ -3673,7 +3676,7 @@ function ActivityFeedPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-white/5" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-muted/60" />)}</div>
         ) : data.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Inbox zero. Hold the Standard.</p>
@@ -3744,7 +3747,7 @@ function SourceRoiPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-white/5" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-muted/60" />)}</div>
         ) : data.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Tag your sources, win the funnel</p>
@@ -3758,7 +3761,7 @@ function SourceRoiPanel({ data, loading }: {
               return (
                 <div key={r.source} className="grid grid-cols-12 items-center gap-2 text-[12px]">
                   <div className="col-span-3 truncate text-white/80 font-medium">{TITLE_CASE(r.source)}</div>
-                  <div className="col-span-5 h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div className="col-span-5 h-2 rounded-full bg-muted/60 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${isWinner ? "bg-emerald-400" : "bg-rose-500/60"}`}
                       style={{ width: `${Math.max(3, widthPct)}%` }}
@@ -3811,7 +3814,7 @@ function MoneyFlowPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-3 gap-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-16 bg-white/5" />)}</div>
+          <div className="grid grid-cols-3 gap-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-16 bg-muted/60" />)}</div>
         ) : !data || data.count === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Wire the ledger, watch it flow</p>

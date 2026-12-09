@@ -46,6 +46,7 @@ export function CelebrationSpotlight({ kind, title, children, people = [], onDis
           {children}
           <p className="celebration-takeover-powerup" aria-hidden="true">{isHire ? "⚡ Team power-up" : isShare ? "🤝 Assist · split on the board" : "⚡ Power-up · on the board"}</p>
         </div>
+        <span className="celebration-takeover-timer" aria-hidden="true" />
         <button className="celebration-spotlight-dismiss" type="button" aria-label={`Dismiss ${kind} celebration`} onClick={onDismiss}>
           <X aria-hidden="true" size={20} />
         </button>

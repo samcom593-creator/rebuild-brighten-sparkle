@@ -27,12 +27,15 @@ import {
   type DialerCommand,
   type LeadCard,
   type PendingMove,
+  type LeadsNote,
 } from "@/lib/galaxyDialer";
 import { formatPhoneDisplay } from "@/lib/phone";
 
 type Props = {
   session: { login: string; pass: string };
   agentName: string;
+  /** What the dialer's own count says about the leads in this campaign. Null when unknown. */
+  leadsNote?: LeadsNote | null;
   /** Start over from the Start button (new sign-in). */
   onRestart: () => void;
   /** Show or hide the dialer's own page underneath (transfers, keypad). */
@@ -70,7 +73,7 @@ function defaultCallbackValue(): string {
  * Galaxy's own call screen (MP-311). One thing on screen at a time: start, dialing, the person on the line, the outcome.
  * The dialer's agent page runs underneath and never shows unless the agent opens "More controls".
  */
-export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, onToggleEngine }: Props) {
+export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine }: Props) {
   const feed = useDialerState(session.login, true);
   const now = useNow();
   const [pending, setPending] = useState<PendingMove | null>(null);
@@ -404,6 +407,7 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
         {savedOutcome ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
         <h2 className="gcs__headline">{callsTaken > 0 ? "Paused." : "You're in."}<span>Ready when you are.</span></h2>
         <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
+        {leadsNote ? <p className={leadsNote.empty ? "gcs__leads gcs__leads--empty" : "gcs__leads"} role="status">{leadsNote.text}</p> : null}
         <button type="button" className="gcs__btn gcs__btn--go" onClick={startCalling}><PhoneCall className="size-6" aria-hidden />Start calling</button>
       </div>
     );
@@ -411,9 +415,13 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
     body = (
       <div className="gcs__center">
         {savedOutcome && now - savedOutcome.at < 12_000 ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
-        <div className="gcs__ring gcs__ring--pulse" aria-hidden><Phone className="size-10" /></div>
-        <h2 className="gcs__headline">Dialing for you</h2>
-        <p className="gcs__sub">Stay on your headset. The next person who answers comes straight to you.</p>
+        <div className={leadsNote?.empty ? "gcs__ring" : "gcs__ring gcs__ring--pulse"} aria-hidden><Phone className="size-10" /></div>
+        {/* Sam, 2026-12-09: "im on 1 min still not 1 call". The campaign was empty and this screen kept saying it was dialing. */}
+        <h2 className="gcs__headline">{leadsNote?.empty ? "Nothing to dial" : "Dialing for you"}</h2>
+        {leadsNote?.empty
+          ? <p className="gcs__leads gcs__leads--empty" role="alert">{leadsNote.text}</p>
+          : <p className="gcs__sub">Stay on your headset. The next person who answers comes straight to you.</p>}
+        {leadsNote && !leadsNote.empty ? <p className="gcs__leads" role="status">{leadsNote.text}</p> : null}
         <p className="gcs__clock" aria-label="Time waiting">{formatCallClock(waitedSec)}</p>
         <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
       </div>

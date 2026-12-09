@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, PhoneCall, ShieldCheck, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
+import { useAgentIdentity } from "@/hooks/useAgentIdentity";
+import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +15,7 @@ import {
   dialerLoginFields,
   postDialerLogin,
   probeDialer,
+  spokenName,
   type DialerSession,
 } from "@/lib/galaxyDialer";
 
@@ -57,13 +61,19 @@ async function loadSession(): Promise<DialerSession> {
 }
 
 /**
- * Galaxy Dialer (MP-311 pilot). The agent picks a state, presses Start, and the dialer's own agent
- * screen opens here already signed in. Calls run through the browser phone inside the frame.
+ * Galaxy Dialer (MP-311 pilot). The agent picks a state and presses Start. The dialer's own agent page signs in
+ * inside the frame and runs the phone; Galaxy's call screen sits over it, so the agent only ever sees ours.
  */
 export default function GalaxyDialer() {
   const session = useQuery({ queryKey: ["galaxy-dialer-session"], queryFn: loadSession, staleTime: 5 * 60_000, retry: 1 });
   const [campaign, setCampaign] = useState<string>("");
   const [started, setStarted] = useState(false);
+  const [round, setRound] = useState(0);
+  const [engineShown, setEngineShown] = useState(false);
+  const { user } = useAuth();
+  const me = useAgentIdentity();
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const agentName = spokenName(me.identity?.status === "resolved" ? me.identity.row.display_name : null, meta.full_name, meta.name, meta.first_name);
   const [reach, setReach] = useState<"checking" | "ok" | "blocked">("checking");
   const frameRef = useRef<HTMLIFrameElement>(null);
   const shellRef = useRef<HTMLElement>(null);
@@ -86,7 +96,15 @@ export default function GalaxyDialer() {
     posted.current = true;
     const box = frameRef.current.getBoundingClientRect();
     postDialerLogin(FRAME_NAME, dialerLoginFields(data, chosen, { width: box.width, height: box.height }));
-  }, [started, data, chosen]);
+  }, [started, data, chosen, round]);
+
+  // Start again: a new frame and a new sign-in, from the Start button.
+  const restart = () => {
+    posted.current = false;
+    setEngineShown(false);
+    setStarted(false);
+    setRound((n) => n + 1);
+  };
 
   const live = started && data?.ok;
   const shell = (body: ReactNode) => (
@@ -129,12 +147,20 @@ export default function GalaxyDialer() {
     );
   }
 
-  if (started) {
+  if (started && data?.ok) {
     return shell(
-      <>
-        <iframe ref={frameRef} name={FRAME_NAME} title="Galaxy Dialer" allow={DIALER_FRAME_ALLOW} className="galaxy-dialer__frame" />
-        <p className="galaxy-dialer__foot">Done for the day? Press Log out inside the dialer before you close this tab.</p>
-      </>,
+      <div className="galaxy-dialer__stage">
+        {/* The phone lives in this frame. It stays loaded and in view under our screen, so its timers keep running. */}
+        <iframe key={round} ref={frameRef} name={FRAME_NAME} title="Dialer phone" allow={DIALER_FRAME_ALLOW} className="galaxy-dialer__frame" tabIndex={engineShown ? 0 : -1} aria-hidden={!engineShown} />
+        <GalaxyCallScreen
+          key={`screen-${round}`}
+          session={{ login: data.login, pass: data.pass }}
+          agentName={agentName}
+          onRestart={restart}
+          engineShown={engineShown}
+          onToggleEngine={() => setEngineShown((v) => !v)}
+        />
+      </div>,
     );
   }
 

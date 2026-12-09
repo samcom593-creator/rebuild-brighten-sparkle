@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-09T19:58:43.529Z
+Generated: 2026-12-09T20:08:01.197Z
 Repository: `/Users/samjames/projects/galaxy-spotlight`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **270**
-- Configured in `config.toml`: **271**
+- Total Local Edge Functions: **271**
+- Configured in `config.toml`: **272**
 - Invoked Edge Functions in Source: **104**
-- Invoked RPC Calls in Source: **434**
-- SQL Functions in Migrations: **1381**
+- Invoked RPC Calls in Source: **438**
+- SQL Functions in Migrations: **1386**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -93,6 +93,7 @@ Repository: `/Users/samjames/projects/galaxy-spotlight`
 | `detect-ghosted-applicants` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `detect-inactive-agents` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `detect-production-gaps` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `dialer-hook` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `discord-webhook-notify` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `ethos-consumer-campaign` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `ethos-sheet-sync` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -294,6 +295,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **434**
-- Also declared in this commit's migrations: **426**
+- Invoked RPCs: **438**
+- Also declared in this commit's migrations: **430**
 - Declared only in the database: **8**

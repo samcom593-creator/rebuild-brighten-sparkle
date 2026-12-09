@@ -441,7 +441,7 @@ export default function AgentCommandDashboard() {
     <div className="page-enter px-4 sm:px-6 pb-6 space-y-5">
       {/* ── HERO ─────────────────────────────────────────────── */}
       <PageHeader
-        eyebrow={`${stats?.agent_code ?? "—"} · ${stats?.license_status ?? "unlicensed"}`}
+        eyebrow={[stats?.agent_code?.trim(), stats?.license_status ?? "unlicensed"].filter(Boolean).join(" · ")}
         eyebrowIcon={<ShieldCheck className="h-3 w-3" />}
         title={`Welcome back, ${displayName.split(" ")[0]}`}
         subtitle={

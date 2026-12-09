@@ -312,3 +312,7 @@ button.money-tile:focus-visible { outline: 2px solid var(--mb-gold); outline-off
 @keyframes money-rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes money-grow { from { transform: scaleY(.2); opacity: .2; } to { transform: none; opacity: 1; } }
 @keyframes money-grow-x { from { transform: scaleX(.1); } to { transform: none; } }
+
+/* night crawl 2026-12-09: phone earnings card labels and pace chip wrapped instead of clipped */
+.money-mini__split dt { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+.money-mini .money-chip { white-space: normal; max-width: 100%; line-height: 1.3; }

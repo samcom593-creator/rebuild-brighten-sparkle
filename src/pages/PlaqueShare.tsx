@@ -1,4 +1,5 @@
-import { safeSvgDataUrl } from "@/lib/svgDataUrl";
+import { withPlaquePhoto } from "@/lib/plaquePhoto";
+import { PlaqueArt } from "@/components/awards/PlaqueArt";
 import { useEffect, useState } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -104,7 +105,7 @@ export default function PlaqueShare() {
   };
 
   const downloadPng = async () => {
-    const src = safeSvgDataUrl(plaque?.image_png_url || plaque?.image_svg_url);
+    const src = await withPlaquePhoto(plaque?.image_png_url || plaque?.image_svg_url);
     if (!src) {
       toast.error("Image not ready yet");
       return;
@@ -127,7 +128,7 @@ export default function PlaqueShare() {
   };
 
   const shareNative = async () => {
-    const src = safeSvgDataUrl(plaque?.image_png_url || plaque?.image_svg_url);
+    const src = await withPlaquePhoto(plaque?.image_png_url || plaque?.image_svg_url);
     if (!src) return;
     try {
       if (navigator.share && (navigator as any).canShare) {
@@ -220,8 +221,8 @@ export default function PlaqueShare() {
         <div className="rounded-md overflow-hidden border border-white/10 bg-[#111]">
           {(plaque.image_png_url || plaque.image_svg_url) ? (
             <figure>
-              <img
-                src={safeSvgDataUrl(plaque.image_png_url || plaque.image_svg_url!)}
+              <PlaqueArt
+                src={plaque.image_png_url || plaque.image_svg_url}
                 alt={`${plaque.badge_label} plaque for ${plaque.agent_name}`}
                 className="w-full h-auto block"
               />

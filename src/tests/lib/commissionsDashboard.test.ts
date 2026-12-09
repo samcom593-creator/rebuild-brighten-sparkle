@@ -96,8 +96,10 @@ describe("commissionsDashboard: wording never dresses a missing rate as a figure
     expect(estText(null, true)).toBe("$0");
     expect(estText(1234.5, false)).toBe("Rate not on file");
     expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true })).toContain("Contract rate 85% (admin ui)");
-    expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true }, true)).toBe("You are on a 85% contract. Each estimate is the annual premium times 85%, before the carrier pays, adjusts or charges back.");
+    expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true }, true)).toBe("You are on a 85% contract. Each estimate is what the deal pays you when it posts, before the carrier pays, adjusts or charges back.");
     expect(rateSentence({ rate_pct: null, rate_provenance: "unknown", rate_on_file: false })).toContain("not on file");
+    // Sam 2026-12-09: an estimate is what the deal pays when it posts, and neither reader is told the advance.
+    for (const own of [true, false]) expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true }, own)).not.toMatch(/advance|month|annual premium times/i);
   });
   it("dates a status that comes from a carrier whose latest read failed or went stale", () => {
     const feeds = [

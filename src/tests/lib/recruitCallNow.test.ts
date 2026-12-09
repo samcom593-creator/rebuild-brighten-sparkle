@@ -23,7 +23,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 function row(patch: Partial<WorklistRow> & { id: string }): WorklistRow {
   return {
-    first_name: "Pat", last_name: "Lee", email: "pat@example.com", phone: "(602) 555-0143", state: "AZ",
+    first_name: "Pat", last_name: "Lee", email: "pat@example.com", phone: "(602) 867-5309", state: "AZ",
     time_zone: null, time_zone_source: null, license_status: "unlicensed", license_progress: null, status: "new",
     next_step_stage_key: null, created_at: new Date(NOW.getTime() - 2 * DAY).toISOString(), assigned_agent_id: null,
     recruiting_owner_user_id: null, last_contacted_at: null, last_contact_outcome: null, last_contact_outcome_at: null,
@@ -43,6 +43,8 @@ describe("who can be called", () => {
     expect(canBeCalled(row({ id: "dnc", do_not_contact_at: ago(1) }))).toBe(false);
     expect(canBeCalled(row({ id: "bad", phone_bad_at: ago(1) }))).toBe(false);
     expect(canBeCalled(row({ id: "none", phone: "" }))).toBe(false);
+    expect(canBeCalled(row({ id: "test-record", phone: "(555) 555-0101" }))).toBe(false);
+    expect(canBeCalled(row({ id: "real-555", phone: "(480) 555-2368" }))).toBe(true);
     expect(canBeCalled(row({ id: "joined", has_agent: true }))).toBe(false);
     expect(canBeCalled(row({ id: "no", last_contact_outcome: "not_interested", last_contact_outcome_at: ago(1) }))).toBe(false);
   });

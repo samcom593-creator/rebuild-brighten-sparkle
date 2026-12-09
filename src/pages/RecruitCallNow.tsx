@@ -31,7 +31,7 @@ import { SoundToggle } from "@/components/ui/delight/SoundToggle";
 import { RecruitingWorkspaceNav } from "@/components/recruiting/RecruitingWorkspaceNav";
 import { useRecruitingWorklist, useWorklistMutations } from "@/components/pipeline/worklist/useRecruitingWorklist";
 import { celebrate, type CelebrationKind } from "@/lib/celebrate";
-import { playSoundEffect } from "@/lib/soundEngine";
+import { playSoundEffect } from "@/hooks/useSoundEffects";
 import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref } from "@/lib/phone";
 import { describeSaveError, fullName, phoenixDayBounds, type WorklistRow } from "@/lib/recruitingQueues";
 import { personHref } from "@/lib/recruitSlaQueue";
@@ -252,6 +252,7 @@ export default function RecruitCallNow() {
         nextReviewAt: plan.nextReviewAt,
         ownerUserId: null,
         expectedLastOutcomeAt: row.last_contact_outcome_at,
+        sourceSurface: "call_now",
       });
       const nextStreak = bumpStreak(streak, new Date());
       setStreak(nextStreak);
@@ -323,47 +324,53 @@ export default function RecruitCallNow() {
         <SoundToggle />
       </header>
 
-      <section aria-label="Scoreboard" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="call-now-tile rounded-xl border border-primary/40 bg-card p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Not marked yet</p>
-          <p className="mt-1 text-3xl font-extrabold tabular-nums text-foreground">
+      <section aria-label="Scoreboard" className="grid grid-cols-4 gap-2 sm:gap-3">
+        <div className="call-now-tile min-w-0 rounded-xl border border-primary/40 bg-card p-2 sm:p-3">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">To mark</p>
+          <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-foreground sm:text-3xl">
             <CountUp value={counts ? counts.unmarked : null} />
           </p>
-          <p className="text-xs text-muted-foreground">Take this to zero</p>
+          <span className="hidden text-xs text-muted-foreground sm:block">Take this to zero</span>
         </div>
-        <div className="call-now-tile rounded-xl border border-success/40 bg-card p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Licensed waiting</p>
-          <p className="mt-1 text-3xl font-extrabold tabular-nums text-success">
+        <div className="call-now-tile min-w-0 rounded-xl border border-success/40 bg-card p-2 sm:p-3">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Licensed</p>
+          <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-success sm:text-3xl">
             <CountUp value={counts ? counts.unmarkedLicensed : null} />
           </p>
-          <p className="text-xs text-muted-foreground">Called before anyone else</p>
+          <span className="hidden text-xs text-muted-foreground sm:block">Waiting on a call</span>
         </div>
-        <div className="call-now-tile flex items-center gap-3 rounded-xl border border-success/40 bg-card p-3">
-          <Ring value={counts?.markedToday ?? 0} target={DAILY_MARK_TARGET} />
+        <div className="call-now-tile flex min-w-0 items-center gap-3 rounded-xl border border-success/40 bg-card p-2 sm:p-3">
+          <div className="hidden sm:block">
+            <Ring value={counts?.markedToday ?? 0} target={DAILY_MARK_TARGET} />
+          </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Marked today</p>
-            <p className="text-2xl font-extrabold tabular-nums text-success">
+            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">Today</p>
+            <p className="mt-0.5 text-2xl font-extrabold tabular-nums text-success sm:text-3xl">
               <CountUp value={counts ? counts.markedToday : null} />
-              <span className="text-base font-semibold text-muted-foreground"> / {DAILY_MARK_TARGET}</span>
+              <span className="text-sm font-semibold text-muted-foreground">/{DAILY_MARK_TARGET}</span>
             </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {counts ? `${counts.reachedToday} picked up · ${counts.bookedToday} booked` : "Loading"}
-            </p>
+            <span className="hidden text-xs text-muted-foreground sm:block">
+              {counts ? `${counts.reachedToday} reached · ${counts.bookedToday} booked` : "Loading"}
+            </span>
           </div>
         </div>
-        <div className="call-now-tile rounded-xl border border-primary/40 bg-card p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">In a row</p>
-          <p className="mt-1 flex items-center gap-1.5 text-3xl font-extrabold tabular-nums text-foreground">
+        <div className="call-now-tile min-w-0 rounded-xl border border-primary/40 bg-card p-2 sm:p-3">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-xs">In a row</p>
+          <p className="mt-0.5 flex items-center gap-1 text-2xl font-extrabold tabular-nums text-foreground sm:text-3xl">
             <Flame
               key={streak.streak}
-              className={cn("h-7 w-7 shrink-0", streak.streak > 0 ? "call-now-flame text-primary" : "text-muted-foreground")}
+              className={cn("h-5 w-5 shrink-0 sm:h-7 sm:w-7", streak.streak > 0 ? "call-now-flame text-primary" : "text-muted-foreground")}
               aria-hidden="true"
             />
             <CountUp value={streak.streak} />
           </p>
-          <p className="text-xs text-muted-foreground">Best today {streak.best}. A skip resets it.</p>
+          <span className="hidden text-xs text-muted-foreground sm:block">Best today {streak.best}. A skip resets it.</span>
         </div>
       </section>
+      {/* A span, not a p: the workspace clamps small muted paragraphs and would override sm:hidden. */}
+      <span className="block text-xs text-muted-foreground sm:hidden">
+        {counts ? `${counts.reachedToday} reached · ${counts.bookedToday} booked today. Best run ${streak.best}.` : "Loading"}
+      </span>
 
       {monthly.data && (
         <section aria-label="Goal" className="rounded-xl border border-success/40 bg-card p-3">
@@ -573,13 +580,13 @@ function CallCard({
         Open with: <span className="text-foreground">{opener}</span>
       </p>
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      <div className="mt-4 flex gap-2">
         {callHref ? (
           <a
             href={callHref}
             {...contactLinkProps(callHref)}
             onClick={onCalled}
-            className="call-now-dial inline-flex h-16 flex-1 items-center justify-center gap-3 rounded-xl bg-primary px-5 text-xl font-extrabold text-primary-foreground"
+            className="call-now-dial inline-flex h-16 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-lg font-extrabold text-primary-foreground sm:gap-3 sm:px-5 sm:text-xl"
             aria-label={`Call ${name}`}
           >
             <PhoneCall className="h-6 w-6 shrink-0" aria-hidden="true" />
@@ -594,7 +601,7 @@ function CallCard({
           <a
             href={textHref}
             {...contactLinkProps(textHref)}
-            className="inline-flex h-16 items-center justify-center gap-2 rounded-xl border border-primary/50 px-5 text-base font-semibold text-foreground hover:bg-accent"
+            className="inline-flex h-16 shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/50 px-4 text-base font-semibold text-foreground hover:bg-accent sm:px-5"
             aria-label={`Text ${name}`}
           >
             <MessageSquare className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />

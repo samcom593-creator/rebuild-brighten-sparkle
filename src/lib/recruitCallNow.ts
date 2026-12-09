@@ -147,9 +147,14 @@ export function isMarked(row: Pick<WorklistRow, "last_contact_outcome_at">): boo
   return Boolean(row.last_contact_outcome_at);
 }
 
-/** Open, with a number that can be dialled and is not marked bad. */
+/** 555-0100 to 555-0199 is reserved for fiction: a test record, never a person. */
+function isFictionalNumber(phone: string | null | undefined): boolean {
+  return /55501\d{2}$/.test((phone ?? "").replace(/\D+/g, ""));
+}
+
+/** Open, with a real number that can be dialled and is not marked bad. */
 export function canBeCalled(row: WorklistRow): boolean {
-  return isOpen(row) && !row.phone_bad_at && isDialablePhone(row.phone);
+  return isOpen(row) && !row.phone_bad_at && isDialablePhone(row.phone) && !isFictionalNumber(row.phone);
 }
 
 /**

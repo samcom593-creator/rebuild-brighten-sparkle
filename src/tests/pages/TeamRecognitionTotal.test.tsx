@@ -9,10 +9,10 @@ vi.mock("@/hooks/useSamPrivateAccess", () => ({useSamPrivateAccess: () => ({allo
 vi.mock("@/hooks/useProductionRealtime", () => ({useProductionRealtime: () => {}}));
 vi.mock("@/integrations/supabase/client", () => ({supabase:{rpc:mock.rpc}}));
 const period = {start:"2026-12-01",end:"2026-12-04"};
-function mount(home: boolean) {
+function mount(home: boolean, board = false) {
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
   return render(<QueryClientProvider client={client}>{home
-    ? <HomeTeamRecognition {...period} presenting={false} onBreakdown={() => {}}>Private agency breakdown</HomeTeamRecognition>
+    ? <HomeTeamRecognition {...period} presenting={false} onBreakdown={() => {}} board={board} aside={board ? <p>Your own sales</p> : undefined}>Private agency breakdown</HomeTeamRecognition>
     : <TeamRecognitionTotal {...period} />}</QueryClientProvider>);
 }
 beforeEach(() => {
@@ -42,6 +42,24 @@ it("lets the owner open and close the producer breakdown", async () => {
 });
 it("keeps other signed-in home viewers on the award", async () => {
   mount(true);
+  await screen.findByText("$2,000.16");
+  expect(screen.queryByRole("button",{name:"Show breakdown"})).toBeNull();
+});
+it("leads the owner Home with the team graph and keeps the owner-only breakdown on it", async () => {
+  mock.owner=true;
+  mock.rpc.mockImplementation(async (name) => name === "galaxy_team_daily"
+    ? {data:[{day:"2026-12-01",ap:1200,deals:1},{day:"2026-12-03",ap:800.16,deals:1}],error:null}
+    : {data:{amount:2000.16,deals:2},error:null});
+  mount(true, true);
+  expect(await screen.findByText("$2,000.16")).toBeVisible();
+  expect(await screen.findByRole("figure", {name:"Team posted premium by day"})).toBeVisible();
+  expect(screen.getByText("Your own sales")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Show breakdown"}));
+  expect(screen.getByText("Private agency breakdown")).toBeInTheDocument();
+  expect(screen.getByRole("button",{name:"Producer breakdown"})).toBeVisible();
+});
+it("draws no owner buttons on the team graph for anyone else", async () => {
+  mount(true, true);
   await screen.findByText("$2,000.16");
   expect(screen.queryByRole("button",{name:"Show breakdown"})).toBeNull();
 });

@@ -313,6 +313,7 @@ const MyLeads = lazy(() => import("./pages/MyLeads"));
 const LeadAccessGate = lazy(() => import("./components/leads/LeadAccessGate").then(m => ({ default: m.LeadAccessGate })));
 const WorkspaceOnboarding = lazy(() => import("./components/onboarding/WorkspaceOnboarding").then(m => ({ default: m.WorkspaceOnboarding })));
 const LeadManager = lazy(() => import("./pages/LeadManager"));
+const LeadTraining = lazy(() => import("./pages/LeadTraining"));
 const ConsumerLeadImport = lazy(() => import("./pages/ConsumerLeadImport"));
 const SocialCommandCenter = lazy(() => import("./pages/SocialCommandCenter"));
 const ReadyModeIntegration = lazy(() => import("./pages/ReadyModeIntegration"));
@@ -929,6 +930,7 @@ const App = () => (
                            <Route path="/dashboard/lead-bundles" element={<ProtectedRoute requireAdmin allowManagers><LegacyWorkspaceRedirect to="/dashboard/lead-manager" /></ProtectedRoute>} />
                            <Route path="/dashboard/my-leads" element={<ProtectedRoute><LeadAccessGate><MyLeads /></LeadAccessGate></ProtectedRoute>} />
                            <Route path="/dashboard/lead-manager" element={<ProtectedRoute requireAdmin allowManagers><LeadManager /></ProtectedRoute>} />
+                           <Route path="/dashboard/lead-training" element={<ProtectedRoute requireAdmin allowManagers><LeadTraining /></ProtectedRoute>} />
                            <Route path="/dashboard/consumer-import" element={<ProtectedRoute requireAdmin allowManagers><ConsumerLeadImport /></ProtectedRoute>} />
                            {/* Ayro Financial is off the site (Sam, 2026-11-23); an old bookmark lands on the book. */}
                            <Route path="/dashboard/ayro-book" element={<LegacyWorkspaceRedirect to="/dashboard/book-of-business" />} />

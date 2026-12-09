@@ -19,6 +19,9 @@ import { cn } from "@/lib/utils";
  * ReadyMode match it within about a minute, and switches off again any login someone restores by hand.
  * "On" is proven (2026-12-09): the same Mac signs in with every switched-on login's own password every 15 minutes and
  * gives it a new one when the old one stops working. The row shows the last result; "Test login" asks for one now.
+ * "Inactive" (2026-12-09): one tap closes that person's dialer and hides their leads, and the same Mac tells Slack and
+ * Discord "<First Last>'s dialer has been turned off for inactivity. Hop on to claim their seat." once the dialer is
+ * really off. "Back on" undoes it.
  */
 type RpcResult = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => RpcResult;
@@ -31,7 +34,25 @@ export type AccessRow = {
   signin_login?: string | null; has_password?: boolean | null;
 };
 
+/** A login that is off because the owner pressed Inactive, and whether the team has been told. */
+export type InactiveRow = { uid: number; since: string; leads_hidden: boolean; slack: boolean; discord: boolean };
+
 const KEY = ["access-switchboard"];
+const INACTIVE_KEY = ["access-inactive"];
+/** The office Mac stops trying to post the message this long after the press. */
+const TELL_WINDOW_MS = 30 * 60_000;
+const stillTelling = (i: InactiveRow) => !(i.slack && i.discord) && Date.now() - Date.parse(i.since) < TELL_WINDOW_MS;
+/** An agent login that is switched on: the only kind Inactive applies to. */
+const canMarkInactive = (r: AccessRow) => r.uid !== null && r.kind === "Agent" && r.allowed === true && r.actual !== "unknown";
+
+/** Whether Slack and Discord have the message yet. */
+function toldLine(i: InactiveRow): string {
+  if (i.slack && i.discord) return "Slack and Discord were told.";
+  const missing = !i.slack && !i.discord ? "Slack or Discord" : i.slack ? "Discord" : "Slack";
+  const done = i.slack ? "Slack was told. " : i.discord ? "Discord was told. " : "";
+  if (!stillTelling(i)) return `${done}The message did not reach ${missing}.`;
+  return done ? `${done}${missing} is next.` : "Slack and Discord are told as soon as the dialer is off, about a minute.";
+}
 /** The decision is saved but ReadyMode has not caught up yet. */
 const isMoving = (r: AccessRow) => r.uid !== null && r.actual !== "unknown" && r.allowed !== (r.actual === "on");
 const rowKey = (r: AccessRow) => (r.uid !== null ? `d${r.uid}` : `u${r.user_id}`);
@@ -67,6 +88,22 @@ function useAccessBoard() {
   });
 }
 
+/** Logins that are off for inactivity. An older database without this answers nothing, and the page works as before. */
+function useInactiveBoard() {
+  const { isAdmin } = useAuth();
+  return useQuery<InactiveRow[]>({
+    queryKey: INACTIVE_KEY,
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await rpc("dialer_inactive_board");
+      return !error && Array.isArray(data) ? (data as InactiveRow[]) : [];
+    },
+    staleTime: 10_000,
+    retry: false,
+    refetchInterval: (query) => ((query.state.data ?? []).some(stillTelling) ? 8_000 : 60_000),
+  });
+}
+
 /** One line for the top of Lead Manager: how many are on, and the way in to the switches. Owner only. */
 export function AccessSummary() {
   const q = useAccessBoard();
@@ -89,6 +126,8 @@ export function AccessSwitchboard() {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const q = useAccessBoard();
+  const inactive = useInactiveBoard();
+  const inactiveByUid = new Map((inactive.data ?? []).map((i) => [i.uid, i]));
   const [busy, setBusy] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const rows = q.data ?? [];
@@ -113,6 +152,7 @@ export function AccessSwitchboard() {
     } finally {
       setBusy(null);
       void queryClient.invalidateQueries({ queryKey: KEY });
+      void queryClient.invalidateQueries({ queryKey: INACTIVE_KEY });
       void queryClient.invalidateQueries({ queryKey: ["lead-holders"] });
     }
   }
@@ -126,8 +166,19 @@ export function AccessSwitchboard() {
     () => rpc("lead_view_pause_set", { p_user: r.user_id, p_on: !on }),
     on ? `${r.name} can see their leads again.` : `${r.name} cannot see any leads until you switch them back on.`);
 
+  // One tap: the dialer login goes off and, when the login belongs to someone on Galaxy, their leads are hidden.
+  const markInactive = (r: AccessRow) => flip(r, `${rowKey(r)}:inactive`,
+    { allowed: false, note: "Off for inactivity", ...(r.user_id ? { leads_paused: true } : {}) },
+    () => rpc("dialer_access_inactive", { p_uid: r.uid }),
+    `${r.name}: dialer ${r.user_id ? "and leads are" : "is"} closing. Slack and Discord are told as soon as the dialer is off, about a minute.`);
+  const backOn = (r: AccessRow, i: InactiveRow) => flip(r, `${rowKey(r)}:active`,
+    { allowed: true, note: null, ...(i.leads_hidden && r.user_id ? { leads_paused: false } : {}) },
+    () => rpc("dialer_access_active", { p_uid: r.uid }),
+    `${r.name}: dialer is turning back on${i.leads_hidden ? " and their leads are back" : ""}. It takes about a minute.`);
+
   const renderRow = (r: AccessRow) => {
     const moving = isMoving(r);
+    const off = r.uid !== null && r.allowed === false ? inactiveByUid.get(r.uid) : undefined;
     const signin = moving ? null : signinLine(r);
     return (
       <div key={rowKey(r)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="access-row">
@@ -144,13 +195,26 @@ export function AccessSwitchboard() {
             {canTest(r) && r.signin_login && <span>signs in as “{r.signin_login}”</span>}
           </div>
           {signin && <p className={cn("text-xs", signin.tone)} data-testid="signin-line">{signin.text}</p>}
-          {r.note && <p className="text-xs text-amber-400">{r.note}</p>}
+          {off && <p className="text-xs text-red-300" data-testid="inactive-line">Turned off for inactivity {formatTimeAgo(off.since)}. {toldLine(off)}</p>}
+          {r.note && !off && <p className="text-xs text-amber-400">{r.note}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {canTest(r) && !moving && (
             <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={busy !== null || Boolean(r.signin_testing)}
               data-testid="test-login" aria-label={`Test the dialer login for ${r.name}`} onClick={() => void testLogin(r)}>
               {r.signin_testing ? "Testing…" : "Test login"}
+            </Button>
+          )}
+          {off && (
+            <Button type="button" variant="outline" size="sm" className="min-h-11 border-green-500/60 text-green-400 hover:text-green-300" disabled={busy !== null}
+              data-testid="back-on" aria-label={`Bring ${r.name} back on`} onClick={() => void backOn(r, off)}>
+              Back on
+            </Button>
+          )}
+          {canMarkInactive(r) && (
+            <Button type="button" variant="destructive" size="sm" className="min-h-11" disabled={busy !== null}
+              data-testid="mark-inactive" aria-label={`Turn ${r.name} off for inactivity`} onClick={() => void markInactive(r)}>
+              Inactive
             </Button>
           )}
           {r.uid !== null && (
@@ -201,6 +265,8 @@ export function AccessSwitchboard() {
               A new dialer login starts off, and a login someone turns back on inside ReadyMode is switched off again.
               On is proven: every 15 minutes each switched-on login is signed in with the password on that person's Home.
               If it stops working it gets a new password and you get a push. Test login checks one right now.
+              Inactive closes that person's dialer and hides their leads in one tap, and tells Slack and Discord their seat is open.
+              Back on undoes it.
             </p>
             <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person…" aria-label="Find a person" className="h-11 sm:w-72" />
             {shown.length === 0 && <p className="text-sm text-muted-foreground">Nobody by that name.</p>}

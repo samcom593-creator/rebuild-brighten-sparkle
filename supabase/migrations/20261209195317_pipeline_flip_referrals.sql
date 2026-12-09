@@ -4,9 +4,8 @@
 -- portal shows the deal, its carrier status and a flat $100 referral bonus,
 -- owed once the policy is issued and paid. The writer keeps the full commission.
 --
--- 1. pipeline_selling_agents() also returns each agent's states, so the Share
---    picker can answer "who has California". States = the licence record, the
---    states the agent texted back, and the owner's usual Lead Manager states.
+-- 1. The Flip deal picker reads each agent's states from pipeline_selling_agents()
+--    (redefined in 20261209203117 so the two releases cannot overwrite each other).
 -- 2. A deal posted by a share recipient whose client matches the shared client
 --    (date of birth plus name or phone) is linked to the sharer as a flip.
 -- 3. my_flip_referrals() lists the caller's flips (owner: all) with the same
@@ -15,32 +14,7 @@
 begin;
 set local lock_timeout = '2s';
 
-drop function if exists public.pipeline_selling_agents();
-create function public.pipeline_selling_agents() returns table(agent_id uuid, name text, agent_code text, states text[])
-language sql stable security definer set search_path='' as $$
-  with posted as materialized (
-    select distinct coalesce(m.canonical_agent_id,p.agent_id) as agent_id
-    from public.v_production_canonical p left join public.v_agent_canonical_map m on m.agent_id=p.agent_id
-    where p.posted_date between (now() at time zone 'America/Phoenix')::date-29 and (now() at time zone 'America/Phoenix')::date
-      and p.origin is distinct from 'external_daily_gap'
-  )
-  select a.id, r.display_name, r.agent_code,
-    coalesce((select array_agg(distinct s.st order by s.st) from (
-        select upper(btrim(x)) as st from unnest(a.license_states) x
-        union all select upper(btrim(x)) from public.agent_state_replies sr cross join unnest(sr.states) x where sr.agent_id=a.id
-        union all select upper(btrim(x)) from galaxy_operations.lead_drop_prefs lp cross join unnest(lp.states) x where lp.user_id=a.user_id
-      ) s where s.st ~ '^[A-Z]{2}$'), '{}'::text[])
-  from public.v_apex_roster r
-  join posted p on p.agent_id=r.id join public.agents a on a.id=r.id
-  where (exists(select public.pipeline_my_writer_ids()) or (select public.is_sam()))
-    and a.user_id is not null and a.user_id<>(select auth.uid())
-    and a.status::text='active' and r.license_status::text='licensed'
-    and not public.fn_agent_is_suspended(a.id) and not public.fn_user_login_blocked(a.user_id)
-    and not public.fn_user_is_suspended(a.user_id)
-  order by r.display_name,a.id
-$$;
-revoke all on function public.pipeline_selling_agents() from public,anon;
-grant execute on function public.pipeline_selling_agents() to authenticated;
+-- (pipeline_selling_agents() with states is defined in 20261209203117_lead_training_checkin.sql.)
 
 create table if not exists public.pipeline_flip_referrals (
   deal_id uuid primary key references public.deals(id) on delete cascade,

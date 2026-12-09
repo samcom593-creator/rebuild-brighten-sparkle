@@ -85,6 +85,7 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         </ol>
         <div className="daily-spotlight-board-footer">
           <button type="button" onClick={() => setShowWinner(true)}>Show top producer</button>
+          {canClose && <button type="button" className="daily-spotlight-continue" onClick={onClose}>Continue</button>}
           {!held && <span className="daily-spotlight-countdown" aria-hidden="true" />}
         </div>
       </div> : <div className="daily-spotlight-reveal">
@@ -98,6 +99,9 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
           <p className="daily-spotlight-name">{winner.name}</p>
           <p className="daily-spotlight-ap">{money.format(winner.ap)}</p>
           <DialogDescription>{winner.deals} posted {winner.deals === 1 ? "deal" : "deals"} · {date} · Annual premium</DialogDescription>
+          {/* Sam, 2026-12-09: "I can't get past production leaderboard". The only way out was a small X, and the two
+              visible buttons led to each other. The way out is now the main button, there once the reveal has been seen. */}
+          <button type="button" className="daily-spotlight-continue" disabled={!canClose} onClick={onClose}>Continue</button>
           {hasBoard && <button type="button" onClick={() => { setHeld(true); setShowWinner(false); }}>View leaderboard</button>}
         </div>
       </div>}

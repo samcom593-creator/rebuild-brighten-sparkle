@@ -32,6 +32,7 @@
   "agent_credentials_upsert": "uuid",
   "agent_inbox_touch_updated_at": "trigger",
   "agent_invitation_terms": "jsonb",
+  "agent_ip_production": "jsonb",
   "agent_launch_details": "jsonb",
   "agentlink_book_rebuild": "integer",
   "agentlink_live_pull": "agentlink_sync_log",

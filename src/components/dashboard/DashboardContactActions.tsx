@@ -1,13 +1,32 @@
 import { lazy, Suspense, useState } from "react";
-import { Check, Instagram, PhoneCall } from "lucide-react";
+import { Check, FileSignature, Instagram, Link2, MessageSquare, Phone, PhoneCall, UserX } from "lucide-react";
 import { useSaveDashboardContact, type useDashboardContacts, type ContactCard } from "@/hooks/useDashboardContacts";
 import { businessDateKey } from "@/lib/businessClock";
 import { instagramProfileLink } from "@/lib/instagram";
 import { errorMessage } from "@/lib/queryState";
+import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
 
 const TeamCallLog = lazy(() => import("./TeamCallLog"));
 
 const actionStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted disabled:opacity-60";
+const phoneStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/10 active:scale-95";
+const LOGIN_URL = "https://galaxyfinancial.org/login";
+const CONTRACTING_URL = "https://mgnagenthub.com/dashboard";
+
+export function dialable(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length === 10) return "+1" + digits;
+  if (digits.length === 11 && digits.startsWith("1")) return "+" + digits;
+  return null;
+}
+export function comeBackText(name: string): string {
+  const first = name.trim().split(/\s+/)[0] || "there";
+  return `Hey ${first}, it's Sam from Galaxy. Here's your login: ${LOGIN_URL} Let's get your next deal on the board this week.`;
+}
+export function contractingText(name: string): string {
+  const first = name.trim().split(/\s+/)[0] || "there";
+  return `Hey ${first}, it's Sam from Galaxy. Finish your contracting here so you can start writing: ${CONTRACTING_URL}`;
+}
 
 export function DashboardContactActions({ viewer, card, today }: {
   viewer?: string; card: ContactCard; today: string;
@@ -17,7 +36,22 @@ export function DashboardContactActions({ viewer, card, today }: {
   const instagram = instagramProfileLink(card.instagram);
   const day = card.talked_at ? businessDateKey(Date.parse(card.talked_at)) : null;
   const talkedToday = day === today;
-  return <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/70 pt-1.5">
+  const phone = dialable(card.phone);
+  const notReturning = Boolean(card.not_returning_at);
+  if (notReturning) {
+    return <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border/70 pt-1.5 animate-in fade-in slide-in-from-left-2 duration-300">
+      <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground"><UserX className="size-4" aria-hidden />Not coming back</span>
+      <button type="button" className={actionStyle} disabled={save.isPending} onClick={() => save.mutate("returning")}>Undo</button>
+      {save.isError && <p role="alert" className="px-2 text-sm text-destructive">{errorMessage(save.error)}</p>}
+    </div>;
+  }
+  return <div className="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/70 pt-1.5 animate-in fade-in slide-in-from-bottom-1 duration-300">
+    {phone && <>
+      <a className={phoneStyle} href={phoneHref(phone) ?? undefined} {...contactLinkProps(phoneHref(phone))} aria-label={`Call ${card.name}`}><Phone className="size-4" aria-hidden />Call</a>
+      <a className={phoneStyle} href={smsHref(phone) ?? undefined} {...contactLinkProps(smsHref(phone))} aria-label={`Text ${card.name}`}><MessageSquare className="size-4" aria-hidden />Text</a>
+      <a className={phoneStyle} href={smsHref(phone, comeBackText(card.name)) ?? undefined} {...contactLinkProps(smsHref(phone, comeBackText(card.name)))} aria-label={`Text ${card.name} their login link`}><Link2 className="size-4" aria-hidden />Send link</a>
+      <a className={phoneStyle} href={smsHref(phone, contractingText(card.name)) ?? undefined} {...contactLinkProps(smsHref(phone, contractingText(card.name)))} aria-label={`Text ${card.name} the contracting link`}><FileSignature className="size-4" aria-hidden />Contracting link</a>
+    </>}
     {instagram && <a href={instagram.href} target="_blank" rel="noopener noreferrer"
       aria-label={`Open @${instagram.handle} on Instagram`} title={`Open @${instagram.handle} on Instagram`}
       className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-pink-400 hover:bg-pink-500/10 hover:underline">
@@ -29,6 +63,10 @@ export function DashboardContactActions({ viewer, card, today }: {
     </button>
     <button type="button" className={actionStyle} onClick={() => setLogging(true)}>
       <PhoneCall className="size-4" aria-hidden />Log call
+    </button>
+    <button type="button" className={actionStyle + " text-muted-foreground"} disabled={save.isPending}
+      onClick={() => save.mutate("not_returning")}>
+      <UserX className="size-4" aria-hidden />Not coming back
     </button>
     {logging && <Suspense fallback={<span role="status" className="text-sm">Opening call log…</span>}>
       <TeamCallLog agentId={card.agent_id} name={card.name} viewer={viewer} onClose={() => setLogging(false)} />

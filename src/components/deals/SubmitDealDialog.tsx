@@ -103,6 +103,18 @@ interface Receipt {
   compSplit?: boolean;
   partnerInitiated?: boolean;
   sharePending?: boolean;
+  autoShared?: boolean;
+  sharedWith?: string;
+  yourSharePercent?: number;
+}
+
+/** Another agent's posted deal that matches the client being typed. "proven" is
+ * shared the moment it posts; "likely" waits for the writing agent. */
+interface ShareMatch {
+  writer_agent_id: string;
+  writer_name: string;
+  strength: "proven" | "likely";
+  matched_on: string;
 }
 
 /** Why this deal is on the device instead of confirmed by the server. The copy
@@ -300,6 +312,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitSearch, setSplitSearch] = useState("");
   const [splitPartnerName, setSplitPartnerName] = useState("");
+  const [shareMatch, setShareMatch] = useState<ShareMatch | null>(null);
+  const [shareMatchDismissed, setShareMatchDismissed] = useState(false);
+  const shareLookup = useRef(0);
+  const autoPartner = useRef<string | null>(null);
   const [policyCheck, setPolicyCheck] = useState<PolicyCheck>({ state: "idle" });
   const policyLookup = useRef(0);
   useEffect(() => {
@@ -561,6 +577,57 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const calculatedAnnualPaid = factor === null ? safeNumber(form.annualizedPaidPremium) : safeNumber(form.modalPremium) * factor;
   const calculatedAlp = safeNumber(form.annualizedCommissionablePremium) || calculatedAnnualPaid;
 
+  // Enough client data to recognize a sale another agent already posted. The
+  // server makes the same match on Post, so this only shows it ahead of time.
+  const shareProbe = useMemo(() => {
+    if (!open || !selectedAgentId || !form.carrierId || !form.clientDob || !form.applicationDate
+      || !form.clientFirstName.trim() || !form.clientLastName.trim() || form.clientPhone.replace(/\D/g, "").length < 10) return "";
+    return JSON.stringify({
+      carrierId: form.carrierId, clientDob: form.clientDob, applicationDate: form.applicationDate,
+      clientFirstName: form.clientFirstName, clientLastName: form.clientLastName, clientPhone: form.clientPhone,
+      policyNumber: normalizePolicyNumber(form.policyNumber),
+      annualizedPaidPremium: calculatedAnnualPaid > 0 ? calculatedAnnualPaid.toFixed(2) : "",
+    });
+  }, [calculatedAnnualPaid, form.applicationDate, form.carrierId, form.clientDob, form.clientFirstName, form.clientLastName,
+    form.clientPhone, form.policyNumber, open, selectedAgentId]);
+  useEffect(() => {
+    const lookup = ++shareLookup.current;
+    if (!shareProbe) { setShareMatch(null); return; }
+    const timer = setTimeout(() => {
+      // Advisory only: a lookup that fails must never stand between an agent and Post.
+      rpc<ShareMatch[]>("deal_share_lookup", { p_agent_id: selectedAgentId, p_payload: JSON.parse(shareProbe) })
+        .then(({ data, error }) => {
+          if (lookup !== shareLookup.current) return;
+          const row = !error && Array.isArray(data) && data.length === 1 ? data[0] : null;
+          setShareMatch(row?.writer_agent_id && row.writer_name ? row : null);
+        })
+        .catch(() => { if (lookup === shareLookup.current) setShareMatch(null); });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [selectedAgentId, shareProbe]);
+  // A match picks the partner for the agent, the same as ticking Comp split and
+  // choosing them. A partner the agent picked by hand is never replaced.
+  useEffect(() => {
+    if (shareMatch && !shareMatchDismissed) {
+      if (form.splitPartnerAgentId && form.splitPartnerAgentId !== autoPartner.current) return;
+      autoPartner.current = shareMatch.writer_agent_id;
+      setSplitOpen(true);
+      setSplitPartnerName(shareMatch.writer_name);
+      if (form.splitPartnerAgentId !== shareMatch.writer_agent_id) {
+        setForm((current) => ({ ...current, splitPartnerAgentId: shareMatch.writer_agent_id }));
+      }
+    } else if (!shareMatch && autoPartner.current) {
+      const picked = autoPartner.current;
+      autoPartner.current = null;
+      if (form.splitPartnerAgentId === picked) {
+        setForm((current) => ({ ...current, splitPartnerAgentId: "" }));
+        setSplitPartnerName("");
+        if (!form.splitSharePercent) setSplitOpen(false);
+      }
+    }
+  }, [form.splitPartnerAgentId, form.splitSharePercent, shareMatch, shareMatchDismissed]);
+  const autoMatched = Boolean(shareMatch && form.splitPartnerAgentId === shareMatch.writer_agent_id);
+
   const update = <K extends keyof DealForm>(key: K, value: DealForm[K]) => {
     setPostError(null);
     setForm((current) => ({ ...current, [key]: value }));
@@ -589,7 +656,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       if (!selectedAgentId) return "A writing agent must be linked before the deal can be saved.";
       if (!form.carrierId || !form.product.trim()) return "Carrier and product are required.";
       if (!form.applicationDate) return "Application date is required.";
-      if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) return "Enter the carrier number or select Pending policy number.";
+      if (!normalizePolicyNumber(form.policyNumber)) return "Enter the application or policy number from the carrier. A deal cannot be posted without one.";
       if (splitOpen && !form.splitPartnerAgentId) return "Select the agent you split this deal with.";
       if (splitOpen && form.splitSharePercent && (!/^\d{1,2}(\.\d{1,2})?$/.test(form.splitSharePercent) ||
         Number(form.splitSharePercent) < 0.01 || Number(form.splitSharePercent) > 99.99)) {
@@ -620,6 +687,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     splitPartnerName,
     pipelineClientId: linkedClient?.id ?? initialClient?.id,
     policyNumber: normalizePolicyNumber(form.policyNumber),
+    // Posting without a number ended on 2026-12-08. A draft saved before then may still carry the flag.
+    policyNumberPending: false,
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
@@ -702,7 +771,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     if (safeNumber(form.modalPremium) <= 0) out.push("premium");
     if (factor === null && safeNumber(form.annualizedPaidPremium) <= 0) out.push("annual paid premium");
     if (safeNumber(form.faceAmount) <= 0) out.push("face amount");
-    if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) out.push("policy number or pending");
+    if (!normalizePolicyNumber(form.policyNumber)) out.push("policy number");
     if (!form.leadSource.trim()) out.push("lead type");
     return out;
   }, [factor, form]);
@@ -756,7 +825,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // One receipt, one place. The live RPC answer and a receipt recovered from the
   // ledger both end here, so the celebration, the caller's callback and the cache
   // refresh cannot drift apart.
-  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean; compSplit?: boolean; partnerInitiated?: boolean; sharePending?: boolean; replayed?: boolean }) => {
+  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean; compSplit?: boolean; partnerInitiated?: boolean; sharePending?: boolean; autoShared?: boolean; sharedWith?: string; yourSharePercent?: number | string | null; replayed?: boolean }) => {
     const nextReceipt = {
       dealId: data.dealId,
       status: data.status || "submitted",
@@ -767,6 +836,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       compSplit: data.compSplit || data.status === "shared_recorded",
       partnerInitiated: data.partnerInitiated,
       sharePending: data.sharePending,
+      autoShared: data.autoShared === true,
+      sharedWith: typeof data.sharedWith === "string" ? data.sharedWith : undefined,
+      yourSharePercent: data.yourSharePercent != null && Number.isFinite(Number(data.yourSharePercent)) ? Number(data.yourSharePercent) : undefined,
     };
     setReceipt(nextReceipt);
     setCoverageHold(null);
@@ -901,6 +973,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         compSplit?: boolean;
         partnerInitiated?: boolean;
         sharePending?: boolean;
+        autoShared?: boolean;
+        sharedWith?: string;
+        yourSharePercent?: number | string | null;
         ok?: boolean;
         reviewId?: string;
         reviewVersion?: number;
@@ -972,6 +1047,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     setSplitOpen(false);
     setSplitSearch("");
     setSplitPartnerName("");
+    setShareMatch(null);
+    setShareMatchDismissed(false);
+    autoPartner.current = null;
     setForm(EMPTY_FORM);
     setStep(0);
     setDraftId(null);
@@ -1016,7 +1094,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         clientPhone: current.clientPhone || initialClient?.phone || "",
         clientDob: current.clientDob || initialClient?.dob || "",
         product: current.product || initialDeal?.product || "",
-        policyNumber: current.policyNumberPending ? "" : current.policyNumber || initialDeal?.policyNumber || "",
+        policyNumber: current.policyNumber || initialDeal?.policyNumber || "",
         modalPremium: current.modalPremium || money(initialDeal?.monthlyPremium),
         premiumMode: current.modalPremium || !money(initialDeal?.monthlyPremium) ? current.premiumMode : "monthly",
         faceAmount: current.faceAmount || money(initialDeal?.faceAmount),
@@ -1078,6 +1156,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               <h3 className="text-lg font-semibold">Safely submitted</h3>
               {receipt.partnerInitiated && receipt.sharePending && <p className="mt-2 text-sm">
                 Your production share is pending until the writing agent confirms it in Book of Business.
+              </p>}
+              {receipt.autoShared && <p className="mt-2 text-sm">
+                Shared with {receipt.sharedWith || "the writing agent"}{receipt.yourSharePercent != null ? `. Your production share is ${receipt.yourSharePercent}%` : ""}. The writing agent can adjust the split in Book of Business.
               </p>}
               {receipt.coverageMatches && <aside role="status" className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
                 <p className="font-semibold">{receipt.coverageMatches} possible {receipt.coverageMatches === 1 ? "coverage overlap" : "coverage overlaps"}</p>
@@ -1281,23 +1362,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                       value={form.policyNumber}
                       onChange={(value) => { update("policyNumber", sanitizePolicyInput(value)); setPolicyCheck({ state: "idle" }); }}
                       onBlur={() => { void checkPolicyNumber(); }}
-                      disabled={form.policyNumberPending}
                       placeholder="Copy from the carrier portal"
                       autoComplete="off"
                     />
-                    <label className="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium">
-                      <input type="checkbox" className="size-4 accent-primary" checked={form.policyNumberPending}
-                        onChange={(event) => {
-                          const pending = event.target.checked;
-                          setForm((current) => ({ ...current, policyNumberPending: pending, policyNumber: pending ? "" : current.policyNumber }));
-                          setPolicyCheck({ state: "idle" });
-                          setPostError(null);
-                        }} />
-                      Pending policy number
-                    </label>
-                    {form.policyNumberPending && (
-                      <p className="text-sm text-muted-foreground">You have seven days from posting to add the number in Book of Business. After that, the deal is eligible to return as a POS lead.</p>
-                    )}
+                    <p className="mt-1 text-sm text-muted-foreground">Required. If the policy number is not issued yet, enter the application number.</p>
                     {policyCheck.state === "shared" ? !splitOpen && (
                       <div role="alert" className="mt-2 space-y-1 text-sm">
                         <p>{policyCheck.message} If you closed it together, select the agent who posted it to track the same policy.</p>
@@ -1318,7 +1386,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     <input type="checkbox" className="size-4 accent-primary" checked={splitOpen}
                       onChange={(event) => {
                         setSplitOpen(event.target.checked);
+                        setShareMatchDismissed(!event.target.checked && Boolean(shareMatch));
                         if (!event.target.checked) {
+                          autoPartner.current = null;
                           setForm((current) => ({ ...current, splitPartnerAgentId: "", splitSharePercent: "", splitUsePartnerPortal: false }));
                           setSplitSearch("");
                           setSplitPartnerName("");
@@ -1326,8 +1396,21 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                       }} />
                     Comp split with another agent
                   </label>
+                  {shareMatch && !splitOpen && (
+                    <p role="status" className="mt-2 text-sm">
+                      This client matches a deal {shareMatch.writer_name} already posted. Posting still links you to that deal as a shared deal.
+                    </p>
+                  )}
                   {splitOpen && (
                     <div className="mt-2 space-y-3">
+                      {autoMatched && shareMatch && (
+                        <p role="status" className="rounded-md border border-primary/30 bg-primary/5 p-2 text-sm">
+                          <strong>Shared deal found.</strong> {shareMatch.writer_name} already posted this client (matched on {shareMatch.matched_on}).{" "}
+                          {shareMatch.strength === "proven"
+                            ? `Posting links you to that deal and splits it evenly, or at the share you enter up to half. ${shareMatch.writer_name} can adjust it.`
+                            : `Posting links you to that deal and ${shareMatch.writer_name} confirms your share. Add the policy number or the exact premium to share it right away.`}
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground">
                         If your partner already posted this sale, enter the same policy number and choose them below. Both of you can track the policy. The writing agent confirms how you split the AP.
                       </p>
@@ -1335,6 +1418,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                         <div className="flex flex-wrap items-center gap-2 text-sm">
                           <strong>{splitPartnerName || "Selected split partner"}</strong>
                           <Button type="button" variant="ghost" size="sm" onClick={() => {
+                            if (autoMatched) { autoPartner.current = null; setShareMatchDismissed(true); }
                             update("splitPartnerAgentId", "");
                             setSplitPartnerName("");
                           }}>Change partner</Button>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_DEAL_FILTER,
   LANE_META,
+  lastKnownNote,
   bookFreshnessSentence,
   dealsCsv,
   estText,
@@ -95,7 +96,20 @@ describe("commissionsDashboard: wording never dresses a missing rate as a figure
     expect(estText(null, true)).toBe("$0");
     expect(estText(1234.5, false)).toBe("Rate not on file");
     expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true })).toContain("Contract rate 85% (admin ui)");
+    expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true }, true)).toBe("You are on a 85% contract. Each estimate is what the deal pays you when it posts, before the carrier pays, adjusts or charges back.");
     expect(rateSentence({ rate_pct: null, rate_provenance: "unknown", rate_on_file: false })).toContain("not on file");
+    // Sam 2026-12-09: an estimate is what the deal pays when it posts, and neither reader is told the advance.
+    for (const own of [true, false]) expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true }, own)).not.toMatch(/advance|month|annual premium times/i);
+  });
+  it("dates a status that comes from a carrier whose latest read failed or went stale", () => {
+    const feeds = [
+      { carrier: "Combined", last_read_on: "2026-11-23", state: "failed" as const },
+      { carrier: "Ethos", last_read_on: "2026-12-08", state: "fresh" as const },
+    ];
+    expect(lastKnownNote({ book_carrier: "Chubb", carrier: "Combined" }, feeds)).toBe("Status as of Nov 23, the carrier's last good read.");
+    expect(lastKnownNote({ book_carrier: "Ethos", carrier: "Ethos" }, feeds)).toBeNull();
+    // No carrier status on the deal: nothing to date.
+    expect(lastKnownNote({ book_carrier: null, carrier: "Combined" }, feeds)).toBeNull();
   });
 
   it("says how stale the carrier portal read is", () => {
@@ -143,6 +157,6 @@ describe("commissionsDashboard: filters, totals and export", () => {
     expect(csv).toContain('"850"');
     const noRate = dealsCsv(deals, false);
     expect(noRate).not.toContain('"850"');
-    expect(noRate.split("\n")[1]).toContain('"","Awaiting carrier feed"');
+    expect(noRate.split("\n")[1]).toContain('"","Too new to check"');
   });
 });

@@ -110,7 +110,7 @@ const CHANNEL_LABEL: Record<string, string> = {
 const CHANNEL_COLOR: Record<string, string> = {
   sms:   "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
   email: "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300",
-  dm:    "bg-slate-500/15 border-slate-500/30 text-slate-700 dark:text-slate-300",
+  dm:    "bg-muted/60 border-border text-slate-700 dark:text-slate-300",
 };
 
 const CATEGORIES = Array.from(new Set(TEMPLATES.map((t) => t.category)));

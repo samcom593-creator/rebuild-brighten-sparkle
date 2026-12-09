@@ -53,6 +53,9 @@ const WHITE = "#F8F9FA";
 const MUTED = "#B0B6C2";
 const LINE = "#30343D";
 const FONT = '"Hanken Grotesk", system-ui, sans-serif';
+/** The other 1080x1350 posters (top earners) are cut from this same palette and type. */
+export const CARD_PALETTE = { RED, GREEN, CYAN, GOLD, BG, PANEL, WHITE, MUTED, LINE } as const;
+export const CARD_FONT = FONT;
 const UNAVAILABLE = "Not available";
 const PREMIUM_NAME = "Annual Life Premium";
 
@@ -261,7 +264,7 @@ export function loadCardImage(url: string | null | undefined): Promise<HTMLImage
 }
 
 let fontsReady: Promise<unknown> | null = null;
-function ensureFonts(): Promise<unknown> {
+export function ensureFonts(): Promise<unknown> {
   if (!fontsReady) {
     fontsReady = document.fonts?.load ? Promise.all([
       document.fonts.load(`italic 900 160px ${FONT}`),
@@ -456,12 +459,15 @@ export async function exportCardBlob(item: WinPostItem): Promise<Blob> {
  * ran so the page can toast accurately. A dismissed share sheet is not an error.
  */
 export async function saveCard(item: WinPostItem): Promise<"shared" | "downloaded" | "dismissed"> {
-  const blob = await exportCardBlob(item);
-  const filename = cardFilename(item);
+  return sharePng(await exportCardBlob(item), cardFilename(item), "Galaxy Win");
+}
+
+/** The share sheet when the phone has one, else a download. Every 1080x1350 poster saves through here. */
+export async function sharePng(blob: Blob, filename: string, title: string): Promise<"shared" | "downloaded" | "dismissed"> {
   const file = new File([blob], filename, { type: "image/png" });
   if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: "Galaxy Win" });
+      await navigator.share({ files: [file], title });
       return "shared";
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return "dismissed";

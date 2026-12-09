@@ -1,3 +1,4 @@
+import { hasWatchedOnboardingVideo, ONBOARDING_VIDEO } from "@/lib/onboardingMedia";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,7 +29,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { toast } from "sonner";
 import { COMPANY_HUB } from "@/components/recruiting/SlackJoinCard";
-import { SCHEDULING_LINKS, ONBOARDING_CONTACT } from "@/lib/apexConfig";
+import { ONBOARDING_CONTACT } from "@/lib/apexConfig";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 import { cn } from "@/lib/utils";
 import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
@@ -185,13 +186,13 @@ function buildCompleteLaunchSteps(
     },
     {
       key: "call",
-      label: "Book your onboarding call",
+      label: "Watch your onboarding video",
       detail: callBooked
         ? "Your onboarding call is on the calendar."
-        : "Book the 10-minute fast-track call so contracting, training, and launch ownership are clear.",
-      status: callBooked ? "complete" : licensed ? "available" : "locked",
-      action_label: callBooked || !licensed ? null : "Book your onboarding call",
-      action_url: callBooked || !licensed ? null : SCHEDULING_LINKS.onboarding,
+        : "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+      status: callBooked || hasWatchedOnboardingVideo() ? "complete" : licensed ? "available" : "locked",
+      action_label: callBooked || !licensed ? null : "Watch the video",
+      action_url: callBooked || !licensed ? null : ONBOARDING_VIDEO.path,
     },
     {
       key: "carriers",

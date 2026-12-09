@@ -6,6 +6,7 @@ import {
   BarChart3,
   BookOpen,
   BookOpenCheck,
+  Clapperboard,
   Building2,
   ShieldCheck,
   CalendarDays,
@@ -249,6 +250,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     modes: PRODUCERS,
     items: [
       { label: "Training", href: "/dashboard/training/library", icon: BookOpenCheck },
+      { label: "Resources", href: "/dashboard/resources", icon: Clapperboard },
     ],
   },
 

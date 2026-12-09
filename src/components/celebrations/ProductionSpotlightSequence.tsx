@@ -1,5 +1,6 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { CelebrationPortrait } from "./CelebrationPortrait";
+import { CountUp } from "@/components/ui/delight/CountUp";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import "./daily-production-spotlight.css";
 
@@ -10,18 +11,33 @@ export type ProductionSpotlight = {
   leaders?: RankedProducer[];
 };
 
+/** Sam, 2026-12-08: the full team board plays first for ten seconds, then the top producer reveal. */
+export const SPOTLIGHT_BOARD_MS = 10_000;
+
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const formatMoney = (n: number) => money.format(n);
 const dayLabel = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
-
-
 
 export function ProductionSpotlightSequence({ result, onClose }: { result: ProductionSpotlight; onClose: () => void }) {
   const winner = result.producer;
   const runners = result.leaders?.filter(row => row.id !== winner.id) ?? [];
   const hasBoard = Boolean(result.leaders?.length);
   const [showWinner, setShowWinner] = useState(false);
+  // Coming back to the board from the reveal means the viewer wants to read it: no second auto-advance.
+  const [held, setHeld] = useState(false);
   const onBoard = hasBoard && !showWinner;
   const date = dayLabel.format(new Date(result.day));
+  const everyone = [winner, ...runners];
+  const total = everyone.reduce((sum, row) => sum + row.ap, 0);
+  const deals = everyone.reduce((sum, row) => sum + row.deals, 0);
+  const top = winner.ap > 0 ? winner.ap : 1;
+
+  useEffect(() => {
+    if (!onBoard || held) return;
+    const timer = window.setTimeout(() => setShowWinner(true), SPOTLIGHT_BOARD_MS);
+    return () => window.clearTimeout(timer);
+  }, [onBoard, held]);
+
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent
       className="daily-spotlight p-0"
@@ -31,22 +47,33 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
         <DialogTitle>Production leaderboard</DialogTitle>
         <DialogDescription>{date} · Posted annual premium</DialogDescription>
+        <div className="daily-spotlight-total" aria-label={`Full team ${formatMoney(total)}, ${deals} deals from ${everyone.length} producers`}>
+          <em className="daily-spotlight-total-label">Full team</em>
+          <strong className="daily-spotlight-total-amount"><CountUp value={total} format={formatMoney} /></strong>
+          <small className="daily-spotlight-total-meta">{deals} {deals === 1 ? "deal" : "deals"} · {everyone.length} {everyone.length === 1 ? "producer" : "producers"}</small>
+        </div>
         <ol className="daily-spotlight-ranks" aria-label="Ranked producers">
-          <li className="daily-spotlight-rank-first">
-            <span>01</span><div className="daily-spotlight-board-winner">
-              <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
-              <div><small>Top Producer</small><b>{winner.name}</b></div>
-            </div><strong>{money.format(winner.ap)}</strong>
-          </li>
-          {runners.map((person, index) =>
-            <li key={person.id} value={index + 2} className="daily-spotlight-runner" style={{ "--drop-delay": `${index * 65}ms` } as CSSProperties}>
-              <span>{String(index + 2).padStart(2, "0")}</span><b>{person.name}</b><strong>{money.format(person.ap)}</strong>
-            </li>)}
+          {everyone.map((person, index) => {
+            const style = { "--row": index, "--share": Math.max(0.04, Math.min(1, person.ap / top)) } as CSSProperties;
+            return <li key={person.id} value={index + 1} className={index === 0 ? "daily-spotlight-rank-first" : "daily-spotlight-runner"} style={style}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
+              {index === 0
+                ? <div className="daily-spotlight-board-winner">
+                    <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
+                    <div><small>Top Producer</small><b>{winner.name}</b></div>
+                  </div>
+                : <b>{person.name}</b>}
+              <strong>{money.format(person.ap)}</strong>
+              <i className="daily-spotlight-bar" aria-hidden="true" />
+            </li>;
+          })}
         </ol>
         <div className="daily-spotlight-board-footer">
           <button type="button" onClick={() => setShowWinner(true)}>Show top producer</button>
+          {!held && <span className="daily-spotlight-countdown" aria-hidden="true" />}
         </div>
       </div> : <div className="daily-spotlight-reveal">
+        <div className="daily-spotlight-rays" aria-hidden="true" />
         <div className="daily-spotlight-portrait" aria-hidden="true">
           <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
         </div>
@@ -56,7 +83,7 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
           <p className="daily-spotlight-name">{winner.name}</p>
           <p className="daily-spotlight-ap">{money.format(winner.ap)}</p>
           <DialogDescription>{winner.deals} posted {winner.deals === 1 ? "deal" : "deals"} · {date} · Annual premium</DialogDescription>
-          {hasBoard && <button type="button" onClick={() => setShowWinner(false)}>View leaderboard</button>}
+          {hasBoard && <button type="button" onClick={() => { setHeld(true); setShowWinner(false); }}>View leaderboard</button>}
         </div>
       </div>}
     </DialogContent>

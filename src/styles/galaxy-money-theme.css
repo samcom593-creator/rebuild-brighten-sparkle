@@ -411,3 +411,11 @@
   overflow: hidden;
   cursor: pointer;
 }
+
+/* ---------- Leaderboard (night sweep, 2026-12-08): every dollar amount on the board is money green
+   (medal colours come from the screen palettes above). ---------- */
+.galaxy-money.dark :is(.standing-amount, .galaxy-podium__place strong) {
+  color: hsl(145 90% 52%);
+  text-shadow: 0 0 .9rem hsl(145 90% 45% / .35);
+}
+.galaxy-money.dark .standing-list > .standing-row[data-place="1"] { border-width: 2px; }

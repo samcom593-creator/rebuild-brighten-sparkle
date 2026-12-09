@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DIALER_AGENT_URL, DIALER_FRAME_ALLOW, DIALER_ORIGIN, campaignLabel, dialerLoginFields, postDialerLogin } from "@/lib/galaxyDialer";
+import {
+  CALL_OUTCOMES, DIALER_AGENT_URL, DIALER_API_URL, DIALER_FRAME_ALLOW, DIALER_ORIGIN, PENDING_MS, callView, campaignLabel, dialerCommandFields,
+  dialerDateTime, dialerLoginFields, fillScript, formatCallClock, formatLeadPhone, leadAge, leadName, plainAlert, postDialerLogin, scriptForScreen, sendDialerCommand, spokenName,
+  type DialerState, type DialerStatus,
+} from "@/lib/galaxyDialer";
 
 describe("galaxyDialer", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -38,5 +42,156 @@ describe("galaxyDialer", () => {
     expect(policies.length).toBeGreaterThan(0);
     for (const value of policies) expect(value).toMatch(new RegExp(`microphone=\\(self "${DIALER_ORIGIN.replace(/[.]/g, "\\.")}"\\)`));
     expect(DIALER_FRAME_ALLOW).toBe(`microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}`);
+  });
+
+  describe("call screen", () => {
+    const T = 1_800_000_000_000;
+    const row = (status: DialerStatus, over: Partial<DialerState> = {}): DialerState => ({
+      dialer_user: "a1", status, status_at: "2026-12-09T19:00:00Z", lead_id: null, lead: null, call_started_at: null,
+      alert: null, alert_at: null, session_started_at: null, updated_at: "2026-12-09T19:00:05Z", ...over,
+    });
+    const view = (state: DialerState | null, pending: Parameters<typeof callView>[1] = null, seenAgo = 60_000, baseline: string | null = "older") =>
+      callView(state, pending, T, baseline, T - seenAgo);
+
+    it("waits for this session's first report before showing anything from the dialer", () => {
+      expect(view(null)).toBe("connecting");
+      // The row as it stood before Start belongs to an earlier session, whatever it says.
+      expect(view(row("ready"), null, 0, "2026-12-09T19:00:05Z")).toBe("connecting");
+      expect(view(row("paused"))).toBe("paused");
+    });
+
+    it("draws one view per dialer status", () => {
+      expect(view(row("ready"))).toBe("ready");
+      expect(view(row("incall"))).toBe("incall");
+      expect(view(row("dead"))).toBe("wrap");
+      expect(view(row("dispo"))).toBe("wrap");
+      expect(view(row("offline"))).toBe("ended");
+      expect(view(row("problem"))).toBe("problem");
+    });
+
+    it("shows a press at once and gives it back if the dialer never agrees", () => {
+      expect(view(row("paused"), { to: "ready", at: T - 1000 })).toBe("ready");
+      expect(view(row("paused"), { to: "ready", at: T - PENDING_MS - 1 })).toBe("paused");
+      expect(view(row("ready"), { to: "paused", at: T - 1000 })).toBe("paused");
+      expect(view(row("incall"), { to: "wrap", at: T - 500 })).toBe("wrap");
+      expect(view(row("incall"), { to: "wrap", at: T - PENDING_MS - 1 })).toBe("incall");
+      expect(view(row("ready"), { to: "ended", at: T - 500 })).toBe("ended");
+    });
+
+    it("moves on the moment an outcome is tapped, and returns to the outcomes if it did not save", () => {
+      expect(view(row("dispo"), { to: "saved", at: T - 500 })).toBe("ready");
+      expect(view(row("dispo"), { to: "saved", at: T - 500, then: "paused" })).toBe("paused");
+      expect(view(row("dead"), { to: "saved", at: T - 500 })).toBe("ready");
+      expect(view(row("dispo"), { to: "saved", at: T - PENDING_MS - 1 })).toBe("wrap");
+    });
+
+    it("after a saved outcome it shows dialing, then paused if the dialer never says what is next", () => {
+      expect(view(row("saved"), null, 1000)).toBe("ready");
+      expect(view(row("saved"), null, 7000)).toBe("paused");
+      expect(view(row("saved"), { to: "saved", at: T - 500, then: "paused" }, 1000)).toBe("paused");
+    });
+
+    it("puts the agent's own login in the body of an order, never in a web address", () => {
+      const me = { login: "a1", pass: "secret-pass" };
+      expect(dialerCommandFields(me, { fn: "resume" })).toEqual({ source: "galaxy", user: "a1", pass: "secret-pass", agent_user: "a1", function: "external_pause", value: "RESUME" });
+      expect(dialerCommandFields(me, { fn: "pause" }).value).toBe("PAUSE");
+      expect(dialerCommandFields(me, { fn: "hangup" })).toMatchObject({ function: "external_hangup", value: "1" });
+      expect(dialerCommandFields(me, { fn: "logout" })).toMatchObject({ function: "logout", value: "LOGOUT" });
+      expect(dialerCommandFields(me, { fn: "outcome", code: "NI" })).toMatchObject({ function: "external_status", value: "NI" });
+      expect(dialerCommandFields(me, { fn: "notes", text: "x".repeat(900) }).comments).toHaveLength(600);
+      expect(DIALER_API_URL).toBe(`${DIALER_ORIGIN}/agc/api.php`);
+      expect(DIALER_API_URL).not.toContain("secret-pass");
+    });
+
+    it("sends a call back with its time in the dialer's own format, for this agent only", () => {
+      const when = new Date(2026, 11, 10, 14, 30, 45);
+      expect(dialerDateTime(when)).toBe("2026-12-10+14:30:00");
+      expect(dialerCommandFields({ login: "a1", pass: "p" }, { fn: "outcome", code: "CALLBK", callbackAt: when, note: "after lunch" })).toMatchObject({
+        function: "external_status", value: "CALLBK", callback_datetime: "2026-12-10+14:30:00", callback_type: "USERONLY", callback_comments: "after lunch",
+      });
+    });
+
+    it("posts an order as a form to the dialer and reports only whether it left", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({ type: "opaque" });
+      vi.stubGlobal("fetch", fetchMock);
+      expect(await sendDialerCommand({ login: "a1", pass: "secret-pass" }, { fn: "hangup" })).toBe(true);
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe(DIALER_API_URL);
+      expect(init).toMatchObject({ method: "POST", mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer" });
+      expect(String(init.body)).toContain("function=external_hangup");
+      expect(String(init.body)).toContain("pass=secret-pass");
+      fetchMock.mockRejectedValueOnce(new TypeError("network"));
+      expect(await sendDialerCommand({ login: "a1", pass: "p" }, { fn: "pause" })).toBe(false);
+      vi.unstubAllGlobals();
+    });
+
+    it("every outcome uses a status the dialer has, and only the call back asks for a time", () => {
+      const dialerStatuses = ["A", "B", "BLOCK", "CALLBK", "DAIR", "DC", "DEC", "DNC", "GVM", "N", "NI", "NP", "PVM", "SALE", "XFER"];
+      for (const o of CALL_OUTCOMES) expect(dialerStatuses).toContain(o.code);
+      expect(new Set(CALL_OUTCOMES.map((o) => o.code)).size).toBe(CALL_OUTCOMES.length);
+      expect(CALL_OUTCOMES.filter((o) => o.needsTime).map((o) => o.code)).toEqual(["CALLBK"]);
+    });
+
+    it("writes the person on the line in plain words", () => {
+      expect(leadName({ first_name: " Maria ", last_name: "Lopez" })).toBe("Maria Lopez");
+      expect(leadName({ first_name: "", last_name: "" })).toBe("Unknown caller");
+      expect(leadName(null)).toBe("Unknown caller");
+      expect(leadAge("1961-04-02", new Date(2026, 11, 9))).toBe(65);
+      expect(leadAge("1961-12-25", new Date(2026, 11, 9))).toBe(64);
+      expect(leadAge("0000-00-00")).toBeNull();
+      expect(leadAge(undefined)).toBeNull();
+      expect(formatLeadPhone("6025550100")).toBe("(602) 555-0100");
+      expect(formatLeadPhone("16025550100")).toBe("(602) 555-0100");
+      expect(formatLeadPhone("12345")).toBe("12345");
+      expect(formatCallClock(7)).toBe("0:07");
+      expect(formatCallClock(765)).toBe("12:45");
+      expect(formatCallClock(3723)).toBe("1:02:03");
+    });
+
+    it("shows a published script without its title lines or page-width line breaks", () => {
+      const body = [
+        "VETERAN FINAL EXPENSE — FULL CALL SCRIPT",
+        'Source: "Galaxy VET SCRIPT" (Google Doc). Published here so every',
+        "active agent has it in-app.",
+        "",
+        "═══ INTRO ═══",
+        "Hey [Client Name],",
+        '"Hmm, I wanna make sure I\'m speaking to the right PERSON. Looks like I have the',
+        'name as (say full name) — is that your name..... OKAY???"',
+        "",
+        "IF YES: \"Just to confirm, it says your military status is retired veteran, is",
+        "that right?\"",
+        "IF NO: \"Do you have family members in the military?\"",
+      ].join("\n");
+      expect(scriptForScreen(body)).toBe([
+        "═══ INTRO ═══",
+        "Hey [Client Name],",
+        '"Hmm, I wanna make sure I\'m speaking to the right PERSON. Looks like I have the name as (say full name) — is that your name..... OKAY???"',
+        "",
+        "IF YES: \"Just to confirm, it says your military status is retired veteran, is that right?\"",
+        "IF NO: \"Do you have family members in the military?\"",
+      ].join("\n"));
+      expect(scriptForScreen("Short line\nNext line")).toBe("Short line\nNext line");
+    });
+
+    it("reads out the agent's first name and never an email address", () => {
+      expect(spokenName(null, "Sam James")).toBe("Sam");
+      expect(spokenName("someone@example.com", undefined, "  Maria  Lopez ")).toBe("Maria");
+      expect(spokenName("someone@example.com", "", null)).toBe("");
+    });
+
+    it("fills the script with the person's name and leaves it alone when there is none", () => {
+      const body = "Hey [Client Name],\nIt's (Agent name), (state) Veterans Benefits coordinator...";
+      expect(fillScript(body, { first_name: "Maria", state: "az" }, "Sam")).toBe("Hey Maria,\nIt's Sam, Arizona Veterans Benefits coordinator...");
+      expect(fillScript(body, null, "")).toBe(body);
+    });
+
+    it("turns the dialer's notices into plain words and hides its housekeeping ones", () => {
+      expect(plainAlert(null)).toBeNull();
+      expect(plainAlert("phone_not_connected")).toMatch(/headset/i);
+      expect(plainAlert("No more leads in the hopper for campaign")).toMatch(/No leads left/);
+      expect(plainAlert("CHECK-FOR-CALL RUNNING: 123")).toBeNull();
+      expect(plainAlert("Something new")).toBe("Something new");
+    });
   });
 });

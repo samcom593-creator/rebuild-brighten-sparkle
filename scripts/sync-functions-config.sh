@@ -130,6 +130,7 @@ PUBLIC_ALLOWLIST=(
   "provision-agent-accounts"
   "site-shell-watch"
   "slack-announce"
+  "slack-admin"
   # contracting-sheet-sync (2026-10-14): gates in-handler on `Bearer <APEX_BOT_TOKEN>` or an admin JWT; its 15-minute
   # pg_cron caller presents the vault bot token, which the gateway would refuse before the handler ran.
   "contracting-sheet-sync"

@@ -214,7 +214,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
         <Input id="mgn-url" placeholder={MGN_DEFAULT} value={mgnValue} onChange={(e) => setMgn(e.target.value)} className="h-10 font-mono text-xs" />
         <Button type="button" className="h-10" disabled={savingLink || mgn === null} onClick={() => void saveLink()}>{savingLink ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Save"}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Where your Join link sends licensed people after Galaxy. Must start with https://mgnagenthub.com/.</p>
+      <p className="text-xs text-muted-foreground">Where licensed joiners land. Starts with https://mgnagenthub.com/.</p>
     </div>
   );
 
@@ -249,7 +249,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       {!contracts && <ol className="grid gap-4 md:grid-cols-2" aria-label="How growing your team works">
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">1</span><UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Recruit</h2></div>
-          <p className="text-sm text-muted-foreground">Share your recruiting link anywhere. People apply, you interview them.</p>
+          <p className="text-sm text-muted-foreground">Share it anywhere. They apply, you interview.</p>
           {recruitUrl ? (
             <div className="space-y-2">
               <Input readOnly value={recruitUrl} className="h-10 font-mono text-xs" aria-label="Your recruiting link" />
@@ -259,30 +259,29 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
               </div>
             </div>
           ) : recruitQ.isLoading ? <p className="text-xs text-muted-foreground" role="status">Loading your link…</p> : recruitQ.isError ? <p className="text-xs text-destructive" role="alert">Your recruiting link did not load. <button type="button" className="underline" onClick={() => void recruitQ.refetch()}>Try again</button></p> : <p className="text-xs text-destructive">Your recruiting link is not set up. Ask an admin.</p>}
-          <p className="text-xs text-muted-foreground">This credits the application to you. Hiring and account creation happen afterward.</p>
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">2</span><Handshake className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Hire &amp; contract</h2></div>
-          <p className="text-sm text-muted-foreground">For an existing applicant, use Hire in recruiting so their application and agent account stay linked. For someone joining directly, share your contracting join link. It saves their details and reports account setup and the Ethos request separately.</p>
+          <p className="text-sm text-muted-foreground">Applicant? Hire them in Recruiting. Joining directly? Send your join link.</p>
           {joinUrl ? (
             <div className="space-y-2">
               <Input readOnly value={joinUrl} className="h-10 font-mono text-xs" aria-label="Your contracting join link" />
               <Button type="button" variant="outline" className="h-10" onClick={() => void copy(joinUrl, "Contracting join link")}><ClipboardCopy className="mr-1 h-4 w-4" aria-hidden /> Copy contracting join link</Button>
             </div>
           ) : <p className="text-xs text-destructive">Your agent record has no link slug yet. Ask an admin.</p>}
-          <p className="text-xs text-muted-foreground">Licensed requests default to {actor.default_pct}%{actor.is_admin ? ` · ${ADVANCE_TIER}` : ""}, subject to the submission checks. Unlicensed people continue to licensing first.</p>
+          <p className="text-xs text-muted-foreground">Licensed: {actor.default_pct}%{actor.is_admin ? ` · ${ADVANCE_TIER}` : ""}. Unlicensed: licensing first.</p>
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">3</span><ListChecks className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Track submission receipts</h2></div>
-          <p className="text-sm text-muted-foreground">Use the board below to resolve account setup, missing details and delivery holds. A queued request is waiting for delivery; a sheet receipt confirms submission to MGN.</p>
+          <p className="text-sm text-muted-foreground">Clear setup, missing details and holds on the board below.</p>
           {mgnLinkEditor}
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">4</span><CheckCircle2 className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Confirm carrier approval</h2></div>
-          <p className="text-sm text-muted-foreground">Check the carrier portal before marking a carrier confirmed. An application, agent account or sheet submission does not establish an appointment or authorization to write business.</p>
+          <p className="text-sm text-muted-foreground">Check the carrier portal first. An application or sheet receipt is not an appointment.</p>
           <Button asChild variant="outline" className="h-10"><Link to="/dashboard/team?view=contracting">Open carrier review</Link></Button>
           {actor.is_admin ? <Button asChild variant="ghost" className="h-10"><Link to="/dashboard/contracting/documents">View writing numbers</Link></Button> : null}
         </li>
@@ -339,7 +338,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       {/* 3 · upload */}
       <GlassCard className="space-y-4 p-4 sm:p-5">
         <h2 className="text-base font-semibold">Upload downlines from a spreadsheet</h2>
-        <p className="text-sm text-muted-foreground">Copy the rows out of your sheet (with the header row) and paste, or choose a CSV. Columns are matched by name: first, last, email, mobile, NPN, comp (a % or "Level 14"), request type. Blank comp = the default. SSN is never read.</p>
+        <p className="text-sm text-muted-foreground">Paste rows with the header, or choose a CSV. Columns: first, last, email, mobile, NPN, comp, request type. SSN is never read.</p>
         <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"First\tLast\tEmail\tMobile\tNPN\tComp\nAda\tLovelace\tada@example.com\t(555) 010-0001\t21000002\t60"} className="min-h-28 font-mono text-xs" aria-label="Paste rows" />
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" className="h-11" onClick={() => parse(paste)}><Upload className="mr-1 h-4 w-4" aria-hidden /> Read rows</Button>
@@ -389,7 +388,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           <h2 className="text-base font-semibold">Where everyone is ({board.length})</h2>
           <Button type="button" variant="outline" size="sm" className="h-10" onClick={() => void boardQ.refetch()}><RefreshCw className="mr-1 h-4 w-4" aria-hidden /> Refresh</Button>
         </div>
-        <p className="text-xs text-muted-foreground">A sheet receipt confirms submission to MGN. Carrier approval is confirmed separately on the agent&apos;s contracting review.</p>
+        <p className="text-xs text-muted-foreground">Sheet receipt = sent to MGN. Carrier approval is confirmed separately.</p>
         <Input type="search" aria-label="Find an agent" placeholder="Find by name, NPN or email" value={agentSearch} onChange={(event) => setAgentSearch(event.target.value)} />
         {contracts && <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={exceptionsOnly} onChange={e=>setExceptionsOnly(e.target.checked)} /> Show only profile gaps ({rows.filter(needsCheck).length})</label>}
         {boardQ.isLoading ? <p className="text-sm text-muted-foreground" role="status">Loading…</p> : boardQ.isError ? <p className="text-sm text-destructive" role="alert">The board did not load. <button type="button" className="underline" onClick={() => void boardQ.refetch()}>Try again</button></p> : !board.length ? <p className="text-sm text-muted-foreground">{rows.length ? "No agents match these filters." : "No downlines yet."}</p> : (

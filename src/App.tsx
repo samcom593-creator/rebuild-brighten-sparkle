@@ -225,6 +225,7 @@ const Finances = lazy(() => import("./pages/Finances"));
 const Scripts = lazy(() => import("./pages/Scripts"));
 const ProducerProfile = lazy(() => import("./pages/ProducerProfile"));
 const HelpCenter = lazy(() => import("./pages/HelpCenter"));
+const Resources = lazy(() => import("./pages/Resources"));
 const TransferRequests = lazy(() => import("./pages/TransferRequests"));
 const AgentHandbook = lazy(() => import("./pages/AgentHandbook"));
 const AnnuityTraining = lazy(() => import("./pages/AnnuityTraining"));
@@ -665,7 +666,7 @@ const App = () => (
                       not the only one. */}
                   <Route path="/dashboard/analytics" element={<ProtectedRoute requireAdmin><BusinessAnalytics /></ProtectedRoute>} />
                     <Route path="/dashboard/community" element={<ProtectedRoute><Announcements /></ProtectedRoute>} />
-                    <Route path="/dashboard/resources" element={<LegacyWorkspaceRedirect to="/dashboard/training/library?tab=videos" />} />
+                    <Route path="/dashboard/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>} />
                     <Route path="/dashboard/import" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager"]}><XcelImport /></ProtectedRoute>} />
                     <Route path="/dashboard/nova" element={<ProtectedRoute><HelpCenter /></ProtectedRoute>} />
                     <Route path="/dashboard/admin" element={<ProtectedRoute requireAdmin><DashboardCommandCenter /></ProtectedRoute>} />

@@ -15,11 +15,13 @@ it("leads with the onboarding video and lists every section", () => {
   expect(screen.getAllByTestId("resource-voice")).toHaveLength(RESOURCE_VOICES.length);
 });
 
-it("has no dialer how-to and loads nothing until a video is played", () => {
+it("has no dialer how-to, loads no video until played, and shows the team clips' length", () => {
   const { container } = render(<VideoLibraryTab onOpenTab={() => undefined} />);
   const everything = JSON.stringify(RESOURCE_VIDEO_SECTIONS) + container.textContent;
   expect(everything).not.toMatch(/readymode|dialer|dialing/i);
-  for (const media of container.querySelectorAll("video, audio")) expect(media).toHaveAttribute("preload", "none");
+  for (const media of container.querySelectorAll("video")) expect(media).toHaveAttribute("preload", "none");
+  // The two team clips are small; without their length loaded the player read "0:00 / 0:00" and looked broken (12-09).
+  for (const media of container.querySelectorAll("audio")) expect(media).toHaveAttribute("preload", "metadata");
 });
 
 it("jumps to the call and script tabs", () => {

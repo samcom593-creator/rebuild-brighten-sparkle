@@ -407,6 +407,18 @@
         "raw": "p_agent_id uuid"
       }
     ],
+    "agent_ip_production": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
     "agent_launch_details": [
       {
         "all": [
@@ -3426,6 +3438,18 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "dialer_access_check": [
+      {
+        "all": [
+          "p_uid"
+        ],
+        "required": [
+          "p_uid"
+        ],
+        "unnamed": false,
+        "raw": "p_uid integer"
       }
     ],
     "dialer_access_set": [
@@ -9302,6 +9326,20 @@
         "raw": "p_module_id uuid, p_answers jsonb, p_attempt_id uuid"
       }
     ],
+    "galaxy_team_daily": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
+      }
+    ],
     "galaxy_worker_workspace_admitted": [
       {
         "all": [
@@ -11440,6 +11478,14 @@
         "raw": ""
       }
     ],
+    "my_readymode_login": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_downline_agent_ids": [
       {
         "all": [],
@@ -11910,6 +11956,16 @@
         "raw": ""
       }
     ],
+    "owner_carrier_coverage": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 60"
+      }
+    ],
     "owner_carrier_debt": [
       {
         "all": [],
@@ -11978,6 +12034,18 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "owner_agent_call_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
       }
     ],
     "owner_log_onboarding_contact": [

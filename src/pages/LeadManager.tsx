@@ -27,6 +27,8 @@ import {
   PACK_SIZE_CHOICES, POOL_FLAGS, POOL_TIERS, describeDrop, parseDropRoster, recentRecipients,
   type AgentDropMemory, type DropRecipe, type PoolKey,
 } from "@/lib/leadDropMemory";
+import { LeadScoreboard } from "@/components/leads/LeadScoreboard";
+import { DealProof } from "@/components/leads/DealProof";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { formatTimeAgo } from "@/lib/dateUtils";
@@ -342,6 +344,12 @@ function LeadWorkQueue() {
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
       <AccessSummary />
+      <LeadScoreboard onChange={() => {
+        void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool-tiles"] });
+      }} />
+      <DealProof />
       <HolderBoard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });

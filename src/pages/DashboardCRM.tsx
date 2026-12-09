@@ -204,7 +204,7 @@ export default function DashboardCRM() {
     const { data, error } = await supabase.rpc("crm_agents_export" as never);
     if (error) { toast.error(`Export failed: ${error.message}`); return; }
     const exported = (data ?? []) as Array<Record<string, string | null>>;
-    if (exported.length === 0) { toast.error("No agents to export."); return; }
+    if (exported.length === 0) { toast.error("The agent download is for the owner's login."); return; }
     const cols = ["first_name", "last_name", "email", "npn", "phone", "status", "license_status", "manager_name", "agent_code", "start_date"];
     const cell = (v: string | null | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = [cols.join(","), ...exported.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\r\n");

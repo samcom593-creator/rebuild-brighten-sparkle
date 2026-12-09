@@ -15,6 +15,7 @@ import {
   FileSearch,
   FolderKanban,
   GraduationCap,
+  Bug,
   HelpCircle,
   IdCard,
   Import,
@@ -192,6 +193,8 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // Plain names (Grow redesign, 2026-10-28): "Recruit Pipeline" and "Recruit Stages" read as
       // the same thing and sat beside "Recruiting Pipeline" and Sell's "My Pipeline". The call
       // list comes first because calling is the daily job. Routes and role gates are unchanged.
+      // Call now (2026-12-09): one recruit on screen, one tap marks the call. Same access as the call list.
+      { label: "Call now", href: "/dashboard/recruiting/call-now", icon: PhoneCall, modes: ["manager", "recruiter", "va", "va_manager"] },
       { label: "Call list", href: "/dashboard/recruiting", icon: FolderKanban, modes: ["manager", "recruiter", "va", "va_manager"] },
       { label: "New hires", href: "/dashboard/recruits", icon: Milestone, modes: ["manager", "va", "va_manager"] },
       { label: "Invite an agent", href: "/admin/invite-links", icon: UserPlus, modes: ["manager"] },
@@ -236,7 +239,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // The leads given to you to work (MP-310 wave 3). Every producer.
       { label: "My Leads", href: "/dashboard/my-leads", icon: Inbox },
       { label: "Finances", href: "/dashboard/finances", icon: WalletCards },
-      { label: "Policy retention", href: "/dashboard/retention", icon: Shield, grant: "sold_calls" },
+      // "Policy retention" was removed on the owner's word (2026-12-08); its old address opens Finances.
     ],
   },
 
@@ -321,6 +324,7 @@ export const AGENT_CLOUD_ACCOUNT_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "Account settings", href: "/dashboard/settings", icon: Settings },
       { label: "Support desk", href: "/dashboard/help?tab=desk", icon: HelpCircle },
+      { label: "Report a bug", href: "/dashboard/help?tab=desk&topic=bug", icon: Bug, matchParams: ["topic"] },
       { label: `Install ${BRAND.shortName} app`, href: "/install", icon: Download },
     ],
   },
@@ -505,6 +509,7 @@ const ROUTE_CRUMBS: Record<string, string[]> = {
   "/dashboard/contracting/history": ["Contracting", "Intake history"],
   "/dashboard/contracting/carriers": ["Contracting", "Carriers"],
   "/dashboard/contracting/documents": ["Contracting", "Writing numbers"],
+  "/dashboard/recruiting/call-now": ["Grow", "Call now"],
   "/dashboard/recruiting/pipeline": ["Grow", "Pipeline"],
   "/dashboard/recruiting/hires": ["Grow", "Call list"],
   "/dashboard/book-of-business": ["My Business", "Retention"],

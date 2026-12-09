@@ -75,7 +75,7 @@ const actions: ActionDef[] = [
     description: "Didn't answer",
     icon: PhoneMissed,
     color: "text-foreground",
-    gradient: "from-slate-500/10 to-slate-600/10 hover:from-slate-500/20 hover:to-slate-600/20 border-slate-500/25 hover:border-slate-500/45",
+    gradient: "from-muted/60 to-muted/60 hover:from-muted/60 hover:to-muted/60 border-border hover:border-border",
     glowColor: "rgba(148, 163, 184, 0.30)",
     key: "4",
   },

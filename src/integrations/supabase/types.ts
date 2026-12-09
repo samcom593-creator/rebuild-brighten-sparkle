@@ -210516,6 +210516,7 @@ export type Database = {
       }
       my_lead_detail: { Args: { p_item: string }; Returns: Json }
       my_dialer_activity_today: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_readymode_login: { Args: Record<PropertyKey, never>; Returns: Json }
       my_lead_dial_tap: { Args: { p_item_id: string }; Returns: Json }
       my_lead_source_history: { Args: { p_item: string }; Returns: Json }
       my_lead_to_pipeline: { Args: { p_item: string }; Returns: Json }
@@ -210629,6 +210630,10 @@ export type Database = {
         Returns: Json
       }
       owner_overview_settings: { Args: never; Returns: Json }
+      owner_agent_call_contacts: {
+        Args: { p_agent_ids: string[] }
+        Returns: { agent_id: string; phone: string | null; state: string | null; source: string | null; has_login: boolean | null }[]
+      }
       owner_log_onboarding_contact: {
         Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }
         Returns: undefined

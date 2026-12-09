@@ -1,6 +1,7 @@
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { markRouteVisited, routeKey, useVisitedRoutes } from "@/lib/visitedRoutes";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, LogOut, Search, Star } from "lucide-react";
 import { isSamEmail } from "@/lib/samOnly";
 import { useAuth } from "@/hooks/useAuth";
@@ -78,6 +79,11 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
   const favorites = useFavoriteRoutes((state) => state.favorites);
   const collapsed = !isOpen;
   const [signingOut, setSigningOut] = useState(false);
+  // Red bubble on every tab this person has not opened yet (Sam 12-08: "show them where they're missing").
+  const visited = useVisitedRoutes();
+  useEffect(() => { markRouteVisited(pathname); }, [pathname]);
+  const isNew = (href: string) => !visited.has(routeKey(href));
+  const newBubble = <span className="galaxy-nav-new" aria-hidden="true" data-collapsed={collapsed} />;
 
   const handleSignOut = async () => {
     if (signingOut) return;
@@ -185,6 +191,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
           ? <ToneBubble tone={tone} size="sm"><Icon /></ToneBubble>
           : <Icon className={cn("h-[17px] w-[17px] shrink-0", active && t.text)} />)}
         {!collapsed && <span className="truncate">{item.label}</span>}
+        {!active && isNew(item.href) && newBubble}
       </Link>
     ));
   };
@@ -214,6 +221,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
         {tintTrigger && activeBar(tone)}
         <ToneBubble tone={tone} size="sm"><Icon /></ToneBubble>
         {!collapsed && <span className="flex-1 text-left">{group.label}</span>}
+        {(collapsed || !open) && group.items.some((item) => isNew(item.href)) && newBubble}
         {!collapsed && <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", !open && "-rotate-90")} />}
       </button>
     );

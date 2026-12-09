@@ -40,26 +40,30 @@ describe("daily production spotlight", () => {
     timeout.mockRestore();
   });
 
-  it("shows all nine producers and keeps both pages open until the viewer acts", () => {
+  it("shows the full team board first, then the top producer after ten seconds", () => {
     vi.useFakeTimers();
     try {
       const leaders = Array.from({ length: 9 }, (_, i) => ({ id: String(i), name: "Producer " + (i + 1), ap: 9000 - i * 1000, deals: 9 - i }));
       const close = vi.fn();
       render(<ProductionSpotlightSequence result={{ day: "2026-11-30", producer: { ...leaders[0], photo_url: null }, leaders }} onClose={close} />);
       expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
+      expect(screen.getByText("Full team")).toBeVisible();
+      expect(screen.getByText("45 deals · 9 producers")).toBeVisible();
       expect(screen.getByText("Producer 5")).toBeVisible();
-
       expect(screen.getByText("Producer 9")).toBeVisible();
-      expect(screen.getAllByText("Producer 1")[0]).toBeVisible();
-      act(() => vi.advanceTimersByTime(60000));
+      act(() => vi.advanceTimersByTime(9_999));
+      expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
+      expect(screen.queryByText("Producer 9")).toBeNull();
+      // Going back holds the board: no second auto-advance.
+      fireEvent.click(screen.getByRole("button", { name: "View leaderboard" }));
+      act(() => vi.advanceTimersByTime(60_000));
       expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Show top producer" }));
       expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
-      expect(screen.queryByText("Producer 9")).toBeNull();
-      expect(screen.getAllByText("Producer 1")[0]).toBeVisible();
-      act(() => vi.advanceTimersByTime(1499));
+      act(() => vi.advanceTimersByTime(60_000));
       expect(close).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(60000));
       fireEvent.click(screen.getByRole("button", { name: "Close" }));
       expect(close).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }

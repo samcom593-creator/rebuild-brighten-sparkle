@@ -58,8 +58,10 @@ import {
   planForTap,
   quickTimes,
   readStreak,
+  speedToLeadLine,
   tapDefinition,
   type CallTap,
+  type SpeedToLead,
   type StreakState,
 } from "@/lib/recruitCallNow";
 import "./recruit-call-now.css";
@@ -141,6 +143,28 @@ function useMonthlyAgents(enabled: boolean) {
   });
 }
 
+/** Owner only: how fast applicants from the last 7 days got a first human contact. */
+function SpeedToLeadLine() {
+  const speed = useQuery({
+    queryKey: ["recruit-call-now", "speed-to-lead", 7],
+    staleTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<SpeedToLead | null> => {
+      const { data, error } = await supabase.rpc("owner_speed_to_lead", { p_days: 7 }).abortSignal(signal);
+      if (error) throw error;
+      return (data as unknown as SpeedToLead | null) ?? null;
+    },
+  });
+  const line = speedToLeadLine(speed.data);
+  if (!line) return null;
+  return (
+    <span className="block text-sm text-muted-foreground">
+      <span className="font-semibold text-foreground">Speed to lead, last 7 days:</span> {line}
+    </span>
+  );
+}
+
 function loadStreak(): StreakState {
   try {
     return readStreak(window.localStorage.getItem(STREAK_STORAGE_KEY), new Date());
@@ -167,12 +191,15 @@ function licenceChip(row: WorklistRow) {
 }
 
 export default function RecruitCallNow() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isLoading: authLoading, profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  // "My agents" reads owner-only data, so the lane exists for the owner alone.
-  const lane: "applicants" | "team" = isAdmin && searchParams.get("lane") === "team" ? "team" : "applicants";
   const worklist = useRecruitingWorklist(Boolean(user?.id));
-  const team = useTeamCallNow(user?.id, Boolean(isAdmin));
+  // The owner's lane holds every agent. Anyone else is asked once whether they lead a team:
+  // a team lead gets the same lane limited to their own downline, everyone else gets no lane.
+  const team = useTeamCallNow(user?.id, Boolean(user?.id) && !authLoading, isAdmin ? "owner" : "team");
+  const canTeam = Boolean(isAdmin) || team.lead;
+  const lane: "applicants" | "team" = canTeam && searchParams.get("lane") === "team" ? "team" : "applicants";
+  const callerName = isAdmin ? "Sam" : profile?.full_name?.trim().split(/\s+/)[0] || "your team lead";
   // The owner's bar is agents selling; anyone else, or the owner if that read fails, gets new agents this month.
   const monthly = useMonthlyAgents(Boolean(user?.id) && (!isAdmin || Boolean(team.error)));
 
@@ -211,7 +238,7 @@ export default function RecruitCallNow() {
     setSearchParams(params, { replace: true });
   };
 
-  const goal = team.counts
+  const goal = isAdmin && team.counts
     ? <GoalBar label="Agents selling" value={team.counts.selling} target={SELLING_AGENT_GOAL} detail="a posted deal in the last 30 days" />
     : monthly.data
       ? <GoalBar label="New agents this month" value={monthly.data.total} target={MONTHLY_AGENT_GOAL} detail={`${monthly.data.licensed} licensed`} />
@@ -232,7 +259,7 @@ export default function RecruitCallNow() {
         <SoundToggle />
       </header>
 
-      {isAdmin && (
+      {canTeam && (
         <div role="group" aria-label="Who to call" className="grid grid-cols-2 gap-2">
           {([
             { key: "applicants", label: "Applicants", detail: "Applied", icon: UserPlus, count: applicantsWaiting },
@@ -260,7 +287,7 @@ export default function RecruitCallNow() {
       )}
 
       {lane === "team" ? (
-        <TeamCallLane team={team} streak={streak} bumpStreak={bump} breakStreak={breakIt} now={now} />
+        <TeamCallLane team={team} callerName={callerName} streak={streak} bumpStreak={bump} breakStreak={breakIt} now={now} />
       ) : (
         <ApplicantLane
           userId={user?.id}
@@ -270,7 +297,7 @@ export default function RecruitCallNow() {
           streak={streak}
           bumpStreak={bump}
           breakStreak={breakIt}
-          goal={goal}
+          goal={<>{goal}{isAdmin && <SpeedToLeadLine />}</>}
         />
       )}
     </div>

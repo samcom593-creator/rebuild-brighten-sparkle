@@ -73,6 +73,8 @@ interface ClaimBody {
   password?: string;
   phone?: string;
   agentCode?: string;
+  /** A personal link issued from the calling card (team_issue_agent_login_link). */
+  token?: string;
 }
 
 interface Candidate {
@@ -105,11 +107,15 @@ serve(async (req: Request): Promise<Response> => {
     return json({ error: "Invalid request." }, 400);
   }
 
-  const fullName = body.fullName?.trim() || null;
+  let fullName = body.fullName?.trim() || null;
   const email = normEmail(body.email);
   const phone = normPhone(body.phone);
   const agentCode = body.agentCode?.trim() || null;
   const password = body.password ?? "";
+  // A personal link is 64 hex characters. Anything else is treated as no link at all, so a
+  // mangled one falls back to the ordinary rules instead of skipping them.
+  const rawToken = typeof body.token === "string" ? body.token.trim().toLowerCase() : "";
+  const token = /^[0-9a-f]{64}$/.test(rawToken) ? rawToken : null;
 
   // Written on every exit path, so the log never has holes in it.
   const log = async (
@@ -132,7 +138,8 @@ serve(async (req: Request): Promise<Response> => {
     }
   };
 
-  if (!fullName || fullName.length < 2) {
+  // With a personal link the record is already chosen, so the name on file is used.
+  if (!token && (!fullName || fullName.length < 2)) {
     return json({ error: "Please enter your full name." }, 400);
   }
   if (!email) {
@@ -158,7 +165,7 @@ serve(async (req: Request): Promise<Response> => {
       403,
     );
   }
-  if (!phone && !agentCode) {
+  if (!token && !phone && !agentCode) {
     // The corroboration rule, surfaced as a form requirement rather than a
     // mysterious "not found" after the fact.
     return json(
@@ -201,8 +208,41 @@ serve(async (req: Request): Promise<Response> => {
       }
     };
 
+    // 1.0 A personal link, sent by the owner or the agent's own team lead to the number on
+    //     file. Holding the link is the proof, so it selects the record on its own and
+    //     nothing typed can widen or change the match. The link is single-use and expires;
+    //     every rule in step 2 still applies to the record it names.
+    if (token) {
+      const { data: linkedAgentId, error: linkLookupErr } = await admin.rpc("agent_login_link_resolve", { p_token: token });
+      if (linkLookupErr) {
+        console.error("[claim-account] login link lookup failed:", linkLookupErr);
+        await log("error", { detail: `login link lookup: ${linkLookupErr.message}`.slice(0, 300) });
+        return json({ error: `Something went wrong. Email ${SUPPORT}.` }, 500);
+      }
+      if (!linkedAgentId) {
+        await log("unmatched", { detail: "login link expired, used or unknown" });
+        return json(
+          { error: "This link has expired or was already used. Ask whoever sent it for a new one.", code: "LINK_INVALID" },
+          410,
+        );
+      }
+      const { data: linkedAgent } = await admin
+        .from("agents")
+        .select("id, display_name, source_application_id")
+        .eq("id", linkedAgentId)
+        .maybeSingle();
+      if (linkedAgent) {
+        add({
+          agentId: linkedAgent.id,
+          applicationId: linkedAgent.source_application_id ?? null,
+          basis: "login_link",
+          displayName: linkedAgent.display_name,
+        });
+      }
+    }
+
     // 1a. Agent code — the strongest signal, so it is tried first.
-    if (agentCode) {
+    if (!token && agentCode) {
       const { data } = await admin
         .from("agents")
         .select("id, display_name, source_application_id")
@@ -220,7 +260,7 @@ serve(async (req: Request): Promise<Response> => {
     // 1b. Phone, via the application the agent record was created from.
     //     Compared in JS on the last 10 digits because the column holds a mix
     //     of formats and a LIKE on a formatted string misses most of them.
-    if (phone) {
+    if (!token && phone) {
       const { data: apps } = await admin
         .from("applications")
         .select("id, phone, first_name, last_name")
@@ -258,7 +298,7 @@ serve(async (req: Request): Promise<Response> => {
     // 1c. Email on the application (never on its own for agent matching —
     //     it is here because someone applying with their own email is
     //     self-corroborating for THAT application).
-    if (email && candidates.length === 0) {
+    if (!token && email && candidates.length === 0) {
       const { data: apps } = await admin
         .from("applications")
         .select("id, first_name, last_name")
@@ -363,6 +403,9 @@ serve(async (req: Request): Promise<Response> => {
         );
       }
     }
+
+    // A personal link carries no typed name: use the one on the record.
+    if (!fullName) fullName = match.displayName?.trim() || "Agent";
 
     // ── 3. Create the login ─────────────────────────────────────────────────
     const { data: created, error: createErr } = await admin.auth.admin.createUser({
@@ -511,6 +554,13 @@ serve(async (req: Request): Promise<Response> => {
     await admin
       .from("user_roles")
       .upsert({ user_id: newUserId, role: "agent" }, { onConflict: "user_id,role" });
+
+    if (token) {
+      // Spend the link. The login is already attached, so a failure here is logged and not
+      // returned: the record now reads "already has a login" to anyone else holding it.
+      const { error: consumeErr } = await admin.rpc("agent_login_link_consume", { p_token: token, p_user_id: newUserId });
+      if (consumeErr) console.error("[claim-account] login link consume failed:", consumeErr);
+    }
 
     await log("linked", {
       matched_agent_id: agentId || null,

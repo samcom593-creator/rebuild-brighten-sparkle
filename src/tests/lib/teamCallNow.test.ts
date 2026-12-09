@@ -190,3 +190,32 @@ describe("the words on the card", () => {
     expect(opener).toContain("contracting");
   });
 });
+
+describe("a team lead's rows", () => {
+  it("fills what a team lead is not sent with neutral values, so no owner-only step is ever asked of them", async () => {
+    const { toTeamAgent, teamTierOf } = await import("@/lib/teamCallNow");
+    const { nextOnboardingAction } = await import("@/lib/ownerOnboarding");
+    const sent = {
+      id: "a1", name: "Riley Rookie", active: true, stage: "Contracted" as const, license: "licensed", license_step: null,
+      has_states: true, contracted: true, contracted_at: "2026-12-01", on_ethos: true, deals_30d: 0, first_posted: null,
+      last_posted: null, hire_day: "2026-12-01", record_day: "2026-12-01", field_day: null, intake_status: null,
+      delivery_state: null, manager_name: "Morgan Manager", communications: [],
+    };
+    const full = toTeamAgent(sent);
+    expect(full).toMatchObject({ comp: null, owner_comp: null, ap_30d: 0, mgn_comp: null, follow_up_note: null, mgn_conflict: false });
+    expect(teamTierOf(full)).toBe("first_deal");
+    expect(nextOnboardingAction(full, "2026-12-09").text).toBe("Seat on My Leads and book the first field block");
+    expect(toTeamAgent({ id: "a2", name: "No List" }).communications).toEqual([]);
+  });
+
+  it("opens in the caller's own name and writes the login-link text", async () => {
+    const { teamOpenerFor, loginLinkText, loginLinkRefusal, toTeamAgent } = await import("@/lib/teamCallNow");
+    const a = toTeamAgent({ id: "a1", name: "Riley Rookie" });
+    expect(teamOpenerFor({ tier: "first_deal", agent: a }, "Morgan")).toContain("Riley, it's Morgan.");
+    expect(teamOpenerFor({ tier: "first_deal", agent: a })).toContain("Riley, it's Sam.");
+    expect(loginLinkText("Riley Rookie", "Morgan", "https://example.test/claim?t=abc"))
+      .toBe("Riley, it's Morgan. Here is your Galaxy login link. It takes 2 minutes: https://example.test/claim?t=abc");
+    expect(loginLinkRefusal("already_linked")).toBe("They already have a login.");
+    expect(loginLinkRefusal(undefined)).toBe("This record cannot get a login link.");
+  });
+});

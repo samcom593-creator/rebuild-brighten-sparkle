@@ -269,6 +269,8 @@
   "dialer_access_check": "jsonb",
   "dialer_access_inactive": "jsonb",
   "dialer_access_set": "jsonb",
+  "dialer_login_request": "jsonb",
+  "dialer_login_status": "jsonb",
   "dialer_inactive_board": "jsonb",
   "discord_audit_ok": "boolean",
   "discord_route": "jsonb",

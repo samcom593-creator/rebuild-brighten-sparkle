@@ -3553,6 +3553,30 @@
         "raw": "p_uid integer, p_on boolean"
       }
     ],
+    "dialer_login_request": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
+    "dialer_login_status": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
     "dialer_inactive_board": [
       {
         "all": [],

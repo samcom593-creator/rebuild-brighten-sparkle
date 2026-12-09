@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, Briefcase, Building2, Calendar, ChevronRight,
   CircleDollarSign, Clock, Crown, DollarSign, FileCheck, Filter, Flame, GraduationCap, Layers,
-  Phone, PlayCircle, Radio, RefreshCw, ShieldAlert, ShieldCheck, Sparkles,
+  Phone, PlayCircle, Radio, RefreshCw, Share2, ShieldAlert, ShieldCheck, Sparkles,
   Target, TrendingDown, TrendingUp, X, Trophy, UserPlus, Users, Wallet, Zap,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -37,6 +37,9 @@ import { GoldTrendChart, type GoldTrendPoint } from "@/components/charts/GoldTre
 import { rollingAverage } from "@/lib/rollingAverage";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { productionCardFilename, renderProductionCardBlob } from "@/lib/productionCard";
+import { sharePng } from "@/lib/winPostCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useAgentMomentum } from "@/hooks/useAgentMomentum";
@@ -357,6 +360,24 @@ export default function AgentCommandDashboard() {
   const lastWeek = chartPoints.slice(-7).reduce((sum, pt) => sum + pt.bar, 0);
   const weekBefore = chartPoints.slice(-14, -7).reduce((sum, pt) => sum + pt.bar, 0);
   const chartUp = lastWeek >= weekBefore;
+  const [savingCard, setSavingCard] = useState(false);
+  const saveProductionCard = async () => {
+    setSavingCard(true);
+    try {
+      const name = cc.data?.full_name || cc.data?.display_name || AGENT_NAME_FALLBACK;
+      const blob = await renderProductionCardBlob({
+        name, month: monthLabel, premium: apMtd, trendPct: trend, dealsMonth: Number(cc.data?.deals_mtd ?? 0), premiumWeek: apWtd,
+        best: bestDay ? { label: format(new Date(`${bestDay.day}T12:00:00`), "MMM d"), amount: bestDay.ap } : null,
+        days: sparkline.map((d) => d.ap), average: rollingAverage(sparkline.map((d) => d.ap), 7),
+      });
+      const how = await sharePng(blob, productionCardFilename(name, monthLabel), "My Galaxy production");
+      if (how === "downloaded") toast.success("Image saved. Post it.");
+    } catch {
+      toast.error("The image could not be made. Try again.");
+    } finally {
+      setSavingCard(false);
+    }
+  };
   const bestDay = sparkline.reduce<(typeof sparkline)[number] | null>((top, d) => (d.ap > 0 && (!top || d.ap > top.ap) ? d : top), null);
 
   // Goal pacing — projection to month end
@@ -528,9 +549,14 @@ export default function AgentCommandDashboard() {
             <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Your production</p>
             <p className="money-board__who">Last 30 days · <strong>{fmtUsd(ap30)}</strong> premium · <strong>{fmtNum(stats?.deals_30d ?? 0)}</strong> deals</p>
           </div>
-          <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
-            {Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd} in the agency this month` : "Not ranked yet this month"}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
+              {Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd} in the agency this month` : "Not ranked yet this month"}
+            </span>
+            <button type="button" className="money-link money-link--solid" disabled={savingCard || cc.isLoading} onClick={() => void saveProductionCard()}>
+              <Share2 className="size-4" aria-hidden />{savingCard ? "Making image…" : "Save for Instagram"}
+            </button>
+          </div>
         </div>
 
         <div className="money-board__hero">

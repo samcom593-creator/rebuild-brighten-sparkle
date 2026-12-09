@@ -31,7 +31,8 @@ export function RequireProfilePicture() {
       const url = data?.[0]?.avatar_url;
       if (url && url.length >= 10) return;
 
-      // Respect a previous "Later" for 7 days so this is a nudge, not a nag.
+      // "Later" holds until tomorrow. Sam 2026-12-09: a photo is required for the daily
+      // Agent Spotlight, so the site asks again every day until one is on file.
       try {
         const until = Number(localStorage.getItem(`avatar-prompt-snooze:${user.id}`) ?? 0);
         if (Number.isFinite(until) && until > Date.now()) return;
@@ -41,7 +42,7 @@ export function RequireProfilePicture() {
     return () => { cancelled = true; };
   }, [user?.id, isVaManager, isVa]);
 
-  // Snooze for 7 days. Stored per user so a shared machine does not silence the
+  // Snooze until tomorrow. Stored per user so a shared machine does not silence the
   // prompt for someone else.
   const dismiss = () => {
     setOfferFor(null);
@@ -50,7 +51,7 @@ export function RequireProfilePicture() {
     try {
       localStorage.setItem(
         `avatar-prompt-snooze:${user.id}`,
-        String(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        String(new Date().setHours(24, 0, 0, 0)),
       );
     } catch { /* empty-catch-allow:storage-write-optional — dismissal already applied in state; only persistence is lost */ }
   };
@@ -103,10 +104,10 @@ export function RequireProfilePicture() {
 
   return (
     <>
-      <aside aria-label="Optional profile photo" className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm sm:mx-6">
-        <p className="text-muted-foreground">Add a photo for your profile and team celebrations.</p>
+      <aside aria-label="Profile photo needed" className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/50 bg-primary/5 px-3 py-2 text-sm sm:mx-6">
+        <p className="font-medium">No photo, no spotlight. The daily Agent Spotlight only picks agents with a profile photo.</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => setNeedsPicture(true)}>Add profile photo</Button>
+          <Button type="button" size="sm" onClick={() => setNeedsPicture(true)}>Add your photo</Button>
           <Button type="button" variant="ghost" size="sm" onClick={dismiss}>Later</Button>
         </div>
       </aside>
@@ -118,8 +119,8 @@ export function RequireProfilePicture() {
               Add your profile picture
             </DialogTitle>
             <DialogDescription>
-              Your face shows up next to every deal you close on the team boards. Agents
-              compete harder when they see who's writing production. One upload and
+              Your face shows up next to every deal you close on the team boards, and the
+              daily Agent Spotlight only picks agents with a photo. One upload and
               you're set.
             </DialogDescription>
           </DialogHeader>

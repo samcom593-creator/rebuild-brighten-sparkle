@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { ProductionSpotlightSequence } from "@/components/celebrations/ProductionSpotlightSequence";
+import { ProductionSpotlightSequence, SPOTLIGHT_REVEAL_HOLD_MS } from "@/components/celebrations/ProductionSpotlightSequence";
 import { DailyProductionSpotlight } from "@/components/celebrations/DailyProductionSpotlight";
 
 const context = vi.hoisted(() => ({ day: "2026-12-02", userId: "spotlight-agent", calls: 0, available: true }));
@@ -29,6 +29,7 @@ describe("daily production spotlight", () => {
     expect(screen.getByText("$8,500")).toBeInTheDocument();
     const expiry = timeout.mock.calls.find(([, delay]) => delay === 3000);
     expect(expiry).toBeUndefined();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, SPOTLIGHT_REVEAL_HOLD_MS + 60)); });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     view.unmount();
@@ -45,9 +46,17 @@ describe("daily production spotlight", () => {
     try {
       const leaders = Array.from({ length: 9 }, (_, i) => ({ id: String(i), name: "Producer " + (i + 1), ap: 9000 - i * 1000, deals: 9 - i }));
       const close = vi.fn();
-      render(<ProductionSpotlightSequence result={{ day: "2026-11-30", producer: { ...leaders[0], photo_url: null }, leaders }} onClose={close} />);
+      render(<ProductionSpotlightSequence result={{ day: "2026-11-30", producer: { ...leaders[0], photo_url: null }, leaders, team_total: 55000, team_deals: 45 }} onClose={close} />);
       expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
-      expect(screen.getByText("Full team")).toBeVisible();
+      // The headline is the server's team number under the one shared label; the browser never adds rows up.
+      expect(screen.getByText("Team production")).toBeVisible();
+      expect(screen.getByLabelText("Team production $55,000, 45 deals from 9 producers")).toBeVisible();
+      expect(screen.queryByText("Full team")).toBeNull();
+      // Nobody skips the top producer: closing and Escape do nothing while the board is up.
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(close).not.toHaveBeenCalled();
+      expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
       expect(screen.getByText("45 deals · 9 producers")).toBeVisible();
       expect(screen.getByText("Producer 5")).toBeVisible();
       expect(screen.getByText("Producer 9")).toBeVisible();
@@ -56,6 +65,9 @@ describe("daily production spotlight", () => {
       act(() => vi.advanceTimersByTime(1));
       expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeVisible();
       expect(screen.queryByText("Producer 9")).toBeNull();
+      // The reveal has to be on screen for a moment before the window can close.
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(close).not.toHaveBeenCalled();
       // Going back holds the board: no second auto-advance.
       fireEvent.click(screen.getByRole("button", { name: "View leaderboard" }));
       act(() => vi.advanceTimersByTime(60_000));
@@ -78,10 +90,13 @@ describe("daily production spotlight", () => {
     context.available = true;
   });
 
-  it("shows again on a new Phoenix day and supports early dismissal", async () => {
+  it("shows again on a new Phoenix day and closes only after the top producer has been shown", async () => {
     context.day = "2026-12-03";
     openSpotlight();
     expect(await screen.findByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog", { name: "Top Producer" })).toBeInTheDocument();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, SPOTLIGHT_REVEAL_HOLD_MS + 60)); });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

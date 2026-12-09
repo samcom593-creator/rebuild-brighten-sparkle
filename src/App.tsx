@@ -167,6 +167,7 @@ const ClientService = lazy(() => import("./pages/ClientService"));
 const ClientServiceWorklist = lazy(() => import("./pages/ClientServiceWorklist"));
 const ClientDetail = lazy(() => import("./pages/ClientDetail"));
 const GalaxyBooking = lazy(() => import("./pages/GalaxyBooking"));
+const Welcome = lazy(() => import("./pages/Welcome"));
 const ScheduleCall = lazy(() => import("./pages/ScheduleCall"));
 const Settings = lazy(() => import("./pages/Settings"));
 const DeletedLeadsVault = lazy(() => import("./pages/DeletedLeadsVault"));
@@ -532,6 +533,7 @@ const App = () => (
                   <Route path="/agent/:userId" element={<PublicAgentLanding />} />
                   <Route path="/magic-login" element={<MagicLogin />} />
                   <Route path="/booking/:event" element={<GalaxyBooking />} />
+                  <Route path="/welcome" element={<Welcome />} />
                   <Route path="/schedule-call" element={<ScheduleCall />} />
                   {/* Public, token-gated assistant intake — Sam texts the link
                       to his assistant; assistant submits a candidate + time and
@@ -662,7 +664,7 @@ const App = () => (
                       not the only one. */}
                   <Route path="/dashboard/analytics" element={<ProtectedRoute requireAdmin><BusinessAnalytics /></ProtectedRoute>} />
                     <Route path="/dashboard/community" element={<ProtectedRoute><Announcements /></ProtectedRoute>} />
-                    <Route path="/dashboard/resources" element={<LegacyWorkspaceRedirect to="/dashboard/training/library" />} />
+                    <Route path="/dashboard/resources" element={<LegacyWorkspaceRedirect to="/dashboard/training/library?tab=videos" />} />
                     <Route path="/dashboard/import" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager"]}><XcelImport /></ProtectedRoute>} />
                     <Route path="/dashboard/nova" element={<ProtectedRoute><HelpCenter /></ProtectedRoute>} />
                     <Route path="/dashboard/admin" element={<ProtectedRoute requireAdmin><DashboardCommandCenter /></ProtectedRoute>} />

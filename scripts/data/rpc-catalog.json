@@ -16921,6 +16921,14 @@
         "unnamed": false,
         "raw": "p_view text"
       }
+    ],
+    "galaxy_my_dialer_lead_card": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
     ]
   }
 }

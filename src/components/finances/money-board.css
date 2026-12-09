@@ -65,7 +65,7 @@
 }
 .money-seg button:active { transform: scale(.97); }
 .money-seg button[aria-pressed="true"] { background: var(--mb-gold); color: hsl(0 0% 100%); }
-.money-seg--net button[aria-pressed="true"] { background: var(--mb-ink); color: hsl(0 0% 6%); }
+.money-seg--net button[aria-pressed="true"] { background: var(--mb-gold); color: hsl(0 0% 100%); }
 .money-seg button:focus-visible, .money-step:focus-visible, .money-chart__hit:focus-visible, .money-link:focus-visible, .money-row-button:focus-visible {
   outline: 2px solid var(--mb-gold); outline-offset: 2px;
 }

@@ -12,8 +12,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 type Period = { start: string; end: string };
-type Props = Period & { privateView?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean };
-export function TeamRecognitionTotal({ start, end, privateView = false, onToggle, onBreakdown, board = false }: Props) {
+type Props = Period & { privateView?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean; aside?: ReactNode };
+export function TeamRecognitionTotal({ start, end, privateView = false, onToggle, onBreakdown, board = false, aside }: Props) {
   const { user } = useAuth();
   const query = useQuery({
     queryKey: ["team-recognition-total", user?.id, start, end, privateView],
@@ -72,6 +72,11 @@ export function TeamRecognitionTotal({ start, end, privateView = false, onToggle
           ? <p className="money-panel__empty">The daily chart could not load. <button type="button" className="font-bold underline" onClick={() => void daily.refetch()}>Retry</button></p>
           : points.length > 1 && <GoldTrendChart points={points} format={shortMoney} barLabel="Team premium" lineLabel={points.length > 62 ? "4-week average" : "7-day average"}
               up={recent >= earlier} ariaLabel="Team posted premium by day" />}
+        {aside}
+        {onToggle && <div className="mt-3 flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" aria-pressed={privateView} onClick={onToggle}>{privateView ? "Hide breakdown" : "Show breakdown"}</Button>
+          {privateView && onBreakdown && <Button type="button" size="sm" variant="outline" onClick={onBreakdown}>Producer breakdown</Button>}
+        </div>}
       </section>
     );
   }
@@ -92,11 +97,12 @@ export function TeamRecognitionTotal({ start, end, privateView = false, onToggle
   );
 }
 
-export function HomeTeamRecognition({ start, end, presenting, onBreakdown, children }: Period & { presenting: boolean; onBreakdown: () => void; children?: ReactNode }) {
+/** `board` draws the team graph (owner Home: "the production graph still looks ass" was a bare number in a box). */
+export function HomeTeamRecognition({ start, end, presenting, onBreakdown, children, board = false, aside }: Period & { presenting: boolean; onBreakdown: () => void; children?: ReactNode; board?: boolean; aside?: ReactNode }) {
   const owner = useSamPrivateAccess();
   const [revealed, setRevealed] = useState(false);
   const mayReveal = owner.allowed && !presenting;
-  return <><TeamRecognitionTotal start={start} end={end} privateView={mayReveal && revealed}
+  return <><TeamRecognitionTotal start={start} end={end} board={board} aside={aside} privateView={mayReveal && revealed}
     onToggle={mayReveal ? () => setRevealed(value => !value) : undefined} onBreakdown={onBreakdown} />
     {mayReveal && revealed && children}</>;
 }

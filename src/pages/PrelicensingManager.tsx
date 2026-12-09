@@ -33,7 +33,7 @@ import { RECENTLY_LICENSED_KEY, RECENTLY_LICENSED_LABEL, parseStageParam, recent
  */
 
 const STAGES = [
-  { key: "unlicensed", label: "Not Started", color: "bg-slate-500" },
+  { key: "unlicensed", label: "Not Started", color: "bg-muted-foreground/50" },
   { key: "course_purchased", label: "Course Purchased", color: "bg-amber-500" },
   { key: "finished_course", label: "Course Finished", color: "bg-info" },
   { key: "test_scheduled", label: "Exam Scheduled", color: "bg-info" },

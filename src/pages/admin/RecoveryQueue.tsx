@@ -145,8 +145,8 @@ const COHORT_META: Record<CohortKey, {
     action: "Sell pre licensing course",
     icon: Ghost,
     accent: "text-muted-foreground",
-    bar: "bg-slate-400",
-    ring: "ring-slate-400/70",
+    bar: "bg-muted-foreground/50",
+    ring: "ring-border",
     weight: 7,
   },
 };
@@ -166,8 +166,8 @@ const PRIORITY_META: Record<Priority, { label: string; tone: string; ring: strin
   hot:      { label: "Hot",      tone: "bg-amber-500/15 text-amber-300 border-amber-500/40", ring: "before:bg-amber-400" },
   today:    { label: "Today",    tone: "bg-teal-500/15 text-teal-300 border-teal-500/40",   ring: "before:bg-teal-400" },
   stale:    { label: "Stale",    tone: "bg-orange-500/15 text-orange-300 border-orange-500/40", ring: "before:bg-orange-400" },
-  watch:    { label: "Watch",    tone: "bg-slate-500/15 text-slate-300 border-slate-500/40", ring: "before:bg-slate-500" },
-  low:      { label: "Low",      tone: "bg-slate-500/10 text-muted-foreground border-slate-500/30", ring: "before:bg-slate-600" },
+  watch:    { label: "Watch",    tone: "bg-muted/60 text-slate-300 border-border", ring: "before:bg-muted-foreground/50" },
+  low:      { label: "Low",      tone: "bg-muted/60 text-muted-foreground border-border", ring: "before:bg-muted-foreground/50" },
 };
 
 const LICENSE_STAGES: { key: string; label: string }[] = [
@@ -207,7 +207,7 @@ const OUTCOMES: OutcomeMeta[] = [
   { key: "left_vm",        label: "Left VM",        short: "VM",         shortcut: "2", icon: Voicemail,    tone: "border-info/30 bg-info/15 text-info hover:bg-info/25" },
   { key: "text_sent",      label: "Text sent",      short: "Text",       shortcut: "3", icon: MessageSquare,tone: "border-border bg-white/[0.05] text-foreground hover:bg-white/[0.10]" },
   { key: "email_sent",     label: "Email sent",     short: "Email",      shortcut: "4", icon: Send,         tone: "border-border bg-white/[0.05] text-foreground hover:bg-white/[0.10]" },
-  { key: "no_answer",      label: "No answer",      short: "No ans",     shortcut: "5", icon: PhoneOff,     tone: "border-slate-500/30 bg-slate-500/10 text-slate-300 hover:bg-slate-500/20" },
+  { key: "no_answer",      label: "No answer",      short: "No ans",     shortcut: "5", icon: PhoneOff,     tone: "border-border bg-muted/60 text-slate-300 hover:bg-muted/60" },
   { key: "not_interested", label: "Not interested", short: "Not int.",   shortcut: "6", icon: XCircle,      tone: "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20" },
   { key: "bad_number",     label: "Bad number",     short: "Bad #",      shortcut: "7", icon: PhoneOff,     tone: "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25" },
   { key: "passed_test",    label: "Passed test",    short: "Passed",     shortcut: "8", icon: Trophy,       tone: "border-yellow-500/40 bg-yellow-500/15 text-yellow-200 hover:bg-yellow-500/25" },
@@ -372,9 +372,9 @@ function MilestoneChip({ date, label, done }: { date: string | null; label: stri
       <TooltipTrigger asChild>
         <span className={cn(
           "inline-flex items-center gap-1 rounded border px-1 py-0.5 text-[11px]",
-          done ? "border-teal-500/40 bg-teal-500/10 text-teal-300" : "border-slate-500/30 bg-slate-500/10 text-muted-foreground"
+          done ? "border-teal-500/40 bg-teal-500/10 text-teal-300" : "border-border bg-muted/60 text-muted-foreground"
         )}>
-          <span className={cn("h-1.5 w-1.5 rounded-full", done ? "bg-teal-400" : "bg-slate-500")} />
+          <span className={cn("h-1.5 w-1.5 rounded-full", done ? "bg-teal-400" : "bg-muted-foreground/50")} />
           {label}
         </span>
       </TooltipTrigger>
@@ -496,7 +496,7 @@ function RowActions({ row, onOpen, onMarkContacted, onMarkPhoneBad, onSetStage, 
                   : "text-slate-300 hover:bg-white/[0.06]"
               )}
             >
-              <div className={cn("h-1.5 w-1.5 rounded-full", row.license_progress === s.key ? "bg-teal-400" : "bg-slate-600")} />
+              <div className={cn("h-1.5 w-1.5 rounded-full", row.license_progress === s.key ? "bg-teal-400" : "bg-muted-foreground/50")} />
               {s.label}
             </button>
           ))}
@@ -1191,7 +1191,7 @@ export default function RecoveryQueue() {
                       sort === k ? "bg-teal-500/15 text-teal-200" : "text-slate-300 hover:bg-white/[0.06]"
                     )}
                   >
-                    <div className={cn("h-1.5 w-1.5 rounded-full", sort === k ? "bg-teal-400" : "bg-slate-600")} />
+                    <div className={cn("h-1.5 w-1.5 rounded-full", sort === k ? "bg-teal-400" : "bg-muted-foreground/50")} />
                     {label}
                   </button>
                 ))}
@@ -1461,7 +1461,7 @@ export default function RecoveryQueue() {
                     onClick={() => runBulkStage(s.key)}
                     className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-white/[0.06] disabled:opacity-50"
                   >
-                    <div className="h-1.5 w-1.5 rounded-full bg-slate-600" />
+                    <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
                     {s.label}
                   </button>
                 ))}

@@ -39,6 +39,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { contactLinkProps, phoneHref } from "@/lib/phone";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 import { carrierPolicyStatus } from "@/lib/carrierPolicyStatus";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 
@@ -332,6 +333,7 @@ function AgentProducerView({ agentId }: { agentId: string }) {
         />
       </div>
 
+      <IpProduction key={`ip-${agentId}`} agentId={agentId} />
       <AgentCarrierBookPanel key={agentId} agentId={agentId} />
       <ContractingStanding agentId={agentId} />
 
@@ -713,6 +715,7 @@ export default function ProducerProfile() {
           <AgentPlayerStats agentId={agentId} />
         </section>
       )}
+      {agentId && <IpProduction key={`ip-${agentId}`} agentId={agentId} />}
       {agentId && <AgentCarrierBookPanel key={agentId} agentId={agentId} />}
       <ContractingReadinessCard />
       <ContractingStanding agentId={ag?.id ?? null} />

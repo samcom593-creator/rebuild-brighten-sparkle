@@ -24,6 +24,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Sheet,
@@ -305,6 +306,8 @@ export default function ProducerDetailsDrawer({
             Weekly ALP trend, coaching history, and next-best-action for this producer.
           </SheetDescription>
         </SheetHeader>
+
+        <IpProduction agentId={producer.producer_id} className="mt-5" />
 
         <div className="mt-5 space-y-3"><Button asChild variant="outline" className="w-full"><Link to={`/dashboard/profile?agentId=${producer.producer_id}`}>Open complete producer profile</Link></Button><AgentCarrierBookPanel key={producer.producer_id} agentId={producer.producer_id} compact /></div>
 

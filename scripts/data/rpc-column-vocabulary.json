@@ -868,6 +868,7 @@
   "my_agent_profile": "jsonb",
   "my_course_progress": "jsonb",
   "my_dialer_activity_today": "jsonb",
+  "my_readymode_login": "jsonb",
   "my_lead_call_evidence": "jsonb",
   "my_lead_detail": "jsonb",
   "my_lead_detail_raw": "jsonb",

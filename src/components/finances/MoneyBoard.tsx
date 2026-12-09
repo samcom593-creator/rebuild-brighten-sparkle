@@ -378,7 +378,8 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
           ) : (
             <>
               <Tile label="Direct commission" tone="gold" icon={<Wallet className="size-3.5" aria-hidden />} value={m.totals.direct}
-                hint={`${plural(m.totals.deals, "deal")} · ${usd(m.totals.ownAp)} premium${adv !== null ? ` at ${agent.pctUsed}% × ${adv}/12` : ""}${m.totals.directLater > 0 ? ` · ${usd(m.totals.directLater)} from earlier deals` : ""}`} />
+                // No formula here, even for the owner: this board is the part that gets screenshotted and posted.
+                hint={`${plural(m.totals.deals, "deal")} · ${usd(m.totals.ownAp)} premium${m.totals.directLater > 0 ? ` · ${usd(m.totals.directLater)} from earlier deals` : ""}`} />
               <Tile label="Overrides" tone="green" icon={<Users className="size-3.5" aria-hidden />} value={m.totals.override}
                 hint={m.totals.override > 0 ? `${usd(m.totals.teamAp)} team premium through ${plural(m.reports.length, "direct report")}${m.totals.overrideLater > 0 ? ` · ${usd(m.totals.overrideLater)} from earlier deals` : ""}` : agent.downline > 0 ? "No team production in this period" : "No team yet. Recruit to switch this on"} />
               <Tile label="Chargebacks" tone="red" icon={<ShieldAlert className="size-3.5" aria-hidden />} value={-m.totals.chargebacks}

@@ -1,21 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Coffee, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Settings2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Coffee, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Settings2, TriangleAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDialerState } from "@/hooks/useDialerState";
 import {
   CALL_OUTCOMES,
   PENDING_MS,
+  birthDateIso,
+  birthDateLabel,
   callView,
   fillScript,
   formatCallClock,
+  heardObjections,
   leadAge,
+  leadHistoryLine,
+  leadLocalTime,
   leadName,
+  leadTypeLabel,
+  objectionLabel,
+  objectionsForStep,
+  pastObjections,
   plainAlert,
-  scriptForScreen,
+  scriptSteps,
   sendDialerCommand,
   type CallOutcome,
   type DialerCommand,
+  type LeadCard,
   type PendingMove,
 } from "@/lib/galaxyDialer";
 import { formatPhoneDisplay } from "@/lib/phone";
@@ -30,7 +40,10 @@ type Props = {
   onToggleEngine: () => void;
 };
 
-type ScriptRow = { id: string; title: string; body: string; category: string };
+type ScriptRow = { id: string; title: string; body: string; category: string; tags: string[] | null };
+
+type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+const db = supabase as unknown as { rpc: Rpc };
 
 /** The dialer takes an outcome only after its own outcome step has been open for a moment. */
 const OUTCOME_SETTLE_MS = 1600;
@@ -75,7 +88,11 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
   const [callbackAt, setCallbackAt] = useState(defaultCallbackValue);
   const [sendFailed, setSendFailed] = useState(false);
   const [callsTaken, setCallsTaken] = useState(0);
-  const [tab, setTab] = useState<"script" | "objections">("script");
+  const [step, setStep] = useState(0);
+  const [openObjection, setOpenObjection] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const scriptBodyRef = useRef<HTMLDivElement | null>(null);
+  const stepsRef = useRef<HTMLDivElement | null>(null);
   const hungUpFor = useRef<string | null>(null);
   const notesFor = useRef<string | null>(null);
   const countedFor = useRef<string | null>(null);
@@ -107,6 +124,9 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
       setUnsaved(false);
       setQueued(null);
       setSavedOutcome(null);
+      setStep(0);
+      setOpenObjection(null);
+      setShowAll(false);
     }
     if (countedFor.current !== callKey) {
       countedFor.current = callKey;
@@ -193,8 +213,6 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
   const notice = plainAlert(state?.alert ?? null);
   const waitedSec = Math.floor((now - feed.statusSeenAt) / 1000);
   const callSec = feed.callSeenAt ? (now - feed.callSeenAt) / 1000 : 0;
-  const age = leadAge(lead?.date_of_birth);
-  const place = [lead?.city, lead?.state].map((p) => (p ?? "").trim()).filter(Boolean).join(", ");
   const firstName = (lead?.first_name ?? "").trim();
   const sessionSec = (now - startedAt) / 1000;
   const slowConnect = view === "connecting" && sessionSec > 25;
@@ -203,35 +221,158 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
     queryKey: ["galaxy-dialer", "scripts"],
     staleTime: 10 * 60_000,
     queryFn: async (): Promise<ScriptRow[]> => {
-      const { data, error } = await supabase.from("sales_scripts").select("id,title,body,category").eq("is_active", true).in("category", ["inbound", "objections"]).order("sort_order").limit(20);
+      const { data, error } = await supabase.from("sales_scripts").select("id,title,body,category,tags").eq("is_active", true).in("category", ["inbound", "objections"]).order("sort_order").limit(20);
       if (error) throw error;
       return (data ?? []) as ScriptRow[];
     },
   });
   const mainScript = useMemo(() => scripts.data?.find((s) => s.category === "inbound") ?? null, [scripts.data]);
   const objections = useMemo(() => (scripts.data ?? []).filter((s) => s.category === "objections"), [scripts.data]);
+  const steps = useMemo(() => (mainScript ? scriptSteps(mainScript.body) : []), [mainScript]);
+  const current = steps[Math.min(step, Math.max(0, steps.length - 1))] ?? null;
+  const here = useMemo(() => objectionsForStep(current, objections), [current, objections]);
+  const hereIds = useMemo(() => new Set(here.map((o) => o.id)), [here]);
+  const opened = openObjection ? objections.find((o) => o.id === openObjection) ?? null : null;
+  const toTop = () => { if (scriptBodyRef.current) scriptBodyRef.current.scrollTop = 0; };
+  const goStep = (i: number) => { setStep(i); setOpenObjection(null); setShowAll(false); toTop(); };
+  const openPushback = (id: string) => { setOpenObjection(id); setShowAll(false); toTop(); };
+  // Keep the step in play in view when the row of steps is wider than the panel.
+  useEffect(() => {
+    const row = stepsRef.current, on = row?.querySelector<HTMLElement>(".is-on");
+    if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.clientWidth) / 2;
+  }, [step, openObjection]);
+
+  // What we hold on the person on the line. Asked once per call; the database answers only for this agent's live call.
+  const onCall = state?.status === "incall" || state?.status === "dead" || state?.status === "dispo";
+  const card = useQuery({
+    queryKey: ["galaxy-dialer", "lead-card", callKey],
+    enabled: !!callKey && onCall,
+    staleTime: Infinity,
+    retry: 2,
+    queryFn: async (): Promise<LeadCard | null> => {
+      const { data, error } = await db.rpc("galaxy_my_dialer_lead_card");
+      if (error) throw error;
+      return (data as LeadCard | null) ?? null;
+    },
+  });
+  const info = card.data?.lead ?? null;
+  const bornIso = birthDateIso(lead?.date_of_birth) ?? birthDateIso(info?.date_of_birth);
+  const born = birthDateLabel(bornIso);
+  const age = leadAge(bornIso ?? undefined) ?? (typeof info?.age === "number" && info.age > 0 && info.age < 121 ? info.age : null);
+  const city = (lead?.city ?? "").trim() || (info?.city ?? "").trim();
+  const stateCode = ((lead?.state ?? "").trim() || (info?.state ?? "").trim()).toUpperCase();
+  const place = [city, stateCode].filter(Boolean).join(", ");
+  const theirTime = leadLocalTime(stateCode, new Date(now));
+  const street = (info?.address ?? "").trim();
+  const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
+  const leadKind = leadTypeLabel(info?.lead_type);
+  const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
+  // The script names their state and city; when the dialer did not send them, the lead file fills them in.
+  const scriptLead = useMemo(() => (lead ? { ...lead, city: city || lead.city, state: stateCode || lead.state } : lead), [lead, city, stateCode]);
+  const past = useMemo(() => pastObjections(card.data ?? null, objections), [card.data, objections]);
+  const heard = useMemo(() => {
+    const seen = new Set(past.map((o) => o.id));
+    return heardObjections(notes, objections).filter((o) => !seen.has(o.id));
+  }, [notes, objections, past]);
 
   const scriptPanel = (
     <aside className="gcs__script" aria-label="Call script">
-      <p className="gcs__first">
-        <b>Say this first, every call</b>
-        “Hi, is this {firstName || "[their name]"}? This is {agentName || "[your name]"} with Galaxy Financial, and just so you know, this call is recorded for quality.”
-      </p>
-      <div className="gcs__tabs" role="tablist" aria-label="Script sections">
-        <button type="button" role="tab" aria-selected={tab === "script"} className={tab === "script" ? "is-on" : ""} onClick={() => setTab("script")}>Script</button>
-        <button type="button" role="tab" aria-selected={tab === "objections"} className={tab === "objections" ? "is-on" : ""} onClick={() => setTab("objections")}>Objections</button>
-      </div>
-      <div className="gcs__scriptbody" role="tabpanel">
+      {step === 0 && !opened && !showAll ? (
+        <p className="gcs__first">
+          <b>Say this first, every call</b>
+          “Hi, is this {firstName || "[their name]"}? This is {agentName || "[your name]"} with Galaxy Financial, and just so you know, this call is recorded for quality.”
+        </p>
+      ) : null}
+      {(past.length > 0 || heard.length > 0) && !opened ? (
+        <div className="gcs__heard" role="status">
+          {past.length > 0 ? (
+            <p>
+              <b>Stopped an earlier call</b>
+              {past.map((o) => (
+                <button key={o.id} type="button" onClick={() => openPushback(o.id)}>{objectionLabel(o.title)}</button>
+              ))}
+            </p>
+          ) : null}
+          {heard.length > 0 ? (
+            <p>
+              <b>In your notes</b>
+              {heard.map((o) => (
+                <button key={o.id} type="button" onClick={() => openPushback(o.id)}>{objectionLabel(o.title)}</button>
+              ))}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {steps.length > 1 ? (
+        <div className="gcs__steps" role="tablist" aria-label="Script steps" ref={stepsRef}>
+          {steps.map((s, i) => (
+            <button key={s.key} type="button" role="tab" aria-selected={i === step} className={i === step ? "is-on" : i < step ? "is-done" : ""} onClick={() => goStep(i)}>
+              <i aria-hidden>{i + 1}</i>{s.short}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="gcs__scriptbody" role="tabpanel" ref={scriptBodyRef}>
         {scripts.isLoading ? <p className="gcs__muted">Loading the script.</p> : null}
         {scripts.isError ? <p className="gcs__muted">The script did not load. Your call is not affected.</p> : null}
-        {tab === "script" && mainScript ? <p className="gcs__scripttext">{fillScript(scriptForScreen(mainScript.body), lead, agentName)}</p> : null}
-        {tab === "objections" ? objections.map((o) => (
-          <div key={o.id} className="gcs__objection">
-            <h4>{o.title.replace(/^Objection\s*[—-]\s*/i, "")}</h4>
-            <p className="gcs__scripttext">{fillScript(o.body, lead, agentName)}</p>
+        {opened ? (
+          <div className="gcs__rebuttal">
+            <p className="gcs__rebuttalhead">They said<b>{objectionLabel(opened.title)}</b></p>
+            <p className="gcs__scripttext">{fillScript(opened.body, scriptLead, agentName)}</p>
+            <button type="button" className="gcs__btn gcs__btn--ghost gcs__btn--small" onClick={() => setOpenObjection(null)}>
+              <ArrowLeft className="size-4" aria-hidden />Back to {current && steps.length > 1 ? current.short.toLowerCase() : "the script"}
+            </button>
           </div>
-        )) : null}
+        ) : showAll ? (
+          <div className="gcs__rebuttal">
+            <p className="gcs__rebuttalhead">Every objection<b>What did they say?</b></p>
+            <div className="gcs__chips gcs__chips--list">
+              {objections.map((o) => (
+                <button key={o.id} type="button" className={hereIds.has(o.id) ? "is-here" : ""} onClick={() => openPushback(o.id)}>{objectionLabel(o.title)}</button>
+              ))}
+            </div>
+            <button type="button" className="gcs__btn gcs__btn--ghost gcs__btn--small" onClick={() => setShowAll(false)}>
+              <ArrowLeft className="size-4" aria-hidden />Back to {current && steps.length > 1 ? current.short.toLowerCase() : "the script"}
+            </button>
+          </div>
+        ) : current ? (
+          <>
+            {steps.length > 1 ? <h3 className="gcs__steptitle">Step {step + 1} of {steps.length}: {current.title}</h3> : null}
+            <p className="gcs__scripttext">{fillScript(current.text, scriptLead, agentName)}</p>
+            {steps.length > 1 ? (
+              <div className="gcs__stepnav">
+                <button type="button" disabled={step === 0} onClick={() => goStep(step - 1)}><ArrowLeft className="size-4" aria-hidden />Back</button>
+                {step < steps.length - 1 ? (
+                  <button type="button" className="is-next" onClick={() => goStep(step + 1)}>Next: {steps[step + 1].short}<ArrowRight className="size-4" aria-hidden /></button>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </div>
+      {objections.length > 0 ? (
+        <div className="gcs__pushback">
+          <b>{here.length > 0 ? "If they push back here" : "If they push back"}</b>
+          <div className="gcs__chips">
+            {(here.length > 0 ? here : objections).map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className={`${hereIds.has(o.id) ? "is-here" : ""}${openObjection === o.id ? " is-open" : ""}`}
+                aria-pressed={openObjection === o.id}
+                onClick={() => (openObjection === o.id ? setOpenObjection(null) : openPushback(o.id))}
+              >
+                {objectionLabel(o.title)}
+              </button>
+            ))}
+            {here.length > 0 && objections.length > here.length ? (
+              <button type="button" className={`gcs__chips-all${showAll ? " is-open" : ""}`} aria-pressed={showAll} onClick={() => { setOpenObjection(null); setShowAll(!showAll); toTop(); }}>
+                All {objections.length}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </aside>
   );
 
@@ -281,17 +422,31 @@ export function GalaxyCallScreen({ session, agentName, onRestart, engineShown, o
     body = (
       <div className="gcs__call">
         <div className="gcs__person">
-          <p className="gcs__live"><i aria-hidden />On the line<span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
-          <h2 className="gcs__name">{leadName(lead)}</h2>
-          <p className="gcs__facts">
-            {place ? <span>{place}</span> : null}
-            {age !== null ? <span>{age} years old</span> : null}
-            {lead?.phone_number ? <span>{formatPhoneDisplay(lead.phone_number)}</span> : null}
-          </p>
-          <label className="gcs__notes">
-            <span>Notes</span>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} maxLength={600} rows={4} placeholder="Type what matters. It saves with the call." />
-          </label>
+          <div className="gcs__personscroll">
+            <p className="gcs__live"><i aria-hidden />On the line<span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
+            <h2 className="gcs__name">{leadName(lead)}</h2>
+            {history?.flag ? (
+              <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
+                <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}
+              </p>
+            ) : null}
+            <dl className="gcs__tiles" aria-label="About this person">
+              <div className="gcs__tile"><dt>Age</dt><dd>{age !== null ? age : "Not on file"}{born ? <small>Born {born}</small> : null}</dd></div>
+              <div className="gcs__tile"><dt>Where</dt><dd>{place || "Not on file"}{theirTime ? <small>{theirTime} their time</small> : null}</dd></div>
+              <div className="gcs__tile"><dt>Phone</dt><dd className="gcs__tile-line">{lead?.phone_number ? formatPhoneDisplay(lead.phone_number) : "Not on file"}</dd></div>
+              <div className="gcs__tile"><dt>Lead type</dt><dd>{leadKind ?? "Not on file"}</dd></div>
+              {street ? (
+                <div className={`gcs__tile${history ? "" : " gcs__tile--wide"}`}><dt>Address</dt><dd className="gcs__tile-small">{street}<small>{[place, zip].filter(Boolean).join(" ")}</small></dd></div>
+              ) : null}
+              {history ? (
+                <div className={`gcs__tile${street ? "" : " gcs__tile--wide"}`}><dt>Called before</dt><dd className="gcs__tile-small">{history.head}{history.detail ? <small>{history.detail}</small> : null}</dd></div>
+              ) : null}
+            </dl>
+            <label className="gcs__notes">
+              <span>Notes</span>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} maxLength={600} rows={3} placeholder="Type what matters. It saves with the call." />
+            </label>
+          </div>
           <div className="gcs__row">
             <button type="button" className="gcs__btn gcs__btn--hang" onClick={hangUp}><PhoneOff className="size-6" aria-hidden />Hang up</button>
             {breakToggle}

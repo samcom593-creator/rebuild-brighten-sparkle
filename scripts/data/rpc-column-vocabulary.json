@@ -731,6 +731,7 @@
   "galaxy_lead_access": "jsonb",
   "galaxy_leads_admitted": "boolean",
   "galaxy_money_board": "jsonb",
+  "galaxy_my_dialer_lead_card": "jsonb",
   "galaxy_my_dialer_session": "jsonb",
   "galaxy_my_dialer_state": "jsonb",
   "galaxy_my_dialer_user": "text",

@@ -90,7 +90,9 @@ describe("money board for the owner", () => {
     const overrides = within(screen.getByRole("region", { name: "Overrides" }));
     expect(overrides.getByText("$4,000 premium · 2 deals · 125% − 80% = 45% × 9/12 · +$50 later months")).toBeInTheDocument();
     expect(overrides.getAllByText("$1,400")).toHaveLength(2); // the panel total and Riley's line: $1,350 up front + $50 later
-    expect(screen.getByText("1 deal · $1,200 premium at 125% × 9/12")).toBeInTheDocument();
+    // The top board is built to be screenshotted and posted: it carries no advance, even on the owner's own screen.
+    expect(screen.getByText("1 deal · $1,200 premium")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Your money" }).textContent ?? "").not.toMatch(ADVANCE);
     expect(within(screen.getByRole("region", { name: "Latest money" })).getByText("12/1 · Ethos · $1,200 premium × 125% × 9/12")).toBeInTheDocument();
   });
 

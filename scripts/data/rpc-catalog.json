@@ -16527,22 +16527,25 @@
         "raw": "p_view text"
       }
     ],
-    "fn_new_agent_wins": [
-      {
-        "all": [
-          "p_limit"
-        ],
-        "required": [],
-        "unnamed": false,
-        "raw": "p_limit integer DEFAULT 3"
-      }
-    ],
-    "fn_recruit_testimonial_of_day": [
+    "my_flip_referrals": [
       {
         "all": [],
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "owner_mark_flip_paid": [
+      {
+        "all": [
+          "p_deal_id",
+          "p_paid"
+        ],
+        "required": [
+          "p_deal_id"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_paid boolean DEFAULT true"
       }
     ]
   }

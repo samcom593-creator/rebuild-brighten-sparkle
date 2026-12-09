@@ -937,6 +937,7 @@
   "pipeline_shared_call": "boolean",
   "pipeline_shared_client_ids": "SETOF uuid",
   "pipeline_stop_sharing": "void",
+  "owner_mark_flip_paid": "void",
   "plaque_auto_generate_svg": "trigger",
   "plaque_color": "text",
   "plaque_label": "text",
@@ -26878,6 +26879,182 @@
   "pipeline_jv_partners.name": {
    "candidates": [],
    "body_literals": []
+  },
+  "my_flip_referrals.bonus_state": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.bonus_usd": {
+   "candidates": [
+    "pipeline_flip_referrals.bonus_usd"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.carrier": {
+   "candidates": [
+    "carriers.name"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.client": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.deal_id": {
+   "candidates": [
+    "deals.id"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.paid_out_at": {
+   "candidates": [
+    "pipeline_flip_referrals.paid_out_at"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.policy_status": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.posted_on": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.referrer_name": {
+   "candidates": [
+    "agents.display_name"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.role": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.writer_name": {
+   "candidates": [
+    "agents.display_name"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "pipeline_selling_agents.states": {
+   "candidates": [
+    "agents.license_states"
+   ],
+   "body_literals": [
+    "active",
+    "external_daily_gap",
+    "licensed"
+   ]
   },
   "pipeline_selling_agents.agent_code": {
    "candidates": [

@@ -9302,6 +9302,20 @@
         "raw": "p_module_id uuid, p_answers jsonb, p_attempt_id uuid"
       }
     ],
+    "galaxy_team_daily": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
+      }
+    ],
     "galaxy_worker_workspace_admitted": [
       {
         "all": [

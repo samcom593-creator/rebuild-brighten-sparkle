@@ -389,9 +389,11 @@ export function rateSentence(agent: Pick<CommissionsDashboardData["agent"], "rat
   if (!agent.rate_on_file || agent.rate_pct === null) {
     return "Contract rate not on file. Premium is shown; estimated commission is hidden until an admin records the rate.";
   }
-  if (own) return `You are on a ${agent.rate_pct}% contract. Each estimate is the annual premium times ${agent.rate_pct}%, before the carrier pays, adjusts or charges back.`;
+  // An estimate is what the deal pays when it posts (the server applies the advance). Managers read the second
+  // line for their team, so neither names the advance or its length.
+  if (own) return `You are on a ${agent.rate_pct}% contract. Each estimate is what the deal pays you when it posts, before the carrier pays, adjusts or charges back.`;
   const source = agent.rate_provenance && agent.rate_provenance !== "unknown" ? ` (${agent.rate_provenance.replace(/_/g, " ")})` : "";
-  return `Contract rate ${agent.rate_pct}%${source}. Estimates are annual premium times this rate, before carrier payment, adjustments or chargebacks.`;
+  return `Contract rate ${agent.rate_pct}%${source}. Estimates are what each deal pays when it posts, before carrier payment, adjustments or chargebacks.`;
 }
 
 export function bookFreshnessSentence(feed: CarrierFeed): string {

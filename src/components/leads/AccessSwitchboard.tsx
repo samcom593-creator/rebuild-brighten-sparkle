@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
  * Owner switchboard (2026-12-08): one row per person, a Dialer switch (their ReadyMode login) and a Leads switch
  * (whether they can see any lead on Galaxy). The dialer switch records the decision; a job on the office Mac makes
  * ReadyMode match it within about a minute, and switches off again any login someone restores by hand.
+ * "On" is proven (2026-12-09): the same Mac signs in with every switched-on login's own password every 15 minutes and
+ * gives it a new one when the old one stops working. The row shows the last result; "Test login" asks for one now.
  */
 type RpcResult = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => RpcResult;
@@ -25,12 +27,29 @@ export type AccessRow = {
   uid: number | null; login: string | null; kind: "Admin" | "Agent" | null; name: string; user_id: string | null;
   allowed: boolean | null; actual: "on" | "off" | "unknown" | null; actual_at: string | null; note: string | null;
   leads_paused: boolean | null; live_leads: number; last_call_at: string | null;
+  signin_ok?: boolean | null; signin_checked_at?: string | null; signin_detail?: string | null; signin_testing?: boolean | null;
+  signin_login?: string | null; has_password?: boolean | null;
 };
 
 const KEY = ["access-switchboard"];
 /** The decision is saved but ReadyMode has not caught up yet. */
 const isMoving = (r: AccessRow) => r.uid !== null && r.actual !== "unknown" && r.allowed !== (r.actual === "on");
 const rowKey = (r: AccessRow) => (r.uid !== null ? `d${r.uid}` : `u${r.user_id}`);
+/** An agent login that is on in ReadyMode: the only kind a sign-in test says anything about. */
+const canTest = (r: AccessRow) => r.uid !== null && r.kind === "Agent" && r.allowed === true && r.actual === "on";
+
+/** Whether the person can really sign in, from the last test with the password on their Home. */
+function signinLine(r: AccessRow): { text: string; tone: string } | null {
+  if (!canTest(r)) return null;
+  if (r.signin_testing) return { text: "Testing this login now. About a minute.", tone: "text-muted-foreground" };
+  if (!r.signin_checked_at) {
+    return { text: r.has_password ? "Not tested yet. It is tested within a minute." : "Their password is being made. It shows on their Home within 5 minutes.", tone: "text-muted-foreground" };
+  }
+  const when = `checked ${formatTimeAgo(r.signin_checked_at)}`;
+  if (r.signin_ok === true) return { text: `${r.signin_detail || "Signs in."} (${when})`, tone: "text-green-400" };
+  if (r.signin_ok === false) return { text: `${r.signin_detail || "Does not sign in."} (${when})`, tone: "text-red-300" };
+  return { text: `${r.signin_detail || "Could not be tested."} (${when})`, tone: "text-muted-foreground" };
+}
 
 function useAccessBoard() {
   const { isAdmin } = useAuth();
@@ -44,7 +63,7 @@ function useAccessBoard() {
     },
     staleTime: 10_000,
     retry: false,
-    refetchInterval: (query) => (query.state.status === "error" ? false : (query.state.data ?? []).some(isMoving) ? 8_000 : 60_000),
+    refetchInterval: (query) => (query.state.status === "error" ? false : (query.state.data ?? []).some((r) => isMoving(r) || Boolean(r.signin_testing)) ? 8_000 : 60_000),
   });
 }
 
@@ -100,12 +119,16 @@ export function AccessSwitchboard() {
   const setDialer = (r: AccessRow, on: boolean) => flip(r, `${rowKey(r)}:dialer`, { allowed: on, note: null },
     () => rpc("dialer_access_set", { p_uid: r.uid, p_on: on }),
     on ? `${r.name}: dialer login is turning on. It takes about a minute.` : `${r.name}: dialer login is turning off. It takes about a minute.`);
+  const testLogin = (r: AccessRow) => flip(r, `${rowKey(r)}:test`, { signin_testing: true },
+    () => rpc("dialer_access_check", { p_uid: r.uid }),
+    `${r.name}: testing the login now. If the password is not working it gets a new one. About a minute.`);
   const setLeads = (r: AccessRow, on: boolean) => flip(r, `${rowKey(r)}:leads`, { leads_paused: !on },
     () => rpc("lead_view_pause_set", { p_user: r.user_id, p_on: !on }),
     on ? `${r.name} can see their leads again.` : `${r.name} cannot see any leads until you switch them back on.`);
 
   const renderRow = (r: AccessRow) => {
     const moving = isMoving(r);
+    const signin = moving ? null : signinLine(r);
     return (
       <div key={rowKey(r)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="access-row">
         <div className="min-w-0 flex-1 basis-56 space-y-0.5">
@@ -118,10 +141,18 @@ export function AccessSwitchboard() {
             {r.uid !== null && <span>{r.last_call_at ? `last dialer call ${formatTimeAgo(r.last_call_at)}` : "no dialer call in 30 days"}</span>}
             {r.live_leads > 0 && <span>holds {r.live_leads.toLocaleString()} lead{r.live_leads === 1 ? "" : "s"}</span>}
             {r.uid !== null && !r.user_id && <span>no Galaxy account matched to this login</span>}
+            {canTest(r) && r.signin_login && <span>signs in as “{r.signin_login}”</span>}
           </div>
+          {signin && <p className={cn("text-xs", signin.tone)} data-testid="signin-line">{signin.text}</p>}
           {r.note && <p className="text-xs text-amber-400">{r.note}</p>}
         </div>
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {canTest(r) && !moving && (
+            <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={busy !== null || Boolean(r.signin_testing)}
+              data-testid="test-login" aria-label={`Test the dialer login for ${r.name}`} onClick={() => void testLogin(r)}>
+              {r.signin_testing ? "Testing…" : "Test login"}
+            </Button>
+          )}
           {r.uid !== null && (
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <Phone className="h-4 w-4 text-muted-foreground" />
@@ -168,6 +199,8 @@ export function AccessSwitchboard() {
               Dialer off means that person cannot sign in to ReadyMode, and anyone signed in is signed out. It takes about a minute to reach ReadyMode.
               Leads off hides every lead from that person on Galaxy until you switch them back on; nothing is taken away.
               A new dialer login starts off, and a login someone turns back on inside ReadyMode is switched off again.
+              On is proven: every 15 minutes each switched-on login is signed in with the password on that person's Home.
+              If it stops working it gets a new password and you get a push. Test login checks one right now.
             </p>
             <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person…" aria-label="Find a person" className="h-11 sm:w-72" />
             {shown.length === 0 && <p className="text-sm text-muted-foreground">Nobody by that name.</p>}

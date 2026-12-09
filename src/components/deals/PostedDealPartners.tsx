@@ -17,6 +17,8 @@ type Split = {
   partner_agent_id: string; partner_name: string; partner_initiated: boolean; used_partner_portal?: boolean;
   partner_posted_at: string | null; writer_share_percent: number | null;
   partner_proposed_share_percent: number | null; client_name: string | null; policy_number: string | null;
+  /** Galaxy matched the partner's post to this deal and split it without the writer. */
+  auto_shared?: boolean; matched_on?: string | null;
 };
 
 const otherShare = (percent: number) => Math.round(10000 - percent * 100) / 100;
@@ -52,13 +54,16 @@ export function SharedDealDetails({ dealId, viewerId, status }: { dealId: string
     <p>Recorded book status: {status}</p>
     <Link className="inline-block underline" to="/dashboard#deal-carrier-status">Check carrier status on your dashboard</Link>
     <p>Your share: {row.writer_share_percent == null ? `pending until ${row.writer_name} confirms` : `${otherShare(row.writer_share_percent)}%`}</p>
+    {row.auto_shared && <p>Galaxy matched your post to this deal. {row.writer_name} can adjust the split.</p>}
   </section>;
 }
 
 function WriterSplit({ row }: { row: Split }) {
   const queryClient = useQueryClient();
   const askConfirm = useConfirm();
-  const [share, setShare] = useState(row.partner_proposed_share_percent == null ? "" : String(otherShare(row.partner_proposed_share_percent)));
+  const adjustable = row.writer_share_percent == null || row.auto_shared === true;
+  const [share, setShare] = useState(row.auto_shared && row.writer_share_percent != null ? String(row.writer_share_percent)
+    : row.partner_proposed_share_percent == null ? "" : String(otherShare(row.partner_proposed_share_percent)));
   const change = useMutation({
     mutationFn: async (action: "confirm" | "remove") => {
       const result = action === "remove"
@@ -79,12 +84,15 @@ function WriterSplit({ row }: { row: Split }) {
   return <section className="max-w-md space-y-2 text-sm" aria-label="Production split">
     <p className="font-semibold">Shared with {row.partner_name}</p>
     <p>{row.partner_posted_at ? "Partner posted their share." : "Split saved. Waiting for the partner to post their share."}</p>
-    {row.writer_share_percent != null ? <p>You {row.writer_share_percent}% · {row.partner_name} {otherShare(row.writer_share_percent)}%</p> : <>
-      <p className="font-medium">Production split pending</p>
+    {row.writer_share_percent != null && <p>You {row.writer_share_percent}% · {row.partner_name} {otherShare(row.writer_share_percent)}%</p>}
+    {adjustable && <>
+      {row.auto_shared
+        ? <p>Galaxy shared this deal because {row.partner_name}’s post matched yours{row.matched_on ? ` on ${row.matched_on}` : ""}. Set the split you agreed on, or remove them if they were not on this sale.</p>
+        : <p className="font-medium">Production split pending</p>}
       {row.partner_proposed_share_percent != null && <p>{row.partner_name} proposed {row.partner_proposed_share_percent}% for themselves.</p>}
       <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (!change.isPending) change.mutate("confirm"); }}>
         <label className="block">Your production share (%)<Input required type="number" min="0.01" max="99.99" step="0.01" value={share} onChange={e => setShare(e.target.value)} /></label>
-        <Button type="submit" disabled={change.isPending || !share}>Confirm split</Button>
+        <Button type="submit" disabled={change.isPending || !share}>{row.auto_shared ? "Save split" : "Confirm split"}</Button>
       </form>
       {row.partner_initiated && <Button type="button" variant="ghost" disabled={change.isPending} onClick={() => void remove()}>This agent was not on this sale</Button>}
       {change.isError && <p role="alert">{errorMessage(change.error)}</p>}
@@ -92,9 +100,9 @@ function WriterSplit({ row }: { row: Split }) {
   </section>;
 }
 
-export function AddPostedDealPartner({ dealId, writerId }: { dealId: string; writerId: string }) {
+export function AddPostedDealPartner({ dealId, writerId, defaultOpen = false }: { dealId: string; writerId: string; defaultOpen?: boolean }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [search, setSearch] = useState("");
   const [partner, setPartner] = useState<Candidate | null>(null);
   const [share, setShare] = useState("");
@@ -120,7 +128,7 @@ export function AddPostedDealPartner({ dealId, writerId }: { dealId: string; wri
       if (data !== dealId) throw new Error("Galaxy could not confirm the split. Check the deal before retrying.");
     },
     onSuccess: () => {
-      toast.success("Partner added. They can post their share from Post a Deal.");
+      toast.success("Share deal added. Your partner can post their share from Post a Deal.");
       setOpen(false);
       invalidateOperationalTruth(queryClient);
     },

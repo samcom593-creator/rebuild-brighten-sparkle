@@ -160,6 +160,8 @@ export function leadsLine(row: RollCallRow): string {
       return "No leads until a license state is on file";
     case "not_interviewed_yet":
       return "No leads until interviewed";
+    case "not_contracted_yet":
+      return "No leads until contracted or a first deal is posted";
     case "not_signed_in_since_hire":
       return "No leads until they sign in";
     case "starter_pack_already_given":
@@ -291,3 +293,82 @@ export function parseStates(input: string): string[] {
   }
   return [...seen];
 }
+
+// ---------- sold before, $0 this month (owner_zero_earner_calls, 2026-12-08) ----------
+
+/** A licensed, active agent who has sold before and has made nothing this month. */
+export interface ZeroEarnerRow {
+  agent_id: string;
+  name: string;
+  manager_name: string | null;
+  days_since_deal: number | null;
+  /** Estimated earnings, all time and in the same days of last month. */
+  lifetime: number;
+  prev_gross: number;
+  phone: string | null;
+  email: string | null;
+  mark: RollCallMark | null;
+  mark_note: string | null;
+}
+
+export interface ZeroEarnerPayload {
+  monday: string;
+  /** Everyone who qualifies, including rows past the limit the list was asked for. */
+  total: number;
+  rows: ZeroEarnerRow[];
+}
+
+const zeroNum = (v: unknown): number => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : 0;
+};
+const zeroText = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
+
+/** Reads the owner_zero_earner_calls() payload. A malformed row is dropped, never guessed at. */
+export function parseZeroEarners(raw: unknown): ZeroEarnerPayload {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const list = Array.isArray(o.rows) ? o.rows : [];
+  const rows = list.flatMap((item): ZeroEarnerRow[] => {
+    if (!item || typeof item !== "object") return [];
+    const x = item as Record<string, unknown>;
+    const id = zeroText(x.agent_id);
+    if (!id) return [];
+    const mark = zeroText(x.mark);
+    return [{
+      agent_id: id,
+      name: zeroText(x.name) ?? "—",
+      manager_name: zeroText(x.manager_name),
+      days_since_deal: x.days_since_deal === null || x.days_since_deal === undefined ? null : zeroNum(x.days_since_deal),
+      lifetime: zeroNum(x.lifetime),
+      prev_gross: zeroNum(x.prev_gross),
+      phone: zeroText(x.phone),
+      email: zeroText(x.email),
+      mark: mark && mark in MARK_LABEL ? (mark as RollCallMark) : null,
+      mark_note: zeroText(x.mark_note),
+    }];
+  });
+  return { monday: zeroText(o.monday) ?? "", total: Math.max(zeroNum(o.total), rows.length), rows };
+}
+
+/** Anyone already on the roll call above is called from there, once. */
+export function zeroEarnersToCall(rows: readonly ZeroEarnerRow[], onRollCall: ReadonlySet<string>): ZeroEarnerRow[] {
+  return rows.filter((row) => !onRollCall.has(row.agent_id));
+}
+
+/** "Last deal 8 days ago · under Chudi Ifediora · $2,004 earned all time". */
+export function zeroEarnerLine(row: ZeroEarnerRow, money: (amount: number) => string): string {
+  const parts: string[] = [];
+  if (row.days_since_deal !== null) {
+    const days = Math.max(0, Math.round(row.days_since_deal));
+    parts.push(days === 0 ? "Last deal today" : `Last deal ${days} ${days === 1 ? "day" : "days"} ago`);
+  }
+  if (row.manager_name) parts.push(`under ${row.manager_name}`);
+  if (row.lifetime > 0) parts.push(`${money(row.lifetime)} earned all time`);
+  return parts.join(" · ");
+}
+
+/** The reason to call this person first: they were earning at this point last month. */
+export function zeroEarnerDrop(row: ZeroEarnerRow, money: (amount: number) => string): string | null {
+  return row.prev_gross > 0 ? `Had made ${money(row.prev_gross)} by this date last month` : null;
+}
+

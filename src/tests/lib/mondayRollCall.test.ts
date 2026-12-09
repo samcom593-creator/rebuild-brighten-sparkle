@@ -13,6 +13,10 @@ import {
   rollCallRank,
   sortRollCall,
   summarize,
+  parseZeroEarners,
+  zeroEarnerDrop,
+  zeroEarnerLine,
+  zeroEarnersToCall,
   type RollCallRow,
 } from "@/lib/mondayRollCall";
 
@@ -117,6 +121,7 @@ describe("mondayRollCall: interview and leads wording", () => {
   it("each blocked reason names the thing that unblocks it", () => {
     expect(leadsLine(row({ leads_state: "license_state_unknown" }))).toBe("No leads until a license state is on file");
     expect(leadsLine(row({ leads_state: "not_interviewed_yet" }))).toBe("No leads until interviewed");
+    expect(leadsLine(row({ leads_state: "not_contracted_yet" }))).toBe("No leads until contracted or a first deal is posted");
     expect(leadsLine(row({ leads_state: "not_signed_in_since_hire" }))).toBe("No leads until they sign in");
     expect(leadsLine(row({ leads_state: "not_licensed" }))).toBe("No leads until licensed");
   });
@@ -257,3 +262,47 @@ describe("mondayRollCall: an old missed interview does not outrank this week's p
     expect(leadsLine(row({ leads_state: "no_login" }))).toBe("No leads: no portal login");
   });
 });
+
+describe("mondayRollCall: sold before, $0 this month", () => {
+  const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+  const payload = {
+    ok: true, monday: "2026-12-14", total: 20,
+    rows: [
+      { agent_id: "z1", name: "Zach Example", manager_name: "Chudi Example", days_since_deal: 8, last_deal_on: "2026-11-30",
+        lifetime: "2003.62", prev_gross: 640, phone: "6025550100", email: null, mark: "texted", mark_note: null },
+      { agent_id: "z2", name: " ", manager_name: null, days_since_deal: -2, lifetime: 0, prev_gross: 0, phone: null, email: "m@example.invalid", mark: "made_up" },
+      { name: "No id" }, null, "junk",
+    ],
+  };
+
+  it("reads the list, drops rows without an agent, and never invents a mark or a name", () => {
+    const parsed = parseZeroEarners(payload);
+    expect(parsed.monday).toBe("2026-12-14");
+    expect(parsed.total).toBe(20);
+    expect(parsed.rows.map((r) => r.agent_id)).toEqual(["z1", "z2"]);
+    expect(parsed.rows[0]).toMatchObject({ lifetime: 2003.62, prev_gross: 640, mark: "texted", phone: "6025550100" });
+    expect(parsed.rows[1]).toMatchObject({ name: "—", mark: null, email: "m@example.invalid" });
+    expect(parseZeroEarners(null)).toEqual({ monday: "", total: 0, rows: [] });
+  });
+
+  it("leaves out anyone already on the roll call so nobody is called twice", () => {
+    const { rows } = parseZeroEarners(payload);
+    expect(zeroEarnersToCall(rows, new Set(["z1"])).map((r) => r.agent_id)).toEqual(["z2"]);
+    expect(zeroEarnersToCall(rows, new Set())).toHaveLength(2);
+  });
+
+  it("says when they last sold, who they are under and what they have earned", () => {
+    const [zach, blank] = parseZeroEarners(payload).rows;
+    expect(zeroEarnerLine(zach, money)).toBe("Last deal 8 days ago · under Chudi Example · $2,004 earned all time");
+    // A deal dated ahead of today reads as today, never "-2 days ago".
+    expect(zeroEarnerLine(blank, money)).toBe("Last deal today");
+    expect(zeroEarnerLine({ ...zach, days_since_deal: 1, manager_name: null, lifetime: 0 }, money)).toBe("Last deal 1 day ago");
+  });
+
+  it("flags the drop only for someone who was earning at this point last month", () => {
+    const [zach, blank] = parseZeroEarners(payload).rows;
+    expect(zeroEarnerDrop(zach, money)).toBe("Had made $640 by this date last month");
+    expect(zeroEarnerDrop(blank, money)).toBeNull();
+  });
+});
+

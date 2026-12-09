@@ -414,6 +414,21 @@ export default function RecruitPipeline() {
     });
   }, [selectedRows, stages, agentFloor]);
 
+  // Recruits at scale (Sam 2026-12-08): one group text or one Bcc email to everyone ticked.
+  // Plain links: the phone's Messages / Mail app does the sending, nothing is logged or automated.
+  const bulkText = useMemo(() => {
+    const numbers = selectedRows.map((r) => (r.phone ?? "").replace(/\D/g, "")).filter((d) => d.length === 10 || (d.length === 11 && d.startsWith("1"))).map((d) => (d.length === 10 ? "+1" + d : "+" + d));
+    if (numbers.length === 0) return null;
+    const body = "Hey, it's Sam from Galaxy. Quick check-in: where are you at on your license? Reply here and I'll get you moving today.";
+    // contact-scheme-allow: operator group text to MANY recruits; smsHref() is single-recipient. On a desktop with no Messages app, Email all beside it is the route.
+    return { n: numbers.length, href: `sms:${numbers.join(",")}?&body=${encodeURIComponent(body)}` };
+  }, [selectedRows]);
+  const bulkEmail = useMemo(() => {
+    const emails = selectedRows.map((r) => (r.email ?? "").trim()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    if (emails.length === 0) return null;
+    return { n: emails.length, href: `mailto:?bcc=${encodeURIComponent(emails.join(","))}&subject=${encodeURIComponent("Quick check-in from Galaxy")}` };
+  }, [selectedRows]);
+
   const bulkMove = useCallback(
     async (toStage: string) => {
       if (selectedRows.length === 0 || !toStage) return;
@@ -788,6 +803,20 @@ export default function RecruitPipeline() {
             {bulkOptions.some((o) => o.stage_key === "closed_lost") && (
               <Button variant="outline" className="h-11 text-destructive hover:text-destructive" disabled={busy === "bulk"} onClick={() => void bulkClose()}>
                 Close all {selectedRows.length}
+              </Button>
+            )}
+            {bulkText && (
+              <Button asChild variant="outline" className="h-11 gap-1.5">
+                <a href={bulkText.href} {...contactLinkProps(bulkText.href)} aria-label={`Text all ${bulkText.n} selected with a phone`} title="One group text, message prefilled">
+                  <MessageSquare className="h-4 w-4" aria-hidden="true" /> Text all {bulkText.n}
+                </a>
+              </Button>
+            )}
+            {bulkEmail && (
+              <Button asChild variant="outline" className="h-11 gap-1.5">
+                <a href={bulkEmail.href} {...contactLinkProps(bulkEmail.href)} aria-label={`Email all ${bulkEmail.n} selected with an email`} title="One email, everyone in Bcc">
+                  <Mail className="h-4 w-4" aria-hidden="true" /> Email all {bulkEmail.n}
+                </a>
               </Button>
             )}
             <Button variant="ghost" className="h-11 gap-1" onClick={() => setSelected(new Set())}><X className="h-4 w-4" aria-hidden="true" /> Clear</Button>

@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,15 @@ import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
+import { AccessSummary, AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
+import { AgentDropBrief } from "@/components/leads/AgentDropBrief";
+import "@/components/leads/lead-manager.css";
+import {
+  PACK_SIZE_CHOICES, POOL_FLAGS, POOL_TIERS, describeDrop, parseDropRoster, recentRecipients,
+  type AgentDropMemory, type DropRecipe, type PoolKey,
+} from "@/lib/leadDropMemory";
+import { LeadScoreboard } from "@/components/leads/LeadScoreboard";
+import { DealProof } from "@/components/leads/DealProof";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { formatTimeAgo } from "@/lib/dateUtils";
@@ -33,7 +42,7 @@ import {
 import {
   Layers, Send, Download, Archive, DollarSign, AlertTriangle, UserRound, X,
   Trophy, Phone, RotateCcw, Boxes, ClipboardList, Users as UsersIcon, Check,
-  ChevronDown, ChevronsUpDown, Mic, Pause, Play, Undo2, Hourglass,
+  ChevronDown, ChevronsUpDown, Mic, EyeOff, Pause, Play, Undo2, Hourglass,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,8 +70,6 @@ type RpcResult = { data: unknown; error: { message: string; code?: string } | nu
 type RpcCall = PromiseLike<RpcResult> & { abortSignal: (signal: AbortSignal) => PromiseLike<RpcResult> };
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => RpcCall;
 
-type PoolKey = "marketing" | "dialer" | "rewrite" | "winback";
-
 const POOLS: { key: PoolKey; label: string; icon: typeof Layers; blurb: string }[] = [
   { key: "marketing", label: "Marketing", icon: Layers, blurb: "Owned aged leads" },
   { key: "dialer", label: "Dialer", icon: Phone, blurb: "Every ReadyMode lead" },
@@ -70,28 +77,19 @@ const POOLS: { key: PoolKey; label: string; icon: typeof Layers; blurb: string }
   { key: "winback", label: "Win-back", icon: Boxes, blurb: "Lapsed policies" },
 ];
 
-// Which tier chips + which controls each pool shows.
-const POOL_TIERS: Record<PoolKey, { v: string; label: string }[]> = {
-  marketing: [{ v: "A", label: "A" }, { v: "B", label: "B" }, { v: "C", label: "C" }, { v: "D", label: "D" }],
-  dialer: [{ v: "pos", label: "POS" }, { v: "A", label: "A" }, { v: "B", label: "B" }, { v: "F", label: "Fresh" }, { v: "C", label: "C" }, { v: "D", label: "D" }],
-  rewrite: [{ v: "S", label: "S" }, { v: "A", label: "A" }, { v: "B", label: "B" }],
-  winback: [{ v: "A", label: "Lapsed" }, { v: "B", label: "Other out-of-force" }],
-};
+const POOL_LABEL = Object.fromEntries(POOLS.map((entry) => [entry.key, entry.label])) as Record<PoolKey, string>;
 
-const POOL_FLAGS: Record<PoolKey, { key: string; label: string }[]> = {
-  marketing: [
-    { key: "mortgage", label: "Mortgage" }, { key: "veteran", label: "Veteran" },
-    { key: "homeowner", label: "Homeowner" }, { key: "policyholder", label: "Has a policy" },
-  ],
-  dialer: [],
-  rewrite: [
-    { key: "cc", label: "Card on file" }, { key: "no_bank", label: "No bank" },
-    { key: "ssn_collected", label: "SSN collected" }, { key: "bank_collected", label: "Bank collected" },
-    { key: "spouse", label: "Spouse opp" },
-  ],
-  winback: [],
-};
-
+/** Each pool's colour on its tile (HSL parts): red brand, green, blue, violet. */
+const POOL_HUE: Record<PoolKey, string> = { marketing: "356 92% 60%", dialer: "145 90% 47%", rewrite: "210 90% 60%", winback: "280 80% 65%" };
+const TIER_NAME: Record<string, string> = { pos: "POS", F: "Fresh" };
+const TIER_ORDER = ["S", "pos", "A", "B", "F", "C", "D"];
+/** The tiers a pool holds, biggest first, for the coloured bar on its tile. */
+function tierMix(byTier: Record<string, number> | undefined): [string, number][] {
+  return TIER_ORDER.filter((t) => (byTier?.[t] ?? 0) > 0).map((t) => [t, byTier![t]] as [string, number]).sort((a, b) => b[1] - a[1]);
+}
+const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+/** 189,349 reads as 189.3K: the tile is for a glance, the exact number is on hover and in the preview. */
+const compactCount = (n: number) => (n < 10_000 ? n.toLocaleString() : compactFmt.format(n));
 
 type PoolCounts = {
   total: number;
@@ -127,8 +125,8 @@ type PoolFacets = { states: Facet[]; no_state: number; campaigns: Facet[] };
 /** One person holding leads (lead_holder_board). */
 type Holder = {
   user_id: string; name: string; packs: number; live_leads: number; unworked: number; worked: number;
-  follow_ups: number; sold: number; oldest_unworked_at: string | null; last_worked_at: string | null;
-  last_sign_in_at: string | null; recordings: number; paused: boolean;
+  follow_ups: number; sold: number; pause_reason?: string | null; oldest_unworked_at: string | null; last_worked_at: string | null;
+  last_sign_in_at: string | null; recordings: number; paused: boolean; view_paused?: boolean;
 };
 type LeadRecording = {
   id: string; created_at: string; path: string; summary: string | null; sentiment: string | null;
@@ -240,7 +238,7 @@ function useAgentRoster() {
 // for a drop-down he taps open, taps a name, done). Search inside the panel is
 // optional; the list itself is the primary surface, sized for thumbs.
 function AgentDropdown({
-  agents, degraded, isLoading, selectedId, onPick, placeholder, disabled, widthClass,
+  agents, degraded, isLoading, selectedId, onPick, placeholder, disabled, widthClass, hint,
 }: {
   agents: AssignableAgent[];
   degraded: boolean;
@@ -250,6 +248,8 @@ function AgentDropdown({
   placeholder: string;
   disabled?: boolean;
   widthClass?: string;
+  /** A short line beside each name (their usual states); it is searchable, so "TX" finds who takes Texas. */
+  hint?: (agent: AssignableAgent) => string | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -307,12 +307,13 @@ function AgentDropdown({
             {shown.map((a) => (
               <CommandItem
                 key={a.user_id}
-                value={`${a.display_name} ${a.subagency ?? ""}`}
+                value={`${a.display_name} ${a.subagency ?? ""} ${hint?.(a) ?? ""}`}
                 onSelect={() => { onPick(a); setOpen(false); }}
                 className="gap-2 py-2.5"
               >
                 <Check className={cn("h-4 w-4 shrink-0", selectedId === a.user_id ? "text-primary opacity-100" : "opacity-0")} />
                 <span className="flex-1 truncate">{a.display_name}</span>
+                {hint?.(a) && <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground" aria-hidden="true">{hint(a)}</span>}
                 {a.subagency && <span className="shrink-0 text-xs text-muted-foreground">{a.subagency}</span>}
               </CommandItem>
             ))}
@@ -334,7 +335,19 @@ function AgentDropdown({
 
 export default function LeadManager() {
   const [params] = useSearchParams();
-  return params.get("view") === "work" ? <LeadWorkQueue /> : <LeadAssignmentWorkspace />;
+  const view = params.get("view");
+  return view === "work" ? <LeadWorkQueue /> : view === "access" ? <LeadAccessSwitches /> : <LeadAssignmentWorkspace />;
+}
+
+/** Owner switchboard: each person's dialer login and their leads, on or off. */
+function LeadAccessSwitches() {
+  return (
+    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+      <PageHeader title="Dialer and lead switches" subtitle="Switch a person’s ReadyMode login and their Galaxy leads on or off." />
+      <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Back to Lead Manager</Link></Button>
+      <AccessSwitchboard />
+    </div>
+  );
 }
 
 function LeadWorkQueue() {
@@ -343,6 +356,13 @@ function LeadWorkQueue() {
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
+      <AccessSummary />
+      <LeadScoreboard onChange={() => {
+        void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool-tiles"] });
+      }} />
+      <DealProof />
       <HolderBoard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
@@ -382,9 +402,61 @@ function LeadAssignmentWorkspace() {
   const filterCount = tiers.size + flags.size + states.size + campaigns.size + Number(!!minAge) + Number(!!maxAge)
     + Number(vantageOnly) + workFilterCount + Number(sort !== "tier");
   const filterProblems = leadFilterProblems(workFilters, minAge, maxAge);
+
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
+  // Shared tap-roster (see useAgentRoster above) — the same list BundleManage taps from.
+  const agentsRoster = useAgentRoster();
+  const agents = agentsRoster.roster;
+  const agent = agents.find((row) => row.user_id === selectedAgentId);
+  const refreshAgents = () => { void agentsRoster.refetch(); };
+
+  // What the page remembers about each agent: their states, their usual states, what they are holding and the
+  // last packs dropped to them (lead_drop_roster). Sam, 2026-12-08: "make me have to do less typing, make it
+  // easier to remember ... different agents and their states, and their preferred states." The license file
+  // this used to show was empty or out of date for most of the people leads go to. If this read fails the
+  // form still works by hand.
+  const memoryQuery = useQuery<Map<string, AgentDropMemory>>({
+    queryKey: ["lead-drop-roster"],
+    queryFn: async () => {
+      const { data, error } = await rpc("lead_drop_roster");
+      if (error) throw error;
+      return parseDropRoster(data);
+    },
+    staleTime: 60_000,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+  const memory = memoryQuery.data;
+  const agentMemory = agent ? memory?.get(agent.user_id) : undefined;
+  const recents = useMemo(() => (memory ? recentRecipients(agents, memory) : []), [agents, memory]);
+  // Whose usual states are sitting in the State filter. Picking the next agent replaces them, or clears them
+  // when nothing is remembered for that agent, so one agent's states are never dropped to another by accident.
+  const [autoStatesFor, setAutoStatesFor] = useState<string | null>(null);
+  // An agent picked before the memory finished loading: their states are filled in when it arrives.
+  const statesOwed = useRef<string | null>(null);
+  const setStatesByHand = (next: Set<string>) => { statesOwed.current = null; setStates(next); };
+  useEffect(() => {
+    const owed = statesOwed.current;
+    if (!owed || !memory) return;
+    statesOwed.current = null;
+    const usual = memory.get(owed)?.usual ?? [];
+    if (owed === selectedAgentId && usual.length) { setStates(new Set(usual)); setAutoStatesFor(owed); }
+  }, [memory, selectedAgentId]);
+
+  const pickAgent = (next: AssignableAgent) => {
+    if (agent?.user_id === next.user_id) { statesOwed.current = null; setSelectedAgentId(null); return; }
+    setSelectedAgentId(next.user_id);
+    const usual = memory?.get(next.user_id)?.usual ?? [];
+    statesOwed.current = memory ? null : next.user_id;
+    if (usual.length) { setStates(new Set(usual)); setAutoStatesFor(next.user_id); }
+    else if (autoStatesFor && autoStatesFor !== next.user_id) { setStates(new Set()); setAutoStatesFor(null); }
+  };
+
   const resetFilters = () => {
+    statesOwed.current = null;
     setTiers(new Set()); setFlags(new Set()); setStates(new Set()); setCampaigns(new Set());
     setMinAge(""); setMaxAge(""); setVantageOnly(false); setWorkFilters({ ...EMPTY_WORK_FILTERS }); setSort("tier");
+    setAutoStatesFor(null);
   };
 
   const selectPool = (next: PoolKey) => {
@@ -392,6 +464,21 @@ function LeadAssignmentWorkspace() {
     resetFilters();
     setAdvancedOpen(false);
     setPreviewFilters(null);
+    // Changing the pool clears the filters, not who the pack is for: their usual states go straight back in.
+    if (agent && agentMemory?.usual.length) { setStates(new Set(agentMemory.usual)); setAutoStatesFor(agent.user_id); }
+  };
+  // "Send the same again": the whole form is set to a pack this agent was dropped before.
+  const applyRecipe = (recipe: DropRecipe) => {
+    statesOwed.current = null;
+    setPool(recipe.pool);
+    setTiers(new Set(recipe.filters.tiers)); setFlags(new Set(recipe.filters.flags));
+    setStates(new Set(recipe.filters.states)); setCampaigns(new Set(recipe.filters.campaigns));
+    setMinAge(recipe.filters.minAge); setMaxAge(recipe.filters.maxAge); setVantageOnly(recipe.filters.vantageOnly);
+    setWorkFilters({ ...EMPTY_WORK_FILTERS }); setSort(recipe.filters.sort);
+    setPackSize(String(recipe.limit));
+    setAdvancedOpen(false); setPreviewFilters(null);
+    setAutoStatesFor(agent?.user_id ?? null);
+    document.getElementById("drop-lead-pack")?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
   const selectPos = (source: "dialer" | "marketing") => {
     selectPool(source);
@@ -402,8 +489,6 @@ function LeadAssignmentWorkspace() {
     }
     setAdvancedOpen(true);
   };
-
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
 
   const filters = useMemo(() => {
     const f: Record<string, unknown> = { ...workFilterParams(workFilters), sort };
@@ -502,11 +587,6 @@ function LeadAssignmentWorkspace() {
   const toggleIn = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (k: string) =>
     setter((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
-  // Shared tap-roster (see useAgentRoster above) — the same list BundleManage taps from.
-  const agentsRoster = useAgentRoster();
-  const agents = agentsRoster.roster;
-  const agent = agents.find((row) => row.user_id === selectedAgentId);
-  const refreshAgents = () => { void agentsRoster.refetch(); };
   // internal-nav-href-allow:auth-recovery — a dead/stale session needs a full app reboot, not an in-SPA nav that keeps the broken client in memory.
   const goLogin = () => window.location.assign("/login");
 
@@ -572,6 +652,7 @@ function LeadAssignmentWorkspace() {
     onSuccess: () => {
       setSelectedAgentId(null); setNote(""); setPreviewFilters(null);
       void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
+      void queryClient.invalidateQueries({ queryKey: ["lead-drop-roster"] });
       void queryClient.invalidateQueries({ queryKey: ["lead-pool"], refetchType: "none" });
     },
     onError: (error: Error, request: DropRequest) => {
@@ -603,6 +684,24 @@ function LeadAssignmentWorkspace() {
     assign.mutate({ agent, pool, filters, limit, note });
   }
 
+  const savePrefs = useMutation({
+    mutationFn: async (input: { user_id: string; states: string[]; usual: string[] }) => {
+      const { error } = await rpc("lead_drop_prefs_set", { p_user: input.user_id, p_states: input.states, p_usual: input.usual });
+      if (error) throw new Error(error.message);
+    },
+    // Show the saved list at once; the next read confirms it.
+    onMutate: (input) => {
+      queryClient.setQueryData<Map<string, AgentDropMemory>>(["lead-drop-roster"], (current) => {
+        const known = current?.get(input.user_id);
+        if (!current || !known) return current;
+        return new Map(current).set(input.user_id, { ...known, states: input.states, usual: input.usual, saved: true });
+      });
+    },
+    onSuccess: () => { toast.success("Saved. Filled in for you from now on."); },
+    onError: (error: Error) => { toast.error(error.message || "Could not save their states"); },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["lead-drop-roster"] }),
+  });
+
   const archive = useMutation({
     mutationFn: async (bundleId: string) => {
       const { error } = await rpc("lead_bundle_archive", { p_bundle: bundleId });
@@ -624,6 +723,12 @@ function LeadAssignmentWorkspace() {
 
   const tierOpts = POOL_TIERS[pool];
   const flagOpts = POOL_FLAGS[pool];
+  const facetStates = facetsQuery.data?.states;
+  const stateCounts = useMemo(() => new Map((facetStates ?? []).map((row) => [row.k, row.n])), [facetStates]);
+  // What will be sent, in the same words as the remembered packs, so the two can be compared at a glance.
+  const dropLine = describeDrop(pool, POOL_LABEL[pool], {
+    tiers: [...tiers], flags: [...flags], states: [...states], campaigns: [...campaigns], minAge, maxAge, vantageOnly, sort,
+  }) + (workFilterCount ? ` · ${workFilterCount} work history filter${workFilterCount === 1 ? "" : "s"}` : "");
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
@@ -632,6 +737,7 @@ function LeadAssignmentWorkspace() {
         title="Lead Manager"
         subtitle="Choose a lead pool, set any filters, then send a pack to an agent’s My Leads."
       />
+      <AccessSummary />
       <div className="flex flex-wrap gap-2">
         <Button asChild className="h-11"><a href="#drop-lead-pack">Go to drop form</a></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>
@@ -639,10 +745,94 @@ function LeadAssignmentWorkspace() {
         {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
       </div>
 
-      <section aria-label="POS inventory" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card p-3">
-        <div>
-          <h2 className="font-semibold">POS inventory</h2>
-          <p className="text-sm text-muted-foreground">Preview and assign POS leads by source, state and availability.</p>
+      {/* WHO: the agent comes first, because who it is for decides the states. */}
+      <Card id="drop-who" className="lm-card scroll-mt-24">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2.5 text-base"><span className="lm-step" aria-hidden="true">1</span>Who gets the leads</CardTitle>
+          <p className="text-sm text-muted-foreground">Tap a name. Their usual states are filled in for you.</p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {recents.length > 0 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Recently dropped to">
+              {recents.map((row) => {
+                const on = agent?.user_id === row.user_id;
+                const unworked = memory?.get(row.user_id)?.unworked ?? 0;
+                return (
+                  <Button key={row.user_id} type="button" size="sm" variant={on ? "default" : "outline"} className="h-11 rounded-full"
+                    aria-pressed={on} disabled={assign.isPending} onClick={() => pickAgent(row)}
+                    title={unworked > 0 ? `${unworked.toLocaleString()} leads not called yet` : "No uncalled leads"}>
+                    {row.display_name}
+                    <span className={cn("lm-left", unworked > 0 ? "lm-left--some" : "lm-left--none")}>{unworked > 0 ? `${unworked.toLocaleString()} left` : "0 left"}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <AgentDropdown
+              agents={agents}
+              degraded={agentsRoster.degraded}
+              isLoading={agentsRoster.isLoading}
+              selectedId={agent?.user_id ?? null}
+              onPick={pickAgent}
+              placeholder="Pick an agent…"
+              disabled={assign.isPending}
+              hint={(row) => memory?.get(row.user_id)?.usual.join(", ")}
+            />
+            {agent && (
+              <Button type="button" size="icon" variant="ghost" className="h-11 w-9 shrink-0"
+                disabled={assign.isPending} onClick={() => { statesOwed.current = null; setSelectedAgentId(null); }} aria-label="Clear picked agent">
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+            <Button type="button" size="icon" variant="ghost" className="h-11 w-9 shrink-0" onClick={refreshAgents}
+              disabled={agentsRoster.isFetching} aria-label="Refresh agent list" title="Refresh agent list">
+              <RotateCcw className={cn("h-4 w-4", agentsRoster.isFetching && "animate-spin")} />
+            </Button>
+          </div>
+          {agent && (
+            <AgentDropBrief
+              key={agent.user_id}
+              agentName={agent.display_name}
+              memory={agentMemory}
+              loading={memoryQuery.isPending}
+              failed={memoryQuery.isError}
+              onRetry={() => void memoryQuery.refetch()}
+              selected={states}
+              onSelect={setStatesByHand}
+              stateCounts={stateCounts}
+              poolLabels={POOL_LABEL}
+              onRecipe={applyRecipe}
+              onSave={(nextStates, usual) => savePrefs.mutate({ user_id: agent.user_id, states: nextStates, usual })}
+              saving={savePrefs.isPending}
+              disabled={assign.isPending}
+            />
+          )}
+
+          {memoryQuery.isError && !agent && (
+            <QueryState status="error" label="each agent’s saved states" error={memoryQuery.error} onRetry={() => void memoryQuery.refetch()} compact />
+          )}
+          {agents.length === 0 && !agentsRoster.isLoading && !agentsRoster.isError && (
+            <p className="text-sm text-muted-foreground">No agents are currently eligible to receive leads.</p>
+          )}
+          {agents.length === 0 && agentsRoster.isError && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-red-400">
+              <AlertTriangle className="h-4 w-4 shrink-0" /> Couldn't load agents — retrying automatically.
+              <Button type="button" size="sm" variant="outline" onClick={refreshAgents}>Refresh now</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={goLogin}>Log in again</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={hardReset}>Reload fresh</Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <section aria-label="POS inventory" className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex items-center gap-2.5">
+          <span className="lm-step" aria-hidden="true">2</span>
+          <div>
+            <h2 className="font-semibold">Pick a pool</h2>
+            <p className="text-sm text-muted-foreground">Or jump straight to POS inventory.</p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
@@ -655,33 +845,36 @@ function LeadAssignmentWorkspace() {
         {POOLS.map((p) => {
           const on = pool === p.key;
           const Icon = p.icon;
+          const mix = tierMix(totals[p.key]?.by_tier);
+          const mixTotal = mix.reduce((sum, [, n]) => sum + n, 0) || 1;
           return (
             <button
               key={p.key}
               type="button"
               onClick={() => { if (pool !== p.key) selectPool(p.key); }}
               aria-pressed={on}
-              className={cn(
-                "flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-colors",
-                on ? "border-primary bg-primary/10" : "border-border/60 bg-card hover:bg-muted/40",
-              )}
+              className="lm-pool"
+              style={{ "--lm-pool": POOL_HUE[p.key] } as React.CSSProperties}
             >
               <div className="flex w-full items-center justify-between">
-                <Icon className={cn("h-4 w-4", on ? "text-primary" : "text-muted-foreground")} />
-                <span className="text-lg font-bold tabular-nums">
-                  {totals[p.key]?.total.toLocaleString() ?? "—"}
+                <span className="lm-pool__icon"><Icon className="h-4 w-4" /></span>
+                <span className="lm-pool__total" title={totals[p.key]?.total.toLocaleString()}>
+                  {totals[p.key] ? compactCount(totals[p.key].total) : "—"}
                 </span>
               </div>
-              <span className="text-sm font-medium">{p.label}</span>
+              <span className="text-sm font-semibold">{p.label}</span>
               <span className="text-xs text-muted-foreground">{p.blurb}</span>
-              {totals[p.key] && Object.keys(totals[p.key].by_tier).length > 0 && (
-                <span className="mt-0.5 flex flex-wrap gap-x-2 text-[10px] tabular-nums text-muted-foreground">
-                  {["S", "pos", "A", "B", "F", "C", "D"].filter((t) => (totals[p.key].by_tier[t] ?? 0) > 0).map((t) => (
-                    <span key={t}>
-                      <span className="font-semibold text-foreground/80">{t === "pos" ? "POS" : t === "F" ? "Fresh" : t}</span> {totals[p.key].by_tier[t].toLocaleString()}
-                    </span>
-                  ))}
-                </span>
+              {mix.length > 0 && (
+                <>
+                  <span className="lm-tierbar" aria-hidden="true">
+                    {mix.map(([t, n]) => <span key={t} className={`lm-tier--${t}`} style={{ width: `${Math.max(3, (n / mixTotal) * 100)}%` }} />)}
+                  </span>
+                  <span className="lm-tierkey">
+                    {mix.slice(0, 3).map(([t, n]) => (
+                      <span key={t}><i className={`lm-tier--${t}`} />{TIER_NAME[t] ?? t} {compactCount(n)}</span>
+                    ))}
+                  </span>
+                </>
               )}
             </button>
           );
@@ -692,10 +885,10 @@ function LeadAssignmentWorkspace() {
       )}
 
       {/* FILTER + PREVIEW */}
-      <Card>
+      <Card className="lm-card">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-3">
           <div>
-            <CardTitle className="text-base">Filter the {POOLS.find((p) => p.key === pool)?.label} pool</CardTitle>
+            <CardTitle className="flex items-center gap-2.5 text-base"><span className="lm-step" aria-hidden="true">3</span>Filter the {POOLS.find((p) => p.key === pool)?.label} pool</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{filterCount ? `${filterCount} active filter${filterCount === 1 ? "" : "s"}` : "Start with tier, state and age. Add work history when needed."}</p>
           </div>
           {filterCount > 0 && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}><RotateCcw className="mr-2 h-4 w-4" />Reset filters</Button>}
@@ -768,7 +961,7 @@ function LeadAssignmentWorkspace() {
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">State</Label>
               <MultiPick label="States" placeholder="All states" options={facets.states} selected={states}
-                onToggle={toggleIn(setStates)} onClear={() => setStates(new Set())} />
+                onToggle={(code) => { statesOwed.current = null; toggleIn(setStates)(code); }} onClear={() => setStatesByHand(new Set())} />
             </div>
             {facets.campaigns.length > 0 && (
               <div className="space-y-1">
@@ -899,48 +1092,27 @@ function LeadAssignmentWorkspace() {
       </Card>
 
       {/* DROP TO AGENT */}
-      <Card id="drop-lead-pack" tabIndex={-1} className="scroll-mt-24">
+      <Card id="drop-lead-pack" tabIndex={-1} className="lm-card scroll-mt-24">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Drop into an agent's portal</CardTitle>
-          <p className="text-sm text-muted-foreground">{POOLS.find((entry) => entry.key === pool)?.label} · {filterCount ? `${filterCount} active filter${filterCount === 1 ? "" : "s"}` : "All eligible leads"}</p>
+          <CardTitle className="flex items-center gap-2.5 text-base"><span className="lm-step" aria-hidden="true">4</span>Drop into an agent's portal</CardTitle>
+          <p className="text-sm text-muted-foreground" data-testid="drop-line">{dropLine}</p>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex items-center gap-2">
-            <AgentDropdown
-              agents={agents}
-              degraded={agentsRoster.degraded}
-              isLoading={agentsRoster.isLoading}
-              selectedId={agent?.user_id ?? null}
-              onPick={(a) => setSelectedAgentId(agent?.user_id === a.user_id ? null : a.user_id)}
-              placeholder="Pick an agent…"
-              disabled={assign.isPending}
-            />
-            {agent && (
-              <Button type="button" size="icon" variant="ghost" className="h-11 w-9 shrink-0"
-                disabled={assign.isPending} onClick={() => setSelectedAgentId(null)} aria-label="Clear picked agent">
-                <X className="h-4 w-4" />
-              </Button>
-            )}
-            <Button type="button" size="icon" variant="ghost" className="h-11 w-9 shrink-0" onClick={refreshAgents}
-              disabled={agentsRoster.isFetching} aria-label="Refresh agent list" title="Refresh agent list">
-              <RotateCcw className={cn("h-4 w-4", agentsRoster.isFetching && "animate-spin")} />
-            </Button>
-          </div>
-
-          {agents.length === 0 && !agentsRoster.isLoading && !agentsRoster.isError && (
-            <p className="text-sm text-muted-foreground">No agents are currently eligible to receive leads.</p>
-          )}
-          {agents.length === 0 && agentsRoster.isError && (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-red-400">
-              <AlertTriangle className="h-4 w-4 shrink-0" /> Couldn't load agents — retrying automatically.
-              <Button type="button" size="sm" variant="outline" onClick={refreshAgents}>Refresh now</Button>
-              <Button type="button" size="sm" variant="ghost" onClick={goLogin}>Log in again</Button>
-              <Button type="button" size="sm" variant="ghost" onClick={hardReset}>Reload fresh</Button>
-            </div>
-          )}
+          <p className="text-sm" data-testid="drop-recipient">
+            {agent ? <>To <span className="font-medium">{agent.display_name}</span>.</> : "No agent picked yet."}{" "}
+            <a href="#drop-who" className="font-medium text-primary underline-offset-4 hover:underline">{agent ? "Change" : "Pick an agent"}</a>
+          </p>
 
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Label htmlFor="drop-pack-size">Pack size</Label>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Pack size choices">
+              {PACK_SIZE_CHOICES.map((size) => (
+                <Button key={size} type="button" size="sm" variant={limit === size ? "default" : "outline"} className="h-11 rounded-full"
+                  aria-pressed={limit === size} disabled={assign.isPending} onClick={() => setPackSize(String(size))}>
+                  {size.toLocaleString()}
+                </Button>
+              ))}
+            </div>
             <Input id="drop-pack-size" type="number" min={1} max={5000} step={1} inputMode="numeric" value={packSize}
               onChange={(event) => setPackSize(event.target.value)} disabled={assign.isPending} aria-invalid={!validSize}
               aria-describedby={!validSize ? "pack-size-error" : undefined} className="h-11 w-24" />
@@ -1366,8 +1538,10 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [everyone, setEveryone] = useState(false);
   const rows = q.data ?? [];
-  const sitting = rows.filter((h) => h.unworked > 0 || h.paused);
-  const shown = everyone ? rows : sitting;
+  const [find, setFind] = useState("");
+  const needle = find.trim().toLowerCase();
+  const sitting = rows.filter((h) => h.unworked > 0 || h.paused || h.view_paused);
+  const shown = needle ? rows.filter((h) => h.name.toLowerCase().includes(needle)) : everyone ? rows : sitting;
   const untouched = rows.reduce((n, h) => n + h.unworked, 0);
   const done = () => { void queryClient.invalidateQueries({ queryKey: ["lead-holders"] }); onChange(); };
 
@@ -1394,6 +1568,12 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
     if (error) throw new Error(error.message);
     return on ? `${h.name} gets no automatic leads until you resume them.` : `${h.name} gets automatic leads again.`;
   });
+  // Sam 2026-12-08: hide every lead from someone who is not at their camera, one tap, until he resumes them.
+  const setViewPaused = (h: Holder, on: boolean) => run(`${h.user_id}:view`, async () => {
+    const { error } = await rpc("lead_view_pause_set", { p_user: h.user_id, p_on: on });
+    if (error) throw new Error(error.message);
+    return on ? `${h.name} cannot see any leads until you resume them.` : `${h.name} can see their leads again.`;
+  });
 
   return (
     <Card data-testid="holder-board">
@@ -1418,9 +1598,11 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
           <>
             <p className="text-sm text-muted-foreground">
               {untouched.toLocaleString()} lead{untouched === 1 ? "" : "s"} handed out and never touched, across {rows.filter((h) => h.unworked > 0).length} people.
-              Taking leads back leaves the ones they have worked with them.
+              Pause their leads hides every lead from that agent until you resume them; nothing is taken away. Use Take back for untouched leads. After 48 consecutive hours without recorded website lead work, Galaxy removes all assignments and pauses automatic drops. Use Resume to restart drops.
             </p>
-            {shown.length === 0 && <p className="text-sm text-muted-foreground">Everyone has touched every lead they hold.</p>}
+            <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find an agent…" aria-label="Find an agent"
+              className="h-11 sm:w-72" />
+            {shown.length === 0 && <p className="text-sm text-muted-foreground">{needle ? "Nobody by that name holds leads." : "Everyone has touched every lead they hold."}</p>}
             {shown.map((h) => {
               const never = h.unworked > 0 && !h.last_worked_at;
               const others = roster.filter((a) => a.user_id !== h.user_id);
@@ -1428,7 +1610,8 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                 <div key={h.user_id} className="space-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="holder-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-sm font-medium">{h.name}</span>
-                    {h.paused && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300">automatic leads paused</Badge>}
+                    {h.view_paused && <Badge variant="outline" className="border-red-500/50 bg-red-500/15 text-red-300"><EyeOff className="mr-1 h-3 w-3" /> Leads hidden from them</Badge>}
+                    {h.paused && !h.view_paused && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300">{h.pause_reason || "Automatic leads paused"}</Badge>}
                     <span className={cn("text-sm tabular-nums", h.unworked > 0 ? "font-semibold text-amber-400" : "text-muted-foreground")}>
                       {h.unworked} untouched of {h.live_leads}
                     </span>
@@ -1442,6 +1625,10 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                     <span>{h.last_sign_in_at ? `signed in ${formatTimeAgo(h.last_sign_in_at)}` : "has never signed in"}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" size="sm" variant={h.view_paused ? "default" : "destructive"} disabled={busy !== null}
+                      data-testid="lead-view-pause" onClick={() => void setViewPaused(h, !h.view_paused)}>
+                      {busy === `${h.user_id}:view` ? "Working…" : h.view_paused ? <><Play className="mr-1 h-3.5 w-3.5" /> Resume their leads</> : <><EyeOff className="mr-1 h-3.5 w-3.5" /> Pause their leads</>}
+                    </Button>
                     {h.unworked > 0 && (confirming === h.user_id ? (
                       <>
                         <Button type="button" size="sm" variant="destructive" disabled={busy !== null} onClick={() => void takeBack(h)}>
@@ -1459,7 +1646,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                         onPick={(a) => void moveTo(h, a)} placeholder={`Move ${h.unworked} to another agent…`}
                         disabled={busy !== null} widthClass="w-full sm:w-64" />
                     )}
-                    <Button type="button" size="sm" variant="ghost" disabled={busy !== null} onClick={() => void setPaused(h, !h.paused)}>
+                    <Button type="button" size="sm" variant="ghost" disabled={busy !== null || Boolean(h.view_paused)} onClick={() => void setPaused(h, !h.paused)}>
                       {h.paused ? <><Play className="mr-1 h-3.5 w-3.5" /> Resume automatic leads</> : <><Pause className="mr-1 h-3.5 w-3.5" /> Pause automatic leads</>}
                     </Button>
                   </div>

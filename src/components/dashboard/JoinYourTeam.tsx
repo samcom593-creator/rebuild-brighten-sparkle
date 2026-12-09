@@ -47,7 +47,7 @@ export function JoinYourTeam({ agentId }: { agentId?: string } = {}) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">Training and team access</p>
           <p className="text-xs text-muted-foreground">
-            Use Discord for live sessions. Open Slack for written follow-up after accepting your workspace invite.
+            Every Monday at 10:00 AM Central: team meeting, live as a huddle in Slack #general. Camera on, every week. Use Discord for training sessions and Slack for everything written.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:ml-auto">

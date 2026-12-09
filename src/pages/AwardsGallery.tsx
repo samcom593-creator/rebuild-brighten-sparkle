@@ -1,3 +1,4 @@
+import { PlaqueArt } from "@/components/awards/PlaqueArt";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -670,8 +671,8 @@ export default function AwardsGallery() {
             <div className="space-y-3">
               <p className="awards-original-note">Stored artwork from the earlier design. The award card and copied stats use the current record.</p>
               <p className="text-sm">{presentPlaqueMetric(artOf).label}: {presentPlaqueMetric(artOf).value ?? presentPlaqueMetric(artOf).missingText}</p>
-              <img
-                src={artOf.image_png_url ?? artOf.image_svg_url ?? undefined}
+              <PlaqueArt
+                src={artOf.image_png_url ?? artOf.image_svg_url}
                 alt={`Original plaque artwork for ${displayName(artOf.agent_name)}`}
                 className="w-full rounded-lg border border-border"
               />
@@ -700,7 +701,7 @@ export default function AwardsGallery() {
           {editing && (
             <div className="space-y-4">
               {(editing.image_png_url || editing.image_svg_url) && (
-                <img src={editing.image_png_url ?? editing.image_svg_url ?? undefined} alt="" className="w-full rounded-lg border border-border/40" />
+                <PlaqueArt src={editing.image_png_url ?? editing.image_svg_url} alt="" className="w-full rounded-lg border border-border/40" />
               )}
 
               <div>

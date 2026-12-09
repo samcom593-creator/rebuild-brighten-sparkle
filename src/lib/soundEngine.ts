@@ -1,6 +1,6 @@
 import { isSoundEnabled, subscribeSoundPreference } from "@/lib/soundPreference";
 
-export type SoundType = "success" | "error" | "whoosh" | "click" | "celebrate" | "pop" | "tick" | "chime" | "fanfare" | "deal";
+export type SoundType = "success" | "error" | "whoosh" | "click" | "celebrate" | "pop" | "tick" | "chime" | "fanfare" | "deal" | "share";
 export type SoundReadiness = "locked" | "ready" | "unavailable";
 
 type Note = { freq: number; to?: number; at?: number; dur: number; type?: OscillatorType; gain?: number };
@@ -12,9 +12,13 @@ let gestureUsers = 0;
 let removeGestures: (() => void) | null = null;
 let removePreference: (() => void) | null = null;
 const voices = new Set<Voice>();
-const dealCalls = ["Curry!", "Kobe!", "Touchdown!"] as const;
-let lastDealCall = -1;
+const announcerCalls = {
+  deal: ["Goooooal! He scores!", "Gooooooal!", "What a goal!"],
+  share: ["What an assist! Shared deal!", "Teamwork! Shared deal!", "Assist and the score!"],
+} as const;
+const lastCall = { deal: -1, share: -1 };
 let dealAnnouncement: SpeechSynthesisUtterance | null = null;
+let announcementKind: "deal" | "share" | null = null;
 const listeners = new Set<() => void>();
 
 function audioConstructor(): typeof AudioContext | undefined {
@@ -46,8 +50,9 @@ function release(voice: Voice): void {
 
 /** Mute also stops a cheer already in progress; scheduled notes cannot survive a suspension. */
 export function stopSoundEffects(kind?: SoundType): void {
-  if (dealAnnouncement && (!kind || kind === "deal")) {
+  if (dealAnnouncement && (!kind || kind === announcementKind)) {
     dealAnnouncement = null;
+    announcementKind = null;
     window.speechSynthesis.cancel();
   }
   for (const voice of voices) {
@@ -182,7 +187,7 @@ function playNotes(ctx: AudioContext, notes: Note[], kind?: SoundType): void {
   }
 }
 
-const RECIPES: Record<Exclude<SoundType, "deal">, Note[]> = {
+const RECIPES: Record<Exclude<SoundType, "deal" | "share">, Note[]> = {
   pop: [{ freq: 420, to: 920, dur: 0.1, gain: 0.12 }, { freq: 1800, dur: 0.035, at: 0.01, type: "triangle", gain: 0.03 }],
   tick: [{ freq: 1500, dur: 0.035, type: "triangle", gain: 0.05 }],
   click: [{ freq: 800, dur: 0.05, gain: 0.08 }],
@@ -195,19 +200,57 @@ const RECIPES: Record<Exclude<SoundType, "deal">, Note[]> = {
 };
 RECIPES.celebrate = RECIPES.fanfare;
 
-function announceDeal(): void {
+function announce(kind: "deal" | "share"): void {
   const speech = window.speechSynthesis;
   if (!speech || typeof window.SpeechSynthesisUtterance !== "function" || speech.speaking || speech.pending) return;
-  lastDealCall = (lastDealCall + 1) % dealCalls.length;
-  const call = new SpeechSynthesisUtterance(dealCalls[lastDealCall]);
-  call.rate = 1.22;
-  call.pitch = 0.86;
-  call.volume = 0.66;
-  const finished = () => { if (dealAnnouncement === call) dealAnnouncement = null; };
+  const lines = announcerCalls[kind];
+  lastCall[kind] = (lastCall[kind] + 1) % lines.length;
+  const call = new SpeechSynthesisUtterance(lines[lastCall[kind]]);
+  call.rate = kind === "deal" ? 0.9 : 1;
+  call.pitch = kind === "deal" ? 1.05 : 1.25;
+  call.volume = 0.9;
+  const finished = () => { if (dealAnnouncement === call) { dealAnnouncement = null; announcementKind = null; } };
   call.onend = finished;
   call.onerror = finished;
   dealAnnouncement = call;
+  announcementKind = kind;
   speech.speak(call);
+}
+
+function noise(ctx: AudioContext, seconds: number): AudioBuffer {
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
+  return buffer;
+}
+
+/** Shared deal: a high-five double clap, a bright rising assist run, a crowd swell and its own call. */
+function playShareCheer(ctx: AudioContext): void {
+  const clap = noise(ctx, 0.12);
+  for (const at of [0, 0.16]) {
+    const source = ctx.createBufferSource();
+    source.buffer = clap;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.value = 1500;
+    schedule(ctx, source, at, 0.09, 0.22, [filter], "share");
+  }
+  playNotes(ctx, [392, 493.88, 587.33, 783.99, 987.77].map((freq, i) => ({ freq, at: 0.3 + i * 0.08, dur: 0.18, type: "square" as OscillatorType, gain: 0.035 })), "share");
+  playNotes(ctx, [
+    { freq: 1174.66, at: 0.72, dur: 0.7, type: "triangle", gain: 0.06 },
+    { freq: 1567.98, at: 0.72, dur: 0.7, type: "sine", gain: 0.03 },
+  ], "share");
+  const crowd = noise(ctx, 0.4);
+  for (let i = 0; i < 6; i += 1) {
+    const source = ctx.createBufferSource();
+    source.buffer = crowd;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1100;
+    filter.Q.value = 0.7;
+    schedule(ctx, source, 0.5 + i * 0.34, 0.36, 0.05 + 0.03 * Math.sin((i / 5) * Math.PI), [filter], "share");
+  }
+  announce("share");
 }
 
 /** Synthesized crowd, percussion and a short announcer call. */
@@ -223,19 +266,17 @@ function playDealCheer(ctx: AudioContext): void {
     { freq: 330, to: 690, at: 0.18, dur: 0.75, type: "triangle", gain: 0.03 },
     { freq: 420, to: 820, at: 0.24, dur: 0.6, type: "sine", gain: 0.035 },
   ], "deal");
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate);
-  const samples = buffer.getChannelData(0);
-  for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
-  for (const at of [0, 0.12, 0.21, 0.33, 0.44, 0.55, 0.66, 0.81, 0.97]) {
+  const buffer = noise(ctx, 0.4);
+  for (const at of [0, ...Array.from({ length: 10 }, (_, i) => 0.12 + i * 0.34)]) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.value = at === 0 ? 2100 : 1300;
     filter.Q.value = 0.7;
-    schedule(ctx, source, at, at === 0 ? 0.06 : 0.1, at === 0 ? 0.15 : 0.08, [filter], "deal");
+    schedule(ctx, source, at, at === 0 ? 0.06 : 0.36, at === 0 ? 0.15 : 0.06 + 0.04 * Math.sin(Math.min(at, 3.5) / 3.5 * Math.PI), [filter], "deal");
   }
-  announceDeal();
+  announce("deal");
 }
 
 /** A blocked or suspended context drops the event. It never queues sound for a later tap. */
@@ -246,6 +287,7 @@ export function playSoundEffect(kind: SoundType): void {
     const ctx = context;
     if (!ctx || ctx.state !== "running" || voices.size > 40) return;
     if (kind === "deal") playDealCheer(ctx);
+    else if (kind === "share") playShareCheer(ctx);
     else playNotes(ctx, RECIPES[kind], kind);
   } catch {
     stopSoundEffects(); // An unavailable audio device must never fail a saved action.

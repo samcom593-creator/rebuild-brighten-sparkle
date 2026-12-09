@@ -9,7 +9,7 @@
  * Ethos contract: $100 a deal once the policy pays, with what the same deals would have paid licensed.
  * The surface is dark in both themes on purpose: it is built to be screenshotted.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Flame, GraduationCap, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp, Users, Wallet, Zap } from "lucide-react";
@@ -85,9 +85,9 @@ export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect
             const dim = selected >= 0 && i !== selected && hover === null ? " money-chart__bar--dim" : "";
             return (
               <g key={buckets[i].key}>
-                {v.d > 0 && <rect className={`money-chart__bar money-chart__bar--direct${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d)} height={Math.max(y(0) - y(v.d), 0)} rx=".6" />}
-                {v.o > 0 && <rect className={`money-chart__bar money-chart__bar--override${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d + v.o)} height={Math.max(y(v.d) - y(v.d + v.o), 0)} rx=".6" />}
-                {v.cb > 0 && <rect className={`money-chart__bar money-chart__bar--cb${dim}`} x={i * 10 + 1.6} width="6.8" y={y(0)} height={Math.max(y(-v.cb) - y(0), 0)} rx=".6" />}
+                {v.d > 0 && <rect style={{ "--i": i } as CSSProperties} className={`money-chart__bar money-chart__bar--direct${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d)} height={Math.max(y(0) - y(v.d), 0)} rx=".6" />}
+                {v.o > 0 && <rect style={{ "--i": i } as CSSProperties} className={`money-chart__bar money-chart__bar--override${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d + v.o)} height={Math.max(y(v.d) - y(v.d + v.o), 0)} rx=".6" />}
+                {v.cb > 0 && <rect style={{ "--i": i } as CSSProperties} className={`money-chart__bar money-chart__bar--cb${dim}`} x={i * 10 + 1.6} width="6.8" y={y(0)} height={Math.max(y(-v.cb) - y(0), 0)} rx=".6" />}
               </g>
             );
           })}

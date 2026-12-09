@@ -1009,12 +1009,16 @@ function DashboardContent() {
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
-          <ScopedProductionScoreboard />
-          <DealCarrierStatusCard />
         </div>
+        {/* Sam 2026-12-08: the gold production graph leads Home. It used to sit under the
+            scoreboard and the every-deal list, 7,000px down the page. */}
         <Suspense fallback={<PageLoadingSkeleton />}>
           <AgentCommandDashboard />
         </Suspense>
+        <div className="space-y-4 px-4 pb-10 sm:px-6">
+          <ScopedProductionScoreboard />
+          <DealCarrierStatusCard />
+        </div>
       </div>
     );
   }

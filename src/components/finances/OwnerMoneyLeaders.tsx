@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Crown, Flame, TrendingDown, TrendingUp } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { moneyRpc } from "@/hooks/useMoneyBoard";
-import { addDays, monthStart, pctText, usd, yearStart, NO_NAME } from "@/lib/moneyBoard";
+import { pctText, rangeStart, usd, NO_NAME, type MoneyRange } from "@/lib/moneyBoard";
 import { cn } from "@/lib/utils";
 import "./money-board.css";
 
@@ -34,7 +34,7 @@ export interface MoneyLeaders {
   comp_mismatch: Array<{ id: string; name: string | null; pct: number; sheet_level: string; sheet_pct: number; lifetime: number }>;
 }
 
-type Range = "today" | "week" | "month" | "year";
+type Range = MoneyRange;
 const RANGES: Array<{ id: Range; label: string; noun: string }> = [
   { id: "today", label: "Today", noun: "today" }, { id: "week", label: "Week", noun: "this week" },
   { id: "month", label: "Month", noun: "this month" }, { id: "year", label: "Year", noun: "this year" },
@@ -49,13 +49,6 @@ function lastDealText(daysSince: number | null): string {
   return `Last deal ${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-export function rangeStart(range: Range, today: string): string {
-  if (range === "today") return today;
-  if (range === "month") return monthStart(today);
-  if (range === "year") return yearStart(today);
-  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-  return addDays(today, -((dow + 6) % 7));
-}
 
 /** Presentation only; the data component below feeds it. */
 export function OwnerMoneyLeadersView({ data, range, onRange, compact = false }: {

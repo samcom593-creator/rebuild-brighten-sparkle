@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { useIsPhone } from "@/hooks/useIsPhone";
 import { monthStartKey, shiftDateKey, shiftMonthKey } from "@/lib/businessClock";
 import { CarrierPolicyCohortCard } from "@/components/dashboard/CarrierPolicyCohortCard";
 import { Button } from "@/components/ui/button";
@@ -13,15 +14,31 @@ import { Input } from "@/components/ui/input";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import {
   repeatedCoverageKeys, financePolicySummary, financePolicyCoverage, financePaidStatus, parseFinancePolicyBook, POLICY_COVERAGE_LABELS,
-  type FinancePolicyBook, type PolicyCoverage,
+  type FinancePolicy, type FinancePolicyBook, type PolicyCoverage,
 } from "@/lib/financePolicyBook";
 
 const currency = (value: number | null) => value === null ? "Not reported" : value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const INITIAL_ROWS = 100;
+/** A phone shows a short stack of cards first: 100 six-column rows made the page 20,000 px tall. */
+const PHONE_ROWS = 10;
 const COVERAGE_COLORS: Record<PolicyCoverage, string> = {
   active: "bg-emerald-500", claim: "bg-emerald-300", pending: "bg-cyan-400", at_risk: "bg-amber-400",
   lapsed: "bg-rose-500", not_taken: "bg-orange-400", declined: "bg-red-600", abandoned: "bg-violet-400", unknown: "bg-slate-400", started: "bg-sky-300", quote: "bg-slate-300",
 };
+
+/** Whose writing code the carrier filed the policy under, when it is not simply the viewer's own sale. */
+function codeNote(policy: FinancePolicy): string | null {
+  if (policy.writtenUnder) return `Written under ${policy.writtenUnder}'s code`;
+  if (policy.soldBy) return `Sold by ${policy.soldBy}`;
+  return null;
+}
+
+/** The viewer's own recent posts that no readable carrier list contains. */
+function notOnFileLine(gap: FinancePolicyBook["postedNotOnFile"]): string | null {
+  if (!gap || gap.count === 0) return null;
+  const policies = gap.count === 1 ? "1 policy you posted" : `${gap.count.toLocaleString()} policies you posted`;
+  return `${policies} in the last 60 days (${currency(gap.annualPremium)} a year) ${gap.count === 1 ? "is" : "are"} not in the carrier's records yet. Check the policy number on each post.`;
+}
 
 /** Carrier policy outcomes and recorded chargebacks remain separate from commission cash. */
 export function PolicyFinancialEvidence({ book }: { book: FinancePolicyBook }) {
@@ -95,6 +112,10 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
       [policy.policyNumber, policy.client, policy.carrier, policy.product, policy.rawStatus, policy.preStatus, policy.statusLabel].some(value => value?.toLocaleLowerCase().includes(needle))));
   }, [book.policies, search, coverage, carrierStatus, carrier, payment, repeated, review, soldFrom, soldThrough]);
   const filteredActive = Boolean(soldFrom || soldThrough || review !== "all" || search || carrier !== "all" || coverage !== "all" || carrierStatus !== "all" || payment !== "all");
+  const phone = useIsPhone();
+  const [phoneCount, setPhoneCount] = useState(PHONE_ROWS);
+  // A new search or filter starts again from the top of the stack.
+  useEffect(() => { setPhoneCount(PHONE_ROWS); }, [filtered]);
   const clearFilters = () => { setReview("all"); setSoldFrom(""); setSoldThrough(""); setSearch(""); setCarrier("all"); setCoverage("all"); setCarrierStatus("all"); setPayment("all"); setVisibleCount(INITIAL_ROWS); };
   const metrics = [
     { label: "Policies", value: summary.policies.toLocaleString(), detail: "Carrier records", color: "text-cyan-700 dark:text-cyan-300" },
@@ -129,6 +150,7 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
           </div>)}
         </div>
       </section>}
+      {notOnFileLine(book.postedNotOnFile) && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-semibold text-amber-800 dark:text-amber-200">{notOnFileLine(book.postedNotOnFile)}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-4">
         <p className="max-w-3xl text-sm text-muted-foreground">Review each policy's carrier status, payment state and recorded chargeback below. Commission payment dates are in Commissions.</p>
         {onViewPayments && <Button type="button" variant="outline" onClick={onViewPayments}>View commission payments</Button>}
@@ -152,12 +174,33 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
             {filteredActive && <Button variant="ghost" type="button" onClick={clearFilters}>Clear filters</Button>}
           </div>
         </div>
-        <div className="overflow-x-auto">
+        {phone ? <ul aria-label="Policies" className="divide-y divide-border border-t border-border">
+          {filtered.slice(0, phoneCount).map(policy => <li key={policy.key} className="space-y-2 p-4 text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 break-words text-base font-bold">{policy.client ?? "Client not reported"}</p>
+              <p className="shrink-0 font-bold tabular-nums">{currency(policy.annualPremium)}</p>
+            </div>
+            <p className="break-words text-muted-foreground">{policy.product ?? "Product not reported"} · {policy.policyNumber ?? "Policy number not reported"}</p>
+            <p className="break-words text-muted-foreground">{policy.carrier}{policy.underwriter ? ` · ${policy.underwriter}` : ""}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="text-sm">{POLICY_COVERAGE_LABELS[policy.coverage]}</Badge>
+              <span className={`font-semibold ${policy.statusConflict ? "text-amber-700 dark:text-amber-300" : ""}`}>{policy.statusLabel}</span>
+            </div>
+            <p className="text-muted-foreground">{policy.paymentLabel}</p>
+            {policy.closeReason && <p className="text-muted-foreground">{policy.closeReason}</p>}
+            <p className="text-muted-foreground">
+              Effective {policy.effectiveOn ?? "not reported"}{policy.soldOn ? ` · Sold ${policy.soldOn}` : ""}{policy.changedOn ? ` · Changed ${policy.changedOn}` : ""}
+            </p>
+            {policy.chargeback !== null && <p className="font-semibold tabular-nums">Recorded chargeback: {currency(policy.chargeback)}</p>}
+            {codeNote(policy) && <p className="text-muted-foreground">{codeNote(policy)}</p>}
+            {repeated.has(policy.key) && <p className="font-semibold">Review same-name coverage with this carrier</p>}
+          </li>)}
+        </ul> : <div className="overflow-x-auto">
           <table className="w-full min-w-[950px] text-sm">
             <caption className="sr-only">Carrier policy product, policy number, issue status, coverage, annual premium, effective date and recorded chargeback. No commission-payment inference.</caption>
             <thead className="bg-muted/40"><tr>{["Policy / product", "Carrier", "Status / payment", "Annual premium", "Effective date", "Recorded chargeback"].map(label => <th key={label} scope="col" className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wide text-muted-foreground">{label}</th>)}</tr></thead>
             <tbody>{filtered.slice(0, visibleCount).map(policy => <tr key={policy.key} className="border-t border-border align-top">
-              <td className="max-w-64 px-4 py-4"><p className="break-words text-base font-bold">{policy.product ?? "Product not reported"}</p><p className="mt-1 break-words font-semibold">{policy.policyNumber ?? "Policy number not reported"}</p><p className="mt-1 break-words text-muted-foreground">{policy.client ?? "Client not reported"}</p>{repeated.has(policy.key) && <p className="mt-1 text-sm font-semibold">Review same-name coverage with this carrier</p>}</td>
+              <td className="max-w-64 px-4 py-4"><p className="break-words text-base font-bold">{policy.product ?? "Product not reported"}</p><p className="mt-1 break-words font-semibold">{policy.policyNumber ?? "Policy number not reported"}</p><p className="mt-1 break-words text-muted-foreground">{policy.client ?? "Client not reported"}</p>{codeNote(policy) && <p className="mt-1 text-sm text-muted-foreground">{codeNote(policy)}</p>}{repeated.has(policy.key) && <p className="mt-1 text-sm font-semibold">Review same-name coverage with this carrier</p>}</td>
               <td className="px-4 py-4"><p className="font-semibold">{policy.carrier}</p>{policy.underwriter && <p className="mt-1 text-muted-foreground">{policy.underwriter}</p>}</td>
               <td className="max-w-64 px-4 py-4"><p className={`font-semibold ${policy.statusConflict ? "text-amber-700 dark:text-amber-300" : ""}`}>{policy.statusLabel}</p><Badge variant="outline" className="mt-2 text-sm">{POLICY_COVERAGE_LABELS[policy.coverage]}</Badge><p className="mt-2 text-sm text-muted-foreground">{policy.paymentLabel}</p><p className="mt-2 text-xs text-muted-foreground">Carrier: <span>{policy.rawStatus ?? policy.preStatus ?? "Not reported"}</span></p>{policy.closeReason && <p className="mt-2 text-muted-foreground">{policy.closeReason}</p>}{policy.changedOn && <p className="mt-2 text-muted-foreground">Changed {policy.changedOn}</p>}</td>
               <td className="px-4 py-4"><p className="font-bold tabular-nums">{currency(policy.annualPremium)}</p><p className="mt-2 text-muted-foreground">Face amount: {currency(policy.faceAmount)}</p></td>
@@ -165,9 +208,11 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
               <td className="px-4 py-4 font-semibold tabular-nums">{policy.chargeback === null ? "Not recorded" : currency(policy.chargeback)}</td>
             </tr>)}</tbody>
           </table>
-        </div>
+        </div>}
         {filtered.length === 0 && <div className="space-y-3 p-6 text-base text-muted-foreground"><p>No policies match these filters.</p>{filteredActive && <Button type="button" variant="outline" onClick={clearFilters}>Show all policies</Button>}</div>}
-        {filtered.length > visibleCount && <div className="border-t border-border p-4"><Button variant="outline" type="button" onClick={() => setVisibleCount(value => value + 100)}>Show 100 more policies</Button></div>}
+        {phone
+          ? filtered.length > phoneCount && <div className="border-t border-border p-4"><Button variant="outline" type="button" className="w-full" onClick={() => setPhoneCount(value => value + PHONE_ROWS)}>Show {Math.min(PHONE_ROWS, filtered.length - phoneCount)} more of {filtered.length} policies</Button></div>
+          : filtered.length > visibleCount && <div className="border-t border-border p-4"><Button variant="outline" type="button" onClick={() => setVisibleCount(value => value + 100)}>Show 100 more policies</Button></div>}
       </section>
       <details className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground"><summary className="cursor-pointer text-base font-bold text-foreground">Source coverage and definitions</summary><p className="mt-3">Carriers returned for your linked agent record: {carriers.length ? carriers.join(", ") : "none"}. Missing carriers have no records in this response. A lapse is a coverage status; only a separately recorded amount appears as a chargeback. Effective date is not an issue date or payment date. The source has no commission-payment receipts or issue dates. An issued or in-force policy does not confirm commission payment.</p></details>
     </div>
@@ -205,7 +250,7 @@ export function PersonalPolicyBook({ onViewPayments }: { onViewPayments?: () => 
       </div>
       <div className="flex flex-wrap items-center gap-3"><label htmlFor="finance-cohort-month" className="text-sm font-semibold">Application month</label><Input id="finance-cohort-month" type="month" className="h-10 w-auto" value={selectedMonth ?? today.slice(0, 7)} max={today.slice(0, 7)} onChange={event => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value) && event.target.value <= today.slice(0, 7)) setSelectedMonth(event.target.value); }} /></div>
       <CarrierPolicyCohortCard key={`${user!.id}:${agentId}`} agentId={agentId} start={cohortStart} endExclusive={cohortEnd} />
-      <QueryState {...describeQuery({ ...query, isEmpty: query.data?.policies.length === 0 && !query.data?.ethosPortal && !query.data?.chargebacks?.count && !query.data?.chargebacks?.outstandingDebt })} label="your policy book" onRetry={() => void query.refetch()} asOf={query.dataUpdatedAt} title="No carrier policies on file" body="No carrier policy records were returned for your linked agent record.">
+      <QueryState {...describeQuery({ ...query, isEmpty: query.data?.policies.length === 0 && !query.data?.ethosPortal && !query.data?.chargebacks?.count && !query.data?.chargebacks?.outstandingDebt })} label="your policy book" onRetry={() => void query.refetch()} asOf={query.dataUpdatedAt} title="No carrier policies on file" body={notOnFileLine(query.data?.postedNotOnFile ?? null) ?? "No carrier policy records were returned for your linked agent record."}>
         {query.data && <PolicyBookView key={`${user!.id}:${agentId}`} book={query.data} onViewPayments={onViewPayments} />}
       </QueryState>
     </section>

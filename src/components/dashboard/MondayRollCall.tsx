@@ -40,16 +40,24 @@ import {
   parseStates,
   sortRollCall,
   summarize,
+  parseZeroEarners,
+  zeroEarnerDrop,
+  zeroEarnerLine,
+  zeroEarnersToCall,
   type RollCallMark,
   type RollCallPayload,
   type RollCallRow,
+  type ZeroEarnerRow,
 } from "@/lib/mondayRollCall";
+import { usd } from "@/lib/moneyBoard";
 import { LICENSED_LEADS_QUERY_KEY, leadsReplyLine, type LeadsReply } from "@/lib/licensedLeadsBoard";
 
 type RpcFn<T> = (fn: string, args?: Record<string, unknown>) => Promise<{ data: T | null; error: { message: string } | null }>;
 
 const QUERY_KEY = ["owner-monday-rollcall"] as const;
+const ZERO_QUERY_KEY = ["owner-zero-earner-calls"] as const;
 const FIRST_SHOWN = 12;
+const ZERO_FIRST_SHOWN = 6;
 
 const MARK_TONE: Record<RollCallMark, string> = {
   confirmed: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
@@ -202,6 +210,124 @@ function PersonRow({
   );
 }
 
+/**
+ * Licensed agents who have sold before and are at $0 this month, most recent seller first. The same list
+ * the money board flags as "Not making money", with a number to call and the roll call's own result marks.
+ */
+function ZeroEarnerCalls({ onRollCall, busyId, onMark }: {
+  onRollCall: ReadonlySet<string>;
+  busyId: string | null;
+  onMark: (row: ZeroEarnerRow, mark: RollCallMark) => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const query = useQuery({
+    queryKey: ZERO_QUERY_KEY,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as unknown as RpcFn<unknown>)("owner_zero_earner_calls", { p_limit: 40 });
+      if (error) throw new Error(error.message);
+      return parseZeroEarners(data);
+    },
+    staleTime: 60_000,
+  });
+  const rows = useMemo(() => zeroEarnersToCall(query.data?.rows ?? [], onRollCall), [query.data, onRollCall]);
+
+  if (query.isLoading) return <Skeleton className="mt-5 h-24 w-full" />;
+  if (query.isError) {
+    return (
+      <p role="alert" className="mt-5 border-t border-border pt-4 text-sm text-rose-300">
+        The $0 call list could not load: {errorMessage(query.error, "unknown error")}
+      </p>
+    );
+  }
+  if (rows.length === 0) return null;
+
+  const shown = showAll ? rows : rows.slice(0, ZERO_FIRST_SHOWN);
+  const toCall = rows.filter((row) => !row.mark).length;
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold text-foreground">Sold before, $0 this month</h3>
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            Licensed agents with nothing on the board this month. Most recent sellers first: they are the fastest to get back.
+          </p>
+        </div>
+        <dl className="shrink-0 text-right">
+          <div>
+            <dt className="text-[13px] text-muted-foreground">To call</dt>
+            <dd className="text-xl font-semibold tabular-nums text-foreground">{toCall}</dd>
+          </div>
+        </dl>
+      </div>
+      <ul className="mt-3 space-y-2">
+        {shown.map((row) => {
+          const canDial = phoneUsable(row.phone);
+          const drop = zeroEarnerDrop(row, usd);
+          return (
+            <li key={row.agent_id} className="rounded-xl border border-border bg-background/40 p-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[15px] font-semibold text-foreground">{row.name}</span>
+                    {row.mark && (
+                      <span className={cn("rounded-full border px-2 py-0.5 text-[13px] font-semibold", MARK_TONE[row.mark])}>
+                        {MARK_LABEL[row.mark]}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[13px] leading-5 text-muted-foreground">{zeroEarnerLine(row, usd)}</p>
+                  {drop && <p className="text-[13px] font-semibold leading-5 text-amber-300">{drop}</p>}
+                  {!canDial && row.email && <p className="break-all text-[13px] leading-5 text-foreground">Email: {row.email}</p>}
+                  {row.mark_note && <p className="text-[13px] leading-5 text-muted-foreground">Note: {row.mark_note}</p>}
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button
+                    size="sm"
+                    disabled={!canDial}
+                    onClick={() => { if (!startPhoneCall(row.phone)) toast.error("That number cannot be dialed"); }}
+                    aria-label={canDial ? `Call ${row.name}` : `No usable phone on file for ${row.name}`}
+                  >
+                    <Phone className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    {canDial ? formatPhoneDisplay(row.phone) : row.phone ? "Bad number" : "No phone"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={!canDial}
+                    onClick={() => { if (!startSmsThread(row.phone)) toast.error("That number cannot be texted"); }}
+                    aria-label={`Text ${row.name}`}
+                  >
+                    <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {BEFORE_MARKS.map((mark) => (
+                  <Button
+                    key={mark}
+                    size="sm"
+                    variant={row.mark === mark ? "default" : "outline"}
+                    disabled={busyId === row.agent_id}
+                    aria-pressed={row.mark === mark}
+                    onClick={() => onMark(row, mark)}
+                  >
+                    {MARK_LABEL[mark]}
+                  </Button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > ZERO_FIRST_SHOWN && (
+        <Button variant="ghost" size="sm" className="mt-3" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show fewer" : `Show all ${rows.length}`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function MondayRollCall() {
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -220,6 +346,7 @@ export function MondayRollCall() {
   const rows = useMemo(() => sortRollCall(query.data?.rows ?? []), [query.data]);
   const summary = useMemo(() => summarize(rows), [rows]);
   const shown = showAll ? rows : rows.slice(0, FIRST_SHOWN);
+  const onRollCall = useMemo(() => new Set(rows.map((row) => row.agent_id)), [rows]);
 
   const write = async (agentId: string, fn: string, args: Record<string, unknown>, done: string) => {
     setBusyId(agentId);
@@ -229,6 +356,7 @@ export function MondayRollCall() {
       toast.success(`${done}${leadsReplyLine(data?.leads)}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ZERO_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: LICENSED_LEADS_QUERY_KEY }),
       ]);
     } catch (err) {
@@ -319,6 +447,19 @@ export function MondayRollCall() {
             </Button>
           )}
         </>
+      )}
+
+      {!query.isLoading && !query.isError && (
+        <ZeroEarnerCalls
+          onRollCall={onRollCall}
+          busyId={busyId}
+          onMark={(row, mark) => write(
+            row.agent_id,
+            "owner_monday_rollcall_mark",
+            { p_agent_id: row.agent_id, p_mark: mark },
+            `${row.name}: ${MARK_LABEL[mark]}`,
+          )}
+        />
       )}
     </section>
   );

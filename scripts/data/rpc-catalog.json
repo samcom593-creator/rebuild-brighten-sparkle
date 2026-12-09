@@ -9201,6 +9201,18 @@
         "raw": ""
       }
     ],
+    "galaxy_owner_agent_photos": [
+      {
+        "all": [
+          "p_ids"
+        ],
+        "required": [
+          "p_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_ids uuid[]"
+      }
+    ],
     "galaxy_owner_money_leaders": [
       {
         "all": [
@@ -11898,6 +11910,16 @@
         "raw": ""
       }
     ],
+    "owner_carrier_coverage": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 60"
+      }
+    ],
     "owner_carrier_debt": [
       {
         "all": [],
@@ -12134,6 +12156,16 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "owner_zero_earner_calls": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 30"
       }
     ],
     "perf_bot_core": [

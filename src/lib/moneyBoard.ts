@@ -109,6 +109,15 @@ export function addMonths(iso: string, months: number): string {
   return toIso(Date.UTC(y, m, Math.min(d, last)));
 }
 export const monthEnd = (iso: string) => addDays(addMonths(monthStart(iso), 1), -1);
+export type MoneyRange = "today" | "week" | "month" | "year";
+/** First day of a range that ends today. Weeks start on Monday. */
+export function rangeStart(range: MoneyRange, today: string): string {
+  if (range === "today") return today;
+  if (range === "month") return monthStart(today);
+  if (range === "year") return yearStart(today);
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  return addDays(today, -((dow + 6) % 7));
+}
 export const yearEnd = (iso: string) => `${iso.slice(0, 4)}-12-31`;
 const minIso = (a: string, b: string) => (a < b ? a : b);
 const maxIso = (a: string, b: string) => (a > b ? a : b);

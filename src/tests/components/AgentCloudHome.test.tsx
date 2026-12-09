@@ -31,6 +31,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import type { HomeData } from "@/lib/homeDashboard";
 
+// The owner top-earners board has its own admin RPC and its own tests; these cases are about the Home's date range and analytics calls.
+vi.mock("@/components/finances/OwnerMoneyLeaders", () => ({ default: () => null, OwnerMoneyLeaders: () => null }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "samuel" }, isAdmin: true, isManager: false }) }));
 const businessDay = vi.hoisted(() => ({ key: "2026-10-14" }));
 vi.mock("@/hooks/useBusinessToday", () => ({ useBusinessToday: () => businessDay.key }));

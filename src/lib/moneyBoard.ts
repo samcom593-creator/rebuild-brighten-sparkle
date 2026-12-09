@@ -1,0 +1,345 @@
+/**
+ * Money board math (2026-12-08). The server (galaxy_money_board) sends one line per day, kind, seller and
+ * direct report; everything on the page (day, month, year, per hour, gross or after chargebacks) is a
+ * different bucketing of those same lines, so every view adds up to the same money.
+ *
+ * Dates are plain YYYY-MM-DD strings in the business time zone; all date math runs in UTC so a browser's own
+ * zone can never move a deal to another day.
+ */
+
+export type MoneyKind =
+  | "direct" | "override" | "gap" | "cb_direct" | "cb_override" | "referral" | "referral_pending" | "would_pay";
+
+export interface MoneyRow {
+  d: string; kind: MoneyKind; seller: string | null; via: string | null;
+  n: number; ap: number; rate: number; amount: number;
+}
+
+export interface MoneyAgent {
+  id: string; name: string | null; pct: number | null; pctUsed: number; provenance: string;
+  ethosLevel: string | null; sheetLevel: string | null;
+  licensed: boolean; ethosContract: boolean; referralLane: boolean; downline: number;
+}
+
+export interface MoneyRecent {
+  d: string; kind: "direct" | "override"; seller: string | null; via: string | null;
+  client: string | null; carrier: string | null; ap: number; rate: number; amount: number;
+  state: "paid" | "pending" | "lost";
+}
+
+export interface MoneyBoardData {
+  asOf: string; firstDay: string | null; viewingOther: boolean;
+  agent: MoneyAgent; rows: MoneyRow[]; people: Record<string, string>; recent: MoneyRecent[];
+}
+
+export type MoneyView = "hour" | "day" | "month" | "year";
+export type MoneyMode = "gross" | "net";
+
+export interface MoneyTotals {
+  direct: number; override: number; referral: number; referralPending: number; wouldPay: number;
+  chargebacks: number; gross: number; net: number; deals: number; ownAp: number; teamAp: number;
+}
+
+export interface MoneyPeriod { start: string; end: string; label: string; partial: boolean }
+export interface MoneyBucket extends MoneyPeriod { key: string; short: string; totals: MoneyTotals; future: boolean }
+
+export const WORK_HOURS_PER_DAY = 8;
+/** Shown when a name cannot be resolved. Never a word: a word reads as a real person. Same mark as AGENT_NAME_FALLBACK. */
+export const NO_NAME = "—";
+const KINDS = new Set(["direct", "override", "gap", "cb_direct", "cb_override", "referral", "referral_pending", "would_pay"]);
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
+
+const num = (v: unknown): number => {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : 0;
+};
+const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
+
+/** Reads the RPC payload. Anything malformed is dropped line by line; a payload that is not ok returns null. */
+export function parseMoneyBoard(raw: unknown): MoneyBoardData | null {
+  const o = obj(raw);
+  if (!o || o.ok !== true) return null;
+  const asOf = str(o.as_of);
+  const a = obj(o.agent);
+  if (!asOf || !ISO.test(asOf) || !a) return null;
+  const rows: MoneyRow[] = [];
+  for (const r of Array.isArray(o.rows) ? o.rows : []) {
+    if (!Array.isArray(r) || typeof r[0] !== "string" || !ISO.test(r[0]) || !KINDS.has(String(r[1]))) continue;
+    rows.push({ d: r[0], kind: r[1] as MoneyKind, seller: str(r[2]), via: str(r[3]), n: num(r[4]), ap: num(r[5]), rate: num(r[6]), amount: num(r[7]) });
+  }
+  const people: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj(o.people) ?? {})) if (typeof v === "string") people[k] = v;
+  const recent: MoneyRecent[] = [];
+  for (const r of Array.isArray(o.recent) ? o.recent : []) {
+    const x = obj(r);
+    const d = x && str(x.d);
+    if (!x || !d || !ISO.test(d) || (x.kind !== "direct" && x.kind !== "override")) continue;
+    recent.push({
+      d, kind: x.kind, seller: str(x.seller), via: str(x.via), client: str(x.client), carrier: str(x.carrier),
+      ap: num(x.ap), rate: num(x.rate), amount: num(x.amount),
+      state: x.state === "paid" || x.state === "lost" ? x.state : "pending",
+    });
+  }
+  const first = str(o.first_day);
+  return {
+    asOf, firstDay: first && ISO.test(first) ? first : null, viewingOther: o.viewing_other === true,
+    agent: {
+      id: String(a.id ?? ""), name: str(a.name), pct: a.pct === null || a.pct === undefined ? null : num(a.pct),
+      pctUsed: num(a.pct_used) || 60, provenance: str(a.provenance) ?? "unknown",
+      ethosLevel: str(a.ethos_level), sheetLevel: str(a.sheet_level),
+      licensed: a.licensed === true, ethosContract: a.ethos_contract === true, referralLane: a.referral_lane === true,
+      downline: num(a.downline),
+    },
+    rows, people, recent,
+  };
+}
+
+// ---------- dates ----------
+const toMs = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
+const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const addDays = (iso: string, days: number) => toIso(toMs(iso) + days * DAY_MS);
+export const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
+export const yearStart = (iso: string) => `${iso.slice(0, 4)}-01-01`;
+export function addMonths(iso: string, months: number): string {
+  const y = Number(iso.slice(0, 4)); const m = Number(iso.slice(5, 7)) - 1 + months; const d = Number(iso.slice(8, 10));
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return toIso(Date.UTC(y, m, Math.min(d, last)));
+}
+export const monthEnd = (iso: string) => addDays(addMonths(monthStart(iso), 1), -1);
+export type MoneyRange = "today" | "week" | "month" | "year";
+/** First day of a range that ends today. Weeks start on Monday. */
+export function rangeStart(range: MoneyRange, today: string): string {
+  if (range === "today") return today;
+  if (range === "month") return monthStart(today);
+  if (range === "year") return yearStart(today);
+  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+  return addDays(today, -((dow + 6) % 7));
+}
+export const yearEnd = (iso: string) => `${iso.slice(0, 4)}-12-31`;
+const minIso = (a: string, b: string) => (a < b ? a : b);
+const maxIso = (a: string, b: string) => (a > b ? a : b);
+
+const FMT_DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const FMT_DAY_SHORT = new Intl.DateTimeFormat("en-US", { month: "numeric", day: "numeric", timeZone: "UTC" });
+const FMT_MONTH = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+const FMT_MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+const at = (iso: string) => new Date(toMs(iso));
+
+/** Mon-Fri days in the closed range. */
+export function workDays(start: string, end: string): number {
+  if (end < start) return 0;
+  const total = Math.round((toMs(end) - toMs(start)) / DAY_MS) + 1;
+  const weeks = Math.floor(total / 7);
+  let days = weeks * 5;
+  let dow = at(start).getUTCDay();
+  for (let i = 0; i < total % 7; i += 1) { if (dow !== 0 && dow !== 6) days += 1; dow = (dow + 1) % 7; }
+  return days;
+}
+export const workHours = (start: string, end: string) => workDays(start, end) * WORK_HOURS_PER_DAY;
+/** Dollars per work hour (8-hour days, Monday to Friday). A range with no work days uses one day. */
+export const perHour = (amount: number, start: string, end: string) => amount / Math.max(workHours(start, end), WORK_HOURS_PER_DAY);
+
+// ---------- totals ----------
+export const EMPTY_TOTALS: MoneyTotals = {
+  direct: 0, override: 0, referral: 0, referralPending: 0, wouldPay: 0, chargebacks: 0, gross: 0, net: 0, deals: 0, ownAp: 0, teamAp: 0,
+};
+
+function add(t: MoneyTotals, r: MoneyRow) {
+  switch (r.kind) {
+    case "direct": t.direct += r.amount; t.deals += r.n; t.ownAp += r.ap; break;
+    case "override": t.override += r.amount; t.teamAp += r.ap; break;
+    case "gap": t.override += r.amount; t.teamAp += r.ap; break;
+    case "cb_direct": case "cb_override": t.chargebacks += r.amount; break;
+    case "referral": t.referral += r.amount; t.deals += r.n; t.ownAp += r.ap; break;
+    case "referral_pending": t.referralPending += r.amount; t.deals += r.n; t.ownAp += r.ap; break;
+    case "would_pay": t.wouldPay += r.amount; break;
+  }
+}
+function finish(t: MoneyTotals): MoneyTotals {
+  // A referral still waiting on its payout counts the way a pending policy counts for a licensed agent:
+  // it is on the board now, and the paid / pending split is shown beside it.
+  t.gross = t.direct + t.override + t.referral + t.referralPending;
+  t.net = t.gross - t.chargebacks;
+  return t;
+}
+
+export function totalsBetween(rows: readonly MoneyRow[], start: string, end: string): MoneyTotals {
+  const t = { ...EMPTY_TOTALS };
+  for (const r of rows) if (r.d >= start && r.d <= end) add(t, r);
+  return finish(t);
+}
+export const amountOf = (t: MoneyTotals, mode: MoneyMode) => (mode === "net" ? t.net : t.gross);
+
+// ---------- periods ----------
+/** The period a view shows for an anchor day. A period that runs past today stops at today (partial). */
+export function periodFor(view: MoneyView, anchor: string, asOf: string): MoneyPeriod {
+  if (view === "day") return { start: anchor, end: anchor, label: anchor === asOf ? "Today" : FMT_DAY.format(at(anchor)), partial: false };
+  if (view === "year") {
+    const end = minIso(yearEnd(anchor), asOf);
+    return { start: yearStart(anchor), end, label: anchor.slice(0, 4), partial: end !== yearEnd(anchor) };
+  }
+  const end = minIso(monthEnd(anchor), asOf);
+  return { start: monthStart(anchor), end, label: FMT_MONTH.format(at(anchor)), partial: end !== monthEnd(anchor) };
+}
+
+/**
+ * The period to compare against. A partial month or year compares to the same number of days into the one
+ * before it (month to date against last month to the same date), so a half-finished month is never judged
+ * against a whole one.
+ */
+export function priorPeriod(view: MoneyView, period: MoneyPeriod): MoneyPeriod {
+  if (view === "day") { const d = addDays(period.start, -1); return { start: d, end: d, label: FMT_DAY.format(at(d)), partial: false }; }
+  if (view === "year") {
+    const start = `${Number(period.start.slice(0, 4)) - 1}-01-01`;
+    const end = period.partial ? minIso(addMonths(period.end, -12), yearEnd(start)) : yearEnd(start);
+    return { start, end, label: start.slice(0, 4), partial: period.partial };
+  }
+  const start = addMonths(period.start, -1);
+  const span = Math.round((toMs(period.end) - toMs(period.start)) / DAY_MS);
+  const end = period.partial ? minIso(addDays(start, span), monthEnd(start)) : monthEnd(start);
+  return { start, end, label: FMT_MONTH.format(at(start)), partial: period.partial };
+}
+
+/** Moves the anchor one period back or forward, never past today and never before the first line. */
+export function shiftAnchor(view: MoneyView, anchor: string, delta: number, asOf: string, firstDay: string | null): string {
+  const next = view === "day" ? addDays(anchor, delta) : view === "year" ? addMonths(anchor, delta * 12) : addMonths(anchor, delta);
+  const floor = firstDay ?? addMonths(asOf, -24);
+  if (view === "day") return maxIso(minIso(next, asOf), floor);
+  const start = view === "year" ? yearStart(next) : monthStart(next);
+  if (start > asOf) return anchor;
+  const end = view === "year" ? yearEnd(next) : monthEnd(next);
+  if (end < floor) return anchor;
+  return minIso(next, asOf);
+}
+export function canShift(view: MoneyView, anchor: string, delta: number, asOf: string, firstDay: string | null): boolean {
+  const next = shiftAnchor(view, anchor, delta, asOf, firstDay);
+  return periodFor(view, next, asOf).start !== periodFor(view, anchor, asOf).start;
+}
+
+// ---------- chart series ----------
+/** Day view: 30 days ending at the anchor. Month and hour views: 12 months ending at the anchor. Year: Jan-Dec. */
+export function seriesFor(rows: readonly MoneyRow[], view: MoneyView, anchor: string, asOf: string): MoneyBucket[] {
+  const spans: Array<{ start: string; end: string; label: string; short: string; future: boolean; partial: boolean }> = [];
+  if (view === "day") {
+    for (let i = 29; i >= 0; i -= 1) {
+      const d = addDays(anchor, -i);
+      spans.push({ start: d, end: d, label: FMT_DAY.format(at(d)), short: FMT_DAY_SHORT.format(at(d)), future: false, partial: false });
+    }
+  } else {
+    const first = view === "year" ? yearStart(anchor) : addMonths(monthStart(anchor), -11);
+    for (let i = 0; i < 12; i += 1) {
+      const s = addMonths(first, i);
+      const e = minIso(monthEnd(s), asOf);
+      spans.push({ start: s, end: e, label: FMT_MONTH.format(at(s)), short: FMT_MONTH_SHORT.format(at(s)), future: s > asOf, partial: e !== monthEnd(s) });
+    }
+  }
+  const buckets: MoneyBucket[] = spans.map((s) => ({ ...s, key: s.start, totals: { ...EMPTY_TOTALS } }));
+  const lo = buckets[0].start; const hi = buckets[buckets.length - 1].end;
+  if (view === "day") {
+    const index = new Map(buckets.map((b, i) => [b.start, i]));
+    for (const r of rows) { const i = index.get(r.d); if (i !== undefined) add(buckets[i].totals, r); }
+  } else {
+    const index = new Map(buckets.map((b, i) => [b.start.slice(0, 7), i]));
+    for (const r of rows) {
+      if (r.d < lo || r.d > hi) continue;
+      const i = index.get(r.d.slice(0, 7));
+      if (i !== undefined) add(buckets[i].totals, r);
+    }
+  }
+  for (const b of buckets) finish(b.totals);
+  return buckets;
+}
+
+/** What the chart plots for a bucket: dollars, or dollars per work hour in the hour view. */
+export function bucketValue(b: MoneyBucket, view: MoneyView, mode: MoneyMode): number {
+  const v = amountOf(b.totals, mode);
+  return view === "hour" ? perHour(v, b.start, maxIso(b.end, b.start)) : v;
+}
+
+export interface MoneyAverage { label: string; value: number; basis: string }
+
+/**
+ * The average that goes with a view. Months and hours average the finished months on the chart (the month in
+ * progress would drag it down); days average every calendar day on the chart.
+ */
+export function averageFor(buckets: readonly MoneyBucket[], view: MoneyView, mode: MoneyMode, firstDay: string | null): MoneyAverage {
+  const live = buckets.filter((b) => !b.future && (!firstDay || b.end >= firstDay));
+  if (view === "day") {
+    const sum = live.reduce((s, b) => s + amountOf(b.totals, mode), 0);
+    return { label: "Daily average", value: live.length ? sum / live.length : 0, basis: `last ${live.length} days` };
+  }
+  const done = live.filter((b) => !b.partial);
+  const pool = done.length ? done : live;
+  const sum = pool.reduce((s, b) => s + amountOf(b.totals, mode), 0);
+  if (view === "hour") {
+    const hours = pool.reduce((s, b) => s + workHours(b.start, b.end), 0);
+    return { label: "Average per hour", value: hours ? sum / hours : 0, basis: `${pool.length} ${pool.length === 1 ? "month" : "months"}` };
+  }
+  return { label: "Monthly average", value: pool.length ? sum / pool.length : 0, basis: `${pool.length} ${pool.length === 1 ? "month" : "months"}` };
+}
+
+/** Straight-line finish for a period still in progress: what it pays if the rest goes like the part done. */
+export function paceFor(amount: number, view: MoneyView, period: MoneyPeriod): number | null {
+  if (!period.partial || view === "day") return null;
+  const fullEnd = view === "year" ? yearEnd(period.start) : monthEnd(period.start);
+  const done = workDays(period.start, period.end);
+  const all = workDays(period.start, fullEnd);
+  return done > 0 ? (amount / done) * all : null;
+}
+
+export const changePct = (now: number, before: number): number | null => (before > 0 ? (now - before) / before : null);
+
+// ---------- overrides ----------
+export interface OverrideLine { id: string; name: string; amount: number; ap: number; deals: number; spread: number; lost: number }
+
+/** Override money in a range, grouped by the direct report it comes through. */
+export function overridesByReport(rows: readonly MoneyRow[], start: string, end: string, people: Record<string, string>): OverrideLine[] {
+  const by = new Map<string, OverrideLine>();
+  for (const r of rows) {
+    if (r.d < start || r.d > end) continue;
+    if (r.kind !== "override" && r.kind !== "gap" && r.kind !== "cb_override") continue;
+    const id = r.via ?? "unknown";
+    const line = by.get(id) ?? { id, name: people[id] ?? (r.kind === "gap" ? "Partner agency" : NO_NAME), amount: 0, ap: 0, deals: 0, spread: 0, lost: 0 };
+    if (r.kind === "cb_override") line.lost += r.amount;
+    else { line.amount += r.amount; line.ap += r.ap; line.deals += r.n; line.spread = Math.max(line.spread, r.rate); }
+    by.set(id, line);
+  }
+  return [...by.values()].filter((l) => l.amount > 0 || l.lost > 0).sort((a, b) => b.amount - a.amount);
+}
+
+/** The sellers whose production paid the most override in a range. */
+export function overridesBySeller(rows: readonly MoneyRow[], start: string, end: string, people: Record<string, string>): OverrideLine[] {
+  const by = new Map<string, OverrideLine>();
+  for (const r of rows) {
+    if (r.d < start || r.d > end || r.kind !== "override" || !r.seller) continue;
+    const line = by.get(r.seller) ?? { id: r.seller, name: people[r.seller] ?? NO_NAME, amount: 0, ap: 0, deals: 0, spread: 0, lost: 0 };
+    line.amount += r.amount; line.ap += r.ap; line.deals += r.n; line.spread = Math.max(line.spread, r.rate);
+    by.set(r.seller, line);
+  }
+  return [...by.values()].sort((a, b) => b.amount - a.amount);
+}
+
+// ---------- formatting ----------
+const USD0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const USD2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const usd = (n: number) => USD0.format(Math.round(n));
+export const usdCents = (n: number) => USD2.format(n);
+/** $1.2M, $48.3K, $950: for axis ticks and tight tiles. */
+export function usdCompact(n: number): string {
+  const a = Math.abs(n); const sign = n < 0 ? "-" : "";
+  if (a >= 1_000_000) return `${sign}$${(a / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1)}M`;
+  if (a >= 10_000) return `${sign}$${(a / 1_000).toFixed(a >= 100_000 ? 0 : 1)}K`;
+  return `${sign}$${Math.round(a).toLocaleString("en-US")}`;
+}
+export const pctText = (p: number | null) => (p === null ? "new" : `${p >= 0 ? "+" : ""}${Math.round(p * 100)}%`);
+/** "Jordan M." : enough to recognise a client, nothing a screenshot should not carry. */
+export function shortClient(name: string | null): string {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "Client";
+  return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
+}
+export const shortDay = (iso: string) => FMT_DAY_SHORT.format(at(iso));
+export const longDay = (iso: string) => FMT_DAY.format(at(iso));

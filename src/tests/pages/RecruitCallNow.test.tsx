@@ -232,7 +232,7 @@ describe("Call now", () => {
   });
 
   it("gives a team lead the lane for their own team, and saves through the team path only", async () => {
-    auth.current = { ...auth.current, isAdmin: false };
+    auth.current = { ...auth.current, isAdmin: false, isManager: true };
     db.lead = true;
     renderAt("/dashboard/recruiting/call-now?lane=team");
     await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
@@ -249,6 +249,45 @@ describe("Call now", () => {
     for (const fn of ["owner_onboarding_dashboard", "owner_agent_call_contacts", "owner_log_onboarding_contact", "owner_speed_to_lead"]) {
       expect(called(fn)).toHaveLength(0);
     }
+  });
+
+  it("gives a team lead with no staff role their team alone, at the plain link, with no applicants", async () => {
+    auth.current = { ...auth.current, isAdmin: false };
+    db.lead = true;
+    renderAt();
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    expect(screen.getByText("Your agents who are not selling yet. One tap marks the call.")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Who to call" })).toBeNull();
+    expect(screen.queryByText("New agents this month")).toBeNull();
+    expect(screen.queryByText("Sample LIC")).toBeNull();
+    for (const fn of ["owner_onboarding_dashboard", "owner_agent_call_contacts", "owner_speed_to_lead"]) {
+      expect(called(fn)).toHaveLength(0);
+    }
+  });
+
+  it("tells anyone else who the screen is for, and shows them nobody", async () => {
+    auth.current = { ...auth.current, isAdmin: false };
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    const refusal = await screen.findByRole("alert");
+    expect(within(refusal).getByText("You do not have access to this page")).toBeTruthy();
+    expect(within(refusal).getByText(/needs a recruiting or team lead account/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByText("Sample LIC")).toBeNull();
+    expect(called("team_call_floor")).toHaveLength(1);
+    for (const fn of ["owner_onboarding_dashboard", "owner_agent_call_contacts", "team_agent_call_contacts", "owner_speed_to_lead"]) {
+      expect(called(fn)).toHaveLength(0);
+    }
+  });
+
+  it("offers another try, not a refusal, when the team question itself fails", async () => {
+    auth.current = { ...auth.current, isAdmin: false };
+    const answer = db.rpc;
+    db.rpc = (fn, args) => (fn === "team_call_floor" ? { data: null, error: { message: "boom", code: "XX000" } } : answer(fn, args));
+    renderAt();
+    const problem = await screen.findByRole("alert");
+    expect(within(problem).getByText("Your team did not load. Nothing was changed.")).toBeTruthy();
+    expect(within(problem).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("You do not have access to this page")).toBeNull();
   });
 
   it("shows the owner how fast applicants got a first call", async () => {

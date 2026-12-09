@@ -23,7 +23,7 @@ const INITIAL_ROWS = 100;
 const PHONE_ROWS = 10;
 const COVERAGE_COLORS: Record<PolicyCoverage, string> = {
   active: "bg-emerald-500", claim: "bg-emerald-300", pending: "bg-cyan-400", at_risk: "bg-amber-400",
-  lapsed: "bg-rose-500", not_taken: "bg-orange-400", declined: "bg-red-600", abandoned: "bg-violet-400", unknown: "bg-slate-400", started: "bg-sky-300", quote: "bg-slate-300",
+  lapsed: "bg-rose-500", not_taken: "bg-orange-400", declined: "bg-red-600", abandoned: "bg-violet-400", unknown: "bg-muted-foreground/50", started: "bg-sky-300", quote: "bg-slate-300",
 };
 
 /** Whose writing code the carrier filed the policy under, when it is not simply the viewer's own sale. */

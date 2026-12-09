@@ -1,3 +1,4 @@
+import { FinePrint } from "@/components/ui/fine-print";
 import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
 import { HomeTeamRecognition } from "@/components/leaderboard/TeamRecognitionTotal";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -794,7 +795,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     <p className="dashboard-board-eyebrow"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Pace / current month</p>
                     <h3 className="dashboard-board-title">Month-end projections</h3>
                     {projectionDemo.isDemo && <Badge variant="outline" role="status">Demo figures</Badge>}
-                    <p className="mt-1 text-xs text-muted-foreground">{projectionDemo.isDemo ? "Demo" : "Recorded"} MTD pace · Phoenix time · {projectionData.scope_label}. Current month only; separate from the selected dates above.</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{projectionData.scope_label} · this month</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <p className="text-[12px] text-muted-foreground">{projectionData.completed_calendar_days ?? "—"} completed days of {projectionData.days_in_month}</p>
@@ -854,7 +855,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                   </details>
                 )}
 
-                <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">{projectionData.basis}</p>
+                <FinePrint>
+                  <p>{projectionDemo.isDemo ? "Demo" : "Recorded"} MTD pace · Phoenix time · {projectionData.scope_label}. Current month only; separate from the selected dates above.</p>
+                  <p>{projectionData.basis}</p>
+                </FinePrint>
               </section>
               )}
               </QueryState>
@@ -883,7 +887,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                   </dl>
                   <MoneyMiniTrend hidden={blur.earnings} />
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">Estimated gross commission, not paid cash. Direct is your own policies; overrides are layered through your first hop.</p>
+                <FinePrint>
+                  <p>Estimated gross commission, not paid cash. Direct is your own policies; overrides are layered through your first hop.</p>
+                  <p>{data.earnings.basis}</p>
+                </FinePrint>
                 {unknownLevels > 0 && (
                   <p className="mt-3 text-xs text-muted-foreground">
                     Partial estimate: {unknownLevels} comp {unknownLevels === 1 ? "level" : "levels"} unknown, assumed {pct(data.comp.fallback_pct)}.
@@ -895,7 +902,6 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                     {money(data.reconciliation.unlinked_ap ?? 0)} of production is earning you 0% override. Set their manager in the roster.
                   </p>
                 )}
-                <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">{data.earnings.basis}</p>
               </div>
 
               {showGroupSubtotals && <div className="p-4">

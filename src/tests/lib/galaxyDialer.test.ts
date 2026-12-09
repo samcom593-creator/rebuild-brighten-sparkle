@@ -5,6 +5,12 @@ import {
   CALL_OUTCOMES, DIALER_AGENT_URL, DIALER_API_URL, DIALER_FRAME_ALLOW, DIALER_ORIGIN, PENDING_MS, callView, campaignLabel, dialerCommandFields,
   dialerDateTime, dialerLoginFields, fillScript, formatCallClock, leadAge, leadName, plainAlert, postDialerLogin, scriptForScreen, sendDialerCommand, spokenName,
   type DialerState, type DialerStatus,
+  campaignStanding,
+  countAge,
+  leadsNote,
+  noRealLeads,
+  seatNow,
+  talkToday,
 } from "@/lib/galaxyDialer";
 import {
   birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
@@ -286,3 +292,51 @@ describe("galaxyDialer lead card and script steps", () => {
     expect(pastObjections(null, rows)).toEqual([]);
   });
 });
+
+describe("galaxyDialer leads and seats", () => {
+  const fresh = (campaigns: { id: string; on: boolean; leads: number; ready: number }[]) => ({ ok: true as const, taken_at: "2026-12-09T23:00:00Z", fresh: true, campaigns });
+
+  it("says plainly when a campaign has nothing to dial", () => {
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
+    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST")).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("No leads left to call in Ohio right now. All 1,400 have been called or are outside calling hours, so nothing will ring.");
+  });
+
+  it("counts the leads that are ready and stays quiet when the count is old or missing", () => {
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "1,250 leads ready to call in Arizona." });
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ")?.text).toBe("1 lead ready to call in Arizona.");
+    expect(leadsNote({ ...fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), fresh: false }, "GXAZ")).toBeNull();
+    expect(leadsNote(fresh([]), "GXAZ")).toBeNull();
+    expect(leadsNote({ ok: false }, "GXAZ")).toBeNull();
+    expect(leadsNote(undefined, "GXAZ")).toBeNull();
+  });
+
+  it("describes each state for the owner and knows when no real leads exist", () => {
+    expect(campaignStanding({ id: "GXAZ", active: true, total: 900, dialable: 640 })).toEqual({ tone: "live", text: "On. 640 ready to call" });
+    expect(campaignStanding({ id: "GXAZ", active: true, total: 900, dialable: 0 })).toEqual({ tone: "idle", text: "On. None left to call (900 loaded)" });
+    expect(campaignStanding({ id: "GXAZ", active: false, total: 900, dialable: 0 }).text).toBe("Off. 900 loaded, not switched on");
+    expect(campaignStanding({ id: "GXAZ", active: false, total: 0, dialable: 0 })).toEqual({ tone: "off", text: "Off. No leads loaded" });
+    const empty = { taken_at: null, fresh: true, seats: [], campaigns: [{ id: "GXAZ", active: false, total: 0, dialable: 0 }, { id: "GXTEST", active: true, total: 1, dialable: 0 }] };
+    expect(noRealLeads(empty)).toBe(true);
+    expect(noRealLeads({ ...empty, campaigns: [{ id: "GXAZ", active: false, total: 12, dialable: 0 }] })).toBe(false);
+    expect(noRealLeads({ ...empty, campaigns: [{ id: "GXTEST", active: true, total: 1, dialable: 0 }] })).toBe(false);
+  });
+
+  it("puts what an agent is doing into words", () => {
+    const at = new Date("2026-12-09T23:00:00Z").getTime();
+    const seat = { user_id: "u", name: "Jontay Taylor", mine: false, dialer_user: "jtaylor", on: true, can_switch: true, campaigns: ["GXAZ"], states: ["AZ"], status: "incall", status_at: "2026-12-09T22:57:47Z", calls_today: 9, talk_today: 1500, access_sent_at: null };
+    expect(seatNow(seat, at)).toEqual({ tone: "live", text: "On a call 2:13" });
+    expect(seatNow({ ...seat, status: "ready", status_at: "2026-12-09T22:59:30Z" }, at).text).toBe("Waiting for a call 0:30");
+    expect(seatNow({ ...seat, status: "paused" }, at)).toEqual({ tone: "idle", text: "Signed in, paused" });
+    expect(seatNow({ ...seat, status: "offline" }, at).text).toBe("Seat on. Not signed in");
+    expect(seatNow({ ...seat, status: "offline", campaigns: [] }, at).text).toBe("Seat on. Opens when their state has leads");
+    expect(seatNow({ ...seat, on: false }, at)).toEqual({ tone: "off", text: "Seat off" });
+    expect(talkToday(0)).toBe("0m");
+    expect(talkToday(2520)).toBe("42m");
+    expect(talkToday(3900)).toBe("1h 05m");
+    expect(countAge("2026-12-09T22:59:30Z", at)).toBe("counted just now");
+    expect(countAge("2026-12-09T22:48:00Z", at)).toBe("counted 12 min ago");
+    expect(countAge(null, at)).toBe("not counted yet");
+  });
+});
+

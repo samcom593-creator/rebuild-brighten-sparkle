@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, PhoneCall, ShieldCheck, Wifi } from "lucide-react";
+import { Loader2, PhoneCall, ShieldCheck, Users, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
+import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
@@ -13,10 +15,12 @@ import {
   DIALER_FRAME_ALLOW,
   campaignLabel,
   dialerLoginFields,
+  leadsNote,
   postDialerLogin,
   probeDialer,
   spokenName,
   type DialerSession,
+  type MyDialerLeads,
 } from "@/lib/galaxyDialer";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -70,7 +74,8 @@ export default function GalaxyDialer() {
   const [started, setStarted] = useState(false);
   const [round, setRound] = useState(0);
   const [engineShown, setEngineShown] = useState(false);
-  const { user } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { user, isAdmin } = useAuth();
   const me = useAgentIdentity();
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const agentName = spokenName(me.identity?.status === "resolved" ? me.identity.row.display_name : null, meta.full_name, meta.name, meta.first_name);
@@ -83,6 +88,16 @@ export default function GalaxyDialer() {
   const data = session.data;
   const campaigns = data?.ok ? data.campaigns : [];
   const chosen = campaign || campaigns[0] || "";
+  // The dialer's own count of leads in this person's campaigns, refreshed each minute.
+  const leads = useQuery({
+    queryKey: ["galaxy-dialer", "my-leads"], enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1,
+    queryFn: async () => {
+      const { data: rows, error } = await client.rpc("galaxy_my_dialer_leads");
+      if (error) throw new Error(error.message);
+      return rows as MyDialerLeads;
+    },
+  });
+  const note = leadsNote(leads.data, chosen);
 
   const checkReach = () => {
     setReach("checking");
@@ -120,9 +135,23 @@ export default function GalaxyDialer() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
+          {isAdmin ? (
+            <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
+              <Users className="size-3.5" aria-hidden />Team and leads
+            </button>
+          ) : null}
         </div>
       </header>
       {body}
+      {isAdmin ? (
+        <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+          <DialogContent className="gdm-dialog">
+            <DialogTitle className="gdm__title">Team and leads</DialogTitle>
+            <DialogDescription className="sr-only">Leads in every state, who is on the dialer, and a switch for each agent's seat.</DialogDescription>
+            {menuOpen ? <GalaxyDialerOwnerMenu /> : null}
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </section>
   );
 
@@ -156,6 +185,7 @@ export default function GalaxyDialer() {
           key={`screen-${round}`}
           session={{ login: data.login, pass: data.pass }}
           agentName={agentName}
+          leadsNote={note}
           onRestart={restart}
           engineShown={engineShown}
           onToggleEngine={() => setEngineShown((v) => !v)}
@@ -184,6 +214,7 @@ export default function GalaxyDialer() {
             </p>
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
             <p className="galaxy-dialer__sub">Galaxy Dialer runs right here. No second login, nothing to install.</p>
+            {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
             <div className="galaxy-dialer__actions">
               {campaigns.length > 1 ? (
                 <div className="space-y-1 text-left">
@@ -198,6 +229,11 @@ export default function GalaxyDialer() {
                 {reach === "checking" ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
                 {reach === "checking" ? "Checking connection" : "Start dialing"}
               </Button>
+              {isAdmin ? (
+                <Button size="lg" variant="outline" className="galaxy-dialer__ghost" onClick={() => setMenuOpen(true)}>
+                  <Users className="mr-2 size-5" aria-hidden />Team and leads
+                </Button>
+              ) : null}
             </div>
           </>
         )}

@@ -7,6 +7,7 @@ import { ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usd } from "@/lib/moneyBoard";
 import { dayLabel } from "@/lib/carrierCoverage";
+import { parseDealProof, whyLine, type ProofPayload } from "@/lib/dealProof";
 
 /**
  * Deal proof (Sam, 2026-12-09): "The goal is to make sure there's no fake deals. Agents putting deals in
@@ -23,40 +24,8 @@ type RpcResult = PromiseLike<{ data: unknown; error: { message: string; code?: s
 // MUST stay .bind(supabase): a bare `supabase.rpc as ...` detaches the method and every call throws.
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => RpcResult;
 
-export type ProofAgent = {
-  agent_id: string; name: string; deals: number; on_record: number; talked: number; no_proof: number;
-  waiting: number; no_proof_ap: number; posted_ap: number;
-};
-export type ProofDeal = {
-  deal_id: string; agent_id: string; client: string | null; carrier: string | null; policy_number: string | null;
-  posted_on: string; annual_premium: number | null; proof: "none" | "call"; why: string | null;
-  lead_origin: "pack" | "ours" | "outside" | "unknown"; talk_seconds: number;
-};
-export type ProofPayload = {
-  days: number;
-  totals: { deals: number; on_record: number; talked: number; no_proof: number; waiting: number; no_proof_ap: number; posted_ap: number };
-  agents: ProofAgent[];
-  deals: ProofDeal[];
-};
-
 const WINDOW_DAYS = 30;
 const n = (value: number) => value.toLocaleString();
-const WHY: Record<string, string> = {
-  not_listed: "the carrier does not list it",
-  no_writing_code: "no writing code of theirs on file, and no other code lists it",
-  no_feed: "a carrier we cannot read",
-  no_policy_number: "no valid policy number",
-  same_sale_other_post: "another agent posted the same sale",
-};
-
-/** "the carrier does not list it, and the client is not one of our leads" */
-export function whyLine(deal: Pick<ProofDeal, "proof" | "why" | "lead_origin" | "talk_seconds">): string {
-  const why = WHY[deal.why ?? ""] ?? "not on a carrier record";
-  const lead = deal.lead_origin === "outside" ? "the client is not one of our leads"
-    : deal.lead_origin === "unknown" ? "no phone or name to match" : "the client is one of our leads";
-  const talk = deal.proof === "call" ? `talked ${Math.round(deal.talk_seconds / 60)} minutes on our dialer` : "no real call on our dialer";
-  return `${why}; ${lead}; ${talk}`;
-}
 
 export function DealProof() {
   const [open, setOpen] = useState<string | null>(null);
@@ -66,7 +35,7 @@ export function DealProof() {
       const { data, error } = await rpc("owner_deal_proof", { p_days: WINDOW_DAYS });
       // Owner only. Anyone else on this page simply does not get the card.
       if (error) { if (error.code === "42501" || /not allowed/i.test(error.message)) return null; throw new Error(error.message); }
-      return data as ProofPayload;
+      return parseDealProof(data);
     },
     staleTime: 120_000,
   });

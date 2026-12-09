@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const rpc = vi.fn();
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...a: unknown[]) => rpc(...a) } }));
 
-import { DealProof, whyLine } from "@/components/leads/DealProof";
+import { DealProof } from "@/components/leads/DealProof";
+import { whyLine } from "@/lib/dealProof";
 
 const agent = (o: Record<string, unknown>) => ({ agent_id: "a", name: "x", deals: 0, on_record: 0, talked: 0, no_proof: 0, waiting: 0, no_proof_ap: 0, posted_ap: 0, ...o });
 const deal = (o: Record<string, unknown>) => ({
@@ -78,6 +79,13 @@ describe("DealProof", () => {
     expect(await screen.findByTestId("deal-proof")).toBeInTheDocument();
     expect(screen.queryByText(/Every posted deal has a carrier record/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("no-proof-summary")).not.toBeInTheDocument();
+  });
+
+  it("treats a reply in the wrong shape as a failed read", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    show();
+    expect(await screen.findByTestId("deal-proof")).toBeInTheDocument();
+    expect(screen.queryByText(/Every posted deal has a carrier record/)).not.toBeInTheDocument();
   });
 
   it("says so when everything posted is proven", async () => {

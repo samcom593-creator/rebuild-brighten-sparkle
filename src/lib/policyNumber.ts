@@ -63,7 +63,7 @@ export function carrierPolicyNumberError(raw: string, carrier: string | null | u
   if (!number) return null;
   const grade = policyNumberGrade(number);
   if (grade === "placeholder" || grade === "blank") {
-    return "Enter the number shown by the carrier. If it is pending, use the pending-number path.";
+    return "Enter the number shown by the carrier. If the policy number is not issued yet, use the application number.";
   }
 
   const carrierName = carrier?.trim().toLowerCase();

@@ -9,7 +9,7 @@
 
 export const COVERAGE_REASONS = [
   "same_sale_other_post", "number_mistyped", "match_other_code", "no_policy_number",
-  "too_new", "other_book", "no_writing_code", "not_listed",
+  "too_new", "no_writing_code", "not_listed",
 ] as const;
 export type CoverageReason = (typeof COVERAGE_REASONS)[number];
 
@@ -19,7 +19,6 @@ export const REASON_LABEL: Record<CoverageReason, string> = {
   match_other_code: "Filed under another code",
   no_policy_number: "No policy number",
   too_new: "Posted in the last 2 days",
-  other_book: "Writes through Ayro",
   no_writing_code: "No writing code",
   not_listed: "Not in the carrier's list",
 };
@@ -42,9 +41,11 @@ export interface CoverageDeal {
 export interface CountedTwiceRow {
   agent: string; policyNumber: string | null; source: string; extraAp: number | null; siteAp: number | null; postedOn: string | null;
 }
+/** Deals joined to a carrier record on client details, and what happened to the number typed on the post. */
+export interface CoverageMerged { linked: number; numbers: number; blocked: number }
 export interface CoverageTrendPoint { day: string; missing: number; missingAp: number; otherCode: number; countedTwice: number }
 export interface CoveragePayload {
-  asOf: string; windowDays: number; sources: CoverageSource[]; ayroLastRead: string | null;
+  asOf: string; windowDays: number; sources: CoverageSource[]; merged: CoverageMerged | null;
   totals: CoverageTotals; agents: CoverageAgent[]; deals: CoverageDeal[];
   countedTwice: { count: number; annualPremium: number; rows: CountedTwiceRow[] };
   trend: CoverageTrendPoint[];
@@ -87,6 +88,8 @@ function money(value: unknown): number {
   return parsed;
 }
 function reason(value: unknown): CoverageReason {
+  // Ayro was retired on 2026-12-08. A payload from before that release still carries its reason.
+  if (value === "other_book") return "no_writing_code";
   if (typeof value !== "string" || !(COVERAGE_REASONS as readonly string[]).includes(value)) throw new Error(BAD);
   return value as CoverageReason;
 }
@@ -103,7 +106,10 @@ export function parseCarrierCoverage(raw: unknown): CoveragePayload {
       const row = obj(item);
       return { carrier: need(row.carrier), lastOkAt: str(row.last_ok_at), hoursStale: num(row.hours_stale) };
     }),
-    ayroLastRead: str(root.ayro_last_read),
+    merged: root.merged == null ? null : (() => {
+      const row = obj(root.merged);
+      return { linked: count(row.linked), numbers: count(row.numbers), blocked: count(row.blocked) };
+    })(),
     totals: {
       posted: count(totals.posted), onFile: count(totals.on_file), otherCode: count(totals.other_code),
       missing: count(totals.missing), missingAp: money(totals.missing_ap), noFeed: count(totals.no_feed),
@@ -162,8 +168,6 @@ export function dealReasonLine(deal: CoverageDeal): string {
       return "No usable policy number on the post.";
     case "too_new":
       return "Posted in the last 2 days. Carriers usually list it by the next read.";
-    case "other_book":
-      return "Writes through Ayro, which has not been read since the date above.";
     case "no_writing_code":
       return "No writing code in the Ethos or Combined downline.";
     case "not_listed":
@@ -217,4 +221,15 @@ export function dayLabel(value: string | null): string {
   const parsed = new Date(dateOnly ? `${value}T12:00:00Z` : value);
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(dateOnly ? { timeZone: "UTC" } : {}) });
+}
+
+/** "14 deals matched to the carrier on client details. 9 policy numbers corrected; 5 left as typed." */
+export function mergedLine(merged: CoverageMerged | null): string | null {
+  const total = merged ? merged.linked + merged.numbers : 0;
+  if (!merged || total === 0) return null;
+  const lead = `${total} ${total === 1 ? "deal" : "deals"} matched to the carrier on client details.`;
+  const parts: string[] = [];
+  if (merged.numbers > 0) parts.push(`${merged.numbers} policy ${merged.numbers === 1 ? "number" : "numbers"} corrected`);
+  if (merged.blocked > 0) parts.push(`${merged.blocked} left as typed`);
+  return parts.length ? `${lead} ${parts.join("; ")}.` : lead;
 }

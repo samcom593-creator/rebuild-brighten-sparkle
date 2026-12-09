@@ -23,6 +23,8 @@ describe("owner carrier records card", () => {
     expect(screen.getByText("Combined last read 15 days ago")).toBeVisible();
     expect(screen.getByText("Ethos read 12 minutes ago")).toBeVisible();
     expect(screen.getByText("Down 3 since 2026-12-07 (92 to 89).")).toBeVisible();
+    expect(screen.getByText("14 deals matched to the carrier on client details. 9 policy numbers corrected; 5 left as typed.")).toBeVisible();
+    expect(screen.queryByText(/Ayro/)).toBeNull();
     expect(screen.getByText("Filed under another agent's code").nextElementSibling).toHaveTextContent("45");
     expect(api.rpc).toHaveBeenCalledWith("owner_carrier_coverage", { p_days: 60 });
   });
@@ -31,7 +33,7 @@ describe("owner carrier records card", () => {
     mount();
     const jordan = (await screen.findByText("Jordan Example")).closest("li")!;
     expect(within(jordan).getByText("21 not found · $30,033 a year · 36 filed under Mike Example, Sam Example")).toBeVisible();
-    expect(within(jordan).getByText("Most common: Writes through Ayro")).toBeVisible();
+    expect(within(jordan).getByText("Most common: No writing code")).toBeVisible();
     const mia = screen.getByText("Mia Example").closest("li")!;
     expect(within(mia).getByText("Policy tab empty")).toBeVisible();
     fireEvent.click(within(jordan).getByRole("button", { name: "Show deals not found for Jordan Example" }));

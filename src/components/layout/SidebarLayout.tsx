@@ -56,12 +56,25 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
   // Navigation guard: cleans up stuck overlays on route change
   useNavigationGuard();
 
-  // Money look (Sam 2026-12-08): the signed-in app wears the money board's black, gold and green. On <html> so
-  // portaled dialogs, menus and toasts match; removed on the way out so public pages keep their own look.
+  // Galaxy black (Sam 2026-12-08): red brand, green money, no grey. On <html> so portaled dialogs, menus and
+  // toasts match; removed on the way out so public pages keep their own look.
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.add("galaxy-money");
     return () => root.classList.remove("galaxy-money");
+  }, []);
+
+  // Fine print is cut to two lines in the workspace (galaxy-money-theme.css, "fine print cut to two lines");
+  // a tap on a cut paragraph opens it in full.
+  useEffect(() => {
+    const open = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const p = target?.closest?.(".galaxy-workspace p.text-muted-foreground");
+      if (!(p instanceof HTMLElement) || p.dataset.open !== undefined || target?.closest("a, button, input, select, textarea, label")) return;
+      if (p.scrollHeight > p.clientHeight + 1) p.dataset.open = "";
+    };
+    document.addEventListener("click", open);
+    return () => document.removeEventListener("click", open);
   }, []);
 
   // Mobile sidebar state (separate from desktop collapse)

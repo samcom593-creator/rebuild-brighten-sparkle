@@ -208,7 +208,7 @@ export function HookLabModule() {
                       {h.cw_ideas.cw_pillars.code}
                     </Badge>
                   )}
-                  <Badge variant="outline" className={h.cw_ideas?.audience === "icp" ? "border-emerald-500/40 text-emerald-300" : "border-zinc-600 text-muted-foreground"}>
+                  <Badge variant="outline" className={h.cw_ideas?.audience === "icp" ? "border-emerald-500/40 text-emerald-300" : "border-border text-muted-foreground"}>
                     {h.cw_ideas?.audience}
                   </Badge>
                   <span className="text-muted-foreground truncate max-w-md" title={h.cw_ideas?.title ?? ""}>
@@ -229,7 +229,7 @@ export function HookLabModule() {
                       key={cfg.key}
                       onClick={() => toggle3C(h, cfg.key as any)}
                       title={cfg.title}
-                      className={`h-7 w-7 rounded text-xs font-mono font-semibold transition-colors border ${on ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50" : "bg-slate-50 dark:bg-muted text-muted-foreground border-border hover:border-zinc-500"}`}
+                      className={`h-7 w-7 rounded text-xs font-mono font-semibold transition-colors border ${on ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50" : "bg-slate-50 dark:bg-muted text-muted-foreground border-border hover:border-border"}`}
                     >
                       {on ? <Check className="h-3.5 w-3.5 mx-auto" /> : cfg.label}
                     </button>

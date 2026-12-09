@@ -26,6 +26,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
+import { LICENSED_FIRST_TAPS, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import { TapWalkthroughVideo } from "./TapWalkthroughVideo";
 
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 interface MyApplication {
@@ -233,6 +235,8 @@ export function ApplicantHome() {
         {statusLabel && <Badge variant="outline" className="border-primary/40 text-primary">{statusLabel}</Badge>}
         {licenseLabel && <Badge variant="outline" className="border-border text-muted-foreground">{licenseLabel}</Badge>}
       </div>
+
+      <TapWalkthroughVideo film={licensed ? LICENSED_FIRST_TAPS : UNLICENSED_FIRST_TAPS} className="mb-6" />
 
       <div className="mb-6">
         {!workspacePending && <NextStepCard application_id={app.id} />}

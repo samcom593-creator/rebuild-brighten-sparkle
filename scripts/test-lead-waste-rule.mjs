@@ -110,8 +110,9 @@ try {
   const gone = (await one(`select public.lead_remove_all('${FRESH}', null) as r`)).r;
   assert.equal(gone.leads_returned, 200);
   assert.equal((await one(`select actor from galaxy_operations.lead_removal_runs where id=${gone.removal_run}`)).actor, OWNER);
-  await db.exec(`insert into public.lead_bundle_items(bundle_id, phone10)
-    select (select b.id from public.lead_bundles b join public.lead_bundle_grants g on g.bundle_id=b.id where g.user_id='${SHORT}' and g.revoked_at is null and b.archived_at is null order by b.id limit 1), (select i.phone10 from galaxy_operations.lead_removal_items k join public.lead_bundle_items i on i.id=k.item_id where k.run_id=${gone.removal_run} limit 1)`);
+  await db.exec(`with b as (insert into public.lead_bundles default values returning id)
+    insert into public.lead_bundle_items(bundle_id, phone10)
+    select b.id, (select i.phone10 from galaxy_operations.lead_removal_items k join public.lead_bundle_items i on i.id=k.item_id where k.run_id=${gone.removal_run} limit 1) from b`);
   const back = (await one(`select galaxy_operations.lead_removal_restore(${gone.removal_run}) as r`)).r;
   assert.equal(back.leads_put_back, 199, 'a lead that has gone to someone else stays there');
   assert.equal((await card(FRESH)).live, 199);

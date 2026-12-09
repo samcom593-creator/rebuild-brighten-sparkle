@@ -8,6 +8,7 @@
  */
 
 import { safeSvgDataUrl } from "@/lib/svgDataUrl";
+import { PlaqueArt } from "@/components/awards/PlaqueArt";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -267,7 +268,7 @@ export default function MyPlaques() {
           {cards.map(c => (
             <div key={c.id} className="space-y-2 group">
               {c.imageUrl ? (
-                <img src={c.imageUrl} alt={c.achievement} className="w-full rounded-md shadow-2xl" />
+                <PlaqueArt src={c.imageUrl} alt={c.achievement} className="w-full rounded-md shadow-2xl" />
               ) : (
                 <div className="w-full min-w-0">
                   <Plaque

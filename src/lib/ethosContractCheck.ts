@@ -20,10 +20,15 @@ export const STATE_LABEL: Record<ContractState, string> = {
 /** States that mean the agent can sell today with nothing at Ethos tying them to us. */
 export const FLAGGED: ReadonlySet<ContractState> = new Set(["missing", "not_sent"]);
 
+/** Flagged and not waived by Sam. */
+export const isFlagged = (a: { state: ContractState; waiver: string | null }): boolean => FLAGGED.has(a.state) && !a.waiver;
+
 export interface ContractAgent {
   agentId: string; name: string; state: ContractState; matchedBy: "npn" | "email" | "name" | null;
   sheetTab: string | null; sheetRow: number | null; npn: string | null; inEthosHierarchy: boolean;
   deals60d: number; ethosDeals60d: number; lastDealOn: string | null; manager: string | null;
+  /** Sam's reason for not chasing this seller yet (e.g. unlicensed, queue cell). Waived sellers are not flagged. */
+  waiver: string | null;
 }
 export interface ContractSheet {
   lastOkAt: string | null; lastTryAt: string | null; lastError: string | null; newAgents: number; needsReparenting: number;
@@ -52,7 +57,7 @@ export function parseEthosContractCheck(raw: unknown): ContractPayload {
       matchedBy: matched === "npn" || matched === "email" || matched === "name" ? matched : null,
       sheetTab: str(a.sheetTab), sheetRow: a.sheetRow == null ? null : num(a.sheetRow), npn: str(a.npn),
       inEthosHierarchy: a.inEthosHierarchy === true, deals60d: num(a.deals60d), ethosDeals60d: num(a.ethosDeals60d),
-      lastDealOn: str(a.lastDealOn), manager: str(a.manager),
+      lastDealOn: str(a.lastDealOn), manager: str(a.manager), waiver: str(a.waiver),
     };
   });
   return {
@@ -65,9 +70,12 @@ export function parseEthosContractCheck(raw: unknown): ContractPayload {
   };
 }
 
-export function countByState(agents: ContractAgent[]): Record<ContractState, number> {
-  const out = { missing: 0, not_sent: 0, needs_reparenting: 0, in_ethos: 0, submitted: 0 };
-  for (const a of agents) out[a.state] += 1;
+export function countByState(agents: ContractAgent[]): Record<ContractState | "waived", number> {
+  const out = { missing: 0, not_sent: 0, needs_reparenting: 0, in_ethos: 0, submitted: 0, waived: 0 };
+  for (const a of agents) {
+    if (a.waiver && FLAGGED.has(a.state)) out.waived += 1;
+    else out[a.state] += 1;
+  }
   return out;
 }
 

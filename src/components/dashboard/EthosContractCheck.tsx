@@ -20,10 +20,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { errorMessage } from "@/lib/queryState";
 import {
-  FLAGGED,
   STATE_LABEL,
   agentDetail,
   countByState,
+  isFlagged,
   parseEthosContractCheck,
   sheetLine,
   type ContractState,
@@ -62,9 +62,10 @@ export function EthosContractCheck() {
 
   const { agents, sheet } = query.data;
   const counts = countByState(agents);
-  const flagged = agents.filter((a) => FLAGGED.has(a.state));
-  const others = agents.filter((a) => !FLAGGED.has(a.state));
-  const shown = showCovered ? [...flagged, ...others] : [...flagged, ...others.filter((a) => a.state === "needs_reparenting")];
+  const flagged = agents.filter(isFlagged);
+  const others = agents.filter((a) => !isFlagged(a));
+  const watch = (a: (typeof agents)[number]) => a.state === "needs_reparenting" || Boolean(a.waiver);
+  const shown = showCovered ? [...flagged, ...others] : [...flagged, ...others.filter(watch)];
   const line = sheetLine(sheet);
 
   return (
@@ -78,9 +79,10 @@ export function EthosContractCheck() {
         <p className={cn("mt-1 text-[13px] leading-5 text-muted-foreground", line.stale && "font-semibold text-amber-300")}>{line.text}</p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
           { label: "No contract on the sheet", value: counts.missing + counts.not_sent },
+          { label: "Waived for now", value: counts.waived },
           { label: "Needs reparenting", value: counts.needs_reparenting },
           { label: "Submitted to Ethos", value: counts.submitted },
           { label: "In Ethos, not on the sheet", value: counts.in_ethos },
@@ -101,8 +103,14 @@ export function EthosContractCheck() {
                 <span className={cn("rounded-full border px-2 py-0.5 text-[13px] font-semibold", TONE[agent.state])}>
                   {STATE_LABEL[agent.state]}
                 </span>
+                {agent.waiver && (
+                  <span className="rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-0.5 text-[13px] font-semibold text-sky-300">
+                    Waived for now
+                  </span>
+                )}
               </div>
               <p className="text-[13px] leading-5 text-muted-foreground">{agentDetail(agent)}</p>
+              {agent.waiver && <p className="text-[13px] leading-5 text-sky-300">{agent.waiver}</p>}
               {agent.matchedBy === "name" && (
                 <p className="text-[13px] leading-5 text-amber-300">Matched on name only: check the NPN on the sheet.</p>
               )}
@@ -110,7 +118,7 @@ export function EthosContractCheck() {
           ))}
         </ul>
       )}
-      {others.some((a) => a.state !== "needs_reparenting") && (
+      {others.some((a) => !watch(a)) && (
         <Button size="sm" variant="outline" onClick={() => setShowCovered((v) => !v)}>
           {showCovered ? "Hide submitted agents" : `Show all ${agents.length} sellers`}
         </Button>

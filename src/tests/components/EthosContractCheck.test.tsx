@@ -21,6 +21,9 @@ function payload(overrides: Record<string, unknown> = {}) {
         npn: "22051282", inEthosHierarchy: false, deals60d: 46, ethosDeals60d: 31, lastDealOn: "2026-12-08", manager: null },
       { agentId: "a4", name: "Nia Example", state: "not_sent", matchedBy: "name", sheetTab: "new_agents", sheetRow: 40,
         npn: "1", inEthosHierarchy: false, deals60d: 1, ethosDeals60d: 1, lastDealOn: "2026-12-07", manager: null },
+      { agentId: "a5", name: "Jo Example", state: "missing", matchedBy: null, sheetTab: null, sheetRow: null, npn: null,
+        inEthosHierarchy: false, deals60d: 3, ethosDeals60d: 3, lastDealOn: "2026-12-04", manager: "Ed Example",
+        waiver: "Unlicensed, selling through the queue cell." },
     ],
     ...overrides,
   };
@@ -38,7 +41,7 @@ beforeEach(() => {
 describe("owner Ethos contracts card", () => {
   it("leads with sellers who have no Ethos contract on the sheet and how fresh the read is", async () => {
     mount();
-    expect(await screen.findByText("2 of 4 agents who sold in the last 90 days have no Ethos contract on the sheet.")).toBeVisible();
+    expect(await screen.findByText("2 of 5 agents who sold in the last 90 days have no Ethos contract on the sheet.")).toBeVisible();
     expect(screen.getByText("MGN's Ethos sheet read 12 minutes ago: 39 on New Agents, 58 on Needs Reparenting.")).toBeVisible();
     expect(screen.getByText("No contract on the sheet").nextElementSibling).toHaveTextContent("2");
     expect(api.rpc).toHaveBeenCalledWith("owner_ethos_contract_check");
@@ -52,8 +55,12 @@ describe("owner Ethos contracts card", () => {
     const nia = screen.getByText("Nia Example").closest("li")!;
     expect(within(nia).getByText("Matched on name only: check the NPN on the sheet.")).toBeVisible();
     expect(screen.getByText("Meg Example")).toBeVisible();
+    const jo = screen.getByText("Jo Example").closest("li")!;
+    expect(within(jo).getByText("Waived for now")).toBeVisible();
+    expect(within(jo).getByText("Unlicensed, selling through the queue cell.")).toBeVisible();
+    expect(screen.getByText("Waived for now", { selector: "dt" }).nextElementSibling).toHaveTextContent("1");
     expect(screen.queryByText("Ed Example")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show all 4 sellers" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show all 5 sellers" }));
     expect(screen.getByText("Ed Example")).toBeVisible();
   });
 

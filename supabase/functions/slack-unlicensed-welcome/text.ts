@@ -3,6 +3,10 @@
 export const LICENSING_COURSE_URL = "https://partners.xcelsolutions.com/afe";
 export const GET_LICENSED_URL = "https://galaxyfinancial.org/get-licensed#licensing-video";
 export const PORTAL_URL = "https://galaxyfinancial.org/dashboard";
+// Sam, 2026-12-08: every unlicensed prospect is told to join the Monday team meeting.
+// It is the 10:00 AM Central team huddle in #general (Sam's calendar "Team huddle (10:00 AM Central)").
+export const GENERAL_CHANNEL_URL = "https://apex-financial-co.slack.com/archives/C0BSRRNVC2V";
+export const MONDAY_MEETING_LINE = "Every Monday at 10:00 AM Central: the team meeting, live as a huddle in #general. Camera on. Wins, numbers and the week's plan. Come every week, licensed or not.";
 
 // WP7 (2026-11-10): cohort-neutral. #unlicensed is about to become a default
 // channel (Sam action N3), so licensed hires land here too. Receipts go to the
@@ -16,6 +20,7 @@ export function welcomeText(userId: string): string {
     `*1. Start the pre-licensing course:* ${LICENSING_COURSE_URL}`,
     `*2. Bought it? Upload your course receipt in your Galaxy portal (${PORTAL_URL}).* That is how we verify it and unlock your licensing call. Please don't post receipts here: they carry personal order details.`,
     `*3. Watch the six-minute walkthrough of the whole path (course → exam → license):* ${GET_LICENSED_URL}`,
+    `*4. ${MONDAY_MEETING_LINE}* ${GENERAL_CHANNEL_URL}`,
     "",
     "*Already licensed?* Head to #general and book your onboarding call from your portal.",
     "",

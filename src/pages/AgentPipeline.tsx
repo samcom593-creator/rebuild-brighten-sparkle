@@ -441,7 +441,7 @@ export default function AgentPipeline() {
     count: applications.filter((a) => getColumnForApp(a) === col.id).length,
     color: col.id === "licensed"
       ? "bg-emerald-500" : col.id === "dormant"
-      ? "bg-slate-500"   : col.id === "needs_outreach"
+      ? "bg-muted-foreground/50"   : col.id === "needs_outreach"
       ? "bg-red-500"     : "bg-primary",
   })), [applications]);
 

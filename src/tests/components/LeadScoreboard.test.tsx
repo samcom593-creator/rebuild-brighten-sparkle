@@ -15,10 +15,11 @@ const score = (o: Record<string, unknown>) => ({
   exempt: false, waste_limit: 200, verdict: "ok", ...o,
 });
 const BOARD = [
-  score({ user_id: "u-zach", name: "Zach", handed: 2752, live: 1631, unworked: 783, worked: 848, sales: 2, leads_per_sale: 1376, worked_since: 523, verdict: "waste" }),
+  score({ user_id: "u-zach", name: "Zach", handed: 2752, live: 1631, unworked: 783, worked: 848, sales: 2, sales_ours: 2, sales_pack: 2, sales_outside: 0, leads_per_sale: 1376, worked_since: 523, verdict: "waste" }),
+  score({ user_id: "u-edwin", name: "Edwin", handed: 816, live: 370, unworked: 235, worked: 135, sales: 26, sales_ours: 6, sales_pack: 1, sales_outside: 20, leads_per_sale: 136, worked_since: 92, verdict: "outside" }),
   score({ user_id: "u-sam", name: "Samuel", handed: 1275, live: 747, unworked: 568, stale_unworked: 368, worked_since: 179, verdict: "close" }),
   score({ user_id: "u-darin", name: "Darin", handed: 340, verdict: "removed", last_removed_kind: "rule", last_removed_reason: "279 leads worked since the last sale, no sale" }),
-  score({ user_id: "u-aisha", name: "Aisha", handed: 1748, live: 300, sales: 8, leads_per_sale: 219, exempt: true, verdict: "ok" }),
+  score({ user_id: "u-aisha", name: "Aisha", handed: 1748, live: 300, sales: 8, sales_ours: 5, sales_outside: 3, leads_per_sale: 350, exempt: true, verdict: "ok" }),
 ];
 const show = () => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><LeadScoreboard /></QueryClientProvider>,
@@ -34,20 +35,38 @@ describe("LeadScoreboard", () => {
   it("puts leads next to posted sales and names who is wasting them", async () => {
     show();
     expect(await screen.findByText("Zach")).toBeInTheDocument();
-    expect(screen.getByText("2,752 leads, 2 sales, one per 1,376 leads")).toBeInTheDocument();
+    expect(screen.getByText("2,752 leads, 2 sales from our leads, one per 1,376 leads")).toBeInTheDocument();
     expect(screen.getByText("Waste of leads")).toBeInTheDocument();
-    expect(screen.getByText("1,275 leads, no sales")).toBeInTheDocument();
+    expect(screen.getByText("1,275 leads, no sales from our leads")).toBeInTheDocument();
     expect(screen.getByText("368 untouched for 3 days or more")).toBeInTheDocument();
     expect(screen.getByText(/Removed by the rule/)).toBeInTheDocument();
+  });
+
+  it("splits sales from our leads and sales from outside leads, and flags who sells outside while holding ours", async () => {
+    show();
+    expect(await screen.findByText("Edwin")).toBeInTheDocument();
+    expect(screen.getByText("Selling outside leads")).toBeInTheDocument();
+    expect(screen.getByText("816 leads, 6 sales from our leads, one per 136 leads")).toBeInTheDocument();
+    expect(screen.getByText("20 from outside leads")).toBeInTheDocument();
+    // Everyone holding leads: Zach 2 + Edwin 6 + Aisha 5 from ours, Edwin 20 + Aisha 3 from outside.
+    expect(screen.getByTestId("outside-summary")).toHaveTextContent("posted 23 sales from outside leads and 13 from ours");
+    expect(screen.getByText(/A sale from outside leads does not count/)).toBeInTheDocument();
+  });
+
+  it("still reads a board from before the split", async () => {
+    rpc.mockImplementation(() => Promise.resolve({ data: [score({ user_id: "u-old", name: "Old", handed: 400, live: 100, sales: 2, leads_per_sale: 200, verdict: "close" })], error: null }));
+    show();
+    expect(await screen.findByText("400 leads, 2 sales from our leads, one per 200 leads")).toBeInTheDocument();
+    expect(screen.queryByTestId("outside-summary")).not.toBeInTheDocument();
   });
 
   it("shows only people who need a look until asked for everyone", async () => {
     show();
     await screen.findByText("Zach");
-    expect(screen.getAllByTestId("score-row")).toHaveLength(3);
-    expect(screen.queryByText("Aisha")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show everyone (4)" }));
     expect(screen.getAllByTestId("score-row")).toHaveLength(4);
+    expect(screen.queryByText("Aisha")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show everyone (5)" }));
+    expect(screen.getAllByTestId("score-row")).toHaveLength(5);
     expect(screen.getByText("exempt from the rule")).toBeInTheDocument();
   });
 
@@ -62,8 +81,8 @@ describe("LeadScoreboard", () => {
   it("offers no removal for someone with nothing to remove or who is exempt", async () => {
     show();
     await screen.findByText("Zach");
-    fireEvent.click(screen.getByRole("button", { name: "Show everyone (4)" }));
-    expect(screen.getAllByRole("button", { name: /Remove all/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Show everyone (5)" }));
+    expect(screen.getAllByRole("button", { name: /Remove all/ })).toHaveLength(3);
   });
 });
 

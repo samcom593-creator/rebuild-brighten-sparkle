@@ -12,6 +12,7 @@
 //   6. Plaque detail dialog — full-size, share, story
 
 import { safeSvgDataUrl } from "@/lib/svgDataUrl";
+import { PlaqueArt } from "@/components/awards/PlaqueArt";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -471,7 +472,7 @@ function PlaqueCard({ plaque, onClick, delay }: PlaqueCardProps) {
     >
       <div className="aspect-[3/4] relative bg-white dark:bg-card overflow-hidden">
         {img ? (
-          <img
+          <PlaqueArt
             src={img}
             alt={plaque.badge_label || plaque.milestone_type}
             loading="lazy"
@@ -596,7 +597,7 @@ function PlaqueDetail({ plaque, onClose }: PlaqueDetailProps) {
     <div className="flex flex-col">
       <div className="aspect-[3/4] sm:aspect-square relative bg-white dark:bg-card">
         {img ? (
-          <img src={img} alt={plaque.badge_label ?? plaque.milestone_type} className="w-full h-full object-cover" />
+          <PlaqueArt src={img} alt={plaque.badge_label ?? plaque.milestone_type} className="w-full h-full object-cover" />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/40">
             <Trophy className="h-32 w-32" />

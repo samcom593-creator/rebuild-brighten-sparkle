@@ -147,3 +147,66 @@
   .galaxy-podium__hooray, .galaxy-podium__hooray svg, .galaxy-podium__place[data-rank="1"], .galaxy-podium__place[data-champion="on"],
   .galaxy-podium__place[data-champion="on"] .galaxy-podium__rank svg, .galaxy-podium__place[data-champion="on"] .galaxy-podium__face { animation: none; }
 }
+
+/* Team galaxy (owner, 2026-12-09): the focused person is the sun, direct reports orbit, planet size = active people in that leg. */
+.galaxy-orbit__wrap {
+  display:flex; flex-direction:column; align-items:center; gap:1rem; padding:1.1rem clamp(.5rem,3vw,2rem) 1.5rem;
+  background:
+    radial-gradient(circle at 50% 42%,hsl(var(--primary)/.16),transparent 55%),
+    radial-gradient(hsl(var(--foreground)/.28) 1px,transparent 1.4px) 0 0/2.9rem 2.9rem,
+    radial-gradient(hsl(var(--primary)/.35) 1px,transparent 1.4px) 1.3rem 1.7rem/4.1rem 4.1rem;
+}
+.galaxy-orbit__wrap .galaxy-map__parent { margin:0; }
+.galaxy-orbit__controls { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
+.galaxy-orbit__wrap .galaxy-map__parent::after { display:none; }
+.galaxy-orbit { --r1:40cqw; position:relative; width:min(100%,40rem); aspect-ratio:1; container-type:inline-size; }
+.galaxy-orbit--two { --r1:29cqw; --r2:45cqw; }
+.galaxy-orbit__ring { position:absolute; left:50%; top:50%; width:calc(var(--r1) * 2); aspect-ratio:1; translate:-50% -50%; border-radius:50%; border:1px dashed hsl(var(--primary)/.4); pointer-events:none; }
+.galaxy-orbit__ring--outer { width:calc(var(--r2) * 2); border-color:hsl(var(--primary)/.25); }
+.galaxy-orbit .galaxy-orbit__sun {
+  position:absolute; left:50%; top:50%; translate:-50% -50%; z-index:2; width:min(34cqw,12rem); aspect-ratio:1; min-width:0; align-content:center; padding:.5rem; border-radius:50%;
+  box-shadow:0 0 0 1px hsl(var(--primary)/.5),0 0 38px hsl(var(--primary)/.35);
+}
+.galaxy-orbit .galaxy-orbit__sun.galaxy-map__focus--building { box-shadow:0 0 0 1px hsl(var(--success)/.7),0 0 42px hsl(var(--success)/.4); }
+.galaxy-orbit__sun h3 { font-size:clamp(.82rem,3.6cqw,1.1rem); line-height:1.15; }
+.galaxy-orbit__sun p, .galaxy-orbit__sun strong { font-size:clamp(.66rem,2.5cqw,.82rem) !important; line-height:1.25; }
+.galaxy-orbit__sun strong { color:hsl(var(--success)); }
+.galaxy-orbit__sun button { min-height:44px; padding:.25rem .6rem !important; font-size:clamp(.7rem,2.6cqw,.85rem) !important; }
+.galaxy-orbit__sun .galaxy-map__face { width:clamp(2rem,9cqw,3rem); height:clamp(2rem,9cqw,3rem); }
+.galaxy-orbit__planets { position:absolute; inset:0; margin:0; padding:0; list-style:none; }
+.galaxy-orbit__slot { --rad:var(--r1); position:absolute; left:50%; top:50%; z-index:3; transform:translate(-50%,-50%) rotate(var(--angle)) translateX(var(--rad)) rotate(calc(-1 * var(--angle))); }
+.galaxy-orbit__slot--outer { --rad:var(--r2); }
+.galaxy-orbit__slot button { display:flex; flex-direction:column; align-items:center; gap:.2rem; width:min(21cqw,8.5rem); min-height:44px; padding:.2rem; border:0; background:none; text-align:center; }
+.galaxy-orbit__slot .galaxy-map__face {
+  width:calc(6cqw + 7cqw * var(--size)); height:calc(6cqw + 7cqw * var(--size)); max-width:4.6rem; max-height:4.6rem;
+  border:2px solid hsl(var(--primary)/.85); box-shadow:0 0 14px hsl(var(--primary)/.45); background:hsl(var(--card));
+}
+.galaxy-orbit__slot button > span:not(.galaxy-map__face) { font-size:clamp(.62rem,2.4cqw,.82rem); font-weight:750; line-height:1.15; overflow-wrap:anywhere; text-shadow:0 1px 3px hsl(var(--background)); }
+.galaxy-orbit__slot small { display:block; font-size:clamp(.56rem,2cqw,.72rem); font-weight:550; color:hsl(var(--muted-foreground)); }
+.galaxy-orbit__slot button.galaxy-map__branch--building .galaxy-map__face { border-color:hsl(var(--success)); box-shadow:0 0 0 3px hsl(var(--success)/.25),0 0 22px hsl(var(--success)/.7); }
+.galaxy-orbit__slot button.galaxy-map__branch--building small { color:hsl(var(--success)); font-weight:800; }
+.galaxy-orbit__slot button.galaxy-map__branch--quiet { opacity:.5; }
+.galaxy-orbit__slot button:hover .galaxy-map__face, .galaxy-orbit__slot button:focus-visible .galaxy-map__face { transform:scale(1.12); }
+.galaxy-legs { width:min(100%,40rem); display:grid; gap:.35rem; margin:0; padding:0; list-style:none; }
+.galaxy-legs__title { display:flex; align-items:center; gap:.35rem; font-size:.78rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:hsl(var(--primary)); }
+.galaxy-legs button { display:grid; grid-template-columns:minmax(0,9rem) minmax(0,1fr); grid-template-areas:"name bar" "name nums"; column-gap:.7rem; align-items:center; width:100%; min-height:48px; padding:.4rem .7rem; border:1px solid var(--arena-edge); border-radius:.7rem; background:hsl(var(--card)/.9); text-align:start; }
+.galaxy-legs__name { grid-area:name; font-size:.86rem; font-weight:700; overflow-wrap:anywhere; }
+.galaxy-legs__bar { grid-area:bar; height:.5rem; border-radius:1rem; background:hsl(var(--muted)); overflow:hidden; }
+.galaxy-legs__bar span { display:block; height:100%; border-radius:inherit; background:hsl(var(--primary)); }
+.galaxy-legs__nums { grid-area:nums; font-size:.74rem; color:hsl(var(--muted-foreground)); font-variant-numeric:tabular-nums; }
+.galaxy-legs button.galaxy-legs--building .galaxy-legs__bar span { background:hsl(var(--success)); }
+.galaxy-legs button.galaxy-legs--building .galaxy-legs__nums { color:hsl(var(--success)); font-weight:700; }
+.galaxy-legs button.galaxy-legs--quiet { opacity:.55; }
+.galaxy-legs__empty { font-size:.85rem; color:hsl(var(--muted-foreground)); }
+@container (max-width: 30rem) { .galaxy-orbit .galaxy-orbit__sun { width:27cqw; } .galaxy-orbit .galaxy-orbit__sun :is(p,strong) { display:none; } .galaxy-orbit .galaxy-orbit__sun .galaxy-map__face { width:9cqw; height:9cqw; } .galaxy-orbit__slot small { display:none; } .galaxy-orbit--two .galaxy-orbit__slot button { width:16cqw; } }
+@media (prefers-reduced-motion: no-preference) {
+  .galaxy-orbit__planets { animation:galaxy-orbit-spin 240s linear infinite; }
+  .galaxy-orbit__slot button { animation:galaxy-orbit-spin 240s linear infinite reverse; }
+  .galaxy-orbit:is(:hover,:focus-within) :is(.galaxy-orbit__planets,.galaxy-orbit__slot button) { animation-play-state:paused; }
+  .galaxy-orbit__ring--inner { animation:galaxy-orbit-pulse 4s ease-in-out infinite; }
+  .galaxy-orbit__slot .galaxy-map__face { transition:transform .2s ease; }
+  .galaxy-orbit__slot { animation:galaxy-orbit-enter .6s cubic-bezier(.2,.7,.2,1) both; }
+}
+@keyframes galaxy-orbit-spin { to { rotate:360deg; } }
+@keyframes galaxy-orbit-pulse { 50% { border-color:hsl(var(--primary)/.7); } }
+@keyframes galaxy-orbit-enter { from { opacity:0; transform:translate(-50%,-50%) scale(.4); } }

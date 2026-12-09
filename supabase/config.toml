@@ -888,3 +888,6 @@ verify_jwt = true
 
 [functions.applicant-ask]
 verify_jwt = false
+
+[functions.dialer-hook]
+verify_jwt = false

@@ -556,6 +556,13 @@ const PUBLIC_ALLOWLIST = new Set([
   // The handler refuses any request whose x-reactivation-key does not match REACTIVATION_SEND_KEY
   // (constant-time verifySendKey, 401) before it reads or sends anything.
   "reactivation-send",
+  // dialer-hook (MP-311, 2026-12-09): called by the Galaxy Dialer, which cannot present a JWT or a
+  // custom header. The agent page POSTs its push events and the dialer server GETs its call hooks,
+  // and each can only carry a credential in the URL. Two separate keys (DIALER_PUSH_KEY in the path,
+  // DIALER_HOOK_KEY in ?k=), constant-time compare, 403 before anything is read or written; with a
+  // key unset that door stays shut. Probed live 2026-12-09: no key and a wrong key -> HTTP 403 on
+  // both doors. Writes only through three service-role RPCs that ignore an unknown dialer login.
+  "dialer-hook",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -762,6 +769,9 @@ const PUBLIC_CONTRACT = {
   "submit-licensing-proof": "url_token",
   "submit-licensing-milestone": "url_token",
   "applicant-ask": "url_token",
+  // dialer-hook: a shared key in the URL, not a looked-up token. The gate is in the handler (403)
+  // but the credential cannot ride in a header, so the header-based detector cannot grade it.
+  "dialer-hook": "url_token",
 
   // --- third-party webhook signature / shared secret ---------------------
   "stripe-webhook-lead-purchase": "provider_signature",

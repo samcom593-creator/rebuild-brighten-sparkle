@@ -1,7 +1,7 @@
 /**
  * Production board poster (Sam, 2026-12-08): the agent Home's "Your production" board as a 1080x1350 PNG,
  * ready for Instagram. Same canvas size, fonts and share sheet as the win cards (src/lib/winPostCard.ts),
- * in the money board's black, gold and green. The agent's own numbers only, saved by the agent.
+ * in Galaxy black: red brand, green money (Sam 12-08). The agent's own numbers only, saved by the agent.
  */
 import { CARD_FONT, CARD_H, CARD_PALETTE, CARD_W, ensureFonts } from "@/lib/winPostCard";
 
@@ -20,7 +20,9 @@ export interface ProductionCardSpec {
   average: number[];
 }
 
-const { GREEN, GOLD, WHITE, MUTED, RED } = CARD_PALETTE;
+const { GREEN, WHITE, MUTED, RED } = CARD_PALETTE;
+/** Galaxy red: the brand (Sam 12-08, "red brand, green money"). */
+const BRAND = "#F2334A";
 const BG = "#07070A";
 const M = 72;
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -55,17 +57,17 @@ function text(ctx: Ctx, value: string, x: number, y: number, maxWidth: number, s
 function background(ctx: Ctx) {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
-  const gold = ctx.createRadialGradient(CARD_W, 0, 0, CARD_W, 0, 900);
-  gold.addColorStop(0, "rgba(250, 196, 40, 0.30)");
-  gold.addColorStop(1, "rgba(250, 196, 40, 0)");
-  ctx.fillStyle = gold;
+  const glow = ctx.createRadialGradient(CARD_W, 0, 0, CARD_W, 0, 900);
+  glow.addColorStop(0, "rgba(242, 51, 74, 0.34)");
+  glow.addColorStop(1, "rgba(242, 51, 74, 0)");
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
   const green = ctx.createRadialGradient(0, CARD_H, 0, 0, CARD_H, 800);
   green.addColorStop(0, "rgba(30, 215, 120, 0.16)");
   green.addColorStop(1, "rgba(30, 215, 120, 0)");
   ctx.fillStyle = green;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
-  // the board's grid, fading out down the card (a faded stroke, so the gold glow underneath stays whole)
+  // the board's grid, fading out down the card (a faded stroke, so the red glow underneath stays whole)
   const grid = ctx.createLinearGradient(0, 0, 0, 520);
   grid.addColorStop(0, "rgba(255,255,255,0.06)");
   grid.addColorStop(1, "rgba(255,255,255,0)");
@@ -73,8 +75,8 @@ function background(ctx: Ctx) {
   ctx.lineWidth = 1;
   for (let x = 0; x <= CARD_W; x += 54) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, 520); ctx.stroke(); }
   for (let y = 0; y <= 520; y += 54) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(CARD_W, y + 0.5); ctx.stroke(); }
-  // gold frame
-  ctx.strokeStyle = "rgba(245, 207, 112, 0.55)";
+  // red frame
+  ctx.strokeStyle = "rgba(242, 51, 74, 0.6)";
   ctx.lineWidth = 3;
   ctx.strokeRect(24, 24, CARD_W - 48, CARD_H - 48);
 }
@@ -89,8 +91,8 @@ function chart(ctx: Ctx, days: number[], average: number[], top: number, height:
   ctx.lineWidth = 1;
   [0.25, 0.5, 0.75].forEach((f) => { ctx.beginPath(); ctx.moveTo(M, y(max * f)); ctx.lineTo(M + width, y(max * f)); ctx.stroke(); });
   const bar = ctx.createLinearGradient(0, top, 0, top + height);
-  bar.addColorStop(0, "#FFE08A");
-  bar.addColorStop(1, "#E0A21C");
+  bar.addColorStop(0, "#5BFF9E");
+  bar.addColorStop(1, "#0FA855");
   days.forEach((v, i) => {
     if (v <= 0) return;
     ctx.fillStyle = bar;
@@ -101,8 +103,8 @@ function chart(ctx: Ctx, days: number[], average: number[], top: number, height:
   if (average.length > 1) {
     ctx.save();
     ctx.shadowColor = GREEN;
-    ctx.shadowBlur = 18;
-    ctx.strokeStyle = GREEN;
+    ctx.shadowBlur = 22;
+    ctx.strokeStyle = WHITE;
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -117,7 +119,7 @@ function chart(ctx: Ctx, days: number[], average: number[], top: number, height:
 
 function draw(ctx: Ctx, spec: ProductionCardSpec) {
   background(ctx);
-  ctx.fillStyle = GOLD;
+  ctx.fillStyle = BRAND;
   text(ctx, "GALAXY FINANCIAL", M, 70, 600, 34, 900);
   // An unresolved name ("—") never goes on a poster: the line reads "MY PRODUCTION" instead.
   const named = /[a-z]/i.test(spec.name);
@@ -126,17 +128,17 @@ function draw(ctx: Ctx, spec: ProductionCardSpec) {
   ctx.fillStyle = MUTED;
   text(ctx, `${spec.month.toUpperCase()} PRODUCTION · ANNUAL PREMIUM`, M, 244, CARD_W - M * 2, 30, 800);
 
-  // the number, gold like the board
+  // the number, money green
   const numberTop = 300;
   const size = fit(ctx, money(spec.premium), CARD_W - M * 2, 220, 900, true);
-  const gold = ctx.createLinearGradient(0, numberTop, 0, numberTop + size);
-  gold.addColorStop(0, "#FFE9A3");
-  gold.addColorStop(0.5, "#F7C83A");
-  gold.addColorStop(1, "#D9970F");
+  const figure = ctx.createLinearGradient(0, numberTop, 0, numberTop + size);
+  figure.addColorStop(0, "#FFFFFF");
+  figure.addColorStop(0.45, "#7BFFB0");
+  figure.addColorStop(1, "#12B35C");
   ctx.save();
-  ctx.shadowColor = "rgba(247, 200, 58, 0.45)";
+  ctx.shadowColor = "rgba(40, 230, 120, 0.5)";
   ctx.shadowBlur = 40;
-  ctx.fillStyle = gold;
+  ctx.fillStyle = figure;
   text(ctx, money(spec.premium), M - 6, numberTop, CARD_W - M * 2, 220, 900, true);
   ctx.restore();
 
@@ -167,7 +169,7 @@ function draw(ctx: Ctx, spec: ProductionCardSpec) {
   // three stats
   const stats: Array<[string, string, string]> = [
     [`DEALS · ${spec.month.toUpperCase()}`, spec.dealsMonth.toLocaleString("en-US"), GREEN],
-    ["THIS WEEK", short(spec.premiumWeek), GOLD],
+    ["THIS WEEK", short(spec.premiumWeek), GREEN],
     [spec.best ? `BEST DAY · ${spec.best.label.toUpperCase()}` : "BEST DAY", spec.best ? short(spec.best.amount) : "—", WHITE],
   ];
   const col = (CARD_W - M * 2) / 3;
@@ -179,7 +181,7 @@ function draw(ctx: Ctx, spec: ProductionCardSpec) {
     text(ctx, value, x, 1182, col - 20, 62, 900, true);
   });
 
-  ctx.fillStyle = GOLD;
+  ctx.fillStyle = BRAND;
   ctx.fillRect(M, 1274, 120, 5);
   ctx.fillStyle = WHITE;
   text(ctx, "GALAXYFINANCIAL.ORG", CARD_W - M, 1262, 500, 26, 900, true, "right");

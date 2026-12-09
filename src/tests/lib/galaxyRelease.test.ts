@@ -50,6 +50,12 @@ describe("waiting for GitHub to apply the release gate", () => {
     expect(await gateSeen("1", { read: () => states[reads++], wait: noWait })).toBe(true);
     expect(reads).toBe(3);
   });
+  it("keeps waiting while GitHub is still working the answer out", async () => {
+    const states = ["UNKNOWN", "BLOCKED", "UNKNOWN", "CLEAN"];
+    let reads = 0;
+    expect(await gateSeen("1", { read: () => states[reads++], wait: noWait })).toBe(true);
+    expect(reads).toBe(4);
+  });
   it("gives up after its tries and lets the merge report the refusal", async () => {
     let reads = 0;
     expect(await gateSeen("1", { read: () => { reads++; return "BLOCKED"; }, wait: noWait, tries: 3 })).toBe(false);

@@ -22,6 +22,7 @@ import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
 import { AccessSummary, AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
+import { LeadScoreboard } from "@/components/leads/LeadScoreboard";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { formatTimeAgo } from "@/lib/dateUtils";
@@ -357,6 +358,11 @@ function LeadWorkQueue() {
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
       <AccessSummary />
+      <LeadScoreboard onChange={() => {
+        void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool-tiles"] });
+      }} />
       <HolderBoard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });

@@ -237,7 +237,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // The leads given to you to work (MP-310 wave 3). Every producer.
       { label: "My Leads", href: "/dashboard/my-leads", icon: Inbox },
       { label: "Finances", href: "/dashboard/finances", icon: WalletCards },
-      { label: "Policy retention", href: "/dashboard/retention", icon: Shield, grant: "sold_calls" },
+      // "Policy retention" was removed on the owner's word (2026-12-08); its old address opens Finances.
     ],
   },
 

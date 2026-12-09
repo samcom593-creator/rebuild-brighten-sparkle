@@ -39,8 +39,8 @@ describe("personal financial policy book", () => {
   it("displays carrier compensation chargebacks even when the commission ledger has no corresponding entries", () => {
     const book = parseFinancePolicyBook({ ...payload(), summary: { chargebacks: 2, chargeback_amount: 450.5, debt_outstanding: 120 } }, "agent-own");
     render(<PolicyFinancialEvidence book={book} />);
-    expect(screen.getByText("Carrier-recorded chargebacks").parentElement).toHaveTextContent("$450.50");
-    expect(screen.getByText("Outstanding carrier debt").parentElement).toHaveTextContent("$120.00");
+    expect(screen.getByText("Chargebacks on record").closest("[data-fact]")).toHaveTextContent("$450.50");
+    expect(screen.getByText("Owed back to a carrier").closest("[data-fact]")).toHaveTextContent("$120.00");
   });
 
   it("filters all returned carriers and restores the complete book after no matches", () => {
@@ -64,11 +64,11 @@ describe("personal financial policy book", () => {
       ethos_portal: { issued_ap: 90000, inforce_ap: 70000 },
     }, "agent-own");
     render(<PolicyFinancialEvidence book={book} />);
-    expect(screen.getByText("Paid / premium-paying AP · carrier status").parentElement).toHaveTextContent("$1,200.00");
+    expect(screen.getByText("Paying now").closest("[data-fact]")).toHaveTextContent("$1,200.00");
     expect(screen.getByText("Ethos issued AP · portal").parentElement).toHaveTextContent("$90,000.00");
     expect(screen.getByText("Ethos in-force AP · portal").parentElement).toHaveTextContent("$70,000.00");
-    expect(screen.getByText("1 policy · Ethos.")).toBeInTheDocument();
-    expect(screen.getByText(/1 other policy has no confirmed paid status/)).toBeInTheDocument();
+    expect(screen.getByText("1 policy · Ethos")).toBeInTheDocument();
+    expect(screen.getByText("1 policy not confirmed paying yet")).toBeInTheDocument();
     expect(screen.getByText(/Portal totals belong to the matched carrier NPN/)).toBeInTheDocument();
     expect(screen.queryByText("Issued & paid AP")).not.toBeInTheDocument();
     expect(screen.queryByText("Placement rate")).not.toBeInTheDocument();
@@ -80,8 +80,8 @@ describe("personal financial policy book", () => {
       policy({ carrier: "Ethos", bucket: "active", status_raw: "PREMIUM_PAYING", annual_premium: null }),
     ]), "agent-own");
     render(<PolicyFinancialEvidence book={book} />);
-    expect(screen.getByText("Paid / premium-paying AP · carrier status").parentElement).toHaveTextContent("Incomplete");
-    expect(screen.getByText(/1 missing premium/)).toBeInTheDocument();
+    expect(screen.getByText("Paying now").closest("[data-fact]")).toHaveTextContent("Incomplete");
+    expect(screen.getByText(/1 with no premium on file$/)).toBeInTheDocument();
     expect(screen.queryByText("Ethos issued AP · portal")).not.toBeInTheDocument();
   });
 
@@ -113,7 +113,7 @@ describe("personal financial policy book", () => {
     expect(within(row).getByText("Pending")).toBeInTheDocument();
     expect(within(row).getByText("Whole life")).toBeInTheDocument();
     expect(within(row).getByText("2026-11-05")).toBeInTheDocument();
-    expect(screen.getByText("1 missing premium · partial total")).toBeInTheDocument();
+    expect(screen.getByText("1 with no premium on file, so this is a partial total")).toBeInTheDocument();
     expect(screen.queryByText("Lapsed · charged back")).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Issue date" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Search your policies"), { target: { value: "SYNTHETIC-2" } });

@@ -142,6 +142,23 @@
 .money-chart__axis span[data-on="true"] { color: var(--mb-ink); font-weight: 800; }
 .money-chart__axis span[data-hide="true"] { visibility: hidden; }
 
+/* ---------- pace: the month as a running total, with where it finishes ---------- */
+.money-pace__number { margin: .55rem 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; }
+.money-pace__figure { font-size: clamp(2.1rem, 7vw, 3.3rem); font-weight: 900; line-height: 1; letter-spacing: -.02em; color: var(--mb-green); }
+.money-pace__unit { font-size: 1rem; font-weight: 700; color: var(--mb-dim); }
+.money-pace__actual { fill: none; stroke: var(--mb-green); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 6px hsl(145 90% 55% / .9)) drop-shadow(0 0 14px hsl(145 90% 48% / .5)); }
+.money-pace__area { fill: var(--mb-green); opacity: .13; }
+.money-pace__projected { fill: none; stroke: var(--mb-green); stroke-width: 2.5; stroke-dasharray: 7 6; stroke-linecap: round; opacity: .9; vector-effect: non-scaling-stroke; }
+.money-pace__before { fill: none; stroke: hsl(0 0% 100% / .5); stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.money-pace__today { stroke: hsl(0 0% 100% / .3); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.money-pace__end { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid var(--mb-green); background: var(--mb-panel); box-shadow: 0 0 12px hsl(145 90% 48% / .7); pointer-events: none; }
+.money-pace__hits { position: absolute; inset: 0; display: grid; }
+.money-pace__hits span { border-radius: .35rem; }
+.money-pace__hits span[data-on="true"] { background: hsl(0 0% 100% / .07); }
+.money-pace__key--pace { color: var(--mb-green); }
+.money-pace__key--before { color: hsl(0 0% 100% / .55); }
+.money-pace .money-chart__axis span[data-on="true"] { color: var(--mb-green); }
+
 /* ---------- split tiles and facts ---------- */
 .money-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-top: 1.1rem; }
 @media (min-width: 900px) { .money-split { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -266,6 +283,11 @@ button.money-tile:focus-visible { outline: 2px solid var(--mb-gold); outline-off
      carries --i), the line sweeps in left to right, a light sweeps across the board, the latest point pings. */
   .money-chart__bar { animation: money-spring .62s cubic-bezier(.2, 1.4, .35, 1) both; animation-delay: calc(var(--i, 0) * 22ms); transform-box: fill-box; transform-origin: bottom; }
   .money-chart__line, .money-chart__area { animation: money-sweep 1.1s cubic-bezier(.3, .7, .2, 1) .25s both; }
+  .money-pace__before { animation: money-sweep .7s cubic-bezier(.3, .7, .2, 1) both; }
+  .money-pace__actual, .money-pace__area { animation: money-sweep 1s cubic-bezier(.3, .7, .2, 1) .2s both; }
+  .money-pace__projected { animation: money-sweep .9s cubic-bezier(.3, .7, .2, 1) 1.05s both; }
+  .money-pace__end { animation: money-pop .4s cubic-bezier(.2, 1.3, .35, 1) 1.8s both; }
+  .money-pace__figure { animation: money-cash 2.8s ease-in-out infinite; }
   .money-chart__now::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid currentColor; color: inherit; animation: money-ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
   .money-chart--up .money-chart__now { color: var(--mb-green); }
   .money-chart--down .money-chart__now { color: var(--mb-red); }

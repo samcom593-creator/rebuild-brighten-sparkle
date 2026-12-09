@@ -3,6 +3,11 @@
  * direct report; everything on the page (day, month, year, per hour, gross or after chargebacks) is a
  * different bucketing of those same lines, so every view adds up to the same money.
  *
+ * Rates (per hour, pace, averages) follow three rules so they read the same on every tab (Sam, 2026-12-08:
+ * "the per hour numbers ... don't make sense"): hours are full-time hours, 8 a day Monday to Friday; no hour
+ * is ever counted before the agent's first day; and anything still in progress is rated on the last 30 days,
+ * never on a handful of days stretched in a straight line.
+ *
  * Dates are plain YYYY-MM-DD strings in the business time zone; all date math runs in UTC so a browser's own
  * zone can never move a deal to another day.
  */
@@ -41,9 +46,13 @@ export interface MoneyTotals {
 }
 
 export interface MoneyPeriod { start: string; end: string; label: string; partial: boolean }
-export interface MoneyBucket extends MoneyPeriod { key: string; short: string; totals: MoneyTotals; future: boolean }
+/** The money and the full-time hours a bucket's hourly rate is worked out from (see rateFor). */
+export interface MoneyBucketRate { totals: MoneyTotals; hours: number }
+export interface MoneyBucket extends MoneyPeriod { key: string; short: string; totals: MoneyTotals; future: boolean; rate: MoneyBucketRate }
 
 export const WORK_HOURS_PER_DAY = 8;
+/** How far back a "right now" rate looks. */
+export const RATE_DAYS = 30;
 /** Shown when a name cannot be resolved. Never a word: a word reads as a real person. Same mark as AGENT_NAME_FALLBACK. */
 export const NO_NAME = "—";
 const KINDS = new Set(["direct", "override", "gap", "cb_direct", "cb_override", "referral", "referral_pending", "would_pay"]);
@@ -126,6 +135,7 @@ const FMT_DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "sho
 const FMT_DAY_SHORT = new Intl.DateTimeFormat("en-US", { month: "numeric", day: "numeric", timeZone: "UTC" });
 const FMT_MONTH = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 const FMT_MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+const FMT_MONTH_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const at = (iso: string) => new Date(toMs(iso));
 
 /** Mon-Fri days in the closed range. */
@@ -139,8 +149,14 @@ export function workDays(start: string, end: string): number {
   return days;
 }
 export const workHours = (start: string, end: string) => workDays(start, end) * WORK_HOURS_PER_DAY;
-/** Dollars per work hour (8-hour days, Monday to Friday). A range with no work days uses one day. */
-export const perHour = (amount: number, start: string, end: string) => amount / Math.max(workHours(start, end), WORK_HOURS_PER_DAY);
+/** A range never opens before the agent's first money line: nobody worked an hour before they started. */
+const startedAt = (start: string, firstDay?: string | null) => (firstDay && firstDay > start ? firstDay : start);
+/**
+ * Dollars per full-time hour (8-hour days, Monday to Friday), counted from the agent's first day when the range
+ * opens before it. A range with no work days uses one day.
+ */
+export const perHour = (amount: number, start: string, end: string, firstDay?: string | null) =>
+  amount / Math.max(workHours(startedAt(start, firstDay), end), WORK_HOURS_PER_DAY);
 
 // ---------- totals ----------
 export const EMPTY_TOTALS: MoneyTotals = {
@@ -221,7 +237,7 @@ export function canShift(view: MoneyView, anchor: string, delta: number, asOf: s
 
 // ---------- chart series ----------
 /** Day view: 30 days ending at the anchor. Month and hour views: 12 months ending at the anchor. Year: Jan-Dec. */
-export function seriesFor(rows: readonly MoneyRow[], view: MoneyView, anchor: string, asOf: string): MoneyBucket[] {
+export function seriesFor(rows: readonly MoneyRow[], view: MoneyView, anchor: string, asOf: string, firstDay?: string | null): MoneyBucket[] {
   const spans: Array<{ start: string; end: string; label: string; short: string; future: boolean; partial: boolean }> = [];
   if (view === "day") {
     for (let i = 29; i >= 0; i -= 1) {
@@ -236,7 +252,7 @@ export function seriesFor(rows: readonly MoneyRow[], view: MoneyView, anchor: st
       spans.push({ start: s, end: e, label: FMT_MONTH.format(at(s)), short: FMT_MONTH_SHORT.format(at(s)), future: s > asOf, partial: e !== monthEnd(s) });
     }
   }
-  const buckets: MoneyBucket[] = spans.map((s) => ({ ...s, key: s.start, totals: { ...EMPTY_TOTALS } }));
+  const buckets: MoneyBucket[] = spans.map((s) => ({ ...s, key: s.start, totals: { ...EMPTY_TOTALS }, rate: { totals: EMPTY_TOTALS, hours: WORK_HOURS_PER_DAY } }));
   const lo = buckets[0].start; const hi = buckets[buckets.length - 1].end;
   if (view === "day") {
     const index = new Map(buckets.map((b, i) => [b.start, i]));
@@ -249,21 +265,61 @@ export function seriesFor(rows: readonly MoneyRow[], view: MoneyView, anchor: st
       if (i !== undefined) add(buckets[i].totals, r);
     }
   }
-  for (const b of buckets) finish(b.totals);
+  for (const b of buckets) {
+    finish(b.totals);
+    if (b.future) continue;
+    // The month in progress is rated on the 30 days ending today, the same window the headline rate uses.
+    const rolling = view !== "day" && b.partial;
+    const from = startedAt(rolling ? addDays(b.end, 1 - RATE_DAYS) : b.start, firstDay);
+    b.rate = { totals: rolling ? totalsBetween(rows, from, b.end) : b.totals, hours: Math.max(workHours(from, b.end), WORK_HOURS_PER_DAY) };
+  }
   return buckets;
 }
 
-/** What the chart plots for a bucket: dollars, or dollars per work hour in the hour view. */
+/** What the chart plots for a bucket: dollars, or dollars per full-time hour in the hour view. */
 export function bucketValue(b: MoneyBucket, view: MoneyView, mode: MoneyMode): number {
-  const v = amountOf(b.totals, mode);
-  return view === "hour" ? perHour(v, b.start, maxIso(b.end, b.start)) : v;
+  return view === "hour" ? amountOf(b.rate.totals, mode) / b.rate.hours : amountOf(b.totals, mode);
+}
+
+export interface MoneyRate {
+  /** Dollars per full-time hour. */
+  value: number; amount: number; hours: number; days: number; start: string; end: string;
+  /** "last 30 days", "November 2026", "since Aug 23": what the rate covers, for the small print. */
+  label: string;
+  /** The same, as it reads inside a sentence: "in the last 30 days", "in November 2026". */
+  phrase: string;
+}
+
+/**
+ * The hourly rate that goes with a period. One clock on every tab: 8-hour days, Monday to Friday, never an hour
+ * before the agent's first day. A finished month or year is its own money over its own hours. A single day, or
+ * the month in progress, is rated on the 30 days ending there (one deal on the 1st is not an hourly wage); the
+ * year in progress is the year so far.
+ */
+export function rateFor(rows: readonly MoneyRow[], view: MoneyView, period: MoneyPeriod, asOf: string, firstDay: string | null, mode: MoneyMode): MoneyRate {
+  const rolling = view === "day" || (view !== "year" && period.partial);
+  const end = period.end;
+  const start = startedAt(rolling ? addDays(end, 1 - RATE_DAYS) : period.start, firstDay);
+  let label = period.label; let phrase = `in ${period.label}`;
+  if (rolling) {
+    label = end === asOf ? `last ${RATE_DAYS} days` : `${RATE_DAYS} days to ${FMT_MONTH_DAY.format(at(end))}`;
+    phrase = `in the ${label}`;
+  } else if (period.partial) {
+    const late = start > period.start;
+    label = late ? `since ${FMT_MONTH_DAY.format(at(start))}` : `${period.label} so far`;
+    phrase = late ? label : `in ${label}`;
+  }
+  const amount = amountOf(totalsBetween(rows, start, end), mode);
+  const days = Math.max(workDays(start, end), 1);
+  return { value: amount / (days * WORK_HOURS_PER_DAY), amount, hours: days * WORK_HOURS_PER_DAY, days, start, end, label, phrase };
 }
 
 export interface MoneyAverage { label: string; value: number; basis: string }
 
 /**
- * The average that goes with a view. Months and hours average the finished months on the chart (the month in
- * progress would drag it down); days average every calendar day on the chart.
+ * The average that goes with a view. Months and hours average the finished months on the chart that the agent
+ * was here for from the first week (the month in progress, or the half month they started in, would drag it
+ * down); days average every calendar day on the chart.
  */
 export function averageFor(buckets: readonly MoneyBucket[], view: MoneyView, mode: MoneyMode, firstDay: string | null): MoneyAverage {
   const live = buckets.filter((b) => !b.future && (!firstDay || b.end >= firstDay));
@@ -272,25 +328,44 @@ export function averageFor(buckets: readonly MoneyBucket[], view: MoneyView, mod
     return { label: "Daily average", value: live.length ? sum / live.length : 0, basis: `last ${live.length} days` };
   }
   const done = live.filter((b) => !b.partial);
-  const pool = done.length ? done : live;
-  const sum = pool.reduce((s, b) => s + amountOf(b.totals, mode), 0);
+  const whole = done.filter((b) => !firstDay || firstDay < addDays(b.start, 7));
+  const pool = whole.length ? whole : done.length ? done : live;
+  const basis = `${pool.length} ${whole.length ? "full " : ""}${pool.length === 1 ? "month" : "months"}`;
   if (view === "hour") {
-    const hours = pool.reduce((s, b) => s + workHours(b.start, b.end), 0);
-    return { label: "Average per hour", value: hours ? sum / hours : 0, basis: `${pool.length} ${pool.length === 1 ? "month" : "months"}` };
+    const sum = pool.reduce((s, b) => s + amountOf(b.rate.totals, mode), 0);
+    const hours = pool.reduce((s, b) => s + b.rate.hours, 0);
+    return { label: "Average per hour", value: hours ? sum / hours : 0, basis };
   }
-  return { label: "Monthly average", value: pool.length ? sum / pool.length : 0, basis: `${pool.length} ${pool.length === 1 ? "month" : "months"}` };
+  const sum = pool.reduce((s, b) => s + amountOf(b.totals, mode), 0);
+  return { label: "Monthly average", value: pool.length ? sum / pool.length : 0, basis };
 }
 
-/** Straight-line finish for a period still in progress: what it pays if the rest goes like the part done. */
-export function paceFor(amount: number, view: MoneyView, period: MoneyPeriod): number | null {
+/**
+ * Where a period in progress is heading: what is already in, plus the work days left at the pace of the last
+ * 30 days. (A straight line from the days so far turns one good first week into a month nobody will have.)
+ */
+export function paceFor(rows: readonly MoneyRow[], view: MoneyView, period: MoneyPeriod, firstDay: string | null, mode: MoneyMode): number | null {
   if (!period.partial || view === "day") return null;
   const fullEnd = view === "year" ? yearEnd(period.start) : monthEnd(period.start);
-  const done = workDays(period.start, period.end);
-  const all = workDays(period.start, fullEnd);
-  return done > 0 ? (amount / done) * all : null;
+  const from = startedAt(addDays(period.end, 1 - RATE_DAYS), firstDay);
+  const recent = amountOf(totalsBetween(rows, from, period.end), mode);
+  const left = workDays(addDays(period.end, 1), fullEnd);
+  return amountOf(totalsBetween(rows, period.start, period.end), mode) + left * (recent / Math.max(workDays(from, period.end), 1));
 }
 
 export const changePct = (now: number, before: number): number | null => (before > 0 ? (now - before) / before : null);
+/**
+ * How a figure compares with the one before it. A percent while a percent still says something; dollars once it
+ * would not (up from nothing, or more than three times over: "+758%" reads as a mistake, "+$56,628" does not).
+ * null when there is nothing on either side.
+ */
+export function changeText(now: number, before: number, unit = ""): string | null {
+  const diff = now - before;
+  if (Math.round(now) === 0 && Math.round(before) === 0) return null;
+  const pct = changePct(now, before);
+  if (pct !== null && Math.abs(pct) <= 3) return pctText(pct);
+  return `${diff >= 0 ? "+" : "-"}${usd(Math.abs(diff))}${unit}`;
+}
 
 // ---------- overrides ----------
 export interface OverrideLine { id: string; name: string; amount: number; ap: number; deals: number; spread: number; lost: number }

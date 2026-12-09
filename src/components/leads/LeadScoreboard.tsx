@@ -15,8 +15,14 @@ import { supabase } from "@/integrations/supabase/client";
  * marks it on the lead, which almost nobody does, so everyone read as zero sales. This reads posted
  * deals instead (lead_scoreboard) and says in words who is wasting leads and who is sitting on them.
  *
- * The rule runs on the server every ten minutes: 200 leads worked since the last posted sale with no
- * sale takes every lead back. A sale protects for three days. Owners and the lead desk are exempt.
+ * The rule runs on the server every ten minutes: 200 leads worked since the last sale from our leads
+ * with no sale takes every lead back. A sale from our leads protects for three days. Owners and the
+ * lead desk are exempt.
+ *
+ * Outside leads (Sam, 2026-12-08: "People are posting deals ... using Penguin leads ... make sure we
+ * notice"). A deal names no vendor, so the server matches each sold client to our leads by phone and
+ * name. A sale with no match came from somewhere else: it is counted apart, it does not restart the
+ * rule's count, and someone who holds our leads while most of their sales are outside is flagged.
  */
 
 type RpcResult = PromiseLike<{ data: unknown; error: { message: string } | null }>;
@@ -31,7 +37,14 @@ export type LeadScore = {
   unworked: number;
   worked: number;
   stale_unworked: number;
+  /** Every posted deal since their first lead. */
   sales: number;
+  /** Posted deals whose client was one of our leads; `sales_pack` of them were in a pack we handed this agent. */
+  sales_ours?: number;
+  sales_pack?: number;
+  /** Posted deals whose client matches no lead of ours. */
+  sales_outside?: number;
+  /** The last sale that came from our leads. */
   last_sale_at: string | null;
   worked_since: number;
   leads_per_sale: number | null;
@@ -40,25 +53,30 @@ export type LeadScore = {
   last_removed_reason: string | null;
   exempt: boolean;
   waste_limit: number;
-  verdict: "waste" | "close" | "not_working" | "removed" | "ok" | "none";
+  verdict: "waste" | "outside" | "close" | "not_working" | "removed" | "ok" | "none";
 };
 
 const VERDICT: Record<LeadScore["verdict"], { label: string; tone: string }> = {
   waste: { label: "Waste of leads", tone: "border-red-500/50 bg-red-500/15 text-red-300" },
+  outside: { label: "Selling outside leads", tone: "border-red-500/50 bg-red-500/15 text-red-300" },
   close: { label: "Close to the limit", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300" },
   not_working: { label: "Not working their leads", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300" },
   removed: { label: "Leads removed", tone: "border-red-500/40 bg-transparent text-red-300" },
   ok: { label: "On track", tone: "border-green-500/40 bg-green-500/10 text-green-300" },
   none: { label: "Holds no leads", tone: "border-border bg-transparent text-muted-foreground" },
 };
-const FLAGGED = new Set<LeadScore["verdict"]>(["waste", "close", "not_working", "removed"]);
+const FLAGGED = new Set<LeadScore["verdict"]>(["waste", "outside", "close", "not_working", "removed"]);
 const n = (value: number) => value.toLocaleString();
 
-/** "2 sales, one per 1,376 leads" or "no sales". */
-function salesLine(s: Pick<LeadScore, "sales" | "leads_per_sale">): string {
-  if (s.sales <= 0) return "no sales";
+const oursOf = (s: Pick<LeadScore, "sales" | "sales_ours">) => s.sales_ours ?? s.sales;
+const outsideOf = (s: Pick<LeadScore, "sales_outside">) => s.sales_outside ?? 0;
+
+/** "2 sales from our leads, one per 1,376 leads" or "no sales from our leads". */
+function salesLine(s: Pick<LeadScore, "sales" | "sales_ours" | "leads_per_sale">): string {
+  const ours = oursOf(s);
+  if (ours <= 0) return "no sales from our leads";
   const per = s.leads_per_sale ? `, one per ${n(s.leads_per_sale)} leads` : "";
-  return `${n(s.sales)} sale${s.sales === 1 ? "" : "s"}${per}`;
+  return `${n(ours)} sale${ours === 1 ? "" : "s"} from our leads${per}`;
 }
 
 export function LeadScoreboard({ onChange }: { onChange?: () => void }) {
@@ -80,6 +98,9 @@ export function LeadScoreboard({ onChange }: { onChange?: () => void }) {
   const flagged = rows.filter((s) => FLAGGED.has(s.verdict));
   const shown = everyone ? rows : flagged;
   const limit = rows[0]?.waste_limit ?? 200;
+  const holders = rows.filter((s) => s.live > 0);
+  const oursTotal = holders.reduce((sum, s) => sum + oursOf(s), 0);
+  const outsideTotal = holders.reduce((sum, s) => sum + outsideOf(s), 0);
 
   async function removeAll(s: LeadScore) {
     setBusy(s.user_id);
@@ -119,21 +140,32 @@ export function LeadScoreboard({ onChange }: { onChange?: () => void }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              Sales here are posted deals. Anyone who works {n(limit)} leads after their last sale without posting another
-              loses every lead automatically. A sale protects for three days.
+              Sales here are posted deals, matched to our leads by the client's phone and name. Anyone who works {n(limit)} of
+              our leads after their last sale from them without another loses every lead automatically. A sale from our
+              leads protects for three days. A sale from outside leads does not count.
             </p>
+            {outsideTotal > 0 && (
+              <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200" data-testid="outside-summary">
+                People holding our leads have posted {n(outsideTotal)} sale{outsideTotal === 1 ? "" : "s"} from outside leads
+                and {n(oursTotal)} from ours since they got them.
+              </p>
+            )}
             {shown.length === 0 && <p className="text-sm text-muted-foreground">Nobody needs a look right now.</p>}
             {shown.map((s) => {
               const verdict = VERDICT[s.verdict];
-              const since = s.last_sale_at ? `since their last sale ${formatTimeAgo(s.last_sale_at)}` : "and has never posted a sale";
+              const since = s.last_sale_at ? `since their last sale from our leads ${formatTimeAgo(s.last_sale_at)}` : "and has never sold one of our leads";
+              const outside = outsideOf(s);
               return (
                 <div key={s.user_id} className="space-y-1.5 rounded-lg border border-border/50 px-3 py-2.5" data-testid="score-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-sm font-medium">{s.name}</span>
                     <Badge variant="outline" className={verdict.tone}>{verdict.label}</Badge>
-                    <span className={cn("text-sm tabular-nums", s.sales > 0 ? "text-foreground" : "font-semibold text-red-300")}>
+                    <span className={cn("text-sm tabular-nums", oursOf(s) > 0 ? "text-foreground" : "font-semibold text-red-300")}>
                       {n(s.handed)} leads, {salesLine(s)}
                     </span>
+                    {outside > 0 && (
+                      <span className="text-sm font-semibold tabular-nums text-red-300">{n(outside)} from outside leads</span>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                     {s.verdict === "removed" ? (

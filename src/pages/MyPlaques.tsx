@@ -7,6 +7,7 @@
  * their own.
  */
 
+import { safeSvgDataUrl } from "@/lib/svgDataUrl";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -185,7 +186,7 @@ export default function MyPlaques() {
           subtitle: `${metric.label}: ${metric.value ?? metric.missingText}`,
           date: `${milestoneDate.label}: ${milestoneDate.value}`,
           dateIso: p.milestone_date || p.created_at,
-          imageUrl: p.image_png_url || p.image_svg_url,
+          imageUrl: safeSvgDataUrl(p.image_png_url || p.image_svg_url),
           shareSlug: p.share_slug,
         };
       });

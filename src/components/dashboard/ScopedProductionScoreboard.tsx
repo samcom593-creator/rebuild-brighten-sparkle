@@ -816,16 +816,18 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                         <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
                         <Badge variant="outline">{amount === null ? "Insufficient sample" : "Run-rate estimate"}</Badge>
                       </div>
-                      <p className="dashboard-pace-card__value mt-3"><Reveal on={blur.projection}>{amount === null ? "Unavailable" : money(amount)}</Reveal></p>
+                      {amount === null
+                        ? <p className="dashboard-pace-card__wait mt-3">Not enough selling days yet</p>
+                        : <p className="dashboard-pace-card__value mt-3"><Reveal on={blur.projection}>{money(amount)}</Reveal></p>}
                       <p className="mt-1 text-xs text-muted-foreground">MTD <Reveal on={blur.projection}>{money(metric.mtd_ap)} · {policies(metric.policies)} · {metric.active_days} days with posted production</Reveal></p>
-                      <MonthPaceChart
+                      {amount !== null && <MonthPaceChart
                         actual={metric.mtd_ap}
                         projected={amount}
                         elapsedDays={projectionData.completed_calendar_days ?? 0}
                         completedAP={metric.completed_ap}
                         daysInMonth={projectionData.days_in_month}
                         hidden={blur.projection}
-                      />
+                      />}
                       {amount === null && evidence.reason && <p className="mt-2 text-xs text-muted-foreground">{evidence.reason}</p>}
                     </div>
                     );

@@ -16,15 +16,16 @@ import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuida
 
 const open = () => render(<MemoryRouter><SalesTrainingGuidance agentId="producer-a" /></MemoryRouter>);
 beforeEach(() => {
-  facts.access = { isPending: false, isError: false, data: { allowed: false, workspace_eligible: true,
-    license_verified: true, license_required: true, course_complete: false, course_required: true,
+  // The server's answer since 2026-12-09: Leads are open and nothing is "required".
+  facts.access = { isPending: false, isError: false, data: { allowed: true, workspace_eligible: true,
+    license_verified: true, license_required: false, course_complete: false, course_required: false,
     course_passed_count: 3, has_recorded_sale: false } };
   facts.plan = { isError: false, data: undefined };
   facts.goal = { isError: false, data: null };
 });
 
 describe("Home sales-training guidance", () => {
-  it("puts saved training first when no sale is recorded while keeping Leads navigation available", () => {
+  it("still coaches an agent with no sale through the saved lessons now that Leads never waits on them", () => {
     open();
     expect(screen.getByRole("heading", { name: "Build toward your first sale" })).toBeVisible();
     expect(screen.getByText(/3 of 6 sales lessons passed/)).toBeVisible();

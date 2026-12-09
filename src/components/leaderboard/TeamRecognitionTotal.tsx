@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Flame } from "lucide-react";
 import { GoldTrendChart, type GoldTrendPoint } from "@/components/charts/GoldTrendChart";
 import { CountUp } from "@/components/ui/delight/CountUp";
@@ -12,12 +12,18 @@ import { supabase } from "@/integrations/supabase/client";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 type Period = { start: string; end: string };
-type Props = Period & { privateView?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean };
-export function TeamRecognitionTotal({ start, end, privateView = false, onToggle, onBreakdown, board = false }: Props) {
+/**
+ * privateView asks the server for the owner's own figure; the server refuses it to anyone else. Every other
+ * viewer, and the owner while presenting, gets the team-facing figure. breakdownOpen is only the state of the
+ * owner's breakdown button. hold leaves the total unasked until the owner check has answered, so the owner
+ * never sees the team-facing figure flash first.
+ */
+type Props = Period & { privateView?: boolean; breakdownOpen?: boolean; hold?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean; aside?: ReactNode };
+export function TeamRecognitionTotal({ start, end, privateView = false, breakdownOpen = false, hold = false, onToggle, onBreakdown, board = false, aside }: Props) {
   const { user } = useAuth();
   const query = useQuery({
     queryKey: ["team-recognition-total", user?.id, start, end, privateView],
-    enabled: Boolean(user?.id),
+    enabled: Boolean(user?.id) && !hold,
     staleTime: 60_000,
     gcTime: privateView ? 0 : 300_000,
     queryFn: async () => {
@@ -57,7 +63,10 @@ export function TeamRecognitionTotal({ start, end, privateView = false, onToggle
       <section aria-label={title} className="money-board">
         <div className="money-board__top">
           <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Galaxy team</p>
-          {best && best.bar > 0 && <span className="money-chip money-chip--gold">Best {best.label} · {shortMoney(best.bar)}</span>}
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            {privateView && <span className="money-chip">Private view · only you see this</span>}
+            {best && best.bar > 0 && <span className="money-chip money-chip--gold">Best {best.label} · {shortMoney(best.bar)}</span>}
+          </span>
         </div>
         <div className="money-board__hero">
           <h2 className="money-board__label">{title}</h2>
@@ -72,6 +81,11 @@ export function TeamRecognitionTotal({ start, end, privateView = false, onToggle
           ? <p className="money-panel__empty">The daily chart could not load. <button type="button" className="font-bold underline" onClick={() => void daily.refetch()}>Retry</button></p>
           : points.length > 1 && <GoldTrendChart points={points} format={shortMoney} barLabel="Team premium" lineLabel={points.length > 62 ? "4-week average" : "7-day average"}
               up={recent >= earlier} ariaLabel="Team posted premium by day" />}
+        {aside}
+        {onToggle && <div className="mt-3 flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" aria-pressed={breakdownOpen} onClick={onToggle}>{breakdownOpen ? "Hide breakdown" : "Show breakdown"}</Button>
+          {breakdownOpen && onBreakdown && <Button type="button" size="sm" variant="outline" onClick={onBreakdown}>Producer breakdown</Button>}
+        </div>}
       </section>
     );
   }
@@ -85,18 +99,30 @@ export function TeamRecognitionTotal({ start, end, privateView = false, onToggle
           : <span role="status" className="text-sm">Loading total…</span>}
       </div>
       {onToggle && <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" variant="outline" aria-pressed={privateView} onClick={onToggle}>{privateView ? "Hide breakdown" : "Show breakdown"}</Button>
-        {privateView && onBreakdown && <Button type="button" size="sm" variant="outline" onClick={onBreakdown}>Producer breakdown</Button>}
+        <Button type="button" size="sm" variant="outline" aria-pressed={breakdownOpen} onClick={onToggle}>{breakdownOpen ? "Hide breakdown" : "Show breakdown"}</Button>
+        {breakdownOpen && onBreakdown && <Button type="button" size="sm" variant="outline" onClick={onBreakdown}>Producer breakdown</Button>}
       </div>}
     </section>
   );
 }
 
-export function HomeTeamRecognition({ start, end, presenting, onBreakdown, children }: Period & { presenting: boolean; onBreakdown: () => void; children?: ReactNode }) {
+/** `board` draws the team graph (owner Home: "the production graph still looks ass" was a bare number in a box). */
+export function HomeTeamRecognition({ start, end, presenting, onBreakdown, children, board = false, aside }: Period & { presenting: boolean; onBreakdown: () => void; children?: ReactNode; board?: boolean; aside?: ReactNode }) {
   const owner = useSamPrivateAccess();
   const [revealed, setRevealed] = useState(false);
-  const mayReveal = owner.allowed && !presenting;
-  return <><TeamRecognitionTotal start={start} end={end} privateView={mayReveal && revealed}
+  // The owner check runs again on its own (token refresh, coming back to the tab). Keep its last settled answer
+  // for this user, so a re-check does not blank the total or fold the breakdown for a moment.
+  const [settled, setSettled] = useState<{ userId: string | null; allowed: boolean } | null>(null);
+  useEffect(() => {
+    if (!owner.isChecking) setSettled({ userId: owner.userId, allowed: owner.allowed });
+  }, [owner.isChecking, owner.userId, owner.allowed]);
+  const known = settled?.userId === owner.userId;
+  const isOwner = owner.isChecking ? known && settled?.allowed === true : owner.allowed;
+  const mayReveal = isOwner && !presenting;
+  // Sam, 2026-12-09: his own Home shows the real posted team total from the first paint; the breakdown button
+  // no longer decides which number he sees. Presenting, and every other viewer, keep the team-facing figure.
+  return <><TeamRecognitionTotal start={start} end={end} board={board} aside={aside} privateView={mayReveal} breakdownOpen={mayReveal && revealed}
+    hold={owner.isChecking && !known && !presenting}
     onToggle={mayReveal ? () => setRevealed(value => !value) : undefined} onBreakdown={onBreakdown} />
     {mayReveal && revealed && children}</>;
 }

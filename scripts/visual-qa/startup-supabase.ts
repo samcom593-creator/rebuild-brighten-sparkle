@@ -92,8 +92,9 @@ function rpc(name: string) {
     if (name === "galaxy_lead_access") {
       await delay(40);
       startupEvidence.leadAccessSettledAt = performance.now();
-      return ok({ allowed: priorSale, workspace_eligible: true, license_verified: true,
-        license_required: true, course_complete: false, course_required: !priorSale,
+      // Leads close for an owner pause or a missing team clearance, never for training.
+      return ok({ allowed: priorSale, workspace_eligible: true, paused_by_owner: !priorSale, license_verified: true,
+        license_required: false, course_complete: false, course_required: false,
         course_passed_count: 0, has_recorded_sale: priorSale });
     }
     if (name === "my_lead_bundles") { startupEvidence.inventoryReads.push(performance.now()); return ok([]); }

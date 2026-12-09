@@ -114,7 +114,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       const r = await contractingDownlines.submit([oneRow()]);
       const v = r.data?.results?.[0] ?? { ok: false, verdict: "error" as const, message: r.error ?? "Not saved." };
       setOneVerdict(v);
-      if (v.ok) { toast.success(`${one.first_name} ${one.last_name} saved at ${pctLabel(v.comp_pct)} · ${ADVANCE_TIER}${v.delivery === "queued" ? " · queued for Ethos" : ""}.`); setOne(EMPTY); setOneComp(""); setOneLic(false); setOneEo(false); setOneReason(""); setOneConfirmDown(false); void qc.invalidateQueries({ queryKey: ["contracting-downlines"] }); }
+      if (v.ok) { toast.success(`${one.first_name} ${one.last_name} saved at ${pctLabel(v.comp_pct)}${actor?.is_admin ? ` · ${ADVANCE_TIER}` : ""}${v.delivery === "queued" ? " · queued for Ethos" : ""}.`); setOne(EMPTY); setOneComp(""); setOneLic(false); setOneEo(false); setOneReason(""); setOneConfirmDown(false); void qc.invalidateQueries({ queryKey: ["contracting-downlines"] }); }
       else toast.error(v.message ?? VERDICT_COPY[v.verdict]?.label ?? "Not saved.");
     } finally { setOneBusy(null); }
   };
@@ -270,7 +270,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
               <Button type="button" variant="outline" className="h-10" onClick={() => void copy(joinUrl, "Contracting join link")}><ClipboardCopy className="mr-1 h-4 w-4" aria-hidden /> Copy contracting join link</Button>
             </div>
           ) : <p className="text-xs text-destructive">Your agent record has no link slug yet. Ask an admin.</p>}
-          <p className="text-xs text-muted-foreground">Licensed: {actor.default_pct}% · {ADVANCE_TIER}. Unlicensed: licensing first.</p>
+          <p className="text-xs text-muted-foreground">Licensed: {actor.default_pct}%{actor.is_admin ? ` · ${ADVANCE_TIER}` : ""}. Unlicensed: licensing first.</p>
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -310,7 +310,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
             <select id="o-type" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={oneType} onChange={(e) => setOneType(e.target.value as "contracting" | "transfer")}><option value="contracting">New contracting</option><option value="transfer">Transfer (already appointed elsewhere)</option></select></div>
           <div className="space-y-1"><Label htmlFor="o-comp">Comp</Label>
             <select id="o-comp" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={oneComp} onChange={(e) => setOneComp(e.target.value)}><option value="">Default · {actor.default_pct}%</option>{options.map((o) => <option key={o.pct} value={o.pct}>{o.label}</option>)}</select></div>
-          <div className="space-y-1"><Label>Advance</Label><Input readOnly value={ADVANCE_TIER} className="h-11" aria-label="Advance pay tier" /></div>
+          {/* Sam 2026-12-09: the advance tier is the owner's to see. Managers still submit it; they are not shown it. */}
+          {actor.is_admin ? <div className="space-y-1"><Label>Advance</Label><Input readOnly value={ADVANCE_TIER} className="h-11" aria-label="Advance pay tier" /></div> : null}
         </div>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={oneLic} onChange={(e) => setOneLic(e.target.checked)} /><span>I confirm this person holds a current life licence and the NPN is theirs. <span className="text-muted-foreground">(Ethos contracts licensed agents only.)</span></span></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={oneEo} onChange={(e) => setOneEo(e.target.checked)} /><span>They have $1M E&amp;O coverage. <span className="text-muted-foreground">(Leave unticked if unsure — the sheet will say FALSE.)</span></span></label>
@@ -326,7 +327,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
             ) : null}
           </div>
         ) : oneVerdict?.ok && oneVerdict.dry_run ? (
-          <p className="flex items-center gap-2 text-sm text-emerald-500"><CheckCircle2 className="h-4 w-4" aria-hidden /> Ready: {pctLabel(oneVerdict.comp_pct)} · {oneVerdict.advance} · under {oneVerdict.sub_agency}{oneVerdict.existing_name ? ` · updates ${oneVerdict.existing_name}'s existing record` : ""}.</p>
+          <p className="flex items-center gap-2 text-sm text-emerald-500"><CheckCircle2 className="h-4 w-4" aria-hidden /> Ready: {pctLabel(oneVerdict.comp_pct)}{actor.is_admin ? ` · ${oneVerdict.advance}` : ""} · under {oneVerdict.sub_agency}{oneVerdict.existing_name ? ` · updates ${oneVerdict.existing_name}'s existing record` : ""}.</p>
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="h-11" disabled={oneBusy !== null} onClick={() => void checkOne()}>{oneBusy === "check" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Check"}</Button>

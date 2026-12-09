@@ -60,7 +60,7 @@ describe("CommissionsDashboard", () => {
     expect(await screen.findByText("Your deals and what they pay")).toBeInTheDocument();
     expect(supabase.rpc).toHaveBeenCalledWith("commissions_dashboard", { p_agent_id: null });
     expect(supabase.from).not.toHaveBeenCalled();
-    expect(screen.getByText("You are on a 85% contract. Each estimate is the annual premium times 85%, before the carrier pays, adjusts or charges back.")).toBeInTheDocument();
+    expect(screen.getByText("You are on a 85% contract. Each estimate is what the deal pays you when it posts, before the carrier pays, adjusts or charges back.")).toBeInTheDocument();
     expect(screen.getByText("$1,201")).toBeInTheDocument(); // this month
     expect(screen.getByText("$9,000")).toBeInTheDocument(); // year to date
     expect(screen.getByText("$9,500")).toBeInTheDocument(); // last 12 months

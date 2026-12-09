@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, ClipboardList, FileSearch, LineChart as LineChartIcon, UsersRound } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, ClipboardList, FileSearch, LineChart as LineChartIcon, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -39,6 +39,9 @@ const MondayRollCall = lazy(() =>
 );
 const CarrierCoverage = lazy(() =>
   import("@/components/dashboard/CarrierCoverage").then((m) => ({ default: m.CarrierCoverage })),
+);
+const EthosContractCheck = lazy(() =>
+  import("@/components/dashboard/EthosContractCheck").then((m) => ({ default: m.EthosContractCheck })),
 );
 const TeamAttendance = lazy(() =>
   import("@/components/team/TeamAttendance").then((m) => ({ default: m.TeamAttendance })),
@@ -277,6 +280,7 @@ export function AgentCloudHome() {
               {[
                 { key: "attendance", label: "Meeting attendance", Icon: CalendarDays, content: <TeamAttendance defaultKind="agency_meeting" /> },
                 { key: "roll-call", label: "Monday roll call", Icon: UsersRound, content: <MondayRollCall /> },
+                { key: "ethos-contracts", label: "Ethos contracts", Icon: ShieldCheck, content: <EthosContractCheck /> },
                 { key: "carrier-records", label: "Carrier records", Icon: FileSearch, content: <CarrierCoverage /> },
                 { key: "follow-up", label: "Needs attention", Icon: CircleAlert, content: <NeedsAttention /> },
                 { key: "worklists", label: "Recruiting and contracting", Icon: ClipboardList, content: <><OperationsCommandCenter /><HomeOperationsSummary /></> },

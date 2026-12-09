@@ -1,8 +1,10 @@
--- Sam: "only mine hoe. true" — his Home shows the owner's actual team total without the $10K add.
--- Everyone else still gets +$10K on their views and the leaderboard.
--- Access rule: p_true was for read-only vs write in the leaderboard; here it gates the owner view.
--- Production already has 20261208022000 and 20261208024000 that together define the current function.
--- This migration updates it to: when Sam views his own Home, he sees the true total; else +10k.
+-- Sam, 2026-12-09, about the team total on his own Home: "only mine. true".
+-- His own Home shows the real posted team total. Everyone else, the leaderboard, the live board and the
+-- hype bar keep the +$10,000 set in 20261208024000_team_production_plus_10k.sql.
+--
+-- Only the p_true path changes. That path was already limited to the owner with a live session
+-- (public.is_sam()), so no other caller can receive the real figure. The app asks for p_true only on the
+-- owner's Home and never while he is presenting. galaxy_hype_bar() is not touched.
 
 create or replace function public.galaxy_recognition_total(p_start date, p_end date, p_true boolean DEFAULT false)
  returns jsonb
@@ -20,8 +22,7 @@ begin
     raise exception 'Invalid reporting window' using errcode='22023';
   end if;
   select * into totals from galaxy_operations.team_policy_totals(p_start,p_end);
-  -- Sam's Home shows his true total; everyone else sees the $10K recognition add.
   return jsonb_build_object(
-    'amount', case when public.is_sam() then totals.posted_ap else totals.posted_ap+10000 end,
-    'deals', totals.team_deals);
+    'amount',case when p_true then totals.posted_ap else totals.posted_ap+10000 end,
+    'deals',totals.team_deals);
 end $function$;

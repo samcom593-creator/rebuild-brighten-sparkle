@@ -516,6 +516,18 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
                     <div><dt>Your own deals</dt><dd>Annual premium × {agent.pctUsed}% × {adv}/12 when the deal posts. A $1,200 policy pays you <span className="is-gold">{usd(agent.pctUsed * adv)}</span> up front.</dd></div>
                     <div><dt>Overrides</dt><dd>Team premium × (your {agent.pctUsed}% minus your direct report's Ethos rate) × {adv}/12 up front. <span className="is-green">Paid on their whole team.</span></dd></div>
                     {adv < 12 && <div><dt>Later months</dt><dd>{adv === 11 ? "Month 12 lands" : `Months ${adv + 1} to 12 land`} one at a time, only on policies a carrier record or the deal shows in force.</dd></div>}
+                    {data.unbacked && (
+                      <div data-testid="money-unbacked">
+                        <dt>Not counted</dt>
+                        <dd>
+                          Later months on {data.unbacked.policies.toLocaleString("en-US")} older {data.unbacked.policies === 1 ? "policy" : "policies"} with no carrier status on file.
+                          If every one is still in force that is <span className="is-green">{usd(data.unbacked.month)}</span> more this month and <span className="is-green">{usd(data.unbacked.year)}</span> this year.
+                          {data.unbacked.seenKnown >= 20 && (
+                            <> Of older policies that do have a status, {Math.round((data.unbacked.seenInForce / data.unbacked.seenKnown) * 100)}% are still in force, which makes it closer to {usd(data.unbacked.month * data.unbacked.seenInForce / data.unbacked.seenKnown)} and {usd(data.unbacked.year * data.unbacked.seenInForce / data.unbacked.seenKnown)}.</>
+                          )}
+                        </dd>
+                      </div>
+                    )}
                     <div><dt>Chargebacks</dt><dd>A policy shown lapsed or cancelled takes back the up-front money, in the period the loss was recorded.</dd></div>
                   </>
                 ) : (

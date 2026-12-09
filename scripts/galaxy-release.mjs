@@ -62,10 +62,12 @@ export function validateCandidate(pr, sha) {
 
 // GitHub takes a few seconds to apply a new commit status to a PR's merge state. Merging right after
 // posting the gate was refused as "the base branch policy prohibits the merge" (PR #313, 2026-12-09),
-// leaving the gate pending. Wait until the PR is no longer BLOCKED, up to 60 seconds.
+// leaving the gate pending. Wait until the PR is no longer BLOCKED, up to 60 seconds. While GitHub is
+// still recomputing it answers UNKNOWN, which is not a yes: merging on it was refused the same way
+// (PR #323, 2026-12-09).
 export async function gateSeen(number, { read = () => loadPR(number).mergeStateStatus, wait = ms => new Promise(r => setTimeout(r, ms)), tries = 12 } = {}) {
   for (let i = 0; i < tries; i++) {
-    if (read() !== "BLOCKED") return true;
+    if (!["BLOCKED", "UNKNOWN"].includes(read())) return true;
     await wait(5000);
   }
   return false;

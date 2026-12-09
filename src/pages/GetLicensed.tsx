@@ -27,7 +27,8 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
 import { LICENSING_COST, SCHEDULING_LINKS } from "@/lib/apexConfig";
 import { LICENSING_VIDEO } from "@/lib/licensingMedia";
-import { ONBOARDING_VIDEO } from "@/lib/onboardingMedia";
+import { LICENSED_FIRST_TAPS, ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import { TapWalkthroughVideo } from "@/components/onboarding/TapWalkthroughVideo";
 import { supabase } from "@/integrations/supabase/client";
 import { StateLicensingCosts } from "@/components/landing/StateLicensingCosts";
 import { VideoPlaybackError } from "@/components/media/VideoPlaybackError";
@@ -292,6 +293,8 @@ export default function GetLicensed() {
             </div>
           ) : null}
         </header>
+
+        <TapWalkthroughVideo film={isLicensed ? LICENSED_FIRST_TAPS : UNLICENSED_FIRST_TAPS} className="mx-auto mb-4 max-w-xl" />
 
         {/* Step 1 — canonical licensing video */}
         <GlassCard

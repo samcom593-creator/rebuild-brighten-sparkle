@@ -86,7 +86,7 @@ const STATUS_META: Record<Verdict, { color: string; icon: any; label: string; hi
   broken:        { color: "bg-red-500/10 text-red-400 border-red-500/40",             icon: XCircle,       label: "Broken",        hint: "Every logged run in the last 24h errored." },
   stale:         { color: "bg-amber-500/10 text-amber-400 border-amber-500/30",       icon: Clock,         label: "Stale",         hint: "Logged before, but nothing for over 7 days." },
   unlogged:      { color: "bg-sky-500/10 text-sky-400 border-sky-500/30",             icon: Activity,      label: "No run log",    hint: "Scheduled and enabled, but it does not write automation_run_log — this page cannot see whether it works. Not a fault." },
-  disabled:      { color: "bg-gray-500/10 text-muted-foreground border-gray-500/30",  icon: Clock,         label: "Disabled",      hint: "A cron.job row exists but active = false. It will never fire until re-enabled." },
+  disabled:      { color: "bg-muted/60 text-muted-foreground border-border",  icon: Clock,         label: "Disabled",      hint: "A cron.job row exists but active = false. It will never fire until re-enabled." },
   not_scheduled: { color: "bg-red-500/10 text-red-400 border-red-500/40",             icon: XCircle,       label: "Not scheduled", hint: "Listed in this app's registry, but there is no cron.job row for it. It only runs if you press Run Now." },
 };
 

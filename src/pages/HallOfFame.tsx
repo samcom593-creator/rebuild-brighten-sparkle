@@ -11,6 +11,7 @@
 //   5. Plaque wall — grid with click-to-detail dialog
 //   6. Plaque detail dialog — full-size, share, story
 
+import { safeSvgDataUrl } from "@/lib/svgDataUrl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -259,7 +260,7 @@ export default function HallOfFame() {
               const medal = place === 1
                 ? { label: "1st", icon: Crown, color: "text-amber-500 dark:text-amber-400", ring: "ring-amber-500/60", bg: "from-amber-500/15", badge: "bg-amber-500" }
                 : place === 2
-                ? { label: "2nd", icon: Medal, color: "text-muted-foreground dark:text-slate-300", ring: "ring-slate-400/60", bg: "from-slate-400/15", badge: "bg-slate-400" }
+                ? { label: "2nd", icon: Medal, color: "text-muted-foreground dark:text-slate-300", ring: "ring-border", bg: "from-muted/60", badge: "bg-muted-foreground/50" }
                 : { label: "3rd", icon: Medal, color: "text-orange-500 dark:text-orange-400", ring: "ring-orange-500/60", bg: "from-orange-500/15", badge: "bg-orange-500" };
               const Medallion = medal.icon;
               return (
@@ -454,7 +455,7 @@ function StatTile({ icon: Icon, label, value, loading, color, formatter }: StatT
 
 interface PlaqueCardProps { plaque: Plaque; onClick: () => void; delay: number; }
 function PlaqueCard({ plaque, onClick, delay }: PlaqueCardProps) {
-  const img = plaque.image_png_url || plaque.image_svg_url || plaque.custom_photo_url;
+  const img = safeSvgDataUrl(plaque.image_png_url || plaque.image_svg_url || plaque.custom_photo_url);
   const metric = presentPlaqueMetric(plaque);
   const milestoneDate = presentPlaqueDate({ ...plaque, milestone_date: plaque.milestone_date ?? "" });
   const cat = CATEGORY_MAP[plaque.milestone_type];
@@ -534,7 +535,7 @@ export function buildPlaqueShareUrl(
 }
 
 function PlaqueDetail({ plaque, onClose }: PlaqueDetailProps) {
-  const img = plaque.image_png_url || plaque.image_svg_url || plaque.custom_photo_url;
+  const img = safeSvgDataUrl(plaque.image_png_url || plaque.image_svg_url || plaque.custom_photo_url);
   const metric = presentPlaqueMetric(plaque);
   const milestoneDate = presentPlaqueDate({ ...plaque, milestone_date: plaque.milestone_date ?? "" });
   const cat = CATEGORY_MAP[plaque.milestone_type];

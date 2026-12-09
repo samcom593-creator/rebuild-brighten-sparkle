@@ -23,6 +23,7 @@ import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, lea
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
 import { AccessSummary, AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { AgentDropBrief } from "@/components/leads/AgentDropBrief";
+import "@/components/leads/lead-manager.css";
 import {
   PACK_SIZE_CHOICES, POOL_FLAGS, POOL_TIERS, describeDrop, parseDropRoster, recentRecipients,
   type AgentDropMemory, type DropRecipe, type PoolKey,
@@ -77,6 +78,18 @@ const POOLS: { key: PoolKey; label: string; icon: typeof Layers; blurb: string }
 ];
 
 const POOL_LABEL = Object.fromEntries(POOLS.map((entry) => [entry.key, entry.label])) as Record<PoolKey, string>;
+
+/** Each pool's colour on its tile (HSL parts): red brand, green, blue, violet. */
+const POOL_HUE: Record<PoolKey, string> = { marketing: "356 92% 60%", dialer: "145 90% 47%", rewrite: "210 90% 60%", winback: "280 80% 65%" };
+const TIER_NAME: Record<string, string> = { pos: "POS", F: "Fresh" };
+const TIER_ORDER = ["S", "pos", "A", "B", "F", "C", "D"];
+/** The tiers a pool holds, biggest first, for the coloured bar on its tile. */
+function tierMix(byTier: Record<string, number> | undefined): [string, number][] {
+  return TIER_ORDER.filter((t) => (byTier?.[t] ?? 0) > 0).map((t) => [t, byTier![t]] as [string, number]).sort((a, b) => b[1] - a[1]);
+}
+const compactFmt = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+/** 189,349 reads as 189.3K: the tile is for a glance, the exact number is on hover and in the preview. */
+const compactCount = (n: number) => (n < 10_000 ? n.toLocaleString() : compactFmt.format(n));
 
 type PoolCounts = {
   total: number;
@@ -329,7 +342,7 @@ export default function LeadManager() {
 /** Owner switchboard: each person's dialer login and their leads, on or off. */
 function LeadAccessSwitches() {
   return (
-    <div className="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
       <PageHeader title="Dialer and lead switches" subtitle="Switch a person’s ReadyMode login and their Galaxy leads on or off." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Back to Lead Manager</Link></Button>
       <AccessSwitchboard />
@@ -733,9 +746,9 @@ function LeadAssignmentWorkspace() {
       </div>
 
       {/* WHO: the agent comes first, because who it is for decides the states. */}
-      <Card id="drop-who" className="scroll-mt-24">
+      <Card id="drop-who" className="lm-card scroll-mt-24">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Who gets the leads</CardTitle>
+          <CardTitle className="flex items-center gap-2.5 text-base"><span className="lm-step" aria-hidden="true">1</span>Who gets the leads</CardTitle>
           <p className="text-sm text-muted-foreground">Tap a name. Their usual states are filled in for you.</p>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -749,7 +762,7 @@ function LeadAssignmentWorkspace() {
                     aria-pressed={on} disabled={assign.isPending} onClick={() => pickAgent(row)}
                     title={unworked > 0 ? `${unworked.toLocaleString()} leads not called yet` : "No uncalled leads"}>
                     {row.display_name}
-                    <span className="ml-1.5 text-xs tabular-nums opacity-70">{unworked > 0 ? `${unworked.toLocaleString()} left` : "0 left"}</span>
+                    <span className={cn("lm-left", unworked > 0 ? "lm-left--some" : "lm-left--none")}>{unworked > 0 ? `${unworked.toLocaleString()} left` : "0 left"}</span>
                   </Button>
                 );
               })}
@@ -813,10 +826,13 @@ function LeadAssignmentWorkspace() {
         </CardContent>
       </Card>
 
-      <section aria-label="POS inventory" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-card p-3">
-        <div>
-          <h2 className="font-semibold">POS inventory</h2>
-          <p className="text-sm text-muted-foreground">Preview and assign POS leads by source, state and availability.</p>
+      <section aria-label="POS inventory" className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex items-center gap-2.5">
+          <span className="lm-step" aria-hidden="true">2</span>
+          <div>
+            <h2 className="font-semibold">Pick a pool</h2>
+            <p className="text-sm text-muted-foreground">Or jump straight to POS inventory.</p>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
@@ -829,33 +845,36 @@ function LeadAssignmentWorkspace() {
         {POOLS.map((p) => {
           const on = pool === p.key;
           const Icon = p.icon;
+          const mix = tierMix(totals[p.key]?.by_tier);
+          const mixTotal = mix.reduce((sum, [, n]) => sum + n, 0) || 1;
           return (
             <button
               key={p.key}
               type="button"
               onClick={() => { if (pool !== p.key) selectPool(p.key); }}
               aria-pressed={on}
-              className={cn(
-                "flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-colors",
-                on ? "border-primary bg-primary/10" : "border-border/60 bg-card hover:bg-muted/40",
-              )}
+              className="lm-pool"
+              style={{ "--lm-pool": POOL_HUE[p.key] } as React.CSSProperties}
             >
               <div className="flex w-full items-center justify-between">
-                <Icon className={cn("h-4 w-4", on ? "text-primary" : "text-muted-foreground")} />
-                <span className="text-lg font-bold tabular-nums">
-                  {totals[p.key]?.total.toLocaleString() ?? "—"}
+                <span className="lm-pool__icon"><Icon className="h-4 w-4" /></span>
+                <span className="lm-pool__total" title={totals[p.key]?.total.toLocaleString()}>
+                  {totals[p.key] ? compactCount(totals[p.key].total) : "—"}
                 </span>
               </div>
-              <span className="text-sm font-medium">{p.label}</span>
+              <span className="text-sm font-semibold">{p.label}</span>
               <span className="text-xs text-muted-foreground">{p.blurb}</span>
-              {totals[p.key] && Object.keys(totals[p.key].by_tier).length > 0 && (
-                <span className="mt-0.5 flex flex-wrap gap-x-2 text-[10px] tabular-nums text-muted-foreground">
-                  {["S", "pos", "A", "B", "F", "C", "D"].filter((t) => (totals[p.key].by_tier[t] ?? 0) > 0).map((t) => (
-                    <span key={t}>
-                      <span className="font-semibold text-foreground/80">{t === "pos" ? "POS" : t === "F" ? "Fresh" : t}</span> {totals[p.key].by_tier[t].toLocaleString()}
-                    </span>
-                  ))}
-                </span>
+              {mix.length > 0 && (
+                <>
+                  <span className="lm-tierbar" aria-hidden="true">
+                    {mix.map(([t, n]) => <span key={t} className={`lm-tier--${t}`} style={{ width: `${Math.max(3, (n / mixTotal) * 100)}%` }} />)}
+                  </span>
+                  <span className="lm-tierkey">
+                    {mix.slice(0, 3).map(([t, n]) => (
+                      <span key={t}><i className={`lm-tier--${t}`} />{TIER_NAME[t] ?? t} {compactCount(n)}</span>
+                    ))}
+                  </span>
+                </>
               )}
             </button>
           );
@@ -866,10 +885,10 @@ function LeadAssignmentWorkspace() {
       )}
 
       {/* FILTER + PREVIEW */}
-      <Card>
+      <Card className="lm-card">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-3">
           <div>
-            <CardTitle className="text-base">Filter the {POOLS.find((p) => p.key === pool)?.label} pool</CardTitle>
+            <CardTitle className="flex items-center gap-2.5 text-base"><span className="lm-step" aria-hidden="true">3</span>Filter the {POOLS.find((p) => p.key === pool)?.label} pool</CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{filterCount ? `${filterCount} active filter${filterCount === 1 ? "" : "s"}` : "Start with tier, state and age. Add work history when needed."}</p>
           </div>
           {filterCount > 0 && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}><RotateCcw className="mr-2 h-4 w-4" />Reset filters</Button>}
@@ -1073,9 +1092,9 @@ function LeadAssignmentWorkspace() {
       </Card>
 
       {/* DROP TO AGENT */}
-      <Card id="drop-lead-pack" tabIndex={-1} className="scroll-mt-24">
+      <Card id="drop-lead-pack" tabIndex={-1} className="lm-card scroll-mt-24">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Drop into an agent's portal</CardTitle>
+          <CardTitle className="flex items-center gap-2.5 text-base"><span className="lm-step" aria-hidden="true">4</span>Drop into an agent's portal</CardTitle>
           <p className="text-sm text-muted-foreground" data-testid="drop-line">{dropLine}</p>
         </CardHeader>
         <CardContent className="space-y-3">

@@ -261,6 +261,7 @@
   "dedupe_applications_by_email": "jsonb",
   "detect_milestone_verge": "jsonb",
   "dialer_access_board": "jsonb",
+  "dialer_access_check": "jsonb",
   "dialer_access_set": "jsonb",
   "discord_audit_ok": "boolean",
   "discord_route": "jsonb",

@@ -50,6 +50,25 @@ describe("AccessSwitchboard", () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("lead_view_pause_set", { p_user: "u-cha", p_on: true }));
   });
 
+  it("says whether a switched-on login really signs in, and tests one on request", async () => {
+    rpc.mockImplementation((fn: string) => Promise.resolve(fn === "dialer_access_board" ? { data: [
+      row({ uid: 119, login: "Edwin", kind: "Agent", name: "Edwin Ac-lumor", user_id: "u-ed", allowed: true, actual: "on", leads_paused: false,
+        signin_ok: false, signin_checked_at: new Date().toISOString(), signin_detail: "Does not sign in, even with a new password.", signin_login: "EdwinAcLumor", has_password: true }),
+      row({ uid: 132, login: "Giovannie", kind: "Agent", name: "Giovannie Scott-Ortiz", user_id: "u-gio", allowed: true, actual: "on", leads_paused: false,
+        signin_ok: true, signin_checked_at: new Date().toISOString(), signin_detail: "Signs in.", has_password: true }),
+      row({ uid: 50, login: "wendell", kind: "Agent", name: "Wendell", user_id: "u-wen", allowed: false, actual: "off", leads_paused: false }),
+      row({ uid: 10, login: "Manager", kind: "Admin", name: "Manager", allowed: true, actual: "on" }),
+    ], error: null } : { data: {}, error: null }));
+    show(<AccessSwitchboard />);
+    expect(await screen.findByText(/Does not sign in, even with a new password\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Signs in\. \(checked/)).toBeInTheDocument();
+    expect(screen.getByText("signs in as “EdwinAcLumor”")).toBeInTheDocument();
+    // only agent logins that are on can be tested: not the off one, not the admin one
+    expect(screen.getAllByTestId("test-login")).toHaveLength(2);
+    fireEvent.click(screen.getByLabelText("Test the dialer login for Edwin Ac-lumor"));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("dialer_access_check", { p_uid: 119 }));
+  });
+
   it("shows nothing to switch when the database says owner only", async () => {
     rpc.mockImplementation(() => Promise.resolve({ data: null, error: { message: "Owner only." } }));
     show(<><AccessSummary /><AccessSwitchboard /></>);

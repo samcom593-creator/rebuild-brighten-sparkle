@@ -3440,6 +3440,18 @@
         "raw": ""
       }
     ],
+    "dialer_access_check": [
+      {
+        "all": [
+          "p_uid"
+        ],
+        "required": [
+          "p_uid"
+        ],
+        "unnamed": false,
+        "raw": "p_uid integer"
+      }
+    ],
     "dialer_access_set": [
       {
         "all": [

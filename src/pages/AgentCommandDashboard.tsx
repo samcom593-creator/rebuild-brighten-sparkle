@@ -437,7 +437,7 @@ export default function AgentCommandDashboard() {
       : { to: "/dashboard/my-leads", label: "Work my leads" };
 
   return (
-    <div className="page-enter px-4 sm:px-6 pb-24 space-y-5">
+    <div className="page-enter px-4 sm:px-6 pb-6 space-y-5">
       {/* ── HERO ─────────────────────────────────────────────── */}
       <PageHeader
         eyebrow={`${stats?.agent_code ?? "—"} · ${stats?.license_status ?? "unlicensed"}`}
@@ -473,72 +473,6 @@ export default function AgentCommandDashboard() {
           </Button>
         }
       />
-
-      {agentId && <SalesTrainingGuidance agentId={agentId} />}
-
-      {/* This is the real post-login destination. Keep the complete launch
-          roadmap here—not only on the retired legacy portal—so every new
-          producer sees the next required action before production widgets. */}
-      {/* First login: welcome + the ONE next action, before the full stepper. */}
-      {agentId && <FirstLoginGuide agentId={agentId} />}
-
-      {agentId && <JoinYourTeam agentId={agentId} />}
-
-      {agentId && <AgentOnboardingStepper agentId={agentId} />}
-
-      {/* ── NEXT STEP CARD — what's the next concrete move ───── */}
-      {agentId && <NextStepCard agent_id={agentId} />}
-
-      <MyDailyStandard />
-
-      {agentId && (
-        <GlassCard className="flex flex-wrap items-center justify-between gap-2 p-4">
-          <h2 className="flex items-center gap-2 text-sm font-bold"><Phone className="h-4 w-4" aria-hidden /> Today’s dialer activity</h2>
-          {dialerToday.isError ? (
-            <p role="status" className="text-sm">Could not load calls.{" "}
-              <button className="font-semibold underline" type="button" onClick={() => void dialerToday.refetch()}>Retry</button>
-            </p>
-          ) : dialerToday.data ? (
-            <p className="text-sm text-muted-foreground">
-              <strong className="text-foreground">{dialerToday.data.dialer_calls.toLocaleString()} dialer calls</strong>
-              {" · "}{dialerToday.data.calls.toLocaleString()} ReadyMode calls synced
-            </p>
-          ) : <p className="text-sm text-muted-foreground">Loading today’s calls…</p>}
-        </GlassCard>
-      )}
-
-      {agentId && meAgent?.license_status !== "licensed" ? (
-        <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-bold">Update your licensing roadmap</p>
-            <p className="text-xs text-muted-foreground">
-              Tap the milestone you reached: course, exam, fingerprints, or waiting on the license.
-            </p>
-          </div>
-          <LicenseProgressSelector
-            agentId={agentId}
-            currentProgress={(meAgent.license_progress || "unlicensed") as any}
-            onProgressUpdated={() => {
-              queryClient.invalidateQueries({ queryKey: ["me-agent-row", user.id] });
-              queryClient.invalidateQueries({ queryKey: ["cc-self", agentId] });
-            }}
-          />
-        </GlassCard>
-      ) : null}
-
-      {/* Free Leads qualification — the same card the AgentProfileDrawer shows
-          Sam, pointed at the agent's own row. Status only; the referral-link
-          and licensing controls already live on this page, so nothing else
-          from the drawer's stack comes with it. */}
-      {agentId && <RecruiterBountyCard agentId={agentId} />}
-      {agentId && <FreeLeadsStatusCard agentId={agentId} />}
-
-      {/* ── P3: MY REFERRAL LINK ─────────────────────────────────── */}
-      <MyReferralLinkCard />
-
-      {/* ── 4 KPI TILES ───────────────────────────────────────── */}
-      {/* MP-303: this agent's production goal + pace + projected income. */}
-      <GoalTrackerCard agentId={agentId} scope="personal" />
 
       {/* ── PRODUCTION BOARD ──────────────────────────────────── */}
       {/* Sam 2026-12-08: "the analytics looked kind of cheap... I like graphs way more." The four KPI tiles, the
@@ -688,6 +622,72 @@ export default function AgentCommandDashboard() {
           </div>
         </GlassCard>
       </div>
+
+      {agentId && <SalesTrainingGuidance agentId={agentId} />}
+
+      {/* This is the real post-login destination. Keep the complete launch
+          roadmap here—not only on the retired legacy portal—so every new
+          producer sees the next required action before production widgets. */}
+      {/* First login: welcome + the ONE next action, before the full stepper. */}
+      {agentId && <FirstLoginGuide agentId={agentId} />}
+
+      {agentId && <JoinYourTeam agentId={agentId} />}
+
+      {agentId && <AgentOnboardingStepper agentId={agentId} />}
+
+      {/* ── NEXT STEP CARD — what's the next concrete move ───── */}
+      {agentId && <NextStepCard agent_id={agentId} />}
+
+      <MyDailyStandard />
+
+      {agentId && (
+        <GlassCard className="flex flex-wrap items-center justify-between gap-2 p-4">
+          <h2 className="flex items-center gap-2 text-sm font-bold"><Phone className="h-4 w-4" aria-hidden /> Today’s dialer activity</h2>
+          {dialerToday.isError ? (
+            <p role="status" className="text-sm">Could not load calls.{" "}
+              <button className="font-semibold underline" type="button" onClick={() => void dialerToday.refetch()}>Retry</button>
+            </p>
+          ) : dialerToday.data ? (
+            <p className="text-sm text-muted-foreground">
+              <strong className="text-foreground">{dialerToday.data.dialer_calls.toLocaleString()} dialer calls</strong>
+              {" · "}{dialerToday.data.calls.toLocaleString()} ReadyMode calls synced
+            </p>
+          ) : <p className="text-sm text-muted-foreground">Loading today’s calls…</p>}
+        </GlassCard>
+      )}
+
+      {agentId && meAgent?.license_status !== "licensed" ? (
+        <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-bold">Update your licensing roadmap</p>
+            <p className="text-xs text-muted-foreground">
+              Tap the milestone you reached: course, exam, fingerprints, or waiting on the license.
+            </p>
+          </div>
+          <LicenseProgressSelector
+            agentId={agentId}
+            currentProgress={(meAgent.license_progress || "unlicensed") as any}
+            onProgressUpdated={() => {
+              queryClient.invalidateQueries({ queryKey: ["me-agent-row", user.id] });
+              queryClient.invalidateQueries({ queryKey: ["cc-self", agentId] });
+            }}
+          />
+        </GlassCard>
+      ) : null}
+
+      {/* Free Leads qualification — the same card the AgentProfileDrawer shows
+          Sam, pointed at the agent's own row. Status only; the referral-link
+          and licensing controls already live on this page, so nothing else
+          from the drawer's stack comes with it. */}
+      {agentId && <RecruiterBountyCard agentId={agentId} />}
+      {agentId && <FreeLeadsStatusCard agentId={agentId} />}
+
+      {/* ── P3: MY REFERRAL LINK ─────────────────────────────────── */}
+      <MyReferralLinkCard />
+
+      {/* ── 4 KPI TILES ───────────────────────────────────────── */}
+      {/* MP-303: this agent's production goal + pace + projected income. */}
+      <GoalTrackerCard agentId={agentId} scope="personal" />
 
       {/* ── ACTIVITY + GOAL PACE + STANDING (3-up) ─────────────── */}
       <div className="grid gap-3 lg:grid-cols-3">

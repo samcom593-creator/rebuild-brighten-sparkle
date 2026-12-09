@@ -10,10 +10,16 @@
  *
  * Dates are plain YYYY-MM-DD strings in the business time zone; all date math runs in UTC so a browser's own
  * zone can never move a deal to another day.
+ *
+ * Advance terms (Sam, 2026-12-09): a deal pays the up-front months when it posts ("direct", "override", "gap");
+ * the months after that arrive one a month while the policy is shown in force ("direct_trail",
+ * "override_trail"). The server sets the length; it is sent as advanceMonths to the owner's screens only and
+ * agents are never shown it, so nothing agent-facing in this file or the board may state it.
  */
 
 export type MoneyKind =
-  | "direct" | "override" | "gap" | "cb_direct" | "cb_override" | "referral" | "referral_pending" | "would_pay";
+  | "direct" | "override" | "gap" | "direct_trail" | "override_trail"
+  | "cb_direct" | "cb_override" | "referral" | "referral_pending" | "would_pay";
 
 export interface MoneyRow {
   d: string; kind: MoneyKind; seller: string | null; via: string | null;
@@ -24,6 +30,8 @@ export interface MoneyAgent {
   id: string; name: string | null; pct: number | null; pctUsed: number; provenance: string;
   ethosLevel: string | null; sheetLevel: string | null;
   licensed: boolean; ethosContract: boolean; referralLane: boolean; downline: number;
+  /** Months paid up front. Only the owner's screens are sent it; null for every agent. */
+  advanceMonths: number | null;
 }
 
 export interface MoneyRecent {
@@ -43,6 +51,8 @@ export type MoneyMode = "gross" | "net";
 export interface MoneyTotals {
   direct: number; override: number; referral: number; referralPending: number; wouldPay: number;
   chargebacks: number; gross: number; net: number; deals: number; ownAp: number; teamAp: number;
+  /** The part of direct / override that is later-month money from earlier deals still in force. */
+  directLater: number; overrideLater: number;
 }
 
 export interface MoneyPeriod { start: string; end: string; label: string; partial: boolean }
@@ -55,7 +65,7 @@ export const WORK_HOURS_PER_DAY = 8;
 export const RATE_DAYS = 30;
 /** Shown when a name cannot be resolved. Never a word: a word reads as a real person. Same mark as AGENT_NAME_FALLBACK. */
 export const NO_NAME = "—";
-const KINDS = new Set(["direct", "override", "gap", "cb_direct", "cb_override", "referral", "referral_pending", "would_pay"]);
+const KINDS = new Set(["direct", "override", "gap", "direct_trail", "override_trail", "cb_direct", "cb_override", "referral", "referral_pending", "would_pay"]);
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
 
@@ -101,6 +111,7 @@ export function parseMoneyBoard(raw: unknown): MoneyBoardData | null {
       ethosLevel: str(a.ethos_level), sheetLevel: str(a.sheet_level),
       licensed: a.licensed === true, ethosContract: a.ethos_contract === true, referralLane: a.referral_lane === true,
       downline: num(a.downline),
+      advanceMonths: typeof a.advance_months === "number" && a.advance_months > 0 && a.advance_months <= 12 ? a.advance_months : null,
     },
     rows, people, recent,
   };
@@ -161,6 +172,7 @@ export const perHour = (amount: number, start: string, end: string, firstDay?: s
 // ---------- totals ----------
 export const EMPTY_TOTALS: MoneyTotals = {
   direct: 0, override: 0, referral: 0, referralPending: 0, wouldPay: 0, chargebacks: 0, gross: 0, net: 0, deals: 0, ownAp: 0, teamAp: 0,
+  directLater: 0, overrideLater: 0,
 };
 
 function add(t: MoneyTotals, r: MoneyRow) {
@@ -168,6 +180,9 @@ function add(t: MoneyTotals, r: MoneyRow) {
     case "direct": t.direct += r.amount; t.deals += r.n; t.ownAp += r.ap; break;
     case "override": t.override += r.amount; t.teamAp += r.ap; break;
     case "gap": t.override += r.amount; t.teamAp += r.ap; break;
+    // Later months of a deal already counted: money only, never a second deal or its premium again.
+    case "direct_trail": t.direct += r.amount; t.directLater += r.amount; break;
+    case "override_trail": t.override += r.amount; t.overrideLater += r.amount; break;
     case "cb_direct": case "cb_override": t.chargebacks += r.amount; break;
     case "referral": t.referral += r.amount; t.deals += r.n; t.ownAp += r.ap; break;
     case "referral_pending": t.referralPending += r.amount; t.deals += r.n; t.ownAp += r.ap; break;
@@ -367,19 +382,109 @@ export function changeText(now: number, before: number, unit = ""): string | nul
   return `${diff >= 0 ? "+" : "-"}${usd(Math.abs(diff))}${unit}`;
 }
 
+// ---------- pace ----------
+export interface MoneyPacePoint {
+  d: string; day: number;
+  /** Money in so far this month, through this day. null after today. */
+  actual: number | null;
+  /** Where the month is heading: today's total, then every work day left at the recent pace. null before today. */
+  projected: number | null;
+  /** Last month's running total on the same day of the month. null past the end of a shorter month. */
+  before: number | null;
+}
+export interface MoneyPace {
+  asOf: string; monthLabel: string; monthShort: string; lastMonthLabel: string; lastMonthShort: string; yearLabel: string;
+  /** In so far this month and this year. */
+  soFar: number; yearSoFar: number;
+  /** Where this month and this year finish at the recent pace. month is the same figure paceFor gives. */
+  month: number; year: number;
+  /** The next twelve months at the same pace. */
+  nextYear: number;
+  /** Dollars per work day over the last 30 days, and what that covers. */
+  perWorkDay: number; rateDays: number; workDaysLeft: number;
+  /** The whole of last month, and last month through the same day. */
+  lastMonth: number; lastMonthToDate: number;
+  /** This month's finish, split the way the board splits money. own + override - chargebacks (net only) = month. */
+  parts: { own: number; override: number; chargebacks: number };
+  points: MoneyPacePoint[];
+}
+
+/**
+ * The month in progress as a running total, day by day, with where it finishes: what is already in, plus every
+ * work day left at the pace of the last 30 days (the rule paceFor uses, so the two never disagree).
+ */
+export function paceSeries(rows: readonly MoneyRow[], asOf: string, firstDay: string | null, mode: MoneyMode): MoneyPace {
+  const start = monthStart(asOf); const end = monthEnd(asOf);
+  const lastStart = addMonths(start, -1); const lastEnd = monthEnd(lastStart);
+  const from = startedAt(addDays(asOf, 1 - RATE_DAYS), firstDay);
+  const rateDays = Math.max(workDays(from, asOf), 1);
+  const recent = totalsBetween(rows, from, asOf);
+  const perWorkDay = amountOf(recent, mode) / rateDays;
+  const left = (to: string) => workDays(addDays(asOf, 1), to);
+
+  const byDay = new Map<string, MoneyTotals>();
+  for (const r of rows) {
+    if (r.d < lastStart || r.d > asOf) continue;
+    let t = byDay.get(r.d);
+    if (!t) { t = { ...EMPTY_TOTALS }; byDay.set(r.d, t); }
+    add(t, r);
+  }
+  const on = (d: string) => { const t = byDay.get(d); return t ? amountOf(finish(t), mode) : 0; };
+
+  const now = totalsBetween(rows, start, asOf);
+  const soFar = amountOf(now, mode);
+  const days = Math.round((toMs(end) - toMs(start)) / DAY_MS) + 1;
+  const points: MoneyPacePoint[] = [];
+  let running = 0; let runningBefore = 0; let lastMonthToDate = 0;
+  for (let i = 0; i < days; i += 1) {
+    const d = addDays(start, i); const b = addDays(lastStart, i);
+    if (d <= asOf) running += on(d);
+    if (b <= lastEnd) runningBefore += on(b);
+    if (d === asOf) lastMonthToDate = runningBefore;
+    points.push({
+      d, day: i + 1,
+      actual: d <= asOf ? running : null,
+      projected: d >= asOf ? soFar + left(d) * perWorkDay : null,
+      before: b <= lastEnd ? runningBefore : null,
+    });
+  }
+  const yearSoFar = amountOf(totalsBetween(rows, yearStart(asOf), asOf), mode);
+  const own = (t: MoneyTotals) => t.direct + t.referral + t.referralPending;
+  const lane = (pick: (t: MoneyTotals) => number) => pick(now) + left(end) * (pick(recent) / rateDays);
+  return {
+    asOf, monthLabel: FMT_MONTH.format(at(start)), monthShort: FMT_MONTH_SHORT.format(at(start)),
+    lastMonthLabel: FMT_MONTH.format(at(lastStart)), lastMonthShort: FMT_MONTH_SHORT.format(at(lastStart)), yearLabel: asOf.slice(0, 4),
+    soFar, yearSoFar,
+    month: soFar + left(end) * perWorkDay,
+    year: yearSoFar + left(yearEnd(asOf)) * perWorkDay,
+    nextYear: perWorkDay * left(addDays(asOf, 365)),
+    perWorkDay, rateDays, workDaysLeft: left(end),
+    lastMonth: amountOf(totalsBetween(rows, lastStart, lastEnd), mode), lastMonthToDate,
+    parts: { own: lane(own), override: lane((t) => t.override), chargebacks: mode === "net" ? lane((t) => t.chargebacks) : 0 },
+    points,
+  };
+}
+
 // ---------- overrides ----------
-export interface OverrideLine { id: string; name: string; amount: number; ap: number; deals: number; spread: number; lost: number }
+export interface OverrideLine {
+  id: string; name: string; amount: number; ap: number; deals: number; spread: number; lost: number;
+  /** The part of amount that is later-month money from earlier deals. */
+  later: number;
+  /** Credited across a partner agency, not through one of the earner's own direct reports. */
+  partner: boolean;
+}
 
 /** Override money in a range, grouped by the direct report it comes through. */
 export function overridesByReport(rows: readonly MoneyRow[], start: string, end: string, people: Record<string, string>): OverrideLine[] {
   const by = new Map<string, OverrideLine>();
   for (const r of rows) {
     if (r.d < start || r.d > end) continue;
-    if (r.kind !== "override" && r.kind !== "gap" && r.kind !== "cb_override") continue;
+    if (r.kind !== "override" && r.kind !== "gap" && r.kind !== "override_trail" && r.kind !== "cb_override") continue;
     const id = r.via ?? "unknown";
-    const line = by.get(id) ?? { id, name: people[id] ?? (r.kind === "gap" ? "Partner agency" : NO_NAME), amount: 0, ap: 0, deals: 0, spread: 0, lost: 0 };
+    const line = by.get(id) ?? { id, name: people[id] ?? (r.kind === "gap" ? "Partner agency" : NO_NAME), amount: 0, ap: 0, deals: 0, spread: 0, lost: 0, later: 0, partner: false };
     if (r.kind === "cb_override") line.lost += r.amount;
-    else { line.amount += r.amount; line.ap += r.ap; line.deals += r.n; line.spread = Math.max(line.spread, r.rate); }
+    else if (r.kind === "override_trail") { line.amount += r.amount; line.later += r.amount; line.spread = Math.max(line.spread, r.rate); }
+    else { line.amount += r.amount; line.ap += r.ap; line.deals += r.n; line.spread = Math.max(line.spread, r.rate); if (r.kind === "gap") line.partner = true; }
     by.set(id, line);
   }
   return [...by.values()].filter((l) => l.amount > 0 || l.lost > 0).sort((a, b) => b.amount - a.amount);
@@ -389,9 +494,10 @@ export function overridesByReport(rows: readonly MoneyRow[], start: string, end:
 export function overridesBySeller(rows: readonly MoneyRow[], start: string, end: string, people: Record<string, string>): OverrideLine[] {
   const by = new Map<string, OverrideLine>();
   for (const r of rows) {
-    if (r.d < start || r.d > end || r.kind !== "override" || !r.seller) continue;
-    const line = by.get(r.seller) ?? { id: r.seller, name: people[r.seller] ?? NO_NAME, amount: 0, ap: 0, deals: 0, spread: 0, lost: 0 };
-    line.amount += r.amount; line.ap += r.ap; line.deals += r.n; line.spread = Math.max(line.spread, r.rate);
+    if (r.d < start || r.d > end || (r.kind !== "override" && r.kind !== "override_trail") || !r.seller) continue;
+    const line = by.get(r.seller) ?? { id: r.seller, name: people[r.seller] ?? NO_NAME, amount: 0, ap: 0, deals: 0, spread: 0, lost: 0, later: 0, partner: false };
+    line.amount += r.amount; line.spread = Math.max(line.spread, r.rate);
+    if (r.kind === "override_trail") line.later += r.amount; else { line.ap += r.ap; line.deals += r.n; }
     by.set(r.seller, line);
   }
   return [...by.values()].sort((a, b) => b.amount - a.amount);

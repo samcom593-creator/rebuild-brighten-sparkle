@@ -23,6 +23,7 @@ import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, lea
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
 import { AccessSummary, AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { LeadScoreboard } from "@/components/leads/LeadScoreboard";
+import { DealProof } from "@/components/leads/DealProof";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { formatTimeAgo } from "@/lib/dateUtils";
@@ -363,6 +364,7 @@ function LeadWorkQueue() {
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool-tiles"] });
       }} />
+      <DealProof />
       <HolderBoard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });

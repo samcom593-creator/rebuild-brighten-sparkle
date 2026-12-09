@@ -89,6 +89,7 @@ import { formatEnumLabel } from "@/lib/formatEnumLabel";
 import { toast } from "sonner";
 import { startPhoneCall, startSmsThread } from "@/lib/phone";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 
 interface AgentRow {
   id: string;
@@ -738,6 +739,8 @@ const qnum = (v: number | string | null | undefined): number | null => {
                 Edit profile and login
               </Button>
             )}
+
+            <IpProduction agentId={agent.id} />
 
             {/* MP-CARRIER-BOOK-TRUTH: the live Ethos + Combined book, policy by policy — first thing on tap. */}
             <AgentCarrierBookPanel agentId={agent.id} />

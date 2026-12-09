@@ -407,6 +407,18 @@
         "raw": "p_agent_id uuid"
       }
     ],
+    "agent_ip_production": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
     "agent_launch_details": [
       {
         "all": [

@@ -1,3 +1,4 @@
+import { LeadTrainingCheckIn } from "@/components/leads/LeadTrainingCheckIn";
 import { parseHealthReport, summarizeHealth } from "../../supabase/functions/_shared/system-health-report";
 import { lazy, Suspense, useState, type ElementType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -1007,6 +1008,7 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
@@ -1037,6 +1039,7 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
@@ -1060,6 +1063,7 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />

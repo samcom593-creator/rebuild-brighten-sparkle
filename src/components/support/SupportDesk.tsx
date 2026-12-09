@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { BUG_SUBJECT_PREFIX, bugReportDetails, bugReportSubject, readBugReportContext } from "@/lib/bugReportContext";
 import { cn } from "@/lib/utils";
 
 interface SupportRequest {
@@ -64,13 +65,16 @@ function SupportReply({
   );
 }
 
-export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false }: { leadPackRequest?: boolean; caseDesignRequest?: boolean }) {
+export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false, bugReport = false }: { leadPackRequest?: boolean; caseDesignRequest?: boolean; bugReport?: boolean }) {
   const { user, isAdmin } = useAuth();
   const brand = useBrand();
   const queryClient = useQueryClient();
   const initialSubject = leadPackRequest ? LEAD_PACK_SUBJECT : caseDesignRequest ? "Case design help" : "";
   const [category, setCategory] = useState(leadPackRequest ? "other" : caseDesignRequest ? "sales_deals" : "website");
-  const [priority, setPriority] = useState("normal");
+  const [priority, setPriority] = useState(bugReport ? "high" : "normal");
+  // Read once: the page they came from, their device and the build, attached to a bug report for them.
+  const [bugContext] = useState(readBugReportContext);
+  const [bugPage, setBugPage] = useState(bugContext.page);
   const [subject, setSubject] = useState(initialSubject);
   const [details, setDetails] = useState("");
 
@@ -87,15 +91,18 @@ export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false
   const submit = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.rpc("apex_submit_support_request" as never, {
-        p_category: category, p_subject: subject.trim(), p_details: details.trim(), p_priority: priority,
+        p_category: category,
+        p_subject: bugReport ? bugReportSubject(bugPage) : subject.trim(),
+        p_details: bugReport ? bugReportDetails(details, bugPage, bugContext) : details.trim(),
+        p_priority: priority,
       } as never);
       if (error) throw error;
     },
     onSuccess: async () => {
-      setSubject(initialSubject); setDetails(""); setPriority("normal");
+      setSubject(initialSubject); setDetails(""); setPriority(bugReport ? "high" : "normal");
       await queryClient.invalidateQueries({ queryKey: ["apex-support-requests"] });
       await queryClient.invalidateQueries({ queryKey: ["admin-operations-command-center"] });
-      toast.success(`Request sent to ${brand.shortName} support`);
+      toast.success(bugReport ? "Bug report sent. You can follow it under My requests." : `Request sent to ${brand.shortName} support`);
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not send request"),
   });
@@ -115,21 +122,29 @@ export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not update request"),
   });
 
-  const canSubmit = subject.trim().length >= 3 && details.trim().length >= 10;
+  const canSubmit = (bugReport || subject.trim().length >= 3) && details.trim().length >= 10;
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,430px)_minmax(0,1fr)]">
       <Card className="h-fit">
         <CardContent className="space-y-4 p-5">
           <div>
-            <h2 className="text-base font-semibold">{leadPackRequest ? "Request a lead pack" : caseDesignRequest ? "Request case design help" : `Ask ${brand.shortName}`}</h2>
+            <h2 className="text-base font-semibold">{bugReport ? "Report a bug" : leadPackRequest ? "Request a lead pack" : caseDesignRequest ? "Request case design help" : `Ask ${brand.shortName}`}</h2>
             <p className="text-xs text-muted-foreground">
-              {leadPackRequest
-                ? "Tell us what you need. Check My requests for availability and assignment updates."
-                : "Send a tracked request to the support team."}
+              {bugReport
+                ? "Say what broke in your own words. The page, your device and the app version are attached for you."
+                : leadPackRequest
+                  ? "Tell us what you need. Check My requests for availability and assignment updates."
+                  : "Send a tracked request to the support team."}
             </p>
           </div>
-          {!leadPackRequest && (
+          {bugReport && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5"><Label htmlFor="bug-page">Which page?</Label><Input id="bug-page" value={bugPage} maxLength={140} onChange={(event) => setBugPage(event.target.value)} placeholder="Example: My Leads" /></div>
+              <div className="space-y-1.5"><Label>How bad is it?</Label><Select value={priority} onValueChange={setPriority}><SelectTrigger aria-label="How bad is it"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="normal">I can work around it</SelectItem><SelectItem value="high">It slows me down</SelectItem><SelectItem value="urgent">I am blocked right now</SelectItem></SelectContent></Select></div>
+            </div>
+          )}
+          {!leadPackRequest && !bugReport && (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5"><Label>Area</Label><Select value={category} onValueChange={setCategory}><SelectTrigger aria-label="Support request area"><SelectValue /></SelectTrigger><SelectContent>{CATEGORIES.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
@@ -139,12 +154,12 @@ export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false
             </>
           )}
           <div className="space-y-1.5">
-            <Label htmlFor="support-details">{leadPackRequest ? "What pack and how many leads?" : caseDesignRequest ? "What do you need help designing?" : "What happened?"}</Label>
+            <Label htmlFor="support-details">{bugReport ? "What went wrong?" : leadPackRequest ? "What pack and how many leads?" : caseDesignRequest ? "What do you need help designing?" : "What happened?"}</Label>
             <Textarea id="support-details" value={details} maxLength={5000} rows={6}
               onChange={(event) => setDetails(event.target.value)}
-              placeholder={leadPackRequest ? "Example: 25 A leads in Arizona" : caseDesignRequest ? "Describe the coverage question. Leave out the client’s contact, bank, and health details." : "Page, action, expected result, and exact error. Do not include passwords."} />
+              placeholder={bugReport ? "Example: I tapped Call on a lead and the screen went blank. Do not include passwords." : leadPackRequest ? "Example: 25 A leads in Arizona" : caseDesignRequest ? "Describe the coverage question. Leave out the client’s contact, bank, and health details." : "Page, action, expected result, and exact error. Do not include passwords."} />
           </div>
-          <Button className="w-full" disabled={!canSubmit || submit.isPending} onClick={() => submit.mutate()}>{submit.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Send tracked request</Button>
+          <Button className="w-full" disabled={!canSubmit || submit.isPending} onClick={() => submit.mutate()}>{submit.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}{bugReport ? "Send bug report" : "Send tracked request"}</Button>
         </CardContent>
       </Card>
 
@@ -154,7 +169,7 @@ export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false
           <Card key={request.id} className={cn(request.priority === "urgent" && request.status !== "resolved" && request.status !== "closed" && "border-rose-500/40")}>
             <CardContent className="p-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0"><div className="flex flex-wrap items-center gap-1.5"><Badge variant="outline" className="capitalize">{request.category === "other" && request.subject === LEAD_PACK_SUBJECT ? "Lead packs" : request.category.replaceAll("_", " ")}</Badge><Badge variant="outline" className={cn("capitalize", request.priority === "urgent" && "border-rose-500/40 text-rose-400")}>{request.priority}</Badge></div><h3 className="mt-2 font-semibold">{request.subject}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-foreground/80">{request.details}</p><p className="mt-2 text-[12px] text-muted-foreground">{isAdmin ? `${request.requester_name} · ${request.requester_email} · ` : ""}{new Date(request.created_at).toLocaleString()}</p>{request.resolution_note && <p className="mt-2 rounded-md bg-muted p-2 text-xs"><span className="font-semibold">Support reply</span>{" "}{request.resolution_note}</p>}</div>
+                <div className="min-w-0"><div className="flex flex-wrap items-center gap-1.5"><Badge variant="outline" className="capitalize">{request.subject.startsWith(BUG_SUBJECT_PREFIX) ? "Bug" : request.category === "other" && request.subject === LEAD_PACK_SUBJECT ? "Lead packs" : request.category.replaceAll("_", " ")}</Badge><Badge variant="outline" className={cn("capitalize", request.priority === "urgent" && "border-rose-500/40 text-rose-400")}>{request.priority}</Badge></div><h3 className="mt-2 font-semibold">{request.subject}</h3><p className="mt-1 whitespace-pre-wrap text-sm text-foreground/80">{request.details}</p><p className="mt-2 text-[12px] text-muted-foreground">{isAdmin ? `${request.requester_name} · ${request.requester_email} · ` : ""}{new Date(request.created_at).toLocaleString()}</p>{request.resolution_note && <p className="mt-2 rounded-md bg-muted p-2 text-xs"><span className="font-semibold">Support reply</span>{" "}{request.resolution_note}</p>}</div>
                 {isAdmin ? <Select value={request.status} onValueChange={(status) => updateStatus.mutate({ id: request.id, status, reply: null })} disabled={updateStatus.isPending}><SelectTrigger aria-label={`Status for ${request.subject}`} className="w-full sm:w-[190px]"><SelectValue /></SelectTrigger><SelectContent>{STATUSES.map((status) => <SelectItem key={status} value={status}>{status.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select> : <Badge className="w-fit capitalize" variant={request.status === "resolved" || request.status === "closed" ? "secondary" : "default"}>{request.status.replaceAll("_", " ")}</Badge>}
               </div>
               {isAdmin && <SupportReply key={request.updated_at}

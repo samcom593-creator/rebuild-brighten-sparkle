@@ -2293,12 +2293,17 @@ select:focus {
 .galaxy-dialer {
   --gx-red: 0 78% 46%;
   position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* Fills the window under the page header, so the console sits whole in the middle of the screen. */
+  min-height: var(--gd-fill, calc(100vh - 14rem));
   overflow: hidden;
   border-radius: 1.25rem;
   border: 1px solid hsl(var(--gx-red) / 0.55);
   background:
-    radial-gradient(90% 70% at 0% 0%, hsl(var(--gx-red) / 0.26), transparent 60%),
-    radial-gradient(70% 60% at 100% 100%, hsl(var(--gx-red) / 0.12), transparent 65%),
+    radial-gradient(80% 55% at 50% 0%, hsl(var(--gx-red) / 0.22), transparent 62%),
+    radial-gradient(60% 45% at 50% 100%, hsl(var(--gx-red) / 0.12), transparent 65%),
     #060606;
   color: #fff;
   box-shadow: 0 0 0 1px hsl(var(--gx-red) / 0.18), 0 28px 90px -28px hsl(var(--gx-red) / 0.7);
@@ -2351,10 +2356,37 @@ select:focus {
 }
 @keyframes galaxy-dialer-pulse { to { box-shadow: 0 0 0 0.55rem hsl(var(--gx-red) / 0); } }
 @media (prefers-reduced-motion: reduce) { .galaxy-dialer__pill--live i { animation: none; } }
-.galaxy-dialer__hero { display: grid; gap: 1.35rem; padding: clamp(1.5rem, 5vw, 3.5rem); }
+.galaxy-dialer--live { height: var(--gd-fill, calc(100vh - 14rem)); min-height: 38rem; }
+.galaxy-dialer__hero {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(0.85rem, 2.2vh, 1.35rem);
+  padding: clamp(1rem, 3.2vh, 3.5rem) clamp(1.5rem, 5vw, 3.5rem);
+  text-align: center;
+}
+.galaxy-dialer__hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(46rem 24rem at 50% 48%, hsl(var(--gx-red) / 0.2), transparent 70%);
+}
+.galaxy-dialer__hero > * { position: relative; }
+.galaxy-dialer__stack { display: grid; justify-items: center; gap: 1.1rem; }
+.galaxy-dialer__actions { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 1rem; }
+.galaxy-dialer__headline--hero span {
+  display: block;
+  margin-top: 0.08em;
+  font-size: 1.55em;
+  line-height: 0.9;
+  text-shadow: 0 0 3.5rem hsl(var(--gx-red) / 0.6);
+}
 .galaxy-dialer__headline {
   margin: 0;
-  font-size: clamp(2.1rem, 6vw, 4.25rem);
+  font-size: clamp(2.1rem, 4.6vw, 5.5rem);
   font-style: italic;
   font-weight: 900;
   line-height: 0.95;
@@ -2376,18 +2408,43 @@ select:focus {
   box-shadow: 0 14px 40px -10px hsl(var(--gx-red) / 0.9);
 }
 .galaxy-dialer .galaxy-dialer__start:hover:not(:disabled) { background: hsl(0 82% 52%); }
+.galaxy-dialer .galaxy-dialer__start--big {
+  height: 4rem;
+  min-width: 17rem;
+  border-radius: 1.1rem;
+  font-size: 1.15rem;
+  box-shadow: 0 0 0 0.4rem hsl(var(--gx-red) / 0.14), 0 18px 50px -10px hsl(var(--gx-red) / 0.95);
+}
 .galaxy-dialer .galaxy-dialer__ghost,
 .galaxy-dialer .galaxy-dialer__select { height: 3.4rem; border-color: rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.06); color: #fff; }
-.galaxy-dialer__rules { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; padding: 0; list-style: none; font-size: 0.85rem; font-weight: 600; color: rgb(255 255 255 / 0.6); }
+.galaxy-dialer__rules {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.75rem;
+  margin: 0;
+  border-top: 1px solid hsl(var(--gx-red) / 0.35);
+  padding: 0.85rem 1rem;
+  list-style: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.62);
+}
 .galaxy-dialer__rules li::before { content: ""; display: inline-block; width: 0.4rem; height: 0.4rem; margin-right: 0.55rem; border-radius: 999px; background: hsl(var(--gx-red)); vertical-align: middle; }
 /* The dialer's own screen is light. Flipping it here keeps the whole console black with red accents without touching the dialer server. */
 .galaxy-dialer__frame {
   display: block;
+  flex: 1 1 auto;
   width: 100%;
-  height: calc(100vh - 170px);
-  min-height: 700px;
+  min-height: 0;
   border: 0;
   background: #fff;
   filter: invert(0.94) hue-rotate(180deg) saturate(1.35) contrast(1.04);
 }
-.galaxy-dialer__foot { margin: 0; border-top: 1px solid hsl(var(--gx-red) / 0.35); padding: 0.5rem 1rem; font-size: 0.78rem; color: rgb(255 255 255 / 0.55); }
+.galaxy-dialer__foot { margin: 0; border-top: 1px solid hsl(var(--gx-red) / 0.35); padding: 0.5rem 1rem; text-align: center; font-size: 0.78rem; color: rgb(255 255 255 / 0.55); }
+/* Phones and small tablets: the page scrolls, so the console keeps its natural height. */
+@media (max-width: 1023px) {
+  .galaxy-dialer { min-height: 0; }
+  .galaxy-dialer--live { height: auto; min-height: 0; }
+  .galaxy-dialer__frame { flex: none; height: 75vh; min-height: 34rem; }
+}

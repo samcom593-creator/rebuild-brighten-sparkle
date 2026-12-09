@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { DialerLoginPanel } from "@/components/leads/DialerLoginPanel";
 
 /**
  * Lead Manager — the one console Sam + Aisha use to package leads and drop them
@@ -790,6 +791,8 @@ function LeadAssignmentWorkspace() {
               <RotateCcw className={cn("h-4 w-4", agentsRoster.isFetching && "animate-spin")} />
             </Button>
           </div>
+          {/* Sam 2026-12-09: pick an agent -> their dialer login, or Create dialer login. Owner only (hidden for anyone else). */}
+          {agent && <DialerLoginPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
           {agent && (
             <AgentDropBrief
               key={agent.user_id}
@@ -1537,6 +1540,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [everyone, setEveryone] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
   const rows = q.data ?? [];
   const [find, setFind] = useState("");
   const needle = find.trim().toLowerCase();
@@ -1609,7 +1613,10 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
               return (
                 <div key={h.user_id} className="space-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="holder-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="text-sm font-medium">{h.name}</span>
+                    {/* Sam 2026-12-09: tap the name for their dialer login, or Create dialer login. */}
+                    <button type="button" className="min-h-10 text-left text-sm font-medium underline decoration-dotted underline-offset-4 hover:text-primary"
+                      aria-expanded={opened === h.user_id} data-testid="holder-name"
+                      onClick={() => setOpened(opened === h.user_id ? null : h.user_id)}>{h.name}</button>
                     {h.view_paused && <Badge variant="outline" className="border-red-500/50 bg-red-500/15 text-red-300"><EyeOff className="mr-1 h-3 w-3" /> Leads hidden from them</Badge>}
                     {h.paused && !h.view_paused && <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300">{h.pause_reason || "Automatic leads paused"}</Badge>}
                     <span className={cn("text-sm tabular-nums", h.unworked > 0 ? "font-semibold text-amber-400" : "text-muted-foreground")}>
@@ -1619,6 +1626,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                     {h.sold > 0 && <span className="text-xs text-green-400">{h.sold} sold</span>}
                     {h.recordings > 0 && <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground"><Mic className="h-3 w-3" />{h.recordings}</span>}
                   </div>
+                  {opened === h.user_id && <DialerLoginPanel userId={h.user_id} className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2" />}
                   <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                     {h.oldest_unworked_at && <span>oldest untouched lead given {formatTimeAgo(h.oldest_unworked_at)}</span>}
                     <span className={cn(never && "text-amber-400")}>{h.last_worked_at ? `last worked a lead ${formatTimeAgo(h.last_worked_at)}` : h.live_leads > 0 ? "has never worked a lead" : "holds no leads"}</span>

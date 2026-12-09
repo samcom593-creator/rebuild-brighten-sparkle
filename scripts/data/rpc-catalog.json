@@ -11330,6 +11330,42 @@
         "raw": ""
       }
     ],
+    "lead_training_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "lead_training_check_in": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "lead_training_group_set": [
+      {
+        "all": [
+          "p_group",
+          "p_pool",
+          "p_pack_size",
+          "p_tiers",
+          "p_use_states"
+        ],
+        "required": [
+          "p_group",
+          "p_pool",
+          "p_pack_size",
+          "p_tiers",
+          "p_use_states"
+        ],
+        "unnamed": false,
+        "raw": "p_group text, p_pool text, p_pack_size integer, p_tiers text[], p_use_states boolean"
+      }
+    ],
     "lead_view_pause_set": [
       {
         "all": [
@@ -11784,6 +11820,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_days integer DEFAULT 60"
+      }
+    ],
+    "my_lead_training_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "my_lead_bundles": [

@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { EyeOff, Phone, ToggleRight } from "lucide-react";
+import { RefreshCw, Search, ToggleRight } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DialerLoginPanel } from "@/components/leads/DialerLoginPanel";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { FinePrint } from "@/components/ui/fine-print";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { formatTimeAgo } from "@/lib/dateUtils";
 import { cn } from "@/lib/utils";
+import "./lead-manager.css";
 
 /**
  * Owner switchboard (2026-12-08): one row per person, a Dialer switch (their ReadyMode login) and a Leads switch
@@ -19,6 +22,9 @@ import { cn } from "@/lib/utils";
  * ReadyMode match it within about a minute, and switches off again any login someone restores by hand.
  * "On" is proven (2026-12-09): the same Mac signs in with every switched-on login's own password every 15 minutes and
  * gives it a new one when the old one stops working. The row shows the last result; "Test login" asks for one now.
+ * "Inactive" (2026-12-09): one tap closes that person's dialer and hides their leads, and the same Mac tells Slack and
+ * Discord "<First Last>'s dialer has been turned off for inactivity. Hop on to claim their seat." once the dialer is
+ * really off. "Back on" undoes it.
  */
 type RpcResult = PromiseLike<{ data: unknown; error: { message: string } | null }>;
 const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record<string, unknown>) => RpcResult;
@@ -31,7 +37,25 @@ export type AccessRow = {
   signin_login?: string | null; has_password?: boolean | null;
 };
 
+/** A login that is off because the owner pressed Inactive, and whether the team has been told. */
+export type InactiveRow = { uid: number; since: string; leads_hidden: boolean; slack: boolean; discord: boolean };
+
 const KEY = ["access-switchboard"];
+const INACTIVE_KEY = ["access-inactive"];
+/** The office Mac stops trying to post the message this long after the press. */
+const TELL_WINDOW_MS = 30 * 60_000;
+const stillTelling = (i: InactiveRow) => !(i.slack && i.discord) && Date.now() - Date.parse(i.since) < TELL_WINDOW_MS;
+/** An agent login that is switched on: the only kind Inactive applies to. */
+const canMarkInactive = (r: AccessRow) => r.uid !== null && r.kind === "Agent" && r.allowed === true && r.actual !== "unknown";
+
+/** Whether Slack and Discord have the message yet. */
+function toldLine(i: InactiveRow): string {
+  if (i.slack && i.discord) return "Slack and Discord were told.";
+  const missing = !i.slack && !i.discord ? "Slack or Discord" : i.slack ? "Discord" : "Slack";
+  const done = i.slack ? "Slack was told. " : i.discord ? "Discord was told. " : "";
+  if (!stillTelling(i)) return `${done}The message did not reach ${missing}.`;
+  return done ? `${done}${missing} is next.` : "Slack and Discord are told as soon as the dialer is off, about a minute.";
+}
 /** The decision is saved but ReadyMode has not caught up yet. */
 const isMoving = (r: AccessRow) => r.uid !== null && r.actual !== "unknown" && r.allowed !== (r.actual === "on");
 const rowKey = (r: AccessRow) => (r.uid !== null ? `d${r.uid}` : `u${r.user_id}`);
@@ -67,35 +91,80 @@ function useAccessBoard() {
   });
 }
 
+/** Logins that are off for inactivity. An older database without this answers nothing, and the page works as before. */
+function useInactiveBoard() {
+  const { isAdmin } = useAuth();
+  return useQuery<InactiveRow[]>({
+    queryKey: INACTIVE_KEY,
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await rpc("dialer_inactive_board");
+      return !error && Array.isArray(data) ? (data as InactiveRow[]) : [];
+    },
+    staleTime: 10_000,
+    retry: false,
+    refetchInterval: (query) => ((query.state.data ?? []).some(stillTelling) ? 8_000 : 60_000),
+  });
+}
+
+/** A person's state at a glance: green on, red off, red-orange when something needs a look. */
+type RowState = "on" | "off" | "warn";
+function rowState(r: AccessRow): RowState {
+  if (isMoving(r) || r.signin_ok === false || r.actual === "unknown") return "warn";
+  if (r.uid === null) return r.leads_paused ? "off" : "on";
+  return r.allowed ? "on" : "off";
+}
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+
+/** The short coloured tag next to a name: can this login really sign in. */
+function signinPill(r: AccessRow): { text: string; tone: string } | null {
+  if (!canTest(r) || isMoving(r)) return null;
+  if (r.signin_testing) return { text: "Testing…", tone: "lm-pill--warn" };
+  if (!r.signin_checked_at) return { text: "Not tested yet", tone: "lm-pill--quiet" };
+  if (r.signin_ok === true) return { text: "Signs in", tone: "lm-pill--on" };
+  if (r.signin_ok === false) return { text: "Login failing", tone: "lm-pill--off" };
+  return { text: "Not tested", tone: "lm-pill--quiet" };
+}
+
 /** One line for the top of Lead Manager: how many are on, and the way in to the switches. Owner only. */
 export function AccessSummary() {
   const q = useAccessBoard();
   if (!q.data) return null;
   const logins = q.data.filter((r) => r.uid !== null && r.kind === "Agent");
   const on = logins.filter((r) => r.allowed).length;
+  const off = logins.length - on;
   const leadsOff = new Set(q.data.filter((r) => r.leads_paused).map((r) => r.user_id)).size;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/50 px-3 py-2.5" data-testid="access-summary">
-      <p className="text-sm">
-        <span className="font-medium">Dialer:</span> {on} agent login{on === 1 ? "" : "s"} on, {logins.length - on} off.{" "}
-        <span className="font-medium">Leads:</span> {leadsOff === 0 ? "nobody is switched off." : `${leadsOff} ${leadsOff === 1 ? "person" : "people"} switched off.`}
-      </p>
+    <div className="lm-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3" data-testid="access-summary">
+      <p className="sr-only">{on} agent login{on === 1 ? "" : "s"} on, {off} off. {leadsOff} {leadsOff === 1 ? "person has" : "people have"} leads switched off.</p>
+      <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+        <span className="text-sm font-semibold">Dialer</span>
+        <span className="lm-pill lm-pill--on"><span className="lm-dot" />{on} on</span>
+        <span className={cn("lm-pill", off ? "lm-pill--off" : "lm-pill--quiet")}>{off} off</span>
+        <span className="ml-2 text-sm font-semibold">Leads</span>
+        <span className={cn("lm-pill", leadsOff ? "lm-pill--warn" : "lm-pill--on")}>{leadsOff ? `${leadsOff} hidden` : "all on"}</span>
+      </div>
       <Button asChild className="min-h-11"><Link to="/dashboard/lead-manager?view=access"><ToggleRight className="mr-1.5 h-4 w-4" /> Dialer and lead switches</Link></Button>
     </div>
   );
 }
 
+type Show = "all" | "on" | "off" | "warn";
+
 export function AccessSwitchboard() {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const q = useAccessBoard();
+  const inactive = useInactiveBoard();
+  const inactiveByUid = new Map((inactive.data ?? []).map((i) => [i.uid, i]));
   const [busy, setBusy] = useState<string | null>(null);
   const [find, setFind] = useState("");
+  const [showOnly, setShowOnly] = useState<Show>("all");
   const rows = q.data ?? [];
   const needle = find.trim().toLowerCase();
-  const shown = needle ? rows.filter((r) => `${r.name} ${r.login ?? ""}`.toLowerCase().includes(needle)) : rows;
-  const dialerRows = shown.filter((r) => r.uid !== null);
-  const leadOnly = shown.filter((r) => r.uid === null);
+  const found = needle ? rows.filter((r) => `${r.name} ${r.login ?? ""}`.toLowerCase().includes(needle)) : rows;
+  const shown = showOnly === "all" ? found : found.filter((r) => rowState(r) === showOnly);
+  const count = (s: RowState) => rows.filter((r) => rowState(r) === s).length;
 
   async function flip(r: AccessRow, key: string, patch: Partial<AccessRow>, call: () => RpcResult, said: string) {
     setBusy(key);
@@ -113,6 +182,7 @@ export function AccessSwitchboard() {
     } finally {
       setBusy(null);
       void queryClient.invalidateQueries({ queryKey: KEY });
+      void queryClient.invalidateQueries({ queryKey: INACTIVE_KEY });
       void queryClient.invalidateQueries({ queryKey: ["lead-holders"] });
     }
   }
@@ -126,39 +196,79 @@ export function AccessSwitchboard() {
     () => rpc("lead_view_pause_set", { p_user: r.user_id, p_on: !on }),
     on ? `${r.name} can see their leads again.` : `${r.name} cannot see any leads until you switch them back on.`);
 
+  // One tap: the dialer login goes off and, when the login belongs to someone on Galaxy, their leads are hidden.
+  const markInactive = (r: AccessRow) => flip(r, `${rowKey(r)}:inactive`,
+    { allowed: false, note: "Off for inactivity", ...(r.user_id ? { leads_paused: true } : {}) },
+    () => rpc("dialer_access_inactive", { p_uid: r.uid }),
+    `${r.name}: dialer ${r.user_id ? "and leads are" : "is"} closing. Slack and Discord are told as soon as the dialer is off, about a minute.`);
+  const backOn = (r: AccessRow, i: InactiveRow) => flip(r, `${rowKey(r)}:active`,
+    { allowed: true, note: null, ...(i.leads_hidden && r.user_id ? { leads_paused: false } : {}) },
+    () => rpc("dialer_access_active", { p_uid: r.uid }),
+    `${r.name}: dialer is turning back on${i.leads_hidden ? " and their leads are back" : ""}. It takes about a minute.`);
+
   const renderRow = (r: AccessRow) => {
     const moving = isMoving(r);
+    const off = r.uid !== null && r.allowed === false ? inactiveByUid.get(r.uid) : undefined;
     const signin = moving ? null : signinLine(r);
+    const pill = signinPill(r);
+    const failing = r.signin_ok === false && canTest(r);
+    const meta = [
+      r.uid !== null ? (r.last_call_at ? `called ${formatTimeAgo(r.last_call_at)}` : "no calls in 30 days") : null,
+      r.live_leads > 0 ? `${r.live_leads.toLocaleString()} lead${r.live_leads === 1 ? "" : "s"}` : null,
+    ].filter(Boolean).join(" · ");
+    const hasDetails = Boolean((r.login && r.login.toLowerCase() !== r.name.toLowerCase()) || (signin && !failing)
+      || (r.note && !off) || (r.uid !== null && !r.user_id) || (canTest(r) && r.signin_login));
     return (
-      <div key={rowKey(r)} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="access-row">
-        <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+      <div key={rowKey(r)} className="lm-row" data-state={rowState(r)} data-testid="access-row">
+        <span className="lm-avatar" aria-hidden="true">{initials(r.name)}</span>
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-sm font-medium">{r.name}</span>
-            {r.login && r.login.toLowerCase() !== r.name.toLowerCase() && <span className="text-xs text-muted-foreground">login “{r.login}”</span>}
+            <span className="truncate font-semibold">{r.name}</span>
             {r.kind === "Admin" && <Badge variant="outline">Admin login</Badge>}
+            {pill && <span className={cn("lm-pill", pill.tone)}><span className="lm-dot" />{pill.text}</span>}
+            {off && <span className="lm-pill lm-pill--off">Inactive</span>}
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-            {r.uid !== null && <span>{r.last_call_at ? `last dialer call ${formatTimeAgo(r.last_call_at)}` : "no dialer call in 30 days"}</span>}
-            {r.live_leads > 0 && <span>holds {r.live_leads.toLocaleString()} lead{r.live_leads === 1 ? "" : "s"}</span>}
-            {r.uid !== null && !r.user_id && <span>no Galaxy account matched to this login</span>}
-            {canTest(r) && r.signin_login && <span>signs in as “{r.signin_login}”</span>}
-          </div>
-          {signin && <p className={cn("text-xs", signin.tone)} data-testid="signin-line">{signin.text}</p>}
-          {r.note && <p className="text-xs text-amber-400">{r.note}</p>}
+          {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
+          {failing && signin && <p className="text-xs text-red-300" data-testid="signin-line">{signin.text}</p>}
+          {off && <p className="text-xs text-red-300" data-testid="inactive-line">Turned off for inactivity {formatTimeAgo(off.since)}. {toldLine(off)}</p>}
+          {hasDetails && (
+            <details className="lm-details">
+              <summary>Details</summary>
+              <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                {r.login && r.login.toLowerCase() !== r.name.toLowerCase() && <p>ReadyMode login “{r.login}”</p>}
+                {canTest(r) && r.signin_login && <p>signs in as “{r.signin_login}”</p>}
+                {r.uid !== null && !r.user_id && <p>No Galaxy account matched to this login.</p>}
+                {signin && !failing && <p className={signin.tone} data-testid="signin-line">{signin.text}</p>}
+                {r.note && !off && <p className="text-orange-300">{r.note}</p>}
+              </div>
+            </details>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="lm-row__controls">
+          {r.uid === null && r.user_id && <DialerLoginPanel userId={r.user_id} compact />}
           {canTest(r) && !moving && (
-            <Button type="button" variant="outline" size="sm" className="min-h-11" disabled={busy !== null || Boolean(r.signin_testing)}
+            <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={busy !== null || Boolean(r.signin_testing)}
               data-testid="test-login" aria-label={`Test the dialer login for ${r.name}`} onClick={() => void testLogin(r)}>
-              {r.signin_testing ? "Testing…" : "Test login"}
+              <RefreshCw className={cn("mr-1.5 h-3.5 w-3.5", r.signin_testing && "animate-spin")} />{r.signin_testing ? "Testing…" : "Test login"}
+            </Button>
+          )}
+          {off && (
+            <Button type="button" variant="outline" size="sm" className="min-h-11 border-green-500/60 text-green-400 hover:text-green-300" disabled={busy !== null}
+              data-testid="back-on" aria-label={`Bring ${r.name} back on`} onClick={() => void backOn(r, off)}>
+              Back on
+            </Button>
+          )}
+          {canMarkInactive(r) && (
+            <Button type="button" variant="outline" size="sm" className="min-h-11 border-primary/50 text-primary hover:text-primary" disabled={busy !== null}
+              data-testid="mark-inactive" aria-label={`Turn ${r.name} off for inactivity`} onClick={() => void markInactive(r)}>
+              Inactive
             </Button>
           )}
           {r.uid !== null && (
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <Phone className="h-4 w-4 text-muted-foreground" />
-              <span className="w-28">
-                <span className="block font-medium">Dialer</span>
-                <span className={cn("block text-xs", moving ? "text-amber-400" : r.allowed ? "text-green-400" : "text-muted-foreground")}>
+            <label className="lm-toggle">
+              <span className="w-20 text-right">
+                <span className="block">Dialer</span>
+                <span className={cn("block text-xs font-medium", moving ? "text-orange-300" : r.allowed ? "text-green-400" : "text-red-300")}>
                   {moving ? (r.allowed ? "Turning on…" : "Turning off…") : r.actual === "unknown" ? "Login is gone" : r.allowed ? "On" : "Off"}
                 </span>
               </span>
@@ -167,11 +277,10 @@ export function AccessSwitchboard() {
             </label>
           )}
           {r.user_id && (
-            <label className="flex min-h-11 items-center gap-2 text-sm">
-              <EyeOff className="h-4 w-4 text-muted-foreground" />
-              <span className="w-20">
-                <span className="block font-medium">Leads</span>
-                <span className={cn("block text-xs", r.leads_paused ? "text-red-300" : "text-green-400")}>{r.leads_paused ? "Hidden" : "On"}</span>
+            <label className="lm-toggle">
+              <span className="w-14 text-right">
+                <span className="block">Leads</span>
+                <span className={cn("block text-xs font-medium", r.leads_paused ? "text-red-300" : "text-green-400")}>{r.leads_paused ? "Hidden" : "On"}</span>
               </span>
               <Switch checked={!r.leads_paused} disabled={busy !== null} data-testid="leads-switch"
                 aria-label={`Leads for ${r.name}`} onCheckedChange={(on) => void setLeads(r, on)} />
@@ -185,28 +294,59 @@ export function AccessSwitchboard() {
   if (!isAdmin || q.isError) {
     return <p className="text-sm text-muted-foreground" data-testid="access-owner-only">Only the owner can use these switches.</p>;
   }
+
+  const groups: { title: string; rows: AccessRow[] }[] = [
+    { title: "Needs a look", rows: shown.filter((r) => r.uid !== null && rowState(r) === "warn") },
+    { title: "On the dialer", rows: shown.filter((r) => r.uid !== null && rowState(r) === "on") },
+    { title: "Dialer off", rows: shown.filter((r) => r.uid !== null && rowState(r) === "off") },
+    { title: "Holding leads, no dialer login", rows: shown.filter((r) => r.uid === null) },
+  ];
+  const stats: { key: Show; label: string; n: number; tone: string }[] = [
+    { key: "all", label: "Everyone", n: rows.length, tone: "lm-stat--all" },
+    { key: "on", label: "On", n: count("on"), tone: "lm-stat--on" },
+    { key: "off", label: "Off", n: count("off"), tone: "lm-stat--off" },
+    { key: "warn", label: "Needs a look", n: count("warn"), tone: "lm-stat--warn" },
+  ];
   return (
-    <Card data-testid="access-switchboard">
+    <Card className="lm-card" data-testid="access-switchboard">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base"><ToggleRight className="h-4 w-4 text-primary" /> Who can dial and who can see leads</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-4">
         {q.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
-              Dialer off means that person cannot sign in to ReadyMode, and anyone signed in is signed out. It takes about a minute to reach ReadyMode.
-              Leads off hides every lead from that person on Galaxy until you switch them back on; nothing is taken away.
-              A new dialer login starts off, and a login someone turns back on inside ReadyMode is switched off again.
-              On is proven: every 15 minutes each switched-on login is signed in with the password on that person's Home.
-              If it stops working it gets a new password and you get a push. Test login checks one right now.
-            </p>
-            <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person…" aria-label="Find a person" className="h-11 sm:w-72" />
-            {shown.length === 0 && <p className="text-sm text-muted-foreground">Nobody by that name.</p>}
-            {dialerRows.map(renderRow)}
-            {leadOnly.length > 0 && <p className="pt-3 text-sm font-medium">Holding leads, no dialer login</p>}
-            {leadOnly.map(renderRow)}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Show">
+              {stats.map((s) => (
+                <button key={s.key} type="button" className={cn("lm-stat", s.tone)} aria-pressed={showOnly === s.key}
+                  onClick={() => setShowOnly(s.key)} data-testid={`access-show-${s.key}`}>
+                  <strong>{s.n}</strong><span>{s.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="relative sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person…" aria-label="Find a person" className="h-11 pl-9" />
+            </div>
+            {shown.length === 0 && <p className="text-sm text-muted-foreground">{needle ? "Nobody by that name." : "Nobody here."}</p>}
+            {groups.filter((g) => g.rows.length > 0).map((g) => (
+              <section key={g.title} className="space-y-2" aria-label={g.title}>
+                <h3 className="flex items-center gap-2 pt-1 text-sm font-semibold">
+                  {g.title}<span className="lm-pill lm-pill--quiet">{g.rows.length}</span>
+                </h3>
+                {g.rows.map(renderRow)}
+              </section>
+            ))}
+            <FinePrint label="How these switches work">
+              <ul className="list-disc space-y-1 pl-4">
+                <li>Dialer off: they cannot sign in to ReadyMode and anyone signed in is signed out. About a minute.</li>
+                <li>Leads off: every lead is hidden from them on Galaxy until you switch it back. Nothing is taken away.</li>
+                <li>A new dialer login starts off. A login turned back on inside ReadyMode is switched off again.</li>
+                <li>On is proven: every 15 minutes each switched-on login signs in with the password on their Home. If it fails it gets a new one and you get a push. Test login checks one now.</li>
+                <li>Inactive closes their dialer and hides their leads in one tap, and tells Slack and Discord the seat is open. Back on undoes it.</li>
+              </ul>
+            </FinePrint>
           </>
         )}
       </CardContent>

@@ -167,6 +167,7 @@ const ClientService = lazy(() => import("./pages/ClientService"));
 const ClientServiceWorklist = lazy(() => import("./pages/ClientServiceWorklist"));
 const ClientDetail = lazy(() => import("./pages/ClientDetail"));
 const GalaxyBooking = lazy(() => import("./pages/GalaxyBooking"));
+const Welcome = lazy(() => import("./pages/Welcome"));
 const ScheduleCall = lazy(() => import("./pages/ScheduleCall"));
 const Settings = lazy(() => import("./pages/Settings"));
 const DeletedLeadsVault = lazy(() => import("./pages/DeletedLeadsVault"));
@@ -188,6 +189,7 @@ const PurchaseLeads = lazy(() => import("./pages/PurchaseLeads"));
 const LeadsLanding = lazy(() => import("./pages/LeadsLanding"));
 const CallCenter = lazy(() => import("./pages/CallCenter"));
 const GalaxyDialer = lazy(() => import("./pages/GalaxyDialer"));
+const GalaxyDialerAnalytics = lazy(() => import("./pages/GalaxyDialerAnalytics"));
 // v9 Wave A complaint #2: LeadCenter no longer mounted; /dashboard/leads redirects.
 // const LeadCenter = lazy(() => import("./pages/LeadCenter"));
 const RecruiterDashboard = lazy(() => import("./pages/RecruiterDashboard"));
@@ -224,6 +226,7 @@ const Finances = lazy(() => import("./pages/Finances"));
 const Scripts = lazy(() => import("./pages/Scripts"));
 const ProducerProfile = lazy(() => import("./pages/ProducerProfile"));
 const HelpCenter = lazy(() => import("./pages/HelpCenter"));
+const Resources = lazy(() => import("./pages/Resources"));
 const TransferRequests = lazy(() => import("./pages/TransferRequests"));
 const AgentHandbook = lazy(() => import("./pages/AgentHandbook"));
 const AnnuityTraining = lazy(() => import("./pages/AnnuityTraining"));
@@ -312,6 +315,7 @@ const MyLeads = lazy(() => import("./pages/MyLeads"));
 const LeadAccessGate = lazy(() => import("./components/leads/LeadAccessGate").then(m => ({ default: m.LeadAccessGate })));
 const WorkspaceOnboarding = lazy(() => import("./components/onboarding/WorkspaceOnboarding").then(m => ({ default: m.WorkspaceOnboarding })));
 const LeadManager = lazy(() => import("./pages/LeadManager"));
+const LeadTraining = lazy(() => import("./pages/LeadTraining"));
 const ConsumerLeadImport = lazy(() => import("./pages/ConsumerLeadImport"));
 const SocialCommandCenter = lazy(() => import("./pages/SocialCommandCenter"));
 const ReadyModeIntegration = lazy(() => import("./pages/ReadyModeIntegration"));
@@ -532,6 +536,7 @@ const App = () => (
                   <Route path="/agent/:userId" element={<PublicAgentLanding />} />
                   <Route path="/magic-login" element={<MagicLogin />} />
                   <Route path="/booking/:event" element={<GalaxyBooking />} />
+                  <Route path="/welcome" element={<Welcome />} />
                   <Route path="/schedule-call" element={<ScheduleCall />} />
                   {/* Public, token-gated assistant intake — Sam texts the link
                       to his assistant; assistant submits a candidate + time and
@@ -662,7 +667,7 @@ const App = () => (
                       not the only one. */}
                   <Route path="/dashboard/analytics" element={<ProtectedRoute requireAdmin><BusinessAnalytics /></ProtectedRoute>} />
                     <Route path="/dashboard/community" element={<ProtectedRoute><Announcements /></ProtectedRoute>} />
-                    <Route path="/dashboard/resources" element={<LegacyWorkspaceRedirect to="/dashboard/training/library" />} />
+                    <Route path="/dashboard/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>} />
                     <Route path="/dashboard/import" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager"]}><XcelImport /></ProtectedRoute>} />
                     <Route path="/dashboard/nova" element={<ProtectedRoute><HelpCenter /></ProtectedRoute>} />
                     <Route path="/dashboard/admin" element={<ProtectedRoute requireAdmin><DashboardCommandCenter /></ProtectedRoute>} />
@@ -781,6 +786,8 @@ const App = () => (
                     <Route path="/dashboard/call-center" element={<ProtectedRoute><CallCenter /></ProtectedRoute>} />
                     {/* MP-311 pilot: the dialer framed in the portal. /dialer stays the public leads page. */}
                     <Route path="/dashboard/dialer" element={<ProtectedRoute><GalaxyDialer /></ProtectedRoute>} />
+                    {/* Owner's floor analytics. The RPC behind it is owner-only; the route gate is belt and braces. */}
+                    <Route path="/dashboard/dialer-analytics" element={<ProtectedRoute requireAdmin><GalaxyDialerAnalytics /></ProtectedRoute>} />
                      {/* v9 Wave A complaint #2: /dashboard/leads is retired, and so are
                          /dashboard/inbound-leads and /dashboard/inbound further down. All three
                          land on the old command center at /dashboard/admin, where their former
@@ -927,6 +934,7 @@ const App = () => (
                            <Route path="/dashboard/lead-bundles" element={<ProtectedRoute requireAdmin allowManagers><LegacyWorkspaceRedirect to="/dashboard/lead-manager" /></ProtectedRoute>} />
                            <Route path="/dashboard/my-leads" element={<ProtectedRoute><LeadAccessGate><MyLeads /></LeadAccessGate></ProtectedRoute>} />
                            <Route path="/dashboard/lead-manager" element={<ProtectedRoute requireAdmin allowManagers><LeadManager /></ProtectedRoute>} />
+                           <Route path="/dashboard/lead-training" element={<ProtectedRoute requireAdmin allowManagers><LeadTraining /></ProtectedRoute>} />
                            <Route path="/dashboard/consumer-import" element={<ProtectedRoute requireAdmin allowManagers><ConsumerLeadImport /></ProtectedRoute>} />
                            {/* Ayro Financial is off the site (Sam, 2026-11-23); an old bookmark lands on the book. */}
                            <Route path="/dashboard/ayro-book" element={<LegacyWorkspaceRedirect to="/dashboard/book-of-business" />} />

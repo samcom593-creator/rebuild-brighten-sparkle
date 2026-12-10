@@ -1,0 +1,568 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ArrowRight, Coffee, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
+import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
+import "@/styles/galaxy-dialer-more.css";
+import { useDialerState } from "@/hooks/useDialerState";
+import {
+  CALL_OUTCOMES,
+  PENDING_MS,
+  birthDateIso,
+  birthDateLabel,
+  callView,
+  fillScript,
+  formatCallClock,
+  heardObjections,
+  leadAge,
+  leadHistoryLine,
+  leadLocalTime,
+  leadName,
+  leadTypeLabel,
+  objectionLabel,
+  objectionsForStep,
+  pastObjections,
+  plainAlert,
+  scriptSteps,
+  sendDialerCommand,
+  type CallOutcome,
+  type DialerCommand,
+  type LeadCard,
+  type PendingMove,
+  type LeadsNote,
+} from "@/lib/galaxyDialer";
+import { formatPhoneDisplay } from "@/lib/phone";
+
+type Props = {
+  session: { login: string; pass: string };
+  agentName: string;
+  /** What the dialer's own count says about the leads in this campaign. Null when unknown. */
+  leadsNote?: LeadsNote | null;
+  /** Start over from the Start button (new sign-in). */
+  onRestart: () => void;
+  /** Show or hide the dialer's own page underneath (transfers, keypad). */
+  engineShown: boolean;
+  onToggleEngine: () => void;
+};
+
+type ScriptRow = { id: string; title: string; body: string; category: string; tags: string[] | null };
+
+type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+const db = supabase as unknown as { rpc: Rpc };
+
+/** The dialer takes an outcome only after its own outcome step has been open for a moment. */
+const OUTCOME_SETTLE_MS = 1600;
+
+/** The one clock on the screen. Ticks once a second while it is drawn. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(t);
+  }, []);
+  return now;
+}
+
+/** Tomorrow at the same hour, as the value a datetime-local input wants. */
+function defaultCallbackValue(): string {
+  const d = new Date(Date.now() + 24 * 3600_000);
+  d.setMinutes(0, 0, 0);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/**
+ * Galaxy's own call screen (MP-311). One thing on screen at a time: start, dialing, the person on the line, the outcome.
+ * The dialer's agent page runs underneath and never shows unless the agent opens "More controls".
+ */
+export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine }: Props) {
+  const feed = useDialerState(session.login, true);
+  const now = useNow();
+  const [pending, setPending] = useState<PendingMove | null>(null);
+  const [baseline, setBaseline] = useState<string | null | undefined>(undefined);
+  const [startedAt] = useState(() => Date.now());
+  const [breakAfter, setBreakAfter] = useState(false);
+  const [notes, setNotes] = useState("");
+  const notesRef = useRef("");
+  notesRef.current = notes;
+  const [savedOutcome, setSavedOutcome] = useState<{ label: string; at: number; call: string | null } | null>(null);
+  // An outcome tapped before the dialer's own outcome step is open waits here.
+  const [queued, setQueued] = useState<{ outcome: CallOutcome; callbackAt?: Date; call: string | null } | null>(null);
+  const [unsaved, setUnsaved] = useState(false);
+  const [callbackOpen, setCallbackOpen] = useState(false);
+  const [callbackAt, setCallbackAt] = useState(defaultCallbackValue);
+  const [sendFailed, setSendFailed] = useState(false);
+  const [callsTaken, setCallsTaken] = useState(0);
+  const [step, setStep] = useState(0);
+  const [openObjection, setOpenObjection] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  // Sam, 2026-12-09: "easier to find the rejections" (typed search over the pushback lines) and
+  // "merge in someone to help or close" (a teammate rung into the live call).
+  const [find, setFind] = useState("");
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helper, setHelper] = useState<HelperOnCall | null>(null);
+  const scriptBodyRef = useRef<HTMLDivElement | null>(null);
+  const stepsRef = useRef<HTMLDivElement | null>(null);
+  const hungUpFor = useRef<string | null>(null);
+  const notesFor = useRef<string | null>(null);
+  const countedFor = useRef<string | null>(null);
+
+  // The row as it stood when this session began. Until it changes, it describes an earlier session.
+  useEffect(() => {
+    if (baseline === undefined && feed.loaded) setBaseline(feed.state?.updated_at ?? null);
+  }, [baseline, feed.loaded, feed.state]);
+
+  const state = feed.state;
+  const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
+  const lead = state?.lead ?? null;
+  const callKey = state?.lead_id ? `${state.lead_id}|${state.call_started_at ?? ""}` : null;
+
+  const send = useCallback(async (cmd: DialerCommand) => {
+    const ok = await sendDialerCommand(session, cmd);
+    setSendFailed(!ok);
+    return ok;
+  }, [session]);
+
+  // A new person on the line: start their notes from what is already on file, count the call.
+  useEffect(() => {
+    if (!callKey || state?.status !== "incall") return;
+    if (notesFor.current !== callKey) {
+      notesFor.current = callKey;
+      setNotes(lead?.comments ?? "");
+      setCallbackOpen(false);
+      setCallbackAt(defaultCallbackValue());
+      setUnsaved(false);
+      setQueued(null);
+      setSavedOutcome(null);
+      setStep(0);
+      setOpenObjection(null);
+      setShowAll(false);
+    }
+    if (countedFor.current !== callKey) {
+      countedFor.current = callKey;
+      setCallsTaken((n) => n + 1);
+    }
+  }, [callKey, state?.status, lead?.comments]);
+
+  // They hung up first: end our side so the dialer opens the outcome step. Once per call.
+  useEffect(() => {
+    if (state?.status === "dead" && callKey && hungUpFor.current !== callKey) {
+      hungUpFor.current = callKey;
+      void send({ fn: "hangup" });
+    }
+  }, [state?.status, callKey, send]);
+
+  // The dialer takes an outcome only once its own outcome step is open. A tap before that waits here.
+  useEffect(() => {
+    if (!queued) return;
+    // The call it was for is gone (the dialer moved on some other way): drop it, never apply it to the next person.
+    if (queued.call !== callKey || !(state?.status === "incall" || state?.status === "dead" || state?.status === "dispo")) { setQueued(null); return; }
+    if (state.status !== "dispo") return;
+    const wait = Math.max(0, OUTCOME_SETTLE_MS - (Date.now() - feed.statusSeenAt));
+    const t = window.setTimeout(() => {
+      setQueued(null);
+      void send({ fn: "outcome", code: queued.outcome.code, callbackAt: queued.callbackAt, note: notesRef.current.trim() || undefined });
+    }, wait);
+    return () => window.clearTimeout(t);
+  }, [queued, callKey, state?.status, feed.statusSeenAt, send]);
+
+  // "Pause after this call": the dialer goes back to dialing after an outcome, so pause it the moment it does.
+  useEffect(() => {
+    if (!breakAfter) return;
+    if (state?.status === "ready" || state?.status === "saved") {
+      setBreakAfter(false);
+      setPending({ to: "paused", at: Date.now() });
+      void send({ fn: "pause" });
+    } else if (state?.status === "paused" || state?.status === "offline") {
+      setBreakAfter(false);
+    }
+  }, [breakAfter, state?.status, send]);
+
+  // An outcome that the dialer never took: the wait runs out and the choices come back, with a plain notice.
+  useEffect(() => {
+    if (pending?.to !== "saved") return;
+    const t = window.setTimeout(() => {
+      setPending((p) => (p && p.to === "saved" ? null : p));
+    }, PENDING_MS + 200);
+    return () => window.clearTimeout(t);
+  }, [pending]);
+  useEffect(() => {
+    if (view === "wrap" && savedOutcome && savedOutcome.call === callKey && now - savedOutcome.at > PENDING_MS && (state?.status === "dispo" || state?.status === "dead")) {
+      setUnsaved(true);
+      setSavedOutcome(null);
+    }
+  }, [view, savedOutcome, callKey, now, state?.status]);
+
+  const startCalling = () => { setPending({ to: "ready", at: Date.now() }); void send({ fn: "resume" }); };
+  const pauseCalling = () => { setPending({ to: "paused", at: Date.now() }); void send({ fn: "pause" }); };
+  const hangUp = () => {
+    if (callKey) hungUpFor.current = callKey;
+    setPending({ to: "wrap", at: Date.now() });
+    void send({ fn: "hangup" });
+  };
+  const saveNotes = () => {
+    const text = notes.trim();
+    if (state?.status === "incall" && text !== (lead?.comments ?? "").trim()) void send({ fn: "notes", text });
+  };
+  const chooseOutcome = (outcome: CallOutcome, when?: Date) => {
+    setUnsaved(false);
+    setSavedOutcome({ label: outcome.label, at: Date.now(), call: callKey });
+    setPending({ to: "saved", at: Date.now(), then: breakAfter ? "paused" : "ready" });
+    setCallbackOpen(false);
+    if (state?.status === "dispo" && Date.now() - feed.statusSeenAt > OUTCOME_SETTLE_MS) {
+      void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined });
+    } else {
+      setQueued({ outcome, callbackAt: when, call: callKey });
+    }
+  };
+  const endSession = () => {
+    setPending({ to: "ended", at: Date.now() });
+    void send({ fn: "logout" });
+  };
+
+  const notice = plainAlert(state?.alert ?? null);
+  const waitedSec = Math.floor((now - feed.statusSeenAt) / 1000);
+  const callSec = feed.callSeenAt ? (now - feed.callSeenAt) / 1000 : 0;
+  const firstName = (lead?.first_name ?? "").trim();
+  const sessionSec = (now - startedAt) / 1000;
+  const slowConnect = view === "connecting" && sessionSec > 25;
+
+  const scripts = useQuery({
+    queryKey: ["galaxy-dialer", "scripts"],
+    staleTime: 10 * 60_000,
+    queryFn: async (): Promise<ScriptRow[]> => {
+      const { data, error } = await supabase.from("sales_scripts").select("id,title,body,category,tags").eq("is_active", true).in("category", ["inbound", "objections"]).order("sort_order").limit(20);
+      if (error) throw error;
+      return (data ?? []) as ScriptRow[];
+    },
+  });
+  const mainScript = useMemo(() => scripts.data?.find((s) => s.category === "inbound") ?? null, [scripts.data]);
+  const objections = useMemo(() => (scripts.data ?? []).filter((s) => s.category === "objections"), [scripts.data]);
+  const steps = useMemo(() => (mainScript ? scriptSteps(mainScript.body) : []), [mainScript]);
+  const current = steps[Math.min(step, Math.max(0, steps.length - 1))] ?? null;
+  const here = useMemo(() => objectionsForStep(current, objections), [current, objections]);
+  const hereIds = useMemo(() => new Set(here.map((o) => o.id)), [here]);
+  const found = useMemo(() => {
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return null;
+    return objections.filter((o) => words.every((w) => (o.title + " " + o.body).toLowerCase().includes(w)));
+  }, [find, objections]);
+  const opened = openObjection ? objections.find((o) => o.id === openObjection) ?? null : null;
+  // A new call: the helper from the last one is gone and the panel is closed.
+  useEffect(() => { setHelper(null); setHelpOpen(false); setFind(""); }, [callKey]);
+  const bringIn = (h: Helper) => { setHelper({ name: h.name, at: Date.now() }); setHelpOpen(false); void send(bringInCommand(h)); };
+  const dropHelper = () => { setHelper(null); setHelpOpen(false); void send({ fn: "drop_helper" }); };
+  const handOff = () => { setHelper(null); setHelpOpen(false); void send({ fn: "leave_3way" }); };
+  const toTop = () => { if (scriptBodyRef.current) scriptBodyRef.current.scrollTop = 0; };
+  const goStep = (i: number) => { setStep(i); setOpenObjection(null); setShowAll(false); toTop(); };
+  const openPushback = (id: string) => { setOpenObjection(id); setShowAll(false); toTop(); };
+  // Keep the step in play in view when the row of steps is wider than the panel.
+  useEffect(() => {
+    const row = stepsRef.current, on = row?.querySelector<HTMLElement>(".is-on");
+    if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.clientWidth) / 2;
+  }, [step, openObjection]);
+
+  // What we hold on the person on the line. Asked once per call; the database answers only for this agent's live call.
+  const onCall = state?.status === "incall" || state?.status === "dead" || state?.status === "dispo";
+  const card = useQuery({
+    queryKey: ["galaxy-dialer", "lead-card", callKey],
+    enabled: !!callKey && onCall,
+    staleTime: Infinity,
+    retry: 2,
+    queryFn: async (): Promise<LeadCard | null> => {
+      const { data, error } = await db.rpc("galaxy_my_dialer_lead_card");
+      if (error) throw error;
+      return (data as LeadCard | null) ?? null;
+    },
+  });
+  const info = card.data?.lead ?? null;
+  const bornIso = birthDateIso(lead?.date_of_birth) ?? birthDateIso(info?.date_of_birth);
+  const born = birthDateLabel(bornIso);
+  const age = leadAge(bornIso ?? undefined) ?? (typeof info?.age === "number" && info.age > 0 && info.age < 121 ? info.age : null);
+  const city = (lead?.city ?? "").trim() || (info?.city ?? "").trim();
+  const stateCode = ((lead?.state ?? "").trim() || (info?.state ?? "").trim()).toUpperCase();
+  const place = [city, stateCode].filter(Boolean).join(", ");
+  const theirTime = leadLocalTime(stateCode, new Date(now));
+  const street = (info?.address ?? "").trim();
+  const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
+  const leadKind = leadTypeLabel(info?.lead_type);
+  const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
+  // The script names their state and city; when the dialer did not send them, the lead file fills them in.
+  const scriptLead = useMemo(() => (lead ? { ...lead, city: city || lead.city, state: stateCode || lead.state } : lead), [lead, city, stateCode]);
+  const past = useMemo(() => pastObjections(card.data ?? null, objections), [card.data, objections]);
+  const heard = useMemo(() => {
+    const seen = new Set(past.map((o) => o.id));
+    return heardObjections(notes, objections).filter((o) => !seen.has(o.id));
+  }, [notes, objections, past]);
+
+  const scriptPanel = (
+    <aside className="gcs__script" aria-label="Call script">
+      {step === 0 && !opened && !showAll ? (
+        <p className="gcs__first">
+          <b>Say this first, every call</b>
+          “Hi, is this {firstName || "[their name]"}? This is {agentName || "[your name]"} with Galaxy Financial, and just so you know, this call is recorded for quality.”
+        </p>
+      ) : null}
+      {(past.length > 0 || heard.length > 0) && !opened ? (
+        <div className="gcs__heard" role="status">
+          {past.length > 0 ? (
+            <p>
+              <b>Stopped an earlier call</b>
+              {past.map((o) => (
+                <button key={o.id} type="button" onClick={() => openPushback(o.id)}>{objectionLabel(o.title)}</button>
+              ))}
+            </p>
+          ) : null}
+          {heard.length > 0 ? (
+            <p>
+              <b>In your notes</b>
+              {heard.map((o) => (
+                <button key={o.id} type="button" onClick={() => openPushback(o.id)}>{objectionLabel(o.title)}</button>
+              ))}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {steps.length > 1 ? (
+        <div className="gcs__steps" role="tablist" aria-label="Script steps" ref={stepsRef}>
+          {steps.map((s, i) => (
+            <button key={s.key} type="button" role="tab" aria-selected={i === step} className={i === step ? "is-on" : i < step ? "is-done" : ""} onClick={() => goStep(i)}>
+              <i aria-hidden>{i + 1}</i>{s.short}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="gcs__scriptbody" role="tabpanel" ref={scriptBodyRef}>
+        {scripts.isLoading ? <p className="gcs__muted">Loading the script.</p> : null}
+        {scripts.isError ? <p className="gcs__muted">The script did not load. Your call is not affected.</p> : null}
+        {opened ? (
+          <div className="gcs__rebuttal">
+            <p className="gcs__rebuttalhead">They said<b>{objectionLabel(opened.title)}</b></p>
+            <p className="gcs__scripttext">{fillScript(opened.body, scriptLead, agentName)}</p>
+            <button type="button" className="gcs__btn gcs__btn--ghost gcs__btn--small" onClick={() => setOpenObjection(null)}>
+              <ArrowLeft className="size-4" aria-hidden />Back to {current && steps.length > 1 ? current.short.toLowerCase() : "the script"}
+            </button>
+          </div>
+        ) : showAll ? (
+          <div className="gcs__rebuttal">
+            <p className="gcs__rebuttalhead">Every objection<b>What did they say?</b></p>
+            <div className="gcs__chips gcs__chips--list">
+              {objections.map((o) => (
+                <button key={o.id} type="button" className={hereIds.has(o.id) ? "is-here" : ""} onClick={() => openPushback(o.id)}>{objectionLabel(o.title)}</button>
+              ))}
+            </div>
+            <button type="button" className="gcs__btn gcs__btn--ghost gcs__btn--small" onClick={() => setShowAll(false)}>
+              <ArrowLeft className="size-4" aria-hidden />Back to {current && steps.length > 1 ? current.short.toLowerCase() : "the script"}
+            </button>
+          </div>
+        ) : current ? (
+          <>
+            {steps.length > 1 ? <h3 className="gcs__steptitle">Step {step + 1} of {steps.length}: {current.title}</h3> : null}
+            <p className="gcs__scripttext">{fillScript(current.text, scriptLead, agentName)}</p>
+            {steps.length > 1 ? (
+              <div className="gcs__stepnav">
+                <button type="button" disabled={step === 0} onClick={() => goStep(step - 1)}><ArrowLeft className="size-4" aria-hidden />Back</button>
+                {step < steps.length - 1 ? (
+                  <button type="button" className="is-next" onClick={() => goStep(step + 1)}>Next: {steps[step + 1].short}<ArrowRight className="size-4" aria-hidden /></button>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+      {objections.length > 0 ? (
+        <div className="gcs__pushback">
+          <b>{found ? (found.length > 0 ? `${found.length} ${found.length === 1 ? "match" : "matches"}` : "No match. Try another word.") : here.length > 0 ? "If they push back here" : "If they push back"}</b>
+          <label className="gcs__find">
+            <Search className="size-4" aria-hidden />
+            <input
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && found && found[0]) openPushback(found[0].id); if (e.key === "Escape") setFind(""); }}
+              placeholder="Type what they said: price, spouse, think about it"
+              aria-label="Find a pushback line"
+            />
+            {find ? <button type="button" onClick={() => setFind("")} aria-label="Clear search"><X className="size-4" aria-hidden /></button> : null}
+          </label>
+          <div className="gcs__chips">
+            {(found ?? (here.length > 0 ? here : objections)).map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className={`${hereIds.has(o.id) ? "is-here" : ""}${found ? " is-found" : ""}${openObjection === o.id ? " is-open" : ""}`}
+                aria-pressed={openObjection === o.id}
+                onClick={() => (openObjection === o.id ? setOpenObjection(null) : openPushback(o.id))}
+              >
+                {objectionLabel(o.title)}
+              </button>
+            ))}
+            {!found && here.length > 0 && objections.length > here.length ? (
+              <button type="button" className={`gcs__chips-all${showAll ? " is-open" : ""}`} aria-pressed={showAll} onClick={() => { setOpenObjection(null); setShowAll(!showAll); toTop(); }}>
+                All {objections.length}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </aside>
+  );
+
+  const breakToggle = (
+    <label className="gcs__break">
+      <input type="checkbox" checked={breakAfter} onChange={(e) => setBreakAfter(e.target.checked)} />
+      <Coffee className="size-4" aria-hidden />Pause after this call
+    </label>
+  );
+
+  let body: JSX.Element;
+  if (view === "connecting") {
+    body = (
+      <div className="gcs__center">
+        <div className="gcs__ring gcs__ring--spin" aria-hidden><Loader2 className="size-10 animate-spin" /></div>
+        <h2 className="gcs__headline">Connecting your line</h2>
+        <p className="gcs__sub">Signing you in and plugging in your headset. If Chrome asks for the microphone, press Allow.</p>
+        {slowConnect ? (
+          <div className="gcs__row" role="alert">
+            <p className="gcs__sub">This is taking longer than it should.</p>
+            <button type="button" className="gcs__btn gcs__btn--ghost" onClick={onRestart}>Try again</button>
+          </div>
+        ) : null}
+      </div>
+    );
+  } else if (view === "paused") {
+    body = (
+      <div className="gcs__center">
+        {savedOutcome ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
+        <h2 className="gcs__headline">{callsTaken > 0 ? "Paused." : "You're in."}<span>Ready when you are.</span></h2>
+        <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
+        {leadsNote ? <p className={leadsNote.empty ? "gcs__leads gcs__leads--empty" : "gcs__leads"} role="status">{leadsNote.text}</p> : null}
+        <button type="button" className="gcs__btn gcs__btn--go" onClick={startCalling}><PhoneCall className="size-6" aria-hidden />Start calling</button>
+      </div>
+    );
+  } else if (view === "ready") {
+    body = (
+      <div className="gcs__center">
+        {savedOutcome && now - savedOutcome.at < 12_000 ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
+        <div className={leadsNote?.empty ? "gcs__ring" : "gcs__ring gcs__ring--pulse"} aria-hidden><Phone className="size-10" /></div>
+        {/* Sam, 2026-12-09: "im on 1 min still not 1 call". The campaign was empty and this screen kept saying it was dialing. */}
+        <h2 className="gcs__headline">{leadsNote?.empty ? "Nothing to dial" : "Dialing for you"}</h2>
+        {leadsNote?.empty
+          ? <p className="gcs__leads gcs__leads--empty" role="alert">{leadsNote.text}</p>
+          : <p className="gcs__sub">Stay on your headset. The next person who answers comes straight to you.</p>}
+        {leadsNote && !leadsNote.empty ? <p className="gcs__leads" role="status">{leadsNote.text}</p> : null}
+        <p className="gcs__clock" aria-label="Time waiting">{formatCallClock(waitedSec)}</p>
+        <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
+      </div>
+    );
+  } else if (view === "incall") {
+    body = (
+      <div className="gcs__call">
+        <div className="gcs__person">
+          <div className="gcs__personscroll">
+            <p className="gcs__live"><i aria-hidden />On the line<span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
+            <h2 className="gcs__name">{leadName(lead)}</h2>
+            {history?.flag ? (
+              <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
+                <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}
+              </p>
+            ) : null}
+            <dl className="gcs__tiles" aria-label="About this person">
+              <div className="gcs__tile"><dt>Age</dt><dd>{age !== null ? age : "Not on file"}{born ? <small>Born {born}</small> : null}</dd></div>
+              <div className="gcs__tile"><dt>Where</dt><dd>{place || "Not on file"}{theirTime ? <small>{theirTime} their time</small> : null}</dd></div>
+              <div className="gcs__tile"><dt>Phone</dt><dd className="gcs__tile-line">{lead?.phone_number ? formatPhoneDisplay(lead.phone_number) : "Not on file"}</dd></div>
+              <div className="gcs__tile"><dt>Lead type</dt><dd>{leadKind ?? "Not on file"}</dd></div>
+              {street ? (
+                <div className={`gcs__tile${history ? "" : " gcs__tile--wide"}`}><dt>Address</dt><dd className="gcs__tile-small">{street}<small>{[place, zip].filter(Boolean).join(" ")}</small></dd></div>
+              ) : null}
+              {history ? (
+                <div className={`gcs__tile${street ? "" : " gcs__tile--wide"}`}><dt>Called before</dt><dd className="gcs__tile-small">{history.head}{history.detail ? <small>{history.detail}</small> : null}</dd></div>
+              ) : null}
+            </dl>
+            <label className="gcs__notes">
+              <span>Notes</span>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} maxLength={600} rows={3} placeholder="Type what matters. It saves with the call." />
+            </label>
+          </div>
+          {helpOpen ? <GalaxyBringIn helper={helper} onBringIn={bringIn} onDrop={dropHelper} onHandOff={handOff} onClose={() => setHelpOpen(false)} /> : null}
+          <div className="gcs__row">
+            <button type="button" className="gcs__btn gcs__btn--hang" onClick={hangUp}><PhoneOff className="size-6" aria-hidden />Hang up</button>
+            <button type="button" className="gcs__btn gcs__btn--help" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
+              <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Bring in help"}
+            </button>
+            {helper && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{helper.name} is on with you</p> : null}
+            {breakToggle}
+          </div>
+        </div>
+        {scriptPanel}
+      </div>
+    );
+  } else if (view === "wrap") {
+    const theyLeft = state?.status === "dead";
+    body = (
+      <div className="gcs__wrap">
+        <h2 className="gcs__headline gcs__headline--wrap">{theyLeft ? "They hung up." : "Call ended."}<span>How did it go{firstName ? ` with ${firstName}` : ""}?</span></h2>
+        {unsaved ? <p className="gcs__chip gcs__chip--warn" role="alert"><TriangleAlert className="size-4" aria-hidden />That did not save. Tap the outcome again.</p> : null}
+        <div className="gcs__outcomes">
+          {CALL_OUTCOMES.map((o) => (
+            <button
+              key={o.code}
+              type="button"
+              className={`gcs__outcome gcs__outcome--${o.tone}${callbackOpen && o.needsTime ? " is-open" : ""}`}
+              onClick={() => (o.needsTime ? setCallbackOpen((v) => !v) : chooseOutcome(o))}
+            >
+              <b>{o.label}</b><span>{o.hint}</span>
+            </button>
+          ))}
+        </div>
+        {callbackOpen ? (
+          <div className="gcs__callback">
+            <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={defaultCallbackValue().slice(0, 10) + "T00:00"} onChange={(e) => setCallbackAt(e.target.value)} /></label>
+            <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small" disabled={!callbackAt || Number.isNaN(Date.parse(callbackAt))} onClick={() => chooseOutcome(CALL_OUTCOMES.find((o) => o.needsTime)!, new Date(callbackAt))}>Save call back</button>
+          </div>
+        ) : null}
+        <div className="gcs__row">{breakToggle}</div>
+      </div>
+    );
+  } else if (view === "problem") {
+    body = (
+      <div className="gcs__center" role="alert">
+        <h2 className="gcs__headline">This session closed.</h2>
+        <p className="gcs__sub">{notice ?? "The dialer ended this session."} Nothing was lost.</p>
+        <button type="button" className="gcs__btn gcs__btn--go" onClick={onRestart}><PhoneCall className="size-6" aria-hidden />Start again</button>
+      </div>
+    );
+  } else {
+    body = (
+      <div className="gcs__center">
+        <h2 className="gcs__headline">Session ended.</h2>
+        <p className="gcs__sub">{callsTaken > 0 ? `${callsTaken} ${callsTaken === 1 ? "call" : "calls"} taken. Every outcome is saved.` : "You are signed out of the dialer."}</p>
+        <button type="button" className="gcs__btn gcs__btn--go" onClick={onRestart}><PhoneCall className="size-6" aria-hidden />Start again</button>
+      </div>
+    );
+  }
+
+  const showFoot = view !== "ended" && view !== "problem";
+  return (
+    <div className={`gcs gcs--${view}${engineShown ? " gcs--aside" : ""}`} data-view={view}>
+      {engineShown ? (
+        <button type="button" className="gcs__back" onClick={onToggleEngine}>Back to the Galaxy screen</button>
+      ) : (
+        <>
+          {notice && view !== "problem" ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />{notice}</p> : null}
+          {sendFailed ? <p className="gcs__notice" role="alert"><TriangleAlert className="size-4" aria-hidden />That did not reach the dialer. Check your connection and press it again.</p> : null}
+          {feed.stale ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />This screen is catching up. Your call is not affected.</p> : null}
+          <div className="gcs__body">{body}</div>
+          {showFoot ? (
+            <footer className="gcs__foot">
+              <span>{callsTaken} {callsTaken === 1 ? "call" : "calls"} this session</span>
+              <span className="gcs__footgap" />
+              <button type="button" onClick={onToggleEngine}><Settings2 className="size-3.5" aria-hidden />More controls</button>
+              <button type="button" onClick={endSession} disabled={view === "incall"} title={view === "incall" ? "Hang up first" : undefined}><LogOut className="size-3.5" aria-hidden />End session</button>
+            </footer>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

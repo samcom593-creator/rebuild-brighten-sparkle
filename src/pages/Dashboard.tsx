@@ -1,3 +1,5 @@
+import { LeadTrainingCheckIn } from "@/components/leads/LeadTrainingCheckIn";
+import { ResourcesLink } from "@/components/dashboard/ResourcesLink";
 import { parseHealthReport, summarizeHealth } from "../../supabase/functions/_shared/system-health-report";
 import { lazy, Suspense, useState, type ElementType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -80,6 +82,7 @@ import { ReferralLinkCard } from "@/components/dashboard/ReferralLinkCard";
 import { AgentCloudHome } from "@/components/dashboard/AgentCloudHome";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
 import { DealCarrierStatusCard } from "@/components/dashboard/DealCarrierStatusCard";
+import { AgentSpotlightCard } from "@/components/dashboard/AgentSpotlightCard";
 import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
 // MP-MORNING-LEADS: a licensed agent with no state on file answers once and gets their leads.
 import { LeadStatePrompt } from "@/components/dashboard/LeadStatePrompt";
@@ -1006,9 +1009,12 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
+          <ResourcesLink />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <AgentSpotlightCard />
         </div>
         {/* Sam 2026-12-08: the gold production graph leads Home. It used to sit under the
             scoreboard and the every-deal list, 7,000px down the page. */}
@@ -1035,9 +1041,12 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
+          <ResourcesLink />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <AgentSpotlightCard />
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>
@@ -1057,9 +1066,12 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
+          <ResourcesLink />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <AgentSpotlightCard />
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>
@@ -1085,6 +1097,9 @@ function DashboardContent() {
           <Badge variant="outline">Previewing {effectiveRole} dashboard from {actualRole}</Badge>
         </div>
       )}
+      <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
+        <AgentSpotlightCard />
+      </div>
       <ExecutiveDashboard
         role={effectiveRole}
         snapshot={snapshotQuery.data}

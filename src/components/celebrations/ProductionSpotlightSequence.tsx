@@ -9,10 +9,15 @@ export type ProductionSpotlight = {
   day: string;
   producer: RankedProducer & { photo_url: string | null };
   leaders?: RankedProducer[];
+  /** The team number every shared board shows for this day. It comes from the server and is never summed here. */
+  team_total?: number | null;
+  team_deals?: number | null;
 };
 
 /** Sam, 2026-12-08: the full team board plays first for ten seconds, then the top producer reveal. */
 export const SPOTLIGHT_BOARD_MS = 10_000;
+/** Sam, 2026-12-09: nobody skips the top producer. The window cannot be closed until the reveal has been on screen this long. */
+export const SPOTLIGHT_REVEAL_HOLD_MS = 2_500;
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const formatMoney = (n: number) => money.format(n);
@@ -28,8 +33,10 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
   const onBoard = hasBoard && !showWinner;
   const date = dayLabel.format(new Date(result.day));
   const everyone = [winner, ...runners];
-  const total = everyone.reduce((sum, row) => sum + row.ap, 0);
-  const deals = everyone.reduce((sum, row) => sum + row.deals, 0);
+  const total = typeof result.team_total === "number" && Number.isFinite(result.team_total) ? result.team_total : null;
+  const deals = typeof result.team_deals === "number" && Number.isFinite(result.team_deals)
+    ? result.team_deals : everyone.reduce((sum, row) => sum + row.deals, 0);
+  const [canClose, setCanClose] = useState(false);
   const top = winner.ap > 0 ? winner.ap : 1;
 
   useEffect(() => {
@@ -38,20 +45,28 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
     return () => window.clearTimeout(timer);
   }, [onBoard, held]);
 
-  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+  useEffect(() => {
+    if (onBoard || canClose) return;
+    const timer = window.setTimeout(() => setCanClose(true), SPOTLIGHT_REVEAL_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [onBoard, canClose]);
+
+  return <Dialog open onOpenChange={open => { if (!open && canClose) onClose(); }}>
     <DialogContent
       className="daily-spotlight p-0"
+      data-locked={canClose ? undefined : "true"}
       onInteractOutside={event => event.preventDefault()}
+      onEscapeKeyDown={event => { if (!canClose) event.preventDefault(); }}
     >
       {onBoard ? <div className="daily-spotlight-board">
         <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
         <DialogTitle>Production leaderboard</DialogTitle>
         <DialogDescription>{date} · Posted annual premium</DialogDescription>
-        <div className="daily-spotlight-total" aria-label={`Full team ${formatMoney(total)}, ${deals} deals from ${everyone.length} producers`}>
-          <em className="daily-spotlight-total-label">Full team</em>
+        {total !== null && <div className="daily-spotlight-total" aria-label={`Team production ${formatMoney(total)}, ${deals} deals from ${everyone.length} producers`}>
+          <em className="daily-spotlight-total-label">Team production</em>
           <strong className="daily-spotlight-total-amount"><CountUp value={total} format={formatMoney} /></strong>
           <small className="daily-spotlight-total-meta">{deals} {deals === 1 ? "deal" : "deals"} · {everyone.length} {everyone.length === 1 ? "producer" : "producers"}</small>
-        </div>
+        </div>}
         <ol className="daily-spotlight-ranks" aria-label="Ranked producers">
           {everyone.map((person, index) => {
             const style = { "--row": index, "--share": Math.max(0.04, Math.min(1, person.ap / top)) } as CSSProperties;
@@ -70,6 +85,7 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         </ol>
         <div className="daily-spotlight-board-footer">
           <button type="button" onClick={() => setShowWinner(true)}>Show top producer</button>
+          {canClose && <button type="button" className="daily-spotlight-continue" onClick={onClose}>Continue</button>}
           {!held && <span className="daily-spotlight-countdown" aria-hidden="true" />}
         </div>
       </div> : <div className="daily-spotlight-reveal">
@@ -83,6 +99,9 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
           <p className="daily-spotlight-name">{winner.name}</p>
           <p className="daily-spotlight-ap">{money.format(winner.ap)}</p>
           <DialogDescription>{winner.deals} posted {winner.deals === 1 ? "deal" : "deals"} · {date} · Annual premium</DialogDescription>
+          {/* Sam, 2026-12-09: "I can't get past production leaderboard". The only way out was a small X, and the two
+              visible buttons led to each other. The way out is now the main button, there once the reveal has been seen. */}
+          <button type="button" className="daily-spotlight-continue" disabled={!canClose} onClick={onClose}>Continue</button>
           {hasBoard && <button type="button" onClick={() => { setHeld(true); setShowWinner(false); }}>View leaderboard</button>}
         </div>
       </div>}

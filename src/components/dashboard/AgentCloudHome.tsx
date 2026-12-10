@@ -27,6 +27,7 @@ import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 import { ApplicantQuestionsCard } from "@/components/dashboard/ApplicantQuestionsCard";
+import { LeadTrainingCheckIn, LeadTrainingOwnerLink } from "@/components/leads/LeadTrainingCheckIn";
 
 const HomeOperationsSummary = lazy(() =>
   import("@/components/dashboard/HomeOperationsSummary").then((m) => ({ default: m.HomeOperationsSummary })),
@@ -195,6 +196,7 @@ export function AgentCloudHome() {
     <div className="space-y-5">
       {!isAdmin && (
         <>
+          <LeadTrainingCheckIn />
           <JoinYourTeam />
           <TrainingNextStep />
           <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
@@ -212,6 +214,7 @@ export function AgentCloudHome() {
             <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
               Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
+            <LeadTrainingOwnerLink />
             <button type="button" onClick={() => openDashboardSection("operations")} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
               Meeting attendance and leads
             </button>

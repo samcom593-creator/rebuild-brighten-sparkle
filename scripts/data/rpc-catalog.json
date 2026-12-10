@@ -9362,6 +9362,58 @@
         "raw": "p_user text, p_event text, p_message text, p_lead_id text, p_counter integer"
       }
     ],
+    "galaxy_dialer_merge_answer": [
+      {
+        "all": [
+          "p_id",
+          "p_join"
+        ],
+        "required": [
+          "p_id",
+          "p_join"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_join boolean"
+      }
+    ],
+    "galaxy_dialer_merge_ask": [
+      {
+        "all": [
+          "p_agent",
+          "p_lead_first",
+          "p_lead_state"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p_lead_first text DEFAULT NULL::text, p_lead_state text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_dialer_merge_cancel": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "galaxy_dialer_merge_status": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
     "galaxy_free_sales_course": [
       {
         "all": [],
@@ -9434,6 +9486,14 @@
         ],
         "unnamed": false,
         "raw": "p_phone text"
+      }
+    ],
+    "galaxy_my_dialer_merge_asks": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "galaxy_my_dialer_recent_calls": [

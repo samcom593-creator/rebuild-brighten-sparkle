@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
 import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
@@ -49,6 +49,10 @@ type Props = {
   onHeadset?: () => void;
   /** Smart pool line: Start presses Dial Next, and the screen presses it again after every saved outcome. */
   pool?: boolean;
+  /** Off the dialer page: the same line as a bar in the corner (state, hold, hang up, a way back). */
+  compact?: boolean;
+  /** Back to the dialer page. */
+  onOpen?: () => void;
 };
 
 type ScriptRow = { id: string; title: string; body: string; category: string; tags: string[] | null };
@@ -95,7 +99,7 @@ function defaultCallbackValue(): string {
  * Galaxy's own call screen (MP-311). One thing on screen at a time: start, dialing, the person on the line, the outcome.
  * The dialer's agent page runs underneath and never shows unless the agent opens "More controls".
  */
-export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine, onHeadset, pool = false }: Props) {
+export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine, onHeadset, pool = false, compact = false, onOpen }: Props) {
   const feed = useDialerState(session.login, true);
   const now = useNow();
   const [pending, setPending] = useState<PendingMove | null>(null);
@@ -121,6 +125,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [find, setFind] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
   const [helper, setHelper] = useState<HelperOnCall | null>(null);
+  // Bring in help asks on the site first (Sam 12-10): the teammate's whole screen asks them, and their Join rings their
+  // phone into this call by itself. Ring now skips the wait.
+  const [asking, setAsking] = useState<{ id: string; helper: Helper; at: number; result?: "declined" | "expired" } | null>(null);
   const scriptBodyRef = useRef<HTMLDivElement | null>(null);
   const stepsRef = useRef<HTMLDivElement | null>(null);
   const hungUpFor = useRef<string | null>(null);
@@ -138,6 +145,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [dialingTo, setDialingTo] = useState<{ label: string; at: number } | null>(null);
   // The customer on hold, for this call only.
   const [heldFor, setHeldFor] = useState<string | null>(null);
+  // The bar on other pages can fold to one line so it never sits on a page's own buttons. A new call or an ended call
+  // opens it again.
+  const [folded, setFolded] = useState(false);
   const lastNextAt = useRef(0);
   const rawState = feed.state;
   const state = pool && keepDialing && (rawState?.status === "paused" || rawState?.status === "saved") ? { ...rawState, status: "ready" as const } : rawState;
@@ -286,7 +296,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // sale or a permanent do-not-call. Ignored while typing in a field.
   const onWrapKey = useRef<(e: KeyboardEvent) => void>(() => {});
   onWrapKey.current = (e) => {
-    if (view !== "wrap" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    // Off the dialer page the agent is typing elsewhere: keys there never save an outcome.
+    if (compact || view !== "wrap" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     const o = CALL_OUTCOMES[Number.parseInt(e.key, 10) - 1];
@@ -304,6 +315,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     void send({ fn: "logout" });
   };
 
+  useEffect(() => { if (view === "incall" || view === "wrap") setFolded(false); }, [view]);
   const notice = plainAlert(state?.alert ?? null);
   // A typed call has started (or was never placed): stop showing "Calling".
   useEffect(() => { if (state?.status === "incall") setDialingTo(null); }, [state?.status]);
@@ -378,6 +390,42 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const leadKind = leadTypeLabel(info?.lead_type) ?? (lead?.campaign ? LEAD_TYPES[parseCampaign(lead.campaign).type ?? ""] ?? null : null);
   const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
   const knownChips = useMemo(() => insightChips(card.data?.insight ?? null), [card.data]);
+  const askHelper = async (h: Helper) => {
+    const { data, error } = await db.rpc("galaxy_dialer_merge_ask", { p_agent: h.agent_id, p_lead_first: firstName || null, p_lead_state: stateCode || null });
+    const id = error ? undefined : (data as { ok?: boolean; id?: string } | null)?.id;
+    if (!id) { bringIn(h); return; } // no ask possible on the site: ring their phone straight away
+    setAsking({ id, helper: h, at: Date.now() });
+  };
+  const cancelAsk = (a: { id: string; result?: string } | null) => { if (a && !a.result) void db.rpc("galaxy_dialer_merge_cancel", { p_id: a.id }); };
+  const ringNow = () => { if (!asking) return; cancelAsk(asking); bringIn(asking.helper); setAsking(null); };
+  const stopAsking = () => { cancelAsk(asking); setAsking(null); };
+  const bringInRef = useRef(bringIn);
+  bringInRef.current = bringIn;
+  const askingRef = useRef(asking);
+  askingRef.current = asking;
+  // Watch the open ask: Join rings them in, Can't now or no answer says so.
+  useEffect(() => {
+    if (!asking || asking.result) return;
+    let stop = false;
+    const t = window.setInterval(() => {
+      void db.rpc("galaxy_dialer_merge_status", { p_id: asking.id }).then(({ data }) => {
+        if (stop) return;
+        const st = (data as { status?: string } | null)?.status;
+        if (st === "joining") { stop = true; bringInRef.current(asking.helper); setAsking(null); }
+        else if (st === "declined" || st === "expired" || st === "cancelled" || st === "gone") {
+          stop = true;
+          setAsking((a) => (a?.id === asking.id ? { ...a, result: st === "declined" ? "declined" : "expired" } : a));
+        }
+      });
+    }, 1500);
+    return () => { stop = true; window.clearInterval(t); };
+  }, [asking]);
+  // A new call, or this one over: an open ask goes away.
+  useEffect(() => {
+    if (view === "incall") return;
+    cancelAsk(askingRef.current);
+    setAsking(null);
+  }, [view, callKey]);
   // The script names their state and city; when the dialer did not send them, the lead file fills them in.
   const scriptLead = useMemo(() => (lead ? { ...lead, city: city || lead.city, state: stateCode || lead.state } : lead), [lead, city, stateCode]);
   const past = useMemo(() => pastObjections(card.data ?? null, objections), [card.data, objections]);
@@ -581,7 +629,13 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} maxLength={600} rows={3} placeholder="Type what matters. It saves with the call." />
             </label>
           </div>
-          {helpOpen ? <GalaxyBringIn helper={helper} onBringIn={bringIn} onDrop={dropHelper} onHandOff={handOff} onClose={() => setHelpOpen(false)} /> : null}
+          {helpOpen ? (
+            <GalaxyBringIn
+              helper={helper} onBringIn={(h) => void askHelper(h)} onDrop={dropHelper} onHandOff={handOff} onClose={() => setHelpOpen(false)}
+              asking={asking ? { name: asking.helper.name, left: Math.max(0, 60 - Math.floor((now - asking.at) / 1000)), result: asking.result } : null}
+              onRingNow={ringNow} onStopAsking={stopAsking}
+            />
+          ) : null}
           <div className="gcs__row">
             <button type="button" className="gcs__btn gcs__btn--hang" onClick={hangUp}><PhoneOff className="size-6" aria-hidden />Hang up</button>
             <button type="button" className="gcs__btn gcs__btn--help" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
@@ -596,6 +650,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <button type="button" className="gcs__btn gcs__btn--quick" onClick={() => quickOutcome("N")}><PhoneMissed className="size-4" aria-hidden />No answer, next</button>
             {onHold ? <p className="gcs__helper gcs__helper--hold"><i aria-hidden />On hold. They cannot hear you.</p> : null}
             {helper && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{helper.name} is on with you</p> : null}
+            {asking && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{asking.result === "declined" ? `${asking.helper.name.split(" ")[0]} can't join right now` : asking.result ? `${asking.helper.name.split(" ")[0]} did not answer on the site` : `Asking ${asking.helper.name.split(" ")[0]} to join`}</p> : null}
             {breakToggle}
           </div>
         </div>
@@ -643,6 +698,85 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         <h2 className="gcs__headline">Session ended.</h2>
         <p className="gcs__sub">{callsTaken > 0 ? `${callsTaken} ${callsTaken === 1 ? "call" : "calls"} taken. Every outcome is saved.` : "You are signed out of the dialer."}</p>
         <button type="button" className="gcs__btn gcs__btn--go" onClick={onRestart}><PhoneCall className="size-6" aria-hidden />Start again</button>
+      </div>
+    );
+  }
+
+  if (compact) {
+    const open = onOpen ? (
+      <button type="button" className="gcs__mini-btn gcs__mini-btn--open" onClick={onOpen}>
+        <ArrowUpRight className="size-4" aria-hidden />{view === "incall" ? "Open call" : view === "wrap" ? "Save outcome" : "Open dialer"}
+      </button>
+    ) : null;
+    let line: JSX.Element;
+    if (view === "incall") {
+      line = (
+        <>
+          <p className="gcs__mini-line"><i className="gcs__mini-dot" aria-hidden /><span>On the line</span><b>{leadName(lead) || "Caller"}</b><span className="gcs__timer">{formatCallClock(callSec)}</span></p>
+          {onHold ? <p className="gcs__mini-note">On hold. They cannot hear you.</p> : null}
+          {helper ? <p className="gcs__mini-note">{helper.name} is on with you.</p> : null}
+          {asking && !asking.result ? <p className="gcs__mini-note">Asking {asking.helper.name.split(" ")[0]} to join. Their phone rings when they tap Join.</p> : null}
+          <div className="gcs__mini-row">
+            <button type="button" className="gcs__mini-btn gcs__mini-btn--hang" onClick={hangUp}><PhoneOff className="size-4" aria-hidden />Hang up</button>
+            <button type="button" className={onHold ? "gcs__mini-btn is-on" : "gcs__mini-btn"} aria-pressed={onHold}
+              onClick={() => { const next = !onHold; setHeldFor(next ? callKey ?? null : null); void send({ fn: next ? "hold" : "take_back" }); }}>
+              {onHold ? <CirclePlay className="size-4" aria-hidden /> : <CirclePause className="size-4" aria-hidden />}{onHold ? "Take back" : "Hold"}
+            </button>
+            {open}
+          </div>
+        </>
+      );
+    } else if (view === "wrap") {
+      line = (
+        <>
+          <p className="gcs__mini-line"><span>{state?.status === "dead" ? "They hung up." : "Call ended."}</span><b>Save how it went{firstName ? ` with ${firstName}` : ""}.</b></p>
+          <p className="gcs__mini-note">Your next call waits until the outcome is saved.</p>
+          <div className="gcs__mini-row">{open}</div>
+        </>
+      );
+    } else if (view === "ready") {
+      line = (
+        <>
+          <p className="gcs__mini-line"><i className="gcs__mini-dot gcs__mini-dot--wait" aria-hidden /><span>Dialing for you</span><span className="gcs__timer">{formatCallClock(waitedSec)}</span></p>
+          <p className="gcs__mini-note">Stay on your headset. The next person who answers comes straight to you.</p>
+          <div className="gcs__mini-row">
+            <button type="button" className="gcs__mini-btn" onClick={pauseCalling}><Pause className="size-4" aria-hidden />Pause</button>
+            {open}
+          </div>
+        </>
+      );
+    } else if (view === "paused") {
+      line = (
+        <>
+          <p className="gcs__mini-line"><span>Dialer paused</span>{savedOutcome && now - savedOutcome.at < 12_000 ? <b>Saved: {savedOutcome.label}</b> : null}</p>
+          <div className="gcs__mini-row">
+            <button type="button" className="gcs__mini-btn gcs__mini-btn--go" onClick={startCalling}><PhoneCall className="size-4" aria-hidden />Start calling</button>
+            {open}
+          </div>
+        </>
+      );
+    } else if (view === "connecting") {
+      line = (
+        <>
+          <p className="gcs__mini-line"><Loader2 className="size-4 animate-spin" aria-hidden /><span>Connecting your line</span></p>
+          <div className="gcs__mini-row">{open}</div>
+        </>
+      );
+    } else {
+      line = (
+        <>
+          <p className="gcs__mini-line"><span>Dialer session ended</span></p>
+          <div className="gcs__mini-row">{open}</div>
+        </>
+      );
+    }
+    return (
+      <div className={`gcs gcs--compact gcs--${view}${folded ? " gcs--folded" : ""}`} data-view={view} role="region" aria-label="Your dialer line" aria-live="polite">
+        <button type="button" className="gcs__mini-fold" onClick={() => setFolded((f) => !f)} aria-expanded={!folded} aria-label={folded ? "Show the dialer bar" : "Make the dialer bar smaller"}>
+          {folded ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
+        </button>
+        {sendFailed ? <p className="gcs__mini-note gcs__mini-note--warn" role="alert">That did not reach the dialer. Press it again.</p> : null}
+        {line}
       </div>
     );
   }

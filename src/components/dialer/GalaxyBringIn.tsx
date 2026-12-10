@@ -14,6 +14,10 @@ type Props = {
   onDrop: () => void;
   onHandOff: () => void;
   onClose: () => void;
+  /** The site ask in flight: seconds left, or how it ended. */
+  asking?: { name: string; left: number; result?: "declined" | "expired" } | null;
+  onRingNow?: () => void;
+  onStopAsking?: () => void;
 };
 
 /**
@@ -21,7 +25,7 @@ type Props = {
  * The customer hears hold music while the teammate's phone rings, then everyone is on. Drop sends the teammate away;
  * Hand off leaves the customer with the teammate and frees this agent for the next call.
  */
-export function GalaxyBringIn({ helper, onBringIn, onDrop, onHandOff, onClose }: Props) {
+export function GalaxyBringIn({ helper, onBringIn, onDrop, onHandOff, onClose, asking = null, onRingNow, onStopAsking }: Props) {
   const [q, setQ] = useState("");
   const helpers = useQuery({
     queryKey: HELPERS_KEY, staleTime: 60_000, retry: 1,
@@ -48,6 +52,21 @@ export function GalaxyBringIn({ helper, onBringIn, onDrop, onHandOff, onClose }:
           </div>
           <p className="gbi__note">The customer stays on the line either way.</p>
         </div>
+      ) : asking ? (
+        <div className="gbi__on" role="status">
+          {asking.result === "declined" ? (
+            <p>{asking.name} can't join right now. Ring their phone anyway, or pick someone else.</p>
+          ) : asking.result === "expired" ? (
+            <p>{asking.name} did not answer on the site. Ring their phone, or pick someone else.</p>
+          ) : (
+            <p><i aria-hidden />Asking {asking.name} on the site · {asking.left}s. Their whole screen asks them to join; Join rings their phone into this call.</p>
+          )}
+          <div className="gbi__row">
+            <button type="button" className="gbi__btn gbi__btn--go" onClick={onRingNow}><PhoneForwarded className="size-4" aria-hidden />Ring {asking.name.split(" ")[0]}'s phone now</button>
+            <button type="button" className="gbi__btn" onClick={onStopAsking}><X className="size-4" aria-hidden />{asking.result ? "Pick someone else" : "Cancel"}</button>
+          </div>
+          <p className="gbi__note">The customer stays on the line and hears nothing until someone joins.</p>
+        </div>
       ) : (
         <>
           <label className="gbi__find">
@@ -60,18 +79,18 @@ export function GalaxyBringIn({ helper, onBringIn, onDrop, onHandOff, onClose }:
           <ul className="gbi__list">
             {shown.map((h) => (
               <li key={h.agent_id}>
-                <button type="button" className="gbi__person" onClick={() => onBringIn(h)} disabled={h.phone.length !== 10} title={h.phone.length !== 10 ? "No phone number on file" : `Ring ${h.name} into this call`}>
+                <button type="button" className="gbi__person" onClick={() => onBringIn(h)} disabled={h.phone.length !== 10} title={h.phone.length !== 10 ? "No phone number on file" : `Ask ${h.name} to join this call`}>
                   <span className={h.on_dialer ? "gbi__dot gbi__dot--on" : "gbi__dot"} aria-hidden />
                   <span className="gbi__who">
                     <b>{h.name}{h.owner ? <small>Owner</small> : null}</b>
-                    <small>{h.on_dialer ? "On the dialer now" : h.phone.length === 10 ? "Rings their phone" : "No number on file"}{h.deals_30d > 0 ? ` · ${h.deals_30d} ${h.deals_30d === 1 ? "deal" : "deals"} this month` : ""}</small>
+                    <small>{h.on_dialer ? "On the dialer now" : h.phone.length === 10 ? "Pops up on their screen" : "No number on file"}{h.deals_30d > 0 ? ` · ${h.deals_30d} ${h.deals_30d === 1 ? "deal" : "deals"} this month` : ""}</small>
                   </span>
                   <PhoneForwarded className="size-4 shrink-0" aria-hidden />
                 </button>
               </li>
             ))}
           </ul>
-          <p className="gbi__note">Tap a name: the customer hears hold music for a few seconds, then all three of you are on.</p>
+          <p className="gbi__note">Tap a name: their screen asks them to join, wherever they are on the site. Their Join rings their phone into this call, and the customer hears hold music for a few seconds before all three of you are on.</p>
         </>
       )}
     </div>

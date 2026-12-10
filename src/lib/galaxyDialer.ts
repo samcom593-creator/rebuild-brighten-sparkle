@@ -30,11 +30,23 @@ const STATE_NAMES: Record<string, string> = {
 /** Every state the dialer can hold a campaign for, in code order. */
 export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
 
-/** Campaign ids are GX + state code (GXAZ) or GXTEST. Show agents the state, not the id. */
+/** Lead types, as the dialer's campaign suffix names them (GXTXVET). Built from ReadyMode's list names. */
+export const LEAD_TYPES: Record<string, string> = { VET: "Veterans", FEX: "Final expense", GEN: "General", BEN: "Beneficiary" };
+export const LEAD_TYPE_CODES: readonly string[] = Object.keys(LEAD_TYPES);
+
+/** Campaign ids are GX + state (GXAZ), GX + state + lead type (GXAZVET), or GXTEST. */
+export function parseCampaign(id: string): { state: string | null; type: string | null } {
+  const m = /^GX([A-Z]{2})([A-Z]{3})?$/.exec(id);
+  if (!m || !STATE_NAMES[m[1]]) return { state: null, type: null };
+  return { state: m[1], type: m[2] && LEAD_TYPES[m[2]] ? m[2] : null };
+}
+
+/** Show agents the state and lead type, not the id. */
 export function campaignLabel(id: string): string {
   if (id === "GXTEST") return "Test line";
-  const state = id.startsWith("GX") ? STATE_NAMES[id.slice(2)] : undefined;
-  return state ?? id;
+  const { state, type } = parseCampaign(id);
+  if (!state) return id;
+  return type ? `${STATE_NAMES[state]} · ${LEAD_TYPES[type]}` : STATE_NAMES[state];
 }
 
 /** The fields the dialer's own sign-in form posts. */
@@ -488,7 +500,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
 export type FloorSeat = {
   user_id: string; name: string; mine: boolean; dialer_user: string; on: boolean; can_switch: boolean;
-  campaigns: string[]; states: string[]; states_by_owner?: boolean; status: string; status_at: string | null;
+  campaigns: string[]; states: string[]; states_by_owner?: boolean; types?: string[] | null; status: string; status_at: string | null;
   calls_today: number; talk_today: number; access_sent_at: string | null;
 };
 export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };

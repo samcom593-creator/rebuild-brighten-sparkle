@@ -23,6 +23,9 @@ describe("galaxyDialer", () => {
     expect(campaignLabel("GXAZ")).toBe("Arizona");
     expect(campaignLabel("GXSC")).toBe("South Carolina");
     expect(campaignLabel("GXTEST")).toBe("Test line");
+    expect(campaignLabel("GXTXVET")).toBe("Texas · Veterans");
+    expect(campaignLabel("GXTXZZZ")).toBe("Texas");
+    expect(campaignLabel("GXQQ")).toBe("GXQQ");
     expect(campaignLabel("OTHER")).toBe("OTHER");
   });
 

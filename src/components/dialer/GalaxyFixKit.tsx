@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Mic, PhoneOff, Power, RefreshCw, Send, Wifi, Wrench, X } from "lucide-react";
+import { Headphones, Loader2, Mic, PhoneOff, Power, RefreshCw, Send, Wifi, Wrench, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { probeDialer, sendDialerCommand, type DialerSession } from "@/lib/galaxyDialer";
 import { GalaxyAudioDevices } from "@/components/dialer/GalaxyAudioDevices";
@@ -69,9 +69,9 @@ export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, a
   };
 
   return (
-    <aside className="gfx" role="dialog" aria-label="Fix my dialer">
+    <aside className="gfx" role="dialog" aria-label={audioFirst ? "Headset" : "Fix my dialer"}>
       <div className="gfx__head">
-        <Wrench className="size-4" aria-hidden /><b>Fix my dialer</b>
+        {audioFirst ? <Headphones className="size-4" aria-hidden /> : <Wrench className="size-4" aria-hidden />}<b>{audioFirst ? "Headset" : "Fix my dialer"}</b>
         <button type="button" className="gfx__x" onClick={() => { stop.current(); onClose(); }} aria-label="Close"><X className="size-4" aria-hidden /></button>
       </div>
       <p className="gfx__lead">Most problems clear with the first button. Work down the list.</p>

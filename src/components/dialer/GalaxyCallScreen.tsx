@@ -502,11 +502,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               <div className="gcs__tile"><dt>Where</dt><dd>{place || "Not on file"}{theirTime ? <small>{theirTime} their time</small> : null}</dd></div>
               <div className="gcs__tile"><dt>Phone</dt><dd className="gcs__tile-line">{lead?.phone_number ? formatPhoneDisplay(lead.phone_number) : "Not on file"}</dd></div>
               <div className="gcs__tile"><dt>Lead type</dt><dd>{leadKind ?? "Not on file"}</dd></div>
+              {/* No call count or last result on screen (Sam 12-10: "why would i want them to see if called before"):
+                  it makes agents write the lead off before they speak. The do-not-call and client flags above still show. */}
               {street ? (
-                <div className={`gcs__tile${history ? "" : " gcs__tile--wide"}`}><dt>Address</dt><dd className="gcs__tile-small">{street}<small>{[place, zip].filter(Boolean).join(" ")}</small></dd></div>
-              ) : null}
-              {history ? (
-                <div className={`gcs__tile${street ? "" : " gcs__tile--wide"}`}><dt>Called before</dt><dd className="gcs__tile-small">{history.head}{history.detail ? <small>{history.detail}</small> : null}</dd></div>
+                <div className="gcs__tile gcs__tile--wide"><dt>Address</dt><dd className="gcs__tile-small">{street}<small>{[place, zip].filter(Boolean).join(" ")}</small></dd></div>
               ) : null}
             </dl>
             <label className="gcs__notes">

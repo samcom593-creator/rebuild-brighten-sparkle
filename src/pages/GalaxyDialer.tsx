@@ -26,6 +26,7 @@ import {
   type DialerSession,
   type MyDialerLeads,
   LEAD_TYPES,
+  LEAD_TYPE_CODES,
   dropUntypedCampaigns,
   parseCampaign,
 } from "@/lib/galaxyDialer";
@@ -105,15 +106,6 @@ export default function GalaxyDialer() {
   const leaveFull = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => setFullscreen(!!document.fullscreenElement)); };
 
   const data = session.data;
-  const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
-  const chosen = campaign || campaigns[0] || "";
-  // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
-  const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
-  const stateChoices = Array.from(new Set(campaigns.map(stateOf)));
-  const chosenState = stateOf(chosen);
-  const typeChoices = campaigns.filter((id) => stateOf(id) === chosenState);
-  const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
-  const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
   // The dialer's own count of leads in this person's campaigns, refreshed each minute.
   const leads = useQuery({
     queryKey: ["galaxy-dialer", "my-leads"], enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1,
@@ -123,6 +115,22 @@ export default function GalaxyDialer() {
       return rows as MyDialerLeads;
     },
   });
+  const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
+  // Until the agent picks, start on the line with the most leads ready to ring, then the most loaded.
+  const leadRows = leads.data?.ok ? leads.data.campaigns : [];
+  const best = [...campaigns].sort((a, b) => {
+    const ra = leadRows.find((c) => c.id === a), rb = leadRows.find((c) => c.id === b);
+    return ((rb?.on ? rb.ready : 0) - (ra?.on ? ra.ready : 0)) || ((rb?.on ? rb.leads : 0) - (ra?.on ? ra.leads : 0));
+  })[0];
+  const chosen = campaign || best || campaigns[0] || "";
+  // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
+  const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
+  const stateChoices = Array.from(new Set(campaigns.map(stateOf)));
+  const chosenState = stateOf(chosen);
+  const typeChoices = campaigns.filter((id) => stateOf(id) === chosenState)
+    .sort((a, b) => LEAD_TYPE_CODES.indexOf(parseCampaign(a).type ?? "") - LEAD_TYPE_CODES.indexOf(parseCampaign(b).type ?? ""));
+  const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
+  const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
   const note = leadsNote(leads.data, chosen);
 
   const checkReach = () => {

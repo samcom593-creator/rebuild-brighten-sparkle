@@ -6,6 +6,8 @@ import {
   dialerDateTime, dialerLoginFields, fillScript, formatCallClock, leadAge, leadName, plainAlert, postDialerLogin, scriptForScreen, sendDialerCommand, spokenName,
   type DialerState, type DialerStatus,
   campaignStanding,
+  campaignStates,
+  dropUntypedCampaigns,
   countAge,
   leadsNote,
   noRealLeads,
@@ -26,6 +28,8 @@ describe("galaxyDialer", () => {
     expect(campaignLabel("GXTXVET")).toBe("Texas · Veterans");
     expect(campaignLabel("GXTXZZZ")).toBe("Texas");
     expect(campaignLabel("GXQQ")).toBe("GXQQ");
+    expect(dropUntypedCampaigns(["GXTX", "GXTXVET", "GXFL", "GXTEST"])).toEqual(["GXTXVET", "GXFL", "GXTEST"]);
+    expect(campaignStates(["GXTXVET", "GXTXFEX", "GXFL", "GXTEST"])).toEqual(["TX", "FL"]);
     expect(campaignLabel("OTHER")).toBe("OTHER");
   });
 
@@ -301,6 +305,7 @@ describe("galaxyDialer leads and seats", () => {
 
   it("says plainly when a campaign has nothing to dial", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
+    expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
     expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST")).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
     expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("No leads left to call in Ohio right now. All 1,400 have been called or are outside calling hours, so nothing will ring.");
   });

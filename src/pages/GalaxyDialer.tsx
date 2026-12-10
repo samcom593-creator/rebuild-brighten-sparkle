@@ -26,6 +26,7 @@ import {
   type DialerSession,
   type MyDialerLeads,
   LEAD_TYPES,
+  dropUntypedCampaigns,
   parseCampaign,
 } from "@/lib/galaxyDialer";
 
@@ -104,7 +105,7 @@ export default function GalaxyDialer() {
   const leaveFull = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => setFullscreen(!!document.fullscreenElement)); };
 
   const data = session.data;
-  const campaigns = data?.ok ? data.campaigns : [];
+  const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
   const chosen = campaign || campaigns[0] || "";
   // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
   const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);

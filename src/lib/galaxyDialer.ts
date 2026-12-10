@@ -41,6 +41,19 @@ export function parseCampaign(id: string): { state: string | null; type: string 
   return { state: m[1], type: m[2] && LEAD_TYPES[m[2]] ? m[2] : null };
 }
 
+/** Once a state is split by lead type, its old all-in-one campaign (GXTX) is off and only confuses: drop it. */
+export function dropUntypedCampaigns(ids: readonly string[]): string[] {
+  const typed = new Set(ids.map((id) => parseCampaign(id)).filter((c) => c.type).map((c) => c.state));
+  return ids.filter((id) => { const c = parseCampaign(id); return !(c.state && !c.type && typed.has(c.state)); });
+}
+
+/** The states a list of campaigns covers, each once, in order of first appearance. */
+export function campaignStates(ids: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const id of ids) { const st = parseCampaign(id).state; if (st && !out.includes(st)) out.push(st); }
+  return out;
+}
+
 /** Show agents the state and lead type, not the id. */
 export function campaignLabel(id: string): string {
   if (id === "GXTEST") return "Test line";
@@ -491,6 +504,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   const row = leads.campaigns.find((c) => c.id === campaign);
   if (!row) return null;
   const where = campaignLabel(campaign);
+  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
   if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };

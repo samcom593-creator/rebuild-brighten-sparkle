@@ -33,6 +33,7 @@ import {
   Trophy,
   UserPlus,
   Users,
+  Mic,
   WalletCards,
   Milestone,
   Send,
@@ -252,6 +253,10 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "Training", href: "/dashboard/training/library", icon: BookOpenCheck },
       { label: "Resources", href: "/dashboard/resources", icon: Clapperboard },
+      // Every dialer call is recorded and transcribed (Sam, 2026-12-09). The database scopes the rows:
+      // own calls; a leader's downline; the owner sees all.
+      { label: "My recordings", href: "/dashboard/recordings", icon: Mic, matchParams: ["view"] },
+      { label: "Team recordings", href: "/dashboard/recordings?view=team", icon: Users, adminOnly: true, samOnly: true, matchParams: ["view"] }, // Sam 12-10: only he opens other people's calls
     ],
   },
 
@@ -528,6 +533,9 @@ export function agentCloudBreadcrumb(pathname: string, search = ""): string[] {
   const params = new URLSearchParams(search);
   if (pathname === "/dashboard/team" && params.get("view") === "contracting") {
     return ["Team", "Contracting review"];
+  }
+  if (pathname === "/dashboard/recordings" && params.get("view") === "team") {
+    return ["Learn", "Team recordings"];
   }
   if (pathname === "/dashboard/help" && params.get("tab") === "desk") {
     return ["Support", "Support desk"];

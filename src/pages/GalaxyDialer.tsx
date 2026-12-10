@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, PhoneCall, ShieldCheck, Users, Wifi } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
+import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
+import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
+import "@/styles/galaxy-dialer-more.css";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
@@ -21,6 +25,10 @@ import {
   spokenName,
   type DialerSession,
   type MyDialerLeads,
+  LEAD_TYPES,
+  LEAD_TYPE_CODES,
+  dropUntypedCampaigns,
+  parseCampaign,
 } from "@/lib/galaxyDialer";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -84,10 +92,20 @@ export default function GalaxyDialer() {
   const shellRef = useRef<HTMLElement>(null);
   const posted = useRef(false);
   const fill = useFillHeight(shellRef);
+  // Full screen (Sam, 2026-12-09: "the small window is just not convenient"). Optional: the pill turns it on/off.
+  // Start no longer forces it (Sam 2026-12-09 night: "shouldn't have to be forced full screen").
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  // empty-catch-allow:fullscreen-is-optional (a browser that refuses full screen keeps the normal page; nothing to report)
+  const goFull = () => { void shellRef.current?.requestFullscreen?.().catch(() => setFullscreen(false)); };
+  // empty-catch-allow:fullscreen-is-optional
+  const leaveFull = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => setFullscreen(!!document.fullscreenElement)); };
 
   const data = session.data;
-  const campaigns = data?.ok ? data.campaigns : [];
-  const chosen = campaign || campaigns[0] || "";
   // The dialer's own count of leads in this person's campaigns, refreshed each minute.
   const leads = useQuery({
     queryKey: ["galaxy-dialer", "my-leads"], enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1,
@@ -97,6 +115,22 @@ export default function GalaxyDialer() {
       return rows as MyDialerLeads;
     },
   });
+  const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
+  // Until the agent picks, start on the line with the most leads ready to ring, then the most loaded.
+  const leadRows = leads.data?.ok ? leads.data.campaigns : [];
+  const best = [...campaigns].sort((a, b) => {
+    const ra = leadRows.find((c) => c.id === a), rb = leadRows.find((c) => c.id === b);
+    return ((rb?.on ? rb.ready : 0) - (ra?.on ? ra.ready : 0)) || ((rb?.on ? rb.leads : 0) - (ra?.on ? ra.leads : 0));
+  })[0];
+  const chosen = campaign || best || campaigns[0] || "";
+  // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
+  const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
+  const stateChoices = Array.from(new Set(campaigns.map(stateOf)));
+  const chosenState = stateOf(chosen);
+  const typeChoices = campaigns.filter((id) => stateOf(id) === chosenState)
+    .sort((a, b) => LEAD_TYPE_CODES.indexOf(parseCampaign(a).type ?? "") - LEAD_TYPE_CODES.indexOf(parseCampaign(b).type ?? ""));
+  const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
+  const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
   const note = leadsNote(leads.data, chosen);
 
   const checkReach = () => {
@@ -135,10 +169,19 @@ export default function GalaxyDialer() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
-          {isAdmin ? (
-            <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
-              <Users className="size-3.5" aria-hidden />Team and leads
+          {live ? (
+            <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={fullscreen ? leaveFull : goFull} aria-pressed={fullscreen}>
+              {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}
             </button>
+          ) : null}
+          {isAdmin ? (
+            <>
+              <Link to="/dashboard/dialer-analytics" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><BarChart3 className="size-3.5" aria-hidden />Analytics</Link>
+              <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
+              <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
+                <Users className="size-3.5" aria-hidden />Team and leads
+              </button>
+            </>
           ) : null}
         </div>
       </header>
@@ -172,6 +215,7 @@ export default function GalaxyDialer() {
       <div className="galaxy-dialer__hero">
         <p className="galaxy-dialer__headline">Seats are opening soon.</p>
         <p className="galaxy-dialer__sub">A few agents are on Galaxy Dialer first. Yours shows up here the moment it is switched on. Keep dialing where you dial today.</p>
+        <GalaxyDialerDues />
       </div>,
     );
   }
@@ -215,14 +259,34 @@ export default function GalaxyDialer() {
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
             <p className="galaxy-dialer__sub">Galaxy Dialer runs right here. No second login, nothing to install.</p>
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
+            <GalaxyDialerDues />
+            <GalaxyMyNumbers />
+            <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
-              {campaigns.length > 1 ? (
+              {stateChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
                   <p className="text-xs font-bold uppercase tracking-widest text-white/60" id="galaxy-dialer-state-label">State to dial</p>
-                  <Select value={chosen} onValueChange={setCampaign}>
-                    <SelectTrigger className="galaxy-dialer__select w-56" aria-labelledby="galaxy-dialer-state-label"><SelectValue /></SelectTrigger>
-                    <SelectContent>{campaigns.map((id) => <SelectItem key={id} value={id}>{campaignLabel(id)}</SelectItem>)}</SelectContent>
+                  <Select value={chosenState} onValueChange={pickState}>
+                    <SelectTrigger className="galaxy-dialer__select w-48" aria-labelledby="galaxy-dialer-state-label"><SelectValue /></SelectTrigger>
+                    <SelectContent>{stateChoices.map((st) => <SelectItem key={st} value={st}>{stateWord(st)}</SelectItem>)}</SelectContent>
                   </Select>
+                </div>
+              ) : null}
+              {typeChoices.length > 1 ? (
+                <div className="space-y-1 text-left">
+                  <p className="galaxy-dialer__label" id="galaxy-dialer-type-label">Lead type</p>
+                  <div className="galaxy-dialer__types" role="radiogroup" aria-labelledby="galaxy-dialer-type-label">
+                    {typeChoices.map((id) => {
+                      const row = leads.data?.ok ? leads.data.campaigns.find((c) => c.id === id) : undefined;
+                      const t = parseCampaign(id).type;
+                      return (
+                        <button key={id} type="button" role="radio" aria-checked={chosen === id} onClick={() => setCampaign(id)}
+                          className={`galaxy-dialer__type${chosen === id ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
+                          <b>{t ? LEAD_TYPES[t] : "All leads"}</b>{row ? <small>{row.on ? row.leads.toLocaleString("en-US") : "off"}</small> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : null}
               <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => setStarted(true)}>

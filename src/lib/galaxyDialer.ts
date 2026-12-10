@@ -17,15 +17,49 @@ export type DialerSession =
   | { ok: false; reason: string };
 
 const STATE_NAMES: Record<string, string> = {
-  AZ: "Arizona", CO: "Colorado", HI: "Hawaii", IL: "Illinois", KY: "Kentucky", LA: "Louisiana",
-  MI: "Michigan", OH: "Ohio", SC: "South Carolina", WI: "Wisconsin",
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+  DE: "Delaware", DC: "Washington DC", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois",
+  IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland",
+  MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+  NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania",
+  RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
+  VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
-/** Campaign ids are GX + state code (GXAZ) or GXTEST. Show agents the state, not the id. */
+/** Every state the dialer can hold a campaign for, in code order. */
+export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
+
+/** Lead types, as the dialer's campaign suffix names them (GXTXVET). Built from ReadyMode's list names. */
+export const LEAD_TYPES: Record<string, string> = { VET: "Veterans", FEX: "Final expense", GEN: "General", BEN: "Beneficiary" };
+export const LEAD_TYPE_CODES: readonly string[] = Object.keys(LEAD_TYPES);
+
+/** Campaign ids are GX + state (GXAZ), GX + state + lead type (GXAZVET), or GXTEST. */
+export function parseCampaign(id: string): { state: string | null; type: string | null } {
+  const m = /^GX([A-Z]{2})([A-Z]{3})?$/.exec(id);
+  if (!m || !STATE_NAMES[m[1]]) return { state: null, type: null };
+  return { state: m[1], type: m[2] && LEAD_TYPES[m[2]] ? m[2] : null };
+}
+
+/** Once a state is split by lead type, its old all-in-one campaign (GXTX) is off and only confuses: drop it. */
+export function dropUntypedCampaigns(ids: readonly string[]): string[] {
+  const typed = new Set(ids.map((id) => parseCampaign(id)).filter((c) => c.type).map((c) => c.state));
+  return ids.filter((id) => { const c = parseCampaign(id); return !(c.state && !c.type && typed.has(c.state)); });
+}
+
+/** The states a list of campaigns covers, each once, in order of first appearance. */
+export function campaignStates(ids: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const id of ids) { const st = parseCampaign(id).state; if (st && !out.includes(st)) out.push(st); }
+  return out;
+}
+
+/** Show agents the state and lead type, not the id. */
 export function campaignLabel(id: string): string {
   if (id === "GXTEST") return "Test line";
-  const state = id.startsWith("GX") ? STATE_NAMES[id.slice(2)] : undefined;
-  return state ?? id;
+  const { state, type } = parseCampaign(id);
+  if (!state) return id;
+  return type ? `${STATE_NAMES[state]} · ${LEAD_TYPES[type]}` : STATE_NAMES[state];
 }
 
 /** The fields the dialer's own sign-in form posts. */
@@ -156,7 +190,11 @@ export const CALL_OUTCOMES: CallOutcome[] = [
 export type DialerCommand =
   | { fn: "resume" } | { fn: "pause" } | { fn: "hangup" } | { fn: "logout" }
   | { fn: "outcome"; code: string; callbackAt?: Date; note?: string }
-  | { fn: "notes"; text: string };
+  | { fn: "notes"; text: string }
+  // Three-way (Sam, 2026-12-09: "merge in someone to help or close"). The customer stays on the whole time.
+  | { fn: "bring_in"; phone: string }   // ring a teammate into the call
+  | { fn: "drop_helper" }               // hang up the teammate's leg, keep the customer
+  | { fn: "leave_3way" };               // hand the customer to the teammate and step off
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
@@ -173,6 +211,9 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
     case "hangup": return { ...base, function: "external_hangup", value: "1" };
     case "logout": return { ...base, function: "logout", value: "LOGOUT" };
     case "notes": return { ...base, function: "update_fields", comments: cmd.text.slice(0, 600) };
+    case "bring_in": return { ...base, function: "transfer_conference", value: "DIAL_WITH_CUSTOMER", phone_number: cmd.phone.replace(/\D/g, "").slice(-10) };
+    case "drop_helper": return { ...base, function: "transfer_conference", value: "HANGUP_XFER" };
+    case "leave_3way": return { ...base, function: "transfer_conference", value: "LEAVE_3WAY_CALL" };
     case "outcome": {
       const fields: Record<string, string> = { ...base, function: "external_status", value: cmd.code };
       if (cmd.callbackAt) {
@@ -244,7 +285,7 @@ export function scriptForScreen(body: string): string {
   let lines = body.replace(/\r\n?/g, "\n").split("\n");
   const firstSection = lines.findIndex((l) => /^\s*[═=]{3}/.test(l));
   if (firstSection > 0 && firstSection <= 8) lines = lines.slice(firstSection);
-  const startsNewThought = (l: string) => /^\s*($|[═=→•\-*]|\d+[.)]\s|IF\b|["“(\[])/.test(l);
+  const startsNewThought = (l: string) => /^\s*($|[═=→•\-*]|\d+[.)]\s|IF\b|["“([])/.test(l);
   const out: string[] = [];
   for (const line of lines) {
     const prev = out[out.length - 1];
@@ -463,16 +504,17 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   const row = leads.campaigns.find((c) => c.id === campaign);
   if (!row) return null;
   const where = campaignLabel(campaign);
-  if (row.ready > 0) return { empty: false, text: `${count(row.ready)} ${row.ready === 1 ? "lead" : "leads"} ready to call in ${where}.` };
+  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
+  if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  return { empty: true, text: `No leads left to call in ${where} right now. All ${count(row.leads)} have been called or are outside calling hours, so nothing will ring.` };
+  return { empty: true, text: `${count(row.leads)} leads loaded in ${where}, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.` };
 }
 
-export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number };
+export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
 export type FloorSeat = {
   user_id: string; name: string; mine: boolean; dialer_user: string; on: boolean; can_switch: boolean;
-  campaigns: string[]; states: string[]; status: string; status_at: string | null;
+  campaigns: string[]; states: string[]; states_by_owner?: boolean; types?: string[] | null; status: string; status_at: string | null;
   calls_today: number; talk_today: number; access_sent_at: string | null;
 };
 export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };
@@ -498,10 +540,12 @@ export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" |
   if (!seat.on) return { tone: "off", text: "Seat off" };
   const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
   const clock = since === null ? "" : ` ${formatCallClock(since)}`;
-  if (seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
-  if (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved") return { tone: "live", text: "Wrapping up a call" };
-  if (seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };
-  if (seat.status === "paused") return { tone: "idle", text: "Signed in, paused" };
+  // A status the agent page stopped refreshing (closed laptop, lost tab) is not a live seat.
+  const stale = since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
+  if (!stale && seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
+  if (!stale && (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved")) return { tone: "live", text: "Wrapping up a call" };
+  if (!stale && seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };
+  if (!stale && seat.status === "paused") return { tone: "idle", text: "Signed in, paused" };
   if (seat.campaigns.length === 0) return { tone: "idle", text: "Seat on. Opens when their state has leads" };
   return { tone: "idle", text: "Seat on. Not signed in" };
 }

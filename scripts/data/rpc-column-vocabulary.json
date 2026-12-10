@@ -737,6 +737,8 @@
   "galaxy_my_dialer_leads": "jsonb",
   "galaxy_owner_dialer_floor": "jsonb",
   "galaxy_owner_dialer_seat": "jsonb",
+  "galaxy_owner_dialer_campaign": "jsonb",
+  "galaxy_owner_dialer_seat_states": "jsonb",
   "galaxy_owner_dialer_billing": "jsonb",
   "galaxy_owner_dialer_payment_decide": "jsonb",
   "galaxy_owner_dialer_mark_paid": "jsonb",

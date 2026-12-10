@@ -27,6 +27,9 @@ const STATE_NAMES: Record<string, string> = {
   VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
+/** Every state the dialer can hold a campaign for, in code order. */
+export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
+
 /** Campaign ids are GX + state code (GXAZ) or GXTEST. Show agents the state, not the id. */
 export function campaignLabel(id: string): string {
   if (id === "GXTEST") return "Test line";
@@ -482,10 +485,10 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   return { empty: true, text: `No leads left to call in ${where} right now. All ${count(row.leads)} have been called or are outside calling hours, so nothing will ring.` };
 }
 
-export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number };
+export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
 export type FloorSeat = {
   user_id: string; name: string; mine: boolean; dialer_user: string; on: boolean; can_switch: boolean;
-  campaigns: string[]; states: string[]; status: string; status_at: string | null;
+  campaigns: string[]; states: string[]; states_by_owner?: boolean; status: string; status_at: string | null;
   calls_today: number; talk_today: number; access_sent_at: string | null;
 };
 export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };

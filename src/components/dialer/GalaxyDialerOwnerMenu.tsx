@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { campaignLabel, campaignStanding, countAge, noRealLeads, seatNow, talkToday, type DialerFloor } from "@/lib/galaxyDialer";
+import { STATE_CODES, campaignLabel, campaignStanding, countAge, noRealLeads, seatNow, talkToday, type DialerFloor, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import "@/styles/galaxy-dialer-more.css";
@@ -21,12 +21,52 @@ async function call(fn: string, args?: Record<string, unknown>): Promise<DialerF
  * The owner's menu on Galaxy Dialer: leads in every state, who is on, and a switch per agent.
  * Sam, 2026-12-09: "confirm leads are there give more of a menu and more options to get my team on it".
  */
+/** The owner picks the states one seat dials. Empty = back to the licence list. */
+function SeatStates({ seat, onSave, saving }: { seat: FloorSeat; onSave: (states: string[]) => void; saving: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>(seat.states);
+  const toggle = (code: string) => setPicked((p) => (p.includes(code) ? p.filter((c) => c !== code) : [...p, code]));
+  if (!open) {
+    return (
+      <button type="button" className="gdm__states" onClick={() => { setPicked(seat.states); setOpen(true); }} aria-label={`Change the states ${seat.name} dials`}>
+        {seat.states.length ? seat.states.join(", ") : "No state yet"}{seat.states_by_owner ? " · set by you" : ""}<span>Change</span>
+      </button>
+    );
+  }
+  return (
+    <div className="gdm__pick" role="group" aria-label={`States for ${seat.name}`}>
+      <div className="gdm__pick-grid">
+        {STATE_CODES.map((code) => (
+          <label key={code} className={picked.includes(code) ? "is-on" : undefined}>
+            <input type="checkbox" checked={picked.includes(code)} onChange={() => toggle(code)} />{code}
+          </label>
+        ))}
+      </div>
+      <div className="gdm__pick-actions">
+        <button type="button" className="gdm__pick-save" disabled={saving || picked.length === 0} onClick={() => { onSave(picked); setOpen(false); }}>
+          {saving ? "Saving" : `Dial ${picked.length} ${picked.length === 1 ? "state" : "states"}`}
+        </button>
+        <button type="button" className="gdm__pick-plain" disabled={saving} onClick={() => { onSave([]); setOpen(false); }}>Back to licence</button>
+        <button type="button" className="gdm__pick-plain" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
 export function GalaxyDialerOwnerMenu() {
   const cache = useQueryClient();
   const floor = useQuery({ queryKey: KEY, queryFn: () => call("galaxy_owner_dialer_floor"), refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
   const move = useMutation({
     mutationFn: (seat: { user: string; on: boolean }) => call("galaxy_owner_dialer_seat", { p_user_id: seat.user, p_on: seat.on }),
     onSuccess: (data) => { cache.setQueryData(KEY, data); void cache.invalidateQueries({ queryKey: OWNER_DUES_KEY }); },
+  });
+  const flip = useMutation({
+    mutationFn: (c: { id: string; on: boolean }) => call("galaxy_owner_dialer_campaign", { p_id: c.id, p_on: c.on }),
+    onSuccess: (data) => cache.setQueryData(KEY, data),
+  });
+  const pick = useMutation({
+    mutationFn: (v: { user: string; states: string[] }) => call("galaxy_owner_dialer_seat_states", { p_user_id: v.user, p_states: v.states }),
+    onSuccess: (data) => cache.setQueryData(KEY, data),
   });
   const dues = useQuery({
     queryKey: OWNER_DUES_KEY, refetchInterval: 30_000, retry: 1,
@@ -86,7 +126,9 @@ export function GalaxyDialerOwnerMenu() {
               <li key={seat.user_id} className="gdm__row gdm__row--seat">
                 <div className="gdm__who">
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
-                  <small>{seat.states.length ? seat.states.join(", ") : seat.campaigns.map(campaignLabel).join(", ") || "No state on file"}</small>
+                  {seat.can_switch
+                    ? <SeatStates seat={seat} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked) => pick.mutate({ user: seat.user_id, states: picked })} />
+                    : <small>{seat.states.length ? seat.states.join(", ") : seat.campaigns.map(campaignLabel).join(", ") || "No state on file"}</small>}
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
                 <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>
@@ -105,6 +147,7 @@ export function GalaxyDialerOwnerMenu() {
           })}
         </ul>
         {move.isError ? <p role="alert" className="gdm__note">That switch did not save. Nothing was changed.</p> : null}
+        {pick.isError ? <p role="alert" className="gdm__note">Those states did not save: {pick.error.message}</p> : null}
         <p className="gdm__note">
           Switch a seat on and the dialer opens for that agent the moment one of their states has leads. They get an email with the steps then.
           Switching a seat back on clears a no-sale stop and covers an unpaid week.
@@ -115,17 +158,31 @@ export function GalaxyDialerOwnerMenu() {
       <section aria-labelledby="gdm-leads">
         <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {onStates.length} states on · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
         <ul className="gdm__tiles gdm__tiles--scroll">
-          {loaded.map((c) => (
-            <li key={c.id} className={`gdm__tile${c.active ? (c.dialable > 0 ? " is-live" : " is-on") : " is-off"}`} title={campaignStanding(c).text}>
-              <i aria-hidden /><b>{campaignLabel(c.id).replace(/^Galaxy /, "")}</b>
-              <span className="gdm__tile-n">{c.total.toLocaleString("en-US")}</span>
-              <small>{c.active ? (c.dialable > 0 ? `${c.dialable.toLocaleString("en-US")} queued` : "on") : "off"}</small>
-            </li>
-          ))}
+          {loaded.map((c) => {
+            const pending = c.pending === true || c.pending === false;
+            const on = pending ? c.pending === true : c.active;
+            const busy = flip.isPending && flip.variables?.id === c.id;
+            return (
+              <li key={c.id}>
+                <button
+                  type="button" role="switch" aria-checked={on} disabled={busy}
+                  aria-label={`${campaignLabel(c.id)}: ${on ? "on" : "off"}. Tap to switch ${on ? "off" : "on"}`}
+                  className={`gdm__tile${on ? (c.dialable > 0 && !pending ? " is-live" : " is-on") : " is-off"}${pending ? " is-pending" : ""}`}
+                  title={campaignStanding(c).text}
+                  onClick={() => flip.mutate({ id: c.id, on: !on })}
+                >
+                  <i aria-hidden /><b>{campaignLabel(c.id).replace(/^Galaxy /, "")}</b>
+                  <span className="gdm__tile-n">{c.total.toLocaleString("en-US")}</span>
+                  <small>{pending ? (on ? "switching on" : "switching off") : on ? (c.dialable > 0 ? `${c.dialable.toLocaleString("en-US")} queued` : "on") : "off · tap to turn on"}</small>
+                </button>
+              </li>
+            );
+          })}
         </ul>
         {empty.length ? <p className="gdm__note">No leads yet: {empty.map((c) => campaignLabel(c.id).replace(/^Galaxy /, "")).join(", ")}.</p> : null}
         {test ? <p className="gdm__note">Test line: {test.total === 1 ? "on, one number, your own cell" : campaignStanding(test).text.toLowerCase()}.</p> : null}
-        <p className="gdm__note">"Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
+        {flip.isError ? <p role="alert" className="gdm__note">That state did not switch: {flip.error.message}</p> : null}
+        <p className="gdm__note">Tap a state to switch its leads on or off; the dialer takes it within a minute. "Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
       </section>
 
       <GalaxyDialerOwnerDues />

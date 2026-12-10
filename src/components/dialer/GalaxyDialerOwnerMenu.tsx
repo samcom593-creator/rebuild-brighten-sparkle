@@ -112,14 +112,17 @@ export function GalaxyDialerOwnerMenu() {
   const floor = useQuery({ queryKey: KEY, queryFn: () => call("galaxy_owner_dialer_floor"), refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
   const move = useMutation({
     mutationFn: (seat: { user: string; on: boolean }) => call("galaxy_owner_dialer_seat", { p_user_id: seat.user, p_on: seat.on }),
+    onMutate: () => cache.cancelQueries({ queryKey: KEY }),
     onSuccess: (data) => { cache.setQueryData(KEY, data); void cache.invalidateQueries({ queryKey: OWNER_DUES_KEY }); },
   });
   const flip = useMutation({
     mutationFn: (c: { id: string; on: boolean }) => call("galaxy_owner_dialer_campaign", { p_id: c.id, p_on: c.on }),
+    onMutate: () => cache.cancelQueries({ queryKey: KEY }),
     onSuccess: (data) => cache.setQueryData(KEY, data),
   });
   const pick = useMutation({
     mutationFn: (v: { user: string; states: string[]; types: string[] }) => call("galaxy_owner_dialer_seat_states", { p_user_id: v.user, p_states: v.states, p_types: v.types.length ? v.types : null }),
+    onMutate: () => cache.cancelQueries({ queryKey: KEY }),
     onSuccess: (data) => cache.setQueryData(KEY, data),
   });
   const pool = useQuery({
@@ -141,13 +144,15 @@ export function GalaxyDialerOwnerMenu() {
   const [now, setNow] = useState(() => Date.now());
   // Sam 2026-12-10: 48 seats and no way to find one. Name or login, any part of it.
   const [find, setFind] = useState("");
+  // The smart pool line feeds every agent; switching it off takes a second tap.
+  const [poolOffAsk, setPoolOffAsk] = useState(false);
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
 
   if (floor.isLoading) return <p className="gdm__note"><Loader2 className="mr-2 inline size-4 animate-spin" aria-hidden />Asking the dialer.</p>;
-  if (floor.isError || !floor.data) {
+  if (!floor.data) {
     return (
       <div role="alert" className="gdm__note">
         The team list did not load. Nothing was changed.
@@ -156,13 +161,15 @@ export function GalaxyDialerOwnerMenu() {
     );
   }
   const data = floor.data;
-  const states = data.campaigns.filter((c) => c.id !== "GXTEST");
+  // GXPOOL is the smart pool line every agent dials from, not a state: it gets its own row, never a state tile.
+  const poolLine = data.campaigns.find((c) => c.id === "GXPOOL") ?? null;
+  const states = data.campaigns.filter((c) => c.id !== "GXTEST" && c.id !== "GXPOOL");
   const test = data.campaigns.find((c) => c.id === "GXTEST");
   const team = data.seats.filter((s) => s.can_switch);
   const others = data.seats.filter((s) => !s.can_switch);
   const needle = find.trim().toLowerCase();
   const seatList = [...others, ...team].filter((s) => !needle || `${s.name} ${s.dialer_user} ${s.states.join(" ")}`.toLowerCase().includes(needle));
-  const waiting = team.filter((s) => s.on && s.campaigns.length === 0).length;
+  const waiting = team.filter((s) => s.on && s.campaigns.length === 0 && !(poolLine && s.states.length > 0)).length;
   // One tile per state; inside it one chip per lead type. A state that is not split by type yet shows as one chip.
   const groups = new Map<string, FloorCampaign[]>();
   for (const c of states) { const st = parseCampaign(c.id).state ?? c.id; groups.set(st, [...(groups.get(st) ?? []), c]); }
@@ -176,13 +183,24 @@ export function GalaxyDialerOwnerMenu() {
     .sort((x, y) => y.total - x.total);
   const isOn = (c: FloorCampaign) => (c.pending === true || c.pending === false ? c.pending === true : c.active);
   const flipState = (rows: FloorCampaign[], on: boolean) => { for (const c of rows) if (isOn(c) !== on) flip.mutate({ id: c.id, on }); };
-  const empty = states.filter((c) => c.total === 0);
+  // While the pool is live the per-state lines are empty by design (their lists moved into GXPOOL), so they are not
+  // "no leads yet"; the state tiles show the pool's own counts instead.
+  const empty = poolLine ? [] : states.filter((c) => c.total === 0);
+  const poolStates = poolLine
+    ? Object.entries(pool.data?.counts ?? {})
+        .filter(([st]) => /^[A-Z]{2}$/.test(st))
+        .map(([st, by]) => ({ st, total: Object.values(by ?? {}).reduce((n, v) => n + (Number(v) || 0), 0) }))
+        .filter((g) => g.total > 0)
+        .sort((x, y) => y.total - x.total)
+    : [];
   const onStates = loaded.filter((g) => g.rows.some(isOn));
-  const totalLeads = loaded.reduce((n, g) => n + g.total, 0);
-  const readyNow = loaded.reduce((n, g) => n + g.dialable, 0);
+  const poolOn = poolLine ? isOn(poolLine) : false;
+  const totalLeads = (poolLine?.total ?? 0) + loaded.reduce((n, g) => n + g.total, 0);
+  const readyNow = (poolOn ? poolLine?.dialable ?? 0 : 0) + loaded.reduce((n, g) => n + g.dialable, 0);
 
   return (
     <div className="gdm">
+      {floor.isError ? <p role="alert" className="gdm__note">The last refresh did not reach the dialer; showing the numbers from before. <button type="button" className="gdm__retry" onClick={() => void floor.refetch()}>Try again</button></p> : null}
       <p className={data.fresh ? "gdm__age" : "gdm__age gdm__age--old"}>
         The dialer's own numbers, {countAge(data.taken_at, now)}.{data.fresh ? "" : " The dialer has not answered since, so these may be out of date."}
       </p>
@@ -246,8 +264,36 @@ export function GalaxyDialerOwnerMenu() {
       </section>
 
       <section aria-labelledby="gdm-leads">
-        <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {onStates.length} states on · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
-        <ul className="gdm__tiles gdm__tiles--scroll">
+        <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {poolLine ? (poolOn ? "smart pool on" : "smart pool OFF") : `${onStates.length} states on`} · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
+        {poolLine ? (
+          <div className={`gdm__pool${poolOn ? " is-on" : " is-off"}`}>
+            <p>
+              <b>Smart pool {poolOn ? "on" : "OFF"}</b>
+              Every agent dials their own states and lead types from here. {poolLine.total.toLocaleString("en-US")} leads.
+              {poolOn ? "" : " Nobody on the pool gets calls while it is off."}
+            </p>
+            <button
+              type="button" role="switch" aria-checked={poolOn} disabled={flip.isPending && flip.variables?.id === "GXPOOL"}
+              className={`gdm__switch${poolOffAsk ? " is-ask" : ""}`}
+              onClick={() => {
+                if (!poolOn) { setPoolOffAsk(false); flip.mutate({ id: "GXPOOL", on: true }); return; }
+                if (poolOffAsk) { setPoolOffAsk(false); flip.mutate({ id: "GXPOOL", on: false }); } else setPoolOffAsk(true);
+              }}
+            >
+              <i aria-hidden />{poolOn ? (poolOffAsk ? "Tap again: stop every agent" : "On") : "Off · tap to turn on"}
+            </button>
+          </div>
+        ) : null}
+        {poolStates.length ? (
+          <ul className="gdm__tiles gdm__tiles--scroll" aria-label="Pool leads by state">
+            {poolStates.map((g) => (
+              <li key={g.st} className="gdm__tile is-on">
+                <div className="gdm__tile-head"><i aria-hidden /><b>{g.st}</b><span className="gdm__tile-n">{g.total.toLocaleString("en-US")}</span><small>in the pool</small></div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {loaded.length ? <ul className="gdm__tiles gdm__tiles--scroll">
           {loaded.map((g) => {
             const anyOn = g.rows.some(isOn);
             return (
@@ -275,11 +321,13 @@ export function GalaxyDialerOwnerMenu() {
               </li>
             );
           })}
-        </ul>
+        </ul> : null}
         {empty.length ? <p className="gdm__note">No leads yet: {empty.map((c) => campaignLabel(c.id).replace(/^Galaxy /, "")).join(", ")}.</p> : null}
         {test ? <p className="gdm__note">Test line: {test.total === 1 ? "on, one number, your own cell" : campaignStanding(test).text.toLowerCase()}.</p> : null}
         {flip.isError ? <p role="alert" className="gdm__note">That state did not switch: {flip.error.message}</p> : null}
-        <p className="gdm__note">Tap a state to switch every lead type there on or off, or tap one lead type; the dialer takes it within a minute. "Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
+        <p className="gdm__note">{poolLine
+          ? "Who dials which states is set per seat above (Change). Saved states reach the dialer within 30 seconds."
+          : "Tap a state to switch every lead type there on or off, or tap one lead type; the dialer takes it within a minute. \"Queued\" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial."}</p>
       </section>
 
       <GalaxyDialerOwnerDues />

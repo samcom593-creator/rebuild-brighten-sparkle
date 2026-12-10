@@ -121,7 +121,9 @@ export default function GalaxyDialer() {
   const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
   // Until the agent picks, start on the line with the most leads ready to ring, then the most loaded.
   const leadRows = leads.data?.ok ? leads.data.campaigns : [];
-  const best = [...campaigns].sort((a, b) => {
+  // The smart pool wins when the seat has it; the test line is never the default pick.
+  const best = campaigns.includes("GXPOOL") ? "GXPOOL" : [...campaigns].sort((a, b) => {
+    if ((a === "GXTEST") !== (b === "GXTEST")) return a === "GXTEST" ? 1 : -1;
     const ra = leadRows.find((c) => c.id === a), rb = leadRows.find((c) => c.id === b);
     return ((rb?.on ? rb.ready : 0) - (ra?.on ? ra.ready : 0)) || ((rb?.on ? rb.leads : 0) - (ra?.on ? ra.leads : 0));
   })[0];
@@ -205,7 +207,7 @@ export default function GalaxyDialer() {
           {isAdmin ? (
             <>
               <Link to="/dashboard/dialer-analytics" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><BarChart3 className="size-3.5" aria-hidden />Analytics</Link>
-              <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
+              <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => { if (fullscreen) leaveFull(); setMenuOpen(true); }}>
                 <Users className="size-3.5" aria-hidden />Team and leads
               </button>
             </>
@@ -229,7 +231,7 @@ export default function GalaxyDialer() {
   if (session.isLoading) {
     return shell(<div className="galaxy-dialer__hero"><p className="flex items-center gap-2 text-sm text-white/70"><Loader2 className="size-4 animate-spin" aria-hidden />Checking your dialer seat.</p></div>);
   }
-  if (session.isError) {
+  if (session.isError && !session.data) {
     return shell(
       <div className="galaxy-dialer__hero" role="alert">
         <p className="galaxy-dialer__headline">The dialer did not load.</p>

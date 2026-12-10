@@ -182,3 +182,9 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 
 .gdm__find { width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.65rem 0.85rem; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red) / 0.45); background: hsl(0 0% 6%); color: #fff; font-size: 0.95rem; }
 .gdm__find:focus { outline: 2px solid hsl(var(--gx-red)); outline-offset: 1px; }
+.gdm__pool { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.25rem 0 0.75rem; padding: 0.75rem 0.9rem; border-radius: 0.7rem; border: 1px solid hsl(var(--gx-red) / 0.45); }
+.gdm__pool.is-on { border-color: hsl(142 70% 45% / 0.6); background: hsl(142 70% 45% / 0.08); }
+.gdm__pool.is-off { background: hsl(var(--gx-red) / 0.12); }
+.gdm__pool p { margin: 0; font-size: 0.85rem; }
+.gdm__pool p b { display: block; font-size: 0.95rem; }
+.gdm__switch.is-ask { background: hsl(var(--gx-red)); color: #fff; }

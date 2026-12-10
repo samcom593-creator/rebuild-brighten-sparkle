@@ -77,7 +77,7 @@ export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, a
       <p className="gfx__lead">Most problems clear with the first button. Work down the list.</p>
       {audioFirst ? <GalaxyAudioDevices onShowPhone={onShowPhone} /> : null}
       <div className="gfx__grid">
-        <button type="button" className="gfx__btn" disabled={!!busy} onClick={() => { stop.current(); onRestart(); onClose(); }}>
+        <button type="button" className="gfx__btn" disabled={!!busy} onClick={() => run("restart", async () => { if (ok && live) await sendDialerCommand(ok, { fn: "logout" }); stop.current(); onRestart(); onClose(); }, "Restarting your line.")}>
           <RefreshCw className="size-5" aria-hidden /><b>Restart my line</b><small>Signs the line out and back in. Fixes no audio, frozen screen, stuck "connecting".</small>
         </button>
         <button type="button" className="gfx__btn" disabled={!ok || !live || !!busy} onClick={() => run("clear", async () => (await sendDialerCommand(ok!, { fn: "hangup" })) && sendDialerCommand(ok!, { fn: "pause" }), "Call cleared. You are paused; press Resume when ready.")}>

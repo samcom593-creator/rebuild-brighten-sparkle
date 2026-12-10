@@ -303,8 +303,8 @@ describe("galaxyDialer leads and seats", () => {
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "1,250 leads ready to call in Arizona." });
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ")?.text).toBe("1 lead ready to call in Arizona.");
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "907 leads loaded in Arizona · 1,250 queued to ring next." });
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ")?.text).toBe("5 leads loaded in Arizona · 1 queued to ring next.");
     expect(leadsNote({ ...fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), fresh: false }, "GXAZ")).toBeNull();
     expect(leadsNote(fresh([]), "GXAZ")).toBeNull();
     expect(leadsNote({ ok: false }, "GXAZ")).toBeNull();

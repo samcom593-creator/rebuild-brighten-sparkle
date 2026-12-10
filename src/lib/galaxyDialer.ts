@@ -17,8 +17,14 @@ export type DialerSession =
   | { ok: false; reason: string };
 
 const STATE_NAMES: Record<string, string> = {
-  AZ: "Arizona", CO: "Colorado", HI: "Hawaii", IL: "Illinois", KY: "Kentucky", LA: "Louisiana",
-  MI: "Michigan", OH: "Ohio", SC: "South Carolina", WI: "Wisconsin",
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+  DE: "Delaware", DC: "Washington DC", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois",
+  IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland",
+  MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+  NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania",
+  RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
+  VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
 /** Campaign ids are GX + state code (GXAZ) or GXTEST. Show agents the state, not the id. */
@@ -470,7 +476,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   const row = leads.campaigns.find((c) => c.id === campaign);
   if (!row) return null;
   const where = campaignLabel(campaign);
-  if (row.ready > 0) return { empty: false, text: `${count(row.ready)} ${row.ready === 1 ? "lead" : "leads"} ready to call in ${where}.` };
+  if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
   return { empty: true, text: `No leads left to call in ${where} right now. All ${count(row.leads)} have been called or are outside calling hours, so nothing will ring.` };

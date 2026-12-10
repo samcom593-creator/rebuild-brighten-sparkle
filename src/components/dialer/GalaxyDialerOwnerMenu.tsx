@@ -74,24 +74,8 @@ export function GalaxyDialerOwnerMenu() {
         </p>
       ) : null}
 
-      <section aria-labelledby="gdm-leads">
-        <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {onStates.length} states on · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
-        <ul className="gdm__tiles">
-          {loaded.map((c) => (
-            <li key={c.id} className={`gdm__tile${c.active ? (c.dialable > 0 ? " is-live" : " is-on") : " is-off"}`} title={campaignStanding(c).text}>
-              <i aria-hidden /><b>{campaignLabel(c.id).replace(/^Galaxy /, "")}</b>
-              <span className="gdm__tile-n">{c.total.toLocaleString("en-US")}</span>
-              <small>{c.active ? (c.dialable > 0 ? `${c.dialable.toLocaleString("en-US")} queued` : "on") : "off"}</small>
-            </li>
-          ))}
-        </ul>
-        {empty.length ? <p className="gdm__note">No leads yet: {empty.map((c) => campaignLabel(c.id).replace(/^Galaxy /, "")).join(", ")}.</p> : null}
-        {test ? <p className="gdm__note">Test line: {test.total === 1 ? "on, one number, your own cell" : campaignStanding(test).text.toLowerCase()}.</p> : null}
-        <p className="gdm__note">"Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
-      </section>
-
       <section aria-labelledby="gdm-team">
-        <h3 id="gdm-team" className="gdm__h">Team seats</h3>
+        <h3 id="gdm-team" className="gdm__h">Put people on the dialer<small>{team.filter((s) => s.on).length} of {team.length} seats on · tap On/Off to open or close someone's dialer</small></h3>
         <ul className="gdm__rows">
           {[...others, ...team].map((seat) => {
             const state = seatNow(seat, now);
@@ -126,6 +110,22 @@ export function GalaxyDialerOwnerMenu() {
           Switching a seat back on clears a no-sale stop and covers an unpaid week.
           {waiting > 0 ? ` ${waiting} ${waiting === 1 ? "seat is" : "seats are"} on and waiting for leads.` : ""}
         </p>
+      </section>
+
+      <section aria-labelledby="gdm-leads">
+        <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {onStates.length} states on · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
+        <ul className="gdm__tiles gdm__tiles--scroll">
+          {loaded.map((c) => (
+            <li key={c.id} className={`gdm__tile${c.active ? (c.dialable > 0 ? " is-live" : " is-on") : " is-off"}`} title={campaignStanding(c).text}>
+              <i aria-hidden /><b>{campaignLabel(c.id).replace(/^Galaxy /, "")}</b>
+              <span className="gdm__tile-n">{c.total.toLocaleString("en-US")}</span>
+              <small>{c.active ? (c.dialable > 0 ? `${c.dialable.toLocaleString("en-US")} queued` : "on") : "off"}</small>
+            </li>
+          ))}
+        </ul>
+        {empty.length ? <p className="gdm__note">No leads yet: {empty.map((c) => campaignLabel(c.id).replace(/^Galaxy /, "")).join(", ")}.</p> : null}
+        {test ? <p className="gdm__note">Test line: {test.total === 1 ? "on, one number, your own cell" : campaignStanding(test).text.toLowerCase()}.</p> : null}
+        <p className="gdm__note">"Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
       </section>
 
       <GalaxyDialerOwnerDues />

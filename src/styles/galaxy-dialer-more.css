@@ -60,6 +60,7 @@
 
 /* Team and leads: states as tiles, biggest pile first (Sam 2026-12-09: 51 rows was clutter and hid the counts). */
 .gdm__h small { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: rgb(255 255 255 / 0.7); }
+.gdm__tiles--scroll { max-height: 19rem; overflow-y: auto; padding-right: 0.25rem; scrollbar-width: thin; scrollbar-color: hsl(var(--gx-red) / 0.6) transparent; }
 .gdm__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr)); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
 .gdm__tile { position: relative; display: grid; gap: 0.1rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.04); padding: 0.55rem 0.7rem 0.5rem; color: #fff; }
 .gdm__tile i { position: absolute; top: 0.6rem; right: 0.6rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.45); }

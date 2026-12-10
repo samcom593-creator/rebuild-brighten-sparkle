@@ -263,7 +263,7 @@ export default function GalaxyDialer() {
             <GalaxyMyNumbers />
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
-              {stateChoices.length > 1 ? (
+              {isAdmin && stateChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
                   <p className="text-xs font-bold uppercase tracking-widest text-white/60" id="galaxy-dialer-state-label">State to dial</p>
                   <Select value={chosenState} onValueChange={pickState}>
@@ -272,12 +272,12 @@ export default function GalaxyDialer() {
                   </Select>
                 </div>
               ) : null}
-              {typeChoices.length > 1 ? (
+              {isAdmin && typeChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
                   <p className="galaxy-dialer__label" id="galaxy-dialer-type-label">Lead type</p>
                   <div className="galaxy-dialer__types" role="radiogroup" aria-labelledby="galaxy-dialer-type-label">
                     {typeChoices.map((id) => {
-                      const row = leads.data?.ok ? leads.data.campaigns.find((c) => c.id === id) : undefined;
+                      const row = leadRows.find((c) => c.id === id);
                       const t = parseCampaign(id).type;
                       return (
                         <button key={id} type="button" role="radio" aria-checked={chosen === id} onClick={() => setCampaign(id)}
@@ -287,6 +287,23 @@ export default function GalaxyDialer() {
                       );
                     })}
                   </div>
+                </div>
+              ) : null}
+              {!isAdmin && campaigns.length > 0 ? (
+                <div className="space-y-1 text-left">
+                  {/* Sam, 2026-12-10: "I pick their leads, not them". The office sets the lines; the agent starts on the one with the most ready. */}
+                  <p className="galaxy-dialer__label">Your lines, set by the office</p>
+                  <ul className="galaxy-dialer__types galaxy-dialer__types--set" aria-label="Lines you are on">
+                    {[...campaigns].sort((x, y) => (x === chosen ? -1 : y === chosen ? 1 : 0)).slice(0, 8).map((id) => {
+                      const row = leadRows.find((c) => c.id === id);
+                      return (
+                        <li key={id} className={`galaxy-dialer__type${id === chosen ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
+                          <b>{campaignLabel(id)}</b>{row ? <small>{row.on ? `${row.leads.toLocaleString("en-US")}${id === chosen ? " · dialing this" : ""}` : "off"}</small> : null}
+                        </li>
+                      );
+                    })}
+                    {campaigns.length > 8 ? <li className="galaxy-dialer__type"><b>+{campaigns.length - 8} more</b></li> : null}
+                  </ul>
                 </div>
               ) : null}
               <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => setStarted(true)}>
@@ -303,7 +320,7 @@ export default function GalaxyDialer() {
         )}
       </div>
       <ul className="galaxy-dialer__rules">
-        <li>Only states you are licensed in.</li>
+        <li>Your states and lead types are set by the office.</li>
         <li>Every call is recorded. Say so first.</li>
         <li>Chrome on a computer, headset on, microphone allowed.</li>
       </ul>

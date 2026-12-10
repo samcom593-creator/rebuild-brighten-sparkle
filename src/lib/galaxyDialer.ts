@@ -17,8 +17,14 @@ export type DialerSession =
   | { ok: false; reason: string };
 
 const STATE_NAMES: Record<string, string> = {
-  AZ: "Arizona", CO: "Colorado", HI: "Hawaii", IL: "Illinois", KY: "Kentucky", LA: "Louisiana",
-  MI: "Michigan", OH: "Ohio", SC: "South Carolina", WI: "Wisconsin",
+  AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut",
+  DE: "Delaware", DC: "Washington DC", FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois",
+  IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana", ME: "Maine", MD: "Maryland",
+  MA: "Massachusetts", MI: "Michigan", MN: "Minnesota", MS: "Mississippi", MO: "Missouri", MT: "Montana",
+  NE: "Nebraska", NV: "Nevada", NH: "New Hampshire", NJ: "New Jersey", NM: "New Mexico", NY: "New York",
+  NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania",
+  RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
+  VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
 /** Campaign ids are GX + state code (GXAZ) or GXTEST. Show agents the state, not the id. */
@@ -156,7 +162,11 @@ export const CALL_OUTCOMES: CallOutcome[] = [
 export type DialerCommand =
   | { fn: "resume" } | { fn: "pause" } | { fn: "hangup" } | { fn: "logout" }
   | { fn: "outcome"; code: string; callbackAt?: Date; note?: string }
-  | { fn: "notes"; text: string };
+  | { fn: "notes"; text: string }
+  // Three-way (Sam, 2026-12-09: "merge in someone to help or close"). The customer stays on the whole time.
+  | { fn: "bring_in"; phone: string }   // ring a teammate into the call
+  | { fn: "drop_helper" }               // hang up the teammate's leg, keep the customer
+  | { fn: "leave_3way" };               // hand the customer to the teammate and step off
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
@@ -173,6 +183,9 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
     case "hangup": return { ...base, function: "external_hangup", value: "1" };
     case "logout": return { ...base, function: "logout", value: "LOGOUT" };
     case "notes": return { ...base, function: "update_fields", comments: cmd.text.slice(0, 600) };
+    case "bring_in": return { ...base, function: "transfer_conference", value: "DIAL_WITH_CUSTOMER", phone_number: cmd.phone.replace(/\D/g, "").slice(-10) };
+    case "drop_helper": return { ...base, function: "transfer_conference", value: "HANGUP_XFER" };
+    case "leave_3way": return { ...base, function: "transfer_conference", value: "LEAVE_3WAY_CALL" };
     case "outcome": {
       const fields: Record<string, string> = { ...base, function: "external_status", value: cmd.code };
       if (cmd.callbackAt) {
@@ -244,7 +257,7 @@ export function scriptForScreen(body: string): string {
   let lines = body.replace(/\r\n?/g, "\n").split("\n");
   const firstSection = lines.findIndex((l) => /^\s*[═=]{3}/.test(l));
   if (firstSection > 0 && firstSection <= 8) lines = lines.slice(firstSection);
-  const startsNewThought = (l: string) => /^\s*($|[═=→•\-*]|\d+[.)]\s|IF\b|["“(\[])/.test(l);
+  const startsNewThought = (l: string) => /^\s*($|[═=→•\-*]|\d+[.)]\s|IF\b|["“([])/.test(l);
   const out: string[] = [];
   for (const line of lines) {
     const prev = out[out.length - 1];
@@ -277,3 +290,247 @@ export function plainAlert(alert: string | null): string | null {
   if (/Call Rejected/i.test(alert)) return "That call did not go through. The next one is on its way.";
   return alert.slice(0, 160);
 }
+
+/* ───────────────────────── Lead card and script steps ─────────────────────────
+ * What we hold on the person on the line (public.galaxy_my_dialer_lead_card: the caller's own live call only),
+ * and the script cut into its steps, so each step can show the pushback that belongs to it.
+ */
+export type LeadCard = {
+  phone10?: string;
+  lead?: {
+    address?: string | null; city?: string | null; state?: string | null; zip?: string | null; age?: number | null;
+    date_of_birth?: string | null; lead_type?: string | null; first_seen_at?: string | null;
+  } | null;
+  /** Calls on this number in the old dialer: how the last one ended, and whether one ended in "do not call", a sale or a named objection. */
+  history?: {
+    calls?: number | null; last_at?: string | null; last_result?: string | null;
+    dnc_at?: string | null; sold_at?: string | null; objections?: string[] | null;
+  } | null;
+  /** Calls on this number in the Galaxy Dialer. */
+  galaxy?: { calls?: number | null; last_at?: string | null; last_result?: string | null; dnc_at?: string | null; sold_at?: string | null } | null;
+};
+
+/** The zone most of each state keeps. Enough to tell an agent what time it is for the person they are talking to. */
+const STATE_ZONES: Record<string, string> = {
+  AL: "America/Chicago", AK: "America/Anchorage", AZ: "America/Phoenix", AR: "America/Chicago", CA: "America/Los_Angeles",
+  CO: "America/Denver", CT: "America/New_York", DC: "America/New_York", DE: "America/New_York", FL: "America/New_York",
+  GA: "America/New_York", HI: "Pacific/Honolulu", IA: "America/Chicago", ID: "America/Boise", IL: "America/Chicago",
+  IN: "America/Indiana/Indianapolis", KS: "America/Chicago", KY: "America/New_York", LA: "America/Chicago", MA: "America/New_York",
+  MD: "America/New_York", ME: "America/New_York", MI: "America/Detroit", MN: "America/Chicago", MO: "America/Chicago",
+  MS: "America/Chicago", MT: "America/Denver", NC: "America/New_York", ND: "America/Chicago", NE: "America/Chicago",
+  NH: "America/New_York", NJ: "America/New_York", NM: "America/Denver", NV: "America/Los_Angeles", NY: "America/New_York",
+  OH: "America/New_York", OK: "America/Chicago", OR: "America/Los_Angeles", PA: "America/New_York", RI: "America/New_York",
+  SC: "America/New_York", SD: "America/Chicago", TN: "America/Chicago", TX: "America/Chicago", UT: "America/Denver",
+  VA: "America/New_York", VT: "America/New_York", WA: "America/Los_Angeles", WI: "America/Chicago", WV: "America/New_York",
+  WY: "America/Denver",
+};
+
+/** "3:42 PM" where the lead lives, or null when the state is unknown. */
+export function leadLocalTime(state: string | null | undefined, now: Date = new Date()): string | null {
+  const zone = STATE_ZONES[(state ?? "").trim().toUpperCase()];
+  if (!zone) return null;
+  return new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(now).replace(/[\u202f\u00a0]/g, " ");
+}
+
+/** A birth date as YYYY-MM-DD from the ways lead files write it (1959-03-04, 3/4/1959, 03-04-1959), or null. */
+export function birthDateIso(raw: string | null | undefined): string | null {
+  const s = (raw ?? "").trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return `${m[1]}-${pad(Number(m[2]))}-${pad(Number(m[3]))}`;
+  m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+  if (m) return `${m[3]}-${pad(Number(m[1]))}-${pad(Number(m[2]))}`;
+  return null;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Mar 4, 1959" from YYYY-MM-DD. */
+export function birthDateLabel(iso: string | null): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
+  if (!m) return null;
+  const month = Number(m[2]);
+  return month >= 1 && month <= 12 ? `${MONTHS[month - 1]} ${Number(m[3])}, ${m[1]}` : null;
+}
+
+/** Lead files carry list names ("Veterans-B", "FEX-A"). Agents get the kind of lead in plain words. */
+export function leadTypeLabel(raw: string | null | undefined): string | null {
+  const s = (raw ?? "").trim().toLowerCase();
+  if (!s) return null;
+  if (/vet/.test(s)) return "Veteran";
+  if (/policyholder/.test(s)) return "Existing policyholder";
+  if (/benefici/.test(s)) return "Beneficiary lead";
+  if (/mortgage/.test(s)) return "Mortgage protection";
+  if (/fex|final/.test(s)) return "Final expense";
+  return "General";
+}
+
+const OUTCOME_WORDS: Record<string, string> = Object.fromEntries(CALL_OUTCOMES.map((o) => [o.code, o.label.toLowerCase()]));
+
+export type LeadFlag = { kind: "dnc" | "sold"; text: string };
+
+const latest = (...dates: (string | null | undefined)[]): Date | null => {
+  const times = dates.map((d) => (d ? Date.parse(d) : NaN)).filter((t) => !Number.isNaN(t));
+  return times.length ? new Date(Math.max(...times)) : null;
+};
+const shortDay = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+
+/**
+ * How often this number has been called before, how the last call ended, and the one thing the agent must know
+ * before they say another word: this person asked not to be called, or already bought.
+ */
+export function leadHistoryLine(card: LeadCard | null): { head: string; detail: string | null; flag: LeadFlag | null } {
+  const old = card?.history ?? null, ours = card?.galaxy ?? null;
+  const calls = (old?.calls ?? 0) + (ours?.calls ?? 0);
+  if (!calls) return { head: "First call", detail: "No earlier calls on this number", flag: null };
+  const oldAt = latest(old?.last_at), ourAt = latest(ours?.last_at);
+  const newestIsOurs = !!ourAt && (!oldAt || ourAt >= oldAt);
+  const last = newestIsOurs ? ourAt : oldAt;
+  const rawResult = ((newestIsOurs ? ours?.last_result : old?.last_result) ?? "").replace(/&[a-z]+;/gi, "").trim();
+  const result = OUTCOME_WORDS[rawResult] ?? rawResult.toLowerCase();
+  const dnc = latest(old?.dnc_at, ours?.dnc_at), sold = latest(old?.sold_at, ours?.sold_at);
+  const flag: LeadFlag | null = dnc
+    ? { kind: "dnc", text: `Asked not to be called on ${shortDay(dnc)}. End the call politely and tap Do not call.` }
+    : sold ? { kind: "sold", text: `A sale was closed on this number on ${shortDay(sold)}. Ask about that policy first.` } : null;
+  const detail = [last ? `Last ${shortDay(last)}` : null, result || null].filter(Boolean).join(" · ");
+  return { head: `Called ${calls} ${calls === 1 ? "time" : "times"} before`, detail: detail || null, flag };
+}
+
+export type ScriptStep = { key: string; short: string; title: string; text: string };
+
+const sentenceCase = (s: string) => { const t = s.trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : t; };
+
+/** Cut a published script at its "═══ SECTION ═══" lines. A script with no sections is one step. */
+export function scriptSteps(body: string): ScriptStep[] {
+  const steps: ScriptStep[] = [];
+  const before: string[] = [];
+  let open: { title: string; lines: string[] } | null = null;
+  const close = () => {
+    if (!open) return;
+    const short = sentenceCase(open.title.split(/\s+[—–-]\s+|\s*\(/)[0]);
+    steps.push({
+      key: `${steps.length + 1}-${short.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      short,
+      title: sentenceCase(open.title.replace(/\s+[—–-]\s+/g, ": ")),
+      text: [...(steps.length === 0 ? before : []), ...open.lines].join("\n").trim(),
+    });
+  };
+  for (const line of scriptForScreen(body).split("\n")) {
+    const m = /^\s*[═=]{3,}\s*(.+?)\s*[═=]{3,}\s*$/.exec(line);
+    if (m) { close(); open = { title: m[1], lines: [] }; }
+    else if (open) open.lines.push(line);
+    else before.push(line);
+  }
+  close();
+  if (steps.length === 0) return [{ key: "script", short: "Script", title: "Script", text: before.join("\n").trim() }];
+  return steps;
+}
+
+export type ObjectionRow = { id: string; title: string; body: string; tags?: string[] | null };
+
+/** "I can't afford it" from "Objection — I can't afford it". */
+export function objectionLabel(title: string): string {
+  return title.replace(/^Objection\s*[—–-]\s*/i, "").trim();
+}
+
+const taggedWith = (o: ObjectionRow, prefix: string) =>
+  (o.tags ?? []).filter((t) => t.toLowerCase().startsWith(prefix)).map((t) => t.slice(prefix.length).trim().toLowerCase()).filter(Boolean);
+
+/** The pushback that belongs to a step: an objection tagged `step:<word>` goes with every step whose title carries that word. */
+export function objectionsForStep(step: ScriptStep | null, objections: ObjectionRow[]): ObjectionRow[] {
+  const title = (step?.title ?? "").toLowerCase();
+  if (!title) return [];
+  return objections.filter((o) => taggedWith(o, "step:").some((word) => title.includes(word)));
+}
+
+/** Objections that ended an earlier call with this person: a past result of "Social Objection" brings up the objection tagged `past:social`. */
+export function pastObjections(card: LeadCard | null, objections: ObjectionRow[]): ObjectionRow[] {
+  const past = (card?.history?.objections ?? []).map((p) => p.toLowerCase());
+  if (!past.length) return [];
+  return objections.filter((o) => taggedWith(o, "past:").some((word) => past.some((p) => p.includes(word))));
+}
+
+/** Objections whose `heard:<phrase>` tags appear, as whole words, in what the agent has typed. */
+export function heardObjections(notes: string, objections: ObjectionRow[]): ObjectionRow[] {
+  const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9']+/g, " ").trim();
+  const text = ` ${words(notes)} `;
+  if (text.trim().length < 3) return [];
+  return objections.filter((o) => taggedWith(o, "heard:").some((phrase) => text.includes(` ${words(phrase)} `)));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Leads and seats (Sam, 2026-12-09: "confirm leads are there give more of a menu and more options to get my team
+// on it im on 1 min still not 1 call"). He waited on an empty campaign with nothing on screen saying it was empty.
+// The counts are the dialer's own, read once a minute.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Leads in one of the caller's campaigns. `ready` = the dialer could call them right now. */
+export type CampaignLeads = { id: string; on: boolean; leads: number; ready: number };
+export type MyDialerLeads = { ok: false } | { ok: true; taken_at: string | null; fresh: boolean; campaigns: CampaignLeads[] };
+export type LeadsNote = { empty: boolean; text: string };
+
+const count = (n: number) => n.toLocaleString("en-US");
+
+/** What to tell someone about the leads in the campaign they picked. Null while the count is unknown or too old to trust. */
+export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string): LeadsNote | null {
+  if (!leads || !leads.ok || !leads.fresh) return null;
+  const row = leads.campaigns.find((c) => c.id === campaign);
+  if (!row) return null;
+  const where = campaignLabel(campaign);
+  if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
+  if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
+  if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
+  return { empty: true, text: `No leads left to call in ${where} right now. All ${count(row.leads)} have been called or are outside calling hours, so nothing will ring.` };
+}
+
+export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number };
+export type FloorSeat = {
+  user_id: string; name: string; mine: boolean; dialer_user: string; on: boolean; can_switch: boolean;
+  campaigns: string[]; states: string[]; status: string; status_at: string | null;
+  calls_today: number; talk_today: number; access_sent_at: string | null;
+};
+export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };
+
+/** One state's line in the owner's menu. */
+export function campaignStanding(c: FloorCampaign): { tone: "live" | "idle" | "off"; text: string } {
+  if (c.active && c.dialable > 0) return { tone: "live", text: `On. ${count(c.dialable)} ready to call` };
+  if (c.active && c.total > 0) return { tone: "idle", text: `On. None left to call (${count(c.total)} loaded)` };
+  if (c.active) return { tone: "idle", text: "On. No leads loaded" };
+  if (c.total > 0) return { tone: "off", text: `Off. ${count(c.total)} loaded, not switched on` };
+  return { tone: "off", text: "Off. No leads loaded" };
+}
+
+/** True when no state has a single lead: only the test line can dial. */
+export function noRealLeads(floor: DialerFloor | null | undefined): boolean {
+  if (!floor) return false;
+  const states = floor.campaigns.filter((c) => c.id !== "GXTEST");
+  return states.length > 0 && states.every((c) => c.total === 0);
+}
+
+/** What one agent is doing right now, in words. */
+export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" | "off"; text: string } {
+  if (!seat.on) return { tone: "off", text: "Seat off" };
+  const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
+  const clock = since === null ? "" : ` ${formatCallClock(since)}`;
+  if (seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
+  if (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved") return { tone: "live", text: "Wrapping up a call" };
+  if (seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };
+  if (seat.status === "paused") return { tone: "idle", text: "Signed in, paused" };
+  if (seat.campaigns.length === 0) return { tone: "idle", text: "Seat on. Opens when their state has leads" };
+  return { tone: "idle", text: "Seat on. Not signed in" };
+}
+
+/** Talk time today: "0m", "42m", "1h 05m". */
+export function talkToday(seconds: number): string {
+  const m = Math.floor(Math.max(0, seconds) / 60);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+}
+
+/** "just now", "2 min ago": how old the dialer's count is. */
+export function countAge(takenAt: string | null, now: number): string {
+  if (!takenAt) return "not counted yet";
+  const sec = Math.max(0, Math.floor((now - new Date(takenAt).getTime()) / 1000));
+  if (sec < 90) return "counted just now";
+  if (sec < 3600) return `counted ${Math.floor(sec / 60)} min ago`;
+  return `counted ${Math.floor(sec / 3600)} h ago`;
+}
+

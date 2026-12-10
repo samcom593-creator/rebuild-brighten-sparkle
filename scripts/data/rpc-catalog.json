@@ -3553,6 +3553,30 @@
         "raw": "p_uid integer, p_on boolean"
       }
     ],
+    "dialer_login_request": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
+    "dialer_login_status": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
     "dialer_inactive_board": [
       {
         "all": [],
@@ -11330,6 +11354,42 @@
         "raw": ""
       }
     ],
+    "lead_training_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "lead_training_check_in": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "lead_training_group_set": [
+      {
+        "all": [
+          "p_group",
+          "p_pool",
+          "p_pack_size",
+          "p_tiers",
+          "p_use_states"
+        ],
+        "required": [
+          "p_group",
+          "p_pool",
+          "p_pack_size",
+          "p_tiers",
+          "p_use_states"
+        ],
+        "unnamed": false,
+        "raw": "p_group text, p_pool text, p_pack_size integer, p_tiers text[], p_use_states boolean"
+      }
+    ],
     "lead_view_pause_set": [
       {
         "all": [
@@ -11784,6 +11844,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_days integer DEFAULT 60"
+      }
+    ],
+    "my_lead_training_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "my_lead_bundles": [
@@ -16876,6 +16944,122 @@
         ],
         "unnamed": false,
         "raw": "p_view text"
+      }
+    ],
+    "galaxy_my_dialer_lead_card": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_leads": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_owner_dialer_floor": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_owner_dialer_seat": [
+      {
+        "all": [
+          "p_on",
+          "p_user_id"
+        ],
+        "required": [
+          "p_on",
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid, p_on boolean"
+      }
+    ],
+    "galaxy_owner_dialer_billing": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_owner_dialer_payment_decide": [
+      {
+        "all": [
+          "p_id",
+          "p_ok"
+        ],
+        "required": [
+          "p_id",
+          "p_ok"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_ok boolean"
+      }
+    ],
+    "galaxy_owner_dialer_mark_paid": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
+    "galaxy_dialer_analytics": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 14"
+      }
+    ],
+    "galaxy_my_dialer_stats": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dialer_helpers": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_billing": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_payment_claim": [
+      {
+        "all": [
+          "p_cashapp_name"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_cashapp_name text DEFAULT NULL::text"
       }
     ]
   }

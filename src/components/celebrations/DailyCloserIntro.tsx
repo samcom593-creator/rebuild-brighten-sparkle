@@ -9,18 +9,18 @@ import { areDealCelebrationsSuppressed, subscribeDealCelebrationSuppression } fr
 import { isDemoMode, subscribeDemoMode } from "@/lib/demoMode";
 import { parseTeamBoard, type TeamBoardRow } from "@/lib/leaderboardBoard";
 import { addDays } from "@/lib/scoreboardPeriod";
-import { hasSeenProductionIntro, rememberProductionIntro } from "./productionSpotlightSeen";
+import { hasSeenProductionIntro, productionIntroVisit, rememberProductionIntro } from "./productionSpotlightSeen";
 
 export default function DailyCloserIntro() {
-  const { user, isLoading, effectiveMode } = useAuth();
+  const { user, session, isLoading, effectiveMode } = useAuth();
   const { isPreviewing } = useRolePreview();
   const today = useBusinessToday();
-  const visit = today + ":" + (user?.last_sign_in_at ?? "current");
+  const visit = productionIntroVisit(today, session?.access_token);
   const demo = useSyncExternalStore(subscribeDemoMode, isDemoMode, isDemoMode);
   const suppressed = useSyncExternalStore(subscribeDealCelebrationSuppression, areDealCelebrationsSuppressed, areDealCelebrationsSuppressed);
   const key = user?.id;
   const dayKey = key ? `${key}:${visit}` : null;
-  const [active, setActive] = useState<{ key: string; rows: (TeamBoardRow & { name: string })[] } | null>(null);
+  const [active, setActive] = useState<{ key: string; rows: (TeamBoardRow & { name: string })[]; team: { amount: number; deals: number } | null } | null>(null);
   const eligible = !!key && !isLoading && !demo && !suppressed && !isPreviewing
     && ["admin", "agency_owner", "manager", "agent"].includes(effectiveMode);
   const query = useQuery({
@@ -35,16 +35,26 @@ export default function DailyCloserIntro() {
       } as never);
       if (error) throw error;
       const board = parseTeamBoard(data);
-      return board.access === "team" ? board.rows.filter((row): row is TeamBoardRow & { name: string } => Boolean(row.name) && row.ap > 0) : [];
+      const rows = board.access === "team" ? board.rows.filter((row): row is TeamBoardRow & { name: string } => Boolean(row.name) && row.ap > 0) : [];
+      // The headline is the same team number the leaderboard shows for that day. It is never added up in the browser.
+      let team: { amount: number; deals: number } | null = null;
+      if (rows.length) {
+        const total = await supabase.rpc("galaxy_recognition_total", { p_start: addDays(today, -1), p_end: today });
+        const value = total.data as { amount?: unknown; deals?: unknown } | null;
+        if (!total.error && value && typeof value.amount === "number" && typeof value.deals === "number") team = { amount: value.amount, deals: value.deals };
+      }
+      return { rows, team };
     },
   });
 
   useEffect(() => {
-    const rows = query.data;
+    const rows = query.data?.rows;
+    const team = query.data?.team ?? null;
     if (!eligible || !key || !dayKey || !rows?.length) return;
     const show = () => {
       if (document.visibilityState !== "visible" || hasSeenProductionIntro(key, visit)) return;
-      setActive({ key: dayKey, rows });
+      rememberProductionIntro(key, visit);
+      setActive({ key: dayKey, rows, team });
     };
     show();
     document.addEventListener("visibilitychange", show);
@@ -55,5 +65,6 @@ export default function DailyCloserIntro() {
   const leaders = active.rows.map(row => ({ id: row.agentKey, name: row.name, ap: row.ap, deals: row.deals }));
   return <ProductionSpotlightSequence key={active.key} result={{
     day: addDays(today, -1), leaders, producer: { ...leaders[0], photo_url: active.rows[0].avatarUrl },
+    team_total: active.team?.amount ?? null, team_deals: active.team?.deals ?? null,
   }} onClose={() => { if (key) rememberProductionIntro(key, visit); setActive(null); }} />;
 }

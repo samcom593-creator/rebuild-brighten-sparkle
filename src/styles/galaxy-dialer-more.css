@@ -221,3 +221,36 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs__btn--hold:hover { background: rgb(255 255 255 / 0.14); }
 .gcs__btn--hold.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.3); animation: gcs-breathe 1.6s ease-in-out infinite; }
 .gcs__helper--hold i { background: hsl(var(--gx-red)); }
+
+/* Speed: one-tap voicemail / no answer during a call, number keys on the outcome step (12-10). */
+.gcs__btn--quick { border: 1px solid rgb(255 255 255 / 0.3); background: rgb(255 255 255 / 0.05); color: #fff; padding: 0.6rem 1rem; font-size: 0.9rem; animation: none; }
+.gcs__btn--quick:hover { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.14); }
+.gcs__key { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-bottom: 0.2rem; border-radius: 0.35rem; border: 1px solid rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.08); font: 900 0.8rem/1 ui-monospace, monospace; color: #fff; }
+/* What a past recorded conversation told us. */
+.gcs__known { display: grid; gap: 0.45rem; margin-top: 0.7rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.8rem; background: hsl(var(--gx-green) / 0.08); padding: 0.7rem 0.85rem; color: #fff; }
+.gcs__known > b { font-size: 0.75rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--gx-green)); }
+.gcs__known p { margin: 0; font-size: 0.92rem; line-height: 1.4; }
+.gcs__known ul { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.gcs__known li { border-radius: 999px; background: hsl(var(--gx-green) / 0.22); padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 800; }
+
+/* Owner menu: each seat's day (calls per hour, time bar, what happened). */
+.gdm__today { display: grid; gap: 0.3rem; justify-items: end; white-space: normal; min-width: 11rem; max-width: 17rem; }
+.gdm__today > span:first-child { white-space: nowrap; }
+.gdm__today b { color: #fff; font-weight: 900; }
+.gdm__split { display: flex; width: 100%; height: 0.45rem; overflow: hidden; border-radius: 999px; background: #000; border: 1px solid rgb(255 255 255 / 0.2); }
+.gdm__split i, .gdm__legend i { display: block; height: 100%; }
+.gdm__split--talk { background: hsl(var(--gx-green)); box-shadow: 0 0 8px hsl(var(--gx-green) / 0.7); }
+.gdm__split--wait { background: #fff; }
+.gdm__split--dispo { background: hsl(var(--gx-red)); }
+.gdm__split--pause { background: hsl(var(--gx-red) / 0.38); }
+.gdm__daychips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; }
+.gdm__daychip { font-style: normal; font-size: 0.68rem; font-weight: 800; line-height: 1.2; border-radius: 999px; padding: 0.12rem 0.45rem; border: 1px solid rgb(255 255 255 / 0.3); color: #fff; }
+.gdm__daychip--win { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.18); color: hsl(var(--gx-green)); }
+.gdm__daychip--warn { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.16); }
+.gdm__legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.15rem 0 0.4rem; font-size: 0.7rem; font-weight: 800; color: rgb(255 255 255 / 0.74); }
+.gdm__legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.gdm__legend i { width: 0.8rem; height: 0.45rem; border-radius: 999px; }
+@media (max-width: 640px) {
+  .gdm__today { justify-items: start; max-width: none; min-width: 0; }
+  .gdm__daychips { justify-content: flex-start; }
+}

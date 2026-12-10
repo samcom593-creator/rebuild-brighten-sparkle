@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, CirclePause, CirclePlay, Coffee, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
 import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
@@ -27,6 +27,7 @@ import {
   plainAlert,
   scriptSteps,
   sendDialerCommand,
+  insightChips,
   type CallOutcome,
   type DialerCommand,
   type LeadCard,
@@ -69,6 +70,11 @@ function useNow(): number {
 }
 
 const POOL_NEXT_MS = 8000;
+
+/** Outcomes a number key may save. Sold and Do not call never: they take a deliberate click. */
+function outcomeHasKey(o: CallOutcome): boolean {
+  return o.code !== "SALE" && o.code !== "DNC";
+}
 
 /** Now, as a datetime-local value, so a call-back can be later today. */
 function localInputNow(): string {
@@ -270,6 +276,29 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       setQueued({ outcome, callbackAt: when, call: callKey });
     }
   };
+  const quickOutcome = (code: string) => {
+    const o = CALL_OUTCOMES.find((x) => x.code === code);
+    if (!o) return;
+    hangUp();
+    chooseOutcome(o);
+  };
+  // Number keys on the outcome step. Sold and Do not call take a click on purpose: a stray key must never record a
+  // sale or a permanent do-not-call. Ignored while typing in a field.
+  const onWrapKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onWrapKey.current = (e) => {
+    if (view !== "wrap" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    const o = CALL_OUTCOMES[Number.parseInt(e.key, 10) - 1];
+    if (!o || !outcomeHasKey(o)) return;
+    e.preventDefault();
+    if (o.needsTime) setCallbackOpen(true); else chooseOutcome(o);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onWrapKey.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
   const endSession = () => {
     setPending({ to: "ended", at: Date.now() });
     void send({ fn: "logout" });
@@ -348,6 +377,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
   const leadKind = leadTypeLabel(info?.lead_type) ?? (lead?.campaign ? LEAD_TYPES[parseCampaign(lead.campaign).type ?? ""] ?? null : null);
   const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
+  const knownChips = useMemo(() => insightChips(card.data?.insight ?? null), [card.data]);
   // The script names their state and city; when the dialer did not send them, the lead file fills them in.
   const scriptLead = useMemo(() => (lead ? { ...lead, city: city || lead.city, state: stateCode || lead.state } : lead), [lead, city, stateCode]);
   const past = useMemo(() => pastObjections(card.data ?? null, objections), [card.data, objections]);
@@ -539,6 +569,13 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 <div className="gcs__tile gcs__tile--wide"><dt>Address</dt><dd className="gcs__tile-small">{street}<small>{[place, zip].filter(Boolean).join(" ")}</small></dd></div>
               ) : null}
             </dl>
+            {knownChips.length || card.data?.insight?.summary ? (
+              <section className="gcs__known" aria-label="From a past conversation">
+                <b>From a past conversation</b>
+                {card.data?.insight?.summary ? <p>{card.data.insight.summary}</p> : null}
+                {knownChips.length ? <ul>{knownChips.map((c) => <li key={c}>{c}</li>)}</ul> : null}
+              </section>
+            ) : null}
             <label className="gcs__notes">
               <span>Notes</span>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} maxLength={600} rows={3} placeholder="Type what matters. It saves with the call." />
@@ -554,6 +591,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               onClick={() => { const next = !onHold; setHeldFor(next ? callKey ?? null : null); void send({ fn: next ? "hold" : "take_back" }); }}>
               {onHold ? <CirclePlay className="size-5" aria-hidden /> : <CirclePause className="size-5" aria-hidden />}{onHold ? "Take back" : "Hold"}
             </button>
+            {/* One tap ends a voicemail or a ring-out and saves it, so the next call comes sooner (12-10: wrap-up was up to 64% of an agent's time). */}
+            <button type="button" className="gcs__btn gcs__btn--quick" onClick={() => quickOutcome("A")}><Voicemail className="size-4" aria-hidden />Voicemail, next</button>
+            <button type="button" className="gcs__btn gcs__btn--quick" onClick={() => quickOutcome("N")}><PhoneMissed className="size-4" aria-hidden />No answer, next</button>
             {onHold ? <p className="gcs__helper gcs__helper--hold"><i aria-hidden />On hold. They cannot hear you.</p> : null}
             {helper && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{helper.name} is on with you</p> : null}
             {breakToggle}
@@ -576,7 +616,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               className={`gcs__outcome gcs__outcome--${o.tone}${callbackOpen && o.needsTime ? " is-open" : ""}`}
               onClick={() => (o.needsTime ? setCallbackOpen((v) => !v) : chooseOutcome(o))}
             >
-              <b>{o.label}</b><span>{o.hint}</span>
+              {outcomeHasKey(o) ? <kbd className="gcs__key" aria-hidden>{CALL_OUTCOMES.indexOf(o) + 1}</kbd> : null}<b>{o.label}</b><span>{o.hint}</span>
             </button>
           ))}
         </div>

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Coffee, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Settings2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Coffee, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
+import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
+import "@/styles/galaxy-dialer-more.css";
 import { useDialerState } from "@/hooks/useDialerState";
 import {
   CALL_OUTCOMES,
@@ -94,6 +97,11 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [step, setStep] = useState(0);
   const [openObjection, setOpenObjection] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // Sam, 2026-12-09: "easier to find the rejections" (typed search over the pushback lines) and
+  // "merge in someone to help or close" (a teammate rung into the live call).
+  const [find, setFind] = useState("");
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helper, setHelper] = useState<HelperOnCall | null>(null);
   const scriptBodyRef = useRef<HTMLDivElement | null>(null);
   const stepsRef = useRef<HTMLDivElement | null>(null);
   const hungUpFor = useRef<string | null>(null);
@@ -235,7 +243,17 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const current = steps[Math.min(step, Math.max(0, steps.length - 1))] ?? null;
   const here = useMemo(() => objectionsForStep(current, objections), [current, objections]);
   const hereIds = useMemo(() => new Set(here.map((o) => o.id)), [here]);
+  const found = useMemo(() => {
+    const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return null;
+    return objections.filter((o) => words.every((w) => (o.title + " " + o.body).toLowerCase().includes(w)));
+  }, [find, objections]);
   const opened = openObjection ? objections.find((o) => o.id === openObjection) ?? null : null;
+  // A new call: the helper from the last one is gone and the panel is closed.
+  useEffect(() => { setHelper(null); setHelpOpen(false); setFind(""); }, [callKey]);
+  const bringIn = (h: Helper) => { setHelper({ name: h.name, at: Date.now() }); setHelpOpen(false); void send(bringInCommand(h)); };
+  const dropHelper = () => { setHelper(null); setHelpOpen(false); void send({ fn: "drop_helper" }); };
+  const handOff = () => { setHelper(null); setHelpOpen(false); void send({ fn: "leave_3way" }); };
   const toTop = () => { if (scriptBodyRef.current) scriptBodyRef.current.scrollTop = 0; };
   const goStep = (i: number) => { setStep(i); setOpenObjection(null); setShowAll(false); toTop(); };
   const openPushback = (id: string) => { setOpenObjection(id); setShowAll(false); toTop(); };
@@ -355,20 +373,31 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       </div>
       {objections.length > 0 ? (
         <div className="gcs__pushback">
-          <b>{here.length > 0 ? "If they push back here" : "If they push back"}</b>
+          <b>{found ? (found.length > 0 ? `${found.length} ${found.length === 1 ? "match" : "matches"}` : "No match. Try another word.") : here.length > 0 ? "If they push back here" : "If they push back"}</b>
+          <label className="gcs__find">
+            <Search className="size-4" aria-hidden />
+            <input
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && found && found[0]) openPushback(found[0].id); if (e.key === "Escape") setFind(""); }}
+              placeholder="Type what they said: price, spouse, think about it"
+              aria-label="Find a pushback line"
+            />
+            {find ? <button type="button" onClick={() => setFind("")} aria-label="Clear search"><X className="size-4" aria-hidden /></button> : null}
+          </label>
           <div className="gcs__chips">
-            {(here.length > 0 ? here : objections).map((o) => (
+            {(found ?? (here.length > 0 ? here : objections)).map((o) => (
               <button
                 key={o.id}
                 type="button"
-                className={`${hereIds.has(o.id) ? "is-here" : ""}${openObjection === o.id ? " is-open" : ""}`}
+                className={`${hereIds.has(o.id) ? "is-here" : ""}${found ? " is-found" : ""}${openObjection === o.id ? " is-open" : ""}`}
                 aria-pressed={openObjection === o.id}
                 onClick={() => (openObjection === o.id ? setOpenObjection(null) : openPushback(o.id))}
               >
                 {objectionLabel(o.title)}
               </button>
             ))}
-            {here.length > 0 && objections.length > here.length ? (
+            {!found && here.length > 0 && objections.length > here.length ? (
               <button type="button" className={`gcs__chips-all${showAll ? " is-open" : ""}`} aria-pressed={showAll} onClick={() => { setOpenObjection(null); setShowAll(!showAll); toTop(); }}>
                 All {objections.length}
               </button>
@@ -455,8 +484,13 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} maxLength={600} rows={3} placeholder="Type what matters. It saves with the call." />
             </label>
           </div>
+          {helpOpen ? <GalaxyBringIn helper={helper} onBringIn={bringIn} onDrop={dropHelper} onHandOff={handOff} onClose={() => setHelpOpen(false)} /> : null}
           <div className="gcs__row">
             <button type="button" className="gcs__btn gcs__btn--hang" onClick={hangUp}><PhoneOff className="size-6" aria-hidden />Hang up</button>
+            <button type="button" className="gcs__btn gcs__btn--help" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
+              <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Bring in help"}
+            </button>
+            {helper && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{helper.name} is on with you</p> : null}
             {breakToggle}
           </div>
         </div>

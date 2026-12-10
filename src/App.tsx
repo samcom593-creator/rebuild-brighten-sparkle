@@ -189,6 +189,7 @@ const PurchaseLeads = lazy(() => import("./pages/PurchaseLeads"));
 const LeadsLanding = lazy(() => import("./pages/LeadsLanding"));
 const CallCenter = lazy(() => import("./pages/CallCenter"));
 const GalaxyDialer = lazy(() => import("./pages/GalaxyDialer"));
+const GalaxyDialerAnalytics = lazy(() => import("./pages/GalaxyDialerAnalytics"));
 // v9 Wave A complaint #2: LeadCenter no longer mounted; /dashboard/leads redirects.
 // const LeadCenter = lazy(() => import("./pages/LeadCenter"));
 const RecruiterDashboard = lazy(() => import("./pages/RecruiterDashboard"));
@@ -785,6 +786,8 @@ const App = () => (
                     <Route path="/dashboard/call-center" element={<ProtectedRoute><CallCenter /></ProtectedRoute>} />
                     {/* MP-311 pilot: the dialer framed in the portal. /dialer stays the public leads page. */}
                     <Route path="/dashboard/dialer" element={<ProtectedRoute><GalaxyDialer /></ProtectedRoute>} />
+                    {/* Owner's floor analytics. The RPC behind it is owner-only; the route gate is belt and braces. */}
+                    <Route path="/dashboard/dialer-analytics" element={<ProtectedRoute requireAdmin><GalaxyDialerAnalytics /></ProtectedRoute>} />
                      {/* v9 Wave A complaint #2: /dashboard/leads is retired, and so are
                          /dashboard/inbound-leads and /dashboard/inbound further down. All three
                          land on the old command center at /dashboard/admin, where their former

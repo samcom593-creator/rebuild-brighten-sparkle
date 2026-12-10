@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Coffee, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CirclePause, CirclePlay, Coffee, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
+import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
 import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
 import "@/styles/galaxy-dialer-more.css";
 import { useDialerState } from "@/hooks/useDialerState";
@@ -127,6 +128,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
 
   // Smart pool: the dialer sits "paused" between calls; while the agent wants calls, that is "dialing" to them.
   const [keepDialing, setKeepDialing] = useState(false);
+  // A typed number or a call back on its way to the dialer (shown until the call starts, or 20 seconds).
+  const [dialingTo, setDialingTo] = useState<{ label: string; at: number } | null>(null);
+  // The customer on hold, for this call only.
+  const [heldFor, setHeldFor] = useState<string | null>(null);
   const lastNextAt = useRef(0);
   const rawState = feed.state;
   const state = pool && keepDialing && (rawState?.status === "paused" || rawState?.status === "saved") ? { ...rawState, status: "ready" as const } : rawState;
@@ -236,6 +241,15 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     void send({ fn: "resume" });
   };
   const pauseCalling = () => { setKeepDialing(false); setPending({ to: "paused", at: Date.now() }); void send({ fn: "pause" }); };
+  // The dialer places a typed call only while the agent is paused, and the pool must not press Dial Next over it.
+  const dialNumber = async (phone10: string, label: string) => {
+    setKeepDialing(false);
+    setBreakAfter(false);
+    lastNextAt.current = Date.now();
+    if (rawState?.status === "ready") { await send({ fn: "pause" }); await new Promise((r) => window.setTimeout(r, 900)); }
+    setDialingTo({ label, at: Date.now() });
+    return send({ fn: "dial_number", phone: phone10 });
+  };
   const hangUp = () => {
     if (callKey) hungUpFor.current = callKey;
     setPending({ to: "wrap", at: Date.now() });
@@ -262,6 +276,12 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   };
 
   const notice = plainAlert(state?.alert ?? null);
+  // A typed call has started (or was never placed): stop showing "Calling".
+  useEffect(() => { if (state?.status === "incall") setDialingTo(null); }, [state?.status]);
+  const dialPending = !!dialingTo && now - dialingTo.at < 20_000;
+  const onHold = !!callKey && heldFor === callKey;
+  const dialMissed = !!dialingTo && !dialPending;
+  const dialAlert = dialingTo && state?.alert_at && Date.parse(state.alert_at) >= dialingTo.at - 1000 ? plainAlert(state.alert) : null;
   const waitedSec = Math.floor((now - feed.statusSeenAt) / 1000);
   const callSec = feed.callSeenAt ? (now - feed.callSeenAt) / 1000 : 0;
   const firstName = (lead?.first_name ?? "").trim();
@@ -472,6 +492,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
         {leadsNote ? <p className={leadsNote.empty ? "gcs__leads gcs__leads--empty" : "gcs__leads"} role="status">{leadsNote.text}</p> : null}
         <button type="button" className="gcs__btn gcs__btn--go" onClick={startCalling}><PhoneCall className="size-6" aria-hidden />Start calling</button>
+        {dialPending ? <p className="gcs__chip gcs__chip--ok" role="status"><Loader2 className="mr-1 inline size-4 animate-spin" aria-hidden />Calling {dialingTo?.label}</p> : null}
+        {dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">{dialAlert}</p> : null}
+        {dialMissed && !dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">That call did not start. It may be outside calling hours in their state, or on the dialer's do-not-call list.</p> : null}
+        <GalaxyDialPad onDial={dialNumber} dialing={dialPending} now={now} />
       </div>
     );
   } else if (view === "ready") {
@@ -486,7 +510,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           : <p className="gcs__sub">Stay on your headset. The next person who answers comes straight to you.</p>}
         {leadsNote && !leadsNote.empty ? <p className="gcs__leads" role="status">{leadsNote.text}</p> : null}
         <p className="gcs__clock" aria-label="Time waiting">{formatCallClock(waitedSec)}</p>
-        <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
+        <div className="gcs__row">
+          <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
+          <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling} title="Pauses the dialer and opens the dial pad"><Phone className="size-5" aria-hidden />Dial a number</button>
+        </div>
       </div>
     );
   } else if (view === "incall") {
@@ -523,6 +550,11 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <button type="button" className="gcs__btn gcs__btn--help" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
               <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Bring in help"}
             </button>
+            <button type="button" className={onHold ? "gcs__btn gcs__btn--hold is-on" : "gcs__btn gcs__btn--hold"} aria-pressed={onHold}
+              onClick={() => { const next = !onHold; setHeldFor(next ? callKey ?? null : null); void send({ fn: next ? "hold" : "take_back" }); }}>
+              {onHold ? <CirclePlay className="size-5" aria-hidden /> : <CirclePause className="size-5" aria-hidden />}{onHold ? "Take back" : "Hold"}
+            </button>
+            {onHold ? <p className="gcs__helper gcs__helper--hold"><i aria-hidden />On hold. They cannot hear you.</p> : null}
             {helper && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{helper.name} is on with you</p> : null}
             {breakToggle}
           </div>

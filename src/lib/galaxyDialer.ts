@@ -234,12 +234,15 @@ export const CALL_OUTCOMES: CallOutcome[] = [
 export type DialerCommand =
   | { fn: "resume" } | { fn: "pause" } | { fn: "hangup" } | { fn: "logout" }
   | { fn: "dial_next" }                 // smart pool: the dialer picks the next lead from the agent's territories
+  | { fn: "dial_number"; phone: string } // a typed number or a call back; the dialer finds the lead if it holds one
   | { fn: "outcome"; code: string; callbackAt?: Date; note?: string }
   | { fn: "notes"; text: string }
   // Three-way (Sam, 2026-12-09: "merge in someone to help or close"). The customer stays on the whole time.
   | { fn: "bring_in"; phone: string }   // ring a teammate into the call
   | { fn: "drop_helper" }               // hang up the teammate's leg, keep the customer
-  | { fn: "leave_3way" };               // hand the customer to the teammate and step off
+  | { fn: "leave_3way" }                // hand the customer to the teammate and step off
+  // Hold: the customer waits on hold (they hear the hold sound, not the agent) and comes back on Take back.
+  | { fn: "hold" } | { fn: "take_back" };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
@@ -254,12 +257,16 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
     case "resume": return { ...base, function: "external_pause", value: "RESUME" };
     case "pause": return { ...base, function: "external_pause", value: "PAUSE" };
     case "dial_next": return { ...base, function: "external_dial", value: "MANUALNEXT", phone_code: "1", search: "NO", preview: "NO", focus: "YES" };
+    // search=YES: a number already on a list dials as that lead (name, notes, call-back); a new one is added to the manual list.
+    case "dial_number": return { ...base, function: "external_dial", value: cmd.phone.replace(/\D/g, "").slice(-10), phone_code: "1", search: "YES", preview: "NO", focus: "YES" };
     case "hangup": return { ...base, function: "external_hangup", value: "1" };
     case "logout": return { ...base, function: "logout", value: "LOGOUT" };
     case "notes": return { ...base, function: "update_fields", comments: cmd.text.slice(0, 600) };
     case "bring_in": return { ...base, function: "transfer_conference", value: "DIAL_WITH_CUSTOMER", phone_number: cmd.phone.replace(/\D/g, "").slice(-10) };
     case "drop_helper": return { ...base, function: "transfer_conference", value: "HANGUP_XFER" };
     case "leave_3way": return { ...base, function: "transfer_conference", value: "LEAVE_3WAY_CALL" };
+    case "hold": return { ...base, function: "park_call", value: "PARK_CUSTOMER" };
+    case "take_back": return { ...base, function: "park_call", value: "GRAB_CUSTOMER" };
     case "outcome": {
       const fields: Record<string, string> = { ...base, function: "external_status", value: cmd.code };
       if (cmd.callbackAt) {

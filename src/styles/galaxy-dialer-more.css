@@ -109,6 +109,7 @@
 .gdm__pick-save { padding: 0.4rem 0.85rem; border-radius: 999px; border: 1px solid #39f58f; background: hsl(148 90% 45% / 0.16); color: #39f58f; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .gdm__pick-save:disabled { opacity: 0.5; }
 .gdm__pick-plain { padding: 0.4rem 0.5rem; border: 0; background: none; color: rgb(255 255 255 / 0.75); font-size: 0.78rem; text-decoration: underline; }
+.gdm__pick-error { margin: 0.5rem 0 0; color: hsl(356 92% 72%); font-size: 0.8rem; font-weight: 600; }
 .galaxy-dialer__label { font-size: 0.75rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.6); }
 
 /* Floor stats strip at the top of Team and leads */

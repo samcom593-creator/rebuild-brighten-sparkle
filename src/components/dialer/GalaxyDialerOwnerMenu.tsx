@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { LEAD_TYPES, LEAD_TYPE_CODES, STATE_CODES, campaignLabel, campaignStanding, countAge, noRealLeads, parseCampaign, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
+import { LEAD_TYPES, LEAD_TYPE_CODES, STATE_CODES, campaignLabel, campaignStanding, campaignStates, countAge, noRealLeads, parseCampaign, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import "@/styles/galaxy-dialer-more.css";
@@ -151,7 +151,7 @@ export function GalaxyDialerOwnerMenu() {
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
                   {seat.can_switch
                     ? <SeatStates seat={seat} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutate({ user: seat.user_id, states: picked, types })} />
-                    : <small>{seat.states.length ? seat.states.join(", ") : seat.campaigns.map(campaignLabel).join(", ") || "No state on file"}</small>}
+                    : <small>{(seat.states.length ? seat.states : campaignStates(seat.campaigns)).join(", ") || "No state on file"}{seat.campaigns.some((id) => parseCampaign(id).type) ? " · every lead type" : ""}</small>}
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
                 <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>

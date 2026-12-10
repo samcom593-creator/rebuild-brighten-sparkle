@@ -3,42 +3,39 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Headphones, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
 import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
 import "@/styles/galaxy-dialer-more.css";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
-import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads } from "@/lib/galaxyDialerQueries";
 import {
-  DIALER_FRAME_ALLOW,
   campaignLabel,
-  dialerLoginFields,
   leadsNote,
-  postDialerLogin,
   probeDialer,
-  spokenName,
-  type DialerSession,
-  type MyDialerLeads,
   LEAD_TYPES,
   LEAD_TYPE_CODES,
   dropUntypedCampaigns,
   parseCampaign,
-  POOL_CAMPAIGN,
 } from "@/lib/galaxyDialer";
-
-type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-const client = supabase as unknown as { rpc: Rpc };
-const FRAME_NAME = "galaxy-dialer-frame";
 
 /** Space kept under the console when the dashboard frame around it cannot be measured. */
 const BOTTOM_GAP = 20;
+
+/** The space the line fills while this page is open. Registered with the line so it can sit exactly over it. */
+function DialerStage({ onSlot }: { onSlot: (el: HTMLElement | null) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    onSlot(ref.current);
+    return () => onSlot(null);
+  }, [onSlot]);
+  return <div ref={ref} className="galaxy-dialer__stage" aria-hidden />;
+}
 
 /**
  * The height that ends the console at the bottom of the window, so the whole dialer sits on screen
@@ -68,67 +65,57 @@ function useFillHeight(ref: RefObject<HTMLElement>): number | null {
   return height;
 }
 
-async function loadSession(): Promise<DialerSession> {
-  const { data, error } = await client.rpc("galaxy_my_dialer_session");
-  if (error) throw new Error(error.message);
-  return data as DialerSession;
-}
-
 /**
  * Galaxy Dialer (MP-311 pilot). The agent picks a state and presses Start. The dialer's own agent page signs in
- * inside the frame and runs the phone; Galaxy's call screen sits over it, so the agent only ever sees ours.
+ * inside a frame and runs the phone; Galaxy's call screen sits over it, so the agent only ever sees ours. Both live in
+ * GalaxyDialerEngineHost, above every page: this page shows them over its stage, and leaving it keeps the call going
+ * in a bar at the bottom of the screen.
  */
 export default function GalaxyDialer() {
-  const session = useQuery({ queryKey: ["galaxy-dialer-session"], queryFn: loadSession, staleTime: 5 * 60_000, retry: 1 });
+  const session = useQuery({ queryKey: DIALER_SESSION_KEY, queryFn: loadDialerSession, staleTime: 5 * 60_000, retry: 1 });
   const [campaign, setCampaign] = useState<string>("");
-  const [started, setStarted] = useState(false);
-  // Sam, 2026-12-10: a site update reloaded Jontay's tab in the middle of a sale and the call dropped. While the line is
-  // open, no update, stale-build heal or missing-chunk recovery may reload this page (they wait until the agent stops),
-  // and closing or refreshing the tab by hand asks first.
-  useEffect(() => {
-    if (!started) return;
-    const release = blockDeploymentRefreshWhile(() => true);
-    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", ask);
-    return () => { release(); window.removeEventListener("beforeunload", ask); };
-  }, [started]);
-  const [round, setRound] = useState(0);
+  // The line itself (phone, call screen, notes) lives above every page; this page starts it and shows it.
+  const run = useDialerEngine((s) => s.run);
+  const movedAway = useDialerEngine((s) => s.movedAway);
+  const headsetAsk = useDialerEngine((s) => s.headsetAsk);
+  const { start, restart, showEngine, setSlot } = useDialerEngine.getState();
   const [fixOpen, setFixOpen] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
-  const [engineShown, setEngineShown] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, isAdmin } = useAuth();
-  const me = useAgentIdentity();
-  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
-  const agentName = spokenName(me.identity?.status === "resolved" ? me.identity.row.display_name : null, meta.full_name, meta.name, meta.first_name);
   const [reach, setReach] = useState<"checking" | "ok" | "blocked">("checking");
-  const frameRef = useRef<HTMLIFrameElement>(null);
   const shellRef = useRef<HTMLElement>(null);
-  const posted = useRef(false);
   const fill = useFillHeight(shellRef);
+  // Headset on the call screen (here or in the bar on another page) opens the headset panel on this page.
+  const headsetSeen = useRef(headsetAsk);
+  useEffect(() => {
+    if (headsetAsk === headsetSeen.current) return;
+    headsetSeen.current = headsetAsk;
+    setAudioFirst(true);
+    setFixOpen(true);
+  }, [headsetAsk]);
   // Full screen (Sam, 2026-12-09: "the small window is just not convenient"). Optional: the pill turns it on/off.
-  // Start no longer forces it (Sam 2026-12-09 night: "shouldn't have to be forced full screen").
+  // Start no longer forces it (Sam 2026-12-09 night: "shouldn't have to be forced full screen"). The whole document
+  // goes full screen and this section covers it: the line sits outside this section, so the section alone would hide it.
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+  // The page's main canvas isolates its layers, which would keep this section under the sidebar; full screen lifts it.
+  useEffect(() => {
+    document.documentElement.classList.toggle("gd-full", fullscreen);
+    return () => document.documentElement.classList.remove("gd-full");
+  }, [fullscreen]);
   // empty-catch-allow:fullscreen-is-optional (a browser that refuses full screen keeps the normal page; nothing to report)
-  const goFull = () => { void shellRef.current?.requestFullscreen?.().catch(() => setFullscreen(false)); };
+  const goFull = () => { void document.documentElement.requestFullscreen?.().catch(() => setFullscreen(false)); };
   // empty-catch-allow:fullscreen-is-optional
   const leaveFull = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => setFullscreen(!!document.fullscreenElement)); };
 
   const data = session.data;
   // The dialer's own count of leads in this person's campaigns, refreshed each minute.
-  const leads = useQuery({
-    queryKey: ["galaxy-dialer", "my-leads"], enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1,
-    queryFn: async () => {
-      const { data: rows, error } = await client.rpc("galaxy_my_dialer_leads");
-      if (error) throw new Error(error.message);
-      return rows as MyDialerLeads;
-    },
-  });
+  const leads = useQuery({ queryKey: MY_DIALER_LEADS_KEY, queryFn: loadMyDialerLeads, enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
   const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
   // Until the agent picks, start on the line with the most leads ready to ring, then the most loaded.
   const leadRows = leads.data?.ok ? leads.data.campaigns : [];
@@ -138,7 +125,7 @@ export default function GalaxyDialer() {
     const ra = leadRows.find((c) => c.id === a), rb = leadRows.find((c) => c.id === b);
     return ((rb?.on ? rb.ready : 0) - (ra?.on ? ra.ready : 0)) || ((rb?.on ? rb.leads : 0) - (ra?.on ? ra.leads : 0));
   })[0];
-  const chosen = campaign || best || campaigns[0] || "";
+  const chosen = run?.campaign || campaign || best || campaigns[0] || "";
   // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
   const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
   const stateChoices = Array.from(new Set(campaigns.map(stateOf)));
@@ -155,49 +142,11 @@ export default function GalaxyDialer() {
   };
   useEffect(() => { if (data?.ok) checkReach(); }, [data?.ok]);
 
-  // Sign in once the frame exists. The form is built, posted and removed in one step.
-  useEffect(() => {
-    if (!started || posted.current || !data?.ok || !chosen || !frameRef.current) return;
-    posted.current = true;
-    const box = frameRef.current.getBoundingClientRect();
-    postDialerLogin(FRAME_NAME, dialerLoginFields(data, chosen, { width: box.width, height: box.height }));
-  }, [started, data, chosen, round]);
-
-  // Start again: a new frame and a new sign-in, from the Start button.
-  const restart = () => {
-    posted.current = false;
-    setEngineShown(false);
-    setStarted(false);
-    setRound((n) => n + 1);
-  };
-
-  // Sam 2026-12-10, "audio not working for people": the dialer open in two tabs is two phones on one headset,
-  // and the agent hears their own voice come back. The tab that started last keeps the phone; any other
-  // tab in this browser lets its phone go and says so.
-  const [movedAway, setMovedAway] = useState(false);
-  useEffect(() => {
-    if (!started || typeof BroadcastChannel === "undefined") return;
-    const channel = new BroadcastChannel("galaxy-dialer-phone");
-    const me = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    channel.onmessage = (event: MessageEvent) => {
-      const msg = event.data as { type?: string; from?: string } | null;
-      if (msg?.type !== "phone-started" || msg.from === me) return;
-      posted.current = false;
-      setEngineShown(false);
-      setStarted(false);
-      setRound((n) => n + 1);
-      setMovedAway(true);
-    };
-    channel.postMessage({ type: "phone-started", from: me });
-    setMovedAway(false);
-    return () => channel.close();
-  }, [started]);
-
-  const live = started && data?.ok;
+  const live = !!run && !!data?.ok;
   const shell = (body: ReactNode) => (
     <section
       ref={shellRef}
-      className={live ? "galaxy-dialer galaxy-dialer--live" : "galaxy-dialer"}
+      className={`galaxy-dialer${live ? " galaxy-dialer--live" : ""}${fullscreen ? " galaxy-dialer--full" : ""}`}
       style={fill ? ({ "--gd-fill": `${fill}px` } as CSSProperties) : undefined}
       aria-label="Galaxy Dialer"
     >
@@ -225,7 +174,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); setEngineShown(true); }} audioFirst={audioFirst} /> : null}
+      {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
       {isAdmin ? (
         <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
@@ -261,24 +210,9 @@ export default function GalaxyDialer() {
     );
   }
 
-  if (started && data?.ok) {
-    return shell(
-      <div className="galaxy-dialer__stage">
-        {/* The phone lives in this frame. It stays loaded and in view under our screen, so its timers keep running. */}
-        <iframe key={round} ref={frameRef} name={FRAME_NAME} title="Dialer phone" allow={DIALER_FRAME_ALLOW} className="galaxy-dialer__frame" tabIndex={engineShown ? 0 : -1} aria-hidden={!engineShown} />
-        <GalaxyCallScreen
-          key={`screen-${round}`}
-          session={{ login: data.login, pass: data.pass }}
-          agentName={agentName}
-          leadsNote={note}
-          onRestart={restart}
-          engineShown={engineShown}
-          onToggleEngine={() => setEngineShown((v) => !v)}
-          onHeadset={() => { setAudioFirst(true); setFixOpen(true); }}
-          pool={chosen === POOL_CAMPAIGN}
-        />
-      </div>,
-    );
+  if (live) {
+    // The line (GalaxyDialerEngineHost) sits exactly over this stage while the page is open.
+    return shell(<DialerStage onSlot={setSlot} />);
   }
 
   return shell(
@@ -350,7 +284,7 @@ export default function GalaxyDialer() {
                   </ul>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => setStarted(true)}>
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => { if (user?.id && chosen) start(user.id, chosen); }}>
                 {reach === "checking" ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
                 {reach === "checking" ? "Checking connection" : "Start dialing"}
               </Button>

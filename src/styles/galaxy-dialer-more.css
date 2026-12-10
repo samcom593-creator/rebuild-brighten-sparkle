@@ -127,3 +127,7 @@
 .galaxy-dialer__type.is-off { opacity: 0.55; }
 .galaxy-dialer__calls-link { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0.6rem auto 0; font-size: 0.8rem; font-weight: 700; color: rgb(255 255 255 / 0.78); text-decoration: underline; text-underline-offset: 0.2em; }
 .galaxy-dialer__calls-link:hover { color: #fff; }
+.galaxy-dialer__types--set { margin: 0; padding: 0; list-style: none; }
+li.galaxy-dialer__type { cursor: default; }
+li.galaxy-dialer__type:hover { transform: none; border-color: rgb(255 255 255 / 0.22); }
+li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }

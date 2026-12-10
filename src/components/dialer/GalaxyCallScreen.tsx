@@ -43,6 +43,8 @@ type Props = {
   /** Show or hide the dialer's own page underneath (transfers, keypad). */
   engineShown: boolean;
   onToggleEngine: () => void;
+  /** Smart pool line: Start presses Dial Next, and the screen presses it again after every saved outcome. */
+  pool?: boolean;
 };
 
 type ScriptRow = { id: string; title: string; body: string; category: string; tags: string[] | null };
@@ -63,6 +65,8 @@ function useNow(): number {
   return now;
 }
 
+const POOL_NEXT_MS = 8000;
+
 /** Tomorrow at the same hour, as the value a datetime-local input wants. */
 function defaultCallbackValue(): string {
   const d = new Date(Date.now() + 24 * 3600_000);
@@ -75,7 +79,7 @@ function defaultCallbackValue(): string {
  * Galaxy's own call screen (MP-311). One thing on screen at a time: start, dialing, the person on the line, the outcome.
  * The dialer's agent page runs underneath and never shows unless the agent opens "More controls".
  */
-export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine }: Props) {
+export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine, pool = false }: Props) {
   const feed = useDialerState(session.login, true);
   const now = useNow();
   const [pending, setPending] = useState<PendingMove | null>(null);
@@ -112,7 +116,11 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     if (baseline === undefined && feed.loaded) setBaseline(feed.state?.updated_at ?? null);
   }, [baseline, feed.loaded, feed.state]);
 
-  const state = feed.state;
+  // Smart pool: the dialer sits "paused" between calls; while the agent wants calls, that is "dialing" to them.
+  const [keepDialing, setKeepDialing] = useState(false);
+  const lastNextAt = useRef(0);
+  const rawState = feed.state;
+  const state = pool && keepDialing && rawState?.status === "paused" ? { ...rawState, status: "ready" as const } : rawState;
   const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
   const lead = state?.lead ?? null;
   const callKey = state?.lead_id ? `${state.lead_id}|${state.call_started_at ?? ""}` : null;
@@ -193,8 +201,29 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     }
   }, [view, savedOutcome, callKey, now, state?.status]);
 
-  const startCalling = () => { setPending({ to: "ready", at: Date.now() }); void send({ fn: "resume" }); };
-  const pauseCalling = () => { setPending({ to: "paused", at: Date.now() }); void send({ fn: "pause" }); };
+  // Smart pool: press Dial Next whenever the agent is between calls and still wants calls (every 8s at most, so an empty
+  // pool or a closed calling window does not hammer the dialer).
+  useEffect(() => {
+    if (!pool || !keepDialing || breakAfter) return;
+    const between = rawState?.status === "paused" || rawState?.status === "ready" || rawState?.status === "saved";
+    if (!between || Date.now() - lastNextAt.current < POOL_NEXT_MS) return;
+    lastNextAt.current = Date.now();
+    void send({ fn: "dial_next" });
+  }, [pool, keepDialing, breakAfter, rawState?.status, now, send]);
+  // "Pause after this call" on the pool: stop pressing Dial Next once the outcome is saved.
+  useEffect(() => {
+    if (pool && breakAfter && (rawState?.status === "paused" || rawState?.status === "saved" || rawState?.status === "ready")) {
+      setKeepDialing(false);
+      setBreakAfter(false);
+    }
+  }, [pool, breakAfter, rawState?.status]);
+
+  const startCalling = () => {
+    setPending({ to: "ready", at: Date.now() });
+    if (pool) { setKeepDialing(true); lastNextAt.current = Date.now(); void send({ fn: "dial_next" }); return; }
+    void send({ fn: "resume" });
+  };
+  const pauseCalling = () => { setKeepDialing(false); setPending({ to: "paused", at: Date.now() }); void send({ fn: "pause" }); };
   const hangUp = () => {
     if (callKey) hungUpFor.current = callKey;
     setPending({ to: "wrap", at: Date.now() });

@@ -177,3 +177,4 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gad__use:hover { background: #ff2a3d; }
 .gad__how { margin: 0; font-size: 0.76rem; line-height: 1.35; color: rgb(255 255 255 / 0.7); }
 .gad__how b { color: #fff; }
+.gad__note--bad { display: block; line-height: 1.4; }

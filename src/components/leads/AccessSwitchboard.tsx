@@ -35,6 +35,14 @@ export type AccessRow = {
   leads_paused: boolean | null; live_leads: number; last_call_at: string | null;
   signin_ok?: boolean | null; signin_checked_at?: string | null; signin_detail?: string | null; signin_testing?: boolean | null;
   signin_login?: string | null; has_password?: boolean | null;
+  /** Their Galaxy Dialer seat, when they have one (merged in from galaxy_seat_board). */
+  galaxy?: GalaxySeat;
+};
+
+/** A Galaxy Dialer seat (Sam 2026-12-10: "make sure the galaxy dialer is in lead manager so i can turn off inactivity"). */
+export type GalaxySeat = {
+  user_id: string; login: string; name: string; on: boolean; can_switch: boolean; inactive: boolean;
+  states: number; on_call: boolean; leads_paused: boolean; live_leads: number;
 };
 
 /** A login that is off because the owner pressed Inactive, and whether the team has been told. */
@@ -42,6 +50,7 @@ export type InactiveRow = { uid: number; since: string; leads_hidden: boolean; s
 
 const KEY = ["access-switchboard"];
 const INACTIVE_KEY = ["access-inactive"];
+const GALAXY_KEY = ["galaxy-seat-board"];
 /** The office Mac stops trying to post the message this long after the press. */
 const TELL_WINDOW_MS = 30 * 60_000;
 const stillTelling = (i: InactiveRow) => !(i.slack && i.discord) && Date.now() - Date.parse(i.since) < TELL_WINDOW_MS;
@@ -107,11 +116,44 @@ function useInactiveBoard() {
   });
 }
 
+/** Every Galaxy Dialer seat. An older database without the call answers nothing, and the page works as before. */
+function useGalaxySeats() {
+  const { isAdmin } = useAuth();
+  return useQuery<GalaxySeat[]>({
+    queryKey: GALAXY_KEY,
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await rpc("galaxy_seat_board");
+      return !error && Array.isArray(data) ? (data as GalaxySeat[]) : [];
+    },
+    staleTime: 10_000,
+    retry: false,
+    refetchInterval: 30_000,
+  });
+}
+
+/** Board rows with each person's Galaxy seat attached, plus a row for everyone who has only a Galaxy seat. */
+export function withGalaxySeats(board: AccessRow[], seats: GalaxySeat[]): AccessRow[] {
+  const byUser = new Map(seats.map((g) => [g.user_id, g]));
+  const onBoard = new Set(board.map((r) => r.user_id).filter(Boolean));
+  const rows = board.map((r) => (r.user_id && byUser.has(r.user_id) ? { ...r, galaxy: byUser.get(r.user_id) } : r));
+  for (const g of seats) {
+    if (onBoard.has(g.user_id)) continue;
+    rows.push({
+      uid: null, login: null, kind: null, name: g.name, user_id: g.user_id, allowed: null, actual: null, actual_at: null, note: null,
+      leads_paused: g.leads_paused, live_leads: g.live_leads, last_call_at: null, galaxy: g,
+    });
+  }
+  return rows;
+}
+/** The Galaxy Inactive button: a switchable seat that is on and was not already closed for inactivity. */
+const canGalaxyInactive = (g?: GalaxySeat) => Boolean(g && g.can_switch && g.on && !g.inactive);
+
 /** A person's state at a glance: green on, red off, red-orange when something needs a look. */
 type RowState = "on" | "off" | "warn";
 function rowState(r: AccessRow): RowState {
   if (isMoving(r) || r.signin_ok === false || r.actual === "unknown") return "warn";
-  if (r.uid === null) return r.leads_paused ? "off" : "on";
+  if (r.uid === null) return r.galaxy ? (r.galaxy.on ? "on" : "off") : r.leads_paused ? "off" : "on";
   return r.allowed ? "on" : "off";
 }
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
@@ -129,7 +171,9 @@ function signinPill(r: AccessRow): { text: string; tone: string } | null {
 /** One line for the top of Lead Manager: how many are on, and the way in to the switches. Owner only. */
 export function AccessSummary() {
   const q = useAccessBoard();
+  const seats = useGalaxySeats();
   if (!q.data) return null;
+  const galaxyOn = (seats.data ?? []).filter((g) => g.on).length;
   const logins = q.data.filter((r) => r.uid !== null && r.kind === "Agent");
   const on = logins.filter((r) => r.allowed).length;
   const off = logins.length - on;
@@ -141,6 +185,12 @@ export function AccessSummary() {
         <span className="text-sm font-semibold">Dialer</span>
         <span className="lm-pill lm-pill--on"><span className="lm-dot" />{on} on</span>
         <span className={cn("lm-pill", off ? "lm-pill--off" : "lm-pill--quiet")}>{off} off</span>
+        {seats.data && seats.data.length > 0 && (
+          <>
+            <span className="ml-2 text-sm font-semibold">Galaxy</span>
+            <span className="lm-pill lm-pill--on"><span className="lm-dot" />{galaxyOn} on</span>
+          </>
+        )}
         <span className="ml-2 text-sm font-semibold">Leads</span>
         <span className={cn("lm-pill", leadsOff ? "lm-pill--warn" : "lm-pill--on")}>{leadsOff ? `${leadsOff} hidden` : "all on"}</span>
       </div>
@@ -157,10 +207,11 @@ export function AccessSwitchboard() {
   const q = useAccessBoard();
   const inactive = useInactiveBoard();
   const inactiveByUid = new Map((inactive.data ?? []).map((i) => [i.uid, i]));
+  const seats = useGalaxySeats();
   const [busy, setBusy] = useState<string | null>(null);
   const [find, setFind] = useState("");
   const [showOnly, setShowOnly] = useState<Show>("all");
-  const rows = q.data ?? [];
+  const rows = withGalaxySeats(q.data ?? [], seats.data ?? []);
   const needle = find.trim().toLowerCase();
   const found = needle ? rows.filter((r) => `${r.name} ${r.login ?? ""}`.toLowerCase().includes(needle)) : rows;
   const shown = showOnly === "all" ? found : found.filter((r) => rowState(r) === showOnly);
@@ -184,8 +235,34 @@ export function AccessSwitchboard() {
       void queryClient.invalidateQueries({ queryKey: KEY });
       void queryClient.invalidateQueries({ queryKey: INACTIVE_KEY });
       void queryClient.invalidateQueries({ queryKey: ["lead-holders"] });
+      void queryClient.invalidateQueries({ queryKey: GALAXY_KEY });
     }
   }
+  // Galaxy Dialer seat: On/Off is the same switch as Team and leads on the dialer page; Inactive also hides their leads.
+  async function flipSeat(r: AccessRow, key: string, call: () => RpcResult, said: string) {
+    setBusy(key);
+    try {
+      const { error } = await call();
+      if (error) throw new Error(error.message);
+      toast.success(said);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That did not go through");
+    } finally {
+      setBusy(null);
+      void queryClient.invalidateQueries({ queryKey: GALAXY_KEY });
+      void queryClient.invalidateQueries({ queryKey: KEY });
+      void queryClient.invalidateQueries({ queryKey: ["galaxy-dialer", "floor"] });
+    }
+  }
+  const setGalaxy = (r: AccessRow, on: boolean) => flipSeat(r, `${rowKey(r)}:galaxy`,
+    () => rpc("galaxy_owner_dialer_seat", { p_user_id: r.user_id, p_on: on }),
+    on ? `${r.name}: Galaxy Dialer seat is on. They can dial within a minute.` : `${r.name}: Galaxy Dialer seat is off.`);
+  const galaxyInactive = (r: AccessRow) => flipSeat(r, `${rowKey(r)}:ginactive`,
+    () => rpc("galaxy_seat_inactive", { p_user_id: r.user_id, p_inactive: true }),
+    `${r.name}: Galaxy Dialer seat closed for inactivity and their leads are hidden.`);
+  const galaxyBackOn = (r: AccessRow) => flipSeat(r, `${rowKey(r)}:gactive`,
+    () => rpc("galaxy_seat_inactive", { p_user_id: r.user_id, p_inactive: false }),
+    `${r.name}: Galaxy Dialer seat is back on.`);
   const setDialer = (r: AccessRow, on: boolean) => flip(r, `${rowKey(r)}:dialer`, { allowed: on, note: null },
     () => rpc("dialer_access_set", { p_uid: r.uid, p_on: on }),
     on ? `${r.name}: dialer login is turning on. It takes about a minute.` : `${r.name}: dialer login is turning off. It takes about a minute.`);
@@ -200,7 +277,7 @@ export function AccessSwitchboard() {
   const markInactive = (r: AccessRow) => flip(r, `${rowKey(r)}:inactive`,
     { allowed: false, note: "Off for inactivity", ...(r.user_id ? { leads_paused: true } : {}) },
     () => rpc("dialer_access_inactive", { p_uid: r.uid }),
-    `${r.name}: dialer ${r.user_id ? "and leads are" : "is"} closing. Slack and Discord are told as soon as the dialer is off, about a minute.`);
+    `${r.name}: dialer${r.galaxy?.on ? ", Galaxy Dialer seat" : ""} ${r.user_id ? "and leads are" : "is"} closing. Slack and Discord are told as soon as the dialer is off, about a minute.`);
   const backOn = (r: AccessRow, i: InactiveRow) => flip(r, `${rowKey(r)}:active`,
     { allowed: true, note: null, ...(i.leads_hidden && r.user_id ? { leads_paused: false } : {}) },
     () => rpc("dialer_access_active", { p_uid: r.uid }),
@@ -209,12 +286,17 @@ export function AccessSwitchboard() {
   const renderRow = (r: AccessRow) => {
     const moving = isMoving(r);
     const off = r.uid !== null && r.allowed === false ? inactiveByUid.get(r.uid) : undefined;
+    const g = r.galaxy;
+    // ReadyMode Inactive closes the Galaxy seat too; people with only a Galaxy seat (or a ReadyMode login already off) use the Galaxy one.
+    const galaxyOff = !off && g?.inactive ? g : undefined;
+    const showGalaxyInactive = !canMarkInactive(r) && canGalaxyInactive(g);
     const signin = moving ? null : signinLine(r);
     const pill = signinPill(r);
     const failing = r.signin_ok === false && canTest(r);
     const meta = [
       r.uid !== null ? (r.last_call_at ? `called ${formatTimeAgo(r.last_call_at)}` : "no calls in 30 days") : null,
       r.live_leads > 0 ? `${r.live_leads.toLocaleString()} lead${r.live_leads === 1 ? "" : "s"}` : null,
+      g ? (g.on_call ? "on a Galaxy call now" : `Galaxy: ${g.states ? `${g.states} state${g.states === 1 ? "" : "s"}` : "no states picked"}`) : null,
     ].filter(Boolean).join(" · ");
     const hasDetails = Boolean((r.login && r.login.toLowerCase() !== r.name.toLowerCase()) || (signin && !failing)
       || (r.note && !off) || (r.uid !== null && !r.user_id) || (canTest(r) && r.signin_login));
@@ -226,11 +308,12 @@ export function AccessSwitchboard() {
             <span className="truncate font-semibold">{r.name}</span>
             {r.kind === "Admin" && <Badge variant="outline">Admin login</Badge>}
             {pill && <span className={cn("lm-pill", pill.tone)}><span className="lm-dot" />{pill.text}</span>}
-            {off && <span className="lm-pill lm-pill--off">Inactive</span>}
+            {(off || galaxyOff) && <span className="lm-pill lm-pill--off">Inactive</span>}
           </div>
           {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
           {failing && signin && <p className="text-xs text-red-300" data-testid="signin-line">{signin.text}</p>}
           {off && <p className="text-xs text-red-300" data-testid="inactive-line">Turned off for inactivity {formatTimeAgo(off.since)}. {toldLine(off)}</p>}
+          {galaxyOff && <p className="text-xs text-red-300" data-testid="galaxy-inactive-line">Galaxy Dialer seat off for inactivity.</p>}
           {hasDetails && (
             <details className="lm-details">
               <summary>Details</summary>
@@ -258,6 +341,19 @@ export function AccessSwitchboard() {
               Back on
             </Button>
           )}
+          {galaxyOff && (
+            <Button type="button" variant="outline" size="sm" className="min-h-11 border-green-500/60 text-green-400 hover:text-green-300" disabled={busy !== null}
+              data-testid="galaxy-back-on" aria-label={`Bring ${r.name}'s Galaxy Dialer seat back on`} onClick={() => void galaxyBackOn(r)}>
+              Back on
+            </Button>
+          )}
+          {showGalaxyInactive && (
+            <Button type="button" variant="outline" size="sm" className="min-h-11 border-primary/50 text-primary hover:text-primary" disabled={busy !== null || Boolean(g?.on_call)}
+              title={g?.on_call ? "On a call now. Try again when it ends." : undefined}
+              data-testid="galaxy-inactive" aria-label={`Turn ${r.name}'s Galaxy Dialer seat off for inactivity`} onClick={() => void galaxyInactive(r)}>
+              Inactive
+            </Button>
+          )}
           {canMarkInactive(r) && (
             <Button type="button" variant="outline" size="sm" className="min-h-11 border-primary/50 text-primary hover:text-primary" disabled={busy !== null}
               data-testid="mark-inactive" aria-label={`Turn ${r.name} off for inactivity`} onClick={() => void markInactive(r)}>
@@ -274,6 +370,16 @@ export function AccessSwitchboard() {
               </span>
               <Switch checked={Boolean(r.allowed)} disabled={busy !== null || r.actual === "unknown"} data-testid="dialer-switch"
                 aria-label={`Dialer login for ${r.name}`} onCheckedChange={(on) => void setDialer(r, on)} />
+            </label>
+          )}
+          {g && (
+            <label className="lm-toggle">
+              <span className="w-20 text-right">
+                <span className="block">Galaxy</span>
+                <span className={cn("block text-xs font-medium", g.on ? "text-green-400" : "text-red-300")}>{!g.can_switch ? "Always on" : g.on ? "On" : "Off"}</span>
+              </span>
+              <Switch checked={g.on} disabled={busy !== null || !g.can_switch} data-testid="galaxy-switch"
+                aria-label={`Galaxy Dialer seat for ${r.name}`} onCheckedChange={(on) => void setGalaxy(r, on)} />
             </label>
           )}
           {r.user_id && (
@@ -299,7 +405,8 @@ export function AccessSwitchboard() {
     { title: "Needs a look", rows: shown.filter((r) => r.uid !== null && rowState(r) === "warn") },
     { title: "On the dialer", rows: shown.filter((r) => r.uid !== null && rowState(r) === "on") },
     { title: "Dialer off", rows: shown.filter((r) => r.uid !== null && rowState(r) === "off") },
-    { title: "Holding leads, no dialer login", rows: shown.filter((r) => r.uid === null) },
+    { title: "Galaxy Dialer only", rows: shown.filter((r) => r.uid === null && r.galaxy) },
+    { title: "Holding leads, no dialer login", rows: shown.filter((r) => r.uid === null && !r.galaxy) },
   ];
   const stats: { key: Show; label: string; n: number; tone: string }[] = [
     { key: "all", label: "Everyone", n: rows.length, tone: "lm-stat--all" },
@@ -345,6 +452,7 @@ export function AccessSwitchboard() {
                 <li>A new dialer login starts off. A login turned back on inside ReadyMode is switched off again.</li>
                 <li>On is proven: every 15 minutes each switched-on login signs in with the password on their Home. If it fails it gets a new one and you get a push. Test login checks one now.</li>
                 <li>Inactive closes their dialer and hides their leads in one tap, and tells Slack and Discord the seat is open. Back on undoes it.</li>
+                <li>Galaxy: their Galaxy Dialer seat, the same switch as Team and leads on the dialer page. Inactive closes it too. Nobody is cut off mid-call: Inactive waits until the call ends.</li>
               </ul>
             </FinePrint>
           </>

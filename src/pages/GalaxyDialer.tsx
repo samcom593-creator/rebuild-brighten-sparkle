@@ -15,6 +15,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
 import {
   DIALER_FRAME_ALLOW,
   campaignLabel,
@@ -81,6 +82,16 @@ export default function GalaxyDialer() {
   const session = useQuery({ queryKey: ["galaxy-dialer-session"], queryFn: loadSession, staleTime: 5 * 60_000, retry: 1 });
   const [campaign, setCampaign] = useState<string>("");
   const [started, setStarted] = useState(false);
+  // Sam, 2026-12-10: a site update reloaded Jontay's tab in the middle of a sale and the call dropped. While the line is
+  // open, no update, stale-build heal or missing-chunk recovery may reload this page (they wait until the agent stops),
+  // and closing or refreshing the tab by hand asks first.
+  useEffect(() => {
+    if (!started) return;
+    const release = blockDeploymentRefreshWhile(() => true);
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => { release(); window.removeEventListener("beforeunload", ask); };
+  }, [started]);
   const [round, setRound] = useState(0);
   const [fixOpen, setFixOpen] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);

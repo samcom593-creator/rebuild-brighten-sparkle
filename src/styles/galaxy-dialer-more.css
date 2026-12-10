@@ -188,3 +188,36 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gdm__pool p { margin: 0; font-size: 0.85rem; }
 .gdm__pool p b { display: block; font-size: 0.95rem; }
 .gdm__switch.is-ask { background: hsl(var(--gx-red)); color: #fff; }
+
+/* Dial pad: type a number or call someone back (Sam, 2026-12-10). Shown while paused. */
+.gdp { display: grid; gap: 0.7rem; width: min(30rem, 100%); margin-top: 0.4rem; text-align: left; animation: gcs-in 0.2s ease-out both; }
+.gdp__type { display: flex; align-items: center; gap: 0.5rem; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 0.8rem; background: #0a0305; padding: 0.35rem 0.4rem 0.35rem 0.8rem; color: rgb(255 255 255 / 0.75); }
+.gdp__type:focus-within { border-color: hsl(var(--gx-green)); box-shadow: 0 0 0 3px hsl(var(--gx-green) / 0.2); }
+.gdp__type input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1.1rem; font-weight: 800; letter-spacing: 0.02em; color: #fff; }
+.gdp__type input::placeholder { color: rgb(255 255 255 / 0.5); font-weight: 600; }
+.gdp__call { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 0.6rem; background: hsl(var(--gx-green)); padding: 0.55rem 1rem; font-weight: 900; color: #04140a; transition: transform 0.12s ease, filter 0.12s ease; }
+.gdp__call:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+.gdp__call:disabled { opacity: 0.45; cursor: not-allowed; }
+.gdp__said { margin: 0; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.18); padding: 0.45rem 0.7rem; font-size: 0.9rem; font-weight: 700; color: #fff; }
+.gdp__recent { display: grid; gap: 0.35rem; }
+.gdp__label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.7); }
+.gdp__note { margin: 0; font-size: 0.88rem; color: rgb(255 255 255 / 0.7); }
+.gdp__recent ul { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow-y: auto; }
+.gdp__person { display: flex; width: 100%; align-items: center; gap: 0.6rem; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 0.7rem; background: rgb(255 255 255 / 0.04); padding: 0.5rem 0.7rem; color: #fff; text-align: left; transition: border-color 0.12s ease, background 0.12s ease, transform 0.12s ease; }
+.gdp__person:hover:not(:disabled) { border-color: hsl(var(--gx-green) / 0.8); background: hsl(var(--gx-green) / 0.1); transform: translateX(2px); }
+.gdp__person:disabled { opacity: 0.5; cursor: not-allowed; }
+.gdp__person.is-callback { border-color: hsl(var(--gx-green) / 0.7); background: hsl(var(--gx-green) / 0.12); }
+.gdp__who { display: grid; flex: 1; min-width: 0; }
+.gdp__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.98rem; font-weight: 900; }
+.gdp__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: rgb(255 255 255 / 0.7); }
+.gdp__tag { flex: none; border-radius: 999px; background: hsl(var(--gx-green)); padding: 0.15rem 0.55rem; font-size: 0.72rem; font-style: normal; font-weight: 900; color: #04140a; }
+.gdp__go { display: inline-flex; flex: none; border-radius: 50%; background: hsl(var(--gx-red)); padding: 0.45rem; color: #fff; }
+.gdp__more { justify-self: start; border-radius: 0.5rem; padding: 0.25rem 0.5rem; font-size: 0.85rem; font-weight: 800; color: hsl(var(--gx-green)); }
+.gdp__more:hover { background: hsl(var(--gx-green) / 0.12); }
+.gdp__tag--plain { background: rgb(255 255 255 / 0.12); color: #fff; }
+.gdp__tag--warm { background: hsl(var(--gx-green) / 0.25); color: hsl(var(--gx-green)); }
+.gdp__tag--cut { background: hsl(var(--gx-red)); color: #fff; }
+.gcs__btn--hold { border: 1px solid rgb(255 255 255 / 0.4); background: rgb(255 255 255 / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs__btn--hold:hover { background: rgb(255 255 255 / 0.14); }
+.gcs__btn--hold.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.3); animation: gcs-breathe 1.6s ease-in-out infinite; }
+.gcs__helper--hold i { background: hsl(var(--gx-red)); }

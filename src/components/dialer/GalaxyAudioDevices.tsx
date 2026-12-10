@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Headphones, Loader2, Mic, PhoneCall, Volume2 } from "lucide-react";
+import { applyPhoneDevices, useGalaxyPhone } from "@/lib/galaxyPhone";
 
 const MIC_KEY = "galaxy-dialer:mic";
 const SPK_KEY = "galaxy-dialer:speaker";
@@ -19,8 +20,8 @@ const named = (list: MediaDeviceInfo[], kind: MediaDeviceKind, word: string): De
 /**
  * Headset and speaker (Sam, 2026-12-10: "i should be able to change my input and output devices").
  * Lists what is plugged in, tests the picked microphone (level bar) and speaker (a short tone), and remembers the pick.
- * The call itself runs in the hosted phone inside the dialer frame, which takes no device commands from this page,
- * so "Use these on my calls" opens that phone where its own Microphone and Speaker menus apply the choice.
+ * On the Galaxy phone the picks apply straight to the call (and every later call). A seat still on the dialer's own
+ * phone takes no device commands from this page, so there "Use these on my calls" opens that phone's own menus.
  */
 export function GalaxyAudioDevices({ onShowPhone }: { onShowPhone: () => void }) {
   const [mics, setMics] = useState<Dev[]>([]);
@@ -30,6 +31,8 @@ export function GalaxyAudioDevices({ onShowPhone }: { onShowPhone: () => void })
   const [state, setState] = useState<"idle" | "asking" | "ready" | "denied" | "none">("idle");
   const [level, setLevel] = useState<number | null>(null);
   const [tone, setTone] = useState<"idle" | "playing" | "done" | "nosink">("idle");
+  const galaxyPhone = useGalaxyPhone((s) => s.status !== "off");
+  const [applied, setApplied] = useState<string | null>(null);
   const stop = useRef<() => void>(() => undefined);
 
   const list = useCallback(async () => {
@@ -124,8 +127,22 @@ export function GalaxyAudioDevices({ onShowPhone }: { onShowPhone: () => void })
           </div>
           {tone === "done" ? <p className="gad__note">Heard the beep? That speaker works.</p> : null}
           {tone === "nosink" ? <p className="gad__note">This browser plays through its default speaker only. Use Chrome on a computer to pick one.</p> : null}
-          <button type="button" className="gad__use" onClick={() => { stop.current(); onShowPhone(); }}><PhoneCall className="size-4" aria-hidden />Use these on my calls</button>
-          <p className="gad__how">Opens your phone. In its two menus pick <b>{micName}</b> and <b>{spkName}</b>. The speaker switches at once; the microphone switches from your next call. Then press Back to the Galaxy screen.</p>
+          {galaxyPhone ? (
+            <>
+              <button type="button" className="gad__use" onClick={() => {
+                stop.current();
+                void applyPhoneDevices().then((r) => setApplied(!r ? `Saved. Your phone uses ${micName} and ${spkName} from the moment it is on the line.`
+                  : r.mic && r.speaker ? `Done. You are on ${micName} and ${spkName} now.`
+                  : `${r.mic ? "Microphone switched" : "The microphone did not switch"}; ${r.speaker ? "speaker switched" : "this browser keeps its default speaker"}.`));
+              }}><PhoneCall className="size-4" aria-hidden />Use these on my calls</button>
+              <p className="gad__how" role="status">{applied ?? "Switches your phone to these right away, even in the middle of a call."}</p>
+            </>
+          ) : (
+            <>
+              <button type="button" className="gad__use" onClick={() => { stop.current(); onShowPhone(); }}><PhoneCall className="size-4" aria-hidden />Use these on my calls</button>
+              <p className="gad__how">Opens your phone. In its two menus pick <b>{micName}</b> and <b>{spkName}</b>. The speaker switches at once; the microphone switches from your next call. Then press Back to the Galaxy screen.</p>
+            </>
+          )}
         </>
       ) : null}
     </section>

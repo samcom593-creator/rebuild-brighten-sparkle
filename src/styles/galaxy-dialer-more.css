@@ -223,6 +223,21 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs__btn--hold:hover { background: rgb(255 255 255 / 0.14); }
 .gcs__btn--hold.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.3); animation: gcs-breathe 1.6s ease-in-out infinite; }
 .gcs__helper--hold i { background: hsl(var(--gx-red)); }
+/* Galaxy phone (12-10): Mute with a live mic bar, and the phone's own status line. White on black, red when muted. */
+.gcs .gcs__btn.gcs__btn--mute { border: 1px solid rgb(255 255 255 / 0.4); background: rgb(255 255 255 / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs .gcs__btn.gcs__btn--mute:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+.gcs .gcs__btn.gcs__btn--mute.is-on, .gcs .gcs__mini-btn.gcs__mini-btn--mute.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red)); color: #fff; animation: gcs-breathe 1.6s ease-in-out infinite; }
+.gcs__btn--mute:disabled, .gcs__mini-btn--mute:disabled { opacity: 0.5; cursor: not-allowed; }
+.gcs__mic { display: inline-flex; align-items: flex-end; width: 0.4rem; height: 1.1rem; margin-left: 0.15rem; border-radius: 2px; background: rgb(255 255 255 / 0.16); overflow: hidden; }
+.gcs__mic i { display: block; width: 100%; height: 100%; background: #39f58f; transform-origin: bottom; transition: transform 0.1s linear; }
+.gcs__mini-btn .gcs__mic { height: 0.9rem; }
+.gcs__helper--muted { color: #fff; }
+.gcs__helper--muted i { background: hsl(var(--gx-red)); }
+.gcs__phone { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.gcs__phone button { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; border: 1px solid #fff; border-radius: 999px; background: #fff; padding: 0.25rem 0.75rem; font-size: 0.8rem; font-weight: 900; color: #0a0a0a; }
+.gcs__phone button:hover { background: hsl(var(--gx-red)); border-color: hsl(var(--gx-red)); color: #fff; }
+.gcs__phone--bad { border-color: hsl(var(--gx-red)); }
+.gcs__mini-note.gcs__phone--bad { color: #fff; border-left: 3px solid hsl(var(--gx-red)); padding-left: 0.45rem; }
 
 /* Speed: one-tap voicemail / no answer during a call, number keys on the outcome step (12-10). */
 .gcs__btn--quick { border: 1px solid rgb(255 255 255 / 0.3); background: rgb(255 255 255 / 0.05); color: #fff; padding: 0.6rem 1rem; font-size: 0.9rem; animation: none; }

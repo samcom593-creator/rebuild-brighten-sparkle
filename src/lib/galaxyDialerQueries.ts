@@ -20,3 +20,10 @@ export async function loadMyDialerLeads(): Promise<MyDialerLeads> {
   if (error) throw new Error(error.message);
   return data as MyDialerLeads;
 }
+
+/** The Galaxy phone would not connect for this agent: the Mac puts their seat back on the dialer's own phone. */
+export async function reportPhoneFailed(reason: string): Promise<boolean> {
+  const { data, error } = await client.rpc("galaxy_dialer_phone_failed", { p_reason: reason.slice(0, 120) });
+  if (error) return false;
+  return !!(data as { switched?: boolean } | null)?.switched;
+}

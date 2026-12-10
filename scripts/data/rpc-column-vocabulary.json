@@ -755,6 +755,7 @@
   "galaxy_dialer_merge_ask": "jsonb",
   "galaxy_dialer_merge_cancel": "jsonb",
   "galaxy_dialer_merge_status": "jsonb",
+  "galaxy_dialer_phone_failed": "jsonb",
   "galaxy_my_dialer_merge_asks": "jsonb",
   "galaxy_my_dialer_stats": "jsonb",
   "galaxy_dialer_helpers": "jsonb",

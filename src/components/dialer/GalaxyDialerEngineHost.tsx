@@ -7,9 +7,10 @@ import "@/styles/galaxy-dialer-more.css";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
 import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
-import { DIALER_FRAME_ALLOW, POOL_CAMPAIGN, dialerLoginFields, leadsNote, postDialerLogin, spokenName } from "@/lib/galaxyDialer";
+import { DIALER_FRAME_ALLOW, POOL_CAMPAIGN, dialerLoginFields, leadsNote, postDialerLogin, sendDialerCommand, spokenName } from "@/lib/galaxyDialer";
 import { DIALER_PATH, useDialerEngine } from "@/lib/galaxyDialerEngine";
-import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads } from "@/lib/galaxyDialerQueries";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads, reportPhoneFailed } from "@/lib/galaxyDialerQueries";
+import { type PhoneCreds, startPhone, stopPhone, useGalaxyPhone } from "@/lib/galaxyPhone";
 
 const FRAME_NAME = "galaxy-dialer-frame";
 
@@ -60,12 +61,19 @@ export default function GalaxyDialerEngineHost() {
   const data = session.data;
   const leads = useQuery({ queryKey: MY_DIALER_LEADS_KEY, queryFn: loadMyDialerLeads, enabled: !!run && !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
 
+  // The seat is read again on every Start: the Galaxy phone is switched per seat, and the site and the dialer must agree
+  // on which phone answers. A failed re-read falls back to the last answer rather than leaving the agent stuck.
+  const runRound = run?.round ?? null;
+  const refetchSession = session.refetch;
+  useEffect(() => { if (runRound !== null) void refetchSession(); }, [runRound, refetchSession]);
+  const fresh = !!run && (session.dataUpdatedAt >= run.at || (session.errorUpdatedAt >= run.at && !session.isFetching));
+
   // The sign-in this line was started with. Held for the whole line, so a later refresh of the seat can never pull the
   // frame (and the call in it) out from under the agent.
-  const [line, setLine] = useState<{ round: number; login: string; pass: string } | null>(null);
+  const [line, setLine] = useState<{ round: number; login: string; pass: string; phone: PhoneCreds | null } | null>(null);
   useEffect(() => {
-    if (run && data?.ok && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass });
-  }, [run, data, line?.round]);
+    if (run && fresh && data?.ok && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass, phone: data.phone ?? null });
+  }, [run, fresh, data, line?.round]);
   const on = !!run && line?.round === run.round;
 
   // Someone else signed in on this browser: the line ends. A sign-out alone does not end it: a failed token refresh
@@ -106,15 +114,65 @@ export default function GalaxyDialerEngineHost() {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  // Sign in once the frame is in place. The form is built, posted and removed in one step.
+  // Galaxy phone (Sam 12-10, "how does the dialer not have a mute button"): the seat's phone signs in from this page
+  // before the dialer does, so the dialer has a phone to ring. A phone that will not connect sends the seat back to the
+  // dialer's own phone (the Mac switches it within a minute) and the call screen says to Start again.
+  const phone = on ? line?.phone ?? null : null;
+  const [phoneReady, setPhoneReady] = useState<number | null>(null);
+  useEffect(() => {
+    if (!phone || runRound === null) return;
+    let live = true;
+    void startPhone(phone).then((r) => {
+      if (!live) return;
+      if (r === "ready") setPhoneReady(runRound);
+      else if (r === "failed") {
+        void reportPhoneFailed(useGalaxyPhone.getState().error ?? "failed").then((switched) => {
+          if (live && switched) useGalaxyPhone.setState({ error: "The phone would not connect, so your seat is moving to the backup phone. Press Start again in a minute." });
+        });
+      }
+    });
+    return () => { live = false; stopPhone(); };
+  }, [phone, runRound]);
+
+  // Sign in once the frame is in place (and the Galaxy phone is signed in). The form is built, posted and removed in one step.
   const frameRef = useRef<HTMLIFrameElement>(null);
   const postedFor = useRef<number | null>(null);
+  const [postedRound, setPostedRound] = useState<number | null>(null);
   useEffect(() => {
     if (!on || !run || !data?.ok || postedFor.current === run.round || !frameRef.current || (slot && !box)) return;
+    if (phone && phoneReady !== run.round) return;
     postedFor.current = run.round;
     const r = frameRef.current.getBoundingClientRect();
     postDialerLogin(FRAME_NAME, dialerLoginFields(data, run.campaign, { width: r.width, height: r.height }));
-  }, [on, run, data, slot, box]);
+    setPostedRound(run.round);
+  }, [on, run, data, slot, box, phone, phoneReady]);
+
+  // The dialer rings a Galaxy phone only when asked: ask every 3 seconds after sign-in until it is on the line (asks
+  // before the sign-in finishes are turned away by the dialer), and again when the line drops (at most 3 times in 2 min).
+  const answered = useGalaxyPhone((s) => s.answered);
+  const drops = useGalaxyPhone((s) => s.drops);
+  useEffect(() => {
+    if (!phone || !line || postedRound === null || postedRound !== runRound || answered > 0) return;
+    let tries = 0;
+    const id = window.setInterval(() => {
+      const st = useGalaxyPhone.getState();
+      if (st.answered > 0 || st.status === "oncall" || st.status === "ringing" || ++tries > 20) { window.clearInterval(id); return; }
+      if (st.status === "ready") void sendDialerCommand(line, { fn: "ring_phone" });
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [phone, line, postedRound, runRound, answered]);
+  const dropRings = useRef<number[]>([]);
+  useEffect(() => {
+    if (!phone || !line || drops === 0) return;
+    const now = Date.now();
+    dropRings.current = dropRings.current.filter((t) => now - t < 120_000);
+    if (dropRings.current.length >= 3) return;
+    dropRings.current.push(now);
+    const t = window.setTimeout(() => {
+      if (useGalaxyPhone.getState().status === "ready") void sendDialerCommand(line, { fn: "ring_phone" });
+    }, 2500);
+    return () => window.clearTimeout(t);
+  }, [phone, line, drops]);
 
   if (!on || !run || !line) return null;
   const shown = engineShown && !docked;

@@ -6,7 +6,8 @@ import { create } from "zustand";
  * the line; leaving it keeps the phone, the call screen and the notes alive in a bar at the bottom of every page.
  * This module stays tiny: the app shell imports it on every page, and the heavy host loads only once a line starts.
  */
-export type DialerRun = { userId: string; campaign: string; round: number };
+/** at: when Start was pressed. The seat is read again after it, so the phone in use always matches the dialer. */
+export type DialerRun = { userId: string; campaign: string; round: number; at: number };
 
 type DialerEngine = {
   run: DialerRun | null;
@@ -35,7 +36,7 @@ export const useDialerEngine = create<DialerEngine>((set) => ({
   engineShown: false,
   movedAway: false,
   headsetAsk: 0,
-  start: (userId, campaign) => set({ run: { userId, campaign, round: ++rounds }, engineShown: false, movedAway: false }),
+  start: (userId, campaign) => set({ run: { userId, campaign, round: ++rounds, at: Date.now() }, engineShown: false, movedAway: false }),
   restart: () => set({ run: null, engineShown: false }),
   handOver: () => set({ run: null, engineShown: false, movedAway: true }),
   setSlot: (slot) => set((s) => (s.slot === slot ? s : { slot, engineShown: slot ? s.engineShown : false })),

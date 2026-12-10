@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi } from "lucide-react";
+import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
@@ -169,6 +169,7 @@ export default function GalaxyDialer() {
           {isAdmin ? (
             <>
               <Link to="/dashboard/dialer-analytics" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><BarChart3 className="size-3.5" aria-hidden />Analytics</Link>
+              <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
               <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
                 <Users className="size-3.5" aria-hidden />Team and leads
               </button>
@@ -252,6 +253,7 @@ export default function GalaxyDialer() {
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
             <GalaxyDialerDues />
             <GalaxyMyNumbers />
+            <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
               {stateChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
@@ -265,10 +267,18 @@ export default function GalaxyDialer() {
               {typeChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
                   <p className="galaxy-dialer__label" id="galaxy-dialer-type-label">Lead type</p>
-                  <Select value={chosen} onValueChange={setCampaign}>
-                    <SelectTrigger className="galaxy-dialer__select w-44" aria-labelledby="galaxy-dialer-type-label"><SelectValue /></SelectTrigger>
-                    <SelectContent>{typeChoices.map((id) => <SelectItem key={id} value={id}>{LEAD_TYPES[parseCampaign(id).type ?? ""] ?? "All leads"}</SelectItem>)}</SelectContent>
-                  </Select>
+                  <div className="galaxy-dialer__types" role="radiogroup" aria-labelledby="galaxy-dialer-type-label">
+                    {typeChoices.map((id) => {
+                      const row = leads.data?.ok ? leads.data.campaigns.find((c) => c.id === id) : undefined;
+                      const t = parseCampaign(id).type;
+                      return (
+                        <button key={id} type="button" role="radio" aria-checked={chosen === id} onClick={() => setCampaign(id)}
+                          className={`galaxy-dialer__type${chosen === id ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
+                          <b>{t ? LEAD_TYPES[t] : "All leads"}</b>{row ? <small>{row.on ? row.leads.toLocaleString("en-US") : "off"}</small> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               ) : null}
               <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => setStarted(true)}>

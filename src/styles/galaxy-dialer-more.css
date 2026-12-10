@@ -97,7 +97,7 @@
 .gdm__states { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0; border: 0; background: none; font: inherit; font-size: 0.78rem; color: rgb(255 255 255 / 0.75); text-align: left; cursor: pointer; }
 .gdm__states span { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #ff5a5a; text-decoration: underline; }
 .gdm__pick { display: grid; gap: 0.5rem; margin-top: 0.35rem; }
-.gdm__pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.1rem, 1fr)); gap: 0.25rem; }
+.gdm__pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.7rem, 1fr)); gap: 0.22rem; }
 .gdm__pick-grid label { display: flex; align-items: center; justify-content: center; gap: 0.25rem; padding: 0.28rem 0; border-radius: 0.45rem; border: 1px solid rgb(255 255 255 / 0.18); font-size: 0.74rem; font-weight: 800; letter-spacing: 0.06em; cursor: pointer; user-select: none; }
 .gdm__pick-grid label.is-on { border-color: #39f58f; background: hsl(148 90% 45% / 0.16); color: #39f58f; }
 .gdm__pick-grid input { position: absolute; opacity: 0; width: 0; height: 0; }
@@ -106,3 +106,24 @@
 .gdm__pick-save:disabled { opacity: 0.5; }
 .gdm__pick-plain { padding: 0.4rem 0.5rem; border: 0; background: none; color: rgb(255 255 255 / 0.75); font-size: 0.78rem; text-decoration: underline; }
 .galaxy-dialer__label { font-size: 0.75rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.6); }
+
+/* Floor stats strip at the top of Team and leads */
+.gdm__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.gdm__stats li { display: grid; gap: 0.05rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.04); padding: 0.55rem 0.75rem; }
+.gdm__stats b { font-size: 1.45rem; font-weight: 900; line-height: 1.05; color: #fff; font-style: italic; }
+.gdm__stats span { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.62); }
+.gdm__stats li.is-live { border-color: #39f58f; background: hsl(148 90% 45% / 0.1); }
+.gdm__stats li.is-live b { color: #39f58f; text-shadow: 0 0 10px hsl(148 90% 45% / 0.6); }
+.gdm__pick-quick { display: flex; align-items: center; gap: 0.5rem; }
+.gdm__pick-quick small { font-size: 0.74rem; font-weight: 700; color: rgb(255 255 255 / 0.7); margin-right: auto; }
+/* Lead type pills on the start screen, with the dialer's own count per type */
+.galaxy-dialer__types { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.galaxy-dialer__type { display: inline-grid; justify-items: start; gap: 0; padding: 0.4rem 0.8rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.04); color: rgb(255 255 255 / 0.8); font: inherit; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
+.galaxy-dialer__type b { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.02em; }
+.galaxy-dialer__type small { font-size: 0.72rem; font-weight: 700; color: rgb(255 255 255 / 0.6); }
+.galaxy-dialer__type:hover { transform: translateY(-1px); border-color: #fff; }
+.galaxy-dialer__type.is-on { border-color: #39f58f; background: hsl(148 90% 45% / 0.16); color: #fff; box-shadow: 0 0 0 1px #39f58f inset, 0 0 14px hsl(148 90% 45% / 0.35); }
+.galaxy-dialer__type.is-on small { color: #39f58f; }
+.galaxy-dialer__type.is-off { opacity: 0.55; }
+.galaxy-dialer__calls-link { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0.6rem auto 0; font-size: 0.8rem; font-weight: 700; color: rgb(255 255 255 / 0.78); text-decoration: underline; text-underline-offset: 0.2em; }
+.galaxy-dialer__calls-link:hover { color: #fff; }

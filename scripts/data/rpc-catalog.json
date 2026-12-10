@@ -16970,6 +16970,14 @@
         "raw": ""
       }
     ],
+    "galaxy_owner_dialer_pool": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "galaxy_owner_dialer_seat": [
       {
         "all": [

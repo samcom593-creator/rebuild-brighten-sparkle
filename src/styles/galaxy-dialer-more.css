@@ -91,6 +91,10 @@
 .gdm__pick-types label { padding: 0.25rem 0.6rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.18); font-size: 0.74rem; font-weight: 800; cursor: pointer; user-select: none; }
 .gdm__pick-types label.is-on { border-color: #39f58f; background: hsl(148 90% 45% / 0.16); color: #39f58f; }
 .gdm__pick-types input { position: absolute; opacity: 0; width: 0; height: 0; }
+.gdm__pick-row { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; width: 100%; }
+.gdm__pick-row > label:first-child { min-width: 7.5rem; }
+.gdm__pick-types label em { margin-left: 0.3rem; font-style: normal; font-weight: 600; color: rgb(255 255 255 / 0.6); }
+.gdm__pick-types label.is-on em { color: #39f58f; }
 .gdm__tile.is-pending { border-style: dashed; }
 .gdm__tile.is-pending i { animation: gdm-blink 0.9s ease-in-out infinite; }
 @keyframes gdm-blink { 50% { opacity: 0.25; } }

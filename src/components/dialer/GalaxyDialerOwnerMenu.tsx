@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { LEAD_TYPES, LEAD_TYPE_CODES, STATE_CODES, campaignLabel, campaignStanding, campaignStates, countAge, noRealLeads, parseCampaign, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
+import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, noRealLeads, parseCampaign, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import "@/styles/galaxy-dialer-more.css";
@@ -22,12 +22,23 @@ async function call(fn: string, args?: Record<string, unknown>): Promise<DialerF
  * Sam, 2026-12-09: "confirm leads are there give more of a menu and more options to get my team on it".
  */
 /** The owner picks the states one seat dials. Empty = back to the licence list. */
-function SeatStates({ seat, onSave, saving }: { seat: FloorSeat; onSave: (states: string[], types: string[]) => void; saving: boolean }) {
+function SeatStates({ seat, onSave, saving, counts }: { seat: FloorSeat; onSave: (states: string[], types: string[]) => void; saving: boolean; counts?: PoolCounts | null }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>(seat.states);
   const [types, setTypes] = useState<string[]>(seat.types ?? []);
-  const flipType = (t: string) => setTypes((p) => (p.includes(t) ? p.filter((c) => c !== t) : [...p, t]));
-  const typeWords = seat.types?.length ? seat.types.map((t) => LEAD_TYPES[t] ?? t).join(", ") : "every lead type";
+  // A whole type (VET) and its grades (VETA..VETD) are one choice each way: ticking a grade splits the type into grades.
+  const flipType = (t: string) => setTypes((p) => (p.includes(t) ? p.filter((c) => c !== t) : [...p.filter((c) => !(c.length === 4 && c.startsWith(t))), t]));
+  const flipGrade = (code: string) => setTypes((p) => {
+    const type = code.slice(0, 3);
+    const grades = p.includes(type) ? LEAD_GRADES.map((g) => type + g) : p.filter((c) => c.startsWith(type) && c.length === 4);
+    const next = grades.includes(code) ? grades.filter((c) => c !== code) : [...grades, code];
+    const rest = p.filter((c) => c !== type && !(c.length === 4 && c.startsWith(type)));
+    return next.length === LEAD_GRADES.length ? [...rest, type] : [...rest, ...next];
+  });
+  const has = (code: string) => types.includes(code) || types.includes(code.slice(0, 3));
+  const typeWords = seat.types?.length ? seat.types.map(optionLabel).join(", ") : "every lead type";
+  const leadsFor = (opts: string[]) => poolLeads(counts, picked, opts);
+  const pickedTotal = leadsFor(expandOptions(types));
   const stateWords = seat.states.length >= STATE_CODES.length ? "Every state" : seat.states.length ? seat.states.join(", ") : "No state yet";
   const toggle = (code: string) => setPicked((p) => (p.includes(code) ? p.filter((c) => c !== code) : [...p, code]));
   if (!open) {
@@ -51,13 +62,29 @@ function SeatStates({ seat, onSave, saving }: { seat: FloorSeat; onSave: (states
           </label>
         ))}
       </div>
-      <div className="gdm__pick-types" role="group" aria-label="Lead types">
-        <small>Lead types (none ticked = all)</small>
+      <div className="gdm__pick-types" role="group" aria-label="Lead options">
+        <small>Lead options (none ticked = every type and grade, no policyholders){counts ? ` · ${pickedTotal.toLocaleString("en-US")} leads in these states` : ""}</small>
         {LEAD_TYPE_CODES.map((t) => (
-          <label key={t} className={types.includes(t) ? "is-on" : undefined}>
-            <input type="checkbox" checked={types.includes(t)} onChange={() => flipType(t)} />{LEAD_TYPES[t]}
-          </label>
+          <div key={t} className="gdm__pick-row" role="group" aria-label={LEAD_TYPES[t]}>
+            <label className={types.includes(t) ? "is-on" : undefined}>
+              <input type="checkbox" checked={types.includes(t)} onChange={() => flipType(t)} />{LEAD_TYPES[t]}
+            </label>
+            {LEAD_GRADES.map((g) => {
+              const code = t + g; const n = leadsFor([code]);
+              return (
+                <label key={code} className={has(code) ? "is-on" : undefined} title={`${optionLabel(code)}: ${n.toLocaleString("en-US")} leads in the picked states`}>
+                  <input type="checkbox" checked={has(code)} onChange={() => flipGrade(code)} />{g}{counts ? <em>{n.toLocaleString("en-US")}</em> : null}
+                </label>
+              );
+            })}
+          </div>
         ))}
+        <div className="gdm__pick-row" role="group" aria-label="Policyholders">
+          <label className={types.includes(POLICYHOLDER_OPTION) ? "is-on" : undefined}>
+            <input type="checkbox" checked={types.includes(POLICYHOLDER_OPTION)} onChange={() => flipType(POLICYHOLDER_OPTION)} />Policyholders
+            {counts ? <em>{leadsFor([POLICYHOLDER_OPTION]).toLocaleString("en-US")}</em> : null}
+          </label>
+        </div>
       </div>
       <div className="gdm__pick-actions">
         <button type="button" className="gdm__pick-save" disabled={saving || picked.length === 0} onClick={() => { onSave(picked, types); setOpen(false); }}>
@@ -84,6 +111,14 @@ export function GalaxyDialerOwnerMenu() {
   const pick = useMutation({
     mutationFn: (v: { user: string; states: string[]; types: string[] }) => call("galaxy_owner_dialer_seat_states", { p_user_id: v.user, p_states: v.states, p_types: v.types.length ? v.types : null }),
     onSuccess: (data) => cache.setQueryData(KEY, data),
+  });
+  const pool = useQuery({
+    queryKey: ["galaxy-dialer", "pool"], refetchInterval: 120_000, staleTime: 60_000, retry: 1,
+    queryFn: async () => {
+      const { data, error } = await client.rpc("galaxy_owner_dialer_pool");
+      if (error) throw new Error(error.message);
+      return data as { live: boolean; counts: PoolCounts; counted_at: string | null } | null;
+    },
   });
   const dues = useQuery({
     queryKey: OWNER_DUES_KEY, refetchInterval: 30_000, retry: 1,
@@ -164,7 +199,7 @@ export function GalaxyDialerOwnerMenu() {
                 <div className="gdm__who">
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
                   {seat.can_switch
-                    ? <SeatStates seat={seat} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutate({ user: seat.user_id, states: picked, types })} />
+                    ? <SeatStates seat={seat} counts={pool.data?.counts} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutate({ user: seat.user_id, states: picked, types })} />
                     : <small>{seat.states.length >= STATE_CODES.length ? "Every state" : (seat.states.length ? seat.states : campaignStates(seat.campaigns)).join(", ") || "No state on file"}{seat.campaigns.some((id) => parseCampaign(id).type) ? " · every lead type" : ""}</small>}
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>

@@ -42,6 +42,40 @@ export const LEAD_TYPE_CODES: readonly string[] = Object.keys(LEAD_TYPES);
  */
 export const POOL_CAMPAIGN = "GXPOOL";
 
+/** Lead grades inside each type (the vendor grade on the lead: A best, D weakest). */
+export const LEAD_GRADES: readonly string[] = ["A", "B", "C", "D"];
+/** Policyholders (POS / Americo book). Only the agents the owner ticks get them (Sam 12-10: "I will pick who calls them"). */
+export const POLICYHOLDER_OPTION = "POL";
+/** Counts the Mac keeps per state and option: {"TX": {"VETA": 120, "POL": 14}}. */
+export type PoolCounts = Record<string, Record<string, number>>;
+
+/** A seat's option codes, as the dialer sees them: VET = VETA..VETD, VETB = VETB, POL = POL. None = every graded option, no POL. */
+export function expandOptions(codes: readonly string[] | null | undefined): string[] {
+  const list = codes?.length ? codes : LEAD_TYPE_CODES;
+  const out = new Set<string>();
+  for (const c of list) {
+    if (c === POLICYHOLDER_OPTION) out.add(c);
+    else if (LEAD_TYPES[c]) for (const g of LEAD_GRADES) out.add(c + g);
+    else if (c.length === 4 && LEAD_TYPES[c.slice(0, 3)] && LEAD_GRADES.includes(c[3])) out.add(c);
+  }
+  return [...out];
+}
+
+/** "Veterans", "Veterans B", "Policyholders". */
+export function optionLabel(code: string): string {
+  if (code === POLICYHOLDER_OPTION) return "Policyholders";
+  if (LEAD_TYPES[code]) return LEAD_TYPES[code];
+  return LEAD_TYPES[code.slice(0, 3)] ? `${LEAD_TYPES[code.slice(0, 3)]} ${code[3]}` : code;
+}
+
+/** Leads the pool holds for these states and option codes (codes already expanded). */
+export function poolLeads(counts: PoolCounts | null | undefined, states: readonly string[], options: readonly string[]): number {
+  if (!counts) return 0;
+  let n = 0;
+  for (const st of states) for (const o of options) n += counts[st]?.[o] ?? 0;
+  return n;
+}
+
 /** Campaign ids are GX + state (GXAZ), GX + state + lead type (GXAZVET), or GXTEST. */
 export function parseCampaign(id: string): { state: string | null; type: string | null } {
   const m = /^GX([A-Z]{2})([A-Z]{3})?$/.exec(id);

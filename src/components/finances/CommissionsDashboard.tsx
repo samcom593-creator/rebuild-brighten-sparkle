@@ -24,7 +24,7 @@ import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import {
-  EMPTY_DEAL_FILTER, LANE_META, LOSS_LABELS, bookFreshnessSentence, dealsCsv, estText, filterDeals, laneStrip, lastKnownNote, money, monthLabel, monthShort,
+  EMPTY_DEAL_FILTER, LANE_META, LOSS_LABELS, bookFreshnessSentence, dealsCsv, estText, filterDeals, fullEst, laneStrip, lastKnownNote, money, monthLabel, monthShort,
   paidFeedSentence, parseCommissionsDashboard, rateSentence, shortDate, unresolvedPolicySentence,
   type CarrierFeed, type CommissionsDashboardData, type DealFilter, type Lane,
 } from "@/lib/commissionsDashboard";
@@ -101,17 +101,21 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
   const monthsWithDeals = useMemo(() => Array.from(new Set(
     data.deals.flatMap((deal) => deal.posted_date ? [deal.posted_date.slice(0, 7)] : []),
   )).sort().reverse(), [data.deals]);
+  const rate = data.agent.rate_pct;
+  // Full first year is the headline everywhere on this tab; the estimate the server sends is the advance line.
+  const full = (ap: number | null | undefined, est: number | null) => fullEst(ap, est, rate);
   const chartRows = useMemo(() => data.months.map((m) => ({
-    label: monthShort(m.month), ap: m.ap, est: m.est ?? 0,
-  })), [data.months]);
+    label: monthShort(m.month), ap: m.ap, est: fullEst(m.ap, m.est, rate) ?? 0,
+  })), [data.months, rate]);
+  const lastMonthAp = data.months.length > 1 ? data.months[data.months.length - 2].ap : null;
   const filterActive = filter.month !== null || filter.lane !== "all" || filter.search !== "";
   const restart = () => { setVisibleCount(INITIAL_ROWS); setPhoneCount(PHONE_ROWS); };
   const setLane = (lane: Lane | "all") => { setFilter((f) => ({ ...f, lane: f.lane === lane ? "all" : lane })); restart(); };
   const tiles = [
-    { label: "This month", value: estText(data.kpis.mtd_est, rateOnFile), detail: `${data.kpis.mtd_deals.toLocaleString()} ${data.kpis.mtd_deals === 1 ? "deal" : "deals"} · ${money(data.kpis.mtd_ap)} premium`, color: "text-emerald-700 dark:text-emerald-300" },
-    { label: "Last month", value: estText(data.kpis.last_month_est, rateOnFile), detail: `${data.kpis.last_month_deals.toLocaleString()} ${data.kpis.last_month_deals === 1 ? "deal" : "deals"}`, color: "text-cyan-700 dark:text-cyan-300" },
-    { label: "Year to date", value: estText(data.kpis.ytd_est, rateOnFile), detail: `${data.kpis.ytd_deals.toLocaleString()} ${data.kpis.ytd_deals === 1 ? "deal" : "deals"} · ${money(data.kpis.ytd_ap)} premium`, color: "text-foreground" },
-    { label: "Last 12 months", value: estText(data.kpis.est_12m, rateOnFile), detail: `${data.kpis.deals_12m.toLocaleString()} ${data.kpis.deals_12m === 1 ? "deal" : "deals"} · ${money(data.kpis.ap_12m)} premium`, color: "text-foreground" },
+    { label: "This month", value: estText(full(data.kpis.mtd_ap, data.kpis.mtd_est), rateOnFile), advance: data.kpis.mtd_est, detail: `${data.kpis.mtd_deals.toLocaleString()} ${data.kpis.mtd_deals === 1 ? "deal" : "deals"} · ${money(data.kpis.mtd_ap)} premium`, color: "text-emerald-700 dark:text-emerald-300" },
+    { label: "Last month", value: estText(full(lastMonthAp, data.kpis.last_month_est), rateOnFile), advance: data.kpis.last_month_est, detail: `${data.kpis.last_month_deals.toLocaleString()} ${data.kpis.last_month_deals === 1 ? "deal" : "deals"}`, color: "text-cyan-700 dark:text-cyan-300" },
+    { label: "Year to date", value: estText(full(data.kpis.ytd_ap, data.kpis.ytd_est), rateOnFile), advance: data.kpis.ytd_est, detail: `${data.kpis.ytd_deals.toLocaleString()} ${data.kpis.ytd_deals === 1 ? "deal" : "deals"} · ${money(data.kpis.ytd_ap)} premium`, color: "text-foreground" },
+    { label: "Last 12 months", value: estText(full(data.kpis.ap_12m, data.kpis.est_12m), rateOnFile), advance: data.kpis.est_12m, detail: `${data.kpis.deals_12m.toLocaleString()} ${data.kpis.deals_12m === 1 ? "deal" : "deals"} · ${money(data.kpis.ap_12m)} premium`, color: "text-foreground" },
   ];
 
   return (
@@ -135,6 +139,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
             <div key={tile.label} className="min-w-0 rounded-xl border-2 border-border bg-card p-3 sm:p-5">
               <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">{tile.label}</p>
               <p className={cn("galaxy-stat mt-2 break-words font-black italic tabular-nums sm:mt-3", rateOnFile ? "text-2xl sm:text-4xl" : "text-base not-italic sm:text-xl", tile.color)}>{tile.value}</p>
+              {rateOnFile && tile.advance !== null && <p className="mt-1 text-xs font-semibold tabular-nums text-muted-foreground sm:text-sm">Advance {money(tile.advance)}</p>}
               <p className="mt-2 text-xs text-muted-foreground sm:mt-3 sm:text-sm">{tile.detail}</p>
             </div>
           ))}
@@ -179,7 +184,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
 
       {summary && data.months.some((m) => m.deals > 0) && (
         <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Twelve months of estimated commission">
-          <p className="text-sm font-semibold text-foreground">{rateOnFile ? "Estimated commission by month" : "Premium by month"}</p>
+          <p className="text-sm font-semibold text-foreground">{rateOnFile ? "First-year commission by month" : "Premium by month"}</p>
           <div className="mt-3 h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartRows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -187,7 +192,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                 <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} tickFormatter={(v: number) => money(v)} width={72} />
                 <ChartTooltip formatter={(v: number) => money(v)} />
-                <Bar dataKey={rateOnFile ? "est" : "ap"} name={rateOnFile ? "Estimated commission" : "Annual premium"} fill={AP_FILL} isAnimationActive={false} />
+                <Bar dataKey={rateOnFile ? "est" : "ap"} name={rateOnFile ? "First-year commission" : "Annual premium"} fill={AP_FILL} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -233,7 +238,8 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="min-w-0 break-words text-base font-bold">{d.client_name || "No name on the deal"}</p>
                     <p className="shrink-0 text-base font-bold tabular-nums">
-                      {rateOnFile ? (d.est === null ? "No estimate" : money(d.est)) : (d.annual_premium === null ? "No premium" : money(d.annual_premium))}
+                      {rateOnFile ? (d.est === null ? "No estimate" : money(full(d.annual_premium, d.est))) : (d.annual_premium === null ? "No premium" : money(d.annual_premium))}
+                      {rateOnFile && d.est !== null && <span className="block text-xs font-semibold text-muted-foreground">Advance {money(d.est)}</span>}
                     </p>
                   </div>
                   <p className="break-words text-muted-foreground">
@@ -263,7 +269,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                   <TableHead>Carrier · product</TableHead>
                   <TableHead>Policy</TableHead>
                   <TableHead className="text-right">Premium</TableHead>
-                  {rateOnFile && <TableHead className="text-right">Estimated</TableHead>}
+                  {rateOnFile && <TableHead className="text-right">First year</TableHead>}
                   <TableHead className="min-w-[15rem]">Policy outcome</TableHead>
                 </TableRow>
               </TableHeader>
@@ -275,7 +281,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
                     <TableCell>{[d.carrier, d.product].filter(Boolean).join(" · ") || "Not recorded"}</TableCell>
                     <TableCell className="font-mono text-xs">{d.policy_number || "Not on file"}</TableCell>
                     <TableCell className="text-right tabular-nums">{d.annual_premium === null ? "Not recorded" : money(d.annual_premium)}</TableCell>
-                    {rateOnFile && <TableCell className="text-right tabular-nums">{d.est === null ? "Not recorded" : money(d.est)}</TableCell>}
+                    {rateOnFile && <TableCell className="text-right tabular-nums">{d.est === null ? "Not recorded" : <>{money(full(d.annual_premium, d.est))}<span className="block text-xs font-semibold text-muted-foreground">Advance {money(d.est)}</span></>}</TableCell>}
                     <TableCell>
                       <div className="flex flex-col gap-1">
                         <LaneBadge lane={d.lane} />

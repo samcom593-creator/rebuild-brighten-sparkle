@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DialerLoginPanel } from "@/components/leads/DialerLoginPanel";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { FinePrint } from "@/components/ui/fine-print";
@@ -244,6 +245,7 @@ export function AccessSwitchboard() {
           )}
         </div>
         <div className="lm-row__controls">
+          {r.uid === null && r.user_id && <DialerLoginPanel userId={r.user_id} compact />}
           {canTest(r) && !moving && (
             <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={busy !== null || Boolean(r.signin_testing)}
               data-testid="test-login" aria-label={`Test the dialer login for ${r.name}`} onClick={() => void testLogin(r)}>

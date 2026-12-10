@@ -508,7 +508,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  return { empty: true, text: `No leads left to call in ${where} right now. All ${count(row.leads)} have been called or are outside calling hours, so nothing will ring.` };
+  return { empty: true, text: `${count(row.leads)} leads loaded in ${where}, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.` };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
@@ -540,10 +540,12 @@ export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" |
   if (!seat.on) return { tone: "off", text: "Seat off" };
   const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
   const clock = since === null ? "" : ` ${formatCallClock(since)}`;
-  if (seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
-  if (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved") return { tone: "live", text: "Wrapping up a call" };
-  if (seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };
-  if (seat.status === "paused") return { tone: "idle", text: "Signed in, paused" };
+  // A status the agent page stopped refreshing (closed laptop, lost tab) is not a live seat.
+  const stale = since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
+  if (!stale && seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
+  if (!stale && (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved")) return { tone: "live", text: "Wrapping up a call" };
+  if (!stale && seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };
+  if (!stale && seat.status === "paused") return { tone: "idle", text: "Signed in, paused" };
   if (seat.campaigns.length === 0) return { tone: "idle", text: "Seat on. Opens when their state has leads" };
   return { tone: "idle", text: "Seat on. Not signed in" };
 }

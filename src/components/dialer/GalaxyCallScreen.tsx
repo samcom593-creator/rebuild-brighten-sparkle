@@ -69,6 +69,13 @@ function useNow(): number {
 
 const POOL_NEXT_MS = 8000;
 
+/** Now, as a datetime-local value, so a call-back can be later today. */
+function localInputNow(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /** Tomorrow at the same hour, as the value a datetime-local input wants. */
 function defaultCallbackValue(): string {
   const d = new Date(Date.now() + 24 * 3600_000);
@@ -122,7 +129,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [keepDialing, setKeepDialing] = useState(false);
   const lastNextAt = useRef(0);
   const rawState = feed.state;
-  const state = pool && keepDialing && rawState?.status === "paused" ? { ...rawState, status: "ready" as const } : rawState;
+  const state = pool && keepDialing && (rawState?.status === "paused" || rawState?.status === "saved") ? { ...rawState, status: "ready" as const } : rawState;
   const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
   const lead = state?.lead ?? null;
   const callKey = state?.lead_id ? `${state.lead_id}|${state.call_started_at ?? ""}` : null;
@@ -158,9 +165,12 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   useEffect(() => {
     if (state?.status === "dead" && callKey && hungUpFor.current !== callKey) {
       hungUpFor.current = callKey;
+      // The notes box closes with the call: what the agent typed reaches the dialer first.
+      const text = notesRef.current.trim();
+      if (text && text !== (lead?.comments ?? "").trim()) void send({ fn: "notes", text });
       void send({ fn: "hangup" });
     }
-  }, [state?.status, callKey, send]);
+  }, [state?.status, callKey, send, lead?.comments]);
 
   // The dialer takes an outcome only once its own outcome step is open. A tap before that waits here.
   useEffect(() => {
@@ -233,7 +243,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   };
   const saveNotes = () => {
     const text = notes.trim();
-    if (state?.status === "incall" && text !== (lead?.comments ?? "").trim()) void send({ fn: "notes", text });
+    if ((state?.status === "incall" || state?.status === "dead") && text !== (lead?.comments ?? "").trim()) void send({ fn: "notes", text });
   };
   const chooseOutcome = (outcome: CallOutcome, when?: Date) => {
     setUnsaved(false);
@@ -296,8 +306,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // What we hold on the person on the line. Asked once per call; the database answers only for this agent's live call.
   const onCall = state?.status === "incall" || state?.status === "dead" || state?.status === "dispo";
   const card = useQuery({
-    queryKey: ["galaxy-dialer", "lead-card", callKey],
-    enabled: !!callKey && onCall,
+    queryKey: ["galaxy-dialer", "lead-card", callKey, lead?.phone_number ?? ""],
+    enabled: !!callKey && onCall && !!lead,
     staleTime: Infinity,
     retry: 2,
     queryFn: async (): Promise<LeadCard | null> => {
@@ -540,7 +550,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         </div>
         {callbackOpen ? (
           <div className="gcs__callback">
-            <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={defaultCallbackValue().slice(0, 10) + "T00:00"} onChange={(e) => setCallbackAt(e.target.value)} /></label>
+            <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={localInputNow()} onChange={(e) => setCallbackAt(e.target.value)} /></label>
             <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small" disabled={!callbackAt || Number.isNaN(Date.parse(callbackAt))} onClick={() => chooseOutcome(CALL_OUTCOMES.find((o) => o.needsTime)!, new Date(callbackAt))}>Save call back</button>
           </div>
         ) : null}

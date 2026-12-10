@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from "react";
-import { Check, FileSignature, Instagram, Link2, MessageSquare, Phone, PhoneCall, UserX } from "lucide-react";
-import { useSaveDashboardContact, type useDashboardContacts, type ContactCard } from "@/hooks/useDashboardContacts";
+import { toast } from "sonner";
+import { Check, CircleCheckBig, FileSignature, Instagram, Link2, MessageSquare, Phone, PhoneCall, UserX } from "lucide-react";
+import { isOnTrack, useSaveDashboardContact, type useDashboardContacts, type ContactCard } from "@/hooks/useDashboardContacts";
 import { businessDateKey } from "@/lib/businessClock";
 import { instagramProfileLink } from "@/lib/instagram";
 import { errorMessage } from "@/lib/queryState";
@@ -10,6 +11,7 @@ const TeamCallLog = lazy(() => import("./TeamCallLog"));
 
 const actionStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-muted disabled:opacity-60";
 const phoneStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/10 active:scale-95";
+const onTrackStyle = "inline-flex min-h-11 items-center gap-1.5 rounded-md border border-success/50 px-3 text-sm font-semibold text-success transition-all duration-200 hover:-translate-y-0.5 hover:bg-success/10 active:scale-95 disabled:opacity-60";
 const LOGIN_URL = "https://galaxyfinancial.org/login";
 const CONTRACTING_URL = "https://mgnagenthub.com/dashboard";
 
@@ -38,6 +40,7 @@ export function DashboardContactActions({ viewer, card, today }: {
   const talkedToday = day === today;
   const phone = dialable(card.phone);
   const notReturning = Boolean(card.not_returning_at);
+  const onTrack = isOnTrack(card);
   if (notReturning) {
     return <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border/70 pt-1.5 animate-in fade-in slide-in-from-left-2 duration-300">
       <span className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground"><UserX className="size-4" aria-hidden />Not coming back</span>
@@ -57,6 +60,23 @@ export function DashboardContactActions({ viewer, card, today }: {
       className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-pink-400 hover:bg-pink-500/10 hover:underline">
       <Instagram className="size-4" aria-hidden />@{instagram.handle}
     </a>}
+    {onTrack ? <span className="inline-flex items-center gap-1 animate-in fade-in zoom-in-95 duration-200">
+      <span className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-success/15 px-3 text-sm font-semibold text-success">
+        <CircleCheckBig className="size-4" aria-hidden />On track
+      </span>
+      <button type="button" className={actionStyle + " text-muted-foreground"} disabled={save.isPending}
+        aria-label={`Undo on track for ${card.name}`} onClick={() => save.mutate("off_track")}>Undo</button>
+    </span> : <button type="button" className={onTrackStyle} disabled={save.isPending}
+      aria-label={`Mark ${card.name} on track`} onClick={() => {
+        // The row can drop out of the first three once it moves down, so Undo also lives in the toast.
+        // mutateAsync resolves even if this row unmounts; the error itself shows under the row.
+        save.mutateAsync("on_track")
+          .then(() => toast.success(`${card.name} is on track`, { action: { label: "Undo", onClick: () => save.mutate("off_track") } }))
+          // empty-catch-allow:save.isError renders the failure under this row (role=alert)
+          .catch(() => undefined);
+      }}>
+      <CircleCheckBig className="size-4" aria-hidden />On track
+    </button>}
     <button className={actionStyle} type="button" disabled={save.isPending || talkedToday}
       onClick={() => save.mutate("talked")}>
       <Check className="size-4" aria-hidden />{talkedToday ? "Talked today" : "Mark talked"}

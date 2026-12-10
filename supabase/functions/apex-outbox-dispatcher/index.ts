@@ -24,7 +24,7 @@ import { checkDiscordNotificationReceipt, DiscordReceiptMissingError } from "../
 import { nanpRefusalReason, nanpTenDigits } from "../_shared/nanp-phone.ts";
 import { DEPARTED_AGENT_COLUMNS, isDepartedAgent } from "../_shared/departed.ts";
 import { dropOwnerMuted, loadOwnerMute } from "../_shared/owner-mute.ts";
-import { RECRUIT_REPLY_TO } from "../_shared/reply-to.ts";
+import { OWNER_INBOX, RECRUIT_REPLY_TO } from "../_shared/reply-to.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -1040,8 +1040,8 @@ async function deliverContractingIntake(sb: any, event: any): Promise<DispatchRe
 // uses). email_unsubscribes and the owner mute policy are honoured; a hire that
 // is no longer active by the time the row is claimed is NOT mailed.
 const HIRE_ALERT_OWNER_SETTING_KEYS = ["hire_alert_email_to", "owner_overview_to"] as const;
-// The only live inbox (reply-to.ts); the same owner address 10 other senders use.
-const HIRE_ALERT_OWNER_FALLBACK = RECRUIT_REPLY_TO;
+// Sam's working inbox (reply-to.ts); the same owner address 10 other senders use.
+const HIRE_ALERT_OWNER_FALLBACK = OWNER_INBOX;
 
 async function isEmailOptedOut(sb: any, email: string): Promise<boolean> {
   // Escaped pattern match, like deliverContact: an address containing "_" must

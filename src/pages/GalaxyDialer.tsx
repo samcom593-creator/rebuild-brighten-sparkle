@@ -239,6 +239,7 @@ export default function GalaxyDialer() {
           onRestart={restart}
           engineShown={engineShown}
           onToggleEngine={() => setEngineShown((v) => !v)}
+          onHeadset={() => { setAudioFirst(true); setFixOpen(true); }}
           pool={chosen === POOL_CAMPAIGN}
         />
       </div>,

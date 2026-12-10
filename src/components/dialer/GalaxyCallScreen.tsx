@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Coffee, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Coffee, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
 import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
@@ -43,6 +43,8 @@ type Props = {
   /** Show or hide the dialer's own page underneath (transfers, keypad). */
   engineShown: boolean;
   onToggleEngine: () => void;
+  /** Opens the Headset and speaker panel (pick microphone and speaker). */
+  onHeadset?: () => void;
   /** Smart pool line: Start presses Dial Next, and the screen presses it again after every saved outcome. */
   pool?: boolean;
 };
@@ -79,7 +81,7 @@ function defaultCallbackValue(): string {
  * Galaxy's own call screen (MP-311). One thing on screen at a time: start, dialing, the person on the line, the outcome.
  * The dialer's agent page runs underneath and never shows unless the agent opens "More controls".
  */
-export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine, pool = false }: Props) {
+export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine, onHeadset, pool = false }: Props) {
   const feed = useDialerState(session.login, true);
   const now = useNow();
   const [pending, setPending] = useState<PendingMove | null>(null);
@@ -585,6 +587,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <footer className="gcs__foot">
               <span>{callsTaken} {callsTaken === 1 ? "call" : "calls"} this session</span>
               <span className="gcs__footgap" />
+              {onHeadset ? <button type="button" onClick={onHeadset}><Headphones className="size-3.5" aria-hidden />Headset</button> : null}
               <button type="button" onClick={onToggleEngine}><Settings2 className="size-3.5" aria-hidden />More controls</button>
               <button type="button" onClick={endSession} disabled={view === "incall"} title={view === "incall" ? "Hang up first" : undefined}><LogOut className="size-3.5" aria-hidden />End session</button>
             </footer>

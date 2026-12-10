@@ -22,8 +22,17 @@ async function call(fn: string, args?: Record<string, unknown>): Promise<DialerF
  * Sam, 2026-12-09: "confirm leads are there give more of a menu and more options to get my team on it".
  */
 /** The owner picks the states one seat dials. Empty = back to the licence list. */
-function SeatStates({ seat, onSave, saving, counts }: { seat: FloorSeat; onSave: (states: string[], types: string[]) => void; saving: boolean; counts?: PoolCounts | null }) {
+function SeatStates({ seat, onSave, saving, counts }: { seat: FloorSeat; onSave: (states: string[], types: string[]) => Promise<unknown>; saving: boolean; counts?: PoolCounts | null }) {
   const [open, setOpen] = useState(false);
+  // Sam 2026-12-10: "every time I delete states ... they're just resetting". A save that failed used to close the
+  // picker with no word, so the old states came back. Now it stays open until the dialer confirms, and says why if not.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // "Back to licence" wipes what Sam set, so it takes a second tap.
+  const [confirmClear, setConfirmClear] = useState(false);
+  const save = (states: string[], opts: string[]) => {
+    setSaveError(null);
+    onSave(states, opts).then(() => setOpen(false), (e: unknown) => setSaveError(e instanceof Error ? e.message : "Not saved. Try again."));
+  };
   const [picked, setPicked] = useState<string[]>(seat.states);
   const [types, setTypes] = useState<string[]>(seat.types ?? []);
   // A whole type (VET) and its grades (VETA..VETD) are one choice each way: ticking a grade splits the type into grades.
@@ -43,7 +52,7 @@ function SeatStates({ seat, onSave, saving, counts }: { seat: FloorSeat; onSave:
   const toggle = (code: string) => setPicked((p) => (p.includes(code) ? p.filter((c) => c !== code) : [...p, code]));
   if (!open) {
     return (
-      <button type="button" className="gdm__states" onClick={() => { setPicked(seat.states); setOpen(true); }} aria-label={`Change the states ${seat.name} dials`}>
+      <button type="button" className="gdm__states" onClick={() => { setPicked(seat.states); setTypes(seat.types ?? []); setSaveError(null); setConfirmClear(false); setOpen(true); }} aria-label={`Change the states ${seat.name} dials`}>
         {stateWords} · {typeWords}{seat.states_by_owner ? " · set by you" : ""}<span>Change</span>
       </button>
     );
@@ -87,12 +96,13 @@ function SeatStates({ seat, onSave, saving, counts }: { seat: FloorSeat; onSave:
         </div>
       </div>
       <div className="gdm__pick-actions">
-        <button type="button" className="gdm__pick-save" disabled={saving || picked.length === 0} onClick={() => { onSave(picked, types); setOpen(false); }}>
-          {saving ? "Saving" : `Dial ${picked.length} ${picked.length === 1 ? "state" : "states"}`}
+        <button type="button" className="gdm__pick-save" disabled={saving || picked.length === 0} onClick={() => save(picked, types)}>
+          {saving ? "Saving…" : `Save · ${picked.length} ${picked.length === 1 ? "state" : "states"}`}
         </button>
-        <button type="button" className="gdm__pick-plain" disabled={saving} onClick={() => { onSave([], []); setOpen(false); }}>Back to licence</button>
+        <button type="button" className="gdm__pick-plain" disabled={saving} onClick={() => { if (confirmClear) save([], []); else setConfirmClear(true); }}>{confirmClear ? "Tap again: clear your states" : "Back to licence"}</button>
         <button type="button" className="gdm__pick-plain" onClick={() => setOpen(false)}>Cancel</button>
       </div>
+      {saveError ? <p className="gdm__pick-error" role="alert">Not saved: {saveError}</p> : null}
     </div>
   );
 }
@@ -198,9 +208,8 @@ export function GalaxyDialerOwnerMenu() {
               <li key={seat.user_id} className="gdm__row gdm__row--seat">
                 <div className="gdm__who">
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
-                  {seat.can_switch
-                    ? <SeatStates seat={seat} counts={pool.data?.counts} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutate({ user: seat.user_id, states: picked, types })} />
-                    : <small>{seat.states.length >= STATE_CODES.length ? "Every state" : (seat.states.length ? seat.states : campaignStates(seat.campaigns)).join(", ") || "No state on file"}{seat.campaigns.some((id) => parseCampaign(id).type) ? " · every lead type" : ""}</small>}
+                  {/* The owner sets states on every seat, his own and always-on ones included; only On/Off stays limited to switchable seats. */}
+                  <SeatStates seat={seat} counts={pool.data?.counts} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutateAsync({ user: seat.user_id, states: picked, types })} />
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
                 <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>

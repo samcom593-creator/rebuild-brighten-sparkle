@@ -34,6 +34,14 @@ export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
 export const LEAD_TYPES: Record<string, string> = { VET: "Veterans", FEX: "Final expense", GEN: "General", BEN: "Beneficiary" };
 export const LEAD_TYPE_CODES: readonly string[] = Object.keys(LEAD_TYPES);
 
+/**
+ * Smart pool (Sam, 2026-12-10: "I don't want them targeting one state ... it should be a smart pool"). One campaign holds
+ * every lead; each lead's owner is STATE+OPTION (TXVETB) and the dialer hands an agent only leads whose owner is one of
+ * their territories (their licence states x the lead options the owner switched on). It dials on "Dial Next", so the
+ * call screen presses it after every saved outcome until the agent pauses.
+ */
+export const POOL_CAMPAIGN = "GXPOOL";
+
 /** Campaign ids are GX + state (GXAZ), GX + state + lead type (GXAZVET), or GXTEST. */
 export function parseCampaign(id: string): { state: string | null; type: string | null } {
   const m = /^GX([A-Z]{2})([A-Z]{3})?$/.exec(id);
@@ -57,6 +65,7 @@ export function campaignStates(ids: readonly string[]): string[] {
 /** Show agents the state and lead type, not the id. */
 export function campaignLabel(id: string): string {
   if (id === "GXTEST") return "Test line";
+  if (id === POOL_CAMPAIGN) return "Smart pool · every state you hold";
   const { state, type } = parseCampaign(id);
   if (!state) return id;
   return type ? `${STATE_NAMES[state]} · ${LEAD_TYPES[type]}` : STATE_NAMES[state];
@@ -189,6 +198,7 @@ export const CALL_OUTCOMES: CallOutcome[] = [
 
 export type DialerCommand =
   | { fn: "resume" } | { fn: "pause" } | { fn: "hangup" } | { fn: "logout" }
+  | { fn: "dial_next" }                 // smart pool: the dialer picks the next lead from the agent's territories
   | { fn: "outcome"; code: string; callbackAt?: Date; note?: string }
   | { fn: "notes"; text: string }
   // Three-way (Sam, 2026-12-09: "merge in someone to help or close"). The customer stays on the whole time.
@@ -208,6 +218,7 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
   switch (cmd.fn) {
     case "resume": return { ...base, function: "external_pause", value: "RESUME" };
     case "pause": return { ...base, function: "external_pause", value: "PAUSE" };
+    case "dial_next": return { ...base, function: "external_dial", value: "MANUALNEXT", phone_code: "1", search: "NO", preview: "NO", focus: "YES" };
     case "hangup": return { ...base, function: "external_hangup", value: "1" };
     case "logout": return { ...base, function: "logout", value: "LOGOUT" };
     case "notes": return { ...base, function: "update_fields", comments: cmd.text.slice(0, 600) };

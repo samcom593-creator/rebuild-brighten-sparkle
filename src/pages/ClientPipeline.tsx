@@ -37,6 +37,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useSoldCallKeys } from "@/hooks/useSoldCallKeys";
 import { SellingAgentPicker, type SellingAgent } from "@/components/clients/PipelineSharing";
+import { MyFlips } from "@/components/clients/MyFlips";
 import { usePipelineLive } from "@/hooks/usePipelineLive";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -334,7 +335,7 @@ export default function ClientPipeline() {
       await queryClient.invalidateQueries({ queryKey: ["client-pipeline"] });
       setCreateOpen(false);
       setNewClient({ firstName: "", lastName: "", phone: "", email: "", street: "", city: "", state: "", zip: "", dob: "", notes: "" });
-      toast.success(sharing ? `Deal shared with ${partner?.name}` : "Client added to the pipeline");
+      toast.success(sharing ? `Deal flipped to ${partner?.name}` : "Client added to the pipeline");
       navigate(`/dashboard/clients/${clientId}`, { state: backState });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Client could not be created"),
@@ -371,7 +372,7 @@ export default function ClientPipeline() {
         title="My Pipeline"
         subtitle={subtitle}
         primaryAction={
-          <Button type="button" className="h-11 px-5" onClick={startShare}><UsersRound className="h-4 w-4" aria-hidden /> Share deal</Button>
+          <Button type="button" className="h-11 px-5" onClick={startShare}><UsersRound className="h-4 w-4" aria-hidden /> Flip deal</Button>
         }
         secondaryActions={[
           <Button key="add" type="button" variant="outline" className="h-11 bg-card" onClick={startClient}><Plus className="h-4 w-4" aria-hidden /> Add client</Button>,
@@ -387,6 +388,7 @@ export default function ClientPipeline() {
           </Link>
         </li>)}</ul>
       </section>}
+      <MyFlips userId={user?.id ?? ""} className="order-2" />
       <div className="order-2"><Button asChild variant="outline"><Link to="/dashboard/client-service">Client service and application recovery</Link></Button></div>
 
       {loaded && upNext && (
@@ -532,22 +534,22 @@ export default function ClientPipeline() {
       <Dialog open={createOpen} onOpenChange={open => { if (!createClient.isPending) setCreateOpen(open); }}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{sharing ? "Share deal" : "Start a client call"}</DialogTitle>
-            <DialogDescription>{sharing ? "Choose a selling agent to see this client and future saved updates in their pipeline." : "Thirty-second setup. Add the basics, open the call sheet, and capture everything else without leaving the screen."}</DialogDescription>
+            <DialogTitle>{sharing ? "Flip deal" : "Start a client call"}</DialogTitle>
+            <DialogDescription>{sharing ? "Pick a licensed agent who holds your client's state. They see the client in their pipeline and write the deal. You get $100 once it's issued and paid." : "Thirty-second setup. Add the basics, open the call sheet, and capture everything else without leaving the screen."}</DialogDescription>
           </DialogHeader>
           {sharing && !partner && <SellingAgentPicker userId={user?.id ?? ""} onSelect={setPartner} />}
           {sharing && partner && <div className="space-y-3">
             <div className="flex items-center justify-between rounded-md bg-muted px-3">
-              <p className="text-sm">Sharing with <strong>{partner.name}</strong></p>
+              <p className="text-sm">Flipping to <strong>{partner.name}</strong></p>
               <Button variant="ghost" disabled={createClient.isPending} onClick={() => setPartner(null)}>Change agent</Button>
             </div>
             {!clientChoice && <>
-              <Label htmlFor="jv-client">Client to share</Label>
+              <Label htmlFor="jv-client">Client to flip</Label>
               <Input id="jv-client" placeholder="Find an existing client" value={clientSearch} onChange={e => setClientSearch(e.target.value)} />
               <div className="max-h-44 overflow-y-auto">{myClients.filter(c => matchesClientSearch(c, clientSearch, c.writer_name)).slice(0,50).map(c =>
                 <button type="button" key={c.id} className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left hover:bg-muted" onClick={() => setClientChoice(c.id)}>
                   <span>{clientName(c)}</span><small>{formatPhoneDisplay(c.phone)}</small></button>)}</div>
-              <Button variant="outline" disabled={!loaded} onClick={() => setClientChoice("new")}><Plus aria-hidden /> Share a new client</Button>
+              <Button variant="outline" disabled={!loaded} onClick={() => setClientChoice("new")}><Plus aria-hidden /> Flip a new client</Button>
               {loadError && <Button variant="outline" onClick={reload}>Retry client list</Button>}
             </>}
             {clientChoice && <div className="flex items-center justify-between gap-2"><strong>{chosen ? clientName(chosen) : "New client"}</strong>
@@ -583,7 +585,7 @@ export default function ClientPipeline() {
           </details></>}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" className="h-11" disabled={createClient.isPending} onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="button" className="h-11" onClick={() => createClient.mutate()} disabled={createClient.isPending || (sharing && !(partner && clientChoice)) || (Boolean(newFields) && (!newClient.firstName.trim() || !newClient.lastName.trim() || newClient.phone.replace(/\D/g, "").length < 10))}>{createClient.isPending ? "Saving…" : sharing ? "Share deal" : "Create & open call sheet"}</Button>
+            <Button type="button" className="h-11" onClick={() => createClient.mutate()} disabled={createClient.isPending || (sharing && !(partner && clientChoice)) || (Boolean(newFields) && (!newClient.firstName.trim() || !newClient.lastName.trim() || newClient.phone.replace(/\D/g, "").length < 10))}>{createClient.isPending ? "Saving…" : sharing ? "Flip deal" : "Create & open call sheet"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -131,6 +131,30 @@ export function parseMoneyBoard(raw: unknown): MoneyBoardData | null {
   };
 }
 
+// ---------- full first year ----------
+/** Lines priced at premium x rate on the server. Their full first year is premium x rate / 100. */
+const PRICED: ReadonlySet<MoneyKind> = new Set<MoneyKind>(["direct", "override", "gap", "cb_direct", "cb_override", "would_pay"]);
+
+/**
+ * The same lines at the full first year (Sam, 2026-12-09: "publicly should show the full year, because that's
+ * what they're gonna make", with the advance in smaller text under it). Every line the server prices is premium x
+ * rate x the earner's advance months / 12, so its full year is premium x rate / 100, worked out here without ever
+ * knowing the advance length. Later-month lines are dropped: they are part of that first year already. Referrals
+ * ($100 a deal) are the same either way.
+ */
+export function fullYearRows(rows: readonly MoneyRow[]): MoneyRow[] {
+  const out: MoneyRow[] = [];
+  for (const r of rows) {
+    if (r.kind === "direct_trail" || r.kind === "override_trail") continue;
+    out.push(PRICED.has(r.kind) && r.ap > 0 && r.rate > 0 ? { ...r, amount: Math.round(r.ap * r.rate) / 100 } : r);
+  }
+  return out;
+}
+/** Full first year of one recent line: premium x rate. */
+export const fullYearOf = (r: { ap: number; rate: number; amount: number }) => (r.ap > 0 && r.rate > 0 ? (r.ap * r.rate) / 100 : r.amount);
+/** The small line under a full-year headline. Agents and anything shareable never see the advance length. */
+export const advanceText = (amount: number, months?: number | null) => `${months ? `${months}-mo advance` : "Advance"} ${amount < 0 ? `-${usd(-amount)}` : usd(amount)}`;
+
 // ---------- dates ----------
 const toMs = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 const toIso = (ms: number) => new Date(ms).toISOString().slice(0, 10);

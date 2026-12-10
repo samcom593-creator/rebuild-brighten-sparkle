@@ -118,7 +118,7 @@ export function VideoLibraryTab({ onOpenTab }: { onOpenTab: (tab: string) => voi
                 <p className="text-xs font-semibold uppercase tracking-wide text-primary">{voice.context}</p>
               </div>
               <blockquote className="border-l-2 border-primary pl-3 text-sm italic leading-relaxed">“{voice.quote}”</blockquote>
-              <audio className="w-full" controls preload="none" src={voice.src} aria-label={`${voice.name}: advice from the team meeting`} />
+              <audio className="w-full" controls preload="metadata" src={voice.src} aria-label={`${voice.name}: advice from the team meeting`} />
             </GlassCard>
           ))}
         </div>

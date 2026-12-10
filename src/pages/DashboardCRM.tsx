@@ -457,7 +457,7 @@ export default function DashboardCRM() {
             {([
               ["active", `Active (${activity.counts.active})`],
               ["new", `New, not started (${activity.counts.new})`],
-              ["quiet", `Quiet 60+ days (${activity.counts.quiet})`],
+              ["quiet", `Quiet (${activity.counts.quiet})`],
               ["all", `Everyone (${rows.length})`],
             ] as const).map(([key, label]) => (
               <Button key={key} type="button" size="sm" variant={shownFilter === key ? "default" : "outline"}
@@ -465,7 +465,7 @@ export default function DashboardCRM() {
                 {label}
               </Button>
             ))}
-            <p className="basis-full text-sm text-foreground/80">Active means sold or signed in during the last 60 days. Nobody is removed: the others are one tap away.</p>
+            <p className="basis-full text-sm text-foreground/80">Active means a sale in the last 60 days or on the site in the last 14. Nobody is removed: the others are one tap away.</p>
           </div>
         )}
         {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={mapRows} onOpen={team.openPerson} stateById={activity?.stateById} />

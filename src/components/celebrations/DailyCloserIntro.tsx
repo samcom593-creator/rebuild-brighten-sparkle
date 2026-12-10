@@ -9,13 +9,13 @@ import { areDealCelebrationsSuppressed, subscribeDealCelebrationSuppression } fr
 import { isDemoMode, subscribeDemoMode } from "@/lib/demoMode";
 import { parseTeamBoard, type TeamBoardRow } from "@/lib/leaderboardBoard";
 import { addDays } from "@/lib/scoreboardPeriod";
-import { hasSeenProductionIntro, rememberProductionIntro } from "./productionSpotlightSeen";
+import { hasSeenProductionIntro, productionIntroVisit, rememberProductionIntro } from "./productionSpotlightSeen";
 
 export default function DailyCloserIntro() {
-  const { user, isLoading, effectiveMode } = useAuth();
+  const { user, session, isLoading, effectiveMode } = useAuth();
   const { isPreviewing } = useRolePreview();
   const today = useBusinessToday();
-  const visit = today + ":" + (user?.last_sign_in_at ?? "current");
+  const visit = productionIntroVisit(today, session?.access_token);
   const demo = useSyncExternalStore(subscribeDemoMode, isDemoMode, isDemoMode);
   const suppressed = useSyncExternalStore(subscribeDealCelebrationSuppression, areDealCelebrationsSuppressed, areDealCelebrationsSuppressed);
   const key = user?.id;
@@ -53,6 +53,7 @@ export default function DailyCloserIntro() {
     if (!eligible || !key || !dayKey || !rows?.length) return;
     const show = () => {
       if (document.visibilityState !== "visible" || hasSeenProductionIntro(key, visit)) return;
+      rememberProductionIntro(key, visit);
       setActive({ key: dayKey, rows, team });
     };
     show();

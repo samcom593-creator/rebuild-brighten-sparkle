@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, noRealLeads, parseCampaign, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
+import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import "@/styles/galaxy-dialer-more.css";
@@ -103,6 +103,30 @@ function SeatStates({ seat, onSave, saving, counts }: { seat: FloorSeat; onSave:
         <button type="button" className="gdm__pick-plain" onClick={() => setOpen(false)}>Cancel</button>
       </div>
       {saveError ? <p className="gdm__pick-error" role="alert">Not saved: {saveError}</p> : null}
+    </div>
+  );
+}
+
+/** One seat's day: calls, talk time and calls per hour, then what happened and where the signed-in time went. */
+function SeatToday({ seat }: { seat: FloorSeat }) {
+  const day = seatDay(seat);
+  return (
+    <div className="gdm__today">
+      <span>
+        {seat.calls_today} {seat.calls_today === 1 ? "call" : "calls"} · {talkToday(seat.talk_today)} talk
+        {day.perHour !== null ? <> · <b>{day.perHour}</b>/hr</> : null}
+      </span>
+      {day.split.length > 0 ? (
+        <span
+          className="gdm__split" role="img"
+          aria-label={`Signed in ${talkToday(day.signedIn)}: ${day.split.map((p) => `${p.label.toLowerCase()} ${Math.round(p.pct)}%`).join(", ")}`}
+        >
+          {day.split.map((p) => <i key={p.key} className={`gdm__split--${p.key}`} style={{ width: `${p.pct}%` }} title={`${p.label}: ${talkToday(p.secs)}`} />)}
+        </span>
+      ) : null}
+      {day.chips.length > 0 ? (
+        <span className="gdm__daychips">{day.chips.map((c) => <em key={c.text} className={`gdm__daychip gdm__daychip--${c.tone}`}>{c.text}</em>)}</span>
+      ) : null}
     </div>
   );
 }
@@ -209,6 +233,8 @@ export function GalaxyDialerOwnerMenu() {
         <li className={data.seats.some((s) => s.status === "incall") ? "is-live" : undefined}><b>{data.seats.filter((s) => s.status === "incall").length}</b><span>on a call</span></li>
         <li><b>{data.seats.filter((s) => ["incall", "ready", "paused", "dead", "dispo", "saved"].includes(s.status)).length}</b><span>signed in</span></li>
         <li><b>{data.seats.reduce((n, s) => n + s.calls_today, 0).toLocaleString("en-US")}</b><span>calls today</span></li>
+        <li><b>{data.seats.reduce((n, s) => n + (s.talks_today ?? 0), 0).toLocaleString("en-US")}</b><span>talks of 1 min+</span></li>
+        <li className={data.seats.some((s) => (s.sales_today ?? 0) > 0) ? "is-live" : undefined}><b>{data.seats.reduce((n, s) => n + (s.sales_today ?? 0), 0)}</b><span>sales on the dialer</span></li>
         <li><b>{totalLeads.toLocaleString("en-US")}</b><span>leads loaded</span></li>
         <li className={readyNow > 0 ? "is-live" : undefined}><b>{readyNow.toLocaleString("en-US")}</b><span>queued to ring</span></li>
       </ul>
@@ -225,6 +251,10 @@ export function GalaxyDialerOwnerMenu() {
           placeholder={`Find an agent (${others.length + team.length})`} aria-label="Find an agent" autoComplete="off"
         />
         {seatList.length === 0 ? <p className="gdm__note">No one matches "{find.trim()}".</p> : null}
+        <p className="gdm__legend" aria-hidden>
+          <span><i className="gdm__split--talk" />Talking</span><span><i className="gdm__split--wait" />Waiting for a call</span>
+          <span><i className="gdm__split--dispo" />Outcome step</span><span><i className="gdm__split--pause" />Paused</span>
+        </p>
         <ul className="gdm__rows">
           {seatList.map((seat) => {
             const state = seatNow(seat, now);
@@ -240,7 +270,7 @@ export function GalaxyDialerOwnerMenu() {
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
                 <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>
-                <span className="gdm__today">{seat.calls_today} {seat.calls_today === 1 ? "call" : "calls"} · {talkToday(seat.talk_today)}</span>
+                <SeatToday seat={seat} />
                 {seat.can_switch ? (
                   <button
                     type="button" role="switch" aria-checked={seat.on} aria-label={`Dialer seat for ${seat.name}`}

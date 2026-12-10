@@ -387,6 +387,12 @@ export type LeadCard = {
     calls?: number | null; last_at?: string | null; last_result?: string | null;
     dnc_at?: string | null; sold_at?: string | null; objections?: string[] | null;
   } | null;
+  /** What a past recorded conversation with this number told us (Sam 12-10: transcript facts pre-filled on recalls). */
+  insight?: {
+    at?: string | null; summary?: string | null; approval_status?: "approved" | "declined" | "pending" | "not_said" | null;
+    mortgage_protection?: boolean; spouse_coverage?: boolean; price_objection?: boolean; bank_objection?: boolean;
+    ssn_objection?: boolean; other_opportunities?: string[] | null;
+  } | null;
   /** Calls on this number in the Galaxy Dialer. */
   galaxy?: { calls?: number | null; last_at?: string | null; last_result?: string | null; dnc_at?: string | null; sold_at?: string | null } | null;
 };
@@ -569,7 +575,45 @@ export type FloorSeat = {
   user_id: string; name: string; mine: boolean; dialer_user: string; on: boolean; can_switch: boolean;
   campaigns: string[]; states: string[]; states_by_owner?: boolean; types?: string[] | null; status: string; status_at: string | null;
   calls_today: number; talk_today: number; access_sent_at: string | null;
+  /** Today's call log: talks of a minute or more, sales, call-backs set, calls cut off with no outcome. */
+  talks_today?: number; sales_today?: number; callbacks_today?: number; cut_today?: number;
+  /** The dialer's own split of today, in seconds (floor-snapshot.py, refreshed each minute). */
+  time_today?: SeatTime | null;
 };
+export type SeatTime = { calls: number; pause: number; wait: number; talk: number; dispo: number; dead: number };
+export type SeatDayPart = { key: "talk" | "wait" | "dispo" | "pause"; label: string; secs: number; pct: number };
+export type SeatDayChip = { tone: "win" | "warn" | "plain"; text: string };
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A seat's day for the owner: calls per hour, what happened, and where the signed-in time went. */
+export function seatDay(seat: FloorSeat): { perHour: number | null; signedIn: number; split: SeatDayPart[]; chips: SeatDayChip[] } {
+  const t = seat.time_today ?? null;
+  const parts: SeatDayPart[] = t
+    ? [
+        { key: "talk", label: "Talking", secs: t.talk, pct: 0 },
+        { key: "wait", label: "Waiting for a call", secs: t.wait, pct: 0 },
+        { key: "dispo", label: "Outcome step", secs: t.dispo + t.dead, pct: 0 },
+        { key: "pause", label: "Paused", secs: t.pause, pct: 0 },
+      ]
+    : [];
+  const signedIn = parts.reduce((n, p) => n + Math.max(0, p.secs), 0);
+  const split = signedIn > 0 ? parts.filter((p) => p.secs > 0).map((p) => ({ ...p, pct: Math.round((p.secs / signedIn) * 1000) / 10 })) : [];
+  // Ten minutes signed in before a rate means anything.
+  const perHour = t && signedIn >= 600 ? Math.round(t.calls / (signedIn / 3600)) : null;
+  const chips: SeatDayChip[] = [];
+  const sales = seat.sales_today ?? 0, talks = seat.talks_today ?? 0, backs = seat.callbacks_today ?? 0, cut = seat.cut_today ?? 0;
+  if (sales > 0) chips.push({ tone: "win", text: plural(sales, "sale") });
+  if (talks > 0) chips.push({ tone: "plain", text: `${plural(talks, "talk")} of 1 min+` });
+  if (backs > 0) chips.push({ tone: "plain", text: `${plural(backs, "call-back")} set` });
+  if (cut > 0) chips.push({ tone: "warn", text: `${plural(cut, "call")} cut off` });
+  if (t) {
+    const wrap = t.dispo + t.dead;
+    if (wrap >= 600 && wrap > t.talk) chips.push({ tone: "warn", text: `Slow outcomes: ${talkToday(wrap)} on the outcome step` });
+    if (signedIn >= 1800 && t.pause / signedIn >= 0.4) chips.push({ tone: "warn", text: `Paused ${Math.round((t.pause / signedIn) * 100)}% of the time` });
+  }
+  return { perHour, signedIn, split, chips };
+}
 export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };
 
 /** One state's line in the owner's menu. */
@@ -618,3 +662,19 @@ export function countAge(takenAt: string | null, now: number): string {
   return `counted ${Math.floor(sec / 3600)} h ago`;
 }
 
+
+/** The facts a past conversation gave us, as short plain chips for the call screen. */
+export function insightChips(i: LeadCard["insight"]): string[] {
+  if (!i) return [];
+  const out: string[] = [];
+  if (i.approval_status === "approved") out.push("Carrier approved them before");
+  if (i.approval_status === "declined") out.push("Carrier declined them before");
+  if (i.approval_status === "pending") out.push("Carrier decision was pending");
+  if (i.mortgage_protection) out.push("Talked mortgage protection");
+  if (i.spouse_coverage) out.push("Wants spouse covered");
+  if (i.price_objection) out.push("Pushed back on price");
+  if (i.bank_objection) out.push("Pushed back on bank info");
+  if (i.ssn_objection) out.push("Pushed back on SSN");
+  for (const o of i.other_opportunities ?? []) if (o && o.length <= 60) out.push(o);
+  return out.slice(0, 8);
+}

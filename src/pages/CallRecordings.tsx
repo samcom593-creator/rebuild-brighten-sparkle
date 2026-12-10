@@ -56,6 +56,7 @@ export default function CallRecordings() {
   const [search, setSearch] = useState("");
   const q = useInfiniteQuery({
     queryKey: ["call-recordings", view],
+    refetchInterval: 30_000,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => fetchPage(view, pageParam),
     getNextPageParam: (last) => (last.length < PAGE ? undefined : last[last.length - 1]?.call_started_at ?? undefined),

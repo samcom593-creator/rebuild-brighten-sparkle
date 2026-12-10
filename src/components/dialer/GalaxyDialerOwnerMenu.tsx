@@ -28,16 +28,22 @@ function SeatStates({ seat, onSave, saving }: { seat: FloorSeat; onSave: (states
   const [types, setTypes] = useState<string[]>(seat.types ?? []);
   const flipType = (t: string) => setTypes((p) => (p.includes(t) ? p.filter((c) => c !== t) : [...p, t]));
   const typeWords = seat.types?.length ? seat.types.map((t) => LEAD_TYPES[t] ?? t).join(", ") : "every lead type";
+  const stateWords = seat.states.length >= STATE_CODES.length ? "Every state" : seat.states.length ? seat.states.join(", ") : "No state yet";
   const toggle = (code: string) => setPicked((p) => (p.includes(code) ? p.filter((c) => c !== code) : [...p, code]));
   if (!open) {
     return (
       <button type="button" className="gdm__states" onClick={() => { setPicked(seat.states); setOpen(true); }} aria-label={`Change the states ${seat.name} dials`}>
-        {seat.states.length ? seat.states.join(", ") : "No state yet"} · {typeWords}{seat.states_by_owner ? " · set by you" : ""}<span>Change</span>
+        {stateWords} · {typeWords}{seat.states_by_owner ? " · set by you" : ""}<span>Change</span>
       </button>
     );
   }
   return (
     <div className="gdm__pick" role="group" aria-label={`States for ${seat.name}`}>
+      <div className="gdm__pick-quick">
+        <small>{picked.length} {picked.length === 1 ? "state" : "states"} picked</small>
+        <button type="button" className="gdm__pick-plain" onClick={() => setPicked([...STATE_CODES])}>All states</button>
+        <button type="button" className="gdm__pick-plain" onClick={() => setPicked([])}>Clear</button>
+      </div>
       <div className="gdm__pick-grid">
         {STATE_CODES.map((code) => (
           <label key={code} className={picked.includes(code) ? "is-on" : undefined}>
@@ -131,6 +137,14 @@ export function GalaxyDialerOwnerMenu() {
       <p className={data.fresh ? "gdm__age" : "gdm__age gdm__age--old"}>
         The dialer's own numbers, {countAge(data.taken_at, now)}.{data.fresh ? "" : " The dialer has not answered since, so these may be out of date."}
       </p>
+      <ul className="gdm__stats" aria-label="The floor right now">
+        <li><b>{team.filter((s) => s.on).length}</b><span>seats on</span></li>
+        <li className={data.seats.some((s) => s.status === "incall") ? "is-live" : undefined}><b>{data.seats.filter((s) => s.status === "incall").length}</b><span>on a call</span></li>
+        <li><b>{data.seats.filter((s) => ["incall", "ready", "paused", "dead", "dispo", "saved"].includes(s.status)).length}</b><span>signed in</span></li>
+        <li><b>{data.seats.reduce((n, s) => n + s.calls_today, 0).toLocaleString("en-US")}</b><span>calls today</span></li>
+        <li><b>{totalLeads.toLocaleString("en-US")}</b><span>leads loaded</span></li>
+        <li className={readyNow > 0 ? "is-live" : undefined}><b>{readyNow.toLocaleString("en-US")}</b><span>queued to ring</span></li>
+      </ul>
       {noRealLeads(data) ? (
         <p className="gdm__flag" role="status">
           <b>No real leads are loaded yet.</b> Every state list is empty, so only the test line can dial.
@@ -151,7 +165,7 @@ export function GalaxyDialerOwnerMenu() {
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
                   {seat.can_switch
                     ? <SeatStates seat={seat} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutate({ user: seat.user_id, states: picked, types })} />
-                    : <small>{(seat.states.length ? seat.states : campaignStates(seat.campaigns)).join(", ") || "No state on file"}{seat.campaigns.some((id) => parseCampaign(id).type) ? " · every lead type" : ""}</small>}
+                    : <small>{seat.states.length >= STATE_CODES.length ? "Every state" : (seat.states.length ? seat.states : campaignStates(seat.campaigns)).join(", ") || "No state on file"}{seat.campaigns.some((id) => parseCampaign(id).type) ? " · every lead type" : ""}</small>}
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
                 <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>

@@ -158,6 +158,28 @@ export default function GalaxyDialer() {
     setRound((n) => n + 1);
   };
 
+  // Sam 2026-12-10, "audio not working for people": the dialer open in two tabs is two phones on one headset,
+  // and the agent hears their own voice come back. The tab that started last keeps the phone; any other
+  // tab in this browser lets its phone go and says so.
+  const [movedAway, setMovedAway] = useState(false);
+  useEffect(() => {
+    if (!started || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("galaxy-dialer-phone");
+    const me = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    channel.onmessage = (event: MessageEvent) => {
+      const msg = event.data as { type?: string; from?: string } | null;
+      if (msg?.type !== "phone-started" || msg.from === me) return;
+      posted.current = false;
+      setEngineShown(false);
+      setStarted(false);
+      setRound((n) => n + 1);
+      setMovedAway(true);
+    };
+    channel.postMessage({ type: "phone-started", from: me });
+    setMovedAway(false);
+    return () => channel.close();
+  }, [started]);
+
   const live = started && data?.ok;
   const shell = (body: ReactNode) => (
     <section
@@ -266,6 +288,7 @@ export default function GalaxyDialer() {
             </p>
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
             <p className="galaxy-dialer__sub">Galaxy Dialer runs right here. No second login, nothing to install.</p>
+            {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
             <GalaxyDialerDues />
             <GalaxyMyNumbers />

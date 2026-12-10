@@ -1,0 +1,59 @@
+/* Galaxy Dialer, Dec 10 additions: full screen, objection search, Bring in help, My numbers. Red brand, green money, no grey. */
+
+/* Full screen: the section becomes the whole display. */
+.galaxy-dialer:fullscreen { background: #060606; --gd-fill: calc(100vh - 3.6rem); }
+.galaxy-dialer:fullscreen .galaxy-dialer__stage { height: var(--gd-fill); }
+.galaxy-dialer__pill--btn { cursor: pointer; }
+.galaxy-dialer__pill--btn:hover, .galaxy-dialer__pill--btn:focus-visible { border-color: #fff; color: #fff; }
+
+/* Objection search in the pushback box. */
+.gcs__find { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.45rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.3rem 0.75rem; color: rgb(255 255 255 / 0.7); }
+.gcs__find:focus-within { border-color: hsl(var(--gx-red)); }
+.gcs__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 0.92rem; font-weight: 700; color: #fff; }
+.gcs__find input::placeholder { color: rgb(255 255 255 / 0.45); font-weight: 600; }
+.gcs__find button { display: inline-flex; color: rgb(255 255 255 / 0.7); }
+.gcs__chips button.is-found { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.18); color: #fff; }
+.gcs__found-body { margin: 0; font-size: 0.72rem; color: rgb(255 255 255 / 0.6); }
+
+/* Bring in help: button beside Hang up, panel over the person column. */
+.gcs__btn--help { border: 1px solid hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.16); color: #fff; }
+.gcs__btn--help:hover { background: hsl(var(--gx-green) / 0.3); }
+.gcs__helper { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.85rem; font-weight: 800; color: #39f58f; }
+.gcs__helper i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #39f58f; box-shadow: 0 0 0 0 #39f58f; animation: gbi-pulse 1.4s ease-out infinite; }
+.gbi { display: grid; gap: 0.7rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.9rem; background: #070707; padding: 0.9rem 1rem; color: #fff; animation: gcs-in 0.2s ease-out both; }
+.gbi__head { display: flex; align-items: center; justify-content: space-between; }
+.gbi__head b { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; font-weight: 900; }
+.gbi__x { display: inline-flex; border-radius: 50%; padding: 0.3rem; color: rgb(255 255 255 / 0.7); }
+.gbi__x:hover { background: rgb(255 255 255 / 0.12); color: #fff; }
+.gbi__find { display: flex; align-items: center; gap: 0.45rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.7rem; color: rgb(255 255 255 / 0.7); }
+.gbi__find:focus-within { border-color: hsl(var(--gx-green)); }
+.gbi__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1rem; font-weight: 700; color: #fff; }
+.gbi__list { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; max-height: 15rem; overflow-y: auto; }
+.gbi__person { display: flex; width: 100%; align-items: center; gap: 0.6rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.18); padding: 0.5rem 0.7rem; text-align: left; color: #fff; }
+.gbi__person:hover:not(:disabled), .gbi__person:focus-visible { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.12); }
+.gbi__person:disabled { opacity: 0.5; cursor: not-allowed; }
+.gbi__dot { width: 0.6rem; height: 0.6rem; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.5); }
+.gbi__dot--on { border-color: #39f58f; background: #39f58f; box-shadow: 0 0 8px #39f58f; }
+.gbi__who { display: grid; flex: 1; min-width: 0; }
+.gbi__who b { font-size: 0.95rem; font-weight: 800; }
+.gbi__who b small { margin-left: 0.4rem; border-radius: 999px; border: 1px solid hsl(var(--gx-red)); padding: 0 0.4rem; font-size: 0.62rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: #fff; }
+.gbi__who small { font-size: 0.75rem; color: rgb(255 255 255 / 0.65); }
+.gbi__note { margin: 0; font-size: 0.78rem; color: rgb(255 255 255 / 0.65); }
+.gbi__on { display: grid; gap: 0.6rem; }
+.gbi__on > p { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.05rem; font-weight: 900; }
+.gbi__on i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #39f58f; animation: gbi-pulse 1.4s ease-out infinite; }
+.gbi__row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.gbi__btn { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.4); padding: 0.5rem 0.85rem; font-size: 0.9rem; font-weight: 800; color: #fff; }
+.gbi__btn--go { border-color: #39f58f; background: hsl(var(--gx-green) / 0.2); color: #39f58f; }
+@keyframes gbi-pulse { 0% { box-shadow: 0 0 0 0 rgb(57 245 143 / 0.7); } 100% { box-shadow: 0 0 0 10px rgb(57 245 143 / 0); } }
+
+/* My numbers card on the start screen. */
+.gmn { display: grid; gap: 0.5rem; width: min(36rem, 100%); margin: 0.75rem auto 0; border: 1px solid hsl(0 78% 46% / 0.55); border-radius: 0.75rem; background: hsl(0 78% 46% / 0.1); padding: 0.8rem 1rem; text-align: left; color: #fff; }
+.gmn__head { margin: 0; font-size: 0.7rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(255 255 255 / 0.7); }
+.gmn__row { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 0; }
+.gmn__row div { display: grid; }
+.gmn__row dt { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: rgb(255 255 255 / 0.6); }
+.gmn__row dd { margin: 0; font-size: 1.5rem; font-weight: 900; line-height: 1.05; }
+.gmn__row dd small { display: block; font-size: 0.72rem; font-weight: 700; color: rgb(255 255 255 / 0.7); }
+.gmn__row .is-money dd { color: #39f58f; }
+.gmn__week, .gmn__note { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.8); }

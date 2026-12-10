@@ -17018,6 +17018,32 @@
         "raw": "p_user_id uuid"
       }
     ],
+    "galaxy_dialer_analytics": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 14"
+      }
+    ],
+    "galaxy_my_dialer_stats": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dialer_helpers": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "galaxy_my_dialer_billing": [
       {
         "all": [],

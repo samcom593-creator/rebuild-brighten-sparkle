@@ -156,7 +156,11 @@ export const CALL_OUTCOMES: CallOutcome[] = [
 export type DialerCommand =
   | { fn: "resume" } | { fn: "pause" } | { fn: "hangup" } | { fn: "logout" }
   | { fn: "outcome"; code: string; callbackAt?: Date; note?: string }
-  | { fn: "notes"; text: string };
+  | { fn: "notes"; text: string }
+  // Three-way (Sam, 2026-12-09: "merge in someone to help or close"). The customer stays on the whole time.
+  | { fn: "bring_in"; phone: string }   // ring a teammate into the call
+  | { fn: "drop_helper" }               // hang up the teammate's leg, keep the customer
+  | { fn: "leave_3way" };               // hand the customer to the teammate and step off
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
@@ -173,6 +177,9 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
     case "hangup": return { ...base, function: "external_hangup", value: "1" };
     case "logout": return { ...base, function: "logout", value: "LOGOUT" };
     case "notes": return { ...base, function: "update_fields", comments: cmd.text.slice(0, 600) };
+    case "bring_in": return { ...base, function: "transfer_conference", value: "DIAL_WITH_CUSTOMER", phone_number: cmd.phone.replace(/\D/g, "").slice(-10) };
+    case "drop_helper": return { ...base, function: "transfer_conference", value: "HANGUP_XFER" };
+    case "leave_3way": return { ...base, function: "transfer_conference", value: "LEAVE_3WAY_CALL" };
     case "outcome": {
       const fields: Record<string, string> = { ...base, function: "external_status", value: cmd.code };
       if (cmd.callbackAt) {
@@ -244,7 +251,7 @@ export function scriptForScreen(body: string): string {
   let lines = body.replace(/\r\n?/g, "\n").split("\n");
   const firstSection = lines.findIndex((l) => /^\s*[═=]{3}/.test(l));
   if (firstSection > 0 && firstSection <= 8) lines = lines.slice(firstSection);
-  const startsNewThought = (l: string) => /^\s*($|[═=→•\-*]|\d+[.)]\s|IF\b|["“(\[])/.test(l);
+  const startsNewThought = (l: string) => /^\s*($|[═=→•\-*]|\d+[.)]\s|IF\b|["“([])/.test(l);
   const out: string[] = [];
   for (const line of lines) {
     const prev = out[out.length - 1];

@@ -1,6 +1,6 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-10T01:58:59.213Z
+Generated: 2026-12-10T02:59:14.569Z
 Repository: `/Users/samjames/projects/galaxy-dialer-billing`
 
 ## Inventory Summary
@@ -8,8 +8,8 @@ Repository: `/Users/samjames/projects/galaxy-dialer-billing`
 - Total Local Edge Functions: **271**
 - Configured in `config.toml`: **272**
 - Invoked Edge Functions in Source: **104**
-- Invoked RPC Calls in Source: **446**
-- SQL Functions in Migrations: **1403**
+- Invoked RPC Calls in Source: **449**
+- SQL Functions in Migrations: **1406**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -295,6 +295,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **446**
-- Also declared in this commit's migrations: **438**
+- Invoked RPCs: **449**
+- Also declared in this commit's migrations: **441**
 - Declared only in the database: **8**

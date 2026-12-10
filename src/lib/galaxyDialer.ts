@@ -10,7 +10,8 @@ export const DIALER_PROBE_URL = `${DIALER_ORIGIN}/agc/images/vdc_tab_vicidial.gi
 /** Where an agent approves the network they are on. */
 export const DIALER_APPROVE_URL = "https://firewall.vicifast.com/galaxydialer";
 /** The frame may use the microphone and play audio, for the dialer's own origin only. */
-export const DIALER_FRAME_ALLOW = `microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}`;
+// speaker-selection lets the phone inside the frame switch the speaker (setSinkId) when the agent picks one.
+export const DIALER_FRAME_ALLOW = `microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}; speaker-selection ${DIALER_ORIGIN}`;
 
 export type DialerSession =
   | { ok: true; login: string; pass: string; campaigns: string[] }

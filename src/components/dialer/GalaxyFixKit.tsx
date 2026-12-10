@@ -2,19 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, PhoneOff, Power, RefreshCw, Send, Wifi, Wrench, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { probeDialer, sendDialerCommand, type DialerSession } from "@/lib/galaxyDialer";
+import { GalaxyAudioDevices } from "@/components/dialer/GalaxyAudioDevices";
 import "@/styles/galaxy-dialer-more.css";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as { rpc: Rpc };
 
-type Props = { session: DialerSession | undefined; live: boolean; onRestart: () => void; onClose: () => void };
+type Props = { session: DialerSession | undefined; live: boolean; onRestart: () => void; onClose: () => void; onShowPhone: () => void; audioFirst?: boolean };
 
 /**
  * Fix my dialer (Sam, 2026-12-10: "allow them to adjust and fix their dialer"). Every repair an agent can do
  * without the office: restart the line, clear a stuck call, sign the line out, test the connection and the
  * microphone, reload, and tell the office when none of that works.
  */
-export function GalaxyFixKit({ session, live, onRestart, onClose }: Props) {
+export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, audioFirst = false }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [reach, setReach] = useState<"idle" | "checking" | "ok" | "blocked">("idle");
@@ -74,6 +75,7 @@ export function GalaxyFixKit({ session, live, onRestart, onClose }: Props) {
         <button type="button" className="gfx__x" onClick={() => { stop.current(); onClose(); }} aria-label="Close"><X className="size-4" aria-hidden /></button>
       </div>
       <p className="gfx__lead">Most problems clear with the first button. Work down the list.</p>
+      {audioFirst ? <GalaxyAudioDevices onShowPhone={onShowPhone} /> : null}
       <div className="gfx__grid">
         <button type="button" className="gfx__btn" disabled={!!busy} onClick={() => { stop.current(); onRestart(); onClose(); }}>
           <RefreshCw className="size-5" aria-hidden /><b>Restart my line</b><small>Signs the line out and back in. Fixes no audio, frozen screen, stuck "connecting".</small>
@@ -99,6 +101,7 @@ export function GalaxyFixKit({ session, live, onRestart, onClose }: Props) {
           <RefreshCw className="size-5" aria-hidden /><b>Reload the whole page</b><small>When the page itself looks wrong. Your line signs back in after.</small>
         </button>
       </div>
+      {audioFirst ? null : <GalaxyAudioDevices onShowPhone={onShowPhone} />}
       <div className="gfx__tell">
         <label htmlFor="gfx-note"><b>Still stuck? Tell the office</b><small>Say what you see. It lands on the floor channel with your name and line.</small></label>
         <textarea id="gfx-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={400} placeholder="No audio on calls since 10:20, restarted twice" />

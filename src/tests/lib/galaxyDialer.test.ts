@@ -57,7 +57,7 @@ describe("galaxyDialer", () => {
     const policies = vercel.headers.flatMap((h) => h.headers).filter((h) => h.key === "Permissions-Policy").map((h) => h.value);
     expect(policies.length).toBeGreaterThan(0);
     for (const value of policies) expect(value).toMatch(new RegExp(`microphone=\\(self "${DIALER_ORIGIN.replace(/[.]/g, "\\.")}"\\)`));
-    expect(DIALER_FRAME_ALLOW).toBe(`microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}`);
+    expect(DIALER_FRAME_ALLOW).toBe(`microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}; speaker-selection ${DIALER_ORIGIN}`);
   });
 
   describe("call screen", () => {

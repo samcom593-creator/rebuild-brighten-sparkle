@@ -137,11 +137,13 @@ const BuildersDashboard = lazy(() => import("./pages/BuildersDashboard"));
 const DashboardApplicants = lazy(() => import("./pages/DashboardRecruiting"));
 const DashboardAccounts = lazy(() => import("./pages/DashboardAccounts"));
 const Storefront = lazy(() => import("./pages/Storefront"));
+const AgencyPartners = lazy(() => import("./pages/AgencyPartners"));
 const XcelPipeline = lazy(() => import("./pages/XcelPipeline"));
 const DashboardCRM = lazy(() => import("./pages/DashboardCRM"));
 const RecruitingLinks = lazy(() => import("./pages/RecruitingLinks"));
 const ContentAccessGate = lazy(() => import("./components/content/ContentAccessGate").then((m) => ({ default: m.ContentAccessGate })));
 const CallLab = lazy(() => import("./pages/CallLab"));
+const CallRecordings = lazy(() => import("./pages/CallRecordings"));
 const CallLabLive = lazy(() => import("./pages/CallLabLive"));
 const CallLabReport = lazy(() => import("./pages/CallLabReport"));
 const DashboardAgedLeads = lazy(() => import("./pages/DashboardAgedLeads"));
@@ -561,6 +563,10 @@ const App = () => (
                   <Route path="/leads" element={<LeadsLanding />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/storefront" element={<Storefront />} />
+                  {/* Agency owners: plug a whole agency into Galaxy (Sam 2026-12-09). */}
+                  <Route path="/agency" element={<AgencyPartners />} />
+                  <Route path="/agencies" element={<AgencyPartners />} />
+                  <Route path="/partners" element={<AgencyPartners />} />
                   <Route path="/get-leads" element={<LeadsLanding />} />
                   <Route path="/dialer" element={<LeadsLanding />} />
                   <Route path="/data-deletion" element={<DataDeletion />} />
@@ -638,6 +644,8 @@ const App = () => (
                   {/* §11: the Content page (approval queue + invite list) is the Launch Board's Queue tab now. Single hop. */}
                   <Route path="/dashboard/content" element={<LegacyWorkspaceRedirect to="/dashboard/launch-board?tab=queue" />} />
                     <Route path="/dashboard/call-lab" element={<ProtectedRoute><CallLab /></ProtectedRoute>} />
+                    {/* Learn > My recordings / Team recordings: call_recordings_list() scopes the rows, call_audio_for() the audio. */}
+                    <Route path="/dashboard/recordings" element={<ProtectedRoute><CallRecordings /></ProtectedRoute>} />
                     <Route path="/dashboard/call-lab/live/:id" element={<ProtectedRoute><CallLabLive /></ProtectedRoute>} />
                     <Route path="/dashboard/call-lab/report/:id" element={<ProtectedRoute><CallLabReport /></ProtectedRoute>} />
                     <Route path="/dashboard/contracting" element={<ProtectedRoute requireAdmin><CarrierContracts /></ProtectedRoute>} />

@@ -25,6 +25,9 @@ import {
   spokenName,
   type DialerSession,
   type MyDialerLeads,
+  LEAD_TYPES,
+  dropUntypedCampaigns,
+  parseCampaign,
 } from "@/lib/galaxyDialer";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -88,7 +91,8 @@ export default function GalaxyDialer() {
   const shellRef = useRef<HTMLElement>(null);
   const posted = useRef(false);
   const fill = useFillHeight(shellRef);
-  // Full screen (Sam, 2026-12-09: "the small window is just not convenient"). Asked for on Start, a pill toggles it after.
+  // Full screen (Sam, 2026-12-09: "the small window is just not convenient"). Optional: the pill turns it on/off.
+  // Start no longer forces it (Sam 2026-12-09 night: "shouldn't have to be forced full screen").
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);
@@ -101,8 +105,15 @@ export default function GalaxyDialer() {
   const leaveFull = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => setFullscreen(!!document.fullscreenElement)); };
 
   const data = session.data;
-  const campaigns = data?.ok ? data.campaigns : [];
+  const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
   const chosen = campaign || campaigns[0] || "";
+  // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
+  const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
+  const stateChoices = Array.from(new Set(campaigns.map(stateOf)));
+  const chosenState = stateOf(chosen);
+  const typeChoices = campaigns.filter((id) => stateOf(id) === chosenState);
+  const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
+  const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
   // The dialer's own count of leads in this person's campaigns, refreshed each minute.
   const leads = useQuery({
     queryKey: ["galaxy-dialer", "my-leads"], enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1,
@@ -242,16 +253,25 @@ export default function GalaxyDialer() {
             <GalaxyDialerDues />
             <GalaxyMyNumbers />
             <div className="galaxy-dialer__actions">
-              {campaigns.length > 1 ? (
+              {stateChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
                   <p className="text-xs font-bold uppercase tracking-widest text-white/60" id="galaxy-dialer-state-label">State to dial</p>
-                  <Select value={chosen} onValueChange={setCampaign}>
-                    <SelectTrigger className="galaxy-dialer__select w-56" aria-labelledby="galaxy-dialer-state-label"><SelectValue /></SelectTrigger>
-                    <SelectContent>{campaigns.map((id) => <SelectItem key={id} value={id}>{campaignLabel(id)}</SelectItem>)}</SelectContent>
+                  <Select value={chosenState} onValueChange={pickState}>
+                    <SelectTrigger className="galaxy-dialer__select w-48" aria-labelledby="galaxy-dialer-state-label"><SelectValue /></SelectTrigger>
+                    <SelectContent>{stateChoices.map((st) => <SelectItem key={st} value={st}>{stateWord(st)}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => { setStarted(true); goFull(); }}>
+              {typeChoices.length > 1 ? (
+                <div className="space-y-1 text-left">
+                  <p className="galaxy-dialer__label" id="galaxy-dialer-type-label">Lead type</p>
+                  <Select value={chosen} onValueChange={setCampaign}>
+                    <SelectTrigger className="galaxy-dialer__select w-44" aria-labelledby="galaxy-dialer-type-label"><SelectValue /></SelectTrigger>
+                    <SelectContent>{typeChoices.map((id) => <SelectItem key={id} value={id}>{LEAD_TYPES[parseCampaign(id).type ?? ""] ?? "All leads"}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => setStarted(true)}>
                 {reach === "checking" ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
                 {reach === "checking" ? "Checking connection" : "Start dialing"}
               </Button>

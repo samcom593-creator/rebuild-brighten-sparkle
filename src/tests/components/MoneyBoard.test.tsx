@@ -3,6 +3,11 @@
  * all on 6 months advance. Don't tell them they're on 6 month advance", and "add in how much money I'm on pace
  * for ... its own graph". The advance length reaches the page only for the owner; every other reader gets
  * amounts and no formula that names it.
+ *
+ * Later the same day: "give it an option to show what the full amount is, and then in smaller text put the
+ * advance". Every big figure is the full first year (premium x rate); the small "Advance $X" under it is what is
+ * paid up front plus later months. The word "advance" is fine everywhere now; its LENGTH still never reaches an
+ * agent or the top board.
  */
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -38,8 +43,8 @@ const OWNER_RECENT = [{ d: "2026-12-01", kind: "direct", seller: "a", via: null,
 
 const mount = (data: MoneyBoardData) => render(<MemoryRouter><MoneyBoardView data={data} /></MemoryRouter>);
 const page = () => document.body.textContent ?? "";
-/** Anything that would tell a reader the advance or its length. (A bare "11/12" is a date on the day chart.) */
-const ADVANCE = /advance|×\s*\d+\s*\/\s*12|of 12 months|\d+-month|months? \d+ to 12/i;
+/** Anything that would tell a reader the advance length. (A bare "11/12" is a date on the day chart.) */
+const ADVANCE = /×\s*\d+\s*\/\s*12|of 12 months|\d+-month|\d+-mo\b|months? \d+ to 12/i;
 
 describe("money board for an agent", () => {
   it("never names the advance or its length, on any view", () => {
@@ -53,16 +58,27 @@ describe("money board for an agent", () => {
     expect(page()).not.toMatch(ADVANCE);
   });
 
+  it("headlines the full first year with the advance in small print under it", () => {
+    mount(board({}, AGENT_ROWS, AGENT_RECENT));
+    // December: $1,200 x 80% = $960 own + $2,000 x 20% = $400 override = $1,360 for the year.
+    // Paid up front: $480 + $200, plus $80 of a later month on an earlier deal = $760.
+    expect(screen.getByTestId("money-hero-advance")).toHaveTextContent("Advance $760");
+    expect(screen.getAllByText("$1,360").length).toBeGreaterThan(0);
+    expect(screen.getByText("Advance $560")).toBeInTheDocument(); // direct tile: $480 + $80
+    expect(screen.getByTestId("money-pace-advance")).toHaveTextContent(/^Advance \$/);
+  });
+
   it("says how a deal pays without a formula, and marks later-month money as from earlier deals", () => {
     mount(board({}, AGENT_ROWS, AGENT_RECENT));
     const how = within(screen.getByRole("region", { name: "How you get paid" }));
-    expect(how.getByText(/Each deal pays you when it posts, then month by month while the policy stays in force/)).toBeInTheDocument();
+    expect(how.getByText(/Each deal pays you an advance when it posts, then month by month while the policy stays in force/)).toBeInTheDocument();
     expect(how.queryByText(/Annual premium ×/)).not.toBeInTheDocument();
-    // December: one deal, $480 when it posted, plus $80 from an earlier deal. The later month is not a second deal.
-    expect(screen.getByText("1 deal · $1,200 premium · $80 from earlier deals")).toBeInTheDocument();
+    // December: one deal. The later month of an earlier deal is in the advance, never a second deal.
+    expect(screen.getByText("1 deal · $1,200 premium · advance includes $80 from earlier deals")).toBeInTheDocument();
     const latest = within(screen.getByRole("region", { name: "Latest money" }));
     expect(latest.getByText("12/1 · Ethos · $1,200 premium")).toBeInTheDocument();
-    expect(latest.getByText("+$480")).toBeInTheDocument();
+    expect(latest.getByText("+$960")).toBeInTheDocument();
+    expect(latest.getByText("Advance $480")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Overrides" })).getByText("$2,000 premium · 1 deal · you keep 20%")).toBeInTheDocument();
   });
 
@@ -72,8 +88,9 @@ describe("money board for an agent", () => {
       ["2026-12-01", "would_pay", "a", null, 1, 1200, 70, 420],
     ], AGENT_RECENT));
     expect(page()).not.toMatch(ADVANCE);
-    expect(screen.getByText(/up front to a licensed agent with an Ethos contract/)).toBeInTheDocument();
-    expect(screen.getByText("What a licensed agent with an Ethos contract is paid as the same deals post")).toBeInTheDocument();
+    expect(screen.getByText(/in the first year to a licensed agent with an Ethos contract \(advance \$420\)/)).toBeInTheDocument();
+    expect(screen.getByText("What a licensed agent with an Ethos contract makes in the first year on the same deals")).toBeInTheDocument();
+    expect(screen.getAllByText("$840").length).toBeGreaterThan(0); // $1,200 x 70% for the year
   });
 });
 
@@ -83,17 +100,23 @@ describe("money board for the owner", () => {
     const how = within(screen.getByRole("region", { name: "How you get paid" }));
     expect(how.getByText("9 of 12 months")).toBeInTheDocument();
     expect(how.getByText(/owner view, agents are never shown this/)).toBeInTheDocument();
-    expect(how.getByText(/Annual premium × 125% × 9\/12 when the deal posts\. A \$1,200 policy pays you/)).toBeInTheDocument();
+    expect(how.getByText(/Annual premium × 125% for the first year; × 9\/12 when the deal posts\. A \$1,200 policy is/)).toBeInTheDocument();
+    expect(how.getByText("$1,500")).toBeInTheDocument();
     expect(how.getByText("$1,125")).toBeInTheDocument();
     expect(how.getByText(/Team premium × \(your 125% minus your direct report's Ethos rate\) × 9\/12 up front/)).toBeInTheDocument();
     expect(how.getByText(/Months 10 to 12 land one at a time, only on policies a carrier record or the deal shows in force/)).toBeInTheDocument();
     const overrides = within(screen.getByRole("region", { name: "Overrides" }));
-    expect(overrides.getByText("$4,000 premium · 2 deals · 125% − 80% = 45% × 9/12 · +$50 later months")).toBeInTheDocument();
-    expect(overrides.getAllByText("$1,400")).toHaveLength(2); // the panel total and Riley's line: $1,350 up front + $50 later
-    // The top board is built to be screenshotted and posted: it carries no advance, even on the owner's own screen.
+    expect(overrides.getByText("$4,000 premium · 2 deals · 125% − 80% = 45% · advance has +$50 later months")).toBeInTheDocument();
+    expect(overrides.getAllByText("$1,800")).toHaveLength(2); // the panel total and Riley's line: $4,000 x 45% for the year
+    expect(overrides.getAllByText("9-mo advance $1,400")).toHaveLength(2); // $1,350 up front + $50 later
+    // The top board is built to be screenshotted and posted: full year and "Advance $X", never the length.
     expect(screen.getByText("1 deal · $1,200 premium")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Your money" }).textContent ?? "").not.toMatch(ADVANCE);
-    expect(within(screen.getByRole("region", { name: "Latest money" })).getByText("12/1 · Ethos · $1,200 premium × 125% × 9/12")).toBeInTheDocument();
+    expect(screen.getByTestId("money-hero-advance")).toHaveTextContent("Advance $2,525");
+    const latest = within(screen.getByRole("region", { name: "Latest money" }));
+    expect(latest.getByText("12/1 · Ethos · $1,200 premium × 125%")).toBeInTheDocument();
+    expect(latest.getByText("+$1,500")).toBeInTheDocument();
+    expect(latest.getByText("9-mo advance $1,125")).toBeInTheDocument();
   });
 
   it("reads a direct report with only later-month money as earlier deals, not as $0 of premium", () => {
@@ -107,7 +130,8 @@ describe("money board for the owner", () => {
     mount({ ...board({ advance_months: 6 }, AGENT_ROWS, AGENT_RECENT), viewingOther: true });
     const how = within(screen.getByRole("region", { name: "How you get paid" }));
     expect(how.getByText("6 of 12 months")).toBeInTheDocument();
-    expect(how.getByText(/Annual premium × 80% × 6\/12 when the deal posts/)).toBeInTheDocument();
+    expect(how.getByText(/Annual premium × 80% for the first year; × 6\/12 when the deal posts/)).toBeInTheDocument();
+    expect(how.getByText("$960")).toBeInTheDocument();
     expect(how.getByText("$480")).toBeInTheDocument();
     expect(how.getByText(/Months 7 to 12 land one at a time/)).toBeInTheDocument();
   });
@@ -138,8 +162,9 @@ describe("later months with no carrier record", () => {
     const without = board({ pct: 125, pct_used: 125, advance_months: 9 }, OWNER_ROWS, OWNER_RECENT);
     expect(withNote.rows).toEqual(without.rows);
     mount(withNote);
-    // December for the owner: $1,125 own deal + $1,350 override + $50 later month, with or without the note.
-    expect(screen.getAllByText("$2,525").length).toBeGreaterThan(0);
+    // December for the owner: $1,500 own deal + $1,800 override for the year; up front $1,125 + $1,350 + $50 later.
+    expect(screen.getAllByText("$3,300").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("money-hero-advance")).toHaveTextContent("Advance $2,525");
   });
 
   it("stays off an agent's page even if a payload carried it", () => {
@@ -154,16 +179,18 @@ describe("on pace for", () => {
   it("has its own panel and graph: what is in, where the month finishes, and last month beside it", () => {
     mount(board({ pct: 125, pct_used: 125, advance_months: 9 }, OWNER_ROWS, OWNER_RECENT));
     const pace = within(screen.getByRole("region", { name: "On pace for" }));
-    // December so far $2,525. The last 30 days hold $3,200 over 22 work days ($145.45 a day); 17 work days are left.
-    expect(pace.getByText("$4,998")).toBeInTheDocument();
+    // Full year. December so far $3,300. The last 30 days hold $4,200 over 22 work days ($190.91 a day); 17 work days are left.
+    expect(pace.getByText("$6,545")).toBeInTheDocument();
     expect(pace.getByText("in December 2026")).toBeInTheDocument();
-    expect(pace.getByRole("img", { name: "December 2026 running total: $2,525 in so far, on pace for $4,998. November 2026 finished at $675." })).toBeInTheDocument();
-    expect(pace.getByText("On pace $4,998 by Dec 31")).toBeInTheDocument();
+    expect(pace.getByRole("img", { name: "December 2026 running total: $3,300 in so far, on pace for $6,545. November 2026 finished at $900." })).toBeInTheDocument();
+    expect(pace.getByText("On pace $6,545 by Dec 31")).toBeInTheDocument();
     expect(pace.getByText("Nov by day 8 $0")).toBeInTheDocument();
-    expect(pace.getByText("+$4,323 vs November 2026")).toBeInTheDocument();
+    expect(pace.getByText("+$5,645 vs November 2026")).toBeInTheDocument();
     for (const fact of ["This year", "Next 12 months", "November 2026", "Per work day"]) expect(pace.getByText(fact)).toBeInTheDocument();
-    expect(pace.getAllByText("$145")).toHaveLength(2); // in the sentence and as its own fact
-    expect(pace.getByText("$37,964")).toBeInTheDocument(); // 261 work days in the next twelve months
+    expect(pace.getAllByText("$191")).toHaveLength(2); // in the sentence and as its own fact
+    expect(pace.getByText("$49,827")).toBeInTheDocument(); // 261 work days in the next twelve months
+    // The same pace on what is paid up front: $2,525 in, $3,200 over the last 30 days, 17 work days left.
+    expect(pace.getByTestId("money-pace-advance")).toHaveTextContent("Advance $4,998");
   });
 
   it("follows the Earned / After chargebacks switch and reads out any day", () => {

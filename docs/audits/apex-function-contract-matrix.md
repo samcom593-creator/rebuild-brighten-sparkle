@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-08T15:08:18.843Z
-Repository: `/Users/samjames/projects/galaxy-ask-hype`
+Generated: 2026-12-10T02:59:14.569Z
+Repository: `/Users/samjames/projects/galaxy-dialer-billing`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **269**
-- Configured in `config.toml`: **270**
+- Total Local Edge Functions: **271**
+- Configured in `config.toml`: **272**
 - Invoked Edge Functions in Source: **104**
-- Invoked RPC Calls in Source: **418**
-- SQL Functions in Migrations: **1334**
+- Invoked RPC Calls in Source: **449**
+- SQL Functions in Migrations: **1406**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -93,6 +93,7 @@ Repository: `/Users/samjames/projects/galaxy-ask-hype`
 | `detect-ghosted-applicants` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `detect-inactive-agents` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `detect-production-gaps` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `dialer-hook` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `discord-webhook-notify` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `ethos-consumer-campaign` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `ethos-sheet-sync` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -252,6 +253,7 @@ Repository: `/Users/samjames/projects/galaxy-ask-hype`
 | `simple-login` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `siri-command` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `site-shell-watch` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `slack-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-announce` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-identity-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-integration-health` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -293,6 +295,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **418**
-- Also declared in this commit's migrations: **410**
+- Invoked RPCs: **449**
+- Also declared in this commit's migrations: **441**
 - Declared only in the database: **8**

@@ -365,9 +365,9 @@ export default function GetLicensed() {
                 {ONBOARDING_VIDEO.description}
               </p>
               <div className="mt-5 rounded-lg border border-border/40 bg-muted/15 p-3">
-                <p className="text-xs font-semibold text-foreground">What this locks in</p>
+                <p className="text-xs font-semibold text-foreground">What this covers</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Your course login, licensing milestones and the Monday team meeting.
+                  Where to sign in, when to show up, your first week and where the training lives.
                 </p>
               </div>
             </div>
@@ -611,7 +611,7 @@ export default function GetLicensed() {
               </div>
               <p className="text-sm text-muted-foreground">
                 {isLicensed
-                  ? "You're cleared. Book your onboarding call — contracting starts the same day."
+                  ? "You're cleared. Watch your onboarding video, then start contracting the same day."
                   : "Preview of the activation path once your license is issued."}
               </p>
             </div>
@@ -653,9 +653,9 @@ export default function GetLicensed() {
                 5
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Book Onboarding Call</p>
+                <p className="text-sm font-semibold">Watch Onboarding Video</p>
                 <p className="text-xs text-muted-foreground">
-                  Get contracted
+                  Five minutes
                 </p>
               </div>
             </li>
@@ -664,7 +664,7 @@ export default function GetLicensed() {
           <GradientButton asChild className="w-full h-12 sm:h-14 text-sm sm:text-base" size="lg">
             <a href={onboardingCallUrl} target="_blank" rel="noopener noreferrer">
               <Calendar className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
-              Book Your Onboarding Call
+              Watch Your Onboarding Video
               <ArrowRight className="h-4 w-4 ml-auto" />
             </a>
           </GradientButton>

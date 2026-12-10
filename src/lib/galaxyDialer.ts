@@ -32,8 +32,11 @@ const STATE_NAMES: Record<string, string> = {
 /** Every state the dialer can hold a campaign for, in code order. */
 export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
 
-/** Lead types, as the dialer's campaign suffix names them (GXTXVET). Built from ReadyMode's list names. */
-export const LEAD_TYPES: Record<string, string> = { VET: "Veterans", FEX: "Final expense", GEN: "General", BEN: "Beneficiary" };
+/**
+ * Lead types, as the dialer's campaign suffix names them (GXTXVET). Built from ReadyMode's list names.
+ * MTG = mortgage protection (ReadyMode "Mortgage" list + Sam's mortgage sheets); Sam 12-10: "i dont see mortgage leads as a option".
+ */
+export const LEAD_TYPES: Record<string, string> = { VET: "Veterans", FEX: "Final expense", GEN: "General", BEN: "Beneficiary", MTG: "Mortgage" };
 export const LEAD_TYPE_CODES: readonly string[] = Object.keys(LEAD_TYPES);
 
 /**

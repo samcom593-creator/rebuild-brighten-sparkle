@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { expandOptions, optionLabel, poolLeads } from "@/lib/galaxyDialer";
+import { campaignLabel, expandOptions, optionLabel, parseCampaign, poolLeads } from "@/lib/galaxyDialer";
 
 describe("smart pool lead options", () => {
   it("none ticked means every type and grade, never policyholders", () => {
     const all = expandOptions([]);
-    expect(all).toHaveLength(16);
+    expect(all).toHaveLength(20);
     expect(all).toContain("VETA");
     expect(all).not.toContain("POL");
   });
@@ -18,5 +18,10 @@ describe("smart pool lead options", () => {
     expect(optionLabel("POL")).toBe("Policyholders");
     expect(poolLeads({ TX: { VETA: 10, POL: 3 }, OH: { VETA: 5 } }, ["TX", "OH"], ["VETA", "POL"])).toBe(18);
     expect(poolLeads(null, ["TX"], ["VETA"])).toBe(0);
+  });
+  it("mortgage leads are their own lead type (GXVAMTG)", () => {
+    expect(parseCampaign("GXVAMTG")).toEqual({ state: "VA", type: "MTG" });
+    expect(campaignLabel("GXVAMTG")).toBe("Virginia · Mortgage");
+    expect(expandOptions(["MTG"]).sort()).toEqual(["MTGA", "MTGB", "MTGC", "MTGD"]);
   });
 });

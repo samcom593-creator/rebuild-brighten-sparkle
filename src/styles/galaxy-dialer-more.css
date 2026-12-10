@@ -131,3 +131,25 @@
 li.galaxy-dialer__type { cursor: default; }
 li.galaxy-dialer__type:hover { transform: none; border-color: rgb(255 255 255 / 0.22); }
 li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
+/* Fix my dialer */
+.gfx { position: absolute; inset: auto 0.75rem 0.75rem auto; z-index: 30; width: min(34rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow: auto; display: grid; gap: 0.7rem; border-radius: 1rem; border: 1px solid hsl(var(--gx-red) / 0.7); background: #0b0304; box-shadow: 0 20px 60px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06) inset; padding: 0.9rem 1rem 1rem; color: #fff; }
+.gfx__head { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #ff5a5a; }
+.gfx__x { margin-left: auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); background: none; color: #fff; }
+.gfx__lead { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.72); }
+.gfx__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
+.gfx__btn { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: center; text-align: left; padding: 0.65rem 0.8rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.16); background: rgb(255 255 255 / 0.04); color: #fff; font: inherit; cursor: pointer; transition: border-color 120ms ease, transform 120ms ease; }
+.gfx__btn:hover:not(:disabled) { border-color: #fff; transform: translateY(-1px); }
+.gfx__btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.gfx__btn > svg { grid-row: 1 / span 2; color: #ff5a5a; }
+.gfx__btn b { font-size: 0.9rem; font-weight: 900; }
+.gfx__btn small { font-size: 0.74rem; line-height: 1.25; color: rgb(255 255 255 / 0.68); }
+.gfx__meter { grid-column: 1 / -1; display: block; height: 0.5rem; margin-top: 0.4rem; border-radius: 999px; background: rgb(255 255 255 / 0.1); overflow: hidden; }
+.gfx__meter span { display: block; height: 100%; background: linear-gradient(90deg, #39f58f, #ffd13b 70%, #ff5a5a); transition: width 80ms linear; }
+.gfx__tell { display: grid; gap: 0.4rem; }
+.gfx__tell label { display: grid; }
+.gfx__tell label b { font-size: 0.85rem; font-weight: 900; }
+.gfx__tell label small { font-size: 0.74rem; color: rgb(255 255 255 / 0.68); }
+.gfx__tell textarea { width: 100%; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.2); background: rgb(255 255 255 / 0.05); color: #fff; padding: 0.5rem 0.65rem; font: inherit; font-size: 0.85rem; resize: vertical; }
+.gfx__send { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid #ff5a5a; background: hsl(var(--gx-red) / 0.18); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.gfx__send:disabled { opacity: 0.45; }
+.gfx__said { margin: 0; font-size: 0.85rem; font-weight: 700; color: #39f58f; }

@@ -307,7 +307,7 @@ describe("galaxyDialer leads and seats", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
     expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
     expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST")).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("1,400 leads loaded in Ohio, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.");
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("1,400 leads loaded in Ohio, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.");
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {

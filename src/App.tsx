@@ -137,11 +137,13 @@ const BuildersDashboard = lazy(() => import("./pages/BuildersDashboard"));
 const DashboardApplicants = lazy(() => import("./pages/DashboardRecruiting"));
 const DashboardAccounts = lazy(() => import("./pages/DashboardAccounts"));
 const Storefront = lazy(() => import("./pages/Storefront"));
+const AgencyPartners = lazy(() => import("./pages/AgencyPartners"));
 const XcelPipeline = lazy(() => import("./pages/XcelPipeline"));
 const DashboardCRM = lazy(() => import("./pages/DashboardCRM"));
 const RecruitingLinks = lazy(() => import("./pages/RecruitingLinks"));
 const ContentAccessGate = lazy(() => import("./components/content/ContentAccessGate").then((m) => ({ default: m.ContentAccessGate })));
 const CallLab = lazy(() => import("./pages/CallLab"));
+const CallRecordings = lazy(() => import("./pages/CallRecordings"));
 const CallLabLive = lazy(() => import("./pages/CallLabLive"));
 const CallLabReport = lazy(() => import("./pages/CallLabReport"));
 const DashboardAgedLeads = lazy(() => import("./pages/DashboardAgedLeads"));
@@ -189,6 +191,7 @@ const PurchaseLeads = lazy(() => import("./pages/PurchaseLeads"));
 const LeadsLanding = lazy(() => import("./pages/LeadsLanding"));
 const CallCenter = lazy(() => import("./pages/CallCenter"));
 const GalaxyDialer = lazy(() => import("./pages/GalaxyDialer"));
+const GalaxyDialerAnalytics = lazy(() => import("./pages/GalaxyDialerAnalytics"));
 // v9 Wave A complaint #2: LeadCenter no longer mounted; /dashboard/leads redirects.
 // const LeadCenter = lazy(() => import("./pages/LeadCenter"));
 const RecruiterDashboard = lazy(() => import("./pages/RecruiterDashboard"));
@@ -560,6 +563,10 @@ const App = () => (
                   <Route path="/leads" element={<LeadsLanding />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/storefront" element={<Storefront />} />
+                  {/* Agency owners: plug a whole agency into Galaxy (Sam 2026-12-09). */}
+                  <Route path="/agency" element={<AgencyPartners />} />
+                  <Route path="/agencies" element={<AgencyPartners />} />
+                  <Route path="/partners" element={<AgencyPartners />} />
                   <Route path="/get-leads" element={<LeadsLanding />} />
                   <Route path="/dialer" element={<LeadsLanding />} />
                   <Route path="/data-deletion" element={<DataDeletion />} />
@@ -637,6 +644,8 @@ const App = () => (
                   {/* §11: the Content page (approval queue + invite list) is the Launch Board's Queue tab now. Single hop. */}
                   <Route path="/dashboard/content" element={<LegacyWorkspaceRedirect to="/dashboard/launch-board?tab=queue" />} />
                     <Route path="/dashboard/call-lab" element={<ProtectedRoute><CallLab /></ProtectedRoute>} />
+                    {/* Learn > My recordings / Team recordings: call_recordings_list() scopes the rows, call_audio_for() the audio. */}
+                    <Route path="/dashboard/recordings" element={<ProtectedRoute><CallRecordings /></ProtectedRoute>} />
                     <Route path="/dashboard/call-lab/live/:id" element={<ProtectedRoute><CallLabLive /></ProtectedRoute>} />
                     <Route path="/dashboard/call-lab/report/:id" element={<ProtectedRoute><CallLabReport /></ProtectedRoute>} />
                     <Route path="/dashboard/contracting" element={<ProtectedRoute requireAdmin><CarrierContracts /></ProtectedRoute>} />
@@ -785,6 +794,8 @@ const App = () => (
                     <Route path="/dashboard/call-center" element={<ProtectedRoute><CallCenter /></ProtectedRoute>} />
                     {/* MP-311 pilot: the dialer framed in the portal. /dialer stays the public leads page. */}
                     <Route path="/dashboard/dialer" element={<ProtectedRoute><GalaxyDialer /></ProtectedRoute>} />
+                    {/* Owner's floor analytics. The RPC behind it is owner-only; the route gate is belt and braces. */}
+                    <Route path="/dashboard/dialer-analytics" element={<ProtectedRoute requireAdmin><GalaxyDialerAnalytics /></ProtectedRoute>} />
                      {/* v9 Wave A complaint #2: /dashboard/leads is retired, and so are
                          /dashboard/inbound-leads and /dashboard/inbound further down. All three
                          land on the old command center at /dashboard/admin, where their former

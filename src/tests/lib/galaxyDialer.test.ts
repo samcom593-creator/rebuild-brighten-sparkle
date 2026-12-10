@@ -6,6 +6,8 @@ import {
   dialerDateTime, dialerLoginFields, fillScript, formatCallClock, leadAge, leadName, plainAlert, postDialerLogin, scriptForScreen, sendDialerCommand, spokenName,
   type DialerState, type DialerStatus,
   campaignStanding,
+  campaignStates,
+  dropUntypedCampaigns,
   countAge,
   leadsNote,
   noRealLeads,
@@ -23,6 +25,11 @@ describe("galaxyDialer", () => {
     expect(campaignLabel("GXAZ")).toBe("Arizona");
     expect(campaignLabel("GXSC")).toBe("South Carolina");
     expect(campaignLabel("GXTEST")).toBe("Test line");
+    expect(campaignLabel("GXTXVET")).toBe("Texas · Veterans");
+    expect(campaignLabel("GXTXZZZ")).toBe("Texas");
+    expect(campaignLabel("GXQQ")).toBe("GXQQ");
+    expect(dropUntypedCampaigns(["GXTX", "GXTXVET", "GXFL", "GXTEST"])).toEqual(["GXTXVET", "GXFL", "GXTEST"]);
+    expect(campaignStates(["GXTXVET", "GXTXFEX", "GXFL", "GXTEST"])).toEqual(["TX", "FL"]);
     expect(campaignLabel("OTHER")).toBe("OTHER");
   });
 
@@ -298,13 +305,14 @@ describe("galaxyDialer leads and seats", () => {
 
   it("says plainly when a campaign has nothing to dial", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
+    expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
     expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST")).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("No leads left to call in Ohio right now. All 1,400 have been called or are outside calling hours, so nothing will ring.");
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("1,400 leads loaded in Ohio, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.");
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "1,250 leads ready to call in Arizona." });
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ")?.text).toBe("1 lead ready to call in Arizona.");
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "907 leads loaded in Arizona · 1,250 queued to ring next." });
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ")?.text).toBe("5 leads loaded in Arizona · 1 queued to ring next.");
     expect(leadsNote({ ...fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), fresh: false }, "GXAZ")).toBeNull();
     expect(leadsNote(fresh([]), "GXAZ")).toBeNull();
     expect(leadsNote({ ok: false }, "GXAZ")).toBeNull();
@@ -328,6 +336,7 @@ describe("galaxyDialer leads and seats", () => {
     expect(seatNow(seat, at)).toEqual({ tone: "live", text: "On a call 2:13" });
     expect(seatNow({ ...seat, status: "ready", status_at: "2026-12-09T22:59:30Z" }, at).text).toBe("Waiting for a call 0:30");
     expect(seatNow({ ...seat, status: "paused" }, at)).toEqual({ tone: "idle", text: "Signed in, paused" });
+    expect(seatNow({ ...seat, status: "paused", status_at: "2026-12-09T20:00:00Z" }, at).text).toBe("Seat on. Not signed in");
     expect(seatNow({ ...seat, status: "offline" }, at).text).toBe("Seat on. Not signed in");
     expect(seatNow({ ...seat, status: "offline", campaigns: [] }, at).text).toBe("Seat on. Opens when their state has leads");
     expect(seatNow({ ...seat, on: false }, at)).toEqual({ tone: "off", text: "Seat off" });

@@ -24,6 +24,8 @@ const WRITE = new Set([
   "conversations.create", "conversations.archive", "conversations.unarchive", "conversations.invite",
   "conversations.join", "conversations.setTopic", "conversations.setPurpose", "conversations.rename",
   "chat.postMessage", "chat.update", "chat.delete",
+  // Pin the channel guide (Sam 2026-12-09, #resources).
+  "pins.add", "pins.remove",
 ]);
 
 const json = (body: unknown, status = 200) =>

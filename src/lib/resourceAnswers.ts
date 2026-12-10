@@ -22,6 +22,10 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
   { topic: "Leads", q: "How do I get leads?",
     a: "Check in on Home with \"I'm in lead training\". Your team gets a list of who checked in and sends each group its pack. The leads show up in My Leads.",
     links: [{ label: "Go to Home", to: "/dashboard" }, { label: "Open My Leads", to: "/dashboard/my-leads" }] },
+  // The most common Support Desk ask (12-09): lead packs in named states.
+  { topic: "Leads", q: "How do I get leads in my states?",
+    a: "Your packs follow the states you're licensed in. If Home asks \"Which state are you licensed in?\", answer it and your leads come in those states. Licensed in a new state? Send a lead pack request with the state and it gets added.",
+    links: [{ label: "Go to Home", to: "/dashboard" }, { label: "Lead pack request", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
   { topic: "Leads", q: "My Leads is empty. Why?",
     a: "My Leads only shows leads your team has sent you and that aren't paused. Check in on Home so your team sees you need leads. Worked through everything? Check in again tomorrow.",
     links: [{ label: "Go to Home", to: "/dashboard" }] },

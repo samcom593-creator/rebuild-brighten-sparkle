@@ -519,7 +519,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  return { empty: true, text: `${count(row.leads)} leads loaded in ${where}, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.` };
+  return { empty: true, text: `${count(row.leads)} leads loaded in ${where}, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.` };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };

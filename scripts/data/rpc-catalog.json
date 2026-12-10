@@ -16984,6 +16984,18 @@
         "raw": "p_user_id uuid, p_on boolean"
       }
     ],
+    "galaxy_dialer_report_issue": [
+      {
+        "all": [
+          "p_text"
+        ],
+        "required": [
+          "p_text"
+        ],
+        "unnamed": false,
+        "raw": "p_text text"
+      }
+    ],
     "galaxy_owner_dialer_campaign": [
       {
         "all": [

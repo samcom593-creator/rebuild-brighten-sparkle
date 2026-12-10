@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle } from "lucide-react";
+import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
 import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
+import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
 import "@/styles/galaxy-dialer-more.css";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -81,6 +82,7 @@ export default function GalaxyDialer() {
   const [campaign, setCampaign] = useState<string>("");
   const [started, setStarted] = useState(false);
   const [round, setRound] = useState(0);
+  const [fixOpen, setFixOpen] = useState(false);
   const [engineShown, setEngineShown] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, isAdmin } = useAuth();
@@ -169,6 +171,8 @@ export default function GalaxyDialer() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
+          <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
+          <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => setFixOpen((o) => !o)} aria-expanded={fixOpen}><Wrench className="size-3.5" aria-hidden />Fix my dialer</button>
           {live ? (
             <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={fullscreen ? leaveFull : goFull} aria-pressed={fullscreen}>
               {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}
@@ -177,7 +181,6 @@ export default function GalaxyDialer() {
           {isAdmin ? (
             <>
               <Link to="/dashboard/dialer-analytics" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><BarChart3 className="size-3.5" aria-hidden />Analytics</Link>
-              <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
               <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
                 <Users className="size-3.5" aria-hidden />Team and leads
               </button>
@@ -185,6 +188,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
+      {fixOpen ? <GalaxyFixKit session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} /> : null}
       {body}
       {isAdmin ? (
         <Dialog open={menuOpen} onOpenChange={setMenuOpen}>

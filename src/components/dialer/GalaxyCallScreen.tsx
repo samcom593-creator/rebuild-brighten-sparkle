@@ -30,8 +30,7 @@ import {
   type DialerCommand,
   type LeadCard,
   type PendingMove,
-  type LeadsNote,
-} from "@/lib/galaxyDialer";
+  type LeadsNote, LEAD_TYPES, parseCampaign } from "@/lib/galaxyDialer";
 import { formatPhoneDisplay } from "@/lib/phone";
 
 type Props = {
@@ -286,7 +285,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const theirTime = leadLocalTime(stateCode, new Date(now));
   const street = (info?.address ?? "").trim();
   const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
-  const leadKind = leadTypeLabel(info?.lead_type);
+  const leadKind = leadTypeLabel(info?.lead_type) ?? (lead?.campaign ? LEAD_TYPES[parseCampaign(lead.campaign).type ?? ""] ?? null : null);
   const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
   // The script names their state and city; when the dialer did not send them, the lead file fills them in.
   const scriptLead = useMemo(() => (lead ? { ...lead, city: city || lead.city, state: stateCode || lead.state } : lead), [lead, city, stateCode]);

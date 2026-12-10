@@ -307,7 +307,7 @@ describe("galaxyDialer leads and seats", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
     expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
     expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST")).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("No leads left to call in Ohio right now. All 1,400 have been called or are outside calling hours, so nothing will ring.");
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("1,400 leads loaded in Ohio, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.");
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {
@@ -336,6 +336,7 @@ describe("galaxyDialer leads and seats", () => {
     expect(seatNow(seat, at)).toEqual({ tone: "live", text: "On a call 2:13" });
     expect(seatNow({ ...seat, status: "ready", status_at: "2026-12-09T22:59:30Z" }, at).text).toBe("Waiting for a call 0:30");
     expect(seatNow({ ...seat, status: "paused" }, at)).toEqual({ tone: "idle", text: "Signed in, paused" });
+    expect(seatNow({ ...seat, status: "paused", status_at: "2026-12-09T20:00:00Z" }, at).text).toBe("Seat on. Not signed in");
     expect(seatNow({ ...seat, status: "offline" }, at).text).toBe("Seat on. Not signed in");
     expect(seatNow({ ...seat, status: "offline", campaigns: [] }, at).text).toBe("Seat on. Opens when their state has leads");
     expect(seatNow({ ...seat, on: false }, at)).toEqual({ tone: "off", text: "Seat off" });

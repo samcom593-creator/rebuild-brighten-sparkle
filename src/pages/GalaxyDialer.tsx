@@ -90,7 +90,8 @@ export default function GalaxyDialer() {
   const shellRef = useRef<HTMLElement>(null);
   const posted = useRef(false);
   const fill = useFillHeight(shellRef);
-  // Full screen (Sam, 2026-12-09: "the small window is just not convenient"). Asked for on Start, a pill toggles it after.
+  // Full screen (Sam, 2026-12-09: "the small window is just not convenient"). Optional: the pill turns it on/off.
+  // Start no longer forces it (Sam 2026-12-09 night: "shouldn't have to be forced full screen").
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);
@@ -269,7 +270,7 @@ export default function GalaxyDialer() {
                   </Select>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => { setStarted(true); goFull(); }}>
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => setStarted(true)}>
                 {reach === "checking" ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
                 {reach === "checking" ? "Checking connection" : "Start dialing"}
               </Button>

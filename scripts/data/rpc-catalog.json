@@ -9424,6 +9424,26 @@
         "raw": "p_earners uuid[] DEFAULT NULL::uuid[]"
       }
     ],
+    "galaxy_my_dialer_dial_check": [
+      {
+        "all": [
+          "p_phone"
+        ],
+        "required": [
+          "p_phone"
+        ],
+        "unnamed": false,
+        "raw": "p_phone text"
+      }
+    ],
+    "galaxy_my_dialer_recent_calls": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "galaxy_my_dialer_session": [
       {
         "all": [],

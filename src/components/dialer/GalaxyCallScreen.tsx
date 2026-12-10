@@ -672,6 +672,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           <div className="gcs__personscroll">
             <p className="gcs__live"><i aria-hidden />On the line<span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
             <h2 className="gcs__name">{leadName(lead)}</h2>
+            {/* Sam 12-10: "it doesn't show the phone number to call". The number sits under the name, big, so the agent
+                can read it back or redial it by hand; the Phone tile below stays for the full card. */}
+            {lead?.phone_number ? <p className="gcs__number" aria-label="Their number">{formatPhoneDisplay(lead.phone_number)}</p> : null}
             {history?.flag ? (
               <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
                 <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}
@@ -785,7 +788,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     if (view === "incall") {
       line = (
         <>
-          <p className="gcs__mini-line"><i className="gcs__mini-dot" aria-hidden /><span>On the line</span><b>{leadName(lead) || "Caller"}</b><span className="gcs__timer">{formatCallClock(callSec)}</span></p>
+          <p className="gcs__mini-line"><i className="gcs__mini-dot" aria-hidden /><span>On the line</span><b>{leadName(lead) || "Caller"}</b>{lead?.phone_number ? <span className="gcs__mini-number">{formatPhoneDisplay(lead.phone_number)}</span> : null}<span className="gcs__timer">{formatCallClock(callSec)}</span></p>
           {onHold ? <p className="gcs__mini-note">On hold. They cannot hear you.</p> : null}
           {muted ? <p className="gcs__mini-note gcs__mini-note--warn">You are muted. They cannot hear you.</p> : null}
           {helper ? <p className="gcs__mini-note">{helper.name} is on with you.</p> : null}

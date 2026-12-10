@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
+import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import "@/styles/galaxy-dialer-more.css";
@@ -131,6 +131,47 @@ function SeatToday({ seat }: { seat: FloorSeat }) {
   );
 }
 
+/**
+ * Live floor (Sam 12-10: "very cluttered, make tracking agents easy"): only the people signed in right now, one line
+ * each, busiest first. Red = look at this one (paused 10 min+, or stuck saving an outcome 2 min+).
+ */
+function LiveFloor({ seats, now, fresh }: { seats: FloorSeat[]; now: number; fresh: boolean }) {
+  const rows = liveFloor(seats, now, fresh);
+  const count = (g: string) => rows.filter((r) => r.group === g).length;
+  return (
+    <section aria-labelledby="gdm-live" className="gdl">
+      <h3 id="gdm-live" className="gdm__h">Live floor<small>{rows.length === 0 ? "Nobody is signed in to the dialer right now." : `${count("call")} on a call · ${count("wait")} waiting · ${count("wrap")} saving · ${count("paused")} paused`}</small></h3>
+      {rows.length ? (
+        <ul className="gdl__rows">
+          {rows.map((r) => {
+            const day = seatDay(r.seat);
+            const look = liveNeedsLook(r);
+            const sales = r.seat.sales_today ?? 0;
+            return (
+              <li key={r.seat.user_id} className={`gdl__row gdl__row--${r.group}${look ? " is-look" : ""}`}>
+                <i className="gdl__dot" aria-hidden />
+                <b className="gdl__name">{r.seat.mine ? `${r.seat.name} (you)` : r.seat.name}</b>
+                <span className="gdl__what">{LIVE_LABEL[r.group]}{r.since !== null ? <em>{formatCallClock(r.since)}</em> : null}</span>
+                <span className="gdl__nums">
+                  <span><b>{r.seat.calls_today}</b> calls</span>
+                  <span><b>{r.seat.talks_today ?? 0}</b> talks</span>
+                  {day.perHour !== null ? <span><b>{day.perHour}</b>/hr</span> : null}
+                  {sales > 0 ? <span className="gdl__sale"><b>{sales}</b> {sales === 1 ? "sale" : "sales"}</span> : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+const FOLD_KEY = "galaxy-dialer:owner-open";
+function readFold(): Record<string, boolean> {
+  try { return JSON.parse(window.localStorage.getItem(FOLD_KEY) ?? "{}") as Record<string, boolean>; } catch { return {}; }
+}
+
 export function GalaxyDialerOwnerMenu() {
   const cache = useQueryClient();
   const floor = useQuery({ queryKey: KEY, queryFn: () => call("galaxy_owner_dialer_floor"), refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
@@ -170,6 +211,15 @@ export function GalaxyDialerOwnerMenu() {
   const [find, setFind] = useState("");
   // The smart pool line feeds every agent; switching it off takes a second tap.
   const [poolOffAsk, setPoolOffAsk] = useState(false);
+  // Seats and leads fold away so the Live floor leads the menu; each remembers whether the owner left it open.
+  const [open, setOpen] = useState<Record<string, boolean>>(() => readFold());
+  const fold = (key: string) => (e: SyntheticEvent<HTMLDetailsElement>) => {
+    const next = { ...open, [key]: e.currentTarget.open };
+    if (next[key] === open[key]) return;
+    setOpen(next);
+    // empty-catch-allow:storage-blocked (private mode): the fold still works for this visit, nothing to report
+    try { window.localStorage.setItem(FOLD_KEY, JSON.stringify(next)); } catch { /* private mode: still works for this visit */ }
+  };
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
@@ -186,7 +236,9 @@ export function GalaxyDialerOwnerMenu() {
   }
   const data = floor.data;
   // GXPOOL is the smart pool line every agent dials from, not a state: it gets its own row, never a state tile.
-  const poolLine = data.campaigns.find((c) => c.id === "GXPOOL") ?? null;
+  // Retired 12-10 14:20: the pool could only dial manual (every ring-out and voicemail reached the agent). It shows only
+  // while dialer_pool.live is true, so nobody switches an empty line back on from here.
+  const poolLine = pool.data?.live ? data.campaigns.find((c) => c.id === "GXPOOL") ?? null : null;
   const states = data.campaigns.filter((c) => c.id !== "GXTEST" && c.id !== "GXPOOL");
   const test = data.campaigns.find((c) => c.id === "GXTEST");
   const team = data.seats.filter((s) => s.can_switch);
@@ -228,24 +280,21 @@ export function GalaxyDialerOwnerMenu() {
       <p className={data.fresh ? "gdm__age" : "gdm__age gdm__age--old"}>
         The dialer's own numbers, {countAge(data.taken_at, now)}.{data.fresh ? "" : " The dialer has not answered since, so these may be out of date."}
       </p>
-      <ul className="gdm__stats" aria-label="The floor right now">
-        <li><b>{team.filter((s) => s.on).length}</b><span>seats on</span></li>
+      <ul className="gdm__stats" aria-label="The floor today">
         <li className={data.seats.some((s) => s.status === "incall") ? "is-live" : undefined}><b>{data.seats.filter((s) => s.status === "incall").length}</b><span>on a call</span></li>
-        <li><b>{data.seats.filter((s) => ["incall", "ready", "paused", "dead", "dispo", "saved"].includes(s.status)).length}</b><span>signed in</span></li>
         <li><b>{data.seats.reduce((n, s) => n + s.calls_today, 0).toLocaleString("en-US")}</b><span>calls today</span></li>
         <li><b>{data.seats.reduce((n, s) => n + (s.talks_today ?? 0), 0).toLocaleString("en-US")}</b><span>talks of 1 min+</span></li>
         <li className={data.seats.some((s) => (s.sales_today ?? 0) > 0) ? "is-live" : undefined}><b>{data.seats.reduce((n, s) => n + (s.sales_today ?? 0), 0)}</b><span>sales on the dialer</span></li>
-        <li><b>{totalLeads.toLocaleString("en-US")}</b><span>leads loaded</span></li>
-        <li className={readyNow > 0 ? "is-live" : undefined}><b>{readyNow.toLocaleString("en-US")}</b><span>queued to ring</span></li>
       </ul>
+      <LiveFloor seats={data.seats} now={now} fresh={data.fresh} />
       {noRealLeads(data) ? (
         <p className="gdm__flag" role="status">
           <b>No real leads are loaded yet.</b> Every state list is empty, so only the test line can dial.
         </p>
       ) : null}
 
-      <section aria-labelledby="gdm-team">
-        <h3 id="gdm-team" className="gdm__h">Put people on the dialer<small>{team.filter((s) => s.on).length} of {team.length} seats on · tap On/Off to open or close someone's dialer</small></h3>
+      <details className="gdm__fold" open={open.seats === true} onToggle={fold("seats")} aria-labelledby="gdm-team">
+        <summary><h3 id="gdm-team" className="gdm__h">Seats and switches<small>{team.filter((s) => s.on).length} of {team.length} seats on · tap to open, then On/Off per agent</small></h3></summary>
         <input
           type="search" className="gdm__find" value={find} onChange={(e) => setFind(e.target.value)}
           placeholder={`Find an agent (${others.length + team.length})`} aria-label="Find an agent" autoComplete="off"
@@ -291,10 +340,10 @@ export function GalaxyDialerOwnerMenu() {
           Switching a seat back on clears a no-sale stop and covers an unpaid week.
           {waiting > 0 ? ` ${waiting} ${waiting === 1 ? "seat is" : "seats are"} on and waiting for leads.` : ""}
         </p>
-      </section>
+      </details>
 
-      <section aria-labelledby="gdm-leads">
-        <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {poolLine ? (poolOn ? "smart pool on" : "smart pool OFF") : `${onStates.length} states on`} · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
+      <details className="gdm__fold" open={open.leads === true} onToggle={fold("leads")} aria-labelledby="gdm-leads">
+        <summary><h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {poolLine ? (poolOn ? "smart pool on" : "smart pool OFF") : `${onStates.length} states on`} · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3></summary>
         {poolLine ? (
           <div className={`gdm__pool${poolOn ? " is-on" : " is-off"}`}>
             <p>
@@ -358,7 +407,7 @@ export function GalaxyDialerOwnerMenu() {
         <p className="gdm__note">{poolLine
           ? "Who dials which states is set per seat above (Change). Saved states reach the dialer within 30 seconds."
           : "Tap a state to switch every lead type there on or off, or tap one lead type; the dialer takes it within a minute. \"Queued\" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial."}</p>
-      </section>
+      </details>
 
       <GalaxyDialerOwnerDues />
     </div>

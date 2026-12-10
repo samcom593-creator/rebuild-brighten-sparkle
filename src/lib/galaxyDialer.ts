@@ -651,6 +651,38 @@ export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" |
   return { tone: "idle", text: "Seat on. Not signed in" };
 }
 
+export type LiveGroup = "call" | "wrap" | "wait" | "paused";
+export type LiveRow = { seat: FloorSeat; group: LiveGroup; since: number | null };
+const LIVE_ORDER: Record<LiveGroup, number> = { call: 0, wrap: 1, wait: 2, paused: 3 };
+export const LIVE_LABEL: Record<LiveGroup, string> = { call: "On a call", wrap: "Saving outcome", wait: "Waiting for a call", paused: "Paused" };
+
+/**
+ * Who is signed in right now, for the owner's Live floor (Sam 12-10: "very cluttered, make tracking agents easy").
+ * Busiest first: on a call, saving an outcome, waiting for a call, paused; inside a group the longest in it first.
+ * When the dialer's count is fresh the floor already marks signed-out seats offline, so a long pause still shows
+ * (that is what the owner wants to see). When it is not fresh, the same stale rule as seatNow leaves old rows out.
+ */
+export function liveFloor(seats: FloorSeat[], now: number, fresh: boolean): LiveRow[] {
+  const rows: LiveRow[] = [];
+  for (const seat of seats) {
+    const group: LiveGroup | null = seat.status === "incall" ? "call"
+      : seat.status === "dead" || seat.status === "dispo" || seat.status === "saved" ? "wrap"
+      : seat.status === "ready" ? "wait"
+      : seat.status === "paused" ? "paused" : null;
+    if (!group) continue;
+    const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
+    if (!fresh && since !== null && since > (group === "call" ? 45 : 20) * 60) continue;
+    rows.push({ seat, group, since });
+  }
+  return rows.sort((x, y) => LIVE_ORDER[x.group] - LIVE_ORDER[y.group] || (y.since ?? -1) - (x.since ?? -1) || x.seat.name.localeCompare(y.seat.name));
+}
+
+/** A row the owner should look at: paused 10+ minutes, or stuck on the outcome step 2+ minutes. */
+export function liveNeedsLook(row: LiveRow): boolean {
+  if (row.since === null) return false;
+  return (row.group === "paused" && row.since >= 600) || (row.group === "wrap" && row.since >= 120);
+}
+
 /** Talk time today: "0m", "42m", "1h 05m". */
 export function talkToday(seconds: number): string {
   const m = Math.floor(Math.max(0, seconds) / 60);

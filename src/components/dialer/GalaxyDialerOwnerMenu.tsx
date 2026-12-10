@@ -139,6 +139,8 @@ export function GalaxyDialerOwnerMenu() {
     },
   });
   const [now, setNow] = useState(() => Date.now());
+  // Sam 2026-12-10: 48 seats and no way to find one. Name or login, any part of it.
+  const [find, setFind] = useState("");
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
@@ -158,6 +160,8 @@ export function GalaxyDialerOwnerMenu() {
   const test = data.campaigns.find((c) => c.id === "GXTEST");
   const team = data.seats.filter((s) => s.can_switch);
   const others = data.seats.filter((s) => !s.can_switch);
+  const needle = find.trim().toLowerCase();
+  const seatList = [...others, ...team].filter((s) => !needle || `${s.name} ${s.dialer_user} ${s.states.join(" ")}`.toLowerCase().includes(needle));
   const waiting = team.filter((s) => s.on && s.campaigns.length === 0).length;
   // One tile per state; inside it one chip per lead type. A state that is not split by type yet shows as one chip.
   const groups = new Map<string, FloorCampaign[]>();
@@ -198,8 +202,13 @@ export function GalaxyDialerOwnerMenu() {
 
       <section aria-labelledby="gdm-team">
         <h3 id="gdm-team" className="gdm__h">Put people on the dialer<small>{team.filter((s) => s.on).length} of {team.length} seats on · tap On/Off to open or close someone's dialer</small></h3>
+        <input
+          type="search" className="gdm__find" value={find} onChange={(e) => setFind(e.target.value)}
+          placeholder={`Find an agent (${others.length + team.length})`} aria-label="Find an agent" autoComplete="off"
+        />
+        {seatList.length === 0 ? <p className="gdm__note">No one matches "{find.trim()}".</p> : null}
         <ul className="gdm__rows">
-          {[...others, ...team].map((seat) => {
+          {seatList.map((seat) => {
             const state = seatNow(seat, now);
             const busy = move.isPending && move.variables?.user === seat.user_id;
             const owed = seat.can_switch ? dues.data?.seats.find((d) => d.user_id === seat.user_id) : undefined;

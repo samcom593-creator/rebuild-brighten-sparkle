@@ -179,3 +179,6 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gad__how { margin: 0; font-size: 0.76rem; line-height: 1.35; color: rgb(255 255 255 / 0.7); }
 .gad__how b { color: #fff; }
 .gad__note--bad { display: block; line-height: 1.4; }
+
+.gdm__find { width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.65rem 0.85rem; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red) / 0.45); background: hsl(0 0% 6%); color: #fff; font-size: 0.95rem; }
+.gdm__find:focus { outline: 2px solid hsl(var(--gx-red)); outline-offset: 1px; }

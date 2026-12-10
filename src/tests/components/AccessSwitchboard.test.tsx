@@ -152,3 +152,51 @@ describe("AccessSwitchboard filters", () => {
     expect(screen.getByText("Dialer off", { selector: "h3" })).toBeInTheDocument();
   });
 });
+
+describe("AccessSwitchboard: Galaxy Dialer seats (Sam 2026-12-10)", () => {
+  const seat = (o: Record<string, unknown>) => ({ user_id: "u", login: "x", name: "x", on: true, can_switch: true, inactive: false, states: 1, on_call: false, leads_paused: false, live_leads: 0, ...o });
+  const SEATS = [
+    seat({ user_id: "u-gio", login: "gscottortiz", name: "Giovannie Scott-Ortiz", on: true, states: 2 }),
+    seat({ user_id: "u-dan", login: "dturner", name: "Danon Turner", on: true, states: 0 }),
+    seat({ user_id: "u-xav", login: "xwatts", name: "Xaviar Watts", on: false, inactive: true }),
+    seat({ user_id: "u-call", login: "oncall", name: "On Call", on: true, on_call: true }),
+  ];
+  beforeEach(() => {
+    auth.isAdmin = true;
+    rpc.mockReset();
+    rpc.mockImplementation((fn: string) => Promise.resolve(
+      fn === "dialer_access_board" ? { data: BOARD, error: null } : fn === "galaxy_seat_board" ? { data: SEATS, error: null } : { data: {}, error: null }));
+  });
+
+  it("puts a Galaxy switch on the person's row and lists Galaxy-only people in their own group", async () => {
+    show(<AccessSwitchboard />);
+    expect(await screen.findByText("Danon Turner")).toBeInTheDocument();
+    expect(screen.getByText("Galaxy Dialer only")).toBeInTheDocument();
+    expect(screen.getAllByTestId("galaxy-switch")).toHaveLength(4);
+    fireEvent.click(screen.getByLabelText("Galaxy Dialer seat for Giovannie Scott-Ortiz"));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("galaxy_owner_dialer_seat", { p_user_id: "u-gio", p_on: false }));
+  });
+
+  it("Inactive on a Galaxy-only person closes the seat; Back on reopens it", async () => {
+    show(<AccessSwitchboard />);
+    fireEvent.click(await screen.findByLabelText("Turn Danon Turner's Galaxy Dialer seat off for inactivity"));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("galaxy_seat_inactive", { p_user_id: "u-dan", p_inactive: true }));
+    expect(screen.getByTestId("galaxy-inactive-line")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Bring Xaviar Watts's Galaxy Dialer seat back on"));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("galaxy_seat_inactive", { p_user_id: "u-xav", p_inactive: false }));
+  });
+
+  it("never offers Inactive to someone on a live Galaxy call", async () => {
+    show(<AccessSwitchboard />);
+    const btn = await screen.findByLabelText("Turn On Call's Galaxy Dialer seat off for inactivity");
+    expect(btn).toBeDisabled();
+    expect(screen.getByText(/on a Galaxy call now/)).toBeInTheDocument();
+  });
+
+  it("a ReadyMode person's own Inactive stays the one button (it closes the Galaxy seat on the server)", async () => {
+    show(<AccessSwitchboard />);
+    await screen.findByText("Giovannie Scott-Ortiz");
+    expect(screen.queryByLabelText("Turn Giovannie Scott-Ortiz's Galaxy Dialer seat off for inactivity")).toBeNull();
+    expect(screen.getByLabelText("Turn Giovannie Scott-Ortiz off for inactivity")).toBeInTheDocument();
+  });
+});

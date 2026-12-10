@@ -3,7 +3,7 @@
 // "All calls should be recorded and saved as transcripts. Within the manager's portal, go to learn mode, team
 // recordings, see their team recordings; agents see their own." Every Galaxy Dialer call is recorded; the Mac job
 // ~/business-ops/galaxy-dialer/scripts/recordings-ingest.py copies each one into private storage every 5 minutes and
-// transcribes it. call_recordings_list() decides the rows (own calls; a manager's downline; the owner sees all) and
+// transcribes it. call_recordings_list() decides the rows (own calls; only the owner sees everyone, Sam 12-10) and
 // returns the transcript (numbers removed for everyone but the owner). Audio plays through CallAudioPlayer, which
 // signs a short-lived link only after call_audio_for() admits the caller: no recording is ever publicly readable.
 import { useMemo, useState } from "react";
@@ -19,6 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { isSamEmail } from "@/lib/samOnly";
 
 type View = "mine" | "team";
 interface Segment { t?: string; s?: number; text?: string; sp?: string }
@@ -51,7 +53,10 @@ const segTime = (s: Segment) => s.t ?? (typeof s.s === "number" ? mmss(Math.floo
 
 export default function CallRecordings() {
   const [params, setParams] = useSearchParams();
-  const view: View = params.get("view") === "team" ? "team" : "mine";
+  const { user } = useAuth();
+  // Sam 12-10: only he opens other people's calls; everyone else sees their own.
+  const owner = isSamEmail(user?.email);
+  const view: View = owner && params.get("view") === "team" ? "team" : "mine";
   usePageTitle(view === "team" ? "Team recordings" : "My recordings");
   const [search, setSearch] = useState("");
   const q = useInfiniteQuery({
@@ -77,12 +82,12 @@ export default function CallRecordings() {
         eyebrow="Learn"
         title={view === "team" ? "Team recordings" : "My recordings"}
         subtitle={view === "team"
-          ? "Every call your team makes is recorded and transcribed. Play it, read it, coach it."
+          ? "Every call on the dialer, recorded and transcribed. Only you can open these."
           : "Every call you make is recorded and transcribed. Play it back and read what was said."}
       />
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Recordings" className="flex rounded-lg border border-primary/40 bg-black p-0.5">
-          {(["mine", "team"] as View[]).map((v) => (
+          {(owner ? (["mine", "team"] as View[]) : (["mine"] as View[])).map((v) => (
             <button key={v} role="tab" aria-selected={view === v} type="button"
               onClick={() => setParams(v === "team" ? { view: "team" } : {}, { replace: true })}
               className={cn("rounded-md px-3 py-1.5 text-sm font-semibold transition-colors",

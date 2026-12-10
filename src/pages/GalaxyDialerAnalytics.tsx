@@ -42,6 +42,8 @@ function Delta({ today, base }: { today: number; base: number }) {
 export default function GalaxyDialerAnalytics() {
   const [days, setDays] = useState(14);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "ap", dir: -1 });
+  const [who, setWho] = useState("");
+  const [only, setOnly] = useState<"all" | "today" | "deals" | "off" | "nodeal">("all");
   const q = useQuery({
     queryKey: [...ANALYTICS_KEY, days], refetchInterval: 60_000, staleTime: 30_000, retry: 1,
     queryFn: async () => {
@@ -53,14 +55,16 @@ export default function GalaxyDialerAnalytics() {
   const a = q.data;
   const read = useMemo(() => (a ? readToday(a) : null), [a]);
   const agents = useMemo(() => {
-    const rows = [...(a?.agents ?? [])];
+    const words = who.toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = (a?.agents ?? []).filter((r) => words.every((w) => r.name.toLowerCase().includes(w))).filter((r) =>
+      only === "today" ? r.dials_today > 0 : only === "deals" ? r.deals > 0 : only === "off" ? r.dials_today === 0 : only === "nodeal" ? r.dials >= 100 && r.deals === 0 : true);
     rows.sort((x, y) => {
       const vx = x[sort.key], vy = y[sort.key];
       if (typeof vx === "string" && typeof vy === "string") return vx.localeCompare(vy) * sort.dir;
       return (Number(vx) - Number(vy)) * sort.dir;
     });
     return rows;
-  }, [a, sort]);
+  }, [a, sort, who, only]);
   const t = a?.today_row;
   const b = a?.baseline;
   const byDay = (a?.by_day ?? []).map((r) => ({ ...r, label: r.d.slice(5).replace("-", "/") }));
@@ -138,6 +142,15 @@ export default function GalaxyDialerAnalytics() {
 
             <section className="gda__card gda__card--wide">
               <h2>Agents · last {a.days} days · tap a column to sort</h2>
+              <div className="gda__filters">
+                <input className="gda__who" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Find an agent" aria-label="Find an agent" />
+                <div className="gda__range" role="tablist" aria-label="Show">
+                  {([["all", "Everyone"], ["today", "Dialing today"], ["off", "Not dialing today"], ["deals", "Has deals"], ["nodeal", "100+ dials, no deal"]] as const).map(([k, l]) => (
+                    <button key={k} type="button" role="tab" aria-selected={only === k} className={only === k ? "is-on" : ""} onClick={() => setOnly(k)}>{l}</button>
+                  ))}
+                </div>
+                <span className="gda__asof">{agents.length} of {a.agents.length}</span>
+              </div>
               <div className="gda__scroll">
                 <table className="gda__table">
                   <thead>
@@ -149,7 +162,7 @@ export default function GalaxyDialerAnalytics() {
                         {COLS.map((c) => <td key={c.key} className={c.money && Number(r[c.key]) > 0 ? "is-money" : ""}>{c.fmt(r)}</td>)}
                       </tr>
                     ))}
-                    {agents.length === 0 ? <tr><td colSpan={COLS.length}>No dialing in this window.</td></tr> : null}
+                    {agents.length === 0 ? <tr><td colSpan={COLS.length}>{a.agents.length ? "Nobody matches that filter." : "No dialing in this window."}</td></tr> : null}
                   </tbody>
                 </table>
               </div>

@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { campaignLabel, campaignStanding, countAge, noRealLeads, seatNow, talkToday, type DialerFloor } from "@/lib/galaxyDialer";
+import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
+import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as { rpc: Rpc };
@@ -23,7 +25,15 @@ export function GalaxyDialerOwnerMenu() {
   const floor = useQuery({ queryKey: KEY, queryFn: () => call("galaxy_owner_dialer_floor"), refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
   const move = useMutation({
     mutationFn: (seat: { user: string; on: boolean }) => call("galaxy_owner_dialer_seat", { p_user_id: seat.user, p_on: seat.on }),
-    onSuccess: (data) => cache.setQueryData(KEY, data),
+    onSuccess: (data) => { cache.setQueryData(KEY, data); void cache.invalidateQueries({ queryKey: OWNER_DUES_KEY }); },
+  });
+  const dues = useQuery({
+    queryKey: OWNER_DUES_KEY, refetchInterval: 30_000, retry: 1,
+    queryFn: async () => {
+      const { data, error } = await client.rpc("galaxy_owner_dialer_billing");
+      if (error) throw new Error(error.message);
+      return data as OwnerDues;
+    },
   });
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -54,7 +64,7 @@ export function GalaxyDialerOwnerMenu() {
       </p>
       {noRealLeads(data) ? (
         <p className="gdm__flag" role="status">
-          <b>No real leads are loaded yet.</b> Every state list is empty, so only the test line can dial. Leads go in once they have been checked against the do-not-call list.
+          <b>No real leads are loaded yet.</b> Every state list is empty, so only the test line can dial.
         </p>
       ) : null}
 
@@ -87,11 +97,14 @@ export function GalaxyDialerOwnerMenu() {
           {[...others, ...team].map((seat) => {
             const state = seatNow(seat, now);
             const busy = move.isPending && move.variables?.user === seat.user_id;
+            const owed = seat.can_switch ? dues.data?.seats.find((d) => d.user_id === seat.user_id) : undefined;
+            const owedText = owed ? ownerDuesText(owed) : null;
             return (
               <li key={seat.user_id} className="gdm__row gdm__row--seat">
                 <div className="gdm__who">
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
                   <small>{seat.states.length ? seat.states.join(", ") : seat.campaigns.map(campaignLabel).join(", ") || "No state on file"}</small>
+                  {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
                 <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>
                 <span className="gdm__today">{seat.calls_today} {seat.calls_today === 1 ? "call" : "calls"} · {talkToday(seat.talk_today)}</span>
@@ -111,9 +124,12 @@ export function GalaxyDialerOwnerMenu() {
         {move.isError ? <p role="alert" className="gdm__note">That switch did not save. Nothing was changed.</p> : null}
         <p className="gdm__note">
           Switch a seat on and the dialer opens for that agent the moment one of their states has leads. They get an email with the steps then.
+          Switching a seat back on clears a no-sale stop and covers an unpaid week.
           {waiting > 0 ? ` ${waiting} ${waiting === 1 ? "seat is" : "seats are"} on and waiting for leads.` : ""}
         </p>
       </section>
+
+      <GalaxyDialerOwnerDues />
     </div>
   );
 }

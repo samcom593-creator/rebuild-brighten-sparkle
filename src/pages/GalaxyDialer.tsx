@@ -4,6 +4,7 @@ import { Loader2, PhoneCall, ShieldCheck, Users, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
+import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
@@ -172,6 +173,7 @@ export default function GalaxyDialer() {
       <div className="galaxy-dialer__hero">
         <p className="galaxy-dialer__headline">Seats are opening soon.</p>
         <p className="galaxy-dialer__sub">A few agents are on Galaxy Dialer first. Yours shows up here the moment it is switched on. Keep dialing where you dial today.</p>
+        <GalaxyDialerDues />
       </div>,
     );
   }
@@ -215,6 +217,7 @@ export default function GalaxyDialer() {
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
             <p className="galaxy-dialer__sub">Galaxy Dialer runs right here. No second login, nothing to install.</p>
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
+            <GalaxyDialerDues />
             <div className="galaxy-dialer__actions">
               {campaigns.length > 1 ? (
                 <div className="space-y-1 text-left">

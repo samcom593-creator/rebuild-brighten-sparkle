@@ -111,6 +111,8 @@ describe("galaxyDialer", () => {
       const me = { login: "a1", pass: "secret-pass" };
       expect(dialerCommandFields(me, { fn: "resume" })).toEqual({ source: "galaxy", user: "a1", pass: "secret-pass", agent_user: "a1", function: "external_pause", value: "RESUME" });
       expect(dialerCommandFields(me, { fn: "pause" }).value).toBe("PAUSE");
+      // Galaxy phone: the dialer rings the agent's own phone into their session only when asked.
+      expect(dialerCommandFields(me, { fn: "ring_phone" })).toMatchObject({ agent_user: "a1", function: "call_agent", value: "CALL" });
       expect(dialerCommandFields(me, { fn: "hangup" })).toMatchObject({ function: "external_hangup", value: "1" });
       expect(dialerCommandFields(me, { fn: "logout" })).toMatchObject({ function: "logout", value: "LOGOUT" });
       expect(dialerCommandFields(me, { fn: "outcome", code: "NI" })).toMatchObject({ function: "external_status", value: "NI" });

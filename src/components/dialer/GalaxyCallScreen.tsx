@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Pause, Phone, PhoneCall, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Mic, MicOff, Pause, Phone, PhoneCall, PhoneIncoming, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
 import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
 import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
 import "@/styles/galaxy-dialer-more.css";
 import { useDialerState } from "@/hooks/useDialerState";
+import { setPhoneMuted, useGalaxyPhone } from "@/lib/galaxyPhone";
 import {
   CALL_OUTCOMES,
   PENDING_MS,
@@ -99,6 +100,54 @@ function defaultCallbackValue(): string {
  * Galaxy's own call screen (MP-311). One thing on screen at a time: start, dialing, the person on the line, the outcome.
  * The dialer's agent page runs underneath and never shows unless the agent opens "More controls".
  */
+/**
+ * Mute for the Galaxy phone (Sam 12-10: "how does the dialer not have a mute button"). It stops the agent's mic on the
+ * line; the bar inside shows the mic moving while they are heard, so a dead mic shows up before the customer says so.
+ */
+function MuteButton({ compact = false }: { compact?: boolean }) {
+  const muted = useGalaxyPhone((s) => s.muted);
+  const level = useGalaxyPhone((s) => s.level);
+  const onLine = useGalaxyPhone((s) => s.status === "oncall");
+  const base = compact ? "gcs__mini-btn gcs__mini-btn--mute" : "gcs__btn gcs__btn--mute";
+  return (
+    <button type="button" className={muted ? `${base} is-on` : base} aria-pressed={muted} disabled={!onLine}
+      onClick={() => setPhoneMuted(!muted)} title={onLine ? (muted ? "Unmute (M)" : "Mute (M)") : "Your phone is not on the line"}>
+      {muted ? <MicOff className={compact ? "size-4" : "size-5"} aria-hidden /> : <Mic className={compact ? "size-4" : "size-5"} aria-hidden />}
+      {muted ? "Unmute" : "Mute"}
+      {!muted && onLine ? <span className="gcs__mic" aria-hidden><i style={{ transform: `scaleY(${(0.12 + level * 0.88).toFixed(2)})` }} /></span> : null}
+    </button>
+  );
+}
+
+/** What the Galaxy phone is doing when it is not simply on the line. Nothing shows for seats on the dialer's own phone. */
+function PhoneStrip({ compact, onRing, onRestart }: { compact: boolean; onRing: () => void; onRestart: () => void }) {
+  const status = useGalaxyPhone((s) => s.status);
+  const error = useGalaxyPhone((s) => s.error);
+  const answered = useGalaxyPhone((s) => s.answered);
+  const since = useGalaxyPhone((s) => s.since);
+  // The first ring takes a few seconds after sign-in; only after 45 seconds without it is the phone called missing.
+  const waiting = answered === 0 && Date.now() - since < 45_000;
+  if (status === "off" || status === "oncall") return null;
+  const cls = compact ? "gcs__mini-note gcs__phone" : "gcs__notice gcs__phone";
+  if (status === "failed") {
+    return (
+      <p className={`${cls} gcs__phone--bad`} role="alert">
+        <TriangleAlert className="size-4" aria-hidden />{error ?? "Your phone did not connect."}
+        <button type="button" onClick={onRestart}>Start again</button>
+      </p>
+    );
+  }
+  if (status === "connecting" || status === "ringing" || waiting) {
+    return <p className={cls} role="status"><Loader2 className="size-4 animate-spin" aria-hidden />{status === "ringing" ? "Your phone is picking up..." : status === "connecting" ? "Connecting your phone..." : "The dialer is ringing your phone in..."}</p>;
+  }
+  return (
+    <p className={`${cls} gcs__phone--bad`} role="alert">
+      <TriangleAlert className="size-4" aria-hidden />Your phone is not on the line, so you will not hear calls.
+      <button type="button" onClick={onRing}><PhoneIncoming className="size-4" aria-hidden />Ring my phone</button>
+    </p>
+  );
+}
+
 export function GalaxyCallScreen({ session, agentName, leadsNote = null, onRestart, engineShown, onToggleEngine, onHeadset, pool = false, compact = false, onOpen }: Props) {
   const feed = useDialerState(session.login, true);
   const now = useNow();
@@ -154,6 +203,11 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
   const lead = state?.lead ?? null;
   const callKey = state?.lead_id ? `${state.lead_id}|${state.call_started_at ?? ""}` : null;
+  // Galaxy phone: Mute lives on this screen. The agent's line stays up between customers, so a mute left on from the
+  // last call is lifted the moment a new person answers; they must hear the agent from the first word.
+  const galaxyPhone = useGalaxyPhone((s) => s.status !== "off");
+  const muted = useGalaxyPhone((s) => s.muted);
+  useEffect(() => { if (callKey && useGalaxyPhone.getState().muted) setPhoneMuted(false); }, [callKey]);
 
   const send = useCallback(async (cmd: DialerCommand) => {
     const ok = await sendDialerCommand(session, cmd);
@@ -305,11 +359,28 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     e.preventDefault();
     if (o.needsTime) setCallbackOpen(true); else chooseOutcome(o);
   };
+  // M mutes and unmutes the Galaxy phone on the dialer page (never on other pages, where the agent is typing).
+  const onMuteKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onMuteKey.current = (e) => {
+    if (compact || e.metaKey || e.ctrlKey || e.altKey || e.repeat || (e.key !== "m" && e.key !== "M")) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    const ph = useGalaxyPhone.getState();
+    if (ph.status !== "oncall") return;
+    e.preventDefault();
+    setPhoneMuted(!ph.muted);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onMuteKey.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
   useEffect(() => {
     const h = (e: KeyboardEvent) => onWrapKey.current(e);
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, []);
+  const ringPhone = () => { void send({ fn: "ring_phone" }); };
   const endSession = () => {
     setPending({ to: "ended", at: Date.now() });
     void send({ fn: "logout" });
@@ -638,6 +709,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           ) : null}
           <div className="gcs__row">
             <button type="button" className="gcs__btn gcs__btn--hang" onClick={hangUp}><PhoneOff className="size-6" aria-hidden />Hang up</button>
+            {galaxyPhone ? <MuteButton /> : null}
             <button type="button" className="gcs__btn gcs__btn--help" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
               <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Bring in help"}
             </button>
@@ -649,6 +721,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <button type="button" className="gcs__btn gcs__btn--quick" onClick={() => quickOutcome("A")}><Voicemail className="size-4" aria-hidden />Voicemail, next</button>
             <button type="button" className="gcs__btn gcs__btn--quick" onClick={() => quickOutcome("N")}><PhoneMissed className="size-4" aria-hidden />No answer, next</button>
             {onHold ? <p className="gcs__helper gcs__helper--hold"><i aria-hidden />On hold. They cannot hear you.</p> : null}
+            {muted ? <p className="gcs__helper gcs__helper--muted"><i aria-hidden />You are muted. They cannot hear you.</p> : null}
             {helper && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{helper.name} is on with you</p> : null}
             {asking && !helpOpen ? <p className="gcs__helper"><i aria-hidden />{asking.result === "declined" ? `${asking.helper.name.split(" ")[0]} can't join right now` : asking.result ? `${asking.helper.name.split(" ")[0]} did not answer on the site` : `Asking ${asking.helper.name.split(" ")[0]} to join`}</p> : null}
             {breakToggle}
@@ -714,10 +787,12 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         <>
           <p className="gcs__mini-line"><i className="gcs__mini-dot" aria-hidden /><span>On the line</span><b>{leadName(lead) || "Caller"}</b><span className="gcs__timer">{formatCallClock(callSec)}</span></p>
           {onHold ? <p className="gcs__mini-note">On hold. They cannot hear you.</p> : null}
+          {muted ? <p className="gcs__mini-note gcs__mini-note--warn">You are muted. They cannot hear you.</p> : null}
           {helper ? <p className="gcs__mini-note">{helper.name} is on with you.</p> : null}
           {asking && !asking.result ? <p className="gcs__mini-note">Asking {asking.helper.name.split(" ")[0]} to join. Their phone rings when they tap Join.</p> : null}
           <div className="gcs__mini-row">
             <button type="button" className="gcs__mini-btn gcs__mini-btn--hang" onClick={hangUp}><PhoneOff className="size-4" aria-hidden />Hang up</button>
+            {galaxyPhone ? <MuteButton compact /> : null}
             <button type="button" className={onHold ? "gcs__mini-btn is-on" : "gcs__mini-btn"} aria-pressed={onHold}
               onClick={() => { const next = !onHold; setHeldFor(next ? callKey ?? null : null); void send({ fn: next ? "hold" : "take_back" }); }}>
               {onHold ? <CirclePlay className="size-4" aria-hidden /> : <CirclePause className="size-4" aria-hidden />}{onHold ? "Take back" : "Hold"}
@@ -776,6 +851,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           {folded ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
         </button>
         {sendFailed ? <p className="gcs__mini-note gcs__mini-note--warn" role="alert">That did not reach the dialer. Press it again.</p> : null}
+        {view !== "ended" && view !== "problem" ? <PhoneStrip compact onRing={ringPhone} onRestart={onRestart} /> : null}
         {line}
       </div>
     );
@@ -791,6 +867,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           {notice && view !== "problem" ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />{notice}</p> : null}
           {sendFailed ? <p className="gcs__notice" role="alert"><TriangleAlert className="size-4" aria-hidden />That did not reach the dialer. Check your connection and press it again.</p> : null}
           {feed.stale ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />This screen is catching up. Your call is not affected.</p> : null}
+          {view !== "ended" && view !== "problem" ? <PhoneStrip compact={false} onRing={ringPhone} onRestart={onRestart} /> : null}
           <div className="gcs__body">{body}</div>
           {showFoot ? (
             <footer className="gcs__foot">

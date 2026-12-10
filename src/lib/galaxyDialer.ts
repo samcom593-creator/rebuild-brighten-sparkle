@@ -14,7 +14,8 @@ export const DIALER_APPROVE_URL = "https://firewall.vicifast.com/galaxydialer";
 export const DIALER_FRAME_ALLOW = `microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}; speaker-selection ${DIALER_ORIGIN}`;
 
 export type DialerSession =
-  | { ok: true; login: string; pass: string; campaigns: string[] }
+  // phone: the seat is on the Galaxy phone (in-site phone with a real mute); null while it uses the dialer's own phone.
+  | { ok: true; login: string; pass: string; campaigns: string[]; phone?: { ext: string; secret: string } | null }
   | { ok: false; reason: string };
 
 const STATE_NAMES: Record<string, string> = {
@@ -242,7 +243,9 @@ export type DialerCommand =
   | { fn: "drop_helper" }               // hang up the teammate's leg, keep the customer
   | { fn: "leave_3way" }                // hand the customer to the teammate and step off
   // Hold: the customer waits on hold (they hear the hold sound, not the agent) and comes back on Take back.
-  | { fn: "hold" } | { fn: "take_back" };
+  | { fn: "hold" } | { fn: "take_back" }
+  // Galaxy phone: ask the dialer to ring the agent's phone into their session (after sign-in, or when it dropped).
+  | { fn: "ring_phone" };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
@@ -267,6 +270,7 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
     case "leave_3way": return { ...base, function: "transfer_conference", value: "LEAVE_3WAY_CALL" };
     case "hold": return { ...base, function: "park_call", value: "PARK_CUSTOMER" };
     case "take_back": return { ...base, function: "park_call", value: "GRAB_CUSTOMER" };
+    case "ring_phone": return { ...base, function: "call_agent", value: "CALL" };
     case "outcome": {
       const fields: Record<string, string> = { ...base, function: "external_status", value: cmd.code };
       if (cmd.callbackAt) {

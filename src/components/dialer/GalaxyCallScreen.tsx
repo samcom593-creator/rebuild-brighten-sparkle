@@ -328,12 +328,6 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
 
   const scriptPanel = (
     <aside className="gcs__script" aria-label="Call script">
-      {step === 0 && !opened && !showAll ? (
-        <p className="gcs__first">
-          <b>Say this first, every call</b>
-          “Hi, is this {firstName || "[their name]"}? This is {agentName || "[your name]"} with Galaxy Financial, and just so you know, this call is recorded for quality.”
-        </p>
-      ) : null}
       {(past.length > 0 || heard.length > 0) && !opened ? (
         <div className="gcs__heard" role="status">
           {past.length > 0 ? (

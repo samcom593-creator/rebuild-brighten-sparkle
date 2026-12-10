@@ -25,6 +25,8 @@ import {
   spokenName,
   type DialerSession,
   type MyDialerLeads,
+  LEAD_TYPES,
+  parseCampaign,
 } from "@/lib/galaxyDialer";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -103,6 +105,13 @@ export default function GalaxyDialer() {
   const data = session.data;
   const campaigns = data?.ok ? data.campaigns : [];
   const chosen = campaign || campaigns[0] || "";
+  // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
+  const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
+  const stateChoices = Array.from(new Set(campaigns.map(stateOf)));
+  const chosenState = stateOf(chosen);
+  const typeChoices = campaigns.filter((id) => stateOf(id) === chosenState);
+  const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
+  const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
   // The dialer's own count of leads in this person's campaigns, refreshed each minute.
   const leads = useQuery({
     queryKey: ["galaxy-dialer", "my-leads"], enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1,
@@ -242,12 +251,21 @@ export default function GalaxyDialer() {
             <GalaxyDialerDues />
             <GalaxyMyNumbers />
             <div className="galaxy-dialer__actions">
-              {campaigns.length > 1 ? (
+              {stateChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
                   <p className="text-xs font-bold uppercase tracking-widest text-white/60" id="galaxy-dialer-state-label">State to dial</p>
+                  <Select value={chosenState} onValueChange={pickState}>
+                    <SelectTrigger className="galaxy-dialer__select w-48" aria-labelledby="galaxy-dialer-state-label"><SelectValue /></SelectTrigger>
+                    <SelectContent>{stateChoices.map((st) => <SelectItem key={st} value={st}>{stateWord(st)}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+              {typeChoices.length > 1 ? (
+                <div className="space-y-1 text-left">
+                  <p className="galaxy-dialer__label" id="galaxy-dialer-type-label">Lead type</p>
                   <Select value={chosen} onValueChange={setCampaign}>
-                    <SelectTrigger className="galaxy-dialer__select w-56" aria-labelledby="galaxy-dialer-state-label"><SelectValue /></SelectTrigger>
-                    <SelectContent>{campaigns.map((id) => <SelectItem key={id} value={id}>{campaignLabel(id)}</SelectItem>)}</SelectContent>
+                    <SelectTrigger className="galaxy-dialer__select w-44" aria-labelledby="galaxy-dialer-type-label"><SelectValue /></SelectTrigger>
+                    <SelectContent>{typeChoices.map((id) => <SelectItem key={id} value={id}>{LEAD_TYPES[parseCampaign(id).type ?? ""] ?? "All leads"}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               ) : null}

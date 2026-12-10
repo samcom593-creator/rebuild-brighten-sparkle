@@ -17002,6 +17002,7 @@
       {
         "all": [
           "p_states",
+          "p_types",
           "p_user_id"
         ],
         "required": [
@@ -17009,7 +17010,7 @@
           "p_user_id"
         ],
         "unnamed": false,
-        "raw": "p_user_id uuid, p_states text[]"
+        "raw": "p_user_id uuid, p_states text[], p_types text[] DEFAULT NULL"
       }
     ],
     "galaxy_owner_dialer_billing": [

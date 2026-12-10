@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { STATE_CODES, campaignLabel, campaignStanding, countAge, noRealLeads, seatNow, talkToday, type DialerFloor, type FloorSeat } from "@/lib/galaxyDialer";
+import { LEAD_TYPES, LEAD_TYPE_CODES, STATE_CODES, campaignLabel, campaignStanding, countAge, noRealLeads, parseCampaign, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import "@/styles/galaxy-dialer-more.css";
@@ -22,14 +22,17 @@ async function call(fn: string, args?: Record<string, unknown>): Promise<DialerF
  * Sam, 2026-12-09: "confirm leads are there give more of a menu and more options to get my team on it".
  */
 /** The owner picks the states one seat dials. Empty = back to the licence list. */
-function SeatStates({ seat, onSave, saving }: { seat: FloorSeat; onSave: (states: string[]) => void; saving: boolean }) {
+function SeatStates({ seat, onSave, saving }: { seat: FloorSeat; onSave: (states: string[], types: string[]) => void; saving: boolean }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>(seat.states);
+  const [types, setTypes] = useState<string[]>(seat.types ?? []);
+  const flipType = (t: string) => setTypes((p) => (p.includes(t) ? p.filter((c) => c !== t) : [...p, t]));
+  const typeWords = seat.types?.length ? seat.types.map((t) => LEAD_TYPES[t] ?? t).join(", ") : "every lead type";
   const toggle = (code: string) => setPicked((p) => (p.includes(code) ? p.filter((c) => c !== code) : [...p, code]));
   if (!open) {
     return (
       <button type="button" className="gdm__states" onClick={() => { setPicked(seat.states); setOpen(true); }} aria-label={`Change the states ${seat.name} dials`}>
-        {seat.states.length ? seat.states.join(", ") : "No state yet"}{seat.states_by_owner ? " · set by you" : ""}<span>Change</span>
+        {seat.states.length ? seat.states.join(", ") : "No state yet"} · {typeWords}{seat.states_by_owner ? " · set by you" : ""}<span>Change</span>
       </button>
     );
   }
@@ -42,11 +45,19 @@ function SeatStates({ seat, onSave, saving }: { seat: FloorSeat; onSave: (states
           </label>
         ))}
       </div>
+      <div className="gdm__pick-types" role="group" aria-label="Lead types">
+        <small>Lead types (none ticked = all)</small>
+        {LEAD_TYPE_CODES.map((t) => (
+          <label key={t} className={types.includes(t) ? "is-on" : undefined}>
+            <input type="checkbox" checked={types.includes(t)} onChange={() => flipType(t)} />{LEAD_TYPES[t]}
+          </label>
+        ))}
+      </div>
       <div className="gdm__pick-actions">
-        <button type="button" className="gdm__pick-save" disabled={saving || picked.length === 0} onClick={() => { onSave(picked); setOpen(false); }}>
+        <button type="button" className="gdm__pick-save" disabled={saving || picked.length === 0} onClick={() => { onSave(picked, types); setOpen(false); }}>
           {saving ? "Saving" : `Dial ${picked.length} ${picked.length === 1 ? "state" : "states"}`}
         </button>
-        <button type="button" className="gdm__pick-plain" disabled={saving} onClick={() => { onSave([]); setOpen(false); }}>Back to licence</button>
+        <button type="button" className="gdm__pick-plain" disabled={saving} onClick={() => { onSave([], []); setOpen(false); }}>Back to licence</button>
         <button type="button" className="gdm__pick-plain" onClick={() => setOpen(false)}>Cancel</button>
       </div>
     </div>
@@ -65,7 +76,7 @@ export function GalaxyDialerOwnerMenu() {
     onSuccess: (data) => cache.setQueryData(KEY, data),
   });
   const pick = useMutation({
-    mutationFn: (v: { user: string; states: string[] }) => call("galaxy_owner_dialer_seat_states", { p_user_id: v.user, p_states: v.states }),
+    mutationFn: (v: { user: string; states: string[]; types: string[] }) => call("galaxy_owner_dialer_seat_states", { p_user_id: v.user, p_states: v.states, p_types: v.types.length ? v.types : null }),
     onSuccess: (data) => cache.setQueryData(KEY, data),
   });
   const dues = useQuery({
@@ -97,11 +108,23 @@ export function GalaxyDialerOwnerMenu() {
   const team = data.seats.filter((s) => s.can_switch);
   const others = data.seats.filter((s) => !s.can_switch);
   const waiting = team.filter((s) => s.on && s.campaigns.length === 0).length;
-  const loaded = [...states].filter((c) => c.total > 0).sort((x, y) => y.total - x.total);
+  // One tile per state; inside it one chip per lead type. A state that is not split by type yet shows as one chip.
+  const groups = new Map<string, FloorCampaign[]>();
+  for (const c of states) { const st = parseCampaign(c.id).state ?? c.id; groups.set(st, [...(groups.get(st) ?? []), c]); }
+  const loaded = Array.from(groups.entries())
+    .map(([st, list]) => {
+      const typed = list.filter((c) => parseCampaign(c.id).type);
+      const rows = typed.length ? typed : list;
+      return { st, rows, total: rows.reduce((n, c) => n + c.total, 0), dialable: rows.reduce((n, c) => n + (c.active ? c.dialable : 0), 0) };
+    })
+    .filter((g) => g.total > 0)
+    .sort((x, y) => y.total - x.total);
+  const isOn = (c: FloorCampaign) => (c.pending === true || c.pending === false ? c.pending === true : c.active);
+  const flipState = (rows: FloorCampaign[], on: boolean) => { for (const c of rows) if (isOn(c) !== on) flip.mutate({ id: c.id, on }); };
   const empty = states.filter((c) => c.total === 0);
-  const onStates = states.filter((c) => c.active);
-  const totalLeads = states.reduce((n, c) => n + c.total, 0);
-  const readyNow = states.reduce((n, c) => n + c.dialable, 0);
+  const onStates = loaded.filter((g) => g.rows.some(isOn));
+  const totalLeads = loaded.reduce((n, g) => n + g.total, 0);
+  const readyNow = loaded.reduce((n, g) => n + g.dialable, 0);
 
   return (
     <div className="gdm">
@@ -127,7 +150,7 @@ export function GalaxyDialerOwnerMenu() {
                 <div className="gdm__who">
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
                   {seat.can_switch
-                    ? <SeatStates seat={seat} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked) => pick.mutate({ user: seat.user_id, states: picked })} />
+                    ? <SeatStates seat={seat} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutate({ user: seat.user_id, states: picked, types })} />
                     : <small>{seat.states.length ? seat.states.join(", ") : seat.campaigns.map(campaignLabel).join(", ") || "No state on file"}</small>}
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
@@ -158,23 +181,30 @@ export function GalaxyDialerOwnerMenu() {
       <section aria-labelledby="gdm-leads">
         <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {onStates.length} states on · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
         <ul className="gdm__tiles gdm__tiles--scroll">
-          {loaded.map((c) => {
-            const pending = c.pending === true || c.pending === false;
-            const on = pending ? c.pending === true : c.active;
-            const busy = flip.isPending && flip.variables?.id === c.id;
+          {loaded.map((g) => {
+            const anyOn = g.rows.some(isOn);
             return (
-              <li key={c.id}>
-                <button
-                  type="button" role="switch" aria-checked={on} disabled={busy}
-                  aria-label={`${campaignLabel(c.id)}: ${on ? "on" : "off"}. Tap to switch ${on ? "off" : "on"}`}
-                  className={`gdm__tile${on ? (c.dialable > 0 && !pending ? " is-live" : " is-on") : " is-off"}${pending ? " is-pending" : ""}`}
-                  title={campaignStanding(c).text}
-                  onClick={() => flip.mutate({ id: c.id, on: !on })}
-                >
-                  <i aria-hidden /><b>{campaignLabel(c.id).replace(/^Galaxy /, "")}</b>
-                  <span className="gdm__tile-n">{c.total.toLocaleString("en-US")}</span>
-                  <small>{pending ? (on ? "switching on" : "switching off") : on ? (c.dialable > 0 ? `${c.dialable.toLocaleString("en-US")} queued` : "on") : "off · tap to turn on"}</small>
+              <li key={g.st} className={`gdm__tile${anyOn ? (g.dialable > 0 ? " is-live" : " is-on") : " is-off"}`}>
+                <button type="button" role="switch" aria-checked={anyOn} className="gdm__tile-head" aria-label={`${campaignLabel(`GX${g.st}`)}: ${anyOn ? "on" : "off"}. Tap to switch every lead type ${anyOn ? "off" : "on"}`} onClick={() => flipState(g.rows, !anyOn)}>
+                  <i aria-hidden /><b>{campaignLabel(`GX${g.st}`)}</b>
+                  <span className="gdm__tile-n">{g.total.toLocaleString("en-US")}</span>
+                  <small>{anyOn ? (g.dialable > 0 ? `${g.dialable.toLocaleString("en-US")} queued` : "on") : "off · tap to turn on"}</small>
                 </button>
+                {g.rows.length > 1 || parseCampaign(g.rows[0].id).type ? (
+                  <div className="gdm__types">
+                    {g.rows.map((c) => {
+                      const on = isOn(c); const pending = c.pending === true || c.pending === false; const t = parseCampaign(c.id).type ?? "ALL";
+                      return (
+                        <button key={c.id} type="button" role="switch" aria-checked={on} disabled={flip.isPending && flip.variables?.id === c.id}
+                          className={`gdm__type${on ? " is-on" : ""}${pending ? " is-pending" : ""}`} title={campaignStanding(c).text}
+                          aria-label={`${campaignLabel(c.id)}: ${on ? "on" : "off"}. Tap to switch ${on ? "off" : "on"}`}
+                          onClick={() => flip.mutate({ id: c.id, on: !on })}>
+                          {LEAD_TYPES[t] ?? "All"} <b>{c.total.toLocaleString("en-US")}</b>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
               </li>
             );
           })}
@@ -182,7 +212,7 @@ export function GalaxyDialerOwnerMenu() {
         {empty.length ? <p className="gdm__note">No leads yet: {empty.map((c) => campaignLabel(c.id).replace(/^Galaxy /, "")).join(", ")}.</p> : null}
         {test ? <p className="gdm__note">Test line: {test.total === 1 ? "on, one number, your own cell" : campaignStanding(test).text.toLowerCase()}.</p> : null}
         {flip.isError ? <p role="alert" className="gdm__note">That state did not switch: {flip.error.message}</p> : null}
-        <p className="gdm__note">Tap a state to switch its leads on or off; the dialer takes it within a minute. "Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
+        <p className="gdm__note">Tap a state to switch every lead type there on or off, or tap one lead type; the dialer takes it within a minute. "Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
       </section>
 
       <GalaxyDialerOwnerDues />

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { campaignLabel, campaignStanding, countAge, noRealLeads, seatNow, talkToday, type DialerFloor } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
+import "@/styles/galaxy-dialer-more.css";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as { rpc: Rpc };
@@ -56,6 +57,11 @@ export function GalaxyDialerOwnerMenu() {
   const team = data.seats.filter((s) => s.can_switch);
   const others = data.seats.filter((s) => !s.can_switch);
   const waiting = team.filter((s) => s.on && s.campaigns.length === 0).length;
+  const loaded = [...states].filter((c) => c.total > 0).sort((x, y) => y.total - x.total);
+  const empty = states.filter((c) => c.total === 0);
+  const onStates = states.filter((c) => c.active);
+  const totalLeads = states.reduce((n, c) => n + c.total, 0);
+  const readyNow = states.reduce((n, c) => n + c.dialable, 0);
 
   return (
     <div className="gdm">
@@ -69,26 +75,19 @@ export function GalaxyDialerOwnerMenu() {
       ) : null}
 
       <section aria-labelledby="gdm-leads">
-        <h3 id="gdm-leads" className="gdm__h">Leads by state</h3>
-        <ul className="gdm__rows">
-          {states.map((c) => {
-            const standing = campaignStanding(c);
-            return (
-              <li key={c.id} className="gdm__row">
-                <b className="gdm__name">{campaignLabel(c.id)}</b>
-                <span className={`gdm__state gdm__state--${standing.tone}`}>{standing.text}</span>
-                <span className={c.dialable > 0 ? "gdm__num" : "gdm__num gdm__num--zero"} aria-label={`${c.dialable} ready to call`}>{c.dialable.toLocaleString("en-US")}</span>
-              </li>
-            );
-          })}
-          {test ? (
-            <li className="gdm__row gdm__row--test">
-              <b className="gdm__name">Test line</b>
-              <span className={`gdm__state gdm__state--${campaignStanding(test).tone}`}>{test.total === 1 ? "On. One number: your own cell" : campaignStanding(test).text}</span>
-              <span className={test.dialable > 0 ? "gdm__num" : "gdm__num gdm__num--zero"} aria-label={`${test.dialable} ready to call`}>{test.dialable}</span>
+        <h3 id="gdm-leads" className="gdm__h">Leads by state<small>{totalLeads.toLocaleString("en-US")} loaded · {onStates.length} states on · {readyNow.toLocaleString("en-US")} queued to ring right now</small></h3>
+        <ul className="gdm__tiles">
+          {loaded.map((c) => (
+            <li key={c.id} className={`gdm__tile${c.active ? (c.dialable > 0 ? " is-live" : " is-on") : " is-off"}`} title={campaignStanding(c).text}>
+              <i aria-hidden /><b>{campaignLabel(c.id).replace(/^Galaxy /, "")}</b>
+              <span className="gdm__tile-n">{c.total.toLocaleString("en-US")}</span>
+              <small>{c.active ? (c.dialable > 0 ? `${c.dialable.toLocaleString("en-US")} queued` : "on") : "off"}</small>
             </li>
-          ) : null}
+          ))}
         </ul>
+        {empty.length ? <p className="gdm__note">No leads yet: {empty.map((c) => campaignLabel(c.id).replace(/^Galaxy /, "")).join(", ")}.</p> : null}
+        {test ? <p className="gdm__note">Test line: {test.total === 1 ? "on, one number, your own cell" : campaignStanding(test).text.toLowerCase()}.</p> : null}
+        <p className="gdm__note">"Queued" is the handful the dialer keeps ready to ring next; it refills from the loaded leads as agents dial.</p>
       </section>
 
       <section aria-labelledby="gdm-team">

@@ -293,6 +293,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gde--dock:has(.gcs--incall) { border-color: hsl(var(--gx-green)); }
 .gcs__mini-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; margin: 0; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
 .gcs__mini-line b { font-size: 1rem; letter-spacing: 0; text-transform: none; font-weight: 900; }
+.gcs__mini-number { font-size: 0.95rem; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; text-transform: none; color: #fff; user-select: all; }
 .gcs__mini-line .gcs__timer { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 0.95rem; letter-spacing: 0; }
 .gcs__mini-dot { width: 0.55rem; height: 0.55rem; border-radius: 999px; background: hsl(var(--gx-green)); box-shadow: 0 0 10px hsl(var(--gx-green)); animation: galaxy-dialer-pulse 1.6s ease-out infinite; }
 .gcs__mini-dot--wait { background: hsl(var(--gx-red)); box-shadow: 0 0 10px hsl(var(--gx-red)); }
@@ -335,3 +336,33 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gma__no:hover, .gma__no:focus-visible { border-color: #fff; }
 .gma__left { margin: 0; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.7); }
 @media (prefers-reduced-motion: reduce) { .gma, .gma--ask, .gma__ring { animation: none; } }
+
+/* Live floor (Sam 12-10: "make tracking agents easy"): one line per signed-in agent, busiest first. */
+.gdl__rows { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.gdl__row { display: grid; grid-template-columns: auto minmax(8rem, 1.2fr) minmax(9rem, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.03); }
+.gdl__dot { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: rgb(255 255 255 / 0.35); }
+.gdl__name { font-size: 0.98rem; font-weight: 900; color: #fff; overflow-wrap: anywhere; }
+.gdl__what { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: rgb(255 255 255 / 0.78); }
+.gdl__what em { margin-left: 0.45rem; font-style: normal; font-variant-numeric: tabular-nums; color: #fff; }
+.gdl__nums { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.7rem; font-size: 0.78rem; color: rgb(255 255 255 / 0.7); white-space: nowrap; }
+.gdl__nums b { color: #fff; font-weight: 900; }
+.gdl__sale, .gdl__sale b { color: #39f58f; }
+.gdl__row--call { border-color: #39f58f; background: hsl(148 90% 45% / 0.1); }
+.gdl__row--call .gdl__dot { background: #39f58f; box-shadow: 0 0 8px hsl(148 90% 45% / 0.8); animation: gdl-pulse 1.4s ease-in-out infinite; }
+.gdl__row--call .gdl__what { color: #39f58f; }
+.gdl__row--wait .gdl__dot { background: #fff; }
+.gdl__row--wrap .gdl__dot { background: hsl(var(--gx-red)); }
+.gdl__row.is-look { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.12); }
+.gdl__row.is-look .gdl__what { color: hsl(var(--gx-red)); }
+@keyframes gdl-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .gdl__row--call .gdl__dot { animation: none; } }
+@media (max-width: 640px) {
+  .gdl__row { grid-template-columns: auto 1fr; }
+  .gdl__what, .gdl__nums { grid-column: 2; justify-content: flex-start; }
+}
+/* Seats and Leads fold away under the Live floor. */
+.gdm__fold { border-top: 1px solid rgb(255 255 255 / 0.1); padding-top: 0.4rem; }
+.gdm__fold > summary { cursor: pointer; list-style: none; }
+.gdm__fold > summary::-webkit-details-marker { display: none; }
+.gdm__fold > summary .gdm__h::before { content: "+"; display: inline-block; width: 1.1rem; color: hsl(var(--gx-red)); font-style: normal; }
+.gdm__fold[open] > summary .gdm__h::before { content: "−"; }

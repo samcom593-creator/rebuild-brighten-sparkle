@@ -2575,6 +2575,7 @@ select:focus {
 @keyframes gcs-live { from { box-shadow: 0 0 0 0 hsl(var(--gx-green) / 0.7); } to { box-shadow: 0 0 0 0.7rem hsl(var(--gx-green) / 0); } }
 .gcs__timer { margin-left: auto; font-size: 1.9rem; font-variant-numeric: tabular-nums; letter-spacing: 0; color: hsl(var(--gx-green)); }
 .gcs__name { margin: 0; font-size: clamp(2rem, 3.6vw, 3.2rem); font-style: normal; font-weight: 900; line-height: 1; letter-spacing: -0.02em; text-transform: none; overflow-wrap: anywhere; }
+.gcs__number { margin: 0.35rem 0 0; font-size: clamp(1.5rem, 2.6vw, 2.2rem); font-weight: 900; line-height: 1.1; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #fff; user-select: all; }
 .gcs__notes { display: grid; gap: 0.35rem; }
 .gcs__notes span, .gcs__callback label span { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: rgb(255 255 255 / 0.65); }
 .gcs__notes textarea, .gcs__callback input {

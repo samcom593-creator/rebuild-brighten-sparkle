@@ -15,7 +15,6 @@ import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  DIALER_APPROVE_URL,
   DIALER_FRAME_ALLOW,
   campaignLabel,
   dialerLoginFields,
@@ -29,6 +28,7 @@ import {
   LEAD_TYPE_CODES,
   dropUntypedCampaigns,
   parseCampaign,
+  POOL_CAMPAIGN,
 } from "@/lib/galaxyDialer";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -233,6 +233,7 @@ export default function GalaxyDialer() {
           onRestart={restart}
           engineShown={engineShown}
           onToggleEngine={() => setEngineShown((v) => !v)}
+          pool={chosen === POOL_CAMPAIGN}
         />
       </div>,
     );
@@ -243,10 +244,10 @@ export default function GalaxyDialer() {
       <div className="galaxy-dialer__hero">
         {reach === "blocked" ? (
           <div role="alert" className="galaxy-dialer__stack">
-            <p className="galaxy-dialer__headline"><Wifi className="mr-3 inline size-8 align-[-4px]" aria-hidden />This network is not approved yet.</p>
-            <p className="galaxy-dialer__sub">Galaxy Dialer only answers networks it knows. Approve the one you are on (it takes a few seconds), then check again.</p>
+            <p className="galaxy-dialer__headline"><Wifi className="mr-3 inline size-8 align-[-4px]" aria-hidden />Can't reach the dialer from this connection.</p>
+            {/* Sam, 2026-12-10: never ask agents to sign in or approve a network. Every US connection is let in. */}
+            <p className="galaxy-dialer__sub">Turn off any VPN or switch to your home Wi-Fi or phone data, then press Check again.</p>
             <div className="galaxy-dialer__actions">
-              <Button asChild className="galaxy-dialer__start"><a href={DIALER_APPROVE_URL} target="_blank" rel="noopener noreferrer">Approve this network</a></Button>
               <Button variant="outline" className="galaxy-dialer__ghost" onClick={checkReach}>Check again</Button>
             </div>
           </div>

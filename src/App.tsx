@@ -137,6 +137,7 @@ const BuildersDashboard = lazy(() => import("./pages/BuildersDashboard"));
 const DashboardApplicants = lazy(() => import("./pages/DashboardRecruiting"));
 const DashboardAccounts = lazy(() => import("./pages/DashboardAccounts"));
 const Storefront = lazy(() => import("./pages/Storefront"));
+const AgencyPartners = lazy(() => import("./pages/AgencyPartners"));
 const XcelPipeline = lazy(() => import("./pages/XcelPipeline"));
 const DashboardCRM = lazy(() => import("./pages/DashboardCRM"));
 const RecruitingLinks = lazy(() => import("./pages/RecruitingLinks"));
@@ -562,6 +563,10 @@ const App = () => (
                   <Route path="/leads" element={<LeadsLanding />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/storefront" element={<Storefront />} />
+                  {/* Agency owners: plug a whole agency into Galaxy (Sam 2026-12-09). */}
+                  <Route path="/agency" element={<AgencyPartners />} />
+                  <Route path="/agencies" element={<AgencyPartners />} />
+                  <Route path="/partners" element={<AgencyPartners />} />
                   <Route path="/get-leads" element={<LeadsLanding />} />
                   <Route path="/dialer" element={<LeadsLanding />} />
                   <Route path="/data-deletion" element={<DataDeletion />} />

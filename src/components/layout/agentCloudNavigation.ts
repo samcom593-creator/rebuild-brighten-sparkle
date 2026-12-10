@@ -256,7 +256,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // Every dialer call is recorded and transcribed (Sam, 2026-12-09). The database scopes the rows:
       // own calls; a leader's downline; the owner sees all.
       { label: "My recordings", href: "/dashboard/recordings", icon: Mic, matchParams: ["view"] },
-      { label: "Team recordings", href: "/dashboard/recordings?view=team", icon: Users, modes: LEADERS, matchParams: ["view"] },
+      { label: "Team recordings", href: "/dashboard/recordings?view=team", icon: Users, adminOnly: true, samOnly: true, matchParams: ["view"] }, // Sam 12-10: only he opens other people's calls
     ],
   },
 

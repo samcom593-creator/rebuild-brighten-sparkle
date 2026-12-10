@@ -208,9 +208,8 @@ export function GalaxyDialerOwnerMenu() {
               <li key={seat.user_id} className="gdm__row gdm__row--seat">
                 <div className="gdm__who">
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
-                  {seat.can_switch
-                    ? <SeatStates seat={seat} counts={pool.data?.counts} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutateAsync({ user: seat.user_id, states: picked, types })} />
-                    : <small>{seat.states.length >= STATE_CODES.length ? "Every state" : (seat.states.length ? seat.states : campaignStates(seat.campaigns)).join(", ") || "No state on file"}{seat.campaigns.some((id) => parseCampaign(id).type) ? " · every lead type" : ""}</small>}
+                  {/* The owner sets states on every seat, his own and always-on ones included; only On/Off stays limited to switchable seats. */}
+                  <SeatStates seat={seat} counts={pool.data?.counts} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutateAsync({ user: seat.user_id, states: picked, types })} />
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
                 <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>

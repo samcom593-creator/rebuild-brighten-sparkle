@@ -97,7 +97,7 @@ function SeatStates({ seat, onSave, saving, counts }: { seat: FloorSeat; onSave:
       </div>
       <div className="gdm__pick-actions">
         <button type="button" className="gdm__pick-save" disabled={saving || picked.length === 0} onClick={() => save(picked, types)}>
-          {saving ? "Saving" : `Dial ${picked.length} ${picked.length === 1 ? "state" : "states"}`}
+          {saving ? "Saving…" : `Save · ${picked.length} ${picked.length === 1 ? "state" : "states"}`}
         </button>
         <button type="button" className="gdm__pick-plain" disabled={saving} onClick={() => { if (confirmClear) save([], []); else setConfirmClear(true); }}>{confirmClear ? "Tap again: clear your states" : "Back to licence"}</button>
         <button type="button" className="gdm__pick-plain" onClick={() => setOpen(false)}>Cancel</button>

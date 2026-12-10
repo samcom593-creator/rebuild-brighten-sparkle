@@ -153,3 +153,23 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gfx__send { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid #ff5a5a; background: hsl(var(--gx-red) / 0.18); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .gfx__send:disabled { opacity: 0.45; }
 .gfx__said { margin: 0; font-size: 0.85rem; font-weight: 700; color: #39f58f; }
+
+/* Headset and speaker */
+.gad { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid rgb(255 90 90 / 0.35); border-radius: 0.8rem; background: rgb(255 40 40 / 0.06); }
+.gad__head { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: #ff5a5a; }
+.gad__row { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: end; }
+.gad__field { display: grid; gap: 0.25rem; min-width: 0; }
+.gad__field span { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.74rem; font-weight: 800; color: rgb(255 255 255 / 0.75); }
+.gad__field select { width: 100%; min-width: 0; height: 2.4rem; padding: 0 0.6rem; border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.22); background: #120708; color: #fff; font-size: 0.85rem; }
+.gad__test { height: 2.4rem; padding: 0 0.9rem; border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.3); background: transparent; color: #fff; font-weight: 800; font-size: 0.8rem; }
+.gad__test:hover:not(:disabled) { border-color: #fff; }
+.gad__test:disabled { opacity: 0.5; }
+.gad__meter { display: block; height: 0.45rem; border-radius: 99px; background: rgb(255 255 255 / 0.1); overflow: hidden; }
+.gad__meter span { display: block; height: 100%; background: linear-gradient(90deg, #39f58f, #b6ff5a); transition: width 0.1s linear; }
+.gad__note { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; color: rgb(255 255 255 / 0.8); }
+.gad__note--bad { color: #ffb4b4; }
+.gad__note button { text-decoration: underline; font-weight: 800; color: #fff; }
+.gad__use { justify-self: start; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.95rem; border-radius: 99px; background: #e11d2e; color: #fff; font-weight: 900; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.gad__use:hover { background: #ff2a3d; }
+.gad__how { margin: 0; font-size: 0.76rem; line-height: 1.35; color: rgb(255 255 255 / 0.7); }
+.gad__how b { color: #fff; }

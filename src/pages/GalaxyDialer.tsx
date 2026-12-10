@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Wrench } from "lucide-react";
+import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Headphones, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
@@ -83,6 +83,7 @@ export default function GalaxyDialer() {
   const [started, setStarted] = useState(false);
   const [round, setRound] = useState(0);
   const [fixOpen, setFixOpen] = useState(false);
+  const [audioFirst, setAudioFirst] = useState(false);
   const [engineShown, setEngineShown] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, isAdmin } = useAuth();
@@ -172,7 +173,8 @@ export default function GalaxyDialer() {
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
           <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
-          <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => setFixOpen((o) => !o)} aria-expanded={fixOpen}><Wrench className="size-3.5" aria-hidden />Fix my dialer</button>
+          <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(true); setFixOpen((o) => !(o && audioFirst)); }} aria-expanded={fixOpen && audioFirst}><Headphones className="size-3.5" aria-hidden />Headset</button>
+          <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(false); setFixOpen((o) => !(o && !audioFirst)); }} aria-expanded={fixOpen && !audioFirst}><Wrench className="size-3.5" aria-hidden />Fix my dialer</button>
           {live ? (
             <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={fullscreen ? leaveFull : goFull} aria-pressed={fullscreen}>
               {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}
@@ -188,7 +190,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {fixOpen ? <GalaxyFixKit session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} /> : null}
+      {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); setEngineShown(true); }} audioFirst={audioFirst} /> : null}
       {body}
       {isAdmin ? (
         <Dialog open={menuOpen} onOpenChange={setMenuOpen}>

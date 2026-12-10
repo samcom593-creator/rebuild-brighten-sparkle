@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, PhoneCall, ShieldCheck, Users, Wifi } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
+import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
+import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
+import "@/styles/galaxy-dialer-more.css";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
@@ -84,6 +88,17 @@ export default function GalaxyDialer() {
   const shellRef = useRef<HTMLElement>(null);
   const posted = useRef(false);
   const fill = useFillHeight(shellRef);
+  // Full screen (Sam, 2026-12-09: "the small window is just not convenient"). Asked for on Start, a pill toggles it after.
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  // empty-catch-allow:fullscreen-is-optional (a browser that refuses full screen keeps the normal page; nothing to report)
+  const goFull = () => { void shellRef.current?.requestFullscreen?.().catch(() => setFullscreen(false)); };
+  // empty-catch-allow:fullscreen-is-optional
+  const leaveFull = () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => setFullscreen(!!document.fullscreenElement)); };
 
   const data = session.data;
   const campaigns = data?.ok ? data.campaigns : [];
@@ -135,10 +150,18 @@ export default function GalaxyDialer() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
-          {isAdmin ? (
-            <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
-              <Users className="size-3.5" aria-hidden />Team and leads
+          {live ? (
+            <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={fullscreen ? leaveFull : goFull} aria-pressed={fullscreen}>
+              {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}
             </button>
+          ) : null}
+          {isAdmin ? (
+            <>
+              <Link to="/dashboard/dialer-analytics" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><BarChart3 className="size-3.5" aria-hidden />Analytics</Link>
+              <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => setMenuOpen(true)}>
+                <Users className="size-3.5" aria-hidden />Team and leads
+              </button>
+            </>
           ) : null}
         </div>
       </header>
@@ -172,6 +195,7 @@ export default function GalaxyDialer() {
       <div className="galaxy-dialer__hero">
         <p className="galaxy-dialer__headline">Seats are opening soon.</p>
         <p className="galaxy-dialer__sub">A few agents are on Galaxy Dialer first. Yours shows up here the moment it is switched on. Keep dialing where you dial today.</p>
+        <GalaxyDialerDues />
       </div>,
     );
   }
@@ -215,6 +239,8 @@ export default function GalaxyDialer() {
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
             <p className="galaxy-dialer__sub">Galaxy Dialer runs right here. No second login, nothing to install.</p>
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
+            <GalaxyDialerDues />
+            <GalaxyMyNumbers />
             <div className="galaxy-dialer__actions">
               {campaigns.length > 1 ? (
                 <div className="space-y-1 text-left">
@@ -225,7 +251,7 @@ export default function GalaxyDialer() {
                   </Select>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => setStarted(true)}>
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => { setStarted(true); goFull(); }}>
                 {reach === "checking" ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
                 {reach === "checking" ? "Checking connection" : "Start dialing"}
               </Button>

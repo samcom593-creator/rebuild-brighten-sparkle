@@ -1,0 +1,19 @@
+/* Galaxy Dialer seat dues (migration 20261210020000): agent card + owner Verify rows. Red brand, green money. */
+.gdd { display: grid; gap: 0.45rem; width: min(36rem, 100%); margin: 0.75rem auto 0; border: 1px solid hsl(148 90% 45% / 0.45); border-radius: 0.75rem; background: hsl(148 90% 45% / 0.08); padding: 0.8rem 1rem; text-align: left; color: #fff; }
+.gdd--off { border-color: hsl(0 78% 46% / 0.8); background: hsl(0 78% 46% / 0.16); }
+.gdd__head { margin: 0; font-weight: 900; font-size: 1rem; }
+.gdd__line { margin: 0; font-size: 0.95rem; font-weight: 700; }
+.gdd__rule, .gdd__note { margin: 0; font-size: 0.82rem; color: rgb(255 255 255 / 0.78); }
+.gdd__pay { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
+.gdd__field { display: grid; gap: 0.2rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.72); }
+.gdd__field input { min-width: 11rem; border-radius: 0.5rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.6rem; font-size: 0.95rem; text-transform: none; letter-spacing: 0; color: #fff; }
+.gdd__btn { border-radius: 0.55rem; border: 1px solid hsl(0 78% 46%); background: hsl(0 78% 46%); padding: 0.5rem 0.95rem; font-weight: 900; color: #fff; }
+.gdd__btn--cash { border-color: #39f58f; background: hsl(148 90% 45% / 0.2); color: #39f58f; text-decoration: none; }
+.gdd__btn:disabled { opacity: 0.6; cursor: progress; }
+.gdm__row--pay { grid-template-columns: minmax(0, 1fr) max-content max-content; }
+.gdm__dues { font-weight: 700; }
+.gdm__dues--live { color: #39f58f; }
+.gdm__dues--flag, .gdm__dues--off { color: #ff8080; }
+.gdm__act { border-radius: 0.5rem; border: 1px solid rgb(255 255 255 / 0.35); padding: 0.35rem 0.75rem; font-size: 0.82rem; font-weight: 800; color: #fff; }
+.gdm__act--yes { border-color: #39f58f; background: hsl(148 90% 45% / 0.16); color: #39f58f; }
+.gdm__act:disabled { opacity: 0.6; cursor: progress; }

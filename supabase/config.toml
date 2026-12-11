@@ -895,3 +895,6 @@ verify_jwt = false
 
 [functions.dialer-hook]
 verify_jwt = false
+
+[functions.dialer-supervise]
+verify_jwt = false

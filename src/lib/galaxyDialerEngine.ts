@@ -19,6 +19,14 @@ type DialerEngine = {
   movedAway: boolean;
   /** Presses of Headset on the call screen; the dialer page opens its headset panel on each. */
   headsetAsk: number;
+  /** The live call status the call screen sees (ready, incall, paused...) and when it last changed, this browser's clock.
+   *  The dial page moves a quiet agent to another state only on a fresh "ready" (Sam 12-11, never mid-call). */
+  callStatus: string | null;
+  callStatusAt: number;
+  setCallStatus: (status: string | null) => void;
+  /** Said once on the call screen after the dialer moved a quiet agent to another of their states. */
+  moveNote: { text: string; at: number } | null;
+  setMoveNote: (text: string | null) => void;
   start: (userId: string, campaign: string) => void;
   /** Back to the Start button; the next Start signs in on a fresh frame. */
   restart: () => void;
@@ -36,8 +44,13 @@ export const useDialerEngine = create<DialerEngine>((set) => ({
   engineShown: false,
   movedAway: false,
   headsetAsk: 0,
+  callStatus: null,
+  callStatusAt: 0,
+  moveNote: null,
+  setMoveNote: (text) => set({ moveNote: text ? { text, at: Date.now() } : null }),
+  setCallStatus: (status) => set((s) => (s.callStatus === status ? s : { callStatus: status, callStatusAt: Date.now() })),
   start: (userId, campaign) => set({ run: { userId, campaign, round: ++rounds, at: Date.now() }, engineShown: false, movedAway: false }),
-  restart: () => set({ run: null, engineShown: false }),
+  restart: () => set({ run: null, engineShown: false, callStatus: null, callStatusAt: Date.now() }),
   handOver: () => set({ run: null, engineShown: false, movedAway: true }),
   setSlot: (slot) => set((s) => (s.slot === slot ? s : { slot, engineShown: slot ? s.engineShown : false })),
   showEngine: (engineShown) => set({ engineShown }),

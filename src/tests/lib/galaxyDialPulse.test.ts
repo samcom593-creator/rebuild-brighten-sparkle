@@ -20,3 +20,39 @@ describe("dial pulse", () => {
     expect(quietFor({ ok: false }, 1_060_000)).toBeNull();
   });
 });
+
+import { lineStates, lineTypes, moveTarget, pickLine, readySinceOf, QUIET_MOVE_MS, type DialLine } from "@/lib/galaxyDialPulse";
+const L = (id: string, o: Partial<DialLine> = {}): DialLine => ({ id, on: true, ready: 1000, dials: 0, live: 0, drops: 0, dialed10: 0, live10: 0, ...o });
+
+describe("all states, agent picks the type", () => {
+  const lines = [L("GXMIFEX", { dials: 291, live: 0, ready: 5184 }), L("GXAZFEX", { ready: 2360 }), L("GXAZVET", { ready: 1480 }), L("GXMIVET", { dials: 100, live: 9 })];
+  it("starts a type on the state with the most real conversations per dial", () => {
+    expect(pickLine("FEX", lines)).toBe("GXAZFEX");
+    expect(pickLine("VET", lines)).toBe("GXMIVET");
+  });
+  it("skips lines with no leads or switched off", () => {
+    expect(pickLine("FEX", [L("GXAZFEX", { ready: 0 }), L("GXMIFEX", { on: false })])).toBeNull();
+  });
+  it("lists types and states from the seat", () => {
+    expect(lineTypes(["GXMIFEX", "GXAZVET", "GXTEST", "GXPOOL"], ["VET", "FEX", "GEN"])).toEqual(["VET", "FEX"]);
+    expect(lineStates(["GXMIFEX", "GXAZVET", "GXAZFEX"])).toEqual(["AZ", "MI"]);
+  });
+  it("moves after 10 minutes on Ready to another state of the same type, never sooner", () => {
+    const t0 = 1_000_000;
+    expect(moveTarget({ campaign: "GXMIFEX", readySince: t0, now: t0 + QUIET_MOVE_MS - 1, lines, tried: [] })).toBeNull();
+    expect(moveTarget({ campaign: "GXMIFEX", readySince: t0, now: t0 + QUIET_MOVE_MS, lines, tried: [] })).toBe("GXAZFEX");
+  });
+  it("has nowhere to go when the agent has one state, or every other line was tried", () => {
+    const t0 = 0;
+    expect(moveTarget({ campaign: "GXMIFEX", readySince: t0, now: QUIET_MOVE_MS, lines: [L("GXMIFEX")], tried: [] })).toBeNull();
+    expect(moveTarget({ campaign: "GXMIFEX", readySince: t0, now: QUIET_MOVE_MS, lines, tried: ["GXAZFEX"] })).toBeNull();
+  });
+});
+
+describe("readySinceOf", () => {
+  it("takes the latest of start, last ready and last live person", () => {
+    expect(readySinceOf(1_000, 5_000, [{ at: 9, k: "you" }, { at: 20, k: "vm" }])).toBe(9_000);
+    expect(readySinceOf(1_000, 5_000, [{ at: 2, k: "you" }])).toBe(5_000);
+    expect(readySinceOf(7_000, 5_000, undefined)).toBe(7_000);
+  });
+});

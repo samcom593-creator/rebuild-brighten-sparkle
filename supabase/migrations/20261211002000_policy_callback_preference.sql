@@ -71,3 +71,21 @@ language sql stable set search_path = public as $$
     ), '[]'::jsonb)
   )
 $$;
+
+create function public.queue_policy_review_owner_alert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.outreach_queue
+    (channel, source_run, to_email, subject, template_key, html_body, status, scheduled_for, idempotency_key)
+  select 'email', 'client-policy-review', u.email, 'New Galaxy policy review callback',
+    'policy-review-owner-alert', '<p>A policyholder requested a callback. Open the <a href="https://galaxyfinancial.org/dashboard/client-service?intent=policy">Galaxy policy review queue</a> to see their number and preferred time.</p>',
+    'pending', now(), 'policy-review-owner-' || new.id::text
+  from auth.users u where u.id=new.owner_user_id and u.email is not null
+  on conflict (idempotency_key) do nothing;
+  return new;
+end;
+$$;
+revoke all on function public.queue_policy_review_owner_alert() from public, anon, authenticated;
+create trigger client_policy_review_owner_alert after insert on public.client_service_cases
+for each row when (new.intent='policy' and new.source='callback')
+execute function public.queue_policy_review_owner_alert();

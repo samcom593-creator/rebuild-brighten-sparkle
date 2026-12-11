@@ -6,6 +6,7 @@ import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 import "@/styles/galaxy-dialer-more.css";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
+import { useQuietLineMover } from "@/hooks/useQuietLineMover";
 import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
 import { DIALER_FRAME_ALLOW, POOL_CAMPAIGN, dialerLoginFields, leadsNote, postDialerLogin, sendDialerCommand, spokenName } from "@/lib/galaxyDialer";
 import { DIALER_PATH, useDialerEngine } from "@/lib/galaxyDialerEngine";
@@ -51,7 +52,7 @@ export default function GalaxyDialerEngineHost() {
   const slot = useDialerEngine((s) => s.slot);
   const engineShown = useDialerEngine((s) => s.engineShown);
   const { restart, handOver, showEngine, askHeadset } = useDialerEngine.getState();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const me = useAgentIdentity();
   const navigate = useNavigate();
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
@@ -75,6 +76,8 @@ export default function GalaxyDialerEngineHost() {
     if (run && fresh && data?.ok && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass, phone: data.phone ?? null });
   }, [run, fresh, data, line?.round]);
   const on = !!run && user?.id === run.userId && data?.ok && line?.round === run.round;
+  // Sam 12-11: agents never sit 10 minutes on a line with no live person; the office (admin) picks its own lines.
+  useQuietLineMover(on ? run : null, on ? line : null, !isAdmin);
   useEffect(() => {
     if (run && (data?.ok === false || (!line && session.isError && !session.isFetching))) restart();
   }, [run, data, line, session.isError, session.isFetching, restart]);

@@ -61,21 +61,25 @@ export default function CallRecordings() {
   const view: View = owner && params.get("view") === "team" ? "team" : "mine";
   usePageTitle(view === "team" ? "Team recordings" : "My recordings");
   const [search, setSearch] = useState("");
+  const target = params.get("call");
+  const targetTime = Date.parse(params.get("at") ?? "");
+  const before = target && Number.isFinite(targetTime) ? new Date(targetTime + 1).toISOString() : null;
   const q = useInfiniteQuery({
-    queryKey: ["call-recordings", user?.id, view],
-    enabled: Boolean(user?.id),
+    queryKey: ["call-recordings", user?.id, view, before],
+    enabled: !!user,
     refetchInterval: 30_000,
-    initialPageParam: null as string | null,
+    initialPageParam: before,
     queryFn: ({ pageParam }) => fetchPage(view, pageParam),
     getNextPageParam: (last) => (last.length < PAGE ? undefined : last[last.length - 1]?.call_started_at ?? undefined),
   });
   const rows = useMemo(() => {
     const all = q.data?.pages.flat() ?? [];
+    if (target) return all.filter(r => r.call_id === target);
     const term = search.trim().toLowerCase();
     if (!term) return all;
     return all.filter((r) => [r.agent_name, r.dialer_login, r.lead_first_name, r.campaign_name, r.disposition]
       .some((v) => (v ?? "").toLowerCase().includes(term)));
-  }, [q.data, search]);
+  }, [q.data, search, target]);
 
   const practice = useMemo(() => practiceTopics(q.data?.pages.flat() ?? []), [q.data]);
   const top = practice.topics[0];
@@ -124,17 +128,17 @@ export default function CallRecordings() {
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-primary/40 bg-black p-6 text-sm">
-          {search ? "No recording matches that search." : view === "team"
+          {target ? "This recording is unavailable for this account." : search ? "No recording matches that search." : view === "team"
             ? "No team recordings yet. Calls show here a few minutes after they end."
             : <>No recordings yet. Calls on the <Link to="/dashboard/dialer" className="font-semibold text-primary underline-offset-2 hover:underline">Galaxy Dialer</Link> show here a few minutes after they end.</>}
         </div>
       ) : (
         <ul className="space-y-2">
-          {rows.map((r) => <RecordingItem key={r.call_id} open={params.get("call") === r.call_id} toggle={() => { const next = new URLSearchParams(params); if (next.get("call") === r.call_id) next.delete("call"); else next.set("call", r.call_id); setParams(next, { replace: true }); }} row={r} showAgent={view === "team"} />)}
+          {rows.map((r) => <RecordingItem key={r.call_id} row={r} initiallyOpen={r.call_id === target} showAgent={view === "team"} />)}
         </ul>
       )}
 
-      {q.hasNextPage && !search ? (
+      {q.hasNextPage && !search && !target ? (
         <div className="flex justify-center">
           <Button variant="outline" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
             {q.isFetchingNextPage ? "Loading…" : "Older calls"}
@@ -168,8 +172,9 @@ function PracticeMoment({ topic, reviewed }: { topic: ReturnType<typeof practice
   );
 }
 
-function RecordingItem({ row, showAgent, open, toggle }: { row: RecordingRow; showAgent: boolean; open: boolean; toggle: () => void }) {
+function RecordingItem({ row, showAgent, initiallyOpen }: { row: RecordingRow; showAgent: boolean; initiallyOpen: boolean }) {
 
+  const [open, setOpen] = useState(initiallyOpen);
   const item = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (open) item.current?.scrollIntoView?.({ block: "nearest" });
@@ -178,7 +183,7 @@ function RecordingItem({ row, showAgent, open, toggle }: { row: RecordingRow; sh
   const sold = /sale|sold/i.test(row.disposition ?? "");
   return (
     <li ref={item} className="overflow-hidden rounded-xl border border-primary/35 bg-black">
-      <button type="button" onClick={toggle} aria-expanded={open}
+      <button type="button" onClick={() => setOpen(value => !value)} aria-expanded={open}
         className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-primary/10">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><Mic className="h-4 w-4" aria-hidden /></span>
         <span className="min-w-0 flex-1">

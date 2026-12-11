@@ -53,7 +53,7 @@ export default function ClientService() {
         body: {
           action: "callback", intent, state, request_key: requestKey,
           first_name: data.get("first_name"), email: data.get("email"), phone: data.get("phone"),
-          reason: data.get("reason"), permission: data.has("permission"), company_website: data.get("company_website"),
+          preferred_callback: data.get("preferred_callback"), reason: data.get("reason"), permission: data.has("permission"), company_website: data.get("company_website"),
         },
       });
       if (result.error || !result.data?.ok) {
@@ -177,6 +177,14 @@ export default function ClientService() {
                   {Object.entries(reasons[intent]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
+              {intent === "policy" && <label className="grid gap-1 text-sm font-medium">Preferred callback time (your local time)
+                <select name="preferred_callback" className="min-h-10 rounded-md border border-input bg-background px-3">
+                  <option value="">Any time during business hours</option>
+                  <option>Morning (9 AM–noon)</option>
+                  <option>Afternoon (noon–3 PM)</option>
+                  <option>Late afternoon (3–5 PM)</option>
+                </select>
+              </label>}
               <label className="hidden" aria-hidden>Company website<Input name="company_website" tabIndex={-1} autoComplete="off" /></label>
               <label className="flex items-start gap-2 text-sm sm:col-span-2"><input name="permission" required type="checkbox" className="mt-1" /> You may call or email me about this request.</label>
               <div className="flex flex-wrap items-center gap-4 sm:col-span-2">

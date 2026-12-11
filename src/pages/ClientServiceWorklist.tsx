@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { formatPhoneDisplay } from "@/lib/phone";
+import { formatPhoneDisplay, phoneHref } from "@/lib/phone";
 import { ledgerDealKeys } from "@/lib/commissionLedger";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -21,7 +21,7 @@ const outcomes = {
 };
 type Case = {
   id: string; intent: keyof typeof labels; first_name: string | null; email: string | null;
-  phone: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes;
+  phone: string | null; preferred_callback?: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes;
   source: "callback" | "calendly" | "deal";
   deal_id: string | null; evidence: string | null; evidence_at: string | null; due_at: string;
   booking: { scheduled_at: string; canceled_at: string | null; no_show: boolean } | null;
@@ -177,7 +177,9 @@ export default function ClientServiceWorklist() {
               <p className="text-sm text-muted-foreground">{labels[item.intent]} · {outcomes[item.status]} · Due {new Date(item.due_at).toLocaleString()}</p>
               {needsCarrier(item) && <p className="text-sm font-medium">Confirm the status and deadline with the carrier before client follow-up.</p>}
               {item.reason && reasons[item.reason] && <p className="text-sm font-medium">{reasons[item.reason]}</p>}
-              <p className="text-sm">{[item.state, item.email, item.phone && formatPhoneDisplay(item.phone)].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm">{[item.state, item.email].filter(Boolean).join(" · ")}</p>
+              {item.phone && phoneHref(item.phone) && <a className="inline-flex min-h-10 items-center underline" href={phoneHref(item.phone)!}>Call {formatPhoneDisplay(item.phone)}</a>}
+              {item.preferred_callback && <p className="text-sm">Preferred time · {item.preferred_callback} (client’s local time)</p>}
               {item.booking && <p className="text-sm">{item.booking.canceled_at ? "Canceled" : item.booking.no_show ? "No-show" : "Booked"} · {new Date(item.booking.scheduled_at).toLocaleString()}</p>}
               {item.evidence && <p className="text-sm"><span className="font-medium">Latest case note</span> · {item.evidence}</p>}
               {item.deal_id && queue.data.dealLinks[item.deal_id] && <Link

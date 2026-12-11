@@ -101,6 +101,8 @@ async function callback(body: Record<string, unknown>, request: Request) {
   const intent = field(body, "intent"), first_name = field(body, "first_name");
   const email = field(body, "email").toLowerCase(), state = field(body, "state");
   const reason = field(body, "reason"), request_key = field(body, "request_key");
+  const preferred = field(body, "preferred_callback");
+  if (preferred && (intent !== "policy" || !["Morning (9 AM–noon)", "Afternoon (noon–3 PM)", "Late afternoon (3–5 PM)"].includes(preferred))) return response({ ok: false }, 400);
   const rawPhone = field(body, "phone");
   const phone = rawPhone.replace(/\D/g, "");
   if (!intents.includes(intent) || !first_name || first_name.length > 80 || !validEmail(email) ||
@@ -120,7 +122,7 @@ async function callback(body: Record<string, unknown>, request: Request) {
   const dueAt = new Date(requestedAt.getTime() + (urgent ? 0 : 24 * 60 * 60 * 1000));
   const { data: saved, error } = await database.from("client_service_cases").upsert({
     owner_user_id: owner, intent, source: "callback", first_name, email, phone, state,
-    reason: reason || null, request_key, callback_requested_at: requestedAt.toISOString(), due_at: dueAt.toISOString(),
+    preferred_callback: preferred || null, reason: reason || null, request_key, callback_requested_at: requestedAt.toISOString(), due_at: dueAt.toISOString(),
   }, { onConflict: "request_key", ignoreDuplicates: true }).select("id").maybeSingle();
   if (error) return response({ ok: false }, 503);
   if (!saved) {

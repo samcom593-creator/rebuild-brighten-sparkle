@@ -366,3 +366,93 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gdm__fold > summary::-webkit-details-marker { display: none; }
 .gdm__fold > summary .gdm__h::before { content: "+"; display: inline-block; width: 1.1rem; color: hsl(var(--gx-red)); font-style: normal; }
 .gdm__fold[open] > summary .gdm__h::before { content: "−"; }
+
+/* Laptop on a call (12-11, "visual bug on the dialer"): the action buttons share the left column with the lead card.
+   At full size Hang up, Bring in help, Hold and the one-tap outcomes wrapped into three rows and squeezed the card until
+   the number was cut in half at 1280x800 and Age, Where, Phone, Lead type and Notes were gone. Desktop keeps them
+   compact (Hang up still the biggest and red), and the card fades out at the bottom instead of slicing a line of text. */
+@media (min-width: 1024px) {
+  .gcs .gcs__person .gcs__row { gap: 0.5rem 0.55rem; padding: 0.65rem 1.5rem 0.7rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn { gap: 0.45rem; padding: 0.6rem 1.05rem; font-size: 0.92rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--hang { padding: 0.7rem 1.45rem; font-size: 1.05rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--quick { padding: 0.42rem 0.85rem; font-size: 0.8rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn > svg { width: 1.1rem; height: 1.1rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--quick > svg { width: 0.95rem; height: 0.95rem; }
+  .gcs .gcs__person .gcs__row .gcs__break { font-size: 0.82rem; }
+  .gcs .gcs__personscroll { gap: 0.6rem; padding: 1rem 1.5rem 0.75rem; }
+  .gcs .gcs__personscroll::after {
+    content: ""; position: sticky; bottom: -0.75rem; flex: none; height: 1.4rem; margin-top: -1.4rem; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, #060606);
+  }
+}
+/* Short laptop screens: the name and number shrink a step so the tiles stay in view without scrolling. */
+@media (min-width: 1024px) and (max-height: 940px) {
+  .gcs .gcs__name { font-size: clamp(1.75rem, 2.7vw, 2.45rem); }
+  .gcs .gcs__number { margin-top: 0; font-size: clamp(1.25rem, 1.9vw, 1.7rem); }
+  .gcs .gcs__timer { font-size: 1.5rem; }
+  .gcs .gcs__tile { padding: 0.38rem 0.75rem 0.42rem; }
+}
+
+/* Live floor (Sam 2026-12-11): who is on a call, the lead's state, listen / talk / take over / send to rep. */
+.glf { display: grid; gap: 0.75rem; color: #fff; }
+.glf__sum { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.7); }
+.glf__sum b { font-size: 1.1rem; font-weight: 900; color: #39f58f; }
+.glf__note { margin: 0; font-size: 0.8rem; color: rgb(255 255 255 / 0.65); }
+.glf__err { margin: 0; font-size: 0.85rem; font-weight: 800; color: hsl(356 90% 70%); }
+.glf__list { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; max-height: 55vh; overflow-y: auto; }
+.glf__seat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.16); background: #070707; padding: 0.6rem 0.8rem; }
+.glf__seat--call { border-color: #39f58f; box-shadow: 0 0 0 1px hsl(var(--gx-green) / 0.35), 0 0 18px hsl(var(--gx-green) / 0.18); }
+.glf__seat--mine { border-color: hsl(var(--gx-red)); box-shadow: 0 0 0 1px hsl(var(--gx-red) / 0.5), 0 0 18px hsl(var(--gx-red) / 0.25); }
+.glf__who { display: grid; flex: 1 1 12rem; min-width: 0; }
+.glf__who b { font-size: 1rem; font-weight: 900; }
+.glf__who small { font-size: 0.78rem; color: rgb(255 255 255 / 0.7); }
+.glf__seat--call .glf__who small:first-of-type { color: #39f58f; font-weight: 800; }
+.glf__state { display: inline-flex; align-items: center; justify-content: center; min-width: 3rem; border-radius: 0.55rem; border: 2px solid hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.18); padding: 0.2rem 0.55rem; font-size: 1.25rem; font-weight: 900; letter-spacing: 0.06em; color: #fff; }
+.glf__state--sm { min-width: 0; margin-left: 0.45rem; border-width: 1px; padding: 0 0.4rem; font-size: 0.8rem; }
+.glf__acts { display: flex; flex-wrap: wrap; gap: 0.4rem; flex-basis: 100%; }
+.glf__btn { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.45); padding: 0.45rem 0.8rem; font-size: 0.88rem; font-weight: 800; color: #fff; }
+.glf__btn:hover:not(:disabled), .glf__btn:focus-visible { border-color: #fff; background: hsl(var(--gx-red) / 0.14); }
+.glf__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.glf__btn--take { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.22); }
+.glf__btn--go { border-color: #39f58f; background: hsl(var(--gx-green) / 0.18); color: #39f58f; }
+.glf__btn--end { border-color: hsl(var(--gx-red)); color: #fff; }
+.glf__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; border-radius: 0.8rem; border: 1px solid hsl(var(--gx-red)); background: #0a0305; padding: 0.65rem 0.85rem; animation: gcs-in 0.2s ease-out both; }
+.glf__bar--on { border-color: #39f58f; }
+.glf__bar-who { display: inline-flex; flex: 1 1 14rem; align-items: center; gap: 0.45rem; font-size: 1rem; font-weight: 900; }
+.glf__bar-who i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #39f58f; animation: gbi-pulse 1.4s ease-out infinite; }
+.glf__bar-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.glf__bar .glf__err { flex-basis: 100%; }
+.glf__reps { display: grid; gap: 0.55rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.9rem; background: #070707; padding: 0.8rem 0.9rem; animation: gcs-in 0.2s ease-out both; }
+.glf__reps-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.95rem; }
+.glf__x { display: inline-flex; border-radius: 50%; padding: 0.3rem; color: rgb(255 255 255 / 0.7); }
+.glf__x:hover { background: hsl(356 75% 62% / 0.12); color: #fff; }
+.glf__find { display: flex; align-items: center; gap: 0.45rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.7rem; color: rgb(255 255 255 / 0.7); }
+.glf__find:focus-within { border-color: #39f58f; }
+.glf__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1rem; font-weight: 700; color: #fff; }
+.glf__rep { display: flex; width: 100%; align-items: center; gap: 0.6rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.18); padding: 0.5rem 0.7rem; text-align: left; color: #fff; }
+.glf__rep:hover, .glf__rep:focus-visible { border-color: #39f58f; background: hsl(var(--gx-green) / 0.12); }
+.glf__rep b { flex: 1; font-weight: 800; }
+.glf__rep small { font-size: 0.75rem; color: rgb(255 255 255 / 0.65); }
+.glf__dot { width: 0.6rem; height: 0.6rem; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.5); }
+.glf__dot--on { border-color: #39f58f; background: #39f58f; box-shadow: 0 0 8px #39f58f; }
+@media (prefers-reduced-motion: reduce) { .glf__bar, .glf__reps, .glf__bar-who i { animation: none; } }
+
+/* Dial pulse (Sam 12-11): what the dialer just did for the agent, newest first. Fixed height so the line never jumps. */
+.gpl { display: grid; gap: 0.35rem; height: 5.6rem; overflow: hidden; margin: 0 0 0.5rem; border-radius: 0.9rem; border: 1px solid hsl(356 75% 60% / 0.45); background: linear-gradient(120deg, #1a0408, #060606 70%); padding: 0.55rem 0.8rem; color: #fff; }
+.gpl__sum { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpl__dot { width: 0.6rem; height: 0.6rem; flex: none; border-radius: 999px; background: #39f58f; box-shadow: 0 0 0 0 #39f58f88; animation: gpl-ping 1.6s ease-out infinite; }
+.gpl__row { display: flex; gap: 0.35rem; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.gpl__chip { flex: none; border-radius: 999px; border: 1px solid hsl(356 75% 70% / 0.5); background: #120306; padding: 0.15rem 0.6rem; font-size: 0.74rem; font-weight: 800; white-space: nowrap; color: #fff; }
+.gpl__chip:first-child { animation: gpl-in 0.45s ease-out; }
+.gpl__chip--vm { border-color: hsl(356 90% 62%); background: hsl(356 80% 30% / 0.55); }
+.gpl__chip--bad, .gpl__chip--drop { border-color: hsl(356 90% 62% / 0.8); }
+.gpl__chip--you { border-color: #39f58f; background: #062a17; color: #39f58f; }
+.gpl__chip--team { border-color: #39f58f88; color: #b9ffd9; }
+.gpl__note { margin: 0; font-size: 0.75rem; color: #fff; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes gpl-ping { 0% { box-shadow: 0 0 0 0 #39f58f88; } 100% { box-shadow: 0 0 0 0.6rem #39f58f00; } }
+@keyframes gpl-in { from { transform: translateX(-0.8rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gpl__dot, .gpl__chip:first-child { animation: none; } }
+.galaxy-dialer--full .gpl { margin: 0.4rem 0.6rem; }
+.galaxy-dialer__states { max-width: 30rem; margin: 0.35rem 0 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.75); }
+.galaxy-dialer__states b { color: #fff; }
+.gpl__note--moved { opacity: 1; font-weight: 800; color: #39f58f; }

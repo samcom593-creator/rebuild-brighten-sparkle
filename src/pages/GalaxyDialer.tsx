@@ -1,19 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Headphones, Wrench } from "lucide-react";
+import { BarChart3, Ear, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Headphones, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
 import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
+import { GalaxyLiveFloor, loadCanSupervise } from "@/components/dialer/GalaxyLiveFloor";
+import { GalaxyDialPulse } from "@/components/dialer/GalaxyDialPulse";
+import { lineStates, lineTypes, pickLine } from "@/lib/galaxyDialPulse";
 import "@/styles/galaxy-dialer-more.css";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
-import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads } from "@/lib/galaxyDialerQueries";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads, loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
 import {
   campaignLabel,
   leadsNote,
@@ -83,6 +86,10 @@ export default function GalaxyDialer() {
   const [fixOpen, setFixOpen] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [floorOpen, setFloorOpen] = useState(false);
+  // Live floor (Sam 12-11): the owner, and any upline for their own downline. One small check per sign-in.
+  const supervise = useQuery({ queryKey: ["galaxy-dialer", "can-supervise", user?.id], enabled: !!user, queryFn: loadCanSupervise, staleTime: 10 * 60_000, retry: 0 });
+  const canSupervise = isAdmin || supervise.data === true;
   const [reach, setReach] = useState<"checking" | "ok" | "blocked">("checking");
   const shellRef = useRef<HTMLElement>(null);
   const fill = useFillHeight(shellRef);
@@ -135,7 +142,22 @@ export default function GalaxyDialer() {
     setCampaign("");
   }, [lineSet]);
   const picked = campaign && campaigns.includes(campaign) && pickedFor.current === lineSet ? campaign : "";
-  const chosen = run?.campaign || picked || best || campaigns[0] || "";
+  // Sam 12-11: agents never pick states. The dialer works all of theirs; they pick the lead type only. The start line is
+  // the state with the most real conversations per dial today for that type (then the most ready leads), and the
+  // dialer host moves them to their next state after 10 quiet minutes.
+  const pool = campaigns.includes("GXPOOL");
+  const agentPicks = !isAdmin && !pool;
+  const linesNow = useQuery({ queryKey: pulseKey(""), queryFn: () => loadPulse(""), enabled: !!data?.ok && agentPicks && !run, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
+  const types = lineTypes(campaigns, LEAD_TYPE_CODES);
+  const [leadType, setLeadType] = useState("");
+  const bestType = parseCampaign(best ?? "").type ?? "";
+  const curType = types.includes(leadType) ? leadType : types.includes(bestType) ? bestType : types[0] ?? "";
+  const ofType = (t: string) => campaigns.filter((id) => parseCampaign(id).type === t);
+  const readyOf = (id: string) => { const r = leadRows.find((c) => c.id === id); return r?.on ? r.ready : 0; };
+  const typeLeads = (t: string) => ofType(t).reduce((n, id) => { const r = leadRows.find((c) => c.id === id); return n + (r?.on ? r.leads : 0); }, 0);
+  const agentLine = curType ? (pickLine(curType, linesNow.data?.lines ?? []) ?? [...ofType(curType)].sort((a, b) => readyOf(b) - readyOf(a))[0]) : undefined;
+  const myStates = lineStates(campaigns).map((st) => campaignLabel(`GX${st}`));
+  const chosen = run?.campaign || (agentPicks ? agentLine : picked || best) || campaigns[0] || "";
   // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
   const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
   const stateChoices = Array.from(new Set(campaigns.map(stateOf)));
@@ -174,6 +196,11 @@ export default function GalaxyDialer() {
               {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}
             </button>
           ) : null}
+          {canSupervise ? (
+            <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => { if (fullscreen) leaveFull(); setFloorOpen(true); }}>
+              <Ear className="size-3.5" aria-hidden />Live floor
+            </button>
+          ) : null}
           {isAdmin ? (
             <>
               <Link to="/dashboard/dialer-analytics" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><BarChart3 className="size-3.5" aria-hidden />Analytics</Link>
@@ -184,8 +211,18 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
+      {live ? <GalaxyDialPulse campaign={chosen} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
+      {canSupervise ? (
+        <Dialog open={floorOpen} onOpenChange={setFloorOpen}>
+          <DialogContent className="gdm-dialog">
+            <DialogTitle className="gdm__title">Live floor</DialogTitle>
+            <DialogDescription className="sr-only">Who is on a call, the state of the lead, and listen, talk, take over or send to a rep.</DialogDescription>
+            {floorOpen ? <GalaxyLiveFloor /> : null}
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {isAdmin ? (
         <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
           <DialogContent className="gdm-dialog">
@@ -278,7 +315,26 @@ export default function GalaxyDialer() {
                   </div>
                 </div>
               ) : null}
-              {!isAdmin && campaigns.length > 0 ? (
+              {agentPicks && types.length > 0 ? (
+                <div className="space-y-1 text-left">
+                  <p className="galaxy-dialer__label" id="galaxy-dialer-agent-type-label">What you are calling</p>
+                  <div className="galaxy-dialer__types" role="radiogroup" aria-labelledby="galaxy-dialer-agent-type-label">
+                    {types.map((t) => {
+                      const n = typeLeads(t);
+                      return (
+                        <button key={t} type="button" role="radio" aria-checked={curType === t} onClick={() => setLeadType(t)}
+                          className={`galaxy-dialer__type${curType === t ? " is-on" : ""}${n === 0 && leadRows.length ? " is-off" : ""}`}>
+                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length ? <small>{n.toLocaleString("en-US")}</small> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="galaxy-dialer__states">
+                    Your states, set by the office: <b>{myStates.join(" · ")}</b>. {myStates.length > 1 ? `Starting on ${campaignLabel(`GX${parseCampaign(chosen).state ?? ""}`)}. After 10 minutes with no live person, the dialer moves you to your next state by itself.` : "After 10 minutes with no live person, pick another lead type."}
+                  </p>
+                </div>
+              ) : null}
+              {!isAdmin && pool ? (
                 <div className="space-y-1 text-left">
                   {/* Sam, 2026-12-10: "I pick their leads, not them". The office sets the lines; the agent starts on the one with the most ready. */}
                   <p className="galaxy-dialer__label">Your lines, set by the office</p>
@@ -309,7 +365,7 @@ export default function GalaxyDialer() {
         )}
       </div>
       <ul className="galaxy-dialer__rules">
-        <li>Your states and lead types are set by the office.</li>
+        <li>{isAdmin ? "Agents pick the lead type; their states are set in Team and leads." : "Your states are set by the office. You pick the lead type."}</li>
         <li>Every call is recorded. Say so first.</li>
         <li>Chrome on a computer, headset on, microphone allowed.</li>
       </ul>

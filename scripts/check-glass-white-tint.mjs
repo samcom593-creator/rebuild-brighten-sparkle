@@ -141,5 +141,5 @@ if (count > BASELINE) {
   for (const s of samples) console.error(`    ${s}`);
   process.exit(1);
 }
-console.log(`[check-glass-white-tint] OK — ${count} white/grey-only backgrounds across ${perFile.size} CSS files (baseline ${BASELINE}).`);
+console.log(`[check-glass-white-tint] OK — ${count} white/grey-only backgrounds in ${perFile.size} of ${files.length} CSS files scanned (baseline ${BASELINE}).`);
 if (count < BASELINE) console.log(`  Ratchet drop available: lower scripts/data/glass-white-tint-baseline.txt from ${BASELINE} to ${count}`);

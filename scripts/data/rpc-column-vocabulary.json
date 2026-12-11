@@ -729,6 +729,7 @@
   "galaxy_dialer_can_supervise": "boolean",
   "galaxy_dialer_event": "text",
   "galaxy_dialer_live_floor": "jsonb",
+  "galaxy_my_dial_pulse": "jsonb",
   "galaxy_free_sales_course": "jsonb",
   "galaxy_hype_bar": "jsonb",
   "galaxy_lead_access": "jsonb",

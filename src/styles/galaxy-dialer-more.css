@@ -436,3 +436,20 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .glf__dot { width: 0.6rem; height: 0.6rem; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.5); }
 .glf__dot--on { border-color: #39f58f; background: #39f58f; box-shadow: 0 0 8px #39f58f; }
 @media (prefers-reduced-motion: reduce) { .glf__bar, .glf__reps, .glf__bar-who i { animation: none; } }
+
+/* Dial pulse (Sam 12-11): what the dialer just did for the agent, newest first. Fixed height so the line never jumps. */
+.gdp { display: grid; gap: 0.35rem; height: 5.6rem; overflow: hidden; margin: 0 0 0.5rem; border-radius: 0.9rem; border: 1px solid hsl(356 75% 60% / 0.45); background: linear-gradient(120deg, #1a0408, #060606 70%); padding: 0.55rem 0.8rem; color: #fff; }
+.gdp__sum { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gdp__dot { width: 0.6rem; height: 0.6rem; flex: none; border-radius: 999px; background: #39f58f; box-shadow: 0 0 0 0 #39f58f88; animation: gdp-ping 1.6s ease-out infinite; }
+.gdp__row { display: flex; gap: 0.35rem; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.gdp__chip { flex: none; border-radius: 999px; border: 1px solid hsl(356 75% 70% / 0.5); background: #120306; padding: 0.15rem 0.6rem; font-size: 0.74rem; font-weight: 800; white-space: nowrap; color: #fff; }
+.gdp__chip:first-child { animation: gdp-in 0.45s ease-out; }
+.gdp__chip--vm { border-color: hsl(356 90% 62%); background: hsl(356 80% 30% / 0.55); }
+.gdp__chip--bad, .gdp__chip--drop { border-color: hsl(356 90% 62% / 0.8); }
+.gdp__chip--you { border-color: #39f58f; background: #062a17; color: #39f58f; }
+.gdp__chip--team { border-color: #39f58f88; color: #b9ffd9; }
+.gdp__note { margin: 0; font-size: 0.75rem; color: #fff; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes gdp-ping { 0% { box-shadow: 0 0 0 0 #39f58f88; } 100% { box-shadow: 0 0 0 0.6rem #39f58f00; } }
+@keyframes gdp-in { from { transform: translateX(-0.8rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gdp__dot, .gdp__chip:first-child { animation: none; } }
+.galaxy-dialer--full .gdp { margin: 0.4rem 0.6rem; }

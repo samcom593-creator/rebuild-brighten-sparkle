@@ -196,6 +196,7 @@ const PurchaseLeads = lazy(() => import("./pages/PurchaseLeads"));
 const LeadsLanding = lazy(() => import("./pages/LeadsLanding"));
 const CallCenter = lazy(() => import("./pages/CallCenter"));
 const GalaxyDialer = lazy(() => import("./pages/GalaxyDialer"));
+const PolicyRetention = lazy(() => import("./pages/PolicyRetention"));
 const DialerConversion = lazy(() => import("./pages/DialerConversion"));
 const GalaxyDialerAnalytics = lazy(() => import("./pages/GalaxyDialerAnalytics"));
 // v9 Wave A complaint #2: LeadCenter no longer mounted; /dashboard/leads redirects.
@@ -689,7 +690,7 @@ const App = () => (
                     <Route path="/dashboard/contracting/ethos" element={<LegacyWorkspaceRedirect to="/dashboard/team?view=contracting" />} />
                     <Route path="/dashboard/contracting/aflac" element={<LegacyWorkspaceRedirect to="/dashboard/contracting" />} />
                     <Route path="/dashboard/contracting/cases" element={<LegacyWorkspaceRedirect to="/dashboard/team?view=contracting" />} />
-                    <Route path="/dashboard/retention" element={<LegacyWorkspaceRedirect to="/dashboard/finances" />} />
+                    <Route path="/dashboard/retention" element={<ProtectedRoute requireAdmin><PolicyRetention /></ProtectedRoute>} />
                     <Route path="/dashboard/production" element={<ProtectedRoute><MyDeals /></ProtectedRoute>} />
                     {/* Agency-wide business analytics: carrier performance, agents needing
                       attention, inactive-agent rollups. Had NO admin gate and the page

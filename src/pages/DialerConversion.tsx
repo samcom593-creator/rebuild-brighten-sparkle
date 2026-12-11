@@ -9,7 +9,7 @@ import { toSeconds } from "@/lib/callAudio";
 import "@/styles/galaxy-dialer-analytics.css";
 
 interface Producer {
-  agent: string; seat: string; mine: boolean; dials: number; talks: number; sales: number;
+  avg_sale_seconds: number | null; timed_sales: number; agent: string; seat: string; mine: boolean; dials: number; talks: number; sales: number;
   topic: string | null; examples: number; sample_call: string | null; stamp: string | null; practice: string | null;
 }
 const statuses: Record<string, string> = {
@@ -17,7 +17,7 @@ const statuses: Record<string, string> = {
 };
 
 export default function DialerConversion() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery({
@@ -31,6 +31,7 @@ export default function DialerConversion() {
   const rows = q.data?.filter(r => r.agent.toLowerCase().includes(search.trim().toLowerCase()));
   return <main className="gda">
     <header className="gda__bar"><h1 className="gda__title">Producer <span>conversion</span></h1>
+      {isAdmin && <Link className="gda__back" to="/dashboard/retention">Policy retention</Link>}
       <Link className="gda__back" to="/dashboard/dialer">Return to dialing →</Link></header>
     <section className="gda__card">
       <div className="gda__filters"><h2>Last 7 days · Phoenix</h2>
@@ -42,12 +43,17 @@ export default function DialerConversion() {
         const drill = drills.find(d => d.id === r.topic);
         const active = open === r.seat;
         return <article key={r.seat} className="conversion-row">
-          <div><strong>{r.agent}</strong><small>{r.dials} dials · {r.talks} calls of 60s+ · {r.sales} marked sold</small></div>
+          <div><strong>{r.agent}</strong><small>{r.dials} dials · {r.talks} calls of 60s+ · {r.sales} marked sold</small><small>{r.dials ? (100 * r.sales / r.dials).toFixed(1) + "%" : "—"} dial-to-sale</small>
+          <small>{r.avg_sale_seconds == null ? "—" : (r.avg_sale_seconds / 60).toFixed(1) + " min"} avg sold-call talk time · {r.timed_sales} timed</small></div>
           <div><small>Potential leak</small><strong>{drill?.label ?? "Insufficient evidence"}</strong>
             {drill && <small>Mentioned in {r.examples} declined {r.examples === 1 ? "call" : "calls"}</small>}</div>
           <div><small>Next action</small><p>{drill?.action ?? (r.dials ? "Review your latest conversation." : "Start a dialing session.")}</p></div>
           <div><small>Focused practice</small><strong>{drill ? statuses[r.practice ?? ""] ?? "Not started" : "No drill assigned"}</strong>
             {r.sample_call && <button aria-expanded={active} onClick={() => setOpen(active ? null : r.seat)}>{active ? "Close example" : "Hear example"}</button>}
+            {r.examples >= 2 && <details><summary>Repeated objection · coaching</summary>
+              <Link to="/dashboard/training/library?tab=objections">Review objection handling</Link>
+              <video controls playsInline preload="none" className="w-full" aria-label="Script Mastery: first seconds to close" src="/media/agent-training/2026-12-02/script-mastery.mp4"><track kind="captions" srcLang="en" label="English" src="/captions/galaxy-script-mastery.en.vtt" /></video>
+              <small>Script Mastery · 2:38</small></details>}
             {r.mine && <Link to={drill ? drillPath(drill.id) : r.dials ? "/dashboard/recordings" : "/dashboard/dialer"}>{drill ? "Practice objection" : r.dials ? "Open recordings" : "Start dialing"}</Link>}</div>
           {active && r.sample_call && <div className="conversion-audio"><CallAudioPlayer callId={r.sample_call} moments={r.stamp && toSeconds(r.stamp) !== null ? [{ t: r.stamp, label: drill?.label ?? "Call moment" }] : []} /></div>}
         </article>;

@@ -73,6 +73,10 @@ returns text language sql stable security definer set search_path='' as $$
   where d.id=p_deal and d.duplicate_of_deal_id is null and d.posted_at is not null
     and d.carrier_id is not null and coalesce(d.contract_writer_agent_id,d.agent_id)=a.id
     and not exists (select from public.deal_comp_splits s where s.deal_id=d.id and s.used_partner_portal)
+    and not exists (select from public.messaging_identity_links other where other.installation_id=i.installation_id
+      and other.slack_user_id=i.slack_user_id and other.verification_status='verified' and other.agent_id<>a.id)
+    and not exists (select from public.carrier_book_policies b join public.agents listed on listed.id=b.agent_id
+      where b.site_deal_id=d.id and coalesce(listed.canonical_agent_id,listed.id)<>coalesce(a.canonical_agent_id,a.id))
     and galaxy_operations.verified_carrier_contract(a.id,d.carrier_id)
     and case p_kind
       when 'deal.commission_paid' then exists (select from public.commission_ledger l where l.deal_id=d.id

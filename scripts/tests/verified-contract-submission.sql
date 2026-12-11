@@ -43,6 +43,9 @@ begin
  update commission_ledger set amount=91 where deal_id=deal;
  assert (select count(*)=1 from outbox_events where event_type='deal.commission_paid');
  assert private_deal_slack_recipient(deal,'deal.commission_paid',installation)='U123456789';
+ insert into messaging_identity_links values(b,installation,'verified','U123456789');
+ assert private_deal_slack_recipient(deal,'deal.commission_paid',installation) is null;
+ delete from messaging_identity_links where agent_id=b and slack_user_id='U123456789';
  update agentlink_contracts set status='revoked' where agent_id=a;
  assert private_deal_slack_recipient(deal,'deal.commission_paid',installation) is null;
  update agentlink_contracts set status='active' where agent_id=a;

@@ -17243,6 +17243,16 @@
         "unnamed": false,
         "raw": "p_id bigint, p_reason text DEFAULT 'not_a_sale'::text"
       }
+    ],
+    "galaxy_owner_dialer_sales": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 14"
+      }
     ]
   }
 }

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { DialerSalesCard } from "@/components/dialer/DialerSalesCard";
 import { ANALYTICS_KEY, deltaPct, hourLabel, money, pct, phoenixClock, readToday, talkTime, type AgentRow, type DialerAnalytics } from "@/lib/galaxyDialerAnalytics";
 import "@/styles/galaxy-dialer-analytics.css";
 
@@ -104,6 +105,8 @@ export default function GalaxyDialerAnalytics() {
               <p className="gda__sub">What to do</p>
               <ul className="gda__list gda__list--fix">{read.fix.map((w) => <li key={w}>{w}</li>)}</ul>
             </section>
+
+            <DialerSalesCard days={a.days} />
 
             <section className="gda__card">
               <h2>Dials by hour · today vs a normal day</h2>

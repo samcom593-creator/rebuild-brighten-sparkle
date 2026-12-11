@@ -31,6 +31,8 @@ import {
   sendDialerCommand,
   insightChips,
   soldLeadFromCall,
+  soldNeedsCheck,
+  nameCase,
   type CallOutcome,
   type DialerCommand,
   type LeadCard,
@@ -172,6 +174,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // Sold goes straight into Post a Deal (Sam 12-10): the person from the call, kept after the dialer moves on.
   const [sold, setSold] = useState<SoldLead[]>([]);
   const [soldOpen, setSoldOpen] = useState<string | null>(null);
+  // Sold on a call shorter than 30 seconds asks first (the call it is for).
+  const [checkSold, setCheckSold] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [openObjection, setOpenObjection] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -235,6 +239,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       setStep(0);
       setOpenObjection(null);
       setShowAll(false);
+      setCheckSold(null);
     }
     if (countedFor.current !== callKey) {
       countedFor.current = callKey;
@@ -413,6 +418,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const dialAlert = dialingTo && state?.alert_at && Date.parse(state.alert_at) >= dialingTo.at - 1000 ? plainAlert(state.alert) : null;
   const waitedSec = Math.floor((now - feed.statusSeenAt) / 1000);
   const callSec = feed.callSeenAt ? (now - feed.callSeenAt) / 1000 : 0;
+  // How long they talked: the call clock as it stood the last moment the call was live (it keeps running on the outcome step).
+  const talkRef = useRef<{ call: string; sec: number } | null>(null);
+  if (state?.status === "incall" && callKey) talkRef.current = { call: callKey, sec: callSec };
+  const talkSec = talkRef.current && talkRef.current.call === callKey ? talkRef.current.sec : null;
   const firstName = (lead?.first_name ?? "").trim();
   const sessionSec = (now - startedAt) / 1000;
   const slowConnect = view === "connecting" && sessionSec > 25;
@@ -772,12 +781,21 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               key={o.code}
               type="button"
               className={`gcs__outcome gcs__outcome--${o.tone}${callbackOpen && o.needsTime ? " is-open" : ""}`}
-              onClick={() => (o.needsTime ? setCallbackOpen((v) => !v) : chooseOutcome(o))}
+              onClick={() => (o.needsTime ? setCallbackOpen((v) => !v) : o.code === "SALE" && soldNeedsCheck(talkSec) ? setCheckSold(callKey) : chooseOutcome(o))}
             >
               {outcomeHasKey(o) ? <kbd className="gcs__key" aria-hidden>{CALL_OUTCOMES.indexOf(o) + 1}</kbd> : null}<b>{o.label}</b><span>{o.hint}</span>
             </button>
           ))}
         </div>
+        {checkSold && checkSold === callKey ? (
+          <div className="gcs__soldcheck" role="alertdialog" aria-label="Check the sale">
+            <p><b>That call lasted {formatCallClock(talkSec ?? 0)}.</b> Did {nameCase(firstName) || "they"} really buy?</p>
+            <div className="gcs__row">
+              <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small gcs-sold__post" onClick={() => { setCheckSold(null); chooseOutcome(CALL_OUTCOMES.find((o) => o.code === "SALE")!); }}>Yes, it sold</button>
+              <button type="button" className="gcs__btn gcs__btn--ghost gcs__btn--small" onClick={() => setCheckSold(null)}>No, pick again</button>
+            </div>
+          </div>
+        ) : null}
         {callbackOpen ? (
           <div className="gcs__callback">
             <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={localInputNow()} onChange={(e) => setCallbackAt(e.target.value)} /></label>

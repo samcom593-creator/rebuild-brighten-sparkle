@@ -114,3 +114,88 @@ end
 $$;
 revoke all on function public.galaxy_dismiss_dialer_sale(bigint, text) from public, anon;
 grant execute on function public.galaxy_dismiss_dialer_sale(bigint, text) to authenticated;
+
+-- Owner view (Sam 12-10: "look for deals ... if I wasn't there it would've went to a whole different carrier"). Every
+-- Sold on the dialer in the window: who sold, the deal posted for it (carrier, premium, split partner and whether it went
+-- through the partner's portal), or, when none was posted, what Ethos shows for that client (first name + last initial,
+-- the way Ethos stores it). A Sold with no deal and no Ethos record went to another carrier, is still unwritten, or was
+-- a slip. Owner only. Client shown as first name + last initial.
+create or replace function public.galaxy_owner_dialer_sales(p_days integer default 14)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to ''
+as $$
+declare
+  v_days int := greatest(1, least(coalesce(p_days, 14), 90));
+begin
+  if auth.uid() is null or not public.is_owner() then raise exception 'owner only' using errcode = '42501'; end if;
+  return (
+    with sales as (
+      select c.id, c.dialer_user, c.first_name, c.last_name, c.state, c.campaign, c.talk_seconds, c.created_at,
+             right(regexp_replace(coalesce(nullif(c.phone, ''), c.vendor_lead_code, ''), '\D', '', 'g'), 10) as phone10,
+             l.user_id
+      from public.dialer_call_log c
+      left join lateral (
+        select x.user_id from public.dialer_agent_logins x where x.dialer_user = c.dialer_user order by x.active desc limit 1
+      ) l on true
+      where c.status = 'SALE'
+        and c.created_at > now() - make_interval(days => v_days)
+        and not exists (select 1 from public.user_roles r where r.user_id = l.user_id and r.role::text = 'admin')
+    ),
+    rows as (
+      select s.*,
+        (select coalesce(nullif(btrim(a.display_name), ''), a.agent_code) from public.agents a where a.user_id = s.user_id
+          order by (a.canonical_agent_id is null or a.canonical_agent_id = a.id) desc limit 1) as agent_name,
+        (select jsonb_build_object(
+            'id', d.id::text,
+            'posted_by', (select coalesce(nullif(btrim(a.display_name), ''), a.agent_code) from public.agents a where a.id = d.agent_id),
+            'carrier', (select k.name from public.carriers k where k.id = d.carrier_id),
+            'monthly', d.monthly_premium,
+            'annual', coalesce(d.annualized_paid_premium, d.annual_premium),
+            'posted_at', coalesce(d.posted_at, d.created_at),
+            'partner', (select coalesce(nullif(btrim(a.display_name), ''), a.agent_code) from public.deal_comp_splits sp
+                          join public.agents a on a.id = sp.partner_agent_id where sp.deal_id = d.id limit 1),
+            'partner_portal', (select sp.used_partner_portal from public.deal_comp_splits sp where sp.deal_id = d.id limit 1))
+          from public.deals d
+          where d.created_at >= s.created_at - interval '1 day'
+            and (
+              (length(s.phone10) = 10 and right(regexp_replace(coalesce(d.client_phone, ''), '\D', '', 'g'), 10) = s.phone10)
+              or (d.agent_id in (select a.id from public.agents a where a.user_id = s.user_id)
+                  and lower(trim(coalesce(d.client_first_name, ''))) = lower(trim(coalesce(s.first_name, '')))
+                  and lower(trim(coalesce(d.client_last_name, ''))) = lower(trim(coalesce(s.last_name, '')))
+                  and trim(coalesce(s.first_name, '')) <> '')
+            )
+          order by d.created_at desc limit 1) as deal,
+        (select x.reason from public.dialer_sale_dismissals x where x.call_log_id = s.id) as dismissed,
+        (select jsonb_build_object('code_holder', b.agent_name, 'bucket', b.status_bucket, 'monthly', b.monthly_premium,
+                                   'on_site', b.site_deal_id is not null)
+          from public.carrier_book_policies b
+          where b.carrier ilike 'ethos%'
+            and trim(coalesce(s.first_name, '')) <> ''
+            and lower(b.client_name) = lower(trim(s.first_name)) || ' ' || lower(left(trim(coalesce(s.last_name, '')), 1))
+            and coalesce(b.sold_on, b.first_seen_on) >= (s.created_at at time zone 'America/Phoenix')::date - 1
+          order by b.first_seen_on desc nulls last limit 1) as ethos
+      from sales s
+    )
+    select jsonb_build_object(
+      'days', v_days,
+      'sales', coalesce(jsonb_agg(jsonb_build_object(
+        'id', r.id::text,
+        'sold_at', r.created_at,
+        'agent', coalesce(r.agent_name, r.dialer_user),
+        'client', trim(coalesce(initcap(r.first_name), '') || ' ' || coalesce(upper(left(trim(r.last_name), 1)) || '.', '')),
+        'state', r.state,
+        'campaign', r.campaign,
+        'talk_seconds', r.talk_seconds,
+        'deal', r.deal,
+        'dismissed', case when r.deal is null then r.dismissed end,
+        'ethos', case when r.deal is null then r.ethos end
+      ) order by (r.deal is null and r.dismissed is null) desc, r.created_at desc), '[]'::jsonb))
+    from rows r
+  );
+end
+$$;
+revoke all on function public.galaxy_owner_dialer_sales(integer) from public, anon;
+grant execute on function public.galaxy_owner_dialer_sales(integer) to authenticated;

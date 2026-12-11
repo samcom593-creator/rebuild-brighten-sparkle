@@ -831,3 +831,11 @@ export function soldLeadsToPost(local: SoldLead[], server: UnpostedSale[] | null
   }
   return [...byKey.values()].sort((a, b) => b.soldAt - a.soldAt);
 }
+
+/** Under this many seconds on the phone a Sold is almost surely a slip (Zach's 9-second Sold, 12-10): ask first. */
+export const SOLD_CHECK_SECONDS = 30;
+
+/** Ask "did they really buy?" before saving Sold on a call this short. Unknown length: no question. */
+export function soldNeedsCheck(talkSec: number | null | undefined): boolean {
+  return typeof talkSec === "number" && Number.isFinite(talkSec) && talkSec >= 0 && talkSec < SOLD_CHECK_SECONDS;
+}

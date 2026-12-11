@@ -80,3 +80,44 @@ describe("soldLeadsToPost", () => {
     expect(soldLeadsToPost([local], null)).toEqual([local]);
   });
 });
+
+import { SOLD_CHECK_SECONDS, soldNeedsCheck } from "@/lib/galaxyDialer";
+import { saleStanding, salesSummary, type OwnerDialerSale } from "@/lib/galaxyDialerAnalytics";
+
+describe("soldNeedsCheck", () => {
+  it("asks before saving Sold on a call under 30 seconds, never on a real one or an unknown length", () => {
+    expect(SOLD_CHECK_SECONDS).toBe(30);
+    expect(soldNeedsCheck(9)).toBe(true);
+    expect(soldNeedsCheck(0)).toBe(true);
+    expect(soldNeedsCheck(29.9)).toBe(true);
+    expect(soldNeedsCheck(30)).toBe(false);
+    expect(soldNeedsCheck(5938)).toBe(false);
+    expect(soldNeedsCheck(null)).toBe(false);
+    expect(soldNeedsCheck(undefined)).toBe(false);
+    expect(soldNeedsCheck(Number.NaN)).toBe(false);
+  });
+});
+
+describe("owner view of dialer sales", () => {
+  const base: OwnerDialerSale = { id: "1", sold_at: "2026-12-10T23:54:27Z", agent: "Izayah Bland", client: "Daniel R.", state: "WI", campaign: "GXWIGEN", talk_seconds: 5938, deal: null, dismissed: null, ethos: null };
+  const posted: OwnerDialerSale = { ...base, deal: { id: "d", posted_by: "Izayah Bland", carrier: "Ethos", monthly: 134, annual: 1608, posted_at: "2026-12-11T01:47:07Z", partner: "Aisha Kebbeh", partner_portal: true } };
+  const started: OwnerDialerSale = { ...base, id: "2", agent: "Jontay Taylor", client: "Brenda E.", talk_seconds: null, ethos: { code_holder: "Jontay Taylor", bucket: "started", monthly: null, on_site: false } };
+  const slip: OwnerDialerSale = { ...base, id: "3", agent: "Zach Tidwell", client: "Maggie G.", talk_seconds: 9 };
+  const elsewhere: OwnerDialerSale = { ...base, id: "4", talk_seconds: 1800 };
+
+  it("says where each Sold stands", () => {
+    expect(saleStanding(posted)).toEqual({ tone: "posted", text: "Posted · Ethos · $134 a month ($1,608 a year) · through Aisha Kebbeh's portal" });
+    expect(saleStanding({ ...posted, deal: { ...posted.deal!, partner_portal: false, posted_by: "Aisha Kebbeh" } }).text)
+      .toBe("Posted · Ethos · $134 a month ($1,608 a year) · split with Aisha Kebbeh · posted by Aisha Kebbeh");
+    expect(saleStanding(started)).toEqual({ tone: "open", text: "Not posted · Ethos: application started, not submitted, under Jontay Taylor's code" });
+    expect(saleStanding(slip)).toEqual({ tone: "slip", text: "Not posted · 0:09 call, likely a slip" });
+    expect(saleStanding(elsewhere)).toEqual({ tone: "open", text: "Not posted · nothing in Ethos: another carrier, not written yet, or a slip" });
+    expect(saleStanding({ ...slip, dismissed: "not_a_sale" })).toEqual({ tone: "closed", text: "Zach says it was not a sale" });
+  });
+
+  it("sums them up", () => {
+    expect(salesSummary([posted, started, slip])).toBe("3 sold · 1 posted · 2 not posted");
+    expect(salesSummary([posted, { ...slip, dismissed: "not_a_sale" }])).toBe("2 sold · 1 posted · 1 not a sale");
+    expect(salesSummary([])).toBe("0 sold · 0 posted");
+  });
+});

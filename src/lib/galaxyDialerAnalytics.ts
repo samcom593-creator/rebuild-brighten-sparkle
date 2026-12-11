@@ -1,3 +1,5 @@
+import { SOLD_CHECK_SECONDS } from "@/lib/galaxyDialer";
+
 /**
  * Galaxy Dialer analytics (migration 20261210040000). Shapes returned by galaxy_dialer_analytics (owner) and
  * galaxy_my_dialer_stats (agent), plus the plain-words read of today that the owner page leads with.
@@ -117,4 +119,66 @@ export function readToday(a: DialerAnalytics): TodayRead {
   if (baseConvoRate && convoRate < baseConvoRate * 0.7) fix.push("Conversations are short or scarce: check the state being dialed and the time of day there.");
   if (fix.length === 0) fix.push("Keep the floor on. Nothing here needs fixing right now.");
   return { verdict, headline, what, fix };
+}
+
+/**
+ * Sold on the dialer, as the owner sees it (Sam 12-10: "look for deals ... if I wasn't there it would've went to a whole
+ * different carrier"). One row per Sold: the deal posted for it, or what Ethos shows when none was.
+ */
+export type OwnerDialerSale = {
+  id: string; sold_at: string; agent: string; client: string; state: string | null; campaign: string | null;
+  talk_seconds: number | null;
+  deal: { id: string; posted_by: string | null; carrier: string | null; monthly: number | null; annual: number | null;
+          posted_at: string | null; partner: string | null; partner_portal: boolean | null } | null;
+  dismissed: "not_a_sale" | "posted" | null;
+  ethos: { code_holder: string | null; bucket: string | null; monthly: number | null; on_site: boolean } | null;
+};
+export type OwnerDialerSales = { days: number; sales: OwnerDialerSale[] };
+export const OWNER_SALES_KEY = ["galaxy-dialer", "owner-sales"];
+
+
+const ETHOS_WORDS: Record<string, string> = {
+  started: "application started, not submitted",
+  pending: "submitted, pending",
+  active: "in force",
+  claim: "in force",
+  lapsed: "lapsed",
+  cancelled: "cancelled",
+  declined: "declined",
+};
+
+/** "0:09" */
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+/** Where this Sold stands, in one line: posted (carrier, price, whose portal), or not, and what Ethos says. */
+export function saleStanding(s: OwnerDialerSale): { tone: "posted" | "open" | "slip" | "closed"; text: string } {
+  const d = s.deal;
+  if (d) {
+    const parts = ["Posted", d.carrier ?? "carrier not set"];
+    if (d.monthly) parts.push(`${money(d.monthly)} a month (${money(d.annual)} a year)`);
+    if (d.partner) parts.push(d.partner_portal ? `through ${d.partner}'s portal` : `split with ${d.partner}`);
+    if (d.posted_by && d.posted_by !== s.agent) parts.push(`posted by ${d.posted_by}`);
+    return { tone: "posted", text: parts.join(" · ") };
+  }
+  if (s.dismissed === "not_a_sale") return { tone: "closed", text: `${s.agent.split(" ")[0]} says it was not a sale` };
+  if (s.dismissed === "posted") return { tone: "closed", text: "Posted from the call screen under a different name or number" };
+  if (s.ethos) {
+    const words = ETHOS_WORDS[s.ethos.bucket ?? ""] ?? (s.ethos.bucket || "on file");
+    return { tone: "open", text: `Not posted · Ethos: ${words}, under ${s.ethos.code_holder ?? "an unknown"}'s code` };
+  }
+  if (s.talk_seconds !== null && s.talk_seconds < SOLD_CHECK_SECONDS) {
+    return { tone: "slip", text: `Not posted · ${clock(s.talk_seconds)} call, likely a slip` };
+  }
+  return { tone: "open", text: "Not posted · nothing in Ethos: another carrier, not written yet, or a slip" };
+}
+
+/** "3 sold · 1 posted · 2 not posted" */
+export function salesSummary(sales: OwnerDialerSale[]): string {
+  const posted = sales.filter((s) => s.deal || s.dismissed === "posted").length;
+  const slips = sales.filter((s) => !s.deal && s.dismissed === "not_a_sale").length;
+  const open = sales.length - posted - slips;
+  const parts = [`${sales.length} sold`, `${posted} posted`];
+  if (open) parts.push(`${open} not posted`);
+  if (slips) parts.push(`${slips} not a sale`);
+  return parts.join(" · ");
 }

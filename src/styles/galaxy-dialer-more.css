@@ -383,3 +383,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs-sold--compact .gcs-sold__text b { font-size: 0.9rem; }
 .gcs-sold--compact .gcs-sold__text span { display: none; }
 .gcs .gcs__mini-btn--deal { background: hsl(var(--gx-green, 145 72% 45%)); border-color: transparent; color: #03140a; }
+/* Sold on a call under 30 seconds asks first (Zach's 9-second Sold, 12-10). */
+.gcs__soldcheck { display: grid; justify-items: center; gap: 0.7rem; margin-top: 0.4rem; padding: 0.9rem 1.2rem; border: 1px solid hsl(var(--gx-green, 145 72% 45%) / 0.7); border-radius: 1rem; background: hsl(var(--gx-green, 145 72% 45%) / 0.1); color: #fff; text-align: center; }
+.gcs__soldcheck p { margin: 0; font-size: 1rem; font-weight: 700; }
+.gcs__soldcheck b { font-weight: 900; }

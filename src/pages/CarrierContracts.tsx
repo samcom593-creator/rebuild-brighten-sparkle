@@ -104,7 +104,7 @@ export default function CarrierContracts() {
   const subtitle = mode === "carriers"
     ? "Carrier entries currently marked active in the saved directory. Confirm available contracting options in MGN."
     : mode === "requests"
-    ? "Open MGN, prepare the request and follow its receipt. Carrier approval is confirmed separately."
+    ? "Send requests in MGN. Carrier approval is confirmed separately."
     : mode === "history"
     ? "Earlier intake records retained for reference. Current submissions and carrier confirmations are tracked separately."
     : mode === "legacy"
@@ -272,7 +272,7 @@ function ContractingLinkCard({ copyLink, copiedId }: { copyLink: (id: string, ur
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 sm:flex-1">
           <h2 className="text-base font-semibold text-foreground">Start in MGN</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">MGN opens the carrier portal. The Galaxy profile link collects the signed-in agent&apos;s details for review. Recruiting and new account setup start in Grow my team.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">MGN opens the carrier portal. The Galaxy profile link collects the signed-in agent&apos;s details for review.</p>
         </div>
         <Button asChild className="h-10"><a href={url} target="_blank" rel="noopener noreferrer">Open MGN portal</a></Button>
         <Button size="sm" variant="outline" className="h-10" onClick={() => copyLink("contracting-profile-link", CONTRACTING_PROFILE_URL)}>

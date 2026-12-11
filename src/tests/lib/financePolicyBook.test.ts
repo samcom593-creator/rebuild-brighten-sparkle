@@ -25,6 +25,15 @@ describe("financial carrier policy facts", () => {
     expect(() => parseFinancePolicyBook({ ...payload(), requested_agent_id: "another-agent" }, "agent-own")).toThrow();
   });
 
+  it("reads whose code a policy was filed under and the count of unlisted posts", () => {
+    const row = payload().policies[0] as Record<string, unknown>;
+    const book = parseFinancePolicyBook({ ...payload(), policies: [{ ...row, written_under: " Mike Example " }], posted_not_on_file: { count: 3, annual_premium: "4100.50" } }, "agent-own");
+    expect(book.policies[0]).toMatchObject({ writtenUnder: "Mike Example", soldBy: null });
+    expect(book.postedNotOnFile).toEqual({ count: 3, annualPremium: 4100.5 });
+    expect(parseFinancePolicyBook(payload(), "agent-own").postedNotOnFile).toBeNull();
+    expect(() => parseFinancePolicyBook({ ...payload(), posted_not_on_file: { count: -1, annual_premium: 0 } }, "agent-own")).toThrow();
+  });
+
   it("keeps carrier-recorded chargebacks separate from coverage and outstanding debt", () => {
     const book = parseFinancePolicyBook({ ...payload(), summary: { chargebacks: 2, chargeback_amount: "321.50", debt_outstanding: 123 } }, "agent-own");
     expect(book.chargebacks).toEqual({ count: 2, amount: 321.5, outstandingDebt: 123 });

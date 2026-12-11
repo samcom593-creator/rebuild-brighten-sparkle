@@ -26,6 +26,8 @@ export const SLACK_TEMPLATED_EVENT_TYPES = [
   "deal.posted",
   "policy.status_changed",
   "policy.chargeback",
+  "deal.commission_paid",
+  "deal.policy_issued",
   "free_leads.weekly_summary",
   "production.personal_record",
   "recruiting.bounty_qualified",
@@ -155,6 +157,8 @@ export function renderSlackEventText(
     return `Contracting intake received: *${agent}*${npnSuffix}\n<${url}|Open contracting operations>`;
   }
 
+  if (eventType === "deal.commission_paid") return "A commission payment was recorded for your submitted deal. <https://galaxyfinancial.org/dashboard/finances|Open your finances>";
+  if (eventType === "deal.policy_issued") return "The carrier marked your submitted policy active. <https://galaxyfinancial.org/dashboard/finances|Open your policy book>";
   if (eventType === "policy.status_changed" || eventType === "policy.chargeback") {
     // Allowlist only: never render policyholder names, raw status or reasons.
     const agent = text(p.agentName, "Unmapped agent");

@@ -4,13 +4,13 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { ProductionSpotlightSequence, type ProductionSpotlight } from "./ProductionSpotlightSequence";
-import { hasSeenProductionIntro, rememberProductionIntro } from "./productionSpotlightSeen";
+import { hasSeenProductionIntro, productionIntroVisit, rememberProductionIntro } from "./productionSpotlightSeen";
 
 type Spotlight = ProductionSpotlight & { show_on: string };
 export function DailyProductionSpotlight({ fallback = null }: { fallback?: ReactNode } = {}) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const today = useBusinessToday();
-  const visit = today + ":" + (user?.last_sign_in_at ?? "current");
+  const visit = productionIntroVisit(today, session?.access_token);
   const userId = user?.id;
   const seenKey = userId && `${userId}:${visit}`;
   const [active, setActive] = useState<{ key: string; result: Spotlight } | null>(null);
@@ -32,6 +32,8 @@ export function DailyProductionSpotlight({ fallback = null }: { fallback?: React
     if (!seenKey || result?.show_on !== today || !result.producer?.name || !(result.producer.ap > 0)) return;
     function showIfVisible() {
       if (!userId || !seenKey || !result || document.visibilityState !== "visible" || hasSeenProductionIntro(userId, visit)) return;
+      // Remembered the moment it shows: a reload or sign-in mid-board must not start it over.
+      rememberProductionIntro(userId, visit);
       setActive({ key: seenKey, result });
     }
     showIfVisible();

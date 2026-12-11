@@ -53,7 +53,7 @@ function PodiumCard({ entry, position, maxALP }: { entry: LeaderboardEntry; posi
     },
     2: { 
       height: "h-28", 
-      gradient: "from-slate-300 to-slate-400",
+      gradient: "from-slate-300 to-muted/60",
       ring: "ring-2 ring-slate-300/50",
       icon: Medal,
       iconColor: "text-slate-600 dark:text-slate-300",

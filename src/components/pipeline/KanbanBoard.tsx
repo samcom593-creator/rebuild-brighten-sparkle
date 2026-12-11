@@ -88,7 +88,7 @@ export const KANBAN_COLUMNS: KanbanColumn[] = [
     id: "dormant",
     label: "Dormant",
     stages: ["dormant"],
-    color: "border-slate-500/30 bg-slate-500/5",
+    color: "border-border bg-muted/60",
     emoji: "💤",
   },
 ];

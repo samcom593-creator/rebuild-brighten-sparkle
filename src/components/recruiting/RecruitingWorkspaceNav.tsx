@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { BadgeCheck, BookOpenCheck, CalendarClock, LayoutList, UserCheck, Users } from "lucide-react";
+import { BadgeCheck, BookOpenCheck, CalendarClock, GraduationCap, LayoutList, PhoneCall, UserCheck, Users } from "lucide-react";
 
 import { resolveBrand } from "@/config/brand";
 import { useOptionalAuth } from "@/hooks/useAuth";
@@ -16,9 +16,14 @@ const trainingLabel = `${resolveBrand().platformName} Training`;
 // the team") sits right after the Call list, ahead of New hires: licensed people can write business the day
 // they join. It is staff-only like the page behind it (admin, VA manager, VA), so it only shows for them.
 const WORKSPACE_VIEWS = [
+  { label: "Call now", detail: "One tap marks the call", href: "/dashboard/recruiting/call-now", icon: PhoneCall, tone: "hot" },
   { label: "Call list", detail: "Contact, outcome, next step", href: "/dashboard/recruiting", icon: Users, tone: "gold", exact: true },
   { label: "Licensed", detail: "Licensed agents to bring on", href: "/dashboard/recruiting/licensed", icon: BadgeCheck, tone: "good", staffOnly: true },
   { label: "Pipeline", detail: "Everyone, one view", href: "/dashboard/recruiting/pipeline", icon: LayoutList, tone: "cool" },
+  // "Licensing" (2026-12-08, Sam: "very easy for me to see a breakdown of agents who pass their
+  // insurance license, pass their course"): the Pre-Licensing page existed with no link to it.
+  // Its page admits admins and managers only, so the tab shows for the same people.
+  { label: "Licensing", detail: "Course, exam, licence", href: "/dashboard/prelicensing", icon: GraduationCap, tone: "royal", licensingAccess: true },
   { label: "New hires", detail: "Hire to first deal", href: "/dashboard/recruits", icon: UserCheck, tone: "good", hireTracking: true },
   { label: "Calendar", detail: "Interviews and calls", href: "/dashboard/calendar", icon: CalendarClock, tone: "warm" },
   { label: trainingLabel, detail: "Ramp to field", href: TRAINING_ROUTES.root, icon: BookOpenCheck, tone: "royal" },
@@ -40,8 +45,10 @@ export function RecruitingWorkspaceNav() {
   // Recruiters can work applications, but /dashboard/recruits is restricted to
   // managers and staff. Keep that page's existing access boundary visible here.
   const recruiterOnly = !!auth?.isRecruiter && !isStaff && !auth.isManager;
+  const canSeeLicensing = !!auth && (auth.isAdmin || !!auth.isManager);
   const views = WORKSPACE_VIEWS.filter((view) =>
     (!("staffOnly" in view && view.staffOnly) || isStaff)
+    && (!("licensingAccess" in view && view.licensingAccess) || canSeeLicensing)
     && (!("hireTracking" in view && view.hireTracking) || !recruiterOnly));
 
   return (

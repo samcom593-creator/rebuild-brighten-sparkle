@@ -53,6 +53,7 @@ const FUNNEL_ROUTES = [
   "/get-licensed",
   "/start-contracting",
   "/unlicensed-overview",
+  "/agency",
   "/seminar",
   "/leads",
   "/get-leads",

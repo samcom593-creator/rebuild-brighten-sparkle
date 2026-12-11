@@ -1,13 +1,11 @@
 {
  "_generated_by": "scripts/refresh-rpc-column-vocabulary.sh (bot_sql -> pg_proc + pg_rewrite)",
- "_generated_at": "2026-11-30T06:37:44Z",
+ "_generated_at": "2026-12-09T20:08:01Z",
  "_project_ref": "xrzweoneiieddzxogewk",
  "_why": "check-enum-filter-literals.mjs grades literals inside supabase.from().eq() chains. This is the other half of the same class: a status word that arrives from an RPC and is compared in JavaScript, where the return type is text and every wrong word type-checks. Per (function, returned column) this records the relation columns of that name reachable from the function body and the literals the function synthesises itself. It deliberately records CANDIDATES rather than one resolved source: provenance from a body regex is a guess, so check-rpc-status-literals.mjs refuses a literal only when NO candidate vocabulary and no body literal accepts it.",
  "_vocabulary_source": "scripts/data/enum-catalog.json (check_vocab + column_enum + enums). Not copied here on purpose, so the two guards read one snapshot and cannot drift.",
  "_uncoverable_why": "Public functions with no named output columns (jsonb / scalar / setof record). A `<row>.<col> === \"lit\"` comparison has nothing to key on for these, so they are structurally uncoverable, not a catalog gap. check-rpc-status-literals.mjs prints the two populations separately so a pass states what it did NOT look at.",
  "uncoverable": {
-  "posted_ethos_policy_review": "jsonb",
-  "record_ethos_deal_review": "uuid",
   "_agent_credentials_key": "text",
   "acknowledge_strike": "agent_strikes",
   "admin_assign_dialer_seat": "jsonb",
@@ -34,7 +32,9 @@
   "agent_credentials_upsert": "uuid",
   "agent_inbox_touch_updated_at": "trigger",
   "agent_invitation_terms": "jsonb",
+  "agent_ip_production": "jsonb",
   "agent_launch_details": "jsonb",
+  "agent_player_card": "jsonb",
   "agentlink_book_rebuild": "integer",
   "agentlink_live_pull": "agentlink_sync_log",
   "agentlink_mark_stale_deals_cancelled": "integer",
@@ -70,8 +70,8 @@
   "apex_provision_licensed_applicant": "jsonb",
   "apex_records_and_bounties": "jsonb",
   "apex_render_plaque": "text",
-  "apex_set_agent_contract_status": "agent_carrier_comp",
   "apex_request_dialer_access": "jsonb",
+  "apex_set_agent_contract_status": "agent_carrier_comp",
   "apex_submit_support_request": "uuid",
   "apex_support_requests": "jsonb",
   "apex_toolkit_can_work_application": "boolean",
@@ -96,6 +96,7 @@
   "applications_flag_duplicates": "trigger",
   "approve_social_draft": "text",
   "assign_va_to_application": "void",
+  "attach_posted_deal_partner": "uuid",
   "auth_user_id_by_email": "uuid",
   "auto_admin_for_sam": "trigger",
   "auto_advance_getting_started": "trigger",
@@ -144,18 +145,22 @@
   "calendar_is_scheduling_staff": "boolean",
   "calendar_valid_tz": "boolean",
   "call_training_digest": "jsonb",
+  "can_complete_pending_policy": "boolean",
   "can_edit_award_poster": "boolean",
   "can_play_call_audio": "boolean",
   "can_view_sold_calls": "boolean",
   "can_work_application": "boolean",
   "can_work_recruiting_application": "boolean",
   "cancel_interview_event": "interview_events",
+  "carrier_book_apply_client_matches": "integer",
   "carrier_book_digest": "text",
   "carrier_book_ingest": "jsonb",
   "carrier_book_log_failure": "void",
+  "carrier_book_match_client_data": "integer",
   "carrier_book_match_client_only": "integer",
   "carrier_book_reconcile": "jsonb",
   "carrier_command": "jsonb",
+  "carrier_coverage_snapshot": "jsonb",
   "cc_dispose": "jsonb",
   "cc_dispose_interview": "interview_events",
   "cc_record_interview_disposition": "jsonb",
@@ -167,13 +172,18 @@
   "claim_apex_contact_action_event": "SETOF outbox_events",
   "claim_apex_outbox_events": "SETOF outbox_events",
   "claim_contracting_intake_events": "SETOF outbox_events",
+  "claim_daily_production_poster": "boolean",
   "claim_messaging_delivery_receipt": "SETOF messaging_delivery_receipts",
   "claim_onboarding_queue_batch": "SETOF agent_onboarding_queue",
   "claim_unclaimed_lead": "applications",
   "cleanup_expired_idempotency_keys": "void",
   "client_birthday_wisher": "jsonb",
+  "client_service_claim_deal": "uuid",
+  "client_service_list": "jsonb",
+  "client_service_record_booking": "uuid",
   "commission_ledger_reconcile": "jsonb",
   "commissions_dashboard": "jsonb",
+  "complete_pending_policy_number": "jsonb",
   "confirm_contract_hub_profile": "void",
   "consumer_import_history": "jsonb",
   "consumer_import_resolve_review": "void",
@@ -245,6 +255,7 @@
   "deal_coverage_phone": "text",
   "deal_coverage_requires_admin": "boolean",
   "deal_coverage_review_queue": "jsonb",
+  "deal_policy_split_hint": "boolean",
   "deal_sync_queue_promote_dead": "integer",
   "deals_ensure_posted_at": "trigger",
   "deals_rollup_to_daily_production": "trigger",
@@ -253,6 +264,14 @@
   "decide_deal_coverage_review": "jsonb",
   "dedupe_applications_by_email": "jsonb",
   "detect_milestone_verge": "jsonb",
+  "dialer_access_active": "jsonb",
+  "dialer_access_board": "jsonb",
+  "dialer_access_check": "jsonb",
+  "dialer_access_inactive": "jsonb",
+  "dialer_access_set": "jsonb",
+  "dialer_login_request": "jsonb",
+  "dialer_login_status": "jsonb",
+  "dialer_inactive_board": "jsonb",
   "discord_audit_ok": "boolean",
   "discord_route": "jsonb",
   "disposition_interview": "void",
@@ -262,6 +281,7 @@
   "email_delivery_log_page": "jsonb",
   "enforce_builder_track_admin_only": "trigger",
   "enforce_deal_coverage_review": "trigger",
+  "enqueue_agent_deal_win_channels": "trigger",
   "ensure_next_month_partitions": "jsonb",
   "ethos_agent_update_rows": "SETOF v_ethos_agent_updates",
   "ethos_call_sheet": "jsonb",
@@ -275,13 +295,19 @@
   "ethos_callsheet_sync_roster": "jsonb",
   "ethos_callsheet_sync_roster_core": "jsonb",
   "ethos_consumer_phone10": "text",
+  "ethos_contract_owner_npns": "text[]",
+  "ethos_contract_sheet_load": "jsonb",
+  "ethos_contract_waived": "boolean",
   "ethos_paste_rows_approved": "SETOF v_ethos_paste_rows",
   "execute_sql": "jsonb",
   "finances_overview": "jsonb",
   "finances_overview_base": "jsonb",
+  "finish_daily_production_poster": "boolean",
+  "first_deal_recipient": "text",
   "flex_hire": "jsonb",
   "fn_access_violation_alert": "integer",
   "fn_agent_ahl_exempt": "boolean",
+  "fn_agent_can_write_business": "boolean",
   "fn_agent_contracting_matched_by_npn": "boolean",
   "fn_agent_deprovision": "trigger",
   "fn_agent_interview_state": "text",
@@ -476,6 +502,7 @@
   "fn_lead_blend_recipe": "jsonb",
   "fn_lead_capture_book_dnc": "trigger",
   "fn_lead_capture_dnc": "trigger",
+  "fn_lead_pool_rebuild_open": "boolean",
   "fn_lead_pool_stats_refresh": "void",
   "fn_lead_type_of": "text",
   "fn_license_milestone_emit": "trigger",
@@ -506,17 +533,10 @@
   "fn_morning_leads_cron": "jsonb",
   "fn_morning_leads_grant_one": "jsonb",
   "fn_morning_leads_recycle": "jsonb",
-  "get_daily_production_targets": "jsonb",
-  "get_owner_advance_forecast": "jsonb",
-  "get_my_agent_momentum": "jsonb",
-  "my_readymode_recordings": "jsonb",
-  "save_award_poster_amount": "numeric",
-  "save_award_poster_headline": "text",
-  "save_my_agent_momentum_targets": "jsonb",
-  "record_my_agent_call_review": "jsonb",
   "fn_my_daily_standard": "jsonb",
   "fn_my_leads_state_gate": "uuid",
   "fn_native_deal_reconcile_context": "jsonb",
+  "fn_new_agent_wins": "jsonb",
   "fn_new_hire_flow_claim": "jsonb",
   "fn_new_hire_flow_finish": "jsonb",
   "fn_new_hire_flow_retry_sweep": "jsonb",
@@ -619,6 +639,7 @@
   "fn_record_slack_placement": "uuid",
   "fn_recover_stale_applicant": "jsonb",
   "fn_recruit_campaign_touch_ok": "boolean",
+  "fn_recruit_license_handoff": "void",
   "fn_recruit_owner_email_ok": "boolean",
   "fn_recruit_sam_user_id": "uuid",
   "fn_recruit_scope_ok": "boolean",
@@ -626,6 +647,7 @@
   "fn_recruit_sla_open_untouched": "SETOF applications",
   "fn_recruit_sla_pager": "jsonb",
   "fn_recruit_sla_pager_settle": "jsonb",
+  "fn_recruit_testimonial_of_day": "text",
   "fn_recruit_touch_kind": "text",
   "fn_recruit_user_is_active": "boolean",
   "fn_recruiting_billing_weekly": "void",
@@ -633,6 +655,7 @@
   "fn_reissue_40d_text": "text",
   "fn_repair_pack_phones": "integer",
   "fn_require_caller_role": "void",
+  "fn_require_deal_policy_number": "trigger",
   "fn_rmd_match_keys": "trigger",
   "fn_rmd_resolve_agent_alias": "trigger",
   "fn_rpc_single_flight": "jsonb",
@@ -660,6 +683,7 @@
   "fn_sync_is_manager": "trigger",
   "fn_system_settings_reject_json_quoted": "trigger",
   "fn_team_copy_text": "text",
+  "fn_team_meeting_expected": "boolean",
   "fn_team_reader": "boolean",
   "fn_telegram_queue_inactivity_nudges": "integer",
   "fn_text_json_safe": "text",
@@ -671,10 +695,13 @@
   "fn_touch_messaging_updated_at": "trigger",
   "fn_training_text_leaks": "boolean",
   "fn_unlicensed_slack_digest": "text",
+  "fn_unlicensed_slack_push": "text",
+  "fn_unlicensed_wins_lines": "text",
   "fn_us_state_code": "text",
   "fn_us_state_send_zones": "text[]",
   "fn_user_is_suspended": "boolean",
   "fn_user_login_blocked": "boolean",
+  "fn_validate_deal_policy_entry": "trigger",
   "fn_weekdays_valid": "boolean",
   "fn_win_post_detect": "jsonb",
   "fn_win_post_feed_compute": "jsonb",
@@ -694,18 +721,80 @@
   "fn_yz_agent_origin_default": "trigger",
   "free_leads_qualification_rows": "SETOF v_free_leads_qualification",
   "free_leads_summary_rows": "SETOF v_free_leads_summary",
+  "galaxy_calendar_feed_owner": "uuid",
+  "galaxy_checkin_today": "jsonb",
+  "galaxy_course_delivery_receipt": "boolean",
+  "galaxy_dialer_call_done": "bigint",
+  "galaxy_dialer_call_start": "text",
+  "galaxy_dialer_can_supervise": "boolean",
+  "galaxy_dialer_event": "text",
+  "galaxy_dialer_live_floor": "jsonb",
+  "galaxy_my_dial_pulse": "jsonb",
+  "galaxy_free_sales_course": "jsonb",
+  "galaxy_hype_bar": "jsonb",
+  "galaxy_lead_access": "jsonb",
+  "galaxy_leads_admitted": "boolean",
+  "galaxy_money_board": "jsonb",
+  "galaxy_my_dialer_dial_check": "jsonb",
+  "galaxy_my_dialer_lead_card": "jsonb",
+  "galaxy_my_dialer_leads": "jsonb",
+  "galaxy_owner_dialer_floor": "jsonb",
+  "galaxy_seat_board": "jsonb",
+  "galaxy_seat_inactive": "jsonb",
+  "galaxy_owner_dialer_pool": "jsonb",
+  "galaxy_owner_dialer_seat": "jsonb",
+  "galaxy_dialer_report_issue": "jsonb",
+  "galaxy_owner_dialer_campaign": "jsonb",
+  "galaxy_owner_dialer_seat_states": "jsonb",
+  "galaxy_owner_dialer_billing": "jsonb",
+  "galaxy_owner_dialer_payment_decide": "jsonb",
+  "galaxy_owner_dialer_mark_paid": "jsonb",
+  "galaxy_my_dialer_billing": "jsonb",
+  "galaxy_my_dialer_payment_claim": "jsonb",
+  "galaxy_dialer_analytics": "jsonb",
+  "galaxy_my_dialer_recent_calls": "jsonb",
+  "galaxy_dialer_merge_answer": "jsonb",
+  "galaxy_dialer_merge_ask": "jsonb",
+  "galaxy_dialer_merge_cancel": "jsonb",
+  "galaxy_dialer_merge_status": "jsonb",
+  "galaxy_dialer_phone_failed": "jsonb",
+  "galaxy_my_dialer_merge_asks": "jsonb",
+  "galaxy_my_dialer_stats": "jsonb",
+  "galaxy_dialer_helpers": "jsonb",
+  "galaxy_my_dialer_session": "jsonb",
+  "galaxy_my_dialer_state": "jsonb",
+  "galaxy_my_dialer_user": "text",
+  "galaxy_my_money_extras": "jsonb",
+  "galaxy_orientation_checkpoint": "jsonb",
+  "galaxy_orientation_status": "jsonb",
+  "galaxy_owner_agent_photos": "jsonb",
+  "galaxy_owner_money_leaders": "jsonb",
+  "galaxy_pulse": "jsonb",
+  "galaxy_recognition_total": "jsonb",
+  "galaxy_require_workspace": "void",
+  "galaxy_sales_lesson_checkpoint": "jsonb",
+  "galaxy_submit_checkin": "jsonb",
+  "galaxy_submit_sales_quiz": "jsonb",
+  "galaxy_team_daily": "jsonb",
+  "galaxy_worker_workspace_admitted": "boolean",
+  "galaxy_workspace_admitted": "boolean",
   "generate_invite_token": "jsonb",
   "generate_weekly_dialer_invoices": "integer",
   "get_agent_free_leads_status": "jsonb",
   "get_agent_id": "uuid",
+  "get_agent_spotlight": "jsonb",
   "get_application_seminar_invite": "jsonb",
   "get_application_status": "jsonb",
+  "get_daily_production_spotlight": "jsonb",
+  "get_daily_production_targets": "jsonb",
   "get_invite_token_prefill": "jsonb",
   "get_licensing_requirements_for_application": "jsonb",
   "get_my_agency_branding": "jsonb",
+  "get_my_agent_momentum": "jsonb",
   "get_my_contracting_profile": "jsonb",
   "get_my_insuracloud_token": "text",
   "get_or_create_ics_token": "text",
+  "get_owner_advance_forecast": "jsonb",
   "get_partial_application_resume": "jsonb",
   "get_team_downline_production": "SETOF v_agent_with_downline_production",
   "gin_extract_query_trgm": "internal",
@@ -724,6 +813,8 @@
   "gtrgm_picksplit": "internal",
   "gtrgm_same": "internal",
   "gtrgm_union": "gtrgm",
+  "guard_active_book_repost": "trigger",
+  "guard_lead_book_assignment": "trigger",
   "handle_new_user": "trigger",
   "has_agent": "boolean",
   "has_board_access": "boolean",
@@ -759,7 +850,6 @@
   "is_placeholder_agent": "boolean",
   "is_recruiting_owner_eligible": "boolean",
   "is_recruiting_staff": "boolean",
-  "galaxy_recognition_total": "jsonb",
   "is_sam": "boolean",
   "is_vantage_agent": "boolean",
   "issue_strike": "agent_strikes",
@@ -789,6 +879,9 @@
   "lead_call_evidence_audit": "jsonb",
   "lead_closers_leaderboard": "jsonb",
   "lead_context_time": "timestamp with time zone",
+  "lead_drop_prefs_set": "jsonb",
+  "lead_drop_roster": "jsonb",
+  "lead_has_policy_info": "boolean",
   "lead_hold_set": "jsonb",
   "lead_holder_board": "jsonb",
   "lead_item_add_recording": "jsonb",
@@ -803,7 +896,14 @@
   "lead_pool_tiles": "jsonb",
   "lead_pull_back": "jsonb",
   "lead_recordings_recent": "jsonb",
+  "lead_remove_all": "jsonb",
   "lead_resale_pool_counts": "jsonb",
+  "lead_scoreboard": "jsonb",
+  "lead_training_board": "jsonb",
+  "lead_training_check_in": "jsonb",
+  "lead_training_group_set": "jsonb",
+  "my_lead_training_status": "jsonb",
+  "lead_view_pause_set": "jsonb",
   "leaderboard_set_cheer": "jsonb",
   "leaderboard_team_board": "jsonb",
   "leaderboard_viewer_is_teammate": "boolean",
@@ -811,32 +911,42 @@
   "list_invitations": "jsonb",
   "log_contact_attempt": "uuid",
   "log_contracting_followup": "jsonb",
+  "log_ethos_policy_observation": "trigger",
+  "log_team_dashboard_call": "jsonb",
   "manager_daily_accountability": "jsonb",
   "map_al_status": "text",
   "mark_no_longer_with_us": "jsonb",
   "mark_partial_application_converted": "integer",
   "mark_reengage_email_sent": "void",
   "mark_slack_joined": "jsonb",
+  "mask_lead_phone_text": "text",
   "messaging_receipt_lease_interval": "interval",
   "mp264_capture_stall_check": "jsonb",
+  "my_additional_readymode_agent_ids": "SETOF uuid",
   "my_agent_account_gaps": "SETOF v_agent_account_gaps",
   "my_agent_profile": "jsonb",
   "my_course_progress": "jsonb",
+  "my_dialer_activity_today": "jsonb",
   "my_lead_call_evidence": "jsonb",
   "my_lead_detail": "jsonb",
-  "my_dialer_activity_today": "jsonb",
+  "my_lead_detail_raw": "jsonb",
   "my_lead_dial_tap": "jsonb",
   "my_lead_reveal_phone": "jsonb",
   "my_lead_schedule_outcome": "jsonb",
   "my_lead_source_history": "jsonb",
+  "my_lead_source_history_raw": "jsonb",
   "my_lead_to_pipeline": "jsonb",
+  "my_lead_to_pipeline_raw": "jsonb",
   "my_leads_set_state": "jsonb",
   "my_leads_state_prompt": "jsonb",
   "my_licensing_step": "jsonb",
   "my_new_hire_showup": "SETOF v_new_hire_showup",
+  "my_readymode_login": "jsonb",
+  "my_readymode_recordings": "jsonb",
   "my_recruiting_link": "jsonb",
   "my_recruiting_standing": "jsonb",
   "my_referral_status": "jsonb",
+  "my_team_name_status": "jsonb",
   "my_training_next_step": "jsonb",
   "myday_alert_tick": "jsonb",
   "myday_counter_add": "jsonb",
@@ -851,22 +961,29 @@
   "onboarding_funnel_rows": "SETOF v_onboarding_funnel",
   "onboarding_funnel_summary_rows": "SETOF v_onboarding_funnel_summary",
   "orphan_deal_audit": "jsonb",
+  "owner_carrier_coverage": "jsonb",
+  "owner_carrier_debt": "jsonb",
   "owner_daily_overview": "jsonb",
+  "owner_daily_roster": "jsonb",
+  "owner_deal_proof": "jsonb",
+  "owner_ethos_contract_check": "jsonb",
+  "owner_hire_followup_roster": "jsonb",
   "owner_licensed_leads_board": "jsonb",
   "owner_licensed_leads_board_uncached": "jsonb",
   "owner_log_onboarding_contact": "void",
+  "owner_mark_flip_paid": "void",
   "owner_monday_rollcall": "jsonb",
   "owner_monday_rollcall_mark": "jsonb",
   "owner_monday_rollcall_set_states": "jsonb",
   "owner_monday_rollcall_uncached": "jsonb",
-  "owner_daily_roster": "jsonb",
-  "owner_hire_followup_roster": "jsonb",
   "owner_onboarding_dashboard": "jsonb",
   "owner_overview_settings": "jsonb",
+  "owner_priority_resolve": "boolean",
   "owner_production_worklist": "jsonb",
   "owner_record_first_commission": "void",
   "owner_record_production_followup": "void",
   "owner_system_overview": "jsonb",
+  "owner_zero_earner_calls": "jsonb",
   "perf_bot_core": "jsonb",
   "perf_bot_summary": "jsonb",
   "perf_deal_facts": "SETOF perf_deal_fact",
@@ -874,10 +991,24 @@
   "personal_task_identity": "jsonb",
   "personal_task_list": "jsonb",
   "personal_task_set_completed": "jsonb",
+  "pipeline_my_writer_ids": "SETOF uuid",
+  "pipeline_save_shared_fields": "void",
+  "pipeline_share_deal": "uuid",
+  "pipeline_shared_call": "boolean",
+  "pipeline_shared_client_ids": "SETOF uuid",
+  "pipeline_stop_sharing": "void",
+  "plaque_amount_text": "text",
   "plaque_auto_generate_svg": "trigger",
   "plaque_color": "text",
+  "plaque_date_label": "text",
   "plaque_label": "text",
+  "policy_repost_blocked": "boolean",
+  "pos_departed_priority": "integer",
+  "pos_owner_report": "jsonb",
+  "pos_training_examples": "SETOF jsonb",
   "post_hiring_bottleneck_alert": "jsonb",
+  "post_my_shared_deal": "uuid",
+  "posted_ethos_policy_review": "jsonb",
   "prelicensing_check_list": "jsonb",
   "prelicensing_set": "jsonb",
   "preview_ethos_consumer_campaign": "jsonb",
@@ -893,15 +1024,24 @@
   "producer_tag_client_call": "void",
   "producer_transcript_allowed": "boolean",
   "production_can_read_agent": "boolean",
+  "production_discord_recap": "jsonb",
   "production_policy_cohort": "jsonb",
+  "production_policy_key": "text",
   "production_reconciliation_receipt": "jsonb",
   "promote_aged_lead_to_application": "uuid",
   "promote_applicant_to_agent": "uuid",
   "queue_apex_contact_action": "jsonb",
+  "queue_daily_deal_boards": "void",
   "queue_ethos_consumer_deliveries": "jsonb",
   "queue_sms": "uuid",
   "reactivate_nopickup_day3": "jsonb",
   "reactivate_nopickup_day7": "jsonb",
+  "readymode_command_board": "jsonb",
+  "readymode_preview_route": "jsonb",
+  "readymode_queue_command": "uuid",
+  "readymode_reconcile_activity_commands": "integer",
+  "readymode_resolve_command": "void",
+  "readymode_training_audit": "jsonb",
   "readymode_training_sources": "jsonb",
   "reassign_orphan_lead_managers": "trigger",
   "recompute_agent_metrics_for_period": "integer",
@@ -911,9 +1051,12 @@
   "record_contracting_link_open": "jsonb",
   "record_discord_deal_ingestion_exception": "jsonb",
   "record_discord_deal_ingestion_heartbeat": "void",
+  "record_ethos_deal_review": "uuid",
   "record_hire_release": "void",
   "record_invitation_share": "jsonb",
+  "record_my_agent_call_review": "jsonb",
   "record_onboarding_call_outcome": "jsonb",
+  "record_owner_recruit_call": "timestamp with time zone",
   "record_recruiting_outcome": "jsonb",
   "record_snap_stats_public": "jsonb",
   "record_start_outcome": "jsonb",
@@ -923,6 +1066,7 @@
   "recruiting_pipeline_page": "jsonb",
   "recruiting_tier": "jsonb",
   "recruiting_worklist_row": "jsonb",
+  "refresh_agent_ethos_contract_status": "jsonb",
   "refresh_call_audio_team_visible": "integer",
   "refresh_lead_pool_snapshot": "jsonb",
   "refresh_mat_production_unified_if_needed": "jsonb",
@@ -930,7 +1074,12 @@
   "refresh_recruit_funnel_snapshot": "jsonb",
   "refresh_sync_health": "void",
   "regenerate_invitation": "jsonb",
+  "release_due_pending_policies": "integer",
+  "remove_partner_claim": "uuid",
+  "repost_carrier_key": "text",
+  "repost_policy_key": "text",
   "request_onboarding_call_booking": "jsonb",
+  "require_lead_outcome_time": "trigger",
   "reschedule_interview_event": "interview_events",
   "rescue_stale_applications": "jsonb",
   "reset_quiz_attempts": "integer",
@@ -950,9 +1099,12 @@
   "sam_todo_dismiss": "void",
   "sam_todo_snooze": "void",
   "save_apex_deal_draft": "jsonb",
+  "save_award_poster_amount": "numeric",
+  "save_award_poster_headline": "text",
   "save_contract_review_profile": "jsonb",
   "save_hub_course_progress": "jsonb",
   "save_my_agency_branding": "jsonb",
+  "save_my_agent_momentum_targets": "jsonb",
   "save_my_contract_handoff": "jsonb",
   "save_my_contracting_details": "jsonb",
   "save_my_contracting_profile": "jsonb",
@@ -997,6 +1149,7 @@
   "set_meeting_attendance_bulk": "jsonb",
   "set_my_insuracloud_token": "void",
   "set_my_mgn_link": "jsonb",
+  "set_my_team_name": "jsonb",
   "set_owner_overview_settings": "jsonb",
   "set_recruit_instagram": "jsonb",
   "set_recruit_stage": "jsonb",
@@ -1006,6 +1159,7 @@
   "set_recruiting_plan": "jsonb",
   "set_review_placement_level": "jsonb",
   "set_team_carrier_contract": "jsonb",
+  "set_team_dashboard_contact": "jsonb",
   "set_work_commitment": "jsonb",
   "set_workday_attendance": "jsonb",
   "set_workday_attendance_bulk": "jsonb",
@@ -1029,6 +1183,7 @@
   "social_source_of": "text",
   "sold_call_set_status": "sold_call_work",
   "stale_submitted_alert": "jsonb",
+  "stamp_policy_repost_chargeback": "trigger",
   "strict_word_similarity": "real",
   "strict_word_similarity_commutator_op": "boolean",
   "strict_word_similarity_dist_commutator_op": "real",
@@ -1038,6 +1193,8 @@
   "submit_apex_deal": "jsonb",
   "submit_apex_deal_before_coverage_review": "jsonb",
   "submit_apex_deal_ledger_impl": "jsonb",
+  "submit_apex_deal_without_comp_split": "jsonb",
+  "submit_apex_deal_without_pipeline_attribution": "jsonb",
   "submit_contract_join": "jsonb",
   "submit_contracting_intake": "jsonb",
   "submit_contracting_request": "jsonb",
@@ -1047,14 +1204,13 @@
   "sync_automation_status": "jsonb",
   "sync_health_summary": "jsonb",
   "sync_lead_counter": "trigger",
+  "sync_owner_recruit_callbacks": "boolean",
   "team_attendance_day": "jsonb",
   "team_carrier_book_summary": "jsonb",
   "team_carrier_contract_status": "jsonb",
   "team_checkin_workspace": "jsonb",
-  "log_team_dashboard_call": "jsonb",
-  "team_dashboard_call_history": "jsonb",
-  "set_team_dashboard_contact": "jsonb",
   "team_contracting_status": "jsonb",
+  "team_dashboard_call_history": "jsonb",
   "team_meeting_attendance_day": "jsonb",
   "team_people_facts": "jsonb",
   "telegram_autolink_application": "trigger",
@@ -1073,7 +1229,9 @@
   "touch_getting_started": "trigger",
   "touch_inbound_leads_updated_at": "trigger",
   "touch_scheduled_calls_updated_at": "trigger",
+  "track_imported_chargeback": "trigger",
   "track_license_milestones": "trigger",
+  "track_pending_policy_number": "trigger",
   "training_assignment_coverage": "jsonb",
   "training_canonical_self_id": "uuid",
   "training_progress_access": "jsonb",
@@ -1112,6 +1270,7 @@
   "trg_fn_worklist_outcome_sync_stage": "trigger",
   "trg_mark_truth_dirty": "trigger",
   "trg_profile_name_from_application": "trigger",
+  "trg_recruit_license_handoff": "trigger",
   "trg_sam_new_session_alert": "trigger",
   "trg_scripts_packet_on_agent": "trigger",
   "trg_scripts_packet_on_progress": "trigger",
@@ -1130,6 +1289,7 @@
   "upsert_readymode_leads": "integer",
   "us_state_code": "text",
   "uuid_from_text": "uuid",
+  "verified_daily_deal_board": "jsonb",
   "void_strike": "agent_strikes",
   "webhook_health_check": "jsonb",
   "weekly_xcel_progress_emails": "jsonb",
@@ -1142,17 +1302,11 @@
   "word_similarity_dist_op": "real",
   "word_similarity_op": "boolean",
   "zz_money": "numeric",
-  "owner_carrier_debt": "jsonb",
-  "galaxy_workspace_admitted": "boolean",
-  "record_owner_recruit_call": "timestamp with time zone",
-  "sync_owner_recruit_callbacks": "boolean",
-  "owner_priority_resolve": "boolean",
-  "pipeline_my_writer_ids": "SETOF uuid",
-  "pipeline_save_shared_fields": "void",
-  "pipeline_shared_call": "boolean",
-  "pipeline_share_deal": "uuid",
-  "pipeline_shared_client_ids": "SETOF uuid",
-  "pipeline_stop_sharing": "void"
+  "private_deal_slack_recipient": "text",
+  "owner_lead_review": "jsonb",
+  "owner_record_lead_economics": "void",
+  "owner_review_lead_case": "void",
+  "owner_set_lead_review": "void"
  },
  "columns": {
   "active_manager_emails.email": {
@@ -2726,11 +2880,15 @@
   "book_state_summary.annual_premium": {
    "candidates": [
     "agentlink_book.annual_premium",
+    "carrier_book_policies.annual_premium",
+    "carrier_policies.annual_premium",
     "deals.annual_premium",
+    "production_external_deals.annual_premium",
     "v_agentlink_book_scoped.annual_premium",
     "v_book_of_business.annual_premium",
     "v_production_canonical.annual_premium",
-    "v_production_unified.annual_premium"
+    "v_production_unified.annual_premium",
+    "v_unlogged_carrier_book.annual_premium"
    ],
    "body_literals": [
     "active",
@@ -3385,6 +3543,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3398,7 +3557,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.event_date": {
@@ -3438,6 +3598,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3451,7 +3612,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.event_id": {
@@ -3491,6 +3653,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3504,7 +3667,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.kind": {
@@ -3544,6 +3708,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3557,7 +3722,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.link": {
@@ -3597,6 +3763,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3610,7 +3777,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.person_name": {
@@ -3650,6 +3818,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3663,7 +3832,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.ref_id": {
@@ -3703,6 +3873,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3716,7 +3887,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.status": {
@@ -3760,6 +3932,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3773,7 +3946,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.subtitle": {
@@ -3813,6 +3987,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3826,7 +4001,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window.title": {
@@ -3868,6 +4044,7 @@
     "exam",
     "follow_up",
     "follow_up_day",
+    "hire_check_in",
     "interview",
     "kind",
     "licensed",
@@ -3881,7 +4058,8 @@
     "post_test_follow_up",
     "public",
     "scheduled",
-    "start"
+    "start",
+    "verified_hire"
    ]
   },
   "calendar_window_counts.kind": {
@@ -4481,6 +4659,380 @@
     "worked"
    ]
   },
+  "carrier_coverage_counted_twice.agent_id": {
+   "candidates": [
+    "mv_agent_truth.agent_id",
+    "mv_production_comp_truth.agent_id",
+    "v_agent_canonical_map.agent_id",
+    "v_production_comp_truth.agent_id",
+    "v_production_unified.agent_id"
+   ],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_counted_twice.agent_name": {
+   "candidates": [
+    "mv_production_comp_truth.agent_name",
+    "v_production_comp_truth.agent_name",
+    "v_production_unified.agent_name"
+   ],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_counted_twice.extra_ap": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_counted_twice.origin": {
+   "candidates": [
+    "agents.origin",
+    "mv_production_comp_truth.origin",
+    "v_production_comp_truth.origin",
+    "v_production_unified.origin"
+   ],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_counted_twice.policy_number": {
+   "candidates": [
+    "mv_production_comp_truth.policy_number",
+    "v_production_comp_truth.policy_number",
+    "v_production_unified.policy_number"
+   ],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_counted_twice.posted_on": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_counted_twice.site_agent": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_counted_twice.site_ap": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "carrier_coverage_rows.agent_id": {
+   "candidates": [
+    "carrier_book_policies.agent_id",
+    "deals.agent_id"
+   ],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.agent_name": {
+   "candidates": [
+    "carrier_book_policies.agent_name"
+   ],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.annual_premium": {
+   "candidates": [
+    "carrier_book_policies.annual_premium",
+    "deals.annual_premium"
+   ],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.bucket": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.carrier": {
+   "candidates": [
+    "carrier_book_policies.carrier"
+   ],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.carrier_number": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.client": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.deal_id": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.other_poster": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.policy_number": {
+   "candidates": [
+    "carrier_book_policies.policy_number",
+    "deals.policy_number"
+   ],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.posted_on": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.reason": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.state": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
+  "carrier_coverage_rows.written_under": {
+   "candidates": [],
+   "body_literals": [
+    "another agent",
+    "apex_native",
+    "draft",
+    "duplicate",
+    "match_other_code",
+    "missing",
+    "no_feed",
+    "no_policy_number",
+    "no_writing_code",
+    "not_listed",
+    "number_mistyped",
+    "ok",
+    "on_file",
+    "other_code",
+    "same_sale_other_post",
+    "too_new"
+   ]
+  },
   "claim_ethos_consumer_deliveries.claim_id": {
    "candidates": [
     "ethos_consumer_deliveries.claim_id"
@@ -4556,6 +5108,31 @@
     "service role required",
     "service_role"
    ]
+  },
+  "claim_owner_sms.attempt": {
+   "candidates": [
+    "owner_sms_outbox.attempt"
+   ],
+   "body_literals": []
+  },
+  "claim_owner_sms.item_id": {
+   "candidates": [
+    "owner_sms_outbox.item_id"
+   ],
+   "body_literals": []
+  },
+  "claim_owner_sms.kind": {
+   "candidates": [
+    "owner_priority_items.kind"
+   ],
+   "body_literals": []
+  },
+  "claim_owner_sms.phone": {
+   "candidates": [
+    "owner_priority_items.phone",
+    "profiles.phone"
+   ],
+   "body_literals": []
   },
   "closer_candidates.agent_name": {
    "candidates": [
@@ -4710,13 +5287,17 @@
    "candidates": [
     "agentlink_book.agent_id",
     "carrier_book_policies.agent_id",
+    "carrier_policies.agent_id",
     "contracting_checkins.agent_id",
     "contracting_intakes.agent_id",
     "deals.agent_id",
     "production_external_deals.agent_id",
     "v_agent_canonical_map.agent_id",
     "v_agentlink_book_scoped.agent_id",
-    "v_production_canonical.agent_id"
+    "v_deal_comp_split_credit.agent_id",
+    "v_posted_split_production.agent_id",
+    "v_production_canonical.agent_id",
+    "v_unlogged_carrier_book.agent_id"
    ],
    "body_literals": [
     "active",
@@ -5173,6 +5754,7 @@
    "candidates": [
     "agentlink_book.source",
     "applications.source",
+    "carrier_policies.source",
     "contracting_intakes.source",
     "deals.source",
     "production_external_deals.source",
@@ -5244,6 +5826,40 @@
    "candidates": [],
    "body_literals": []
   },
+  "crm_agent_activity.activity_state": {
+   "candidates": [],
+   "body_literals": [
+    "UTC",
+    "active",
+    "new",
+    "public",
+    "quiet"
+   ]
+  },
+  "crm_agent_activity.agent_id": {
+   "candidates": [
+    "mat_production_unified.agent_id",
+    "v_production_canonical.agent_id",
+    "v_production_unified.agent_id"
+   ],
+   "body_literals": [
+    "UTC",
+    "active",
+    "new",
+    "public",
+    "quiet"
+   ]
+  },
+  "crm_agent_activity.last_active_at": {
+   "candidates": [],
+   "body_literals": [
+    "UTC",
+    "active",
+    "new",
+    "public",
+    "quiet"
+   ]
+  },
   "crm_agent_contacts.agent_id": {
    "candidates": [],
    "body_literals": [
@@ -5296,11 +5912,15 @@
    "candidates": [
     "agentlink_book.agent_id",
     "carrier_book_policies.agent_id",
+    "carrier_policies.agent_id",
     "deals.agent_id",
     "production_external_deals.agent_id",
     "v_agent_canonical_map.agent_id",
     "v_agentlink_book_scoped.agent_id",
-    "v_production_canonical.agent_id"
+    "v_deal_comp_split_credit.agent_id",
+    "v_posted_split_production.agent_id",
+    "v_production_canonical.agent_id",
+    "v_unlogged_carrier_book.agent_id"
    ],
    "body_literals": [
     "Live ",
@@ -9585,6 +10205,181 @@
     "public"
    ]
   },
+  "deal_share_evidence.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "date of birth",
+    "likely",
+    "name",
+    "phone",
+    "policy number",
+    "premium",
+    "proven"
+   ]
+  },
+  "deal_share_evidence.strength": {
+   "candidates": [],
+   "body_literals": [
+    "date of birth",
+    "likely",
+    "name",
+    "phone",
+    "policy number",
+    "premium",
+    "proven"
+   ]
+  },
+  "deal_share_lookup.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.strength": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.writer_agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_lookup.writer_name": {
+   "candidates": [],
+   "body_literals": [
+    "annualizedPaidPremium",
+    "applicationDate",
+    "carrierId",
+    "clientDob",
+    "clientFirstName",
+    "clientLastName",
+    "clientPhone",
+    "manager",
+    "object",
+    "policyNumber"
+   ]
+  },
+  "deal_share_match.deal_id": {
+   "candidates": [
+    "deal_comp_splits.deal_id",
+    "deal_split_declined_claims.deal_id"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.strength": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_share_match.writer_agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "canceled",
+    "cancelled",
+    "charged_back",
+    "declined",
+    "draft",
+    "duplicate",
+    "lapsed",
+    "likely",
+    "not_taken",
+    "proven",
+    "withdrawn"
+   ]
+  },
+  "deal_split_partner_candidates.agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "manager"
+   ]
+  },
+  "deal_split_partner_candidates.display_name": {
+   "candidates": [
+    "agents.display_name"
+   ],
+   "body_literals": [
+    "active",
+    "manager"
+   ]
+  },
   "detect_duplicate_applicants.canonical_id": {
    "candidates": [],
    "body_literals": [
@@ -11372,6 +12167,7 @@
   },
   "ethos_consumer_candidates.lead_id": {
    "candidates": [
+    "deal_pending_policies.lead_id",
     "v_leads_do_not_dial.lead_id",
     "v_leads_sold_already.lead_id",
     "v_leads_suppression_all.lead_id"
@@ -11621,6 +12417,72 @@
     "public",
     "state_missing_or_invalid",
     "unsubscribed"
+   ]
+  },
+  "ethos_contract_manager_due.agents": {
+   "candidates": [],
+   "body_literals": [
+    "Unnamed agent",
+    "agent_id",
+    "deals",
+    "ethos",
+    "g",
+    "last",
+    "missing",
+    "name",
+    "not_sent",
+    "npn",
+    "state"
+   ]
+  },
+  "ethos_contract_manager_due.manager_email": {
+   "candidates": [],
+   "body_literals": [
+    "Unnamed agent",
+    "agent_id",
+    "deals",
+    "ethos",
+    "g",
+    "last",
+    "missing",
+    "name",
+    "not_sent",
+    "npn",
+    "state"
+   ]
+  },
+  "ethos_contract_manager_due.manager_id": {
+   "candidates": [
+    "agents.manager_id"
+   ],
+   "body_literals": [
+    "Unnamed agent",
+    "agent_id",
+    "deals",
+    "ethos",
+    "g",
+    "last",
+    "missing",
+    "name",
+    "not_sent",
+    "npn",
+    "state"
+   ]
+  },
+  "ethos_contract_manager_due.manager_name": {
+   "candidates": [],
+   "body_literals": [
+    "Unnamed agent",
+    "agent_id",
+    "deals",
+    "ethos",
+    "g",
+    "last",
+    "missing",
+    "name",
+    "not_sent",
+    "npn",
+    "state"
    ]
   },
   "finance_snapshot.label": {
@@ -15058,388 +15920,87 @@
    ]
   },
   "fn_lead_blend_inventory.age": {
-   "candidates": [
-    "client_leads.age",
-    "lead_bundle_items.age",
-    "mat_lead_pool.age",
-    "readymode_leads.age",
-    "v_pool_dialer.age",
-    "v_pool_marketing.age",
-    "v_pool_rewrite.age",
-    "v_pool_winback.age",
-    "v_sellable_client_leads.age"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.email": {
-   "candidates": [
-    "agentlink_clients.email",
-    "applications.email",
-    "client_leads.email",
-    "lead_bundle_items.email",
-    "mat_lead_pool.email",
-    "profiles.email",
-    "readymode_leads.email",
-    "v_leads_do_not_dial.email",
-    "v_pool_dialer.email",
-    "v_pool_marketing.email",
-    "v_pool_rewrite.email",
-    "v_pool_winback.email",
-    "v_readymode_lead_quality.email",
-    "v_sellable_client_leads.email"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.first_name": {
-   "candidates": [
-    "agentlink_clients.first_name",
-    "applications.first_name",
-    "client_leads.first_name",
-    "lead_bundle_items.first_name",
-    "mat_lead_pool.first_name",
-    "readymode_leads.first_name",
-    "v_leads_do_not_dial.first_name",
-    "v_leads_sold_already.first_name",
-    "v_pool_dialer.first_name",
-    "v_pool_marketing.first_name",
-    "v_pool_rewrite.first_name",
-    "v_pool_winback.first_name",
-    "v_readymode_lead_quality.first_name",
-    "v_sellable_client_leads.first_name"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.flags": {
-   "candidates": [
-    "mat_lead_pool.flags",
-    "v_pool_dialer.flags",
-    "v_pool_marketing.flags",
-    "v_pool_rewrite.flags",
-    "v_pool_winback.flags"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.last_name": {
-   "candidates": [
-    "agentlink_clients.last_name",
-    "applications.last_name",
-    "client_leads.last_name",
-    "lead_bundle_items.last_name",
-    "mat_lead_pool.last_name",
-    "readymode_leads.last_name",
-    "v_leads_do_not_dial.last_name",
-    "v_leads_sold_already.last_name",
-    "v_pool_dialer.last_name",
-    "v_pool_marketing.last_name",
-    "v_pool_rewrite.last_name",
-    "v_pool_winback.last_name",
-    "v_readymode_lead_quality.last_name",
-    "v_sellable_client_leads.last_name"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.lead_age_days": {
-   "candidates": [
-    "mat_lead_pool.lead_age_days",
-    "v_pool_dialer.lead_age_days",
-    "v_pool_marketing.lead_age_days",
-    "v_pool_rewrite.lead_age_days",
-    "v_pool_winback.lead_age_days",
-    "v_sellable_client_leads.lead_age_days"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.lead_id": {
-   "candidates": [
-    "lead_bundle_items.lead_id",
-    "lead_resale_ledger.lead_id",
-    "mat_lead_pool.lead_id",
-    "v_leads_do_not_dial.lead_id",
-    "v_leads_sold_already.lead_id",
-    "v_leads_suppression_all.lead_id",
-    "v_pool_dialer.lead_id",
-    "v_pool_marketing.lead_id",
-    "v_pool_rewrite.lead_id",
-    "v_pool_winback.lead_id",
-    "v_sellable_client_leads.lead_id"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.phone10": {
-   "candidates": [
-    "lead_bundle_items.phone10",
-    "lead_contact_dnc.phone10",
-    "lead_resale_ledger.phone10",
-    "mat_lead_pool.phone10",
-    "readymode_leads.phone10",
-    "v_dialer_client_suppression.phone10",
-    "v_pool_dialer.phone10",
-    "v_pool_marketing.phone10",
-    "v_pool_rewrite.phone10",
-    "v_pool_winback.phone10",
-    "v_readymode_lead_quality.phone10",
-    "v_sellable_client_leads.phone10"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.slice": {
    "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.source": {
-   "candidates": [
-    "agentlink_book.source",
-    "applications.source",
-    "deals.source",
-    "mat_lead_phone_fix.source",
-    "mat_lead_pool.source"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.state": {
-   "candidates": [
-    "agentlink_clients.state",
-    "applications.state",
-    "client_leads.state",
-    "lead_bundle_items.state",
-    "mat_lead_pool.state",
-    "profiles.state",
-    "readymode_leads.state",
-    "us_area_codes.state",
-    "v_leads_do_not_dial.state",
-    "v_pool_dialer.state",
-    "v_pool_marketing.state",
-    "v_pool_rewrite.state",
-    "v_pool_winback.state",
-    "v_sellable_client_leads.state"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.tags": {
-   "candidates": [
-    "applications.tags",
-    "mat_lead_pool.tags",
-    "v_pool_dialer.tags",
-    "v_pool_marketing.tags",
-    "v_pool_rewrite.tags",
-    "v_pool_winback.tags"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.tier": {
-   "candidates": [
-    "mat_lead_pool.tier",
-    "v_pool_dialer.tier",
-    "v_pool_marketing.tier",
-    "v_pool_rewrite.tier",
-    "v_pool_winback.tier"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_blend_inventory.under_9mo": {
-   "candidates": [
-    "mat_lead_pool.under_9mo",
-    "v_pool_dialer.under_9mo",
-    "v_pool_marketing.under_9mo",
-    "v_pool_rewrite.under_9mo",
-    "v_pool_winback.under_9mo"
-   ],
+   "candidates": [],
    "body_literals": [
-    "current_client",
-    "dnc",
-    "do not call",
-    "do_not_call",
-    "import_review_required",
-    "newest",
-    "oldest",
-    "order",
-    "public",
-    "share",
-    "source",
-    "tiers",
-    "true_dnc"
+    "off"
    ]
   },
   "fn_lead_unworked_items.bundle_id": {
@@ -15650,6 +16211,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15659,6 +16221,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15673,6 +16236,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15682,6 +16246,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15698,6 +16263,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15707,6 +16273,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15723,6 +16290,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15732,6 +16300,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15746,6 +16315,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15755,6 +16325,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15771,6 +16342,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15780,6 +16352,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15794,6 +16367,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15803,6 +16377,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15817,6 +16392,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15826,6 +16402,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15840,6 +16417,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15849,6 +16427,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15865,6 +16444,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15874,6 +16454,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15888,6 +16469,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15897,6 +16479,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -15916,6 +16499,7 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_leads",
     "leads_paused",
     "license_state_unknown",
@@ -15925,6 +16509,7 @@
     "never",
     "new",
     "no_login",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "public",
     "ready",
@@ -16862,14 +17447,22 @@
     "readymode_agent_aliases.agent_id"
    ],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_readymode_accounts_to_lock.reason": {
@@ -16877,53 +17470,81 @@
     "agent_access_suspensions.reason"
    ],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_readymode_accounts_to_lock.rm_name": {
    "candidates": [],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_readymode_accounts_to_lock.rm_user_id": {
    "candidates": [],
    "body_literals": [
+    "admin",
     "agent",
     "deactivated",
+    "dialer_seat_lock_unlicensed",
+    "dialer_unlicensed_allow",
+    "licensed",
     "login banned",
+    "manager",
     "name",
+    "no insurance license",
     "open suspension",
     "public",
     "terminated",
-    "uid"
+    "true",
+    "uid",
+    "unlicensed"
    ]
   },
   "fn_reconcile_first_deal_at.agent_id": {
    "candidates": [
     "agentlink_book.agent_id",
     "carrier_book_policies.agent_id",
+    "carrier_policies.agent_id",
     "deals.agent_id",
     "mat_production_unified.agent_id",
     "production_external_deals.agent_id",
     "v_agent_canonical_map.agent_id",
     "v_agentlink_book_scoped.agent_id",
+    "v_deal_comp_split_credit.agent_id",
+    "v_posted_split_production.agent_id",
     "v_production_canonical.agent_id",
-    "v_production_unified.agent_id"
+    "v_production_unified.agent_id",
+    "v_unlogged_carrier_book.agent_id"
    ],
    "body_literals": [
     "agentlink",
@@ -17187,7 +17808,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17195,6 +17818,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17213,7 +17837,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17221,6 +17847,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17239,7 +17866,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17247,6 +17876,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17268,7 +17898,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17276,6 +17908,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17294,7 +17927,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17302,6 +17937,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17322,7 +17958,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17330,6 +17968,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17343,12 +17982,16 @@
    ]
   },
   "fn_starter_pack_candidates.reason": {
-   "candidates": [],
+   "candidates": [
+    "lead_agent_holds.reason"
+   ],
    "body_literals": [
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17356,6 +17999,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17374,7 +18018,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17382,6 +18028,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17397,6 +18044,7 @@
   "fn_starter_pack_candidates.user_id": {
    "candidates": [
     "agents.user_id",
+    "lead_agent_holds.user_id",
     "lead_bundle_grants.user_id",
     "profiles.user_id"
    ],
@@ -17404,7 +18052,9 @@
     "active",
     "admin",
     "agent",
+    "departed",
     "has_live_lead_bundle",
+    "leads_paused",
     "license_state_unknown",
     "licensed",
     "login_banned",
@@ -17412,6 +18062,7 @@
     "manager_seat",
     "missed",
     "never",
+    "not_contracted_yet",
     "not_interviewed_yet",
     "not_signed_in_since_hire",
     "public",
@@ -17506,6 +18157,7 @@
   "fn_starter_pack_inventory.flags": {
    "candidates": [
     "mat_lead_pool.flags",
+    "v_lead_policy_lifecycle.flags",
     "v_pool_dialer.flags",
     "v_pool_marketing.flags",
     "v_pool_rewrite.flags",
@@ -17572,9 +18224,11 @@
   },
   "fn_starter_pack_inventory.lead_id": {
    "candidates": [
+    "deal_pending_policies.lead_id",
     "lead_bundle_items.lead_id",
     "lead_resale_ledger.lead_id",
     "mat_lead_pool.lead_id",
+    "v_lead_policy_lifecycle.lead_id",
     "v_leads_do_not_dial.lead_id",
     "v_leads_sold_already.lead_id",
     "v_leads_suppression_all.lead_id",
@@ -17597,10 +18251,13 @@
   },
   "fn_starter_pack_inventory.phone10": {
    "candidates": [
+    "idle_chargeback_entries.phone10",
     "lead_bundle_items.phone10",
     "lead_contact_dnc.phone10",
     "lead_resale_ledger.phone10",
     "mat_lead_pool.phone10",
+    "policy_repost_blocked_phones.phone10",
+    "policy_repost_holds.phone10",
     "readymode_leads.phone10",
     "v_dialer_client_suppression.phone10",
     "v_pool_dialer.phone10",
@@ -18098,6 +18755,554 @@
     "public"
    ]
   },
+  "galaxy_checkins_admin.ap_goal": {
+   "candidates": [
+    "galaxy_daily_checkins.ap_goal"
+   ],
+   "body_literals": []
+  },
+  "galaxy_checkins_admin.at": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "galaxy_checkins_admin.hire_goal": {
+   "candidates": [
+    "galaxy_daily_checkins.hire_goal"
+   ],
+   "body_literals": []
+  },
+  "galaxy_checkins_admin.name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "galaxy_checkins_admin.referral_goal": {
+   "candidates": [
+    "galaxy_daily_checkins.referral_goal"
+   ],
+   "body_literals": []
+  },
+  "galaxy_money_lanes.active": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.canon": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.ethos": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.joined_on": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.licensed": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.manager": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.name": {
+   "candidates": [
+    "ethos_sheet_person_state.name"
+   ],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.pct": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.provenance": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.referral_lane": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.roster_excluded": {
+   "candidates": [
+    "mv_agent_truth.roster_excluded"
+   ],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.sheet_level": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_lanes.sheet_pct": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "carrier_avg",
+    "complete",
+    "ethos_sheet",
+    "g",
+    "licensed",
+    "unknown"
+   ]
+  },
+  "galaxy_money_ledger.adv_months": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.amount": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.ap": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.carrier": {
+   "candidates": [
+    "carrier_book_policies.carrier",
+    "mv_production_comp_truth.carrier",
+    "profiles.carrier",
+    "v_production_comp_truth.carrier",
+    "v_production_unified.carrier"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.clawback": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.client_name": {
+   "candidates": [
+    "carrier_book_policies.client_name",
+    "mv_production_comp_truth.client_name",
+    "v_production_comp_truth.client_name",
+    "v_production_unified.client_name"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.d": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.earner": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.kind": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.lost": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.lost_on": {
+   "candidates": [
+    "carrier_book_policies.lost_on"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.origin": {
+   "candidates": [
+    "agents.origin",
+    "mv_production_comp_truth.origin",
+    "v_production_comp_truth.origin",
+    "v_production_unified.origin"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.paid_out": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.rate": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.row_key": {
+   "candidates": [
+    "mv_production_comp_truth.row_key",
+    "v_production_comp_truth.row_key",
+    "v_production_unified.row_key"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.seller": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
+  "galaxy_money_ledger.via": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "chubb",
+    "claim",
+    "combined",
+    "direct",
+    "external_daily_gap",
+    "g",
+    "gap",
+    "in_force",
+    "issued_paid",
+    "override",
+    "paid",
+    "shared_deal",
+    "vantage"
+   ]
+  },
   "get_agent_production_stats.agent_id": {
    "candidates": [
     "daily_production.agent_id",
@@ -18407,6 +19612,94 @@
    "candidates": [
     "agents.user_id",
     "profiles.user_id"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.avatar_url": {
+   "candidates": [
+    "profiles.avatar_url"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.bio": {
+   "candidates": [
+    "profiles.bio"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.city": {
+   "candidates": [
+    "profiles.city"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.email": {
+   "candidates": [
+    "profiles.email"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.full_name": {
+   "candidates": [
+    "profiles.full_name"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.instagram_handle": {
+   "candidates": [
+    "profiles.instagram_handle"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.license_status": {
+   "candidates": [
+    "agents.license_status"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.phone": {
+   "candidates": [
+    "profiles.phone"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.photo_url": {
+   "candidates": [
+    "profiles.photo_url"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.state": {
+   "candidates": [
+    "profiles.state"
+   ],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "get_public_agent_card.status": {
+   "candidates": [
+    "agents.status"
    ],
    "body_literals": [
     "public"
@@ -18726,6 +20019,7 @@
   },
   "lead_bundle_export.age": {
    "candidates": [
+    "client_leads.age",
     "lead_bundle_items.age"
    ],
    "body_literals": [
@@ -18738,6 +20032,7 @@
   },
   "lead_bundle_export.email": {
    "candidates": [
+    "client_leads.email",
     "lead_bundle_items.email"
    ],
    "body_literals": [
@@ -18750,6 +20045,7 @@
   },
   "lead_bundle_export.first_name": {
    "candidates": [
+    "client_leads.first_name",
     "lead_bundle_items.first_name"
    ],
    "body_literals": [
@@ -18772,6 +20068,7 @@
   },
   "lead_bundle_export.last_name": {
    "candidates": [
+    "client_leads.last_name",
     "lead_bundle_items.last_name"
    ],
    "body_literals": [
@@ -18784,7 +20081,8 @@
   },
   "lead_bundle_export.phone10": {
    "candidates": [
-    "lead_bundle_items.phone10"
+    "lead_bundle_items.phone10",
+    "policy_repost_holds.phone10"
    ],
    "body_literals": [
     "A",
@@ -18796,6 +20094,7 @@
   },
   "lead_bundle_export.state": {
    "candidates": [
+    "client_leads.state",
     "lead_bundle_items.state"
    ],
    "body_literals": [
@@ -18808,6 +20107,7 @@
   },
   "lead_bundle_export.status": {
    "candidates": [
+    "client_leads.status",
     "lead_bundle_items.status"
    ],
    "body_literals": [
@@ -18936,6 +20236,60 @@
     "unknown"
    ]
   },
+  "lead_phone_touchpoints.actor": {
+   "candidates": [
+    "lead_bundle_events.actor",
+    "lead_phone_reveals.actor"
+   ],
+   "body_literals": [
+    "dial_tap"
+   ]
+  },
+  "lead_phone_touchpoints.dial_opened_at": {
+   "candidates": [],
+   "body_literals": [
+    "dial_tap"
+   ]
+  },
+  "lead_phone_touchpoints.grant_id": {
+   "candidates": [
+    "lead_phone_reveals.grant_id"
+   ],
+   "body_literals": [
+    "dial_tap"
+   ]
+  },
+  "lead_phone_touchpoints.item_id": {
+   "candidates": [
+    "lead_bundle_events.item_id",
+    "lead_phone_reveals.item_id"
+   ],
+   "body_literals": [
+    "dial_tap"
+   ]
+  },
+  "lead_phone_touchpoints.phone10": {
+   "candidates": [
+    "lead_phone_reveals.phone10"
+   ],
+   "body_literals": [
+    "dial_tap"
+   ]
+  },
+  "lead_phone_touchpoints.readymode_match_at": {
+   "candidates": [],
+   "body_literals": [
+    "dial_tap"
+   ]
+  },
+  "lead_phone_touchpoints.revealed_at": {
+   "candidates": [
+    "lead_phone_reveals.revealed_at"
+   ],
+   "body_literals": [
+    "dial_tap"
+   ]
+  },
   "lead_pool_candidates.age": {
    "candidates": [],
    "body_literals": [
@@ -19022,13 +20376,12 @@
   },
   "lead_pool_candidates_for_phones.age": {
    "candidates": [
+    "cached_book_lead_candidates.age",
     "lead_bundle_items.age",
     "mat_lead_pool.age",
+    "mat_lead_pool_slim.age",
     "v_lead_pool_candidate_base.age",
-    "v_pool_dialer.age",
-    "v_pool_marketing.age",
-    "v_pool_rewrite.age",
-    "v_pool_winback.age"
+    "v_recent_pending_policy_candidates.age"
    ],
    "body_literals": [
     "already_sold",
@@ -19055,7 +20408,9 @@
   },
   "lead_pool_candidates_for_phones.already_sold": {
    "candidates": [
-    "v_lead_pool_candidate_base.already_sold"
+    "cached_book_lead_candidates.already_sold",
+    "v_lead_pool_candidate_base.already_sold",
+    "v_recent_pending_policy_candidates.already_sold"
    ],
    "body_literals": [
     "already_sold",
@@ -19082,13 +20437,11 @@
   },
   "lead_pool_candidates_for_phones.email": {
    "candidates": [
+    "cached_book_lead_candidates.email",
     "lead_bundle_items.email",
     "mat_lead_pool.email",
     "v_lead_pool_candidate_base.email",
-    "v_pool_dialer.email",
-    "v_pool_marketing.email",
-    "v_pool_rewrite.email",
-    "v_pool_winback.email"
+    "v_recent_pending_policy_candidates.email"
    ],
    "body_literals": [
     "already_sold",
@@ -19115,13 +20468,11 @@
   },
   "lead_pool_candidates_for_phones.first_name": {
    "candidates": [
+    "cached_book_lead_candidates.first_name",
     "lead_bundle_items.first_name",
     "mat_lead_pool.first_name",
     "v_lead_pool_candidate_base.first_name",
-    "v_pool_dialer.first_name",
-    "v_pool_marketing.first_name",
-    "v_pool_rewrite.first_name",
-    "v_pool_winback.first_name"
+    "v_recent_pending_policy_candidates.first_name"
    ],
    "body_literals": [
     "already_sold",
@@ -19148,12 +20499,10 @@
   },
   "lead_pool_candidates_for_phones.flags": {
    "candidates": [
+    "cached_book_lead_candidates.flags",
     "mat_lead_pool.flags",
     "v_lead_pool_candidate_base.flags",
-    "v_pool_dialer.flags",
-    "v_pool_marketing.flags",
-    "v_pool_rewrite.flags",
-    "v_pool_winback.flags"
+    "v_recent_pending_policy_candidates.flags"
    ],
    "body_literals": [
     "already_sold",
@@ -19180,7 +20529,9 @@
   },
   "lead_pool_candidates_for_phones.in_bundle": {
    "candidates": [
-    "v_lead_pool_candidate_base.in_bundle"
+    "cached_book_lead_candidates.in_bundle",
+    "v_lead_pool_candidate_base.in_bundle",
+    "v_recent_pending_policy_candidates.in_bundle"
    ],
    "body_literals": [
     "already_sold",
@@ -19207,13 +20558,11 @@
   },
   "lead_pool_candidates_for_phones.last_name": {
    "candidates": [
+    "cached_book_lead_candidates.last_name",
     "lead_bundle_items.last_name",
     "mat_lead_pool.last_name",
     "v_lead_pool_candidate_base.last_name",
-    "v_pool_dialer.last_name",
-    "v_pool_marketing.last_name",
-    "v_pool_rewrite.last_name",
-    "v_pool_winback.last_name"
+    "v_recent_pending_policy_candidates.last_name"
    ],
    "body_literals": [
     "already_sold",
@@ -19240,12 +20589,11 @@
   },
   "lead_pool_candidates_for_phones.lead_age_days": {
    "candidates": [
+    "cached_book_lead_candidates.lead_age_days",
     "mat_lead_pool.lead_age_days",
+    "mat_lead_pool_slim.lead_age_days",
     "v_lead_pool_candidate_base.lead_age_days",
-    "v_pool_dialer.lead_age_days",
-    "v_pool_marketing.lead_age_days",
-    "v_pool_rewrite.lead_age_days",
-    "v_pool_winback.lead_age_days"
+    "v_recent_pending_policy_candidates.lead_age_days"
    ],
    "body_literals": [
     "already_sold",
@@ -19272,14 +20620,13 @@
   },
   "lead_pool_candidates_for_phones.lead_id": {
    "candidates": [
+    "cached_book_lead_candidates.lead_id",
     "lead_bundle_items.lead_id",
     "lead_resale_ledger.lead_id",
     "mat_lead_pool.lead_id",
     "v_lead_pool_candidate_base.lead_id",
-    "v_pool_dialer.lead_id",
-    "v_pool_marketing.lead_id",
-    "v_pool_rewrite.lead_id",
-    "v_pool_winback.lead_id"
+    "v_recent_pending_policy_candidates.lead_id",
+    "v_recent_pending_policy_leads.lead_id"
    ],
    "body_literals": [
     "already_sold",
@@ -19306,15 +20653,15 @@
   },
   "lead_pool_candidates_for_phones.phone10": {
    "candidates": [
+    "cached_book_lead_candidates.phone10",
     "lead_bundle_items.phone10",
     "lead_contact_dnc.phone10",
     "lead_resale_ledger.phone10",
     "mat_lead_pool.phone10",
+    "mat_lead_pool_slim.phone10",
     "v_lead_pool_candidate_base.phone10",
-    "v_pool_dialer.phone10",
-    "v_pool_marketing.phone10",
-    "v_pool_rewrite.phone10",
-    "v_pool_winback.phone10"
+    "v_recent_pending_policy_candidates.phone10",
+    "v_recent_pending_policy_leads.phone10"
    ],
    "body_literals": [
     "already_sold",
@@ -19341,13 +20688,12 @@
   },
   "lead_pool_candidates_for_phones.state": {
    "candidates": [
+    "cached_book_lead_candidates.state",
     "lead_bundle_items.state",
     "mat_lead_pool.state",
+    "mat_lead_pool_slim.state",
     "v_lead_pool_candidate_base.state",
-    "v_pool_dialer.state",
-    "v_pool_marketing.state",
-    "v_pool_rewrite.state",
-    "v_pool_winback.state"
+    "v_recent_pending_policy_candidates.state"
    ],
    "body_literals": [
     "already_sold",
@@ -19374,12 +20720,10 @@
   },
   "lead_pool_candidates_for_phones.tags": {
    "candidates": [
+    "cached_book_lead_candidates.tags",
     "mat_lead_pool.tags",
     "v_lead_pool_candidate_base.tags",
-    "v_pool_dialer.tags",
-    "v_pool_marketing.tags",
-    "v_pool_rewrite.tags",
-    "v_pool_winback.tags"
+    "v_recent_pending_policy_candidates.tags"
    ],
    "body_literals": [
     "already_sold",
@@ -19406,12 +20750,11 @@
   },
   "lead_pool_candidates_for_phones.tier": {
    "candidates": [
+    "cached_book_lead_candidates.tier",
     "mat_lead_pool.tier",
+    "mat_lead_pool_slim.tier",
     "v_lead_pool_candidate_base.tier",
-    "v_pool_dialer.tier",
-    "v_pool_marketing.tier",
-    "v_pool_rewrite.tier",
-    "v_pool_winback.tier"
+    "v_recent_pending_policy_candidates.tier"
    ],
    "body_literals": [
     "already_sold",
@@ -19438,12 +20781,11 @@
   },
   "lead_pool_candidates_for_phones.under_9mo": {
    "candidates": [
+    "cached_book_lead_candidates.under_9mo",
     "mat_lead_pool.under_9mo",
+    "mat_lead_pool_slim.under_9mo",
     "v_lead_pool_candidate_base.under_9mo",
-    "v_pool_dialer.under_9mo",
-    "v_pool_marketing.under_9mo",
-    "v_pool_rewrite.under_9mo",
-    "v_pool_winback.under_9mo"
+    "v_recent_pending_policy_candidates.under_9mo"
    ],
    "body_literals": [
     "already_sold",
@@ -19470,7 +20812,9 @@
   },
   "lead_pool_preview_candidates.already_sold": {
    "candidates": [
-    "v_lead_pool_candidate_base.already_sold"
+    "cached_book_lead_candidates.already_sold",
+    "v_lead_pool_candidate_base.already_sold",
+    "v_recent_pending_policy_candidates.already_sold"
    ],
    "body_literals": [
     "already_sold",
@@ -19493,6 +20837,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19503,8 +20848,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19527,8 +20875,10 @@
   },
   "lead_pool_preview_candidates.current_client": {
    "candidates": [
+    "cached_book_lead_candidates.current_client",
     "mat_lead_pool_slim.current_client",
-    "v_lead_pool_candidate_base.current_client"
+    "v_lead_pool_candidate_base.current_client",
+    "v_recent_pending_policy_candidates.current_client"
    ],
    "body_literals": [
     "already_sold",
@@ -19551,6 +20901,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19561,8 +20912,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19585,7 +20939,9 @@
   },
   "lead_pool_preview_candidates.in_bundle": {
    "candidates": [
-    "v_lead_pool_candidate_base.in_bundle"
+    "cached_book_lead_candidates.in_bundle",
+    "v_lead_pool_candidate_base.in_bundle",
+    "v_recent_pending_policy_candidates.in_bundle"
    ],
    "body_literals": [
     "already_sold",
@@ -19608,6 +20964,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19618,8 +20975,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19642,13 +21002,16 @@
   },
   "lead_pool_preview_candidates.lead_age_days": {
    "candidates": [
+    "cached_book_lead_candidates.lead_age_days",
     "mat_lead_pool.lead_age_days",
     "mat_lead_pool_slim.lead_age_days",
     "v_lead_pool_candidate_base.lead_age_days",
     "v_pool_dialer.lead_age_days",
     "v_pool_marketing.lead_age_days",
     "v_pool_rewrite.lead_age_days",
-    "v_pool_winback.lead_age_days"
+    "v_pool_winback.lead_age_days",
+    "v_recent_pending_policy_candidates.lead_age_days",
+    "v_sellable_client_leads.lead_age_days"
    ],
    "body_literals": [
     "already_sold",
@@ -19671,6 +21034,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19681,8 +21045,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19705,8 +21072,10 @@
   },
   "lead_pool_preview_candidates.needs_review": {
    "candidates": [
+    "cached_book_lead_candidates.needs_review",
     "mat_lead_pool_slim.needs_review",
-    "v_lead_pool_candidate_base.needs_review"
+    "v_lead_pool_candidate_base.needs_review",
+    "v_recent_pending_policy_candidates.needs_review"
    ],
    "body_literals": [
     "already_sold",
@@ -19729,6 +21098,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19739,8 +21109,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19763,16 +21136,22 @@
   },
   "lead_pool_preview_candidates.phone10": {
    "candidates": [
+    "cached_book_lead_candidates.phone10",
     "lead_bundle_items.phone10",
     "lead_contact_dnc.phone10",
     "lead_resale_ledger.phone10",
     "mat_lead_pool.phone10",
     "mat_lead_pool_slim.phone10",
+    "v_dialer_client_suppression.phone10",
     "v_lead_pool_candidate_base.phone10",
     "v_pool_dialer.phone10",
     "v_pool_marketing.phone10",
     "v_pool_rewrite.phone10",
-    "v_pool_winback.phone10"
+    "v_pool_winback.phone10",
+    "v_readymode_lead_quality.phone10",
+    "v_recent_pending_policy_candidates.phone10",
+    "v_recent_pending_policy_leads.phone10",
+    "v_sellable_client_leads.phone10"
    ],
    "body_literals": [
     "already_sold",
@@ -19795,6 +21174,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19805,8 +21185,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19829,13 +21212,15 @@
   },
   "lead_pool_preview_candidates.tier": {
    "candidates": [
+    "cached_book_lead_candidates.tier",
     "mat_lead_pool.tier",
     "mat_lead_pool_slim.tier",
     "v_lead_pool_candidate_base.tier",
     "v_pool_dialer.tier",
     "v_pool_marketing.tier",
     "v_pool_rewrite.tier",
-    "v_pool_winback.tier"
+    "v_pool_winback.tier",
+    "v_recent_pending_policy_candidates.tier"
    ],
    "body_literals": [
     "already_sold",
@@ -19858,6 +21243,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19868,8 +21254,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19892,7 +21281,9 @@
   },
   "lead_pool_preview_candidates.true_dnc": {
    "candidates": [
-    "v_lead_pool_candidate_base.true_dnc"
+    "cached_book_lead_candidates.true_dnc",
+    "v_lead_pool_candidate_base.true_dnc",
+    "v_recent_pending_policy_candidates.true_dnc"
    ],
    "body_literals": [
     "already_sold",
@@ -19915,6 +21306,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19925,8 +21317,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -19949,13 +21344,15 @@
   },
   "lead_pool_preview_candidates.under_9mo": {
    "candidates": [
+    "cached_book_lead_candidates.under_9mo",
     "mat_lead_pool.under_9mo",
     "mat_lead_pool_slim.under_9mo",
     "v_lead_pool_candidate_base.under_9mo",
     "v_pool_dialer.under_9mo",
     "v_pool_marketing.under_9mo",
     "v_pool_rewrite.under_9mo",
-    "v_pool_winback.under_9mo"
+    "v_pool_winback.under_9mo",
+    "v_recent_pending_policy_candidates.under_9mo"
    ],
    "body_literals": [
     "already_sold",
@@ -19978,6 +21375,7 @@
     "last_caller",
     "last_outcome",
     "last_touched_at",
+    "marketing",
     "max_age",
     "max_attempts",
     "max_lead_age_days",
@@ -19988,8 +21386,11 @@
     "object",
     "outcomes",
     "policy_standing",
+    "pos_departed_producer",
+    "pos_inventory",
     "public",
     "ready",
+    "replaced_phone10",
     "require_flags",
     "resold",
     "review",
@@ -20008,6 +21409,20 @@
     "unverified",
     "vantage",
     "vantage_only"
+   ]
+  },
+  "lead_pos_carriers.label": {
+   "candidates": [],
+   "body_literals": [
+    "marketing",
+    "policy_carrier"
+   ]
+  },
+  "lead_pos_carriers.value": {
+   "candidates": [],
+   "body_literals": [
+    "marketing",
+    "policy_carrier"
    ]
   },
   "lead_state_yield.area_checked": {
@@ -20106,43 +21521,93 @@
   },
   "leaderboard_agency_growth.agency_id": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.agency_name": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.direct_count": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.direct_hires": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.hires": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.indirect_count": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.prior_rank": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.rank": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.recruits": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_agency_growth.referrals": {
    "candidates": [],
-   "body_literals": []
+   "body_literals": [
+    "Select a date range of up to 62 days",
+    "active",
+    "agency_owner",
+    "manager"
+   ]
   },
   "leaderboard_board.agency": {
    "candidates": [
@@ -20152,7 +21617,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.agent_id": {
@@ -20168,7 +21634,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.agent_key": {
@@ -20177,7 +21644,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.agent_name": {
@@ -20191,7 +21659,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.ap": {
@@ -20200,7 +21669,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.avatar_url": {
@@ -20211,7 +21681,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.deals": {
@@ -20220,7 +21691,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.est_earnings": {
@@ -20229,7 +21701,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.first_policy_date": {
@@ -20238,7 +21711,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.lead_cost": {
@@ -20247,7 +21721,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.tenure_label": {
@@ -20256,7 +21731,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_board.weeks_with_agency": {
@@ -20265,7 +21741,8 @@
     "New",
     "agency",
     "external_daily_gap",
-    "public"
+    "public",
+    "unknown"
    ]
   },
   "leaderboard_book.agent_id": {
@@ -21523,9 +23000,11 @@
    "candidates": [
     "agent_contract_profile.agent_id",
     "contracting_agent_updates.agent_id",
+    "contracting_ethos_approvals.agent_id",
     "contracting_intakes.agent_id"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21543,6 +23022,7 @@
   "my_contracting_downlines.agent_status": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21560,6 +23040,7 @@
   "my_contracting_downlines.comp_pct": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21577,6 +23058,7 @@
   "my_contracting_downlines.comp_source": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21596,6 +23078,7 @@
     "agents.display_name"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21618,6 +23101,7 @@
     "profiles.email"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21635,6 +23119,7 @@
   "my_contracting_downlines.ethos_delivered_at": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21652,6 +23137,7 @@
   "my_contracting_downlines.ethos_level": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21669,6 +23155,7 @@
   "my_contracting_downlines.ethos_note": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21686,6 +23173,7 @@
   "my_contracting_downlines.ethos_state": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21708,6 +23196,7 @@
     "ethos_sheet_rows.first_name"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21725,9 +23214,11 @@
   "my_contracting_downlines.intake_id": {
    "candidates": [
     "contracting_agent_updates.intake_id",
+    "contracting_ethos_approvals.intake_id",
     "contracting_intake_deliveries.intake_id"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21745,6 +23236,7 @@
   "my_contracting_downlines.intake_status": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21767,6 +23259,7 @@
     "ethos_sheet_rows.last_name"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21784,6 +23277,7 @@
   "my_contracting_downlines.last_update_at": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21801,6 +23295,7 @@
   "my_contracting_downlines.last_update_status": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21820,6 +23315,7 @@
     "agents.manager_id"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21837,6 +23333,7 @@
   "my_contracting_downlines.manager_name": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21858,6 +23355,7 @@
     "ethos_sheet_rows.npn"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21875,6 +23373,7 @@
   "my_contracting_downlines.on_sheet": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21894,6 +23393,7 @@
     "profiles.phone"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21911,6 +23411,7 @@
   "my_contracting_downlines.sheet_level": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21930,6 +23431,7 @@
     "contracting_agent_updates.sheet_row"
    ],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21947,6 +23449,7 @@
   "my_contracting_downlines.sheet_sub_agency": {
    "candidates": [],
    "body_literals": [
+    "Direct referral",
     "active",
     "complete",
     "ethos_sheet",
@@ -21965,6 +23468,166 @@
    "candidates": [],
    "body_literals": [
     "public"
+   ]
+  },
+  "my_flip_referrals.bonus_state": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.bonus_usd": {
+   "candidates": [
+    "pipeline_flip_referrals.bonus_usd"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.carrier": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.client": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.deal_id": {
+   "candidates": [
+    "pipeline_flip_referrals.deal_id"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.paid_out_at": {
+   "candidates": [
+    "pipeline_flip_referrals.paid_out_at"
+   ],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.policy_status": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.posted_on": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.referrer_name": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.role": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
+   ]
+  },
+  "my_flip_referrals.writer_name": {
+   "candidates": [],
+   "body_literals": [
+    "fell_off",
+    "issued_paid",
+    "none",
+    "owed",
+    "owner",
+    "paid",
+    "referrer",
+    "waiting",
+    "writer"
    ]
   },
   "my_hire_activity.activity_state": {
@@ -22087,6 +23750,1289 @@
   "my_lead_bundles.age": {
    "candidates": [
     "client_leads.age",
+    "lead_bundle_items.age"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.attempts": {
+   "candidates": [
+    "lead_bundle_items.attempts"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.attrs": {
+   "candidates": [
+    "lead_bundle_items.attrs"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.bundle_id": {
+   "candidates": [
+    "lead_bundle_items.bundle_id"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.bundle_name": {
+   "candidates": [],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.bundle_note": {
+   "candidates": [],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.callable_at": {
+   "candidates": [],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.callable_now": {
+   "candidates": [],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.email": {
+   "candidates": [
+    "client_leads.email",
+    "lead_bundle_items.email"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.first_name": {
+   "candidates": [
+    "client_leads.first_name",
+    "lead_bundle_items.first_name"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.format": {
+   "candidates": [],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.granted_at": {
+   "candidates": [],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.item_id": {
+   "candidates": [],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.last_dialed_at": {
+   "candidates": [
+    "client_leads.last_dialed_at",
+    "lead_bundle_items.last_dialed_at"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.last_disposition": {
+   "candidates": [
+    "client_leads.last_disposition",
+    "lead_bundle_items.last_disposition"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.last_name": {
+   "candidates": [
+    "client_leads.last_name",
+    "lead_bundle_items.last_name"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.phone10": {
+   "candidates": [
+    "lead_bundle_items.phone10"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.quality_reason": {
+   "candidates": [
+    "lead_bundle_items.quality_reason"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.quality_tier": {
+   "candidates": [
+    "lead_bundle_items.quality_tier"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.state": {
+   "candidates": [
+    "client_leads.state",
+    "lead_bundle_items.state"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.status": {
+   "candidates": [
+    "agents.status",
+    "client_leads.status",
+    "lead_bundle_items.status"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.status_at": {
+   "candidates": [
+    "lead_bundle_items.status_at"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles.status_note": {
+   "candidates": [
+    "lead_bundle_items.status_note"
+   ],
+   "body_literals": [
+    "POS pack",
+    "Policy info on file",
+    "Readymode POS campaign",
+    "Readymode reported sale",
+    "bank_collected",
+    "bank_on_file",
+    "blocked",
+    "callback_at",
+    "cc",
+    "current_client",
+    "dialer",
+    "direct_express",
+    "dnc",
+    "g",
+    "has_phone",
+    "homeowner",
+    "hung_up",
+    "import_review_required",
+    "inactive",
+    "invalid_number",
+    "lapsed",
+    "marketing",
+    "mortgage",
+    "next_action",
+    "no_bank",
+    "policy_carrier",
+    "policyholder",
+    "pool",
+    "pos",
+    "pos_campaign",
+    "pos_departed_producer",
+    "pos_inventory",
+    "pos_policy_age",
+    "pos_source",
+    "pos_source_file",
+    "readymode_number",
+    "rewrite",
+    "source_file",
+    "source_type",
+    "spouse",
+    "ssn_collected",
+    "terminated",
+    "true",
+    "true_dnc",
+    "under_9mo",
+    "unknown",
+    "vantage",
+    "veteran",
+    "winback"
+   ]
+  },
+  "my_lead_bundles_raw.age": {
+   "candidates": [
+    "client_leads.age",
     "lead_bundle_items.age",
     "mat_lead_pool.age",
     "readymode_leads.age",
@@ -22115,7 +25061,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.attempts": {
+  "my_lead_bundles_raw.attempts": {
    "candidates": [
     "lead_bundle_items.attempts",
     "v_readymode_lead_quality.attempts"
@@ -22139,7 +25085,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.attrs": {
+  "my_lead_bundles_raw.attrs": {
    "candidates": [
     "lead_bundle_items.attrs",
     "readymode_leads.attrs"
@@ -22163,7 +25109,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.bundle_id": {
+  "my_lead_bundles_raw.bundle_id": {
    "candidates": [
     "lead_bundle_grants.bundle_id",
     "lead_bundle_items.bundle_id"
@@ -22187,7 +25133,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.bundle_name": {
+  "my_lead_bundles_raw.bundle_name": {
    "candidates": [],
    "body_literals": [
     "A",
@@ -22208,7 +25154,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.bundle_note": {
+  "my_lead_bundles_raw.bundle_note": {
    "candidates": [],
    "body_literals": [
     "A",
@@ -22229,7 +25175,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.callable_at": {
+  "my_lead_bundles_raw.callable_at": {
    "candidates": [],
    "body_literals": [
     "A",
@@ -22250,7 +25196,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.callable_now": {
+  "my_lead_bundles_raw.callable_now": {
    "candidates": [],
    "body_literals": [
     "A",
@@ -22271,8 +25217,9 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.email": {
+  "my_lead_bundles_raw.email": {
    "candidates": [
+    "agentlink_clients.email",
     "client_leads.email",
     "lead_bundle_items.email",
     "mat_lead_pool.email",
@@ -22303,8 +25250,9 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.first_name": {
+  "my_lead_bundles_raw.first_name": {
    "candidates": [
+    "agentlink_clients.first_name",
     "client_leads.first_name",
     "lead_bundle_items.first_name",
     "mat_lead_pool.first_name",
@@ -22335,7 +25283,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.format": {
+  "my_lead_bundles_raw.format": {
    "candidates": [
     "lead_bundles.format"
    ],
@@ -22358,7 +25306,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.granted_at": {
+  "my_lead_bundles_raw.granted_at": {
    "candidates": [
     "lead_bundle_grants.granted_at"
    ],
@@ -22381,8 +25329,10 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.item_id": {
-   "candidates": [],
+  "my_lead_bundles_raw.item_id": {
+   "candidates": [
+    "policy_repost_blocked_items.item_id"
+   ],
    "body_literals": [
     "A",
     "B",
@@ -22402,7 +25352,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.last_dialed_at": {
+  "my_lead_bundles_raw.last_dialed_at": {
    "candidates": [
     "client_leads.last_dialed_at",
     "lead_bundle_items.last_dialed_at",
@@ -22428,7 +25378,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.last_disposition": {
+  "my_lead_bundles_raw.last_disposition": {
    "candidates": [
     "client_leads.last_disposition",
     "lead_bundle_items.last_disposition",
@@ -22454,8 +25404,9 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.last_name": {
+  "my_lead_bundles_raw.last_name": {
    "candidates": [
+    "agentlink_clients.last_name",
     "client_leads.last_name",
     "lead_bundle_items.last_name",
     "mat_lead_pool.last_name",
@@ -22486,12 +25437,16 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.phone10": {
+  "my_lead_bundles_raw.phone10": {
    "candidates": [
+    "dialer_policy_suppression_rows.phone10",
+    "idle_chargeback_entries.phone10",
     "lead_bundle_items.phone10",
     "lead_contact_dnc.phone10",
     "mat_lead_pool.phone10",
+    "policy_repost_holds.phone10",
     "readymode_leads.phone10",
+    "released_book_phones.phone10",
     "v_dialer_client_suppression.phone10",
     "v_pool_dialer.phone10",
     "v_pool_marketing.phone10",
@@ -22519,7 +25474,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.quality_reason": {
+  "my_lead_bundles_raw.quality_reason": {
    "candidates": [
     "lead_bundle_items.quality_reason",
     "v_readymode_lead_quality.quality_reason"
@@ -22543,7 +25498,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.quality_tier": {
+  "my_lead_bundles_raw.quality_tier": {
    "candidates": [
     "lead_bundle_items.quality_tier",
     "v_readymode_lead_quality.quality_tier"
@@ -22567,8 +25522,9 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.state": {
+  "my_lead_bundles_raw.state": {
    "candidates": [
+    "agentlink_clients.state",
     "client_leads.state",
     "lead_bundle_items.state",
     "mat_lead_pool.state",
@@ -22599,8 +25555,9 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.status": {
+  "my_lead_bundles_raw.status": {
    "candidates": [
+    "agentlink_book.status",
     "client_leads.status",
     "deals.status",
     "lead_bundle_items.status",
@@ -22625,7 +25582,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.status_at": {
+  "my_lead_bundles_raw.status_at": {
    "candidates": [
     "lead_bundle_items.status_at"
    ],
@@ -22648,7 +25605,7 @@
     "true_dnc"
    ]
   },
-  "my_lead_bundles.status_note": {
+  "my_lead_bundles_raw.status_note": {
    "candidates": [
     "lead_bundle_items.status_note"
    ],
@@ -22670,6 +25627,16 @@
     "replaced_phone10",
     "true_dnc"
    ]
+  },
+  "my_lead_phone_grant.grant_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "my_lead_phone_grant.phone10": {
+   "candidates": [
+    "lead_bundle_items.phone10"
+   ],
+   "body_literals": []
   },
   "my_onboarding_integrity.added_on": {
    "candidates": [
@@ -22972,6 +25939,88 @@
     "never sent the Slack invite",
     "not_started",
     "public"
+   ]
+  },
+  "my_pending_policy_numbers.carrier_name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "my_pending_policy_numbers.client_name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "my_pending_policy_numbers.deal_id": {
+   "candidates": [
+    "deal_pending_policies.deal_id"
+   ],
+   "body_literals": []
+  },
+  "my_pending_policy_numbers.lead_id": {
+   "candidates": [
+    "deal_pending_policies.lead_id"
+   ],
+   "body_literals": []
+  },
+  "my_pending_policy_numbers.pending_since": {
+   "candidates": [
+    "deal_pending_policies.pending_since"
+   ],
+   "body_literals": []
+  },
+  "my_pending_policy_numbers.release_at": {
+   "candidates": [
+    "deal_pending_policies.release_at"
+   ],
+   "body_literals": []
+  },
+  "my_pending_policy_numbers.released_at": {
+   "candidates": [
+    "deal_pending_policies.released_at"
+   ],
+   "body_literals": []
+  },
+  "my_pending_policy_numbers.resolved_at": {
+   "candidates": [
+    "deal_pending_policies.resolved_at"
+   ],
+   "body_literals": []
+  },
+  "my_pending_shared_deals.carrier_name": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "my_pending_shared_deals.deal_id": {
+   "candidates": [
+    "deal_comp_splits.deal_id"
+   ],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "my_pending_shared_deals.partner_percent": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "my_pending_shared_deals.product": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "my_pending_shared_deals.sale_date": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
+   ]
+  },
+  "my_pending_shared_deals.writer_name": {
+   "candidates": [],
+   "body_literals": [
+    "apex_native"
    ]
   },
   "my_touched_subject_ids.subject_id": {
@@ -23315,6 +26364,42 @@
     "week",
     "zap"
    ]
+  },
+  "my_workspace_application.created_at": {
+   "candidates": [
+    "applications.created_at"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.first_name": {
+   "candidates": [
+    "applications.first_name"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.id": {
+   "candidates": [
+    "applications.id"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.license_progress": {
+   "candidates": [
+    "applications.license_progress"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.license_status": {
+   "candidates": [
+    "applications.license_status"
+   ],
+   "body_literals": []
+  },
+  "my_workspace_application.status": {
+   "candidates": [
+    "applications.status"
+   ],
+   "body_literals": []
   },
   "next_step_message_stats_24h.channel": {
    "candidates": [
@@ -24480,6 +27565,324 @@
     "voided_check"
    ]
   },
+  "owner_agent_call_contacts.agent_id": {
+   "candidates": [
+    "contracting_intakes.agent_id",
+    "ethos_callsheet_people.agent_id"
+   ],
+   "body_literals": [
+    "Application",
+    "Contracting intake",
+    "Ethos call sheet",
+    "Owner dashboard access required",
+    "Profile",
+    "Too many agents in one request",
+    "agent_record",
+    "email",
+    "g",
+    "npn",
+    "public"
+   ]
+  },
+  "owner_agent_call_contacts.has_login": {
+   "candidates": [],
+   "body_literals": [
+    "Application",
+    "Contracting intake",
+    "Ethos call sheet",
+    "Owner dashboard access required",
+    "Profile",
+    "Too many agents in one request",
+    "agent_record",
+    "email",
+    "g",
+    "npn",
+    "public"
+   ]
+  },
+  "owner_agent_call_contacts.phone": {
+   "candidates": [
+    "applications.phone",
+    "ethos_callsheet_people.phone",
+    "profiles.phone"
+   ],
+   "body_literals": [
+    "Application",
+    "Contracting intake",
+    "Ethos call sheet",
+    "Owner dashboard access required",
+    "Profile",
+    "Too many agents in one request",
+    "agent_record",
+    "email",
+    "g",
+    "npn",
+    "public"
+   ]
+  },
+  "owner_agent_call_contacts.source": {
+   "candidates": [
+    "applications.source",
+    "contracting_intakes.source"
+   ],
+   "body_literals": [
+    "Application",
+    "Contracting intake",
+    "Ethos call sheet",
+    "Owner dashboard access required",
+    "Profile",
+    "Too many agents in one request",
+    "agent_record",
+    "email",
+    "g",
+    "npn",
+    "public"
+   ]
+  },
+  "owner_agent_call_contacts.state": {
+   "candidates": [
+    "applications.state",
+    "profiles.state"
+   ],
+   "body_literals": [
+    "Application",
+    "Contracting intake",
+    "Ethos call sheet",
+    "Owner dashboard access required",
+    "Profile",
+    "Too many agents in one request",
+    "agent_record",
+    "email",
+    "g",
+    "npn",
+    "public"
+   ]
+  },
+  "owner_hire_calendar_window.event_at": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.event_date": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.event_id": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.kind": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.link": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.person_name": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.ref_id": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.status": {
+   "candidates": [
+    "agents.status"
+   ],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.subtitle": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_hire_calendar_window.title": {
+   "candidates": [],
+   "body_literals": [
+    "Follow-up due",
+    "Manager unassigned",
+    "Mon FMDD",
+    "Overdue since ",
+    "Unnamed agent",
+    "active",
+    "agent",
+    "completed",
+    "confirmed",
+    "hire_check_in",
+    "onboarding",
+    "overdue",
+    "pending",
+    "public",
+    "verified_hire"
+   ]
+  },
+  "owner_pos_transcripts.call_at": {
+   "candidates": [],
+   "body_literals": [
+    "Client sale transcript",
+    "ReadyMode"
+   ]
+  },
+  "owner_pos_transcripts.source": {
+   "candidates": [],
+   "body_literals": [
+    "Client sale transcript",
+    "ReadyMode"
+   ]
+  },
+  "owner_pos_transcripts.transcript": {
+   "candidates": [
+    "call_transcripts.transcript"
+   ],
+   "body_literals": [
+    "Client sale transcript",
+    "ReadyMode"
+   ]
+  },
   "phc_admin_lead_stats.today": {
    "candidates": [],
    "body_literals": [
@@ -24635,6 +28038,664 @@
     "admin",
     "public",
     "spam"
+   ]
+  },
+  "pipeline_jv_partners.agent_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_jv_partners.name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pipeline_selling_agents.agent_code": {
+   "candidates": [
+    "agents.agent_code",
+    "v_apex_roster.agent_code"
+   ],
+   "body_literals": [
+    "active",
+    "external_daily_gap",
+    "licensed"
+   ]
+  },
+  "pipeline_selling_agents.agent_id": {
+   "candidates": [
+    "agent_state_replies.agent_id",
+    "agentlink_book.agent_id",
+    "carrier_book_policies.agent_id",
+    "carrier_policies.agent_id",
+    "deals.agent_id",
+    "production_external_deals.agent_id",
+    "roster_exclusions.agent_id",
+    "v_agent_canonical_map.agent_id",
+    "v_agentlink_book_scoped.agent_id",
+    "v_deal_comp_split_credit.agent_id",
+    "v_posted_split_production.agent_id",
+    "v_production_canonical.agent_id",
+    "v_unlogged_carrier_book.agent_id"
+   ],
+   "body_literals": [
+    "active",
+    "external_daily_gap",
+    "licensed"
+   ]
+  },
+  "pipeline_selling_agents.name": {
+   "candidates": [
+    "carriers.name"
+   ],
+   "body_literals": [
+    "active",
+    "external_daily_gap",
+    "licensed"
+   ]
+  },
+  "pipeline_selling_agents.states": {
+   "candidates": [
+    "agent_state_replies.states"
+   ],
+   "body_literals": [
+    "active",
+    "external_daily_gap",
+    "licensed"
+   ]
+  },
+  "policy_repost_decisions_for.chargeback_at": {
+   "candidates": [
+    "deals.chargeback_at"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.deal_id": {
+   "candidates": [
+    "client_service_cases.deal_id",
+    "deal_comp_splits.deal_id",
+    "deal_pending_policies.deal_id",
+    "deal_pipeline_attribution.deal_id",
+    "deal_status_history.deal_id",
+    "policy_repost_entries.deal_id",
+    "policy_repost_native_marks.deal_id"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.dob": {
+   "candidates": [
+    "client_leads.dob",
+    "policy_repost_entries.dob"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.held": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.name_key": {
+   "candidates": [
+    "policy_repost_entries.name_key"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.owner_id": {
+   "candidates": [
+    "policy_repost_entries.owner_id",
+    "policy_repost_native_marks.owner_id"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.phone10": {
+   "candidates": [
+    "lead_bundle_items.phone10",
+    "policy_repost_entries.phone10"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.policy_key": {
+   "candidates": [
+    "carrier_book_policies.policy_key",
+    "carrier_book_status_events.policy_key",
+    "policy_repost_entries.policy_key",
+    "policy_repost_native_marks.policy_key"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.row_key": {
+   "candidates": [
+    "policy_repost_entries.row_key",
+    "repost_imported_marks.row_key"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_decisions_for.source_name": {
+   "candidates": [
+    "policy_repost_entries.source_name",
+    "repost_imported_marks.source_name"
+   ],
+   "body_literals": [
+    "active",
+    "appointment",
+    "approved",
+    "attempt_counted",
+    "bad_number",
+    "call_connected",
+    "call_no_answer",
+    "call_progress_saved",
+    "call_transcript_saved",
+    "call_voicemail",
+    "call_wrong_number",
+    "callback",
+    "contact_logged",
+    "deals",
+    "do_not_call",
+    "in_force",
+    "issued",
+    "no_answer",
+    "not_interested",
+    "sold",
+    "true"
+   ]
+  },
+  "policy_repost_holds_for.deal_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "policy_repost_holds_for.dob": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "policy_repost_holds_for.name_key": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "policy_repost_holds_for.owner_id": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "policy_repost_holds_for.phone10": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "policy_repost_holds_for.policy_key": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "policy_repost_holds_for.source_name": {
+   "candidates": [],
+   "body_literals": []
+  },
+  "pos_call_activity.graded_calls": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.logged_calls": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.marked_sold": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "pos_call_activity.recording_links": {
+   "candidates": [],
+   "body_literals": [
+    "POS",
+    "admin",
+    "completed sale",
+    "g",
+    "grade-v1",
+    "public"
+   ]
+  },
+  "posted_deal_split.auto_shared": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.carrier_name": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.client_name": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.deal_id": {
+   "candidates": [
+    "deal_comp_splits.deal_id"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.matched_on": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.partner_agent_id": {
+   "candidates": [
+    "deal_comp_splits.partner_agent_id"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.partner_initiated": {
+   "candidates": [
+    "deal_comp_splits.partner_initiated"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.partner_name": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.partner_posted_at": {
+   "candidates": [
+    "deal_comp_splits.partner_posted_at"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.partner_proposed_share_percent": {
+   "candidates": [
+    "deal_comp_splits.partner_proposed_share_percent"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.policy_number": {
+   "candidates": [
+    "deals.policy_number"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.product": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.status": {
+   "candidates": [
+    "agents.status",
+    "deals.status"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.used_partner_portal": {
+   "candidates": [
+    "deal_comp_splits.used_partner_portal"
+   ],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.viewer_role": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.writer_agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.writer_name": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_deal_split.writer_share_percent": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "partner",
+    "writer"
+   ]
+  },
+  "posted_ethos_review_scope.annual_premium": {
+   "candidates": [
+    "deals.annual_premium"
+   ],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.can_write": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.deal_id": {
+   "candidates": [
+    "deal_comp_splits.deal_id"
+   ],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.effective_date": {
+   "candidates": [
+    "deals.effective_date"
+   ],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.insured_key": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.masked_insured": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.partner_id": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.policy_key": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.posted_status": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.read_writer": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
+   ]
+  },
+  "posted_ethos_review_scope.writer_id": {
+   "candidates": [],
+   "body_literals": [
+    "ethos"
    ]
   },
   "production_attribution_exceptions.alp": {
@@ -24874,6 +28935,35 @@
     "service_role",
     "slack",
     "verified"
+   ]
+  },
+  "recent_team_deal_meteors.id": {
+   "candidates": [
+    "agents.id",
+    "deals.id"
+   ],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "approved",
+    "in_force",
+    "issued",
+    "needs_review",
+    "pending",
+    "submitted"
+   ]
+  },
+  "recent_team_deal_meteors.name": {
+   "candidates": [],
+   "body_literals": [
+    "active",
+    "apex_native",
+    "approved",
+    "in_force",
+    "issued",
+    "needs_review",
+    "pending",
+    "submitted"
    ]
   },
   "recover_partial_applications.email": {
@@ -26399,6 +30489,8 @@
    "candidates": [
     "lead_bundle_items.phone10",
     "lead_resale_ledger.phone10",
+    "policy_repost_blocked_phones.phone10",
+    "policy_repost_holds.phone10",
     "v_sellable_client_leads.phone10"
    ],
    "body_literals": [
@@ -26728,57 +30820,77 @@
    "candidates": [],
    "body_literals": []
   },
-  "team_dashboard_contacts.agent_id": {
+  "team_dashboard_contact_extras.agent_id": {
+   "candidates": [],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "team_dashboard_contact_extras.not_returning_at": {
+   "candidates": [],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "team_dashboard_contact_extras.phone": {
    "candidates": [
-    "agents.id"
+    "applications.phone",
+    "profiles.phone"
    ],
    "body_literals": [
-    "Team leadership access required",
+    "public"
+   ]
+  },
+  "team_dashboard_contacts.agent_id": {
+   "candidates": [],
+   "body_literals": [
     "Request up to 60 team members at a time",
+    "Team leadership access required",
     "active",
     "admin",
     "agent",
     "manager",
-    "pending"
+    "pending",
+    "public"
+   ]
+  },
+  "team_dashboard_contacts.instagram": {
+   "candidates": [],
+   "body_literals": [
+    "Request up to 60 team members at a time",
+    "Team leadership access required",
+    "active",
+    "admin",
+    "agent",
+    "manager",
+    "pending",
+    "public"
    ]
   },
   "team_dashboard_contacts.name": {
    "candidates": [],
    "body_literals": [
-    "Team leadership access required",
     "Request up to 60 team members at a time",
+    "Team leadership access required",
     "active",
     "admin",
     "agent",
     "manager",
-    "pending"
+    "pending",
+    "public"
    ]
   },
   "team_dashboard_contacts.talked_at": {
    "candidates": [],
    "body_literals": [
-    "Team leadership access required",
     "Request up to 60 team members at a time",
+    "Team leadership access required",
     "active",
     "admin",
     "agent",
     "manager",
-    "pending"
-   ]
-  },
-  "team_dashboard_contacts.instagram": {
-   "candidates": [
-    "profiles.instagram_handle",
-    "applications.instagram_handle"
-   ],
-   "body_literals": [
-    "Team leadership access required",
-    "Request up to 60 team members at a time",
-    "active",
-    "admin",
-    "agent",
-    "manager",
-    "pending"
+    "pending",
+    "public"
    ]
   },
   "telegram_due_nudges.chat_id": {
@@ -27105,96 +31217,22 @@
     "week"
    ]
   },
+  "workable_book_flip_keys.key_hash": {
+   "candidates": [],
+   "body_literals": [
+    "manager",
+    "none",
+    "postgres",
+    "role",
+    "service_role",
+    "supabase_admin"
+   ]
+  },
   "zz_probe.err": {
    "candidates": [],
    "body_literals": []
   },
   "zz_probe.n": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "my_workspace_application.id": {
-   "candidates": [
-    "applications.id"
-   ],
-   "body_literals": []
-  },
-  "owner_pos_transcripts.call_at": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "my_workspace_application.first_name": {
-   "candidates": [
-    "applications.first_name"
-   ],
-   "body_literals": []
-  },
-  "recent_team_deal_meteors.name": {
-   "candidates": [
-    "agents.display_name"
-   ],
-   "body_literals": []
-  },
-  "recent_team_deal_meteors.id": {
-   "candidates": [
-    "deals.id"
-   ],
-   "body_literals": []
-  },
-  "owner_pos_transcripts.source": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "my_workspace_application.license_progress": {
-   "candidates": [
-    "applications.license_progress"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.status": {
-   "candidates": [
-    "applications.status"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.license_status": {
-   "candidates": [
-    "applications.license_status"
-   ],
-   "body_literals": []
-  },
-  "my_workspace_application.created_at": {
-   "candidates": [
-    "applications.created_at"
-   ],
-   "body_literals": []
-  },
-  "owner_pos_transcripts.transcript": {
-   "candidates": [
-    "call_transcripts.transcript"
-   ],
-   "body_literals": []
-  },
-  "pipeline_jv_partners.agent_id": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "pipeline_jv_partners.name": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "pipeline_selling_agents.agent_code": {
-   "candidates": [
-    "agents.agent_code",
-    "v_apex_roster.agent_code"
-   ],
-   "body_literals": []
-  },
-  "pipeline_selling_agents.agent_id": {
-   "candidates": [],
-   "body_literals": []
-  },
-  "pipeline_selling_agents.name": {
    "candidates": [],
    "body_literals": []
   }

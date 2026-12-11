@@ -26,14 +26,15 @@ const leadAccessFixture = `
   import { useState } from "react";
   const scene = new URLSearchParams(location.search).get("scene");
   const initial = scene === "leads-error" ? "error" : scene === "leads-allowed" ? "allowed" : "blocked";
-  const producer = scene === "leads-producer-license" || scene === "leads-allowed";
+  // The server closes Leads for two reasons only: an owner pause, or no team clearance.
+  // Unfinished training and an unverified licence are in every fixture and must never show as a wall.
   const saved = {
-    allowed: false, workspace_eligible: true, license_verified: false, license_required: true,
-    course_complete: false, course_required: !producer, course_passed_count: producer ? 0 : 2,
-    has_recorded_sale: producer,
+    allowed: false, workspace_eligible: scene !== "leads-not-cleared", paused_by_owner: scene === "leads-paused",
+    license_verified: false, license_required: false,
+    course_complete: false, course_required: false, course_passed_count: 2,
+    has_recorded_sale: false,
   };
-  const cleared = { ...saved, allowed: true, license_verified: true,
-    course_complete: !producer, course_passed_count: producer ? 0 : 6 };
+  const cleared = { ...saved, allowed: true, workspace_eligible: true, paused_by_owner: false };
   export function useLeadAccess() {
     const [phase, setPhase] = useState(initial);
     return {
@@ -134,7 +135,7 @@ try {
         const page = await context.newPage();
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
-        for (const scene of ["overview", "deal", "hire", "both", "leads-allowed", "leads-missing-both", "leads-producer-license", "leads-error"]) {
+        for (const scene of ["overview", "deal", "hire", "both", "leads-allowed", "leads-paused", "leads-not-cleared", "leads-error"]) {
           const name = [viewport.name, theme, motion, scene].join("-");
           await page.goto(`${origin}/?scene=${scene}&theme=${theme}`, { waitUntil: "networkidle" });
           await page.locator("#visual-qa-root").waitFor({ timeout: 10000 });
@@ -184,12 +185,11 @@ try {
             const lead = metrics.leadAccess;
             if (scene === "leads-allowed") {
               if (!lead?.inventoryVisible || lead.inventoryMounted !== 1) problems.push("The cleared producer did not enter the lead inventory");
-              if (lead?.courseHref || lead?.videosMounted) problems.push("The cleared producer was asked to replay training");
+              if (lead?.courseHref || lead?.licenseHref || lead?.videosMounted) problems.push("An agent with unfinished training was sent to training instead of the leads");
             } else {
               if (lead?.inventoryVisible || lead?.inventoryMounted !== 0) problems.push("Lead inventory mounted before permission was granted");
               if (lead?.homeHref !== "/dashboard") problems.push("Blocked Leads has no Home navigation");
-              if (scene === "leads-missing-both" && (!lead?.licenseHref || !lead?.courseHref)) problems.push("Both missing prerequisites are not actionable");
-              if (scene === "leads-producer-license" && (!lead?.licenseHref || lead?.courseHref)) problems.push("Experienced producer should need only license verification");
+              if (lead?.licenseHref || lead?.courseHref) problems.push("Closed Leads blames the licence or the sales course");
               if (lead?.videosMounted) problems.push("The lead-access gate mounted a required video");
               await page.getByRole("link", { name: "Back Home", exact: true }).click();
               await page.getByRole("heading", { name: "Home", exact: true }).waitFor();
@@ -199,7 +199,7 @@ try {
                 await page.getByRole("link", { name: "Open My Leads", exact: true }).click();
                 await page.getByRole("alert").waitFor();
                 await page.getByRole("button", { name: "Retry access check", exact: true }).click();
-                await page.getByRole("status").filter({ hasText: "Checking your license and training" }).waitFor();
+                await page.getByRole("status").filter({ hasText: "Checking your access" }).waitFor();
                 leadProof.pendingInventoryAbsent = await page.getByTestId("synthetic-lead-inventory").count() === 0;
                 if (!leadProof.pendingInventoryAbsent) problems.push("Retry exposed lead inventory before confirmation");
                 await page.evaluate(() => window.dispatchEvent(new Event("synthetic-lead-access-confirmed")));

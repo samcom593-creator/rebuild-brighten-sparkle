@@ -32,7 +32,7 @@ import { formatPhoneDisplay as formatPhoneDisplayLib, phoneHref, smsHref, contac
  */
 
 const STAGES = [
-  { key: "new",              label: "Applied",        color: "border-t-slate-500",  bg: "bg-slate-500/5" },
+  { key: "new",              label: "Applied",        color: "border-t-slate-500",  bg: "bg-muted/60" },
   { key: "contacted",        label: "Contacted",      color: "border-t-sky-500",    bg: "bg-info/5" },
   { key: "contracted",       label: "Contracted",     color: "border-t-indigo-500", bg: "bg-info/5" },
   { key: "course_purchased", label: "In Course",      color: "border-t-amber-500",  bg: "bg-amber-500/5" },
@@ -666,7 +666,7 @@ function ApplicantCard({
     app.ai_score_tier === "A" ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" :
     app.ai_score_tier === "B" ? "bg-info/15 text-info border-info/30" :
     app.ai_score_tier === "C" ? "bg-amber-500/15 text-amber-400 border-amber-500/30" :
-    app.ai_score_tier === "D" ? "bg-slate-500/15 text-muted-foreground border-slate-500/30" : "";
+    app.ai_score_tier === "D" ? "bg-muted/60 text-muted-foreground border-border" : "";
 
   return (
     <motion.div

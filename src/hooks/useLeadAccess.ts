@@ -31,6 +31,8 @@ export function useLeadAccess(enabled = true) {
     staleTime: 30_000,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
+    // An owner pause has to reach a tab that is already open, not only the next visit.
+    refetchInterval: 60_000,
     retry: 1,
   });
 

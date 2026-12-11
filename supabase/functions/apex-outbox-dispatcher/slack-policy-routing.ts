@@ -7,7 +7,17 @@ export async function policySlackTarget(
   installationId: string,
   purpose: string,
   channelId: string,
+  dealId?: string,
 ): Promise<string | null> {
+  if (eventType === "deal.policy_issued" || eventType === "deal.commission_paid") {
+    if (purpose !== "manager_ops" || !dealId) return null;
+    const { data, error } = await sb.rpc("private_deal_slack_recipient", {
+      p_deal: dealId, p_kind: eventType, p_installation: installationId,
+    });
+    if (error) throw error;
+    return typeof data === "string" && /^[UW][A-Z0-9]{8,}$/.test(data) ? data : null;
+  }
+  if (eventType === "policy.status_changed" && payload.toBucket === "active") return null;
   if (eventType !== "policy.status_changed" && eventType !== "policy.chargeback") return channelId;
   if (purpose !== "manager_ops") return null;
   if (!payload.slackUserId || !payload.agentId || payload.slackInstallationId !== installationId) return channelId;

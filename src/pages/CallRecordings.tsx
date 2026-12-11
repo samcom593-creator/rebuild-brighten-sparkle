@@ -6,7 +6,7 @@
 // transcribes it. call_recordings_list() decides the rows (own calls; only the owner sees everyone, Sam 12-10) and
 // returns the transcript (numbers removed for everyone but the owner). Audio plays through CallAudioPlayer, which
 // signs a short-lived link only after call_audio_for() admits the caller: no recording is ever publicly readable.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, Mic, Search, Users } from "lucide-react";
@@ -20,6 +20,7 @@ import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { drills, drillPath, practiceTopics } from "@/lib/recordingPractice";
 import { isSamEmail } from "@/lib/samOnly";
 
 type View = "mine" | "team";
@@ -60,7 +61,8 @@ export default function CallRecordings() {
   usePageTitle(view === "team" ? "Team recordings" : "My recordings");
   const [search, setSearch] = useState("");
   const q = useInfiniteQuery({
-    queryKey: ["call-recordings", view],
+    queryKey: ["call-recordings", user?.id, view],
+    enabled: Boolean(user?.id),
     refetchInterval: 30_000,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => fetchPage(view, pageParam),
@@ -74,6 +76,9 @@ export default function CallRecordings() {
       .some((v) => (v ?? "").toLowerCase().includes(term)));
   }, [q.data, search]);
 
+  const practice = useMemo(() => practiceTopics(q.data?.pages.flat() ?? []), [q.data]);
+  const top = practice.topics[0];
+
   return (
     <div className="space-y-4 call-recordings">
       <PageHeader
@@ -85,6 +90,16 @@ export default function CallRecordings() {
           ? "Every call on the dialer, recorded and transcribed. Only you can open these."
           : "Every call you make is recorded and transcribed. Play it back and read what was said."}
       />
+      {view === "mine" && top && (
+        <section className="rounded-xl border border-primary/40 bg-black p-4">
+          <h2 className="font-semibold">Practice next · {top.label}</h2>
+          <p className="text-sm text-muted-foreground">Related phrases appeared in {top.count} of {practice.reviewed} loaded Galaxy transcripts.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" asChild><Link to={drillPath(top.id)}>Practice this objection</Link></Button>
+            <Button size="sm" variant="outline" onClick={() => { setSearch(""); setParams({ call: top.callId }, { replace: true }); }}>Review example</Button>
+          </div>
+        </section>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Recordings" className="flex rounded-lg border border-primary/40 bg-black p-0.5">
           {(owner ? (["mine", "team"] as View[]) : (["mine"] as View[])).map((v) => (
@@ -120,7 +135,7 @@ export default function CallRecordings() {
         </div>
       ) : (
         <ul className="space-y-2">
-          {rows.map((r) => <RecordingItem key={r.call_id} row={r} showAgent={view === "team"} />)}
+          {rows.map((r) => <RecordingItem key={r.call_id} open={params.get("call") === r.call_id} toggle={() => { const next = new URLSearchParams(params); if (next.get("call") === r.call_id) next.delete("call"); else next.set("call", r.call_id); setParams(next, { replace: true }); }} row={r} showAgent={view === "team"} />)}
         </ul>
       )}
 
@@ -135,13 +150,17 @@ export default function CallRecordings() {
   );
 }
 
-function RecordingItem({ row, showAgent }: { row: RecordingRow; showAgent: boolean }) {
-  const [open, setOpen] = useState(false);
+function RecordingItem({ row, showAgent, open, toggle }: { row: RecordingRow; showAgent: boolean; open: boolean; toggle: () => void }) {
+
+  const item = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (open) item.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open]);
   const segments = (row.transcript ?? []).filter((s) => s && typeof s.text === "string" && s.text.trim());
   const sold = /sale|sold/i.test(row.disposition ?? "");
   return (
-    <li className="overflow-hidden rounded-xl border border-primary/35 bg-black">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+    <li ref={item} className="overflow-hidden rounded-xl border border-primary/35 bg-black">
+      <button type="button" onClick={toggle} aria-expanded={open}
         className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-primary/10">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><Mic className="h-4 w-4" aria-hidden /></span>
         <span className="min-w-0 flex-1">
@@ -158,7 +177,10 @@ function RecordingItem({ row, showAgent }: { row: RecordingRow; showAgent: boole
       </button>
       {open ? (
         <div className="space-y-3 border-t border-primary/25 px-3 py-3">
-          <CallAudioPlayer callId={row.call_id} />
+          <CallAudioPlayer callId={row.call_id} moments={drills.flatMap(drill => {
+            const line = segments.find(s => segTime(s) && drill.pattern.test(s.text ?? ""));
+            return line ? [{ t: segTime(line), label: drill.label }] : [];
+          })} />
           {segments.length ? (
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Transcript</p>

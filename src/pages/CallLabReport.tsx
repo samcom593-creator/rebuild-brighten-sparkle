@@ -70,7 +70,7 @@ function Report({ row, sc, events, retryTranscript, refreshing }: { row: Session
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center gap-3 text-sm"><Button variant="ghost" size="sm" asChild><Link to="/dashboard/call-lab"><ArrowLeft className="mr-1 h-4 w-4" aria-hidden />Call Lab</Link></Button><span className="text-muted-foreground">{snap.title} · {new Date(row.created_at).toLocaleString()} · {formatDuration(row.duration_ms ?? 0)} · {row.provider === "demo" ? "demo" : "live"}</span></div>
+      <div className="flex flex-wrap items-center gap-3 text-sm"><Button variant="ghost" size="sm" asChild><Link to="/dashboard/call-lab"><ArrowLeft className="mr-1 h-4 w-4" aria-hidden />Call Lab</Link></Button><Button variant="outline" size="sm" asChild><Link to="/dashboard/dialer">Back to dialing</Link></Button><span className="text-muted-foreground">{snap.title} · {new Date(row.created_at).toLocaleString()} · {formatDuration(row.duration_ms ?? 0)} · {row.provider === "demo" ? "demo" : "live"}</span></div>
 
       {/* Verdict */}
       <section className="grid gap-6 rounded-xl border p-6 md:grid-cols-[auto_1fr]">

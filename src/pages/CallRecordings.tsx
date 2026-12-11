@@ -20,6 +20,7 @@ import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { toSeconds } from "@/lib/callAudio";
 import { drills, drillPath, practiceTopics } from "@/lib/recordingPractice";
 import { isSamEmail } from "@/lib/samOnly";
 
@@ -91,14 +92,8 @@ export default function CallRecordings() {
           : "Every call you make is recorded and transcribed. Play it back and read what was said."}
       />
       {view === "mine" && top && (
-        <section className="rounded-xl border border-primary/40 bg-black p-4">
-          <h2 className="font-semibold">Practice next · {top.label}</h2>
-          <p className="text-sm text-muted-foreground">Related phrases appeared in {top.count} of {practice.reviewed} loaded Galaxy transcripts.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" asChild><Link to={drillPath(top.id)}>Practice this objection</Link></Button>
-            <Button size="sm" variant="outline" onClick={() => { setSearch(""); setParams({ call: top.callId }, { replace: true }); }}>Review example</Button>
-          </div>
-        </section>
+        <PracticeMoment key={JSON.stringify([user?.id, top.id, top.callId])} topic={top} reviewed={practice.reviewed} />
+
       )}
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Recordings" className="flex rounded-lg border border-primary/40 bg-black p-0.5">
@@ -147,6 +142,29 @@ export default function CallRecordings() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function PracticeMoment({ topic, reviewed }: { topic: ReturnType<typeof practiceTopics>["topics"][number]; reviewed: number }) {
+  const [step, setStep] = useState<"review" | "practice" | "ready">("review");
+  const seconds = toSeconds(topic.stamp);
+  return (
+    <section className="space-y-2 rounded-xl border border-primary/40 bg-black p-4">
+      <h2 className="font-semibold">{topic.declined ? "Potential conversion leak" : "Practice focus"} · {topic.label}</h2>
+      <p className="text-sm text-muted-foreground">Mentioned in {topic.count} of {reviewed} loaded Galaxy transcripts. {topic.declined} of those calls were marked “Not interested.”</p>
+      {step === "review" && <Button size="sm" onClick={() => setStep("practice")}>Practice this moment</Button>}
+      {step === "practice" && <>
+        <blockquote className="border-l-2 border-primary pl-3 text-sm">{topic.phrase}</blockquote>
+        <CallAudioPlayer callId={topic.callId} moments={seconds === null ? [] : [{ t: topic.stamp, label: "Hear this moment" }]} />
+        <p className="text-sm"><strong>Say your response aloud.</strong> {topic.action}</p>
+        <Button size="sm" onClick={() => setStep("ready")}>I practiced my response</Button>
+        <Link className="ml-3 text-sm underline" to={drillPath(topic.id)}>Get scored in Call Lab</Link>
+      </>}
+      {step === "ready" && <>
+        <p className="text-sm"><strong>On your next call:</strong> {topic.action}</p>
+        <Button size="sm" asChild><Link to="/dashboard/dialer">Return to dialing</Link></Button>
+      </>}
+    </section>
   );
 }
 

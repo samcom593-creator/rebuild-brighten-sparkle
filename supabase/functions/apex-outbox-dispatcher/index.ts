@@ -756,7 +756,7 @@ async function deliverSlack(sb: any, event: any): Promise<DispatchResult> {
     if (!token) continue;
 
     const targetChannelId = await policySlackTarget(
-      sb, event.event_type, event.payload ?? {}, workspace.id, channel.purpose, channel.channel_id,
+      sb, event.event_type, event.payload ?? {}, workspace.id, channel.purpose, channel.channel_id, event.aggregate_id,
     );
     if (!targetChannelId) continue;
 

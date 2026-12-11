@@ -311,7 +311,7 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
 }
 .celebration-takeover.hire-celebration .celebration-takeover-slam { text-shadow: 0 0 2px #fff, 0 0 28px #2cf08a, 0 0 70px hsl(148 90% 45% / .7), 6px 6px 0 #8c0d2e; }
 
-@keyframes takeover-strike { 0% { opacity: 0; } 12% { opacity: 1; background-color: hsl(0 0% 100% / .35); } 100% { opacity: 1; background-color: transparent; } }
+@keyframes takeover-strike { 0% { opacity: 0; } 12% { opacity: 1; background-color: hsl(0 0% 100% / .35); } 100% { opacity: 1; background-color: transparent; } } /* glass-ok: flash frame */
 @keyframes takeover-slash { to { transform: rotate(-14deg) translateX(110%); } }
 @keyframes takeover-slash-back { to { transform: rotate(-14deg) translateX(-110%); } }
 @keyframes takeover-slam { 0% { opacity: 0; transform: scale(2.6) rotate(-4deg); } 60% { opacity: 1; transform: scale(.94) rotate(0); } 100% { opacity: 1; transform: scale(1); } }

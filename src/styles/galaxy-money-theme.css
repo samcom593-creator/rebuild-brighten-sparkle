@@ -302,7 +302,7 @@
   }
   .galaxy-money.dark :is(.production-pace-chart__actual, .production-mix-chart__track > span)::after {
     content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.45), transparent);
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.45), transparent); /* glass-ok: light running through a green bar */
     transform: translateX(-100%); animation: galaxy-run 2.6s ease-in-out 1s infinite;
   }
   .galaxy-money.dark .production-mix-chart__track > span { position: relative; overflow: hidden; display: block; height: 100%; }
@@ -630,3 +630,73 @@
   --mb-dim: hsl(350 18% 79%);
 }
 :root.dark.galaxy-money .money-panel { background-image: var(--glass-sheen), var(--glass-tint); box-shadow: var(--glass-edge), var(--glass-glow); }
+
+/* ---------- 2nd place = white glass (Sam 2026-12-10). The body stays ruby glass, because a white haze over black
+   reads as silver-grey; the white is a bright rim, a white base bar, a white glow and a solid white rank badge. ---------- */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="2"] {
+  border-color: hsl(0 0% 100% / .72);
+  border-block-end-color: hsl(0 0% 100%);
+  background: radial-gradient(ellipse 70% 26% at 50% 0%, hsl(0 0% 100% / .24), transparent 70%), var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .82);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .5), 0 14px 40px -18px hsl(0 0% 100% / .3);
+}
+:root.dark.galaxy-money .standing-row[data-place="2"] {
+  border-color: hsl(0 0% 100% / .38);
+  border-inline-start-color: hsl(0 0% 100%);
+  background: linear-gradient(108deg, hsl(0 0% 100% / .09), transparent 42%), var(--glass-tint), hsl(var(--glass-base) / .8);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .2), 0 10px 30px -20px hsl(0 0% 100% / .35);
+}
+:root.dark.galaxy-money .money-podium__spot:not(.money-podium__spot--1) {
+  background: var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .7);
+  box-shadow: var(--glass-edge);
+}
+:root.dark.galaxy-money .money-podium__spot--2 {
+  border-color: hsl(0 0% 100% / .6);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .45), 0 16px 44px -24px hsl(0 0% 100% / .35);
+}
+:root.dark.galaxy-money :is(.standing-row[data-place="2"] .standing-rank, .money-podium__spot--2 .money-podium__rank, .galaxy-podium__place[data-rank="2"] .galaxy-podium__face:not(:has(img))) {
+  color: hsl(350 40% 7%);
+  border-color: hsl(0 0% 100%);
+  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(0 0% 90%)); /* glass-ok: solid white 2nd-place badge, not a tint */
+  box-shadow: inset 0 1px 0 hsl(0 0% 100%), 0 0 16px -2px hsl(0 0% 100% / .5);
+}
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="2"] .galaxy-podium__face { border-color: hsl(0 0% 100%); }
+
+/* ---------- glass sweep (2026-12-10, every signed-in page scanned): leftovers found on live ---------- */
+/* buttons that carry their own white haze (bg-foreground/N, bg-white/N) get the glass button look */
+:root.dark.galaxy-money .galaxy-button:is([class~="bg-foreground/5"], [class~="bg-foreground/10"], [class~="bg-foreground/20"], [class~="bg-white/5"], [class~="bg-white/10"], [class*=" bg-white/["]) {
+  border-color: hsl(356 80% 68% / .3);
+  background-color: hsl(350 45% 5% / .6);
+  background-image: var(--glass-sheen), var(--glass-tint);
+  box-shadow: var(--glass-edge);
+}
+@media (hover: hover) {
+  :root.dark.galaxy-money .galaxy-button:is([class*="hover:bg-white/"], [class*="hover:bg-foreground/"]):hover {
+    border-color: hsl(356 92% 62%);
+    background-color: hsl(356 80% 14% / .85);
+    color: hsl(0 0% 100%);
+  }
+}
+/* see-through white boxes written with arbitrary values (bg-white/[0.05]) */
+:root.dark.galaxy-money :is([class*=" bg-white/["], [class^="bg-white/["]):not(.galaxy-button, svg, svg *) {
+  background-color: hsl(352 42% 6.5%);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .06), inset 0 0 0 1px hsl(356 80% 66% / .14);
+}
+/* grey text written as dark: variants */
+:root.dark.galaxy-money :is(
+  [class~="dark:text-gray-300"], [class~="dark:text-gray-400"], [class~="dark:text-gray-500"],
+  [class~="dark:text-slate-300"], [class~="dark:text-slate-400"], [class~="dark:text-slate-500"],
+  [class~="dark:text-zinc-300"], [class~="dark:text-zinc-400"], [class~="dark:text-zinc-500"],
+  [class~="text-stone-300"], [class~="text-stone-400"], [class~="text-stone-500"], [class~="dark:text-stone-400"]
+) { color: hsl(var(--muted-foreground)); }
+/* race tracks on the competition screens */
+:root.dark.galaxy-money .galaxy-race__track { background: hsl(356 70% 45% / .16); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .5); }
+/* podium and team-map faces without a photo: ruby marbles */
+:root.dark.galaxy-money :is(.galaxy-podium__face, .galaxy-map__face) {
+  background: radial-gradient(ellipse 60% 45% at 34% 18%, hsl(0 0% 100% / .22), transparent 70%), radial-gradient(circle at 50% 115%, hsl(var(--glass-ruby) / .45), transparent 62%), hsl(var(--glass-base) / .85);
+}
+/* the big "2" behind second place: an etched white outline instead of a faint grey number */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="2"]::before {
+  color: transparent;
+  -webkit-text-stroke: 1.5px hsl(0 0% 100% / .42);
+  text-shadow: 0 0 18px hsl(0 0% 100% / .18);
+}

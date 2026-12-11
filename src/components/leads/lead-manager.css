@@ -95,7 +95,7 @@
   inset: 0.6rem auto 0.6rem 0;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: hsl(var(--muted-foreground) / 0.4);
+  background: hsl(356 92% 60% / 0.55);
 }
 .lm-row[data-state="on"]::before { background: hsl(145 90% 47%); box-shadow: 0 0 10px hsl(145 90% 47% / 0.6); }
 .lm-row[data-state="off"]::before { background: hsl(var(--primary)); }

@@ -12,7 +12,7 @@ const client = supabase as unknown as { rpc: Rpc };
 
 const RED = "hsl(0 78% 46%)";
 const GREEN = "#39f58f";
-const WHITE = "rgba(255,255,255,0.35)";
+const WHITE = "hsla(350, 70%, 86%, 0.55)"; // soft rose-white: a white haze on black reads grey
 
 type SortKey = keyof Pick<AgentRow, "name" | "dials" | "convos" | "talk_s" | "deals" | "ap" | "close_rate" | "convo_rate" | "ap_per_hour" | "dials_today" | "deals_today">;
 const COLS: { key: SortKey; label: string; fmt: (a: AgentRow) => string; money?: boolean }[] = [

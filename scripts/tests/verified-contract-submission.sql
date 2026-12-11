@@ -19,6 +19,8 @@ begin
  insert into deals(agent_id,carrier_id,status,posted_at,policy_number) values(a,c,'submitted',now(),'POL1') returning id into deal;
  assert (select submitted_by_user_id=u and contract_writer_agent_id=a from deals where id=deal);
  begin update deals set submitted_by_user_id=v where id=deal; raise exception 'reassignment accepted'; exception when insufficient_privilege then null; end;
+ begin insert into deal_comp_splits(deal_id,posting_agent_id,partner_agent_id,used_partner_portal) values(deal,a,b,true);
+ raise exception 'uncontracted partner accepted'; exception when insufficient_privilege then null; end;
  insert into pipeline_flip_referrals values(deal,b,a,100,null);
  perform set_config('test.uid',v::text,true);
  assert public.galaxy_money_board()->'recent'->0->>'state'='pending';

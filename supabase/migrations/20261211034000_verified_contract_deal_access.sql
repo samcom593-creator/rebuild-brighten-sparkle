@@ -97,6 +97,27 @@ revoke all on function galaxy_operations.guard_deal_contract() from public,anon,
 create trigger guard_deal_contract before insert or update of agent_id,carrier_id,submitted_by_user_id,contract_writer_agent_id,status,posted_at,policy_number
   on public.deals for each row execute function galaxy_operations.guard_deal_contract();
 
+-- The existing-deal shortcut and partner confirmations write this same table.
+create or replace function galaxy_operations.verify_deal_split_contracts()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare sale public.deals%rowtype;
+begin
+  select * into strict sale from public.deals where id=new.deal_id;
+  if sale.carrier_id is null or sale.agent_id is distinct from new.posting_agent_id
+     or not galaxy_operations.verified_carrier_contract(new.posting_agent_id,sale.carrier_id)
+     or not galaxy_operations.verified_carrier_contract(new.partner_agent_id,sale.carrier_id) then
+    raise exception 'Both producers need a verified contract for a commission split. Use Flip deal for referrals.' using errcode='42501';
+  end if;
+  if new.used_partner_portal and sale.contract_writer_agent_id is not null
+     and new.partner_agent_id<>sale.contract_writer_agent_id then
+    raise exception 'The named portal differs from the recorded writing contract. Contact operations.' using errcode='42501';
+  end if;
+  return new;
+end $$;
+revoke all on function galaxy_operations.verify_deal_split_contracts() from public,anon,authenticated;
+create trigger verify_deal_split_contracts before insert or update of posting_agent_id,partner_agent_id,partner_posted_at,used_partner_portal
+  on public.deal_comp_splits for each row execute function galaxy_operations.verify_deal_split_contracts();
+
 CREATE OR REPLACE FUNCTION public.submit_apex_deal(p_idempotency_key uuid, p_payload jsonb, p_agent_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql

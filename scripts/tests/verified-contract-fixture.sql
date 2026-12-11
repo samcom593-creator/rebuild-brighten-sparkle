@@ -21,7 +21,7 @@ create table deals(id uuid primary key default gen_random_uuid(),agent_id uuid,c
 create table carrier_book_policies(site_deal_id uuid,agent_id uuid,status_bucket text,carrier text,policy_key text,policy_number text);
 create table carrier_book_status_events(id bigint generated always as identity,carrier text,policy_key text,from_bucket text,to_bucket text);
 create table commission_ledger(id uuid primary key default gen_random_uuid(),deal_id uuid,agent_id uuid,status text,amount numeric,actual_paid_date date);
-create table deal_comp_splits(deal_id uuid,used_partner_portal boolean);
+create table deal_comp_splits(deal_id uuid,posting_agent_id uuid,partner_agent_id uuid,partner_posted_at timestamptz,used_partner_portal boolean);
 create table messaging_identity_links(agent_id uuid,installation_id uuid,verification_status text,slack_user_id text);
 create table messaging_workspace_installations(id uuid,status text,environment text,provider text);
 create table outbox_events(id uuid default gen_random_uuid(),aggregate_type text,aggregate_id uuid,event_type text,destination text,payload jsonb,idempotency_key text unique,status text default 'pending',processed_at timestamptz,locked_at timestamptz,updated_at timestamptz,last_error_redacted text);

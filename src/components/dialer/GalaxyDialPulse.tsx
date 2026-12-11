@@ -29,7 +29,7 @@ export function GalaxyDialPulse({ campaign }: { campaign: string }) {
   const note = moveNote && now - moveNote.at < MOVE_NOTE_MS
     ? moveNote.text
     : stuck
-      ? `No live person in 10 minutes on ${campaignLabel(campaign)} and no other state of yours has this lead type ready. Tap End session and pick another lead type.`
+      ? `No live person in 10 minutes on ${campaignLabel(campaign)}. Tap End session and pick another lead type.`
       : quiet !== null && quiet > 180
         ? "Nothing dialed in the last 3 minutes. If you are on Ready, tap Fix my dialer."
         : "Voicemails are hung up for you, so you only hear real people. Stay on Ready: the next call comes in by itself.";

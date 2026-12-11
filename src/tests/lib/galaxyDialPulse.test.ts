@@ -56,3 +56,13 @@ describe("readySinceOf", () => {
     expect(readySinceOf(7_000, 5_000, undefined)).toBe(7_000);
   });
 });
+
+describe("shared lines", () => {
+  it("reads GXUS lines as every state for one lead type", async () => {
+    const { campaignLabel, parseCampaign } = await import("@/lib/galaxyDialer");
+    expect(parseCampaign("GXUSFEX")).toEqual({ state: "US", type: "FEX" });
+    expect(campaignLabel("GXUSVET")).toBe("All states · Veterans");
+    expect(campaignLabel("GXMDVET")).toBe("Maryland · Veterans");
+    expect(lineTypes(["GXUSFEX", "GXUSVET", "GXTEST"], ["VET", "FEX"])).toEqual(["VET", "FEX"]);
+  });
+});

@@ -17,7 +17,7 @@ type Agent = {
   volume_flag: boolean; script_flag: boolean; conversion_flag: boolean; effort_flag: boolean;
   limited: boolean; limit_reason: string | null; roi_pct: number | null; period_start: string | null; cases: ReviewCase[];
 };
-type Report = { checked_at: string | null; rows: Agent[] };
+type Report = { checked_at: string | null; rows: Agent[]; coverage: { calls: number; attributed: number; transcripts: number } };
 
 function reasons(agent: Agent) {
   const flags: string[] = [];
@@ -105,6 +105,9 @@ export function LeadUseReview() {
       {query.isError ? <Button variant="outline" onClick={()=>query.refetch()}>Retry lead review</Button> : <>
         <p className="text-sm text-muted-foreground">{query.data?.checked_at ? `Last checked ${new Date(query.data.checked_at).toLocaleString()}.` : "Waiting for the first scan."} Each phone counts once per agent over 30 days, across hand-opened leads and attributed dialer attempts. A posted sale or a completed referral counts as a return.</p>
         <p className="text-sm text-muted-foreground">At 150 mature contacts without a return, review the agent. Fresh leads pause at 200 mature leads since monitoring or release when there are no returns or conversion is significantly below comparable agents. Each contact gets three days to convert. Transcript findings require review.</p>
+        {query.data?.checked_at && query.data.coverage && <p className="text-sm text-muted-foreground">
+          {query.data.coverage.attributed.toLocaleString()} of {query.data.coverage.calls.toLocaleString()} imported call records have an agent. {query.data.coverage.transcripts.toLocaleString()} have both an agent and a transcript of at least 60 words. Hand-dialed calls from a personal phone supply no audio here.
+        </p>}
         <Button variant="outline" size="sm" onClick={()=>setShowAll(v=>!v)}>{showAll ? "Show flagged agents" : "Show all agents"}</Button>
         {!visible.length && query.data?.checked_at && <p>No agents match this view.</p>}
         {visible.map(a=><AgentReview key={a.user_id} agent={a} refresh={()=>{void cache.invalidateQueries({queryKey:["owner-lead-use-review"]});}} />)}

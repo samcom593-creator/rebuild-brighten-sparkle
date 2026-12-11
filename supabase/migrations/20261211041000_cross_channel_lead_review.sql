@@ -3,7 +3,8 @@
 begin;
 set local lock_timeout='2s';
 create table galaxy_operations.lead_review_settings (
-  singleton boolean primary key default true check(singleton), enabled_at timestamptz not null default now()
+  singleton boolean primary key default true check(singleton), enabled_at timestamptz not null default now(),
+  call_records int, attributed_records int, reviewable_transcripts int, checked_at timestamptz
 );
 insert into galaxy_operations.lead_review_settings default values;
 create table galaxy_operations.lead_use_metrics (
@@ -257,6 +258,14 @@ begin
     where b.budget_mature>=galaxy_operations.lead_waste_limit() and not galaxy_operations.lead_rule_exempt(b.user_id)
       and galaxy_operations.low_lead_conversion(b.budget_mature,b.budget_converted,p.n-b.mature,p.k-b.mature_converted)
     on conflict(user_id) where released_at is null do nothing;
+  -- Keep incomplete source coverage visible even on a scan that produces zero cases.
+  with calls as (
+    select c.id,a.user_id,exists(select from public.readymode_call_transcripts tr where tr.call_id=c.id and tr.word_count>=60) as reviewable
+    from public.readymode_dialer_calls c left join public.agents a on a.id=c.agent_id where c.call_started_at between since_at and stamp
+  )
+  update galaxy_operations.lead_review_settings set (call_records,attributed_records,reviewable_transcripts,checked_at)=
+    (select count(*),count(user_id),count(*) filter(where user_id is not null and reviewable),stamp from calls) where singleton;
+
   -- The existing provider sync applies the physical seat switch. Keep an ongoing customer call intact.
   with paused as (
     update public.dialer_agent_logins d set active=false,off_reason='lead_review',updated_at=now()

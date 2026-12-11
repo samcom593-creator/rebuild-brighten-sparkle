@@ -44,6 +44,7 @@ try {
     insert into fixture_inventory values('${user}',25,30);
   `);
   await scan();
+  assert.deepEqual((await query("select public.owner_lead_review()->'coverage' as counts")).rows[0].counts,{ calls:6, attributed:6, transcripts:6 });
   let row = await report();
   assert.equal(row.leads,200); assert.equal(row.hand,200); assert.equal(row.dialer,200);
   assert.equal(row.volume_flag,true); assert.equal(row.script_flag,true); assert.equal(row.effort_flag,true);

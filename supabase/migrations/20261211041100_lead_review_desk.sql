@@ -32,7 +32,9 @@ begin
   left join galaxy_operations.lead_review_limits l on l.user_id=i.user_id and l.released_at is null
   left join lateral(select e.* from galaxy_operations.lead_review_economics e where e.user_id=i.user_id order by e.period_start desc limit 1) e on true
  )
- select jsonb_build_object('checked_at',(select max(m.calculated_at) from galaxy_operations.lead_use_metrics m),
+ select jsonb_build_object('checked_at',(select checked_at from galaxy_operations.lead_review_settings where singleton),
+   'coverage',(select jsonb_build_object('calls',call_records,'attributed',attributed_records,'transcripts',reviewable_transcripts)
+      from galaxy_operations.lead_review_settings where singleton),
    'rows',coalesce(jsonb_agg(to_jsonb(report) order by limited desc,(jsonb_array_length(cases)>0) desc,
      (roi_pct<0) desc nulls last,script_flag desc,conversion_flag desc,volume_flag desc,since_return desc,name),'[]'::jsonb))
  into result from report;

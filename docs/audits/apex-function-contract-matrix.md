@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-10T02:59:14.569Z
-Repository: `/Users/samjames/projects/galaxy-dialer-billing`
+Generated: 2026-12-11T19:24:49.893Z
+Repository: `/Users/samjames/projects/galaxy-call-screen-clip`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **271**
-- Configured in `config.toml`: **272**
-- Invoked Edge Functions in Source: **104**
-- Invoked RPC Calls in Source: **449**
-- SQL Functions in Migrations: **1406**
+- Total Local Edge Functions: **272**
+- Configured in `config.toml`: **273**
+- Invoked Edge Functions in Source: **105**
+- Invoked RPC Calls in Source: **469**
+- SQL Functions in Migrations: **1432**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -94,6 +94,7 @@ Repository: `/Users/samjames/projects/galaxy-dialer-billing`
 | `detect-inactive-agents` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `detect-production-gaps` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `dialer-hook` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `dialer-supervise` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `discord-webhook-notify` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `ethos-consumer-campaign` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `ethos-sheet-sync` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -295,6 +296,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **449**
-- Also declared in this commit's migrations: **441**
+- Invoked RPCs: **469**
+- Also declared in this commit's migrations: **461**
 - Declared only in the database: **8**

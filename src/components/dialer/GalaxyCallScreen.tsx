@@ -1,5 +1,6 @@
 import { GalaxyMyNumbers } from "./GalaxyMyNumbers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Mic, MicOff, Pause, Phone, PhoneCall, PhoneIncoming, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -201,6 +202,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const lastNextAt = useRef(0);
   const rawState = feed.state;
   const state = pool && keepDialing && (rawState?.status === "paused" || rawState?.status === "saved") ? { ...rawState, status: "ready" as const } : rawState;
+  // The dial page's quiet-line mover reads this (never moves an agent who is on a call).
+  const rawStatus = rawState?.status ?? null;
+  useEffect(() => { useDialerEngine.getState().setCallStatus(rawStatus); }, [rawStatus]);
   const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
   const lead = state?.lead ?? null;
   const callKey = state?.lead_id ? `${state.lead_id}|${state.call_started_at ?? ""}` : null;
@@ -874,6 +878,14 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           {view !== "ended" && view !== "problem" ? <PhoneStrip compact={false} onRing={ringPhone} onRestart={onRestart} /> : null}
           <div className="gcs__body">{body}</div>
           {(view === "ready" || view === "paused" || view === "ended") && <GalaxyMyNumbers compact />}
+          {/* Phones (Sam 12-10): the call screen scrolls as one column there, so the Hang up in the call card scrolls away
+              while the agent reads the script. This bar sits outside the scroll, above the footer, for the whole call. */}
+          {view === "incall" ? (
+            <div className="gcs__dock" role="group" aria-label="Call controls">
+              <button type="button" className="gcs__mini-btn gcs__mini-btn--hang" onClick={hangUp}><PhoneOff className="size-4" aria-hidden />Hang up</button>
+              {galaxyPhone ? <MuteButton compact /> : null}
+            </div>
+          ) : null}
           {showFoot ? (
             <footer className="gcs__foot">
               <span>{callsTaken} {callsTaken === 1 ? "call" : "calls"} this session</span>

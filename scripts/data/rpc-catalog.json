@@ -9364,6 +9364,16 @@
         "raw": "p_user text, p_lead jsonb"
       }
     ],
+    "galaxy_dialer_can_supervise": [
+      {
+        "all": [
+          "p_dialer_user"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_dialer_user text DEFAULT NULL::text"
+      }
+    ],
     "galaxy_dialer_event": [
       {
         "all": [
@@ -9382,6 +9392,14 @@
         ],
         "unnamed": false,
         "raw": "p_user text, p_event text, p_message text, p_lead_id text, p_counter integer"
+      }
+    ],
+    "galaxy_dialer_live_floor": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "galaxy_dialer_helpers": [
@@ -9600,6 +9618,16 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "galaxy_my_dial_pulse": [
+      {
+        "all": [
+          "p_campaign"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_campaign text DEFAULT NULL::text"
       }
     ],
     "galaxy_my_dialer_session": [

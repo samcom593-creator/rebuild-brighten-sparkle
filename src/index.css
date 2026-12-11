@@ -2519,6 +2519,7 @@ select:focus {
   box-shadow: 0 12px 40px -10px hsl(var(--gx-red) / 0.9);
 }
 .gcs__body { display: flex; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.gcs__dock { display: none; } /* phones only, see the max-width: 1023px block */
 .gcs__center, .gcs__wrap {
   display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1.15rem;
   padding: 2rem 1.25rem; text-align: center; animation: gcs-in 0.28s ease-out both;
@@ -2671,8 +2672,10 @@ select:focus {
   .gcs__call { display: block; overflow-y: auto; }
   .gcs__person, .gcs__personscroll, .gcs__scriptbody { overflow: visible; }
   .gcs__personscroll { flex: none; }
-  .gcs__steps { position: sticky; top: 0; z-index: 2; background: #0b0b0b; padding-bottom: 0.6rem; }
-  .gcs__pushback { position: sticky; bottom: 0; z-index: 2; background: #0b0b0b; }
+  .gcs__steps { position: sticky; top: 0; z-index: 2; background: hsl(350 42% 5%); box-shadow: 0 1px 0 hsl(356 75% 72% / 0.16); padding-bottom: 0.6rem; }
+  .gcs__pushback { position: sticky; bottom: 0; z-index: 2; background: hsl(350 42% 5%); box-shadow: 0 -1px 0 hsl(356 75% 72% / 0.16); }
+  .gcs__dock { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1rem; border-top: 1px solid hsl(356 75% 72% / 0.3); background: hsl(350 42% 5%); }
+  .gcs__dock .gcs__mini-btn--hang { flex: 1 1 auto; justify-content: center; padding: 0.75rem 1rem; font-size: 0.95rem; }
   .gcs__tile dd { font-size: 1.1rem; }
   .gcs__tile dd.gcs__tile-line { white-space: nowrap; font-size: clamp(0.9rem, 4.1vw, 1.1rem); }
   .gcs__script { border-left: 0; border-top: 1px solid hsl(var(--gx-red) / 0.35); }

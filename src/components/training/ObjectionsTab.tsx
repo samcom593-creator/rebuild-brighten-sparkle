@@ -52,7 +52,9 @@ export function ObjectionsTab() {
   const [category, setCategory] = useState<string>("price");
   const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<string | null>(null);
-  const { mark } = useTrainingProgress();
+  const [practice, setPractice] = useState(false);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const { heardObjections, mark } = useTrainingProgress();
   const all = useMemo(() => q.data ?? [], [q.data]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -73,6 +75,10 @@ export function ObjectionsTab() {
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" aria-pressed={practice} onClick={() => { setPractice(!practice); setRevealed(null); setPlaying(null); }}>Practice objections</Button>
+        <span className="text-sm">{present.filter(c => heardObjections?.has(c.key)).length} / {present.length} categories explored</span>
+      </div>
       <div className="relative w-full sm:max-w-sm">
         <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search what the client said" aria-label="Search objections" className="h-9 pl-8" />
@@ -97,6 +103,7 @@ export function ObjectionsTab() {
               <li key={id}>
                 <GlassCard className="space-y-2 p-4 text-sm">
                   <p><span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client</span><br />{r.objection}</p>
+                  {practice && revealed !== id ? <Button variant="outline" onClick={() => setRevealed(id)}>Compare your response</Button> : <>
                   <p><span className="text-xs font-semibold uppercase tracking-wide text-primary">What worked</span><br />{r.response}</p>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     {r.technique && <Badge variant="outline" className="font-normal">{r.technique}</Badge>}
@@ -108,6 +115,7 @@ export function ObjectionsTab() {
                     )}
                   </div>
                   {playing === id && <CallAudioPlayer callId={r.call_id} moments={[{ t: r.t, label: "Play this objection" }]} />}
+                  </>}
                 </GlassCard>
               </li>
             );

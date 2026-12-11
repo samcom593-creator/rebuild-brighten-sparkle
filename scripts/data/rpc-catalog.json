@@ -7735,14 +7735,6 @@
         "raw": ""
       }
     ],
-    "fn_post_policy_issued_congrats": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "fn_post_unlicensed_digest": [
       {
         "all": [
@@ -17221,6 +17213,22 @@
         "required": [],
         "unnamed": false,
         "raw": "p_cashapp_name text DEFAULT NULL::text"
+      }
+    ],
+    "private_deal_slack_recipient": [
+      {
+        "all": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "required": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_deal uuid, p_kind text, p_installation uuid"
       }
     ]
   }

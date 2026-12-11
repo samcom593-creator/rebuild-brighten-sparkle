@@ -19,7 +19,7 @@ export type FlipRow = {
 };
 
 const STATUS: Record<string, string> = {
-  issued_paid: "Issued and paid",
+  issued_paid: "In force with the carrier",
   pending: "Pending with the carrier",
   at_risk: "At risk",
   fell_off: "Fell off",

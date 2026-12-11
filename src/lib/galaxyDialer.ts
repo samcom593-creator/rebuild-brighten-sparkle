@@ -15,7 +15,7 @@ export const DIALER_FRAME_ALLOW = `microphone ${DIALER_ORIGIN}; autoplay ${DIALE
 
 export type DialerSession =
   // phone: the seat is on the Galaxy phone (in-site phone with a real mute); null while it uses the dialer's own phone.
-  | { ok: true; login: string; pass: string; campaigns: string[]; phone?: { ext: string; secret: string } | null }
+  | { ok: true; login: string; pass: string; campaigns: string[]; referral_only?: boolean; phone?: { ext: string; secret: string } | null }
   | { ok: false; reason: string };
 
 const STATE_NAMES: Record<string, string> = {

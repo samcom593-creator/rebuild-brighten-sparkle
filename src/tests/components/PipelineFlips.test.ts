@@ -33,7 +33,7 @@ describe("flip bonus labels", () => {
     expect(flipBonusLabel({ bonus_usd: 100, bonus_state: "paid" })).toBe("$100 paid");
     expect(flipBonusLabel({ bonus_usd: 100, bonus_state: "waiting" })).toBe("$100 once issued and paid");
     expect(flipBonusLabel({ bonus_usd: 100, bonus_state: "none" })).toBe("No bonus");
-    expect(flipStatusLabel("issued_paid")).toBe("Issued and paid");
+    expect(flipStatusLabel("issued_paid")).toBe("In force with the carrier");
     expect(flipStatusLabel("something new")).toBe("Status unclear");
   });
 });

@@ -1,6 +1,6 @@
 {
-  "frozen_at": "2026-11-10T21:30:14.303Z",
-  "count": 26,
+  "frozen_at": "2026-12-05T23:42:57.028Z",
+  "count": 25,
   "functions": [
     "apex_is_admin()",
     "check_banned_prospect(p_email text, p_phone text, p_first_name text, p_last_name text)",
@@ -16,7 +16,6 @@
     "get_public_agent_card(p_user_id uuid)",
     "has_board_access(_user_id uuid, _board_key text)",
     "has_licensing_proof(p_application_id uuid)",
-    "has_role(_user_id uuid, _role app_role)",
     "invite_resume_login(p_token text, p_email text)",
     "landing_deal_highlights()",
     "landing_live_stats()",

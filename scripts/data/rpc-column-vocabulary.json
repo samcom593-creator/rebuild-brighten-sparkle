@@ -1,6 +1,6 @@
 {
  "_generated_by": "scripts/refresh-rpc-column-vocabulary.sh (bot_sql -> pg_proc + pg_rewrite)",
- "_generated_at": "2026-12-09T20:08:01Z",
+ "_generated_at": "2026-12-11T04:29:29Z",
  "_project_ref": "xrzweoneiieddzxogewk",
  "_why": "check-enum-filter-literals.mjs grades literals inside supabase.from().eq() chains. This is the other half of the same class: a status word that arrives from an RPC and is compared in JavaScript, where the return type is text and every wrong word type-checks. Per (function, returned column) this records the relation columns of that name reachable from the function body and the literals the function synthesises itself. It deliberately records CANDIDATES rather than one resolved source: provenance from a body regex is a guess, so check-rpc-status-literals.mjs refuses a literal only when NO candidate vocabulary and no body literal accepts it.",
  "_vocabulary_source": "scripts/data/enum-catalog.json (check_vocab + column_enum + enums). Not copied here on purpose, so the two guards read one snapshot and cannot drift.",
@@ -269,9 +269,9 @@
   "dialer_access_check": "jsonb",
   "dialer_access_inactive": "jsonb",
   "dialer_access_set": "jsonb",
+  "dialer_inactive_board": "jsonb",
   "dialer_login_request": "jsonb",
   "dialer_login_status": "jsonb",
-  "dialer_inactive_board": "jsonb",
   "discord_audit_ok": "boolean",
   "discord_route": "jsonb",
   "disposition_interview": "void",
@@ -724,52 +724,53 @@
   "galaxy_calendar_feed_owner": "uuid",
   "galaxy_checkin_today": "jsonb",
   "galaxy_course_delivery_receipt": "boolean",
+  "galaxy_dialer_analytics": "jsonb",
   "galaxy_dialer_call_done": "bigint",
   "galaxy_dialer_call_start": "text",
   "galaxy_dialer_event": "text",
+  "galaxy_dialer_helpers": "jsonb",
+  "galaxy_dialer_merge_answer": "jsonb",
+  "galaxy_dialer_merge_ask": "jsonb",
+  "galaxy_dialer_merge_cancel": "jsonb",
+  "galaxy_dialer_merge_status": "jsonb",
+  "galaxy_dialer_option_ok": "boolean",
+  "galaxy_dialer_phone_failed": "jsonb",
+  "galaxy_dialer_report_issue": "jsonb",
   "galaxy_free_sales_course": "jsonb",
   "galaxy_hype_bar": "jsonb",
   "galaxy_lead_access": "jsonb",
   "galaxy_leads_admitted": "boolean",
   "galaxy_money_board": "jsonb",
+  "galaxy_my_dialer_billing": "jsonb",
   "galaxy_my_dialer_dial_check": "jsonb",
   "galaxy_my_dialer_lead_card": "jsonb",
   "galaxy_my_dialer_leads": "jsonb",
-  "galaxy_owner_dialer_floor": "jsonb",
-  "galaxy_seat_board": "jsonb",
-  "galaxy_seat_inactive": "jsonb",
-  "galaxy_owner_dialer_pool": "jsonb",
-  "galaxy_owner_dialer_seat": "jsonb",
-  "galaxy_dialer_report_issue": "jsonb",
-  "galaxy_owner_dialer_campaign": "jsonb",
-  "galaxy_owner_dialer_seat_states": "jsonb",
-  "galaxy_owner_dialer_billing": "jsonb",
-  "galaxy_owner_dialer_payment_decide": "jsonb",
-  "galaxy_owner_dialer_mark_paid": "jsonb",
-  "galaxy_my_dialer_billing": "jsonb",
-  "galaxy_my_dialer_payment_claim": "jsonb",
-  "galaxy_dialer_analytics": "jsonb",
-  "galaxy_my_dialer_recent_calls": "jsonb",
-  "galaxy_dialer_merge_answer": "jsonb",
-  "galaxy_dialer_merge_ask": "jsonb",
-  "galaxy_dialer_merge_cancel": "jsonb",
-  "galaxy_dialer_merge_status": "jsonb",
-  "galaxy_dialer_phone_failed": "jsonb",
   "galaxy_my_dialer_merge_asks": "jsonb",
-  "galaxy_my_dialer_stats": "jsonb",
-  "galaxy_dialer_helpers": "jsonb",
+  "galaxy_my_dialer_payment_claim": "jsonb",
+  "galaxy_my_dialer_recent_calls": "jsonb",
   "galaxy_my_dialer_session": "jsonb",
   "galaxy_my_dialer_state": "jsonb",
+  "galaxy_my_dialer_stats": "jsonb",
   "galaxy_my_dialer_user": "text",
   "galaxy_my_money_extras": "jsonb",
   "galaxy_orientation_checkpoint": "jsonb",
   "galaxy_orientation_status": "jsonb",
   "galaxy_owner_agent_photos": "jsonb",
+  "galaxy_owner_dialer_billing": "jsonb",
+  "galaxy_owner_dialer_campaign": "jsonb",
+  "galaxy_owner_dialer_floor": "jsonb",
+  "galaxy_owner_dialer_mark_paid": "jsonb",
+  "galaxy_owner_dialer_payment_decide": "jsonb",
+  "galaxy_owner_dialer_pool": "jsonb",
+  "galaxy_owner_dialer_seat": "jsonb",
+  "galaxy_owner_dialer_seat_states": "jsonb",
   "galaxy_owner_money_leaders": "jsonb",
   "galaxy_pulse": "jsonb",
   "galaxy_recognition_total": "jsonb",
   "galaxy_require_workspace": "void",
   "galaxy_sales_lesson_checkpoint": "jsonb",
+  "galaxy_seat_board": "jsonb",
+  "galaxy_seat_inactive": "jsonb",
   "galaxy_submit_checkin": "jsonb",
   "galaxy_submit_sales_quiz": "jsonb",
   "galaxy_team_daily": "jsonb",
@@ -858,6 +859,7 @@
   "landing_live_stats": "jsonb",
   "landing_next_step_for": "jsonb",
   "landing_unclaimed_summary": "jsonb",
+  "lead_agent_turn_on": "jsonb",
   "lead_bundle_archive": "jsonb",
   "lead_bundle_assign": "jsonb",
   "lead_bundle_build": "jsonb",
@@ -899,7 +901,6 @@
   "lead_training_board": "jsonb",
   "lead_training_check_in": "jsonb",
   "lead_training_group_set": "jsonb",
-  "my_lead_training_status": "jsonb",
   "lead_view_pause_set": "jsonb",
   "leaderboard_set_cheer": "jsonb",
   "leaderboard_team_board": "jsonb",
@@ -934,6 +935,7 @@
   "my_lead_source_history_raw": "jsonb",
   "my_lead_to_pipeline": "jsonb",
   "my_lead_to_pipeline_raw": "jsonb",
+  "my_lead_training_status": "jsonb",
   "my_leads_set_state": "jsonb",
   "my_leads_state_prompt": "jsonb",
   "my_licensing_step": "jsonb",
@@ -965,6 +967,7 @@
   "owner_deal_proof": "jsonb",
   "owner_ethos_contract_check": "jsonb",
   "owner_hire_followup_roster": "jsonb",
+  "owner_lead_review": "jsonb",
   "owner_licensed_leads_board": "jsonb",
   "owner_licensed_leads_board_uncached": "jsonb",
   "owner_log_onboarding_contact": "void",
@@ -978,7 +981,10 @@
   "owner_priority_resolve": "boolean",
   "owner_production_worklist": "jsonb",
   "owner_record_first_commission": "void",
+  "owner_record_lead_economics": "void",
   "owner_record_production_followup": "void",
+  "owner_review_lead_case": "void",
+  "owner_set_lead_review": "void",
   "owner_system_overview": "jsonb",
   "owner_zero_earner_calls": "jsonb",
   "perf_bot_core": "jsonb",
@@ -1009,6 +1015,7 @@
   "prelicensing_check_list": "jsonb",
   "prelicensing_set": "jsonb",
   "preview_ethos_consumer_campaign": "jsonb",
+  "private_deal_slack_recipient": "text",
   "producer_call_matches_client": "boolean",
   "producer_can_access_agent": "boolean",
   "producer_can_access_client": "boolean",
@@ -1298,12 +1305,7 @@
   "word_similarity_dist_commutator_op": "real",
   "word_similarity_dist_op": "real",
   "word_similarity_op": "boolean",
-  "zz_money": "numeric",
-  "private_deal_slack_recipient": "text",
-  "owner_lead_review": "jsonb",
-  "owner_record_lead_economics": "void",
-  "owner_review_lead_case": "void",
-  "owner_set_lead_review": "void"
+  "zz_money": "numeric"
  },
  "columns": {
   "active_manager_emails.email": {
@@ -4080,7 +4082,8 @@
     "client_data_removed",
     "full",
     "numbers_muted",
-    "public"
+    "public",
+    "session_id"
    ]
   },
   "call_audio_for.duration_seconds": {
@@ -4092,7 +4095,8 @@
     "client_data_removed",
     "full",
     "numbers_muted",
-    "public"
+    "public",
+    "session_id"
    ]
   },
   "call_audio_for.muted_ranges": {
@@ -4104,7 +4108,8 @@
     "client_data_removed",
     "full",
     "numbers_muted",
-    "public"
+    "public",
+    "session_id"
    ]
   },
   "call_audio_for.path": {
@@ -4113,7 +4118,8 @@
     "client_data_removed",
     "full",
     "numbers_muted",
-    "public"
+    "public",
+    "session_id"
    ]
   },
   "call_audio_for.variant": {
@@ -4122,7 +4128,216 @@
     "client_data_removed",
     "full",
     "numbers_muted",
-    "public"
+    "public",
+    "session_id"
+   ]
+  },
+  "call_recordings_list.agent_id": {
+   "candidates": [
+    "readymode_dialer_calls.agent_id"
+   ],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.agent_name": {
+   "candidates": [],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.call_id": {
+   "candidates": [
+    "readymode_call_audio.call_id",
+    "readymode_call_transcripts.call_id"
+   ],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.call_started_at": {
+   "candidates": [
+    "readymode_dialer_calls.call_started_at"
+   ],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.campaign_name": {
+   "candidates": [
+    "readymode_dialer_calls.campaign_name"
+   ],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.dialer_login": {
+   "candidates": [],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.disposition": {
+   "candidates": [
+    "readymode_dialer_calls.disposition"
+   ],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.duration_seconds": {
+   "candidates": [
+    "readymode_call_audio.duration_seconds",
+    "readymode_dialer_calls.duration_seconds"
+   ],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.lead_first_name": {
+   "candidates": [
+    "readymode_dialer_calls.lead_first_name"
+   ],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.numbers_hidden": {
+   "candidates": [],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.source": {
+   "candidates": [],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
+   ]
+  },
+  "call_recordings_list.transcript": {
+   "candidates": [],
+   "body_literals": [
+    "array",
+    "g",
+    "galaxy_dialer",
+    "gi",
+    "mine",
+    "object",
+    "public",
+    "readymode",
+    "source",
+    "team",
+    "text"
    ]
   },
   "call_review_queue.agent_name": {
@@ -16210,6 +16425,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16235,6 +16451,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16262,6 +16479,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16289,6 +16507,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16314,6 +16533,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16341,6 +16561,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16366,6 +16587,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16391,6 +16613,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16416,6 +16639,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16443,6 +16667,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16468,6 +16693,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -16498,6 +16724,7 @@
     "agent",
     "departed",
     "has_leads",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -17807,6 +18034,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -17836,6 +18064,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -17865,6 +18094,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -17897,6 +18127,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -17926,6 +18157,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -17957,6 +18189,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -17988,6 +18221,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -18017,6 +18251,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -18051,6 +18286,7 @@
     "agent",
     "departed",
     "has_live_lead_bundle",
+    "lead_review",
     "leads_paused",
     "license_state_unknown",
     "licensed",
@@ -18778,6 +19014,279 @@
    ],
    "body_literals": []
   },
+  "galaxy_conversion_dashboard.agent": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.avg_sale_seconds": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.dials": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.examples": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.mine": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.practice": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.sales": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.sample_call": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.seat": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.stamp": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.talks": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.timed_sales": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
+  "galaxy_conversion_dashboard.topic": {
+   "candidates": [],
+   "body_literals": [
+    "NI",
+    "NOT INTERESTED",
+    "SALE",
+    "admin",
+    "array",
+    "demo",
+    "existing_coverage",
+    "galaxy_dialer",
+    "price_cant_afford",
+    "s",
+    "source",
+    "spouse_decision",
+    "t",
+    "text",
+    "think_about_it",
+    "trust_scam"
+   ]
+  },
   "galaxy_money_lanes.active": {
    "candidates": [],
    "body_literals": [
@@ -19298,6 +19807,41 @@
     "paid",
     "shared_deal",
     "vantage"
+   ]
+  },
+  "galaxy_owner_seat_recordings.call_id": {
+   "candidates": [
+    "readymode_call_audio.call_id"
+   ],
+   "body_literals": [
+    "COMPLETED SALE",
+    "SALE",
+    "SOLD",
+    "day",
+    "galaxy_dialer",
+    "source"
+   ]
+  },
+  "galaxy_owner_seat_recordings.result": {
+   "candidates": [],
+   "body_literals": [
+    "COMPLETED SALE",
+    "SALE",
+    "SOLD",
+    "day",
+    "galaxy_dialer",
+    "source"
+   ]
+  },
+  "galaxy_owner_seat_recordings.started_at": {
+   "candidates": [],
+   "body_literals": [
+    "COMPLETED SALE",
+    "SALE",
+    "SOLD",
+    "day",
+    "galaxy_dialer",
+    "source"
    ]
   },
   "get_agent_production_stats.agent_id": {
@@ -19967,10 +20511,17 @@
   "lead_assignable_agents.agent_id": {
    "candidates": [],
    "body_literals": [
+    "Hiring record closed",
+    "Inactive",
+    "Lead use review",
+    "Marked as left",
+    "Merged profile",
+    "Terminated",
     "active",
     "in_field_training",
     "live",
-    "public"
+    "public",
+    "terminated"
    ]
   },
   "lead_assignable_agents.display_name": {
@@ -19978,40 +20529,85 @@
     "agents.display_name"
    ],
    "body_literals": [
+    "Hiring record closed",
+    "Inactive",
+    "Lead use review",
+    "Marked as left",
+    "Merged profile",
+    "Terminated",
     "active",
     "in_field_training",
     "live",
-    "public"
+    "public",
+    "terminated"
+   ]
+  },
+  "lead_assignable_agents.held_reason": {
+   "candidates": [],
+   "body_literals": [
+    "Hiring record closed",
+    "Inactive",
+    "Lead use review",
+    "Marked as left",
+    "Merged profile",
+    "Terminated",
+    "active",
+    "in_field_training",
+    "live",
+    "public",
+    "terminated"
    ]
   },
   "lead_assignable_agents.is_live": {
    "candidates": [],
    "body_literals": [
+    "Hiring record closed",
+    "Inactive",
+    "Lead use review",
+    "Marked as left",
+    "Merged profile",
+    "Terminated",
     "active",
     "in_field_training",
     "live",
-    "public"
+    "public",
+    "terminated"
    ]
   },
   "lead_assignable_agents.subagency": {
    "candidates": [],
    "body_literals": [
+    "Hiring record closed",
+    "Inactive",
+    "Lead use review",
+    "Marked as left",
+    "Merged profile",
+    "Terminated",
     "active",
     "in_field_training",
     "live",
-    "public"
+    "public",
+    "terminated"
    ]
   },
   "lead_assignable_agents.user_id": {
    "candidates": [
     "agents.user_id",
+    "lead_agent_holds.user_id",
     "lead_bundle_grants.user_id"
    ],
    "body_literals": [
+    "Hiring record closed",
+    "Inactive",
+    "Lead use review",
+    "Marked as left",
+    "Merged profile",
+    "Terminated",
     "active",
     "in_field_training",
     "live",
-    "public"
+    "public",
+    "terminated"
    ]
   },
   "lead_bundle_export.age": {
@@ -23759,6 +24355,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -23815,6 +24412,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -23871,6 +24469,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -23915,6 +24514,7 @@
   },
   "my_lead_bundles.bundle_id": {
    "candidates": [
+    "lead_bundle_grants.bundle_id",
     "lead_bundle_items.bundle_id"
    ],
    "body_literals": [
@@ -23927,6 +24527,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -23981,6 +24582,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24035,6 +24637,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24089,6 +24692,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24143,6 +24747,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24200,6 +24805,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24257,6 +24863,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24311,6 +24918,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24354,7 +24962,9 @@
    ]
   },
   "my_lead_bundles.granted_at": {
-   "candidates": [],
+   "candidates": [
+    "lead_bundle_grants.granted_at"
+   ],
    "body_literals": [
     "POS pack",
     "Policy info on file",
@@ -24365,6 +24975,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24408,7 +25019,9 @@
    ]
   },
   "my_lead_bundles.item_id": {
-   "candidates": [],
+   "candidates": [
+    "lead_phone_reveals.item_id"
+   ],
    "body_literals": [
     "POS pack",
     "Policy info on file",
@@ -24419,6 +25032,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24476,6 +25090,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24533,6 +25148,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24590,6 +25206,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24634,7 +25251,8 @@
   },
   "my_lead_bundles.phone10": {
    "candidates": [
-    "lead_bundle_items.phone10"
+    "lead_bundle_items.phone10",
+    "lead_phone_reveals.phone10"
    ],
    "body_literals": [
     "POS pack",
@@ -24646,6 +25264,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24702,6 +25321,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24758,6 +25378,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24815,6 +25436,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24873,6 +25495,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24929,6 +25552,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -24985,6 +25609,7 @@
     "blocked",
     "callback_at",
     "cc",
+    "contact_locked",
     "current_client",
     "dialer",
     "direct_express",
@@ -28058,7 +28683,6 @@
   },
   "pipeline_selling_agents.agent_id": {
    "candidates": [
-    "agent_state_replies.agent_id",
     "agentlink_book.agent_id",
     "carrier_book_policies.agent_id",
     "carrier_policies.agent_id",
@@ -28089,9 +28713,7 @@
    ]
   },
   "pipeline_selling_agents.states": {
-   "candidates": [
-    "agent_state_replies.states"
-   ],
+   "candidates": [],
    "body_literals": [
     "active",
     "external_daily_gap",
@@ -30824,6 +31446,12 @@
    ]
   },
   "team_dashboard_contact_extras.not_returning_at": {
+   "candidates": [],
+   "body_literals": [
+    "public"
+   ]
+  },
+  "team_dashboard_contact_extras.on_track_at": {
    "candidates": [],
    "body_literals": [
     "public"

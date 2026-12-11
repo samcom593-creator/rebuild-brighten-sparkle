@@ -1,4 +1,4 @@
-create function public.galaxy_conversion_dashboard()
+create or replace function public.galaxy_conversion_dashboard()
 returns table(agent text, seat text, mine boolean, dials bigint, talks bigint, sales bigint,
               topic text, examples bigint, sample_call uuid, stamp text, practice text, avg_sale_seconds numeric, timed_sales bigint)
 language sql stable security definer set search_path = '' as $$

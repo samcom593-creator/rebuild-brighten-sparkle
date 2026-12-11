@@ -392,3 +392,47 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
   .gcs .gcs__timer { font-size: 1.5rem; }
   .gcs .gcs__tile { padding: 0.38rem 0.75rem 0.42rem; }
 }
+
+/* Live floor (Sam 2026-12-11): who is on a call, the lead's state, listen / talk / take over / send to rep. */
+.glf { display: grid; gap: 0.75rem; color: #fff; }
+.glf__sum { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.7); }
+.glf__sum b { font-size: 1.1rem; font-weight: 900; color: #39f58f; }
+.glf__note { margin: 0; font-size: 0.8rem; color: rgb(255 255 255 / 0.65); }
+.glf__err { margin: 0; font-size: 0.85rem; font-weight: 800; color: hsl(356 90% 70%); }
+.glf__list { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; max-height: 55vh; overflow-y: auto; }
+.glf__seat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.16); background: #070707; padding: 0.6rem 0.8rem; }
+.glf__seat--call { border-color: #39f58f; box-shadow: 0 0 0 1px hsl(var(--gx-green) / 0.35), 0 0 18px hsl(var(--gx-green) / 0.18); }
+.glf__seat--mine { border-color: hsl(var(--gx-red)); box-shadow: 0 0 0 1px hsl(var(--gx-red) / 0.5), 0 0 18px hsl(var(--gx-red) / 0.25); }
+.glf__who { display: grid; flex: 1 1 12rem; min-width: 0; }
+.glf__who b { font-size: 1rem; font-weight: 900; }
+.glf__who small { font-size: 0.78rem; color: rgb(255 255 255 / 0.7); }
+.glf__seat--call .glf__who small:first-of-type { color: #39f58f; font-weight: 800; }
+.glf__state { display: inline-flex; align-items: center; justify-content: center; min-width: 3rem; border-radius: 0.55rem; border: 2px solid hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.18); padding: 0.2rem 0.55rem; font-size: 1.25rem; font-weight: 900; letter-spacing: 0.06em; color: #fff; }
+.glf__state--sm { min-width: 0; margin-left: 0.45rem; border-width: 1px; padding: 0 0.4rem; font-size: 0.8rem; }
+.glf__acts { display: flex; flex-wrap: wrap; gap: 0.4rem; flex-basis: 100%; }
+.glf__btn { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.45); padding: 0.45rem 0.8rem; font-size: 0.88rem; font-weight: 800; color: #fff; }
+.glf__btn:hover:not(:disabled), .glf__btn:focus-visible { border-color: #fff; background: hsl(var(--gx-red) / 0.14); }
+.glf__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.glf__btn--take { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.22); }
+.glf__btn--go { border-color: #39f58f; background: hsl(var(--gx-green) / 0.18); color: #39f58f; }
+.glf__btn--end { border-color: hsl(var(--gx-red)); color: #fff; }
+.glf__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; border-radius: 0.8rem; border: 1px solid hsl(var(--gx-red)); background: #0a0305; padding: 0.65rem 0.85rem; animation: gcs-in 0.2s ease-out both; }
+.glf__bar--on { border-color: #39f58f; }
+.glf__bar-who { display: inline-flex; flex: 1 1 14rem; align-items: center; gap: 0.45rem; font-size: 1rem; font-weight: 900; }
+.glf__bar-who i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #39f58f; animation: gbi-pulse 1.4s ease-out infinite; }
+.glf__bar-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.glf__bar .glf__err { flex-basis: 100%; }
+.glf__reps { display: grid; gap: 0.55rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.9rem; background: #070707; padding: 0.8rem 0.9rem; animation: gcs-in 0.2s ease-out both; }
+.glf__reps-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.95rem; }
+.glf__x { display: inline-flex; border-radius: 50%; padding: 0.3rem; color: rgb(255 255 255 / 0.7); }
+.glf__x:hover { background: hsl(356 75% 62% / 0.12); color: #fff; }
+.glf__find { display: flex; align-items: center; gap: 0.45rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.7rem; color: rgb(255 255 255 / 0.7); }
+.glf__find:focus-within { border-color: #39f58f; }
+.glf__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1rem; font-weight: 700; color: #fff; }
+.glf__rep { display: flex; width: 100%; align-items: center; gap: 0.6rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.18); padding: 0.5rem 0.7rem; text-align: left; color: #fff; }
+.glf__rep:hover, .glf__rep:focus-visible { border-color: #39f58f; background: hsl(var(--gx-green) / 0.12); }
+.glf__rep b { flex: 1; font-weight: 800; }
+.glf__rep small { font-size: 0.75rem; color: rgb(255 255 255 / 0.65); }
+.glf__dot { width: 0.6rem; height: 0.6rem; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.5); }
+.glf__dot--on { border-color: #39f58f; background: #39f58f; box-shadow: 0 0 8px #39f58f; }
+@media (prefers-reduced-motion: reduce) { .glf__bar, .glf__reps, .glf__bar-who i { animation: none; } }

@@ -9,7 +9,7 @@
 .galaxy-dialer__pill--btn:hover, .galaxy-dialer__pill--btn:focus-visible { border-color: #fff; color: #fff; }
 
 /* Objection search in the pushback box. */
-.gcs__find { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.45rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.3rem 0.75rem; color: rgb(255 255 255 / 0.7); }
+.gcs__find { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.45rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.42); background: #0a0305; padding: 0.3rem 0.75rem; color: rgb(255 255 255 / 0.7); }
 .gcs__find:focus-within { border-color: hsl(var(--gx-red)); }
 .gcs__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 0.92rem; font-weight: 700; color: #fff; }
 .gcs__find input::placeholder { color: rgb(255 255 255 / 0.45); font-weight: 600; }
@@ -219,12 +219,12 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gdp__tag--plain { background: hsl(356 75% 62% / 0.12); color: #fff; }
 .gdp__tag--warm { background: hsl(var(--gx-green) / 0.25); color: hsl(var(--gx-green)); }
 .gdp__tag--cut { background: hsl(var(--gx-red)); color: #fff; }
-.gcs__btn--hold { border: 1px solid rgb(255 255 255 / 0.4); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs__btn--hold { border: 1px solid hsl(356 75% 72% / 0.52); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
 .gcs__btn--hold:hover { background: hsl(356 75% 62% / 0.14); }
 .gcs__btn--hold.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.3); animation: gcs-breathe 1.6s ease-in-out infinite; }
 .gcs__helper--hold i { background: hsl(var(--gx-red)); }
 /* Galaxy phone (12-10): Mute with a live mic bar, and the phone's own status line. White on black, red when muted. */
-.gcs .gcs__btn.gcs__btn--mute { border: 1px solid rgb(255 255 255 / 0.4); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs .gcs__btn.gcs__btn--mute { border: 1px solid hsl(356 75% 72% / 0.52); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
 .gcs .gcs__btn.gcs__btn--mute:hover:not(:disabled) { background: hsl(356 75% 62% / 0.14); }
 .gcs .gcs__btn.gcs__btn--mute.is-on, .gcs .gcs__mini-btn.gcs__mini-btn--mute.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red)); color: #fff; animation: gcs-breathe 1.6s ease-in-out infinite; }
 .gcs__btn--mute:disabled, .gcs__mini-btn--mute:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -240,9 +240,9 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs__mini-note.gcs__phone--bad { color: #fff; border-left: 3px solid hsl(var(--gx-red)); padding-left: 0.45rem; }
 
 /* Speed: one-tap voicemail / no answer during a call, number keys on the outcome step (12-10). */
-.gcs__btn--quick { border: 1px solid rgb(255 255 255 / 0.3); background: hsl(356 75% 62% / 0.05); color: #fff; padding: 0.6rem 1rem; font-size: 0.9rem; animation: none; }
+.gcs__btn--quick { border: 1px solid hsl(356 75% 72% / 0.42); background: hsl(356 75% 62% / 0.05); color: #fff; padding: 0.6rem 1rem; font-size: 0.9rem; animation: none; }
 .gcs__btn--quick:hover { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.14); }
-.gcs__key { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-bottom: 0.2rem; border-radius: 0.35rem; border: 1px solid rgb(255 255 255 / 0.45); background: hsl(356 75% 62% / 0.08); font: 900 0.8rem/1 ui-monospace, monospace; color: #fff; }
+.gcs__key { display: inline-grid; place-items: center; justify-self: center; min-width: 1.4rem; height: 1.4rem; margin-bottom: 0.2rem; border-radius: 0.35rem; border: 1px solid hsl(356 75% 72% / 0.57); background: hsl(356 75% 62% / 0.08); font: 900 0.8rem/1 ui-monospace, monospace; color: #fff; }
 /* What a past recorded conversation told us. */
 .gcs__known { display: grid; gap: 0.45rem; margin-top: 0.7rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.8rem; background: hsl(var(--gx-green) / 0.08); padding: 0.7rem 0.85rem; color: #fff; }
 .gcs__known > b { font-size: 0.75rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--gx-green)); }
@@ -284,7 +284,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gde--dock .galaxy-dialer__frame { position: absolute; inset: 0; flex: none; height: 100%; min-height: 0; }
 .gde--dock .gcs { position: relative; inset: auto; }
 .gcs--compact { display: grid; gap: 0.45rem; padding: 0.8rem 2.6rem 0.8rem 0.9rem; background: #060606; overflow: visible; }
-.gcs__mini-fold { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.3); color: #fff; }
+.gcs__mini-fold { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.42); color: #fff; }
 .gcs__mini-fold:hover, .gcs__mini-fold:focus-visible { border-color: #fff; }
 .gcs--folded .gcs__mini-note, .gcs--folded .gcs__mini-row { display: none; }
 .gcs--compact.gcs--incall { background: radial-gradient(90% 120% at 0% 0%, hsl(var(--gx-green) / 0.2), transparent 60%), #060606; }

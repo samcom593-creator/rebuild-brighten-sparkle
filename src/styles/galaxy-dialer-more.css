@@ -398,3 +398,12 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .dialer-progress progress::-moz-progress-bar { background: hsl(var(--primary)); }
 .dialer-progress details { margin-top: .35rem; }
 .dialer-progress summary { cursor: pointer; }
+.gdm__stats li:has(button) { padding: 0; }
+.gdm__stats button { display: grid; gap: .1rem; text-align: left; padding: .55rem .75rem; width: 100%; border-radius: inherit; }
+.gdm__stats button span, .gdm__breakdown button span { display: inline-flex; align-items: center; gap: .35rem; }
+.gdm__breakdown { padding: .85rem 1rem; border: 1px solid hsl(var(--border)); border-radius: .75rem; }
+.gdm__breakdown h3 { font-weight: 700; }
+.gdm__breakdown small { color: hsl(var(--muted-foreground)); }
+.gdm__breakdown > div { border-top: 1px solid hsl(var(--border)); margin-top: .4rem; }
+.gdm__breakdown > div > button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: .6rem 0; }
+.gdm__breakdown summary { cursor: pointer; padding-block: .3rem; }

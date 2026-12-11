@@ -1,3 +1,4 @@
+import { FinePrint } from "@/components/ui/fine-print";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -147,9 +148,12 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
         <div><dt className="text-muted-foreground">Requested</dt><dd>{when(review.created_at)}</dd></div>
         <div><dt className="text-muted-foreground">Version</dt><dd>{review.version}</dd></div>
       </dl>
-      <div className="rounded-md border border-border bg-muted/20 p-3 text-sm">
+      <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
         <p className="font-medium">{review.match_count} possible {review.match_count === 1 ? "coverage match" : "coverage matches"}</p>
-        <p className="mt-1 text-muted-foreground">Matched on {review.match_signals.map(signal => signal === "name_dob" ? "name and date of birth" : "phone and date of birth").join("; ")}. A match requires review; it does not by itself establish a duplicate policy.</p>
+        <FinePrint label="Why it matched">
+          <p>Matched on {review.match_signals.map(signal => signal === "name_dob" ? "name and date of birth" : "phone and date of birth").join("; ")}. A match requires review; it does not by itself establish a duplicate policy.</p>
+          {review.matched_policies.length < review.match_count && <p>Some matching policy details are outside your access. An authorized reviewer must check them.</p>}
+        </FinePrint>
         {review.matched_policies.length > 0 && <ul className="mt-3 space-y-2" aria-label="Policies available for this review">
           {review.matched_policies.map(policy => <li key={policy.deal_id} className="break-words rounded-md border border-border bg-card p-3">
             <p className="font-medium">{policy.client_name || "Client not recorded"} · {policy.carrier_name || "Carrier not recorded"}</p>
@@ -157,7 +161,6 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
             <p className="text-muted-foreground">{policy.status || "Status not recorded"} · {policy.agent_name || "Writing agent not recorded"}</p>
           </li>)}
         </ul>}
-        {review.matched_policies.length < review.match_count && <p className="mt-2 text-muted-foreground">Some matching policy details are outside your access. An authorized reviewer must check them.</p>}
       </div>
       {review.decision_reason && <div className="text-sm"><p className="font-medium">Recorded review reason</p><p className="mt-1 whitespace-pre-wrap break-words">{review.decision_reason}</p>{review.reviewed_at && <p className="mt-1 text-muted-foreground">Reviewed {when(review.reviewed_at)}</p>}</div>}
       {review.status === "submitted" && (review.resolved_at ? (
@@ -235,7 +238,7 @@ export function DealCoverageReviewQueue() {
     <Card id="coverage-reviews" aria-label="Coverage review queue">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Review possible coverage overlaps on posted deals and requests awaiting a decision.</CardDescription></div>
+          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Review possible coverage overlaps on posted deals.</CardDescription></div>
           <Button type="button" variant="outline" className="min-h-11" disabled={queue.isFetching} onClick={() => void queue.refetch()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Refresh reviews</Button>
         </div>
       </CardHeader>

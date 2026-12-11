@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-09T01:30:49.270Z
-Repository: `/Users/samjames/projects/galaxy-lockdown`
+Generated: 2026-12-11T19:24:49.893Z
+Repository: `/Users/samjames/projects/galaxy-call-screen-clip`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **270**
-- Configured in `config.toml`: **271**
+- Total Local Edge Functions: **272**
+- Configured in `config.toml`: **273**
 - Invoked Edge Functions in Source: **105**
-- Invoked RPC Calls in Source: **424**
-- SQL Functions in Migrations: **1351**
+- Invoked RPC Calls in Source: **469**
+- SQL Functions in Migrations: **1432**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -93,6 +93,8 @@ Repository: `/Users/samjames/projects/galaxy-lockdown`
 | `detect-ghosted-applicants` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `detect-inactive-agents` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `detect-production-gaps` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `dialer-hook` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `dialer-supervise` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `discord-webhook-notify` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `ethos-consumer-campaign` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `ethos-sheet-sync` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -125,7 +127,6 @@ Repository: `/Users/samjames/projects/galaxy-lockdown`
 | `licensing-stage-nudge` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `link-account` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `log-production` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
-| `login-guard` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `manager-daily-digest` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `manager-signup` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `manychat-webhook` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
@@ -253,6 +254,7 @@ Repository: `/Users/samjames/projects/galaxy-lockdown`
 | `simple-login` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `siri-command` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `site-shell-watch` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `slack-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-announce` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-identity-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-integration-health` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -294,6 +296,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **424**
-- Also declared in this commit's migrations: **416**
+- Invoked RPCs: **469**
+- Also declared in this commit's migrations: **461**
 - Declared only in the database: **8**

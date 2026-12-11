@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_DEAL_FILTER,
   LANE_META,
+  lastKnownNote,
   bookFreshnessSentence,
   dealsCsv,
-  estText,
+  estText, fullEst,
   filterDeals,
   laneStrip,
   paidFeedSentence,
@@ -95,7 +96,27 @@ describe("commissionsDashboard: wording never dresses a missing rate as a figure
     expect(estText(null, true)).toBe("$0");
     expect(estText(1234.5, false)).toBe("Rate not on file");
     expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true })).toContain("Contract rate 85% (admin ui)");
+    expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true }, true)).toBe("You are on a 85% contract. Each figure is the deal's full first year; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.");
     expect(rateSentence({ rate_pct: null, rate_provenance: "unknown", rate_on_file: false })).toContain("not on file");
+    // Sam 2026-12-09: the full first year is the headline and the advance the smaller line. Neither reader is
+    // told the advance LENGTH.
+    for (const own of [true, false]) expect(rateSentence({ rate_pct: 85, rate_provenance: "admin_ui", rate_on_file: true }, own)).not.toMatch(/\d+[- ]months?|month|annual premium times/i);
+  });
+  it("prices the full first year at premium x rate and leaves a missing estimate missing", () => {
+    expect(fullEst(1000, 425, 85)).toBe(850);
+    expect(fullEst(1000, null, 85)).toBeNull();
+    expect(fullEst(null, 425, 85)).toBe(425);
+    expect(fullEst(1000, 425, null)).toBe(425);
+  });
+  it("dates a status that comes from a carrier whose latest read failed or went stale", () => {
+    const feeds = [
+      { carrier: "Combined", last_read_on: "2026-11-23", state: "failed" as const },
+      { carrier: "Ethos", last_read_on: "2026-12-08", state: "fresh" as const },
+    ];
+    expect(lastKnownNote({ book_carrier: "Chubb", carrier: "Combined" }, feeds)).toBe("Status as of Nov 23, the carrier's last good read.");
+    expect(lastKnownNote({ book_carrier: "Ethos", carrier: "Ethos" }, feeds)).toBeNull();
+    // No carrier status on the deal: nothing to date.
+    expect(lastKnownNote({ book_carrier: null, carrier: "Combined" }, feeds)).toBeNull();
   });
 
   it("says how stale the carrier portal read is", () => {
@@ -143,6 +164,6 @@ describe("commissionsDashboard: filters, totals and export", () => {
     expect(csv).toContain('"850"');
     const noRate = dealsCsv(deals, false);
     expect(noRate).not.toContain('"850"');
-    expect(noRate.split("\n")[1]).toContain('"","Awaiting carrier feed"');
+    expect(noRate.split("\n")[1]).toContain('"","Too new to check"');
   });
 });

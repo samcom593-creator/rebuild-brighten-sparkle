@@ -95,7 +95,7 @@
 .daily-spotlight-ranks li {
   display: grid; grid-template-columns: 2ch minmax(0, 1fr) max-content; align-items: center;
   gap: .65rem; min-height: 2.75rem; padding: .45rem .65rem; text-align: left;
-  border: 1px solid hsl(0 0% 27%); border-radius: .3rem; background: hsl(0 0% 7% / .96);
+  border: 1px solid hsl(0 0% 27%); border-radius: .3rem; background: hsl(350 40% 6% / .96);
   font-variant-numeric: tabular-nums; line-height: 1.1;
 }
 .daily-spotlight-ranks b { overflow-wrap: anywhere; }
@@ -130,3 +130,109 @@ li.daily-spotlight-rank-first { background: linear-gradient(110deg, hsl(352 72% 
 .daily-spotlight-board-winner > img, .daily-spotlight-board-winner > span { flex: 0 0 auto; width: clamp(2rem, 8vw, 3.75rem); height: clamp(2rem, 8vw, 3.75rem); border: 1px solid #c5a49a; border-radius: 50%; object-fit: cover; }
 .daily-spotlight-board-winner small, .daily-spotlight-board-winner b { display: block; }
 .daily-spotlight-board-winner small { color: #e9c8b8; }
+
+/* ------------------------------------------------------------------
+   NIGHT-SWEEP (Sam, 2026-12-08): full team board first (10 s), then the
+   top producer. Black + Galaxy red edges, green money, no grey boxes,
+   no gold. Rows fly in staggered, green bars sweep to each share of #1,
+   a green bar counts the ten seconds down. Transform/opacity only.
+   ------------------------------------------------------------------ */
+.daily-spotlight { background:
+  radial-gradient(ellipse at 50% -10%, hsl(352 95% 38% / .55), transparent 60%),
+  radial-gradient(ellipse at 50% 120%, hsl(148 90% 30% / .22), transparent 55%),
+  #07040a; }
+.daily-spotlight-board { justify-content: flex-start; gap: .35rem; }
+.daily-spotlight-board h2 { max-width: none; font-size: clamp(2rem, 7vw, 3.6rem); margin: .4rem 0 0; }
+.daily-spotlight-total {
+  display: grid; justify-items: center; gap: .1rem; margin: .6rem 0 .2rem; padding: .55rem 1.4rem;
+  border: 1px solid hsl(148 85% 45% / .55); border-radius: 1rem; background: hsl(148 80% 8% / .55);
+}
+.daily-spotlight-total-label { font-style: normal; font-size: .72rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: hsl(352 100% 72%); }
+.daily-spotlight-total-amount { font-family: "Hanken Grotesk", sans-serif; font-weight: 900; font-size: clamp(2rem, 8vw, 3.4rem); line-height: 1; color: #39f58f; text-shadow: 0 0 1.4rem hsl(148 90% 45% / .55); font-variant-numeric: tabular-nums; }
+.daily-spotlight-total-meta { font-size: .8rem; color: hsl(0 0% 88%); }
+.daily-spotlight-ranks { margin: .4rem 0; gap: .4rem; }
+.daily-spotlight-ranks li {
+  position: relative; overflow: hidden; grid-template-columns: 2.4ch minmax(0, 1fr) max-content;
+  border: 1px solid hsl(352 85% 45% / .45); border-radius: .7rem; background: hsl(350 40% 5% / .92);
+}
+.daily-spotlight-ranks li > span { color: hsl(352 100% 70%); }
+.daily-spotlight-ranks li > strong { color: #39f58f; font-weight: 900; font-size: 1.05rem; }
+li.daily-spotlight-rank-first { min-height: 4.2rem; border: 2px solid #ff2d55; background: linear-gradient(110deg, hsl(352 80% 26%), hsl(350 50% 7%)); }
+li.daily-spotlight-rank-first > strong { font-size: clamp(1.3rem, 4vw, 1.9rem); }
+.daily-spotlight-board-winner > img, .daily-spotlight-board-winner > span { border-color: #ff2d55; }
+.daily-spotlight-board-winner small { color: hsl(352 100% 80%); text-transform: uppercase; letter-spacing: .12em; font-weight: 800; }
+.daily-spotlight-bar {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%;
+  background: linear-gradient(90deg, #12c76a, #39f58f); transform-origin: 0 50%; transform: scaleX(var(--share, 0));
+}
+.daily-spotlight-board-footer { position: relative; flex-direction: column; gap: .35rem; width: min(100%, 20rem); margin-top: auto; }
+.daily-spotlight-board-footer button {
+  text-decoration: none; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #fff;
+  border: 1px solid #ff2d55; border-radius: 999px; padding-inline: 1.3rem; background: hsl(352 90% 40%);
+}
+.daily-spotlight-countdown { display: block; width: 100%; height: 3px; border-radius: 3px; background: #39f58f; transform-origin: 0 50%; }
+.daily-spotlight-reveal { overflow: hidden; }
+.daily-spotlight-rays {
+  position: absolute; inset: -40%; pointer-events: none; z-index: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, hsl(352 100% 55% / .09) 0deg 6deg, transparent 6deg 18deg);
+  mask-image: radial-gradient(circle at 50% 50%, black 10%, transparent 55%);
+}
+.daily-spotlight-ap { color: #39f58f; text-shadow: 0 3px 0 hsl(0 0% 7%), 0 0 1.6rem hsl(148 90% 45% / .6); }
+.daily-spotlight-portrait img { border-color: #ff2d55; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .daily-spotlight-ranks li { animation: spotlight-row-in .55s cubic-bezier(.16, 1, .3, 1) calc(.25s + var(--row, 0) * 90ms) both; }
+  li.daily-spotlight-rank-first { animation: spotlight-row-in .55s cubic-bezier(.16, 1, .3, 1) .2s both, spotlight-first-glow 1.6s ease-in-out 1s infinite alternate; }
+  .daily-spotlight-bar { animation: spotlight-bar 1.1s cubic-bezier(.16, 1, .3, 1) calc(.6s + var(--row, 0) * 90ms) both; }
+  .daily-spotlight-total { animation: spotlight-total-in .6s cubic-bezier(.2, 1.4, .3, 1) .1s both, takeover-pulse-soft 2s ease-in-out 1.2s infinite; }
+  .daily-spotlight-countdown { animation: spotlight-countdown 10s linear both; }
+  .daily-spotlight-rays { animation: spotlight-rays 24s linear infinite; }
+  .daily-spotlight-portrait { animation: spotlight-portrait-in .8s cubic-bezier(.16, 1, .3, 1) both, spotlight-float 3s ease-in-out 1s infinite alternate; }
+  .daily-spotlight-name { animation: spotlight-slam .6s cubic-bezier(.2, 1.4, .3, 1) .35s both; }
+  .daily-spotlight-ap { animation: spotlight-slam .6s cubic-bezier(.2, 1.4, .3, 1) .6s both, takeover-pulse-soft 1.4s ease-in-out 1.4s infinite; }
+}
+@keyframes spotlight-row-in { from { opacity: 0; transform: translateX(-2.5rem) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes spotlight-bar { from { transform: scaleX(0); } to { transform: scaleX(var(--share, 0)); } }
+@keyframes spotlight-first-glow { from { scale: 1; } to { scale: 1.015; } }
+@keyframes spotlight-total-in { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@keyframes takeover-pulse-soft { 0%, 100% { scale: 1; } 50% { scale: 1.04; } }
+@keyframes spotlight-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes spotlight-rays { to { transform: rotate(360deg); } }
+@keyframes spotlight-portrait-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: none; } }
+@keyframes spotlight-float { from { translate: 0 0; } to { translate: 0 -8px; } }
+@keyframes spotlight-slam { 0% { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; transform: scale(.95); } 100% { opacity: 1; transform: none; } }
+
+/* Reveal as one centred column: logo, title, photo with a red ring, name, green amount. */
+.daily-spotlight-reveal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem; text-align: center; }
+.daily-spotlight-reveal .daily-spotlight-copy { display: contents; }
+.daily-spotlight-reveal .daily-spotlight-brand { order: 1; position: relative; }
+.daily-spotlight-reveal h2 { order: 2; position: relative; margin: 0; }
+.daily-spotlight-reveal .daily-spotlight-portrait {
+  order: 3; position: relative; inset: auto; display: block; background: none;
+  width: clamp(8.5rem, 28vh, 15rem); aspect-ratio: 1; border-radius: 50%;
+  box-shadow: 0 0 0 4px #ff2d55, 0 0 0 10px hsl(352 95% 45% / .25), 0 0 4rem hsl(352 95% 50% / .55);
+}
+.daily-spotlight-reveal .daily-spotlight-portrait > * { width: 100%; height: 100%; border-radius: 50%; border: 0; mask-image: none; object-fit: cover; }
+.daily-spotlight-reveal .daily-spotlight-name {
+  order: 4; position: relative; margin: .6rem 0 0; width: auto; max-width: 100%;
+  padding: .35rem 1.4rem; border: 0; border-radius: .4rem; background: linear-gradient(100deg, #b5102f, #5a0718);
+  font-size: clamp(1.5rem, 5vw, 2.6rem);
+}
+.daily-spotlight-reveal .daily-spotlight-ap { order: 5; position: relative; margin: 0; }
+.daily-spotlight-reveal p[id]:not(.daily-spotlight-name):not(.daily-spotlight-ap) { order: 6; position: relative; }
+.daily-spotlight-reveal .daily-spotlight-copy button { order: 7; position: relative; }
+
+/* Sam, 2026-12-09: the top producer cannot be skipped. Until the reveal has been on screen, the close control is not there. */
+.daily-spotlight[data-locked="true"] > button { display: none; }
+
+
+/* The way out: one clear button. Hidden (its space kept) until the top producer has been on screen. */
+.daily-spotlight-reveal .daily-spotlight-copy button:not(.daily-spotlight-continue) { order: 8; }
+.daily-spotlight .daily-spotlight-continue {
+  order: 7; position: relative; min-height: 48px; min-width: min(100%, 14rem); margin-top: .35rem; padding: .5rem 1.6rem;
+  border: 1px solid #ff2d55; border-radius: 999px; background: hsl(352 90% 40%); color: #fff;
+  font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
+  box-shadow: 0 0 1.4rem hsl(352 95% 50% / .45);
+}
+.daily-spotlight .daily-spotlight-continue:disabled { visibility: hidden; }
+.daily-spotlight-board-footer:has(.daily-spotlight-continue) > button:not(.daily-spotlight-continue) { background: transparent; }

@@ -15,6 +15,7 @@
  * tone, the rows rise in once, a created login celebrates once from Create login after the
  * server answered and never after a refusal, a copied password pops, a changed access ticks.
  */
+import { MemoryRouter } from "react-router-dom";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,7 +65,10 @@ function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <VaManagerPortal />
+      {/* The call list on this page links to Call now, so it needs a router like the app gives it. */}
+      <MemoryRouter>
+        <VaManagerPortal />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

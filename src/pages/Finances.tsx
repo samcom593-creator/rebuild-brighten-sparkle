@@ -95,7 +95,7 @@ export default function Finances() {
         ) : activeTab === "policies" ? (
           <PersonalPolicyBook key={user.id} onViewPayments={() => setTab("personal")} />
         ) : (
-          <CommissionsDashboard key={user.id} embedded onViewPolicies={() => setTab("policies")} />
+          <CommissionsDashboard key={user.id} embedded summary={isPreviewing} onViewPolicies={() => setTab("policies")} />
         )}
       </Suspense>
     </FinanceWorkspaceView>

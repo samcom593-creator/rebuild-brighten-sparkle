@@ -8,8 +8,19 @@
  * Licensed with an Ethos contract: own deals at the contract rate plus first-hop overrides. Unlicensed or no
  * Ethos contract: $100 a deal once the policy pays, with what the same deals would have paid licensed.
  * The surface is dark in both themes on purpose: it is built to be screenshotted.
+ *
+ * Advance terms (Sam, 2026-12-09): every amount is what a deal pays when it posts plus the later months as they
+ * arrive. The advance length reaches this page only for the owner (agent.advanceMonths); with it the page
+ * spells the formula out. Without it (every agent, every manager) nothing here may name the advance or its
+ * length: "Don't tell them they're on 6 month advance."
+ *
+ * Full-year headline (Sam, 2026-12-09, later the same day): "give it an option to show what the full amount is,
+ * and then in smaller text put the advance ... publicly should show the full year, because that's what they're
+ * gonna make." Every big figure, chart, average and pace on this page is the full first year of the deals
+ * (fullYearRows); the small "Advance $X" under the main figures is what the same deals pay up front plus later
+ * months as they land. Only the owner's panels below the top board may say the advance length.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Flame, GraduationCap, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp, Users, Wallet, Zap } from "lucide-react";
@@ -19,10 +30,9 @@ import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 import { moneyRpc, useMoneyBoard } from "@/hooks/useMoneyBoard";
 import { cn } from "@/lib/utils";
 import {
-  WORK_HOURS_PER_DAY, amountOf, averageFor, bucketValue, canShift, changePct, monthStart, overridesByReport, overridesBySeller,
-  paceFor, pctText, perHour, periodFor, priorPeriod, seriesFor, shiftAnchor, shortClient, shortDay, totalsBetween, usd, usdCompact,
-  workDays, workHours,
-  type MoneyBoardData, type MoneyBucket, type MoneyMode, type MoneyView, NO_NAME
+  WORK_HOURS_PER_DAY, advanceText, amountOf, averageFor, fullYearOf, fullYearRows, bucketValue, canShift, changeText, monthStart, overridesByReport, overridesBySeller,
+  longDay, paceSeries, periodFor, priorPeriod, rateFor, seriesFor, shiftAnchor, shortClient, shortDay, totalsBetween, usd, usdCompact,
+  type MoneyBoardData, type MoneyBucket, type MoneyMode, type MoneyPace, type MoneyPacePoint, type MoneyView, NO_NAME
 } from "@/lib/moneyBoard";
 import "./money-board.css";
 
@@ -47,11 +57,13 @@ export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect
   const [hover, setHover] = useState<number | null>(null);
   const n = buckets.length;
   const vals = useMemo(() => buckets.map((b) => {
-    const k = view === "hour" ? 1 / Math.max(workHours(b.start, b.end < b.start ? b.start : b.end), WORK_HOURS_PER_DAY) : 1;
+    // The hour view plots each month's rate: its money over its full-time hours (the month in progress: last 30 days).
+    const t = view === "hour" ? b.rate.totals : b.totals;
+    const k = view === "hour" ? 1 / b.rate.hours : 1;
     // Gold: your own deals (referrals still waiting on payout). Green: overrides (referrals paid out).
-    const d = (b.totals.direct + b.totals.referralPending) * k;
-    const o = (b.totals.override + b.totals.referral) * k;
-    const cb = mode === "net" ? b.totals.chargebacks * k : 0;
+    const d = (t.direct + t.referralPending) * k;
+    const o = (t.override + t.referral) * k;
+    const cb = mode === "net" ? t.chargebacks * k : 0;
     return { d, o, cb, v: bucketValue(b, view, mode) };
   }), [buckets, view, mode]);
   const top = Math.max(1, ...vals.map((x) => Math.max(x.d + x.o, x.v)));
@@ -73,7 +85,7 @@ export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect
   return (
     <div className={cn("money-chart", up ? "money-chart--up" : "money-chart--down")}>
       <p className="money-chart__readout" aria-live="polite">
-        <span><strong>{b.label}</strong> · <strong>{fmt(x.v)}</strong>{b.partial && !b.future ? " so far" : ""}</span>
+        <span><strong>{b.label}</strong> · <strong>{fmt(x.v)}</strong>{b.partial && !b.future ? (view === "hour" ? " · last 30 days" : " so far") : ""}</span>
         <span className="money-chart__key money-chart__key--direct"><span>{referral ? "Pending payout" : "Your deals"} {fmt(x.d)}</span></span>
         {x.o > 0 && <span className="money-chart__key money-chart__key--override"><span>{referral ? "Paid out" : "Overrides"} {fmt(x.o)}</span></span>}
         {mode === "net" && <span className="money-chart__key money-chart__key--cb"><span>Chargebacks {x.cb > 0 ? `-${fmt(x.cb)}` : fmt(0)}</span></span>}
@@ -85,9 +97,9 @@ export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect
             const dim = selected >= 0 && i !== selected && hover === null ? " money-chart__bar--dim" : "";
             return (
               <g key={buckets[i].key}>
-                {v.d > 0 && <rect className={`money-chart__bar money-chart__bar--direct${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d)} height={Math.max(y(0) - y(v.d), 0)} rx=".6" />}
-                {v.o > 0 && <rect className={`money-chart__bar money-chart__bar--override${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d + v.o)} height={Math.max(y(v.d) - y(v.d + v.o), 0)} rx=".6" />}
-                {v.cb > 0 && <rect className={`money-chart__bar money-chart__bar--cb${dim}`} x={i * 10 + 1.6} width="6.8" y={y(0)} height={Math.max(y(-v.cb) - y(0), 0)} rx=".6" />}
+                {v.d > 0 && <rect style={{ "--i": i } as CSSProperties} className={`money-chart__bar money-chart__bar--direct${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d)} height={Math.max(y(0) - y(v.d), 0)} rx=".6" />}
+                {v.o > 0 && <rect style={{ "--i": i } as CSSProperties} className={`money-chart__bar money-chart__bar--override${dim}`} x={i * 10 + 1.6} width="6.8" y={y(v.d + v.o)} height={Math.max(y(v.d) - y(v.d + v.o), 0)} rx=".6" />}
+                {v.cb > 0 && <rect style={{ "--i": i } as CSSProperties} className={`money-chart__bar money-chart__bar--cb${dim}`} x={i * 10 + 1.6} width="6.8" y={y(0)} height={Math.max(y(-v.cb) - y(0), 0)} rx=".6" />}
               </g>
             );
           })}
@@ -114,14 +126,109 @@ export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect
   );
 }
 
-function Tile({ label, value, hint, tone, icon, format = usd, on, onClick }: {
+/** The month in progress as a running total: what is in (solid), where it is heading (dashed), last month (thin). */
+export function MoneyPaceChart({ pace }: { pace: MoneyPace }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const pts = pace.points; const n = pts.length;
+  const today = Math.max(pts.findIndex((p) => p.d === pace.asOf), 0);
+  const all = pts.flatMap((p) => [p.actual, p.projected, p.before]).filter((v): v is number => v !== null);
+  const top = Math.max(1, ...all); const floor = Math.min(0, ...all);
+  const PAD = 6; const H = 100;
+  const x = (i: number) => i * 10 + 5;
+  const y = (v: number) => PAD + ((top - v) / (top - floor)) * (H - PAD * 2);
+  const path = (pick: (p: MoneyPacePoint) => number | null) => {
+    const steps: string[] = [];
+    pts.forEach((p, i) => { const v = pick(p); if (v !== null) steps.push(`${steps.length ? "L" : "M"}${x(i)} ${y(v).toFixed(2)}`); });
+    return steps.length > 1 ? steps.join(" ") : "";
+  };
+  const actual = path((p) => p.actual);
+  const projected = path((p) => p.projected);
+  const before = path((p) => p.before);
+  const area = actual ? `${actual} L${x(today)} ${y(0).toFixed(2)} L${x(0)} ${y(0).toFixed(2)} Z` : "";
+  const shown = hover ?? today;
+  const p = pts[shown];
+  const value = p.actual ?? p.projected ?? 0;
+  const columns = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
+  const left = (i: number) => `${(x(i) / (n * 10)) * 100}%`;
+  const labelled = (day: number) => day === 1 || day === n || (day % 5 === 0 && n - day > 2);
+
+  return (
+    <div className="money-chart money-chart--up money-pace">
+      <p className="money-chart__readout" aria-live="polite">
+        <span><strong>{shown === today ? "Today" : longDay(p.d)}</strong> · <strong>{usd(value)}</strong>{shown === today ? " in so far" : p.actual !== null ? " in by then" : " at this pace"}</span>
+        <span className="money-chart__key money-pace__key--pace"><span>On pace {usd(pace.month)} by {pace.monthShort} {n}</span></span>
+        {p.before !== null && <span className="money-chart__key money-pace__key--before"><span>{pace.lastMonthShort} by day {p.day} {usd(p.before)}</span></span>}
+      </p>
+      <div className="money-chart__frame" role="img"
+        aria-label={`${pace.monthLabel} running total: ${usd(pace.soFar)} in so far, on pace for ${usd(pace.month)}. ${pace.lastMonthLabel} finished at ${usd(pace.lastMonth)}.`}>
+        <svg className="money-chart__svg" viewBox={`0 0 ${n * 10} ${H}`} preserveAspectRatio="none" aria-hidden>
+          {[0.25, 0.5, 0.75].map((f) => <line key={f} className="money-chart__grid" x1="0" x2={n * 10} y1={y(top * f)} y2={y(top * f)} />)}
+          <line className="money-chart__zero" x1="0" x2={n * 10} y1={y(0)} y2={y(0)} />
+          <line className="money-pace__today" x1={x(today)} x2={x(today)} y1={PAD} y2={H - PAD} />
+          {before && <path className="money-pace__before" d={before} />}
+          {area && <path className="money-pace__area" d={area} />}
+          {projected && <path className="money-pace__projected" d={projected} />}
+          {actual && <path className="money-pace__actual" d={actual} />}
+        </svg>
+        {today < n - 1 && <span className="money-pace__end" style={{ left: left(n - 1), top: `${y(pace.month)}%` }} aria-hidden />}
+        <span className="money-chart__now" style={{ left: left(today), top: `${y(pace.soFar)}%` }} aria-hidden />
+        <div className="money-pace__hits" style={columns} onPointerLeave={() => setHover(null)}>
+          {pts.map((pt, i) => <span key={pt.d} data-on={i === hover} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)} />)}
+        </div>
+      </div>
+      <div className="money-chart__axis" style={columns} aria-hidden>
+        {pts.map((pt, i) => <span key={pt.d} data-on={i === today} data-hide={!labelled(pt.day) && i !== today}>{pt.day}</span>)}
+      </div>
+    </div>
+  );
+}
+
+/** "How much money I'm on pace for", with its own graph (Sam, 2026-12-09). Always about today, whatever period is open above. */
+export function MoneyPacePanel({ pace, mode, referral, advance }: { pace: MoneyPace; mode: MoneyMode; referral: boolean; advance?: MoneyPace | null }) {
+  if (Math.round(pace.month) === 0 && Math.round(pace.soFar) === 0 && Math.round(pace.lastMonth) === 0) return null;
+  const ahead = pace.month >= pace.lastMonth;
+  const delta = changeText(pace.month, pace.lastMonth);
+  return (
+    <section className="money-panel money-panel--wide" aria-label="On pace for">
+      <div className="money-panel__head">
+        <h3 className="money-panel__title"><TrendingUp className="size-4 is-green" aria-hidden />On pace for</h3>
+        {delta && (
+          <span className={cn("money-chip", ahead ? "money-chip--up" : "money-chip--down")}>
+            {ahead ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}{delta} vs {pace.lastMonthLabel}
+          </span>
+        )}
+      </div>
+      <p className="money-pace__number">
+        <span className="money-pace__figure"><CountUp value={pace.month} format={usd} /></span>
+        <span className="money-pace__unit">in {pace.monthLabel}{mode === "net" ? ", after chargebacks" : ""}</span>
+      </p>
+      {advance && !referral && <p className="money-advance" data-testid="money-pace-advance">{advanceText(advance.month)}</p>}
+      <p className="money-panel__note">
+        <b>{usd(pace.soFar)}</b> in so far, plus {plural(pace.workDaysLeft, "work day")} left at your last-30-day pace of <b>{usd(pace.perWorkDay)}</b> a work day.
+        {!referral && (pace.parts.override > 0 || mode === "net") && <> Your deals <b>{usd(pace.parts.own)}</b> · <b className="is-green">Overrides {usd(pace.parts.override)}</b>{mode === "net" ? <> · <b className="is-red">Chargebacks -{usd(pace.parts.chargebacks)}</b></> : null}.</>}
+      </p>
+      <MoneyPaceChart pace={pace} />
+      <dl className="money-facts">
+        <div><dt>This year</dt><dd>{usd(pace.year)}<small>{pace.yearLabel} · {usd(pace.yearSoFar)} in so far</small></dd></div>
+        <div><dt>Next 12 months</dt><dd>{usd(pace.nextYear)}<small>if every month holds this pace</small></dd></div>
+        <div><dt>{pace.lastMonthLabel}</dt><dd>{usd(pace.lastMonth)}<small>{usd(pace.lastMonthToDate)} by the same day</small></dd></div>
+        <div><dt>Per work day</dt><dd>{usd(pace.perWorkDay)}<small>last 30 days · {plural(pace.rateDays, "work day")}</small></dd></div>
+      </dl>
+    </section>
+  );
+}
+
+function Tile({ label, value, hint, tone, icon, format = usd, on, onClick, advance }: {
   label: string; value: number; hint: string; tone: "gold" | "green" | "red" | "cyan" | "plain"; icon: ReactNode;
   format?: (n: number) => string; on?: boolean; onClick?: () => void;
+  /** What the same money pays up front: the small line under a full-year figure. */
+  advance?: number | null;
 }) {
   const body = (
     <>
       <p className="money-tile__label">{icon}{label}</p>
       <p className="money-tile__value"><CountUp value={value} format={format} /></p>
+      {advance !== undefined && advance !== null && <p className="money-advance">{advanceText(advance)}</p>}
       <p className="money-tile__hint">{hint}</p>
     </>
   );
@@ -153,7 +260,11 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
   const [mode, setMode] = useState<MoneyMode>("gross");
   const [anchorDay, setAnchorDay] = useState<string | null>(null);
   const [moreRecent, setMoreRecent] = useState(false);
-  const { asOf, agent, rows, people, firstDay } = data;
+  const { asOf, agent, people, firstDay } = data;
+  // Every figure on the page is the full first year; data.rows (what is paid up front, then later months) is the
+  // small advance line under the main ones.
+  const paid = data.rows;
+  const rows = useMemo(() => fullYearRows(paid), [paid]);
   const anchor = anchorDay && anchorDay <= asOf ? anchorDay : asOf;
   const referral = agent.referralLane;
   const activeMode: MoneyMode = referral ? "gross" : mode;
@@ -164,31 +275,46 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
     const totals = totalsBetween(rows, period.start, period.end);
     const before = totalsBetween(rows, prior.start, prior.end);
     const value = amountOf(totals, activeMode);
-    const hero = view === "hour" ? perHour(value, period.start, period.end) : value;
-    const heroBefore = view === "hour" ? perHour(amountOf(before, activeMode), prior.start, prior.end) : amountOf(before, activeMode);
-    const buckets = seriesFor(rows, view, anchor, asOf);
+    const rate = rateFor(rows, view, period, asOf, firstDay, activeMode);
+    // The hour view compares with the whole month before, never with a slice of it.
+    const rateBefore = rateFor(rows, "hour", periodFor("month", prior.start, asOf), asOf, firstDay, activeMode);
+    const hero = view === "hour" ? rate.value : value;
+    const heroBefore = view === "hour" ? rateBefore.value : amountOf(before, activeMode);
+    const buckets = seriesFor(rows, view, anchor, asOf, firstDay);
     const live = buckets.filter((b) => !b.future);
     const best = live.reduce<MoneyBucket | null>((top, b) => (!top || bucketValue(b, view, activeMode) > bucketValue(top, view, activeMode) ? b : top), null);
+    const advTotals = totalsBetween(paid, period.start, period.end);
+    const advHero = view === "hour" ? rateFor(paid, view, period, asOf, firstDay, activeMode).value : amountOf(advTotals, activeMode);
+    const advReports = new Map(overridesByReport(paid, period.start, period.end, people).map((r) => [r.id, r]));
+    const fullReports = overridesByReport(rows, period.start, period.end, people);
+    // A report with nothing new in the period but later months landing: no first-year money here (it counted in
+    // the month the deal posted), so the line shows only its advance.
+    const laterOnly = [...advReports.values()].filter((a) => !fullReports.some((r) => r.id === a.id))
+      .map((a) => ({ ...a, amount: 0, ap: 0, deals: 0, lost: 0 }));
     return {
-      period, prior, totals, before, value, hero, heroBefore, buckets, best,
-      delta: changePct(hero, heroBefore),
+      period, prior, totals, before, value, hero, heroBefore, buckets, best, rate, advTotals, advHero, advReports,
+      delta: changeText(hero, heroBefore, view === "hour" ? "/hr" : ""),
       average: averageFor(buckets, view, activeMode, firstDay),
-      pace: paceFor(value, view, period),
-      reports: overridesByReport(rows, period.start, period.end, people),
+      reports: [...fullReports, ...laterOnly],
       sellers: overridesBySeller(rows, period.start, period.end, people),
-      days: workDays(period.start, period.end),
     };
-  }, [rows, people, view, anchor, asOf, activeMode, firstDay]);
+  }, [rows, paid, people, view, anchor, asOf, activeMode, firstDay]);
 
+  const pace = useMemo(() => paceSeries(rows, asOf, firstDay, activeMode), [rows, asOf, firstDay, activeMode]);
+  const advPace = useMemo(() => paceSeries(paid, asOf, firstDay, activeMode), [paid, asOf, firstDay, activeMode]);
+  // Present only on the owner's screens. Every line that names the advance is behind it.
+  const adv = agent.advanceMonths;
+  // Owner panels below the top board may name the length; the top board and every agent screen never do.
+  const advPanel = (n: number) => advanceText(n, adv);
   const up = m.hero >= m.heroBefore;
   const name = agent.name ?? NO_NAME;
   const spreadOnNew = Math.max(agent.pctUsed - 60, 0);
   const selectedKey = view === "day" ? anchor : view === "year" ? null : monthStart(anchor);
-  const compare = `vs ${m.prior.label}${m.period.partial ? " to date" : ""}`;
+  const compare = `vs ${m.prior.label}${m.period.partial && view !== "hour" ? " to date" : ""}`;
   const heroLabel = referral
     ? `Referral money · ${m.period.label}`
     : view === "hour"
-      ? `${activeMode === "net" ? "After chargebacks, you make per hour" : "You make per hour"} · ${m.period.label}`
+      ? `${activeMode === "net" ? "After chargebacks, you make per hour" : "You make per hour"} · ${m.rate.label}`
       : `${activeMode === "net" ? "After chargebacks" : "You made"} · ${m.period.label}${m.period.partial ? " so far" : ""}`;
   const left = Math.max(m.totals.wouldPay - m.totals.referral - m.totals.referralPending, 0);
   const recent = moreRecent ? data.recent : data.recent.slice(0, 8);
@@ -216,7 +342,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
 
         <div className="money-board__controls">
           <div className="money-seg" role="group" aria-label="Show money by">
-            {VIEWS.map((v) => (
+            {VIEWS.filter((v) => !referral || v.id !== "hour").map((v) => (
               <button key={v.id} type="button" aria-pressed={view === v.id}
                 onClick={() => setView(v.id)}>{v.label}</button>
             ))}
@@ -237,14 +363,15 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
             {view === "hour" && <span className="money-board__unit">/ hour</span>}
             <span className={cn("money-chip money-board__delta", up ? "money-chip--up" : "money-chip--down")}>
               {up ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-              {m.heroBefore > 0 ? `${pctText(m.delta)} ${compare}` : m.hero > 0 ? `New money ${compare}` : `Nothing yet ${compare}`}
+              {m.delta ? `${m.delta} ${compare}` : `Nothing yet ${compare}`}
             </span>
           </p>
+          {!referral && <p className="money-advance money-advance--hero" data-testid="money-hero-advance">{advanceText(m.advHero)}{view === "hour" ? " / hour" : ""}</p>}
           <p className="money-board__sub">
             {referral ? (
               <>{plural(Math.round((m.totals.referral + m.totals.referralPending) / 100), "deal")} at <b>$100</b> each · <b className="is-green">{usd(m.totals.referral)} paid out</b> · <b className="is-gold">{usd(m.totals.referralPending)} pending payout</b></>
             ) : view === "hour" ? (
-              <><b>{usd(m.value)}</b> over {plural(m.days * WORK_HOURS_PER_DAY, "work hour")} ({WORK_HOURS_PER_DAY}-hour days, Monday to Friday)</>
+              <><b>{usd(m.rate.amount)}</b> {m.rate.phrase}, over {plural(m.rate.hours, "full-time hour")} ({WORK_HOURS_PER_DAY}-hour days, Monday to Friday)</>
             ) : (
               <>Your deals <b>{usd(m.totals.direct)}</b> · <b className="is-green">Overrides {usd(m.totals.override)}</b>{activeMode === "net" ? <> · <b className="is-red">Chargebacks -{usd(m.totals.chargebacks)}</b></> : null}</>
             )}
@@ -270,19 +397,20 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
               <Tile label="Pending payout" tone="gold" icon={<Clock className="size-3.5" aria-hidden />} value={m.totals.referralPending}
                 hint="Pays $100 when the policy is issued and paid" />
               <Tile label="Licensed would have paid" tone="cyan" icon={<TrendingUp className="size-3.5" aria-hidden />} value={m.totals.wouldPay}
-                hint="70% commission, 6-month advance on the same deals" />
+                advance={m.advTotals.wouldPay} hint="What a licensed agent with an Ethos contract makes in the first year on the same deals" />
               <Tile label="Left on the table" tone="red" icon={<AlertTriangle className="size-3.5" aria-hidden />} value={left}
                 hint={agent.licensed ? "Get your Ethos contract to keep the full commission" : "Get licensed to keep the full commission"} />
             </>
           ) : (
             <>
-              <Tile label="Direct commission" tone="gold" icon={<Wallet className="size-3.5" aria-hidden />} value={m.totals.direct}
-                hint={`${plural(m.totals.deals, "deal")} · ${usd(m.totals.ownAp)} premium at ${agent.pctUsed}%`} />
-              <Tile label="Overrides" tone="green" icon={<Users className="size-3.5" aria-hidden />} value={m.totals.override}
-                hint={m.totals.override > 0 ? `${usd(m.totals.teamAp)} team premium through ${plural(m.reports.length, "direct report")}` : agent.downline > 0 ? "No team production in this period" : "No team yet. Recruit to switch this on"} />
-              <Tile label="Chargebacks" tone="red" icon={<ShieldAlert className="size-3.5" aria-hidden />} value={-m.totals.chargebacks}
+              <Tile label="Direct commission" tone="gold" icon={<Wallet className="size-3.5" aria-hidden />} value={m.totals.direct} advance={m.advTotals.direct}
+                // No formula here, even for the owner: this board is the part that gets screenshotted and posted.
+                hint={`${plural(m.totals.deals, "deal")} · ${usd(m.totals.ownAp)} premium${m.advTotals.directLater > 0 ? ` · advance includes ${usd(m.advTotals.directLater)} from earlier deals` : ""}`} />
+              <Tile label="Overrides" tone="green" icon={<Users className="size-3.5" aria-hidden />} value={m.totals.override} advance={m.advTotals.override}
+                hint={m.totals.override > 0 ? `${usd(m.totals.teamAp)} team premium through ${plural(m.reports.length, "direct report")}${m.advTotals.overrideLater > 0 ? ` · advance includes ${usd(m.advTotals.overrideLater)} from earlier deals` : ""}` : agent.downline > 0 ? "No team production in this period" : "No team yet. Recruit to switch this on"} />
+              <Tile label="Chargebacks" tone="red" icon={<ShieldAlert className="size-3.5" aria-hidden />} value={-m.totals.chargebacks} advance={m.advTotals.chargebacks > 0 ? -m.advTotals.chargebacks : null}
                 format={(v) => (Math.round(v) === 0 ? "$0" : usd(v))} hint={m.totals.chargebacks > 0 ? "Policies shown lost in this period" : "Nothing lost in this period"} />
-              <Tile label="After chargebacks" tone="plain" icon={<ShieldCheck className="size-3.5" aria-hidden />} value={m.totals.net}
+              <Tile label="After chargebacks" tone="plain" icon={<ShieldCheck className="size-3.5" aria-hidden />} value={m.totals.net} advance={m.advTotals.net}
                 on={mode === "net"} onClick={() => setMode(mode === "net" ? "gross" : "net")}
                 hint={mode === "net" ? "Showing after chargebacks. Tap for earned" : "Tap to see the chart after chargebacks"} />
             </>
@@ -295,14 +423,15 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
             <dd>{view === "hour" ? perHourText(m.average.value) : usd(m.average.value)}<small>{m.average.basis}</small></dd>
           </div>
           <div>
-            {m.pace !== null
-              ? <><dt>On pace for</dt><dd>{usd(m.pace)}<small>{view === "year" ? "this year" : "this month"} at this rate</small></dd></>
-              : <><dt>Best {view === "day" ? "day" : "month"}</dt><dd>{m.best ? (view === "hour" ? perHourText(bucketValue(m.best, view, activeMode)) : usd(bucketValue(m.best, view, activeMode))) : "—"}<small>{m.best?.label ?? "No money yet"}</small></dd></>}
+            <dt>Best {view === "day" ? "day" : "month"}</dt>
+            <dd>{m.best ? (view === "hour" ? perHourText(bucketValue(m.best, view, activeMode)) : usd(bucketValue(m.best, view, activeMode))) : "—"}<small>{m.best?.label ?? "No money yet"}</small></dd>
           </div>
           <div>
-            {view === "hour"
-              ? <><dt>Per work day</dt><dd>{usd(m.value / Math.max(m.days, 1))}<small>{plural(m.days, "work day")}</small></dd></>
-              : <><dt>Per hour</dt><dd>{perHourText(perHour(m.value, m.period.start, m.period.end))}<small>{WORK_HOURS_PER_DAY}-hour days, Mon to Fri</small></dd></>}
+            {referral
+              ? <><dt>Per deal</dt><dd>{usd(100)}<small>once the policy is issued and paid</small></dd></>
+              : view === "hour"
+              ? <><dt>Per work day</dt><dd>{usd(m.rate.amount / m.rate.days)}<small>{m.rate.label} · {plural(m.rate.days, "work day")}</small></dd></>
+              : <><dt>Per hour</dt><dd>{perHourText(m.rate.value)}<small>{m.rate.label} · 40-hour week</small></dd></>}
           </div>
           <div>
             <dt>Deals</dt>
@@ -317,6 +446,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
       </section>
 
       <div className="money-grid">
+        <MoneyPacePanel pace={pace} mode={activeMode} referral={referral} advance={advPace} />
         {referral ? (
           <>
             <Panel title="Your referral deals" icon={<Wallet className="size-4 is-green" aria-hidden />} total={usd(m.totals.referral + m.totals.referralPending)}>
@@ -329,7 +459,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
                       <span className="money-row__meta">{shortDay(r.d)}{r.carrier ? ` · ${r.carrier}` : ""} · {usd(r.ap)} premium</span>
                       <span className={cn("money-row__amount", r.state === "lost" ? "is-red" : r.state === "paid" ? "is-green" : "is-gold")}>
                         {r.state === "lost" ? "$0" : "$100"}
-                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "Paid out" : r.state === "lost" ? "Lost" : "Pending payout"}</span></small>
+                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "Referral bonus paid" : r.state === "lost" ? "Lost" : "Pending payout"}</span></small>
                       </span>
                     </li>
                   ))}</ul>}
@@ -337,7 +467,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
             </Panel>
             <Panel title={agent.licensed ? "Get your Ethos contract" : "Get licensed"} icon={<GraduationCap className="size-4 is-gold" aria-hidden />} total={usd(left)} totalTone="red">
               <p className="money-panel__note">
-                The same deals pay <b>{usd(m.totals.wouldPay)}</b> to a licensed agent with an Ethos contract (70% commission, 6-month advance).
+                The same deals pay <b>{usd(m.totals.wouldPay)}</b> in the first year to a licensed agent with an Ethos contract ({advanceText(m.advTotals.wouldPay).toLowerCase()}).
                 That is <b>{usd(left)}</b> left on the table in {m.period.label}.
               </p>
               <p className="money-more">
@@ -350,15 +480,25 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
         ) : (
           <>
             <Panel title="Overrides: how your team pays you" icon={<Users className="size-4 is-green" aria-hidden />} total={usd(m.totals.override)} label="Overrides">
+              {m.advTotals.override > 0 && <p className="money-advance">{advPanel(m.advTotals.override)}</p>}
               {m.reports.length > 0 ? (
                 <>
-                  <p className="money-panel__note">You keep the gap between your <b>{agent.pctUsed}%</b> and each direct report's rate on everything their team writes. {m.period.label}.</p>
+                  <p className="money-panel__note">
+                    {adv !== null
+                      ? <>You keep the gap between your <b>{agent.pctUsed}%</b> and each direct report's Ethos rate on everything their team writes. Full first year shown; <b>{adv} of 12 months</b> are paid when a deal posts, the rest month by month while the policy is in force. {m.period.label}.</>
+                      : <>You keep the gap between your <b>{agent.pctUsed}%</b> and each direct report's rate on everything their team writes. Full first year shown, with the advance under it. {m.period.label}.</>}
+                  </p>
                   <ul className="money-rows">
                     {m.reports.map((r) => (
                       <li key={r.id} className="money-row">
                         <span className="money-row__name">{r.name}</span>
-                        <span className="money-row__meta">{usd(r.ap)} premium · {plural(r.deals, "deal")} · you keep {r.spread}%{r.lost > 0 ? ` · -${usd(r.lost)} charged back` : ""}</span>
-                        <span className="money-row__amount is-green">{usd(r.amount)}</span>
+                        <span className="money-row__meta">
+                          {/* Nothing new posted in the period: the line is later months of earlier deals, not "$0 premium". */}
+                          {r.deals === 0 && r.later > 0 ? "Earlier deals still in force" : `${usd(r.ap)} premium · ${plural(r.deals, "deal")}`} · {adv !== null
+                            ? `${r.partner ? `you keep ${r.spread}%` : `${agent.pctUsed}% − ${agent.pctUsed - r.spread}% = ${r.spread}%`}${r.deals > 0 && (m.advReports.get(r.id)?.later ?? 0) > 0 ? ` · advance has +${usd(m.advReports.get(r.id)?.later ?? 0)} later months` : ""}`
+                            : `you keep ${r.spread}%`}{r.lost > 0 ? ` · -${usd(r.lost)} charged back` : ""}
+                        </span>
+                        <span className="money-row__amount is-green">{r.deals === 0 && r.later > 0 ? "—" : usd(r.amount)}<small>{advPanel(m.advReports.get(r.id)?.amount ?? 0)}</small></span>
                         <span className="money-row__bar" aria-hidden><i style={{ width: `${topReport > 0 ? Math.max((r.amount / topReport) * 100, 2) : 0}%` }} /></span>
                       </li>
                     ))}
@@ -397,22 +537,49 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
                     {agent.sheetLevel && agent.ethosLevel && agent.sheetLevel !== agent.ethosLevel && <span className="is-dim"> · the Ethos sheet shows {agent.sheetLevel}</span>}
                   </dd>
                 </div>
-                <div><dt>Your own deals</dt><dd>Annual premium × {agent.pctUsed}%. A $1,200 policy pays you <span className="is-gold">{usd(12 * agent.pctUsed)}</span>.</dd></div>
-                <div><dt>Overrides</dt><dd>Team premium × (your {agent.pctUsed}% minus your direct report's rate). <span className="is-green">Paid on their whole team.</span></dd></div>
-                <div><dt>Chargebacks</dt><dd>A policy the carrier shows lapsed or cancelled comes back out, in the period it was lost.</dd></div>
+                {adv !== null ? (
+                  <>
+                    <div><dt>Shown</dt><dd>Big figures are the full first year (annual premium × {agent.pctUsed}%). The small <span className="is-gold">Advance</span> line is what is paid up front plus later months as they land.</dd></div>
+                    <div><dt>Advance</dt><dd><span className="is-gold">{adv} of 12 months</span> paid when a deal posts.<span className="is-dim"> · owner view, agents are never shown this</span></dd></div>
+                    <div><dt>Your own deals</dt><dd>Annual premium × {agent.pctUsed}% for the first year; × {adv}/12 when the deal posts. A $1,200 policy is <span className="is-gold">{usd(agent.pctUsed * 12)}</span> a year, <span className="is-gold">{usd(agent.pctUsed * adv)}</span> up front.</dd></div>
+                    <div><dt>Overrides</dt><dd>Team premium × (your {agent.pctUsed}% minus your direct report's Ethos rate) × {adv}/12 up front. <span className="is-green">Paid on their whole team.</span></dd></div>
+                    {adv < 12 && <div><dt>Later months</dt><dd>{adv === 11 ? "Month 12 lands" : `Months ${adv + 1} to 12 land`} one at a time, only on policies a carrier record or the deal shows in force.</dd></div>}
+                    {data.unbacked && (
+                      <div data-testid="money-unbacked">
+                        <dt>Not counted</dt>
+                        <dd>
+                          Later months on {data.unbacked.policies.toLocaleString("en-US")} older {data.unbacked.policies === 1 ? "policy" : "policies"} with no carrier status on file.
+                          If every one is still in force that is <span className="is-green">{usd(data.unbacked.month)}</span> more this month and <span className="is-green">{usd(data.unbacked.year)}</span> this year.
+                          {data.unbacked.seenKnown >= 20 && (
+                            <> Of older policies that do have a status, {Math.round((data.unbacked.seenInForce / data.unbacked.seenKnown) * 100)}% are still in force, which makes it closer to {usd(data.unbacked.month * data.unbacked.seenInForce / data.unbacked.seenKnown)} and {usd(data.unbacked.year * data.unbacked.seenInForce / data.unbacked.seenKnown)}.</>
+                          )}
+                        </dd>
+                      </div>
+                    )}
+                    <div><dt>Chargebacks</dt><dd>A policy shown lapsed or cancelled takes back the up-front money, in the period the loss was recorded.</dd></div>
+                  </>
+                ) : (
+                  <>
+                    <div><dt>Shown</dt><dd>Big figures are the full first year: annual premium × your <span className="is-gold">{agent.pctUsed}%</span>. The smaller <span className="is-gold">Advance</span> line is what is paid when deals post.</dd></div>
+                    <div><dt>Your own deals</dt><dd>Each deal pays you an advance when it posts, then month by month while the policy stays in force, at your <span className="is-gold">{agent.pctUsed}%</span> contract.</dd></div>
+                    <div><dt>Overrides</dt><dd>The gap between your {agent.pctUsed}% and your direct report's rate, paid the same way. <span className="is-green">Paid on their whole team.</span></dd></div>
+                    <div><dt>Chargebacks</dt><dd>A policy the carrier shows lapsed or cancelled takes back what it paid you, in the period it was lost.</dd></div>
+                  </>
+                )}
               </dl>
             </Panel>
 
             <Panel title="Latest money" icon={<Flame className="size-4 is-gold" aria-hidden />} wide>
               {data.recent.length === 0
-                ? <p className="money-panel__empty">No deals yet. Your first posted deal lands here with what it pays you.</p>
+                ? <p className="money-panel__empty">No deals yet. Your first posted deal lands here with its first year and its advance.</p>
                 : <ul className="money-rows">{recent.map((r, i) => (
                     <li key={`${r.d}:${r.kind}:${i}`} className="money-row">
                       <span className="money-row__name">{r.kind === "override" ? `Override · ${people[r.seller ?? ""] ?? NO_NAME}` : shortClient(r.client)}</span>
-                      <span className="money-row__meta">{shortDay(r.d)}{r.carrier ? ` · ${r.carrier}` : ""} · {usd(r.ap)} premium × {r.rate}%</span>
+                      <span className="money-row__meta">{shortDay(r.d)}{r.carrier ? ` · ${r.carrier}` : ""} · {usd(r.ap)} premium{adv !== null ? ` × ${r.rate}%` : ""}</span>
                       <span className={cn("money-row__amount", r.state === "lost" ? "is-red" : r.kind === "override" ? "is-green" : "is-gold")}>
-                        {r.state === "lost" ? `-${usd(r.amount)}` : `+${usd(r.amount)}`}
-                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "In force" : r.state === "lost" ? "Charged back" : "Pending"}</span></small>
+                        {r.state === "lost" ? `-${usd(fullYearOf(r))}` : `+${usd(fullYearOf(r))}`}
+                        <small>{advPanel(r.state === "lost" ? -r.amount : r.amount)}</small>
+                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "Commission paid" : r.state === "lost" ? "Charged back" : "Pending"}</span></small>
                       </span>
                     </li>
                   ))}</ul>}

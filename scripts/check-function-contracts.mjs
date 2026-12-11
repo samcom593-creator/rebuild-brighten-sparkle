@@ -317,6 +317,11 @@ const PUBLIC_ALLOWLIST = new Set([
   // seam, not an open door.
   "provision-agent-accounts",
   "slack-announce",
+  // slack-admin (2026-12-09): the Mac jobs and pg_cron (hourly team-room sync) call it with the vault's
+  // apex_bot_token. Gate READ before allowlisting: slack-admin/index.ts:99-101 accepts only
+  // `Bearer ${APEX_BOT_TOKEN}` or the service-role key and returns 401 on anything else. Same cron/bot seam
+  // as slack-announce above.
+  "slack-admin",
   // contracting-sheet-sync (2026-10-14): the 15-minute pg_cron reconciliation presents the vault's apex_bot_token,
   // which is not a JWT, so the gateway cannot be the boundary. Gate READ before allowlisting:
   //   contracting-sheet-sync/index.ts callerAllowed() — `auth === \`Bearer ${BOT_TOKEN}\`` (BOT_TOKEN = APEX_BOT_TOKEN,
@@ -556,6 +561,19 @@ const PUBLIC_ALLOWLIST = new Set([
   // The handler refuses any request whose x-reactivation-key does not match REACTIVATION_SEND_KEY
   // (constant-time verifySendKey, 401) before it reads or sends anything.
   "reactivation-send",
+  // dialer-hook (MP-311, 2026-12-09): called by the Galaxy Dialer, which cannot present a JWT or a
+  // custom header. The agent page POSTs its push events and the dialer server GETs its call hooks,
+  // and each can only carry a credential in the URL. Two separate keys (DIALER_PUSH_KEY in the path,
+  // DIALER_HOOK_KEY in ?k=), constant-time compare, 403 before anything is read or written; with a
+  // key unset that door stays shut. Probed live 2026-12-09: no key and a wrong key -> HTTP 403 on
+  // both doors. Writes only through three service-role RPCs that ignore an unknown dialer login.
+  "dialer-hook",
+  // dialer-supervise (2026-12-11, PR 415): the Live floor buttons (listen, talk, take over, send to a
+  // rep). Called only by a signed-in user through supabase.functions.invoke. The handler refuses
+  // without a verified user JWT (auth.getUser -> 401 "signed_out") before it reads anything, then
+  // asks galaxy_dialer_can_supervise(p_dialer_user) AS THE CALLER (owner/admin, or that agent's
+  // upline) and refuses with 403 otherwise. The dialer API password lives only in function secrets.
+  "dialer-supervise",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -603,6 +621,7 @@ const PUBLIC_ALLOWLIST = new Set([
 // instead of hiding inside a flat list.
 const PUBLIC_CONTRACT = {
   // --- gates its caller in code; CHECKED every run -----------------------
+  "dialer-supervise": "in_handler_gate",
   "money-inbox-classify": "in_handler_gate",
   "agentlink-clients-sync": "in_handler_gate",
   "content-library": "in_handler_gate",
@@ -620,6 +639,7 @@ const PUBLIC_CONTRACT = {
   "slack-identity-admin": "in_handler_gate",
   "provision-agent-accounts": "in_handler_gate",
   "slack-announce": "in_handler_gate",
+  "slack-admin": "in_handler_gate",
   "contracting-sheet-sync": "in_handler_gate",
   "contracting-sheet-csv": "in_handler_gate",
   "social-lead-csv": "in_handler_gate",
@@ -762,6 +782,9 @@ const PUBLIC_CONTRACT = {
   "submit-licensing-proof": "url_token",
   "submit-licensing-milestone": "url_token",
   "applicant-ask": "url_token",
+  // dialer-hook: a shared key in the URL, not a looked-up token. The gate is in the handler (403)
+  // but the credential cannot ride in a header, so the header-based detector cannot grade it.
+  "dialer-hook": "url_token",
 
   // --- third-party webhook signature / shared secret ---------------------
   "stripe-webhook-lead-purchase": "provider_signature",

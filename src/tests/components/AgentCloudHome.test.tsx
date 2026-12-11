@@ -55,6 +55,10 @@ vi.mock("@/components/dashboard/HomeConversions", () => ({
   ),
   SellingAgentsTile: () => <div data-testid="selling-agents" />,
 }));
+vi.mock("@/components/leads/LeadTrainingCheckIn", () => ({
+  LeadTrainingCheckIn: () => <div data-testid="lead-training-check-in" />,
+  LeadTrainingOwnerLink: () => <a href="/dashboard/lead-training">Lead training</a>,
+}));
 vi.mock("@/hooks/useOwnerProductionWorklist", () => ({
   useOwnerProductionWorklist: () => ({ data: undefined, isPending: true, fetchStatus: "fetching" }),
 }));
@@ -127,6 +131,7 @@ beforeEach(() => {
   rpc.mockReset();
   panel.imported = false;
   panel.renders = 0;
+  window.localStorage.clear();
 });
 
 afterEach(() => {
@@ -169,6 +174,20 @@ describe("AgentCloudHome", () => {
     fireEvent(details, new Event("toggle"));
     expect(screen.getByTestId("analytics-panel")).toBeInTheDocument();
     expect(panel.renders).toBe(rendersAfterOpen);
+  });
+
+  it("the production graph stays open on the next visit once someone opened it, and loads at once", async () => {
+    rpc.mockResolvedValue({ data: HOME, error: null } as never);
+    const first = renderHome();
+    openAnalytics(first.container);
+    expect(await screen.findByTestId("analytics-panel")).toBeInTheDocument();
+    expect(window.localStorage.getItem("galaxy:home:analytics-open")).toBe("1");
+    first.unmount();
+
+    const { container } = renderHome();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Reports" }), { button: 0, ctrlKey: false });
+    expect((container.querySelector("details") as HTMLDetailsElement).open).toBe(true);
+    expect(await screen.findByTestId("analytics-panel")).toBeInTheDocument();
   });
 
   it("F23 / OVERHAUL-home: conversions lead, the date bar and every daily block are on screen; no all-time Ayro block and no roster tiles", async () => {
@@ -321,7 +340,7 @@ describe("AgentCloudHome", () => {
     expect(home).not.toContain("phxToday");
     expect(home).not.toContain("toLocaleDateString");
     expect(home).toContain("useBusinessToday()");
-    expect(source("components/dashboard/HomeAnalyticsPanel.tsx")).toContain('from "recharts"');
+    expect(source("components/dashboard/HomeAnalyticsPanel.tsx")).toContain("GoldTrendChart");
     // OVERHAUL-home: the all-time Ayro block and the roster tiles are not rendered on Home.
     expect(home).not.toContain("<AyroProductionPanel");
     expect(home).not.toContain("RosterTiles");

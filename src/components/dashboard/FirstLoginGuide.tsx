@@ -1,3 +1,4 @@
+import { hasWatchedOnboardingVideo, ONBOARDING_VIDEO } from "@/lib/onboardingMedia";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -187,18 +188,17 @@ function buildPhases(data: GuideData): Phase[] {
   ];
 
   if (data.licensed && data.onboardingCall) {
+    // Sam, 2026-12-09: the onboarding video replaced the onboarding call. A call booked before that still counts.
     const call = data.onboardingCall;
     const when = formatCallTime(call.at);
     list.push({
       key: "onboarding_call", icon: CalendarCheck,
-      label: "Book your onboarding call",
+      label: "Watch your onboarding video",
       detail: call.booked
-        ? when ? `Booked for ${when}.` : "Booked."
-        : call.url
-          ? "10 minutes with the team: contracting, your systems and your first-week plan. Pick a time that works."
-          : "10 minutes with the team: contracting, your systems and your first-week plan. Reply to your welcome email to get a time.",
-      href: call.url, external: true, cta: "Book my call",
-      done: call.booked,
+        ? when ? `Your onboarding call is booked for ${when}.` : "Your onboarding call is booked."
+        : "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+      href: ONBOARDING_VIDEO.path, cta: "Watch now",
+      done: call.booked || hasWatchedOnboardingVideo(),
     });
   }
 

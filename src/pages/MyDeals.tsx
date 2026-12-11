@@ -216,7 +216,7 @@ function DealRowItem({
         <div className="min-w-0">
           <p className="font-medium text-sm [overflow-wrap:anywhere]">{d.client_name || "Client not on file"}</p>
           <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            {d.carrier || "—"} · {d.product || "Product not on file"} · #{d.policy_number || "no policy #"}
+            {d.carrier || "—"} · {d.product || "Product not on file"} · {d.policy_number ? `#${d.policy_number}` : "No policy number yet"}
           </p>
           {teamView && (
             <p className="text-xs text-muted-foreground">

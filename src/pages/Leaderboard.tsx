@@ -254,7 +254,7 @@ function SalesRow({
         ) : null}
       </div>
       <div className="flex flex-col items-end gap-2 sm:flex-row-reverse sm:items-center sm:gap-5">
-        <span className="pt-0.5 text-lg font-bold leading-6 tabular-nums text-foreground sm:min-w-[6.5rem] sm:pt-0 sm:text-right sm:text-xl"><CountUp value={row.ap} format={formatPostedAP} /> <small className="text-xs">AP</small></span>
+        <span className="standing-amount pt-0.5 text-lg font-bold leading-6 tabular-nums text-foreground sm:min-w-[6.5rem] sm:pt-0 sm:text-right sm:text-xl"><CountUp value={row.ap} format={formatPostedAP} /> <small className="text-xs">AP</small></span>
         {can ? (
           <Button
             type="button"
@@ -362,7 +362,7 @@ function SalesBoardBody({
 
   return (
     <div className="space-y-4">
-      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} />
+      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board />
       <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 

@@ -108,6 +108,20 @@
 }
 .galaxy-podium__chase { margin:.7rem 0 0; font-size:.83rem; color:hsl(var(--muted-foreground)); }
 .galaxy-map__branches li { position:relative; }
+/* Builders in green (owner, 2026-12-09): anyone with an active direct report is shown off; a quiet person kept only to hold a branch is dimmed. */
+.galaxy-map__builders { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; padding:.7rem 1rem; border-bottom:1px solid var(--arena-edge); background:hsl(var(--success)/.08); }
+.galaxy-map__builders strong { display:inline-flex; align-items:center; gap:.3rem; font-size:.8rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:hsl(var(--success)); }
+.galaxy-map__builders button { display:inline-flex; align-items:center; gap:.45rem; min-height:44px; padding:.35rem .8rem; border-radius:999px; border:1px solid hsl(var(--success)/.55); background:hsl(var(--card)); font-size:.85rem; font-weight:700; }
+.galaxy-map__builders button span { font-size:.75rem; font-weight:800; color:hsl(var(--success)); white-space:nowrap; }
+.galaxy-map__builders button[aria-pressed="true"] { background:hsl(var(--success)); color:hsl(var(--success-foreground)); }
+.galaxy-map__builders button[aria-pressed="true"] span { color:inherit; }
+.galaxy-map .galaxy-map__builders button:hover { border-color:hsl(var(--success)); }
+.galaxy-map__focus--building { border-color:hsl(var(--success)); background:radial-gradient(ellipse at top,hsl(var(--success)/.2),transparent 70%),hsl(var(--card)); }
+.galaxy-map__focus p.galaxy-map__building { display:inline-flex; align-items:center; gap:.3rem; font-weight:800; color:hsl(var(--success)); }
+.galaxy-map__focus p.galaxy-map__quiet { font-weight:650; color:hsl(var(--foreground)/.7); }
+.galaxy-map__branches button.galaxy-map__branch--building { border-color:hsl(var(--success)/.7); box-shadow:inset 3px 0 0 hsl(var(--success)); }
+.galaxy-map__branches button.galaxy-map__branch--building small { color:hsl(var(--success)); font-weight:750; }
+.galaxy-map__branches button.galaxy-map__branch--quiet { opacity:.62; }
 .galaxy-map__branches li::before { content:""; position:absolute; left:50%; bottom:100%; height:.65rem; width:1px; background:hsl(var(--primary)/.5); }
 .galaxy-personal-records { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.4rem; }
 .galaxy-personal-records > div { flex:1; min-width:min(100%,9rem); border:1px solid hsl(var(--border)); border-radius:.75rem; padding:.6rem .9rem; background:hsl(var(--card)); }
@@ -133,3 +147,145 @@
   .galaxy-podium__hooray, .galaxy-podium__hooray svg, .galaxy-podium__place[data-rank="1"], .galaxy-podium__place[data-champion="on"],
   .galaxy-podium__place[data-champion="on"] .galaxy-podium__rank svg, .galaxy-podium__place[data-champion="on"] .galaxy-podium__face { animation: none; }
 }
+
+/* Team galaxy (owner, 2026-12-09): the focused person is the sun, direct reports orbit, planet size = active people in that leg. */
+.galaxy-orbit__wrap {
+  display:flex; flex-direction:column; align-items:center; gap:1rem; padding:1.1rem clamp(.5rem,3vw,2rem) 1.5rem;
+  background:
+    radial-gradient(circle at 50% 42%,hsl(var(--primary)/.16),transparent 55%),
+    radial-gradient(hsl(var(--foreground)/.28) 1px,transparent 1.4px) 0 0/2.9rem 2.9rem,
+    radial-gradient(hsl(var(--primary)/.35) 1px,transparent 1.4px) 1.3rem 1.7rem/4.1rem 4.1rem;
+}
+.galaxy-orbit__wrap .galaxy-map__parent { margin:0; }
+.galaxy-orbit__controls { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; }
+.galaxy-orbit__wrap .galaxy-map__parent::after { display:none; }
+.galaxy-orbit { --r1:35cqw; --pmin:9cqw; --pspan:12cqw; position:relative; width:min(100%,50rem); aspect-ratio:1; margin:2.4rem 0 2.8rem; container-type:inline-size; }
+.galaxy-orbit--two { --r1:27cqw; --r2:43cqw; --pmin:6cqw; --pspan:7.5cqw; }
+.galaxy-orbit__ring { position:absolute; left:50%; top:50%; width:calc(var(--r1) * 2); aspect-ratio:1; translate:-50% -50%; border-radius:50%; border:1px dashed hsl(var(--primary)/.4); pointer-events:none; }
+.galaxy-orbit__ring--outer { width:calc(var(--r2) * 2); border-color:hsl(var(--primary)/.25); }
+.galaxy-orbit .galaxy-orbit__sun {
+  position:absolute; left:50%; top:50%; translate:-50% -50%; z-index:2; width:min(30cqw,12rem); aspect-ratio:1; min-width:0; align-content:center; padding:.5rem; border-radius:50%;
+  box-shadow:0 0 0 1px hsl(var(--primary)/.5),0 0 38px hsl(var(--primary)/.35);
+}
+.galaxy-orbit .galaxy-orbit__sun.galaxy-map__focus--building { box-shadow:0 0 0 1px hsl(var(--success)/.7),0 0 42px hsl(var(--success)/.4); }
+.galaxy-orbit__sun h3 { font-size:clamp(.82rem,3.6cqw,1.1rem); line-height:1.15; }
+.galaxy-orbit__sun p, .galaxy-orbit__sun strong { font-size:clamp(.66rem,2.5cqw,.82rem) !important; line-height:1.25; }
+.galaxy-orbit__sun strong { color:hsl(var(--success)); }
+.galaxy-orbit__sun button { min-height:44px; padding:.25rem .6rem !important; font-size:clamp(.7rem,2.6cqw,.85rem) !important; }
+.galaxy-orbit__sun .galaxy-map__face { width:clamp(2rem,9cqw,3rem); height:clamp(2rem,9cqw,3rem); }
+.galaxy-orbit__planets { position:absolute; inset:0; margin:0; padding:0; list-style:none; }
+.galaxy-orbit__slot { --rad:var(--r1); position:absolute; left:50%; top:50%; z-index:3; transform:translate(-50%,-50%) rotate(var(--angle)) translateX(var(--rad)) rotate(calc(-1 * var(--angle))); }
+.galaxy-orbit__slot--outer { --rad:var(--r2); }
+/* Planets (owner 2026-12-10): size = the leg's people + its premium this month; the head sits on top of the planet,
+   recruits circle it as moons, a leg of 5+ wears a ring, green = building, joined in 30 days = pings as new. */
+.galaxy-orbit__slot--outer { --pmin:4cqw; --pspan:4.5cqw; }
+.galaxy-planet { --d:calc(var(--pmin) + var(--pspan) * var(--planet-size)); position:relative; display:block; width:var(--d); height:var(--d); padding:0; border:0; border-radius:50%; background:none; color:inherit; cursor:pointer; }
+/* Planets stay round: the shell's 44px touch minimum (delight.css) stretched small ones into pills on phones; the
+   invisible ring below gives the tap target instead (planet + 1.8rem, at least about 44px). */
+.galaxy-orbit .galaxy-planet { min-width:0; min-height:0; }
+.galaxy-planet::before { content:""; position:absolute; inset:-.9rem; border-radius:50%; }
+.galaxy-planet__body {
+  position:absolute; inset:0; border-radius:50%;
+  background:radial-gradient(circle at 33% 28%,hsl(356 100% 82%) 0,hsl(356 88% 56%) 22%,hsl(352 80% 30%) 56%,hsl(350 75% 9%) 100%);
+  box-shadow:inset calc(var(--d) * -.08) calc(var(--d) * -.1) calc(var(--d) * .22) hsl(350 80% 3% / .75),0 0 calc(var(--d) * .4) hsl(356 92% 55% / .45);
+}
+.galaxy-planet.galaxy-map__branch--building .galaxy-planet__body {
+  background:radial-gradient(circle at 33% 28%,hsl(145 100% 84%) 0,hsl(145 82% 48%) 24%,hsl(150 78% 24%) 58%,hsl(152 75% 7%) 100%);
+  box-shadow:inset calc(var(--d) * -.08) calc(var(--d) * -.1) calc(var(--d) * .22) hsl(152 80% 3% / .75),0 0 calc(var(--d) * .5) hsl(145 90% 50% / .55);
+}
+.galaxy-planet.galaxy-planet--earning .galaxy-planet__body { box-shadow:inset calc(var(--d) * -.08) calc(var(--d) * -.1) calc(var(--d) * .22) hsl(350 80% 3% / .75),0 0 0 2px hsl(145 90% 50% / .55),0 0 calc(var(--d) * .45) hsl(145 90% 50% / .35); }
+.galaxy-planet.galaxy-map__branch--quiet { opacity:.5; }
+.galaxy-planet.galaxy-map__branch--quiet .galaxy-planet__body { background:radial-gradient(circle at 33% 28%,hsl(356 45% 46%) 0,hsl(352 45% 22%) 40%,hsl(350 50% 7%) 100%); box-shadow:inset calc(var(--d) * -.08) calc(var(--d) * -.1) calc(var(--d) * .2) hsl(350 80% 3% / .7); }
+.galaxy-planet--ringed .galaxy-planet__body::after {
+  content:""; position:absolute; left:-20%; right:-20%; top:42%; height:16%; border-radius:50%; rotate:-16deg; pointer-events:none;
+  border:max(1.5px,calc(var(--d) * .028)) solid hsl(356 95% 76% / .75); box-shadow:0 0 10px hsl(356 95% 60% / .5);
+}
+.galaxy-planet--ringed.galaxy-map__branch--building .galaxy-planet__body::after { border-color:hsl(145 95% 70% / .85); box-shadow:0 0 10px hsl(145 95% 50% / .5); }
+.galaxy-planet__moons { position:absolute; inset:0; border-radius:50%; pointer-events:none; }
+.galaxy-planet__moons i {
+  position:absolute; left:50%; top:50%; width:max(3px,calc(var(--d) * .075)); aspect-ratio:1; border-radius:50%;
+  background:hsl(350 100% 92%); box-shadow:0 0 5px hsl(356 100% 70%);
+  transform:translate(-50%,-50%) rotate(calc(var(--m) * 360deg / var(--moons))) translateX(calc(var(--d) * .64));
+}
+.galaxy-planet > .galaxy-map__face {
+  position:absolute; left:50%; bottom:calc(100% - var(--d) * .3); z-index:2; translate:-50% 0;
+  width:clamp(5.2cqw,calc(var(--d) * .62),11cqw); height:clamp(5.2cqw,calc(var(--d) * .62),11cqw);
+  border:2px solid hsl(356 92% 70%); box-shadow:0 5px 14px hsl(350 80% 3% / .8),0 0 0 3px hsl(350 60% 5% / .6);
+}
+.galaxy-planet.galaxy-map__branch--building > .galaxy-map__face { border-color:hsl(145 90% 60%); box-shadow:0 5px 14px hsl(152 80% 3% / .8),0 0 16px hsl(145 90% 50% / .6); }
+.galaxy-planet__label {
+  position:absolute; left:50%; top:calc(100% + .3rem); z-index:2; translate:-50% 0; display:grid; justify-items:center; width:max-content; max-width:24cqw;
+  font-size:clamp(.62rem,2.3cqw,.86rem); font-weight:800; line-height:1.12; text-align:center; overflow-wrap:anywhere; text-shadow:0 1px 4px hsl(350 80% 2%),0 0 10px hsl(350 80% 2%);
+}
+.galaxy-planet__label small { display:block; font-size:clamp(.56rem,1.9cqw,.72rem); font-weight:600; color:hsl(var(--muted-foreground)); }
+.galaxy-planet__label b { display:block; font-size:clamp(.6rem,2.1cqw,.8rem); font-weight:900; color:hsl(var(--success)); font-variant-numeric:tabular-nums; }
+.galaxy-planet.galaxy-map__branch--building .galaxy-planet__label small { color:hsl(var(--success)); font-weight:800; }
+.galaxy-planet--new .galaxy-planet__label::before { content:"NEW"; justify-self:center; margin-bottom:.1rem; padding:0 .35rem; border-radius:999px; background:hsl(var(--success)); color:hsl(152 80% 6%); font-size:.58rem; font-weight:900; letter-spacing:.08em; }
+.galaxy-planet:hover > .galaxy-map__face, .galaxy-planet:focus-visible > .galaxy-map__face { scale:1.12; }
+.galaxy-planet > span.galaxy-map__face svg { width:62%; height:62%; } /* the stand-in face scales with the head, never cropped */
+.galaxy-planet:hover .galaxy-planet__body, .galaxy-planet:focus-visible .galaxy-planet__body { filter:brightness(1.2); }
+/* the sun: the person this galaxy belongs to */
+.galaxy-orbit .galaxy-orbit__sun.galaxy-map__focus { background:radial-gradient(circle at 50% 36%,hsl(356 95% 62% / .5),hsl(356 85% 32% / .35) 42%,hsl(350 60% 6% / .94) 74%); }
+.galaxy-orbit--two .galaxy-orbit__sun { width:min(24cqw,11rem); }
+.galaxy-orbit--two .galaxy-planet__label small { display:none; } /* a crowded galaxy keeps name + premium; colour shows building */
+.galaxy-orbit__slot--outer .galaxy-planet__label { max-width:16cqw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+/* the galaxy in numbers, counting up as it grows */
+.galaxy-orbit__stats { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; width:min(100%,50rem); margin:0; }
+.galaxy-orbit__stats > div { flex:1 1 6.5rem; min-width:0; padding:.5rem .7rem; border-radius:.9rem; border:1px solid hsl(356 75% 72% / .22); background:hsl(350 45% 5% / .72); text-align:center; }
+.galaxy-orbit__stats dt { font-size:.64rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:hsl(var(--muted-foreground)); }
+.galaxy-orbit__stats dd { display:flex; align-items:center; justify-content:center; gap:.2rem; margin:0; font-size:clamp(1.1rem,3vw,1.5rem); font-weight:900; font-variant-numeric:tabular-nums; }
+.galaxy-orbit__stat--money dd, .galaxy-orbit__stat--growing dd { color:hsl(var(--success)); }
+.galaxy-orbit__stat--growing { border-color:hsl(var(--success) / .6); box-shadow:0 0 20px -6px hsl(var(--success) / .7); }
+.galaxy-legs { width:min(100%,40rem); display:grid; gap:.35rem; margin:0; padding:0; list-style:none; }
+.galaxy-legs__title { display:flex; align-items:center; gap:.35rem; font-size:.78rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:hsl(var(--primary)); }
+.galaxy-legs button { display:grid; grid-template-columns:minmax(0,9rem) minmax(0,1fr); grid-template-areas:"name bar" "name nums"; column-gap:.7rem; align-items:center; width:100%; min-height:48px; padding:.4rem .7rem; border:1px solid var(--arena-edge); border-radius:.7rem; background:hsl(var(--card)/.9); text-align:start; }
+.galaxy-legs__name { grid-area:name; font-size:.86rem; font-weight:700; overflow-wrap:anywhere; }
+.galaxy-legs__bar { grid-area:bar; height:.5rem; border-radius:1rem; background:hsl(356 70% 45% / .16); box-shadow:inset 0 1px 2px hsl(350 80% 2% / .6); overflow:hidden; } /* a ruby groove, never a grey track */
+.galaxy-legs__bar span { display:block; height:100%; border-radius:inherit; background:hsl(var(--primary)); }
+.galaxy-legs__nums { grid-area:nums; font-size:.74rem; color:hsl(var(--muted-foreground)); font-variant-numeric:tabular-nums; }
+.galaxy-legs button.galaxy-legs--building .galaxy-legs__bar span { background:hsl(var(--success)); }
+.galaxy-legs button.galaxy-legs--building .galaxy-legs__nums { color:hsl(var(--success)); font-weight:700; }
+.galaxy-legs button.galaxy-legs--quiet { opacity:.55; }
+.galaxy-legs__empty { font-size:.85rem; color:hsl(var(--muted-foreground)); }
+@container (max-width: 30rem) { .galaxy-orbit .galaxy-orbit__sun { width:27cqw; } .galaxy-orbit .galaxy-orbit__sun :is(p,strong) { display:none; } .galaxy-orbit .galaxy-orbit__sun .galaxy-map__face { width:9cqw; height:9cqw; } .galaxy-planet__label small { display:none; } .galaxy-orbit__slot--outer .galaxy-planet__label { max-width:17cqw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; } .galaxy-orbit__slot--outer .galaxy-planet__label { display:none; } .galaxy-planet__name { display:block; max-width:22cqw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .galaxy-orbit--two > * { --r1:25.5cqw; --r2:45cqw; } .galaxy-planet--new .galaxy-planet__label::before { display:none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .galaxy-orbit__planets { animation:galaxy-orbit-spin 240s linear infinite; }
+  .galaxy-planet { animation:galaxy-orbit-spin 240s linear infinite reverse; }
+  .galaxy-orbit:is(:hover,:focus-within) :is(.galaxy-orbit__planets,.galaxy-planet) { animation-play-state:paused; }
+  .galaxy-orbit__ring--inner { animation:galaxy-orbit-pulse 4s ease-in-out infinite; }
+  .galaxy-planet > .galaxy-map__face { transition:scale .2s ease; }
+  /* planets burst out of the sun one after another, then breathe; moons circle; new people ping */
+  .galaxy-orbit__slot { animation:galaxy-orbit-enter .7s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i, 0) * 55ms); }
+  .galaxy-planet__body { animation:galaxy-planet-breathe 4.5s ease-in-out infinite alternate; animation-delay:calc(var(--i, 0) * -.6s); }
+  .galaxy-planet__moons { animation:galaxy-orbit-spin 9s linear infinite; }
+  .galaxy-planet--new .galaxy-planet__body::before { content:""; position:absolute; inset:-12%; border-radius:50%; border:2px solid hsl(var(--success)); animation:galaxy-planet-ping 2.2s ease-out infinite; }
+  .galaxy-orbit .galaxy-orbit__sun { animation:galaxy-sun-glow 3.6s ease-in-out infinite; }
+  .galaxy-orbit .galaxy-orbit__sun.galaxy-map__focus--building { animation-name:galaxy-sun-glow-green; }
+}
+@keyframes galaxy-planet-breathe { to { filter:brightness(1.18) saturate(1.1); } }
+@keyframes galaxy-planet-ping { from { opacity:.9; scale:1; } to { opacity:0; scale:1.7; } }
+@keyframes galaxy-sun-glow { 50% { box-shadow:0 0 0 1px hsl(var(--primary) / .7),0 0 60px hsl(var(--primary) / .55); } }
+@keyframes galaxy-sun-glow-green { 50% { box-shadow:0 0 0 1px hsl(var(--success) / .8),0 0 60px hsl(var(--success) / .55); } }
+@keyframes galaxy-orbit-enter { from { opacity:0; transform:translate(-50%,-50%) scale(.4); } }
+
+/* Watch it grow + camera fly-in (owner, 2026-12-11). --planet-size is registered so a planet grows smoothly
+   day to day in the replay instead of jumping. */
+@property --planet-size { syntax:'<number>'; inherits:true; initial-value:0; }
+.galaxy-map__parent.galaxy-orbit__play { border-color:hsl(var(--primary) / .8); background:linear-gradient(180deg,hsl(356 88% 56%),hsl(352 80% 40%)); color:hsl(0 0% 100%); box-shadow:0 0 22px -6px hsl(var(--primary) / .85); }
+.galaxy-map__parent.galaxy-orbit__play[aria-pressed="true"] { background:hsl(350 45% 6%); color:hsl(var(--primary)); }
+.galaxy-orbit__stats > .galaxy-orbit__when { flex-basis:9rem; border-color:hsl(var(--primary) / .7); box-shadow:0 0 22px -6px hsl(var(--primary) / .8); }
+.galaxy-orbit__when dd { color:hsl(var(--primary)); white-space:nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .galaxy-orbit__slot { transition:--planet-size .45s cubic-bezier(.2,.8,.2,1); }
+  /* the camera dives into the tapped planet: the new galaxy starts small where that planet sat and fills the frame */
+  .galaxy-orbit--arrive { animation:galaxy-fly-in .7s cubic-bezier(.16,.84,.24,1) both; }
+  /* Upline pulls back: the bigger galaxy settles in from close up */
+  .galaxy-orbit--depart { animation:galaxy-fly-out .6s cubic-bezier(.16,.84,.24,1) both; }
+  .galaxy-orbit--arrive .galaxy-orbit__slot, .galaxy-orbit--depart .galaxy-orbit__slot { animation-delay:calc(180ms + var(--i, 0) * 45ms); }
+  /* in the replay a planet is born the day its person joins: straight out of the sun, no stagger */
+  .galaxy-orbit--replay .galaxy-orbit__slot { animation-duration:.6s; animation-delay:0ms; }
+  .galaxy-orbit--replay .galaxy-orbit__when dd { animation:galaxy-when-tick .42s ease-out; }
+}
+@keyframes galaxy-fly-in { from { transform:translate(var(--fx, 0px), var(--fy, 0px)) scale(.16); opacity:.25; filter:blur(3px) brightness(1.7); } 55% { opacity:1; } to { transform:none; opacity:1; filter:none; } }
+@keyframes galaxy-fly-out { from { transform:scale(2.2); opacity:0; filter:blur(4px); } to { transform:none; opacity:1; filter:none; } }
+@keyframes galaxy-when-tick { from { opacity:.4; transform:translateY(-.3rem); } }

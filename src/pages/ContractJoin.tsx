@@ -137,7 +137,7 @@ function ContractJoinForm({ slug }: { slug: string }) {
               <>
                 <p className="text-sm">Continue to <span className="font-medium">MGN Agent Hub</span> to complete the carrier&apos;s steps. Your manager tracks the submission receipt and carrier confirmation separately.</p>
                 {done.delivery === "manual_review" || done.delivery === "failed" || done.delivery === "not_configured" ? <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">The Ethos submission is held for review. Your manager must resolve the delivery blocker.</p> : <p className="text-sm text-muted-foreground">{done.delivery === "queued" ? "The Ethos request is queued; sheet delivery is not yet confirmed." : "Check the submission receipt with your manager."} Saving this form does not mean the carrier has approved your appointment.</p>}
-                {done.comp_pct != null ? <p className="text-xs text-muted-foreground">Requested at {done.comp_pct}% · 6 Month Advance. Your manager can review this level in Galaxy.</p> : null}
+                {done.comp_pct != null ? <p className="text-xs text-muted-foreground">Requested at {done.comp_pct}%. Your manager can review this level in Galaxy.</p> : null}
                 <LicensedHandoff agentEmail={values.email} onContinue={() => window.location.assign(done.redirect_url as string)} />
               </>
             ) : (

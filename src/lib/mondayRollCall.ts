@@ -160,6 +160,8 @@ export function leadsLine(row: RollCallRow): string {
       return "No leads until a license state is on file";
     case "not_interviewed_yet":
       return "No leads until interviewed";
+    case "not_contracted_yet":
+      return "No leads until contracted or a first deal is posted";
     case "not_signed_in_since_hire":
       return "No leads until they sign in";
     case "starter_pack_already_given":

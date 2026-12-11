@@ -826,7 +826,7 @@ function ChallengeTile({ challenge: c }: { challenge: Challenge }) {
   const hoursLeft = Math.max(0, Math.floor(msLeft / (60 * 60 * 1000)));
   const timeLabel = c.period === "daily" ? `${hoursLeft}h left` : `${daysLeft}d left`;
   const periodLabel = c.period.charAt(0).toUpperCase() + c.period.slice(1);
-  const barColor = onTrack ? "bg-emerald-500" : close ? "bg-amber-500" : "bg-slate-500";
+  const barColor = onTrack ? "bg-emerald-500" : close ? "bg-amber-500" : "bg-muted-foreground/50";
   const { goal, copy } = motivation(c.period, pct);
   // Quarterly is recruit-based: show "agents" not "deals"; current_premium IS the agent count
   const unit = isQuarterly ? "agents" : "deals";

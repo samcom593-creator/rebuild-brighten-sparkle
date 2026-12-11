@@ -89,7 +89,8 @@ describe("RecruitingWorkspaceNav", () => {
     // The Call list is an exact match, so it is not also marked open on the Licensed tab.
     expect(screen.getByRole("link", { name: "Call list" }).getAttribute("aria-current")).toBeNull();
     const order = screen.getAllByRole("link").map((a) => a.getAttribute("aria-label"));
-    expect(order.slice(0, 3)).toEqual(["Call list", "Licensed", "Pipeline"]);
+    // Call now (2026-12-09) leads: calling is the first thing to do on any recruiting page.
+    expect(order.slice(0, 4)).toEqual(["Call now", "Call list", "Licensed", "Pipeline"]);
     expect(order.indexOf("Licensed")).toBeLessThan(order.indexOf("New hires"));
     cleanup();
     auth = { isAdmin: false, isVaManager: false, isVa: true };
@@ -114,7 +115,7 @@ describe("RecruitingWorkspaceNav", () => {
     const licensing = screen.getByRole("link", { name: "Licensing" });
     expect(licensing.getAttribute("href")).toBe("/dashboard/prelicensing");
     expect(licensing.getAttribute("aria-current")).toBe("page");
-    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label")).slice(0, 4)).toEqual(["Call list", "Licensed", "Pipeline", "Licensing"]);
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label")).slice(0, 5)).toEqual(["Call now", "Call list", "Licensed", "Pipeline", "Licensing"]);
     cleanup();
     auth = { isAdmin: false, isVaManager: false, isVa: false, isManager: true };
     renderNav("/dashboard/recruiting");

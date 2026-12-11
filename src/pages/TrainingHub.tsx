@@ -24,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonalTrainingBreakdown } from "@/components/training/PersonalTrainingBreakdown";
 import { TrainingWorkspaceNav } from "@/components/training/TrainingWorkspaceNav";
+import { VideoLibraryTab } from "@/components/training/VideoLibraryTab";
 import { TrainingLeaderPanel } from "@/components/training/TrainingLeaderPanel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +61,7 @@ import { MyCallRecordings } from "@/components/calltraining/MyCallRecordings";
  * hub_course_progress instead of the legacy site's localStorage-by-typed-email.
  */
 
-type HubTab = "personal" | "path" | "calls" | "objections" | "recordings" | "library" | "audit" | "team";
+type HubTab = "personal" | "path" | "videos" | "calls" | "objections" | "recordings" | "library" | "audit" | "team";
 
 const LIBRARY_FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "All" },
@@ -169,9 +170,9 @@ export default function TrainingHub() {
   // "courses" was its own tab; courses now sit under My training, so old links land there.
   const rawTab = searchParams.get("tab") || "";
   const requestedTab = rawTab === "courses" ? "path" : rawTab;
-  const legalTabs = ["personal", "path", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
+  const legalTabs = ["personal", "path", "videos", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
   const tab = (legalTabs.includes(requestedTab) ? requestedTab : "path") as HubTab;
-  const { data, isLoading, isError, refetch, isRefetching } = useHubData(tab !== "personal");
+  const { data, isLoading, isError, refetch, isRefetching } = useHubData(tab !== "personal" && tab !== "videos");
   const setTab = (next: string) => {
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -245,7 +246,8 @@ export default function TrainingHub() {
   const quickLinks = useMemo(
     () =>
       (data?.quickLinks ?? []).filter(
-        (l) => !/\/admin\/?$/.test(l.href) || isAdmin || isManager,
+        // Sam 2026-12-09: no dialer links or how-to here while the dialer is being replaced.
+        (l) => (!/\/admin\/?$/.test(l.href) || isAdmin || isManager) && !/readymode|dialer/i.test(`${l.label} ${l.href}`),
       ),
     [data, isAdmin, isManager],
   );
@@ -282,6 +284,10 @@ export default function TrainingHub() {
             <ListChecks className="h-4 w-4" />
             Start here
           </TabsTrigger>
+          <TabsTrigger value="videos" className="gap-1.5">
+            <Video className="h-4 w-4" />
+            Videos
+          </TabsTrigger>
           <TabsTrigger value="personal">My progress</TabsTrigger>
           <TabsTrigger value="audit">My call audit</TabsTrigger>
           <TabsTrigger value="calls" className="gap-1.5">
@@ -310,6 +316,10 @@ export default function TrainingHub() {
 
         <TabsContent value="path">
           <TrainingJourney onOpenTab={setTab} callsAvailable={callsAvailable} />
+        </TabsContent>
+
+        <TabsContent value="videos">
+          {tab === "videos" && <VideoLibraryTab onOpenTab={setTab} />}
         </TabsContent>
 
         <TabsContent value="personal">

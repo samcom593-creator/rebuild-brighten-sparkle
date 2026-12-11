@@ -60,7 +60,7 @@ export const PERSONAL_FROM = "Samuel James <sam@galaxyfinancial.org>";
 // unset in edge secrets today (checked 2026-11-10). MP-ONBOARD-ANCHOR-PKG1
 // (2026-11-12): the value goes through resolveReplyTo(), so an empty secret or
 // an address on apex-financial.org (every mailbox there returns 550) can never
-// become the Reply-To; info@kingofsales.net is the only inbox that exists.
+// become the Reply-To. Since 2026-12-10 that is sam@galaxyfinancial.org (reply-to.ts).
 export const BRAND_REPLY_TO = resolveReplyTo(Deno.env.get("EMAIL_REPLY_TO"));
 // CAN-SPAM needs a valid postal address in commercial email. The LLC's registered
 // address (already public as its Stripe support address); one value, also stored in

@@ -6,13 +6,17 @@
  * referral money and chargebacks for the range on the same money model as the scoreboard, plus the licensed
  * active agents who made nothing and the rates that disagree with the Ethos sheet. The owner is kept off the
  * ranking (overrides on the whole agency would always be first) and shown beside it.
+ *
+ * Full-year headline (Sam, 2026-12-09): this is the board that gets posted, so every amount is the full first
+ * year of the deals ("that's what they're gonna make") with the advance in the small line under it. No advance
+ * length anywhere on it.
  */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Crown, Flame, TrendingDown, TrendingUp } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { moneyRpc } from "@/hooks/useMoneyBoard";
-import { pctText, rangeStart, usd, NO_NAME, type MoneyRange } from "@/lib/moneyBoard";
+import { advanceText, pctText, rangeStart, usd, NO_NAME, type MoneyRange } from "@/lib/moneyBoard";
 import { cn } from "@/lib/utils";
 import "./money-board.css";
 
@@ -22,14 +26,24 @@ export interface MoneyEarner {
   direct: number; override: number; referral: number; referral_pending: number; chargebacks: number;
   gross: number; net: number; prev_gross: number; lifetime: number; deals: number; own_ap: number; team_ap: number;
   last_deal_on: string | null;
+  /** Full first year of the same deals (the fields above are the advance). Missing on an older server. */
+  full_direct?: number; full_override?: number; full_chargebacks?: number; full_gross?: number; full_net?: number; full_prev_gross?: number;
 }
+/** An earner's full-year figures, falling back to the advance figures when the server sent none. */
+export const fullOf = (e: MoneyEarner) => ({
+  direct: e.full_direct ?? e.direct, override: e.full_override ?? e.override, chargebacks: e.full_chargebacks ?? e.chargebacks,
+  gross: e.full_gross ?? e.gross, net: e.full_net ?? e.net, prevGross: e.full_prev_gross ?? e.prev_gross,
+});
 export interface MoneyIdle {
   id: string; name: string | null; pct: number | null; manager_name: string | null; prev_gross: number; lifetime: number;
   last_deal_on: string | null; days_since_deal: number | null; joined_on: string | null;
 }
 export interface MoneyLeaders {
   ok: boolean; as_of: string; start: string; end: string;
-  totals: { earners: number; paid_to_team: number; owner_gross: number; owner_net: number; chargebacks: number; not_earning: number; licensed_active: number };
+  totals: {
+    earners: number; paid_to_team: number; owner_gross: number; owner_net: number; chargebacks: number; not_earning: number; licensed_active: number;
+    paid_to_team_full?: number; owner_gross_full?: number; owner_net_full?: number; chargebacks_full?: number;
+  };
   earners: MoneyEarner[]; not_earning: MoneyIdle[];
   comp_mismatch: Array<{ id: string; name: string | null; pct: number; sheet_level: string; sheet_pct: number; lifetime: number }>;
 }
@@ -58,9 +72,12 @@ export function OwnerMoneyLeadersView({ data, range, onRange, compact = false }:
   const [allIdle, setAllIdle] = useState(false);
   const [allRanked, setAllRanked] = useState(false);
   const noun = RANGES.find((r) => r.id === range)?.noun ?? "this month";
-  const amount = (e: MoneyEarner) => (net ? e.net : e.gross);
-  const ranked = useMemo(() => data.earners.filter((e) => !e.is_owner && (net ? e.net : e.gross) > 0)
-    .sort((a, b) => (net ? b.net - a.net : b.gross - a.gross)), [data.earners, net]);
+  // Headline: full first year. advance(): what the same deals pay up front, for the small line.
+  const amount = (e: MoneyEarner) => (net ? fullOf(e).net : fullOf(e).gross);
+  const advance = (e: MoneyEarner) => (net ? e.net : e.gross);
+  const ranked = useMemo(() => data.earners.filter((e) => !e.is_owner && (net ? fullOf(e).net : fullOf(e).gross) > 0)
+    .sort((a, b) => (net ? fullOf(b).net - fullOf(a).net : fullOf(b).gross - fullOf(a).gross)), [data.earners, net]);
+  const t = data.totals;
   const pending = data.earners.filter((e) => !e.is_owner && e.gross === 0 && e.referral_pending > 0);
   const podium = ranked.slice(0, 3);
   const rest = allRanked ? ranked.slice(3) : ranked.slice(3, compact ? 8 : 13);
@@ -68,10 +85,11 @@ export function OwnerMoneyLeadersView({ data, range, onRange, compact = false }:
   const idle = allIdle ? data.not_earning : data.not_earning.slice(0, compact ? 6 : 10);
   const meta = (e: MoneyEarner) => e.referral_lane
     ? `Referral lane · ${e.deals} ${e.deals === 1 ? "deal" : "deals"}${e.referral_pending > 0 ? ` · ${usd(e.referral_pending)} pending` : ""}`
-    : `${e.pct ?? 60}% · ${e.deals} ${e.deals === 1 ? "deal" : "deals"} · own ${usd(e.direct)}${e.override > 0 ? ` · overrides ${usd(e.override)}` : ""}${net && e.chargebacks > 0 ? ` · -${usd(e.chargebacks)} charged back` : ""}`;
+    : `${e.pct ?? 60}% · ${e.deals} ${e.deals === 1 ? "deal" : "deals"} · own ${usd(fullOf(e).direct)}${fullOf(e).override > 0 ? ` · overrides ${usd(fullOf(e).override)}` : ""}${net && fullOf(e).chargebacks > 0 ? ` · -${usd(fullOf(e).chargebacks)} charged back` : ""}`;
   const trend = (e: MoneyEarner) => {
-    if (e.prev_gross <= 0) return e.gross > 0 ? <span className="is-green">new</span> : null;
-    const p = (e.gross - e.prev_gross) / e.prev_gross;
+    const f = fullOf(e);
+    if (f.prevGross <= 0) return f.gross > 0 ? <span className="is-green">new</span> : null;
+    const p = (f.gross - f.prevGross) / f.prevGross;
     return <span className={p >= 0 ? "is-green" : "is-red"}>{pctText(p)}</span>;
   };
 
@@ -94,9 +112,9 @@ export function OwnerMoneyLeadersView({ data, range, onRange, compact = false }:
       </div>
 
       <div className="money-leaders__strip">
-        <div className="money-tile money-tile--gold"><p className="money-tile__label">Paid to the team</p><p className="money-tile__value">{usd(data.totals.paid_to_team - (net ? data.totals.chargebacks : 0))}</p><p className="money-tile__hint">{data.totals.earners} {data.totals.earners === 1 ? "agent" : "agents"} earning {noun}</p></div>
-        <div className="money-tile money-tile--green"><p className="money-tile__label">Your money</p><p className="money-tile__value">{usd(net ? data.totals.owner_net : data.totals.owner_gross)}</p><p className="money-tile__hint">Your deals plus overrides on the agency</p></div>
-        <div className="money-tile money-tile--red"><p className="money-tile__label">Chargebacks</p><p className="money-tile__value">{data.totals.chargebacks > 0 ? `-${usd(data.totals.chargebacks)}` : "$0"}</p><p className="money-tile__hint">Team policies shown lost {noun}</p></div>
+        <div className="money-tile money-tile--gold"><p className="money-tile__label">Paid to the team</p><p className="money-tile__value">{usd((t.paid_to_team_full ?? t.paid_to_team) - (net ? t.chargebacks_full ?? t.chargebacks : 0))}</p><p className="money-advance">{advanceText(t.paid_to_team - (net ? t.chargebacks : 0))}</p><p className="money-tile__hint">{data.totals.earners} {data.totals.earners === 1 ? "agent" : "agents"} earning {noun}</p></div>
+        <div className="money-tile money-tile--green"><p className="money-tile__label">Your money</p><p className="money-tile__value">{usd(net ? t.owner_net_full ?? t.owner_net : t.owner_gross_full ?? t.owner_gross)}</p><p className="money-advance">{advanceText(net ? t.owner_net : t.owner_gross)}</p><p className="money-tile__hint">Your deals plus overrides on the agency</p></div>
+        <div className="money-tile money-tile--red"><p className="money-tile__label">Chargebacks</p><p className="money-tile__value">{(t.chargebacks_full ?? t.chargebacks) > 0 ? `-${usd(t.chargebacks_full ?? t.chargebacks)}` : "$0"}</p>{t.chargebacks > 0 && <p className="money-advance">{advanceText(-t.chargebacks)}</p>}<p className="money-tile__hint">Team policies shown lost {noun}</p></div>
         <div className="money-tile money-tile--red"><p className="money-tile__label">Not earning</p><p className="money-tile__value">{data.totals.not_earning}</p><p className="money-tile__hint">of {data.totals.licensed_active} licensed active agents made $0 {noun}</p></div>
       </div>
 
@@ -109,8 +127,9 @@ export function OwnerMoneyLeadersView({ data, range, onRange, compact = false }:
               <span className="money-podium__rank">{i === 0 ? <Crown className="size-4" aria-hidden /> : i + 1}</span>
               <p className="money-podium__name">{e.name ?? NO_NAME}</p>
               <p className="money-podium__amount">{usd(amount(e))}</p>
+              {!e.referral_lane && <p className="money-advance">{advanceText(advance(e))}</p>}
               <p className="money-podium__meta">{meta(e)}</p>
-              <p className="money-podium__meta">{trend(e)}{e.prev_gross > 0 ? " vs the period before" : ""}</p>
+              <p className="money-podium__meta">{trend(e)}{fullOf(e).prevGross > 0 ? " vs the period before" : ""}</p>
             </li>
           ))}
         </ol>
@@ -122,7 +141,7 @@ export function OwnerMoneyLeadersView({ data, range, onRange, compact = false }:
             <li key={e.id} className="money-row">
               <span className="money-row__name"><span className="money-rank">{i + 4}</span>{e.name ?? NO_NAME}</span>
               <span className="money-row__meta">{meta(e)}</span>
-              <span className="money-row__amount is-gold">{usd(amount(e))}<small>{trend(e)}</small></span>
+              <span className="money-row__amount is-gold">{usd(amount(e))}{!e.referral_lane && <small>{advanceText(advance(e))}</small>}<small>{trend(e)}</small></span>
               <span className="money-row__bar money-row__bar--gold" aria-hidden><i style={{ width: `${top > 0 ? Math.max((amount(e) / top) * 100, 2) : 0}%` }} /></span>
             </li>
           ))}

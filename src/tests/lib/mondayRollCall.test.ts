@@ -121,6 +121,7 @@ describe("mondayRollCall: interview and leads wording", () => {
   it("each blocked reason names the thing that unblocks it", () => {
     expect(leadsLine(row({ leads_state: "license_state_unknown" }))).toBe("No leads until a license state is on file");
     expect(leadsLine(row({ leads_state: "not_interviewed_yet" }))).toBe("No leads until interviewed");
+    expect(leadsLine(row({ leads_state: "not_contracted_yet" }))).toBe("No leads until contracted or a first deal is posted");
     expect(leadsLine(row({ leads_state: "not_signed_in_since_hire" }))).toBe("No leads until they sign in");
     expect(leadsLine(row({ leads_state: "not_licensed" }))).toBe("No leads until licensed");
   });

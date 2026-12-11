@@ -33,7 +33,7 @@ import { RECENTLY_LICENSED_KEY, RECENTLY_LICENSED_LABEL, parseStageParam, recent
  */
 
 const STAGES = [
-  { key: "unlicensed", label: "Not Started", color: "bg-slate-500" },
+  { key: "unlicensed", label: "Not Started", color: "bg-muted-foreground/50" },
   { key: "course_purchased", label: "Course Purchased", color: "bg-amber-500" },
   { key: "finished_course", label: "Course Finished", color: "bg-info" },
   { key: "test_scheduled", label: "Exam Scheduled", color: "bg-info" },
@@ -254,7 +254,7 @@ export default function PrelicensingManager() {
       "Hey,\n\nTo move forward with Galaxy you need your life insurance license. Here's the path:\n\n" +
       "1. Start your pre-licensing course (we'll send the link).\n" +
       "2. Finish the course and pass the state exam.\n" +
-      "3. Book your onboarding call once you're licensed.\n\n" +
+      "3. Watch your onboarding video once you're licensed: https://galaxyfinancial.org/welcome\n\n" +
       "Reply here if you're stuck on any step and we'll help.\n\nGalaxy Financial"
     );
     window.location.href = `mailto:?bcc=${emails}&subject=${subject}&body=${body}`;

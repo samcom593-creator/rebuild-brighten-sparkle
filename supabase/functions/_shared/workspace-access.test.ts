@@ -43,3 +43,9 @@ Deno.test("an admitted session still needs its emailed sign-in code before works
   });
   if (pending?.status !== 403 || calls.length !== 1) throw new Error("Pending applicant asked for a code");
 });
+
+Deno.test("the scheduler's bot token passes the gate; a wrong token still needs sign-in", async () => {
+  const withBot = { ...config, botToken: "scheduler-fixture" };
+  if (await workspaceDenial(req({ authorization: "Bearer scheduler-fixture" }), withBot, unreachable)) throw new Error("Scheduler rejected");
+  if ((await workspaceDenial(req({ authorization: "Bearer public-fixture" }), withBot, unreachable))?.status !== 401) throw new Error("Anon admitted");
+});

@@ -303,7 +303,7 @@ function CallsTodayHero({ calls, todayCalls }: { calls: ScheduledCall[]; todayCa
   const nextCall = todayCalls.find((c) => new Date(c.start_at).getTime() > Date.now());
 
   return (
-    <div className="rounded-3xl border border-amber-500/25 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white shadow-[0_0_64px_-12px_hsl(168_70%_45%/0.35)] overflow-hidden relative">
+    <div className="rounded-3xl border border-amber-500/25 bg-gradient-to-br from-black via-black to-amber-950 text-white shadow-[0_0_64px_-12px_hsl(168_70%_45%/0.35)] overflow-hidden relative">
       {/* glow accents · 2 + 1 radial */}
       <div className="absolute -top-32 -right-32 h-80 w-80 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-40 -left-32 h-96 w-96 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />

@@ -130,6 +130,7 @@ PUBLIC_ALLOWLIST=(
   "provision-agent-accounts"
   "site-shell-watch"
   "slack-announce"
+  "slack-admin"
   # contracting-sheet-sync (2026-10-14): gates in-handler on `Bearer <APEX_BOT_TOKEN>` or an admin JWT; its 15-minute
   # pg_cron caller presents the vault bot token, which the gateway would refuse before the handler ran.
   "contracting-sheet-sync"
@@ -286,6 +287,12 @@ PUBLIC_ALLOWLIST=(
   # reviewed public by the security guard. Listed here so a lost stanza can never flip it to
   # verify_jwt=true and silently kill the nudge sweep — the MP-491 sixteen-day death.
   "contracting-nudge-sweep"
+  # dialer-hook (MP-311, 2026-12-09): the Galaxy Dialer cannot present a JWT or a header; two keys in
+  # the URL, compared in constant time in the handler (403). Reviewed url_token by the security guard.
+  "dialer-hook"
+  # dialer-supervise (2026-12-11, PR 415): Live floor; signed-in user JWT checked in the handler
+  # (auth.getUser, 401) plus galaxy_dialer_can_supervise as the caller (403). Reviewed in_handler_gate.
+  "dialer-supervise"
 )
 
 is_public() {

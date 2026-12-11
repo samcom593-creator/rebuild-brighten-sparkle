@@ -24,6 +24,7 @@ import {
   probeDialer,
   LEAD_TYPES,
   LEAD_TYPE_CODES,
+  SHARED_STATE,
   dropUntypedCampaigns,
   parseCampaign,
 } from "@/lib/galaxyDialer";
@@ -331,9 +332,15 @@ export default function GalaxyDialer() {
                       );
                     })}
                   </div>
-                  <p className="galaxy-dialer__states">
-                    Your states, set by the office: <b>{myStates.join(" · ")}</b>. {myStates.length > 1 ? `Starting on ${campaignLabel(`GX${parseCampaign(chosen).state ?? ""}`)}. After 10 minutes with no live person, the dialer moves you to your next state by itself.` : "After 10 minutes with no live person, pick another lead type."}
-                  </p>
+                  {parseCampaign(chosen).state === SHARED_STATE ? (
+                    <p className="galaxy-dialer__states">
+                      <b>Every state, shared with the team.</b> The dialer rings several numbers at once for you and hangs up on voicemails, so the first live person comes straight to you.
+                    </p>
+                  ) : (
+                    <p className="galaxy-dialer__states">
+                      Your states, set by the office: <b>{myStates.join(" · ")}</b>. {myStates.length > 1 ? `Starting on ${campaignLabel(`GX${parseCampaign(chosen).state ?? ""}`)}. After 10 minutes with no live person, the dialer moves you to your next state by itself.` : "After 10 minutes with no live person, pick another lead type."}
+                    </p>
+                  )}
                 </div>
               ) : null}
               {!isAdmin && pool ? (

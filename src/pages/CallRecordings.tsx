@@ -59,20 +59,25 @@ export default function CallRecordings() {
   const view: View = owner && params.get("view") === "team" ? "team" : "mine";
   usePageTitle(view === "team" ? "Team recordings" : "My recordings");
   const [search, setSearch] = useState("");
+  const target = params.get("call");
+  const targetTime = Date.parse(params.get("at") ?? "");
+  const before = target && Number.isFinite(targetTime) ? new Date(targetTime + 1).toISOString() : null;
   const q = useInfiniteQuery({
-    queryKey: ["call-recordings", view],
+    queryKey: ["call-recordings", user?.id, view, before],
+    enabled: !!user,
     refetchInterval: 30_000,
-    initialPageParam: null as string | null,
+    initialPageParam: before,
     queryFn: ({ pageParam }) => fetchPage(view, pageParam),
     getNextPageParam: (last) => (last.length < PAGE ? undefined : last[last.length - 1]?.call_started_at ?? undefined),
   });
   const rows = useMemo(() => {
     const all = q.data?.pages.flat() ?? [];
+    if (target) return all.filter(r => r.call_id === target);
     const term = search.trim().toLowerCase();
     if (!term) return all;
     return all.filter((r) => [r.agent_name, r.dialer_login, r.lead_first_name, r.campaign_name, r.disposition]
       .some((v) => (v ?? "").toLowerCase().includes(term)));
-  }, [q.data, search]);
+  }, [q.data, search, target]);
 
   return (
     <div className="space-y-4 call-recordings">
@@ -114,17 +119,17 @@ export default function CallRecordings() {
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-primary/40 bg-black p-6 text-sm">
-          {search ? "No recording matches that search." : view === "team"
+          {target ? "This recording is unavailable for this account." : search ? "No recording matches that search." : view === "team"
             ? "No team recordings yet. Calls show here a few minutes after they end."
             : <>No recordings yet. Calls on the <Link to="/dashboard/dialer" className="font-semibold text-primary underline-offset-2 hover:underline">Galaxy Dialer</Link> show here a few minutes after they end.</>}
         </div>
       ) : (
         <ul className="space-y-2">
-          {rows.map((r) => <RecordingItem key={r.call_id} row={r} showAgent={view === "team"} />)}
+          {rows.map((r) => <RecordingItem key={r.call_id} row={r} initiallyOpen={r.call_id === target} showAgent={view === "team"} />)}
         </ul>
       )}
 
-      {q.hasNextPage && !search ? (
+      {q.hasNextPage && !search && !target ? (
         <div className="flex justify-center">
           <Button variant="outline" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
             {q.isFetchingNextPage ? "Loading…" : "Older calls"}
@@ -135,8 +140,8 @@ export default function CallRecordings() {
   );
 }
 
-function RecordingItem({ row, showAgent }: { row: RecordingRow; showAgent: boolean }) {
-  const [open, setOpen] = useState(false);
+function RecordingItem({ row, showAgent, initiallyOpen }: { row: RecordingRow; showAgent: boolean; initiallyOpen: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const segments = (row.transcript ?? []).filter((s) => s && typeof s.text === "string" && s.text.trim());
   const sold = /sale|sold/i.test(row.disposition ?? "");
   return (

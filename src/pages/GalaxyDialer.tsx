@@ -72,7 +72,8 @@ function useFillHeight(ref: RefObject<HTMLElement>): number | null {
  * in a bar at the bottom of the screen.
  */
 export default function GalaxyDialer() {
-  const session = useQuery({ queryKey: DIALER_SESSION_KEY, queryFn: loadDialerSession, staleTime: 5 * 60_000, retry: 1 });
+  const { user, isAdmin } = useAuth();
+  const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], enabled: !!user, queryFn: loadDialerSession, staleTime: 5 * 60_000, retry: 1 });
   const [campaign, setCampaign] = useState<string>("");
   // The line itself (phone, call screen, notes) lives above every page; this page starts it and shows it.
   const run = useDialerEngine((s) => s.run);
@@ -82,7 +83,6 @@ export default function GalaxyDialer() {
   const [fixOpen, setFixOpen] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { user, isAdmin } = useAuth();
   const [reach, setReach] = useState<"checking" | "ok" | "blocked">("checking");
   const shellRef = useRef<HTMLElement>(null);
   const fill = useFillHeight(shellRef);
@@ -244,7 +244,8 @@ export default function GalaxyDialer() {
               {reach === "ok" ? "Line ready" : "Connecting"}{campaigns.length === 1 ? ` · ${campaignLabel(chosen)}` : ""}
             </p>
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
-            <p className="galaxy-dialer__sub">Galaxy Dialer runs right here. No second login, nothing to install.</p>
+            <p className="galaxy-dialer__sub">{data.referral_only ? "Referral calls only. Use Flip deal to send the client to a contracted writer." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
+            {data.referral_only && <Link className="galaxy-dialer__calls-link" to="/dashboard/agent-pipeline">Open My Pipeline to flip a deal</Link>}
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
             <GalaxyDialerDues />

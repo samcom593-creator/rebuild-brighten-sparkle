@@ -175,6 +175,7 @@ function readFold(): Record<string, boolean> {
 }
 
 function SeatRecordings({ login, sales }: { login: string; sales: boolean }) {
+  const [playing, setPlaying] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ["owner-seat-recordings", login, sales], gcTime: 0, refetchInterval: 30_000,
     queryFn: async () => {
@@ -187,8 +188,8 @@ function SeatRecordings({ login, sales }: { login: string; sales: boolean }) {
   if (q.isError) return <button type="button" onClick={() => void q.refetch()}>Recordings unavailable · Retry</button>;
   if (!q.data?.length) return <p>No matching recordings available today.</p>;
   return <div><small>{q.data.length} available recordings</small><ul>{q.data.map(r => <li key={r.call_id}>
-    <details><summary>{new Date(r.started_at).toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric", minute: "2-digit" })} · {r.result ?? "Call"}</summary>
-      <CallAudioPlayer callId={r.call_id} compact /></details>
+    <button type="button" aria-expanded={playing === r.call_id} onClick={() => setPlaying(playing === r.call_id ? null : r.call_id)}>{new Date(r.started_at).toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric", minute: "2-digit" })} · {r.result ?? "Call"} · Open recording</button>
+      {playing === r.call_id && <CallAudioPlayer callId={r.call_id} compact />}
   </li>)}</ul></div>;
 }
 

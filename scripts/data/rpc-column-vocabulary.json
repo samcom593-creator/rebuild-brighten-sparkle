@@ -1299,7 +1299,11 @@
   "word_similarity_dist_op": "real",
   "word_similarity_op": "boolean",
   "zz_money": "numeric",
-  "private_deal_slack_recipient": "text"
+  "private_deal_slack_recipient": "text",
+  "owner_lead_review": "jsonb",
+  "owner_record_lead_economics": "void",
+  "owner_review_lead_case": "void",
+  "owner_set_lead_review": "void"
  },
  "columns": {
   "active_manager_emails.email": {

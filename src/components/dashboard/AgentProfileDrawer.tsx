@@ -54,6 +54,7 @@ import {
   KeyRound,
   ListTodo,
 } from "lucide-react";
+import { AgentPlayerCard, AgentPlayerStats } from "@/components/dashboard/AgentPlayerCard";
 import {
   Sheet,
   SheetContent,
@@ -89,6 +90,7 @@ import { formatEnumLabel } from "@/lib/formatEnumLabel";
 import { toast } from "sonner";
 import { startPhoneCall, startSmsThread } from "@/lib/phone";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 
 interface AgentRow {
   id: string;
@@ -227,7 +229,7 @@ function fmtDate(iso: string | null | undefined): string {
 function statusBadgeColor(status: string | null | undefined): string {
   switch ((status ?? "").toLowerCase()) {
     case "active":     return "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
-    case "inactive":   return "bg-slate-500/10 text-slate-600 dark:text-muted-foreground border-slate-500/20";
+    case "inactive":   return "bg-muted/60 text-slate-600 dark:text-muted-foreground border-border";
     case "terminated": return "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20";
     case "pending":    return "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20";
     default:           return "bg-muted/50 text-muted-foreground border-border";
@@ -554,10 +556,11 @@ const qnum = (v: number | string | null | undefined): number | null => {
           // Mobile-first: full-screen on phones (override Sheet primitive's
           // default w-3/4 + sm:max-w-sm). Desktop: ~480px rail.
           // 2026-06-18: flex column so the sticky footer hugs the bottom.
-          "flex h-dvh w-full max-w-full flex-col gap-0 p-0 sm:max-w-[480px] [&>button]:z-20",
+          // 2026-12-08 Sam: full screen at every size, FIFA-style player card on top ("F50 overlay").
+          "galaxy-profile-overlay flex h-dvh w-full max-w-full flex-col gap-0 p-0 sm:max-w-full [&>button]:z-20",
         )}
       >
-        <SheetHeader className="min-h-14 shrink-0 justify-center border-b border-border bg-card/60 px-4 pr-16 text-left">
+        <SheetHeader className="galaxy-profile-overlay__bar min-h-14 shrink-0 justify-center border-b px-4 pr-16 text-left">
           <SheetTitle className="truncate text-base">{agent ? name : "Agent profile"}</SheetTitle>
           <SheetDescription className="sr-only">
             Contact information, production, licensing and contracts.
@@ -576,7 +579,12 @@ const qnum = (v: number | string | null | undefined): number | null => {
             ) : <p role="status" className="text-sm text-muted-foreground">This profile is unavailable.</p>}
           </div>
         ) : (
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pt-5 sm:px-6">
+            {/* Hero: the player card, then who they are and what every rating is made of. */}
+            <section aria-label="Player card" className="galaxy-profile-hero grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+            <AgentPlayerCard agentId={agent.id} name={name} avatarUrl={avatarUrl} />
+            <div className="min-w-0 space-y-4">
             {/* Identity */}
             <div className="flex items-start gap-3">
               <AgentAvatar avatarUrl={avatarUrl ?? undefined} name={name} size="lg" className="ring-2 ring-background shadow-sm" />
@@ -726,18 +734,26 @@ const qnum = (v: number | string | null | undefined): number | null => {
               </div>
             </div>
 
+            <AgentPlayerStats agentId={agent.id} />
+            </div>
+            </section>
+
+            {/* Everything else: two columns on a wide screen, one on a phone. */}
+            <div className="galaxy-profile-grid gap-6 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
             {agent?.id && <AgentHealthPanel agentId={agent.id} />}
 
             {isAdmin && (
               <Button
                 size="sm"
-                className="h-auto min-h-11 w-full gap-2 whitespace-normal bg-amber-500 py-2.5 text-center font-bold text-black hover:bg-amber-400"
+                className="h-auto min-h-11 w-full gap-2 whitespace-normal py-2.5 text-center font-bold"
                 onClick={() => setQuickEditOpen(true)}
               >
                 <KeyRound className="h-4 w-4" />
                 Edit profile and login
               </Button>
             )}
+
+            <IpProduction agentId={agent.id} />
 
             {/* MP-CARRIER-BOOK-TRUTH: the live Ethos + Combined book, policy by policy — first thing on tap. */}
             <AgentCarrierBookPanel agentId={agent.id} />
@@ -1383,13 +1399,15 @@ const qnum = (v: number | string | null | undefined): number | null => {
 
             {/* Notes */}
             <AgentNotes agentId={agent.id} onNoteAdded={() => {}} />
+            </div>
+            </div>
             {/* Bottom spacer so the sticky footer doesn't cover the last note. */}
             <div className="h-2" />
           </div>
         )}
 
         {agent && (
-          <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border bg-card/80 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-4">
+          <div className="galaxy-profile-overlay__bar grid shrink-0 grid-cols-2 gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-4 sm:px-[max(1.5rem,calc((100vw-72rem)/2))]">
             <Button
               size="sm"
               className="h-11 gap-1.5"

@@ -98,7 +98,7 @@ const OUTCOMES: OutcomePill[] = [
   { key: "email_sent",       label: "Email sent",       tone: "border-info/30 bg-info/15 text-info hover:bg-info/25" },
   { key: "wrong_number",     label: "Wrong number",     tone: "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25", icon: <PhoneOff className="h-3 w-3" /> },
   { key: "no_answer",        label: "No answer",        tone: "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25" },
-  { key: "not_interested",   label: "Not interested",   tone: "border-slate-500/40 bg-slate-500/15 text-slate-200 hover:bg-slate-500/25" },
+  { key: "not_interested",   label: "Not interested",   tone: "border-border bg-muted/60 text-slate-200 hover:bg-muted/60" },
   { key: "course_restarted", label: "Course restarted", tone: "border-teal-500/40 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25", icon: <GraduationCap className="h-3 w-3" /> },
   { key: "exam_scheduled",   label: "Exam scheduled",   tone: "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25" },
   { key: "passed_test",      label: "Passed test",      tone: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25", icon: <Trophy className="h-3 w-3" /> },

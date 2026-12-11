@@ -228,6 +228,9 @@ export default function MyLeads() {
     },
     onSuccess: (result) => {
       setRevealed(result);
+      void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: ["my-lead-detail", result.item] });
+      void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -267,12 +270,13 @@ export default function MyLeads() {
   // just not tapping a result threw it away: one recording had ever been kept across 4,641 leads handed out.
   // The AI summary arrives on its own clock; whichever of the two lands second completes the row.
   const recPath = useRef<Record<string, string>>({});
-  const recSummary = useRef<Record<string, unknown>>({});
+  const recSummary = useRef<Record<string, Record<string, unknown>>>({});
+  const applicationLanguage = useRef<Record<string, boolean>>({});
   const saveRecording = async (item: string) => {
     const path = recPath.current[item];
     if (!path) return;
     const { error } = await supabase.rpc("lead_item_add_recording" as never, {
-      p_item: item, p_path: path, p_summary: recSummary.current[item] ?? null,
+      p_item: item, p_path: path, p_summary: applicationLanguage.current[item] ? { ...recSummary.current[item], application_language_observed: true } : recSummary.current[item] ?? null,
     } as never);
     if (error) toast.error(`The recording uploaded but was not attached to the lead: ${error.message}`);
   };
@@ -301,8 +305,18 @@ export default function MyLeads() {
   );
   const recorderProps = (item: string) => ({
     onTranscriptionUpdate: () => { /* the audio and its summary are what is kept */ },
-    onSummaryComplete: (summary: unknown) => { recSummary.current[item] = summary; void saveRecording(item); },
-    onAudioSaved: (path: string) => {
+    onRecordingStateChange: (recording: boolean) => {
+      if (recording) {
+        delete recSummary.current[item];
+        delete recPath.current[item];
+        delete applicationLanguage.current[item];
+      }
+    },
+    onSummaryComplete: (summary: object) => { recSummary.current[item] = { ...summary }; void saveRecording(item); },
+    onAudioSaved: (path: string, transcript = "") => {
+      applicationLanguage.current[item] = transcript.trim().split(/\s+/).length >= 60
+        && !/\b(if|when|once) your application (has been|was|is) submitted\b/i.test(transcript)
+        && /\b(your application (has been|was|is) submitted|we (have |just )?submitted your application|your (new )?policy number is|your coverage (has been|was) approved)\b/i.test(transcript);
       recPath.current[item] = path;
       setRecordings((r) => ({ ...r, [item]: path }));
       void saveRecording(item).then(() => toast.success("Recording saved to this lead. Now tap what happened."));
@@ -358,6 +372,13 @@ export default function MyLeads() {
       onSave={(callbackAt) => set.mutate({ item, status: schedule.status, callbackAt })}
     />
   );
+
+  function clientFile(lead: MyLead) {
+    if (lead.attrs?.contact_locked === true && !(revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at)) {
+      return <p className="text-sm text-muted-foreground">Reveal this number to open the client file and source history.</p>;
+    }
+    return <LeadDetailGrid itemId={lead.item_id} context={lead.attrs} />;
+  }
 
   function dialControl(lead: MyLead, workMode = false) {
     const phone = revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at ? revealed.phone : null;
@@ -657,7 +678,7 @@ export default function MyLeads() {
                           </button>
                         {detailOpen.has(l.item_id) && (
                           <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                            <LeadDetailGrid itemId={l.item_id} context={l.attrs} />
+                            {clientFile(l)}
                           </div>
                         )}
                         {(() => {
@@ -766,7 +787,7 @@ export default function MyLeads() {
                     {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
                     <GlassCard className="p-4">
                       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>
-                      <LeadDetailGrid itemId={cur.item_id} context={cur.attrs} />
+                      {clientFile(cur)}
                       <LeadFollowUp key={cur.item_id} itemId={cur.item_id} context={cur.attrs} />
                     </GlassCard>
                     <div className="space-y-2">

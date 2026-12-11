@@ -5,7 +5,7 @@ import { useProducerWorkspace, useRecordedProductionGoal } from "@/hooks/useProd
 import { producerPace } from "@/lib/producerWorkspace";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 
-/** Coaching is prominent on Home, while only Leads enforces prerequisites. */
+/** Coaching lives on Home. Nothing here, and nothing on Leads, holds leads back for training. */
 export function SalesTrainingGuidance({ agentId }: { agentId: string }) {
   const access = useLeadAccess();
   const plan = useProducerWorkspace(agentId, access.data?.has_recorded_sale === true);
@@ -17,7 +17,7 @@ export function SalesTrainingGuidance({ agentId }: { agentId: string }) {
     producerPace({ ...workspace, target_ap: goal.data }).status === "Behind pace");
   if (!firstSale && !behind) return null;
 
-  const resume = access.data.course_required && !access.data.course_complete;
+  const resume = firstSale && !access.data.course_complete;
   return <section aria-label="Sales training guidance" className="space-y-3 rounded-xl border border-primary/35 bg-card p-4 sm:p-5">
     <div className="space-y-2">
       <p className="text-sm font-semibold text-primary">Your next training step</p>

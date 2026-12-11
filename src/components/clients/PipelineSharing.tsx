@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { looseSupabase } from "@/lib/looseSupabase";
+import { STATE_CODES, stateLabel } from "@/lib/leadStates";
 
-export type SellingAgent = { agent_id: string; name: string; agent_code: string };
+export type SellingAgent = { agent_id: string; name: string; agent_code: string; states?: string[] | null };
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 // Match a prefix with one missing, extra, changed or transposed letter.
@@ -20,7 +21,20 @@ function nearPrefix(word: string, q: string) {
     || (tail.length > 0 && tail.slice(1).startsWith(rest.slice(1)))
     || (rest.length > 1 && tail.startsWith(rest[1] + rest[0] + rest.slice(2)));
 }
+/** "CA", "ca" or "California" -> "CA". Anything else is a name search. */
+export function stateFromSearch(search: string): string | null {
+  const text = search.trim();
+  if (/^[a-z]{2}$/i.test(text) && STATE_CODES.has(text.toUpperCase())) return text.toUpperCase();
+  const name = normalize(text);
+  if (name.length < 4) return null;
+  for (const code of STATE_CODES) if (normalize(stateLabel(code)) === name) return code;
+  return null;
+}
+
 export function sellingMatches(agents: SellingAgent[], search: string) {
+  // "Who has California?" Typing a state lists the agents who hold it.
+  const state = stateFromSearch(search);
+  if (state) return agents.filter(a => (a.states ?? []).includes(state)).sort((a,b) => a.name.localeCompare(b.name));
   const terms = normalize(search).split(" ").filter(Boolean);
   const score = (a: SellingAgent) => {
     const words = normalize(a.name + " " + (a.agent_code ?? "")).split(" ");
@@ -49,16 +63,21 @@ export function SellingAgentPicker({ userId, onSelect }: { userId: string; onSel
     },
   });
   const matches = sellingMatches(roster.data ?? [], search);
+  const state = stateFromSearch(search);
   return <div className="space-y-2">
-    <Label htmlFor="jv-agent">Selling agent</Label>
-    <Input id="jv-agent" autoFocus autoComplete="off" placeholder="Type a first or last name" value={search} onChange={e => setSearch(e.target.value)} />
+    <Label htmlFor="jv-agent">Licensed agent who writes it</Label>
+    <Input id="jv-agent" autoFocus autoComplete="off" placeholder="Type the client's state (CA) or a name" value={search} onChange={e => setSearch(e.target.value)} />
     {roster.isLoading ? <p role="status">Loading selling agents…</p> : roster.isError
       ? <Button variant="outline" onClick={() => void roster.refetch()}>Retry selling-agent list</Button>
       : <div className="max-h-64 overflow-y-auto rounded-md border">
         {matches.map(a => <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 px-3 text-left hover:bg-muted focus-visible:bg-muted" key={a.agent_id} onClick={() => onSelect(a)}>
-          <span>{a.name}</span><small className="text-muted-foreground">{a.agent_code}</small>
+          <span className="min-w-0"><span className="block">{a.name}</span>
+            <small className="block text-muted-foreground">{a.states?.length ? a.states.join(", ") : "States not on file"}</small></span>
+          <small className="shrink-0 text-muted-foreground">{a.agent_code}</small>
         </button>)}
-        {!matches.length && <p className="p-3 text-sm text-muted-foreground">{search ? "No match. Try part of their first or last name." : "No other selling agents are available."}</p>}
+        {!matches.length && <p className="p-3 text-sm text-muted-foreground">{state
+          ? `Nobody has ${stateLabel(state)} on file yet. Ask the room who holds it, then type their name.`
+          : search ? "No match. Try part of their first or last name, or the client's state." : "No other selling agents are available."}</p>}
       </div>}
   </div>;
 }

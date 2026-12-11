@@ -1,0 +1,94 @@
+/*
+ * Call now (2026-12-09). Motion for the one-person calling screen. Transform and opacity
+ * only, and none of it runs under prefers-reduced-motion.
+ */
+
+.call-now-ring {
+  transition: stroke-dashoffset 600ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.call-now-goal {
+  transition: width 700ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.call-now-dial {
+  position: relative;
+  isolation: isolate;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .call-now-card {
+    animation: call-now-card-in 380ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .call-now-tile {
+    animation: call-now-tile-in 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .call-now-tile:nth-child(2) { animation-delay: 60ms; }
+  .call-now-tile:nth-child(3) { animation-delay: 120ms; }
+  .call-now-tile:nth-child(4) { animation-delay: 180ms; }
+
+  /* The Call button breathes: a ring of the brand colour swells out and fades. */
+  .call-now-dial::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: hsl(var(--primary));
+    animation: call-now-pulse 1.8s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+  }
+
+  .call-now-dial:active {
+    transform: scale(0.97);
+  }
+
+  .call-now-tap {
+    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .call-now-tap:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .call-now-flame {
+    transform-origin: 50% 90%;
+    animation: call-now-flame-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .call-now-ask {
+    animation: call-now-ask 1.2s ease-in-out infinite;
+  }
+
+  .call-now-times {
+    animation: call-now-card-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+}
+
+@keyframes call-now-card-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes call-now-tile-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes call-now-pulse {
+  0% { opacity: 0.55; transform: scale(1); }
+  70% { opacity: 0; transform: scale(1.06, 1.28); }
+  100% { opacity: 0; transform: scale(1.06, 1.28); }
+}
+
+@keyframes call-now-flame-pop {
+  0% { transform: scale(0.6) rotate(-8deg); }
+  60% { transform: scale(1.35) rotate(6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes call-now-ask {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}

@@ -18,6 +18,7 @@ import { SendLinksMenu, TeamStageMark } from "@/components/team/TeamList";
 import { RecruitingSystemPanel } from "@/components/team/RecruitingSystemPanel";
 import { CarrierContractsPanel } from "@/components/team/CarrierContractsPanel";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 
 // The card opens in a portal, outside the page's type floor, so its small text is set at 13px here.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -190,6 +191,7 @@ export function TeamPersonDrawer({ open, onOpenChange, row, onOpenContracting, m
         </SheetHeader>
 
         <div className="mt-4 space-y-4">
+          {agentId ? <IpProduction agentId={agentId} /> : null}
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 p-3">
             <PhoneNumberLink phone={phone} name={name} />
             {text ? <Button asChild size="sm" variant="outline" className="h-11 gap-1.5"><a href={text} {...contactLinkProps(text)}><MessageSquare className="h-4 w-4" aria-hidden />Text</a></Button> : null}

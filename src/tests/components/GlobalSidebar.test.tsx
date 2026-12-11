@@ -41,7 +41,6 @@ vi.mock("@/lib/looseSupabase", () => ({ looseSupabase: { from: vi.fn() } }));
 vi.mock("@/hooks/useIsTouchDevice", () => ({ useIsTouchDevice: () => false }));
 vi.mock("@/hooks/useSoundEffects", () => ({ useSoundEffects: () => ({ playSound: vi.fn() }) }));
 vi.mock("@/components/layout/NotificationBell", () => ({ NotificationBell: () => null }));
-vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
 vi.mock("@/components/onboarding/QuickAddAgentDialog", () => ({ QuickAddAgentDialog: () => null }));
 vi.mock("@/components/dashboard/AddAgentModal", () => ({
   AddAgentModal: ({ trigger }: { trigger?: ReactNode }) => trigger ?? null,

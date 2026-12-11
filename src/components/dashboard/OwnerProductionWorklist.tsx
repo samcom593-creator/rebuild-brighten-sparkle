@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Clock3, ListChecks, TrendingUp } from "lucide-react";
 import type { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 import { ContactRow } from "@/components/dashboard/DashboardContactActions";
-import { useDashboardContacts } from "@/hooks/useDashboardContacts";
+import { isOnTrack, useDashboardContacts } from "@/hooks/useDashboardContacts";
 import { ReassignManagerButton } from "@/components/agents/ReassignManagerButton";
 import { FirstCommissionEditor } from "@/components/dashboard/FirstCommissionEditor";
 import { ProductionFollowUpEditor } from "@/components/dashboard/ProductionFollowUpEditor";
@@ -62,16 +62,24 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
     const timer = window.setInterval(tick, 60_000);
     return () => window.clearInterval(timer);
   }, [hasCheckpointToday]);
-  const rows = (data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
-    .filter((hire) => age === null || Math.min(hire.hire_age, 6) === age)
-    .map((hire) => ({ hire, step: getHireIntervention(hire, data.today, data.production_degraded) })) : [])
-    .sort((a, b) => Number(b.step.urgent) - Number(a.step.urgent)
-      || Number(!!a.hire.inactive_reason) - Number(!!b.hire.inactive_reason)
+  const inView = data ? data.hires.filter((hire) => matchesHireLens(hire, lens))
+    .filter((hire) => age === null || Math.min(hire.hire_age, 6) === age) : [];
+  // Contacts load for the whole view (not just the first three) so an On track mark can
+  // move that agent below the ones who still need attention and pull the next one up.
+  const contacts = useDashboardContacts(viewer, inView.filter((hire) => !hire.inactive_reason).map((hire) => hire.agent_id));
+  // Needs attention → active → marked On track → inactive.
+  const rank = (row: { hire: (typeof inView)[number]; step: { urgent: boolean }; onTrack: boolean }) =>
+    row.hire.inactive_reason ? 3 : row.onTrack ? 2 : row.step.urgent ? 0 : 1;
+  const rows = (data ? inView.map((hire) => ({
+    hire,
+    step: getHireIntervention(hire, data.today, data.production_degraded),
+    onTrack: !hire.inactive_reason && isOnTrack(contacts.data?.[hire.agent_id]),
+  })) : [])
+    .sort((a, b) => rank(a) - rank(b)
       || (a.hire.follow_up_on ?? a.step.checkpoint ?? "9999").localeCompare(b.hire.follow_up_on ?? b.step.checkpoint ?? "9999")
       || a.hire.name.localeCompare(b.hire.name));
 
   const shown = allHires ? rows : rows.slice(0, 3);
-  const contacts = useDashboardContacts(viewer, shown.filter(({ hire }) => !hire.inactive_reason).map(({ hire }) => hire.agent_id));
 
   return (
     <section aria-labelledby="new-agents-heading" className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -135,16 +143,16 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
               )}
               {rows.length === 0 ? <p className="rounded-lg border border-border p-4 text-sm text-muted-foreground">No agents in this view.</p> : (
                 <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Hire worklist">
-                  {shown.map(({ hire, step }) => (
-                    <li key={hire.agent_id} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4",
-                      step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
+                  {shown.map(({ hire, step, onTrack }) => (
+                    <li key={hire.agent_id} data-on-track={onTrack || undefined} className={cn("grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:px-4 motion-safe:transition-colors motion-safe:duration-300",
+                      onTrack ? "border-l-2 border-l-success bg-success/5" : step.urgent && "border-l-2 border-l-warning bg-warning/5")}>
                       <div className="min-w-0">
                         <p className="break-words font-semibold">{hire.name}</p>
                         <p className="text-sm text-muted-foreground">Day {hire.hire_age} · {hire.manager_name ?? "Manager unassigned"}</p>
                       </div>
                       <div className="text-sm">
                         <p className="text-xs font-semibold text-muted-foreground">Next step</p>
-                        <p className={cn(step.urgent && "font-medium")}>{step.detail}</p>
+                        <p className={cn(step.urgent && !onTrack && "font-medium")}>{step.detail}</p>
                         {(hire.first_deal || hire.paid_day) && <p className="mt-0.5 text-xs text-muted-foreground">
                           {[
                             hire.first_deal && `First deal ${displayDate(hire.first_deal)}`,
@@ -152,12 +160,12 @@ export function OwnerProductionWorklist({ query, label, fallback, viewer }: { vi
                           ].filter(Boolean).join(" · ")}
                         </p>}
                         {hire.follow_up_on && (
-                          <p className={cn("mt-0.5 break-words text-xs", hire.follow_up_on <= data.today ? "text-warning" : "text-muted-foreground")}>
+                          <p className={cn("mt-0.5 break-words text-xs", hire.follow_up_on <= data.today && !onTrack ? "text-warning" : "text-muted-foreground")}>
                             Follow-up {displayDate(hire.follow_up_on)} · {hire.follow_up_note}
                           </p>
                         )}
                         {step.checkpoint && !hire.inactive_reason && (
-                          <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", step.urgent ? "text-warning" : "text-muted-foreground")}>
+                          <p className={cn("mt-0.5 flex items-center gap-1.5 text-xs", step.urgent && !onTrack ? "text-warning" : "text-muted-foreground")}>
                             <Clock3 className="size-3.5 shrink-0" aria-hidden />
                             {checkpointLabel(step.checkpoint, data.today, now)}
                           </p>

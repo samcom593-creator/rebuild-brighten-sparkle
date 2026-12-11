@@ -4,8 +4,15 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DailyAwards from "@/pages/DailyAwards";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), download: vi.fn(), rpc: vi.fn() }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "member" }, isAdmin: true }) }));
+const api = vi.hoisted(() => ({ list: vi.fn(), download: vi.fn(), rpc: vi.fn(), admin: true }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "member" }, isAdmin: api.admin }) }));
+// The owner's top earners card is drawn on a canvas; here it is a marker that reports where it sits.
+vi.mock("@/components/awards/TopEarnersPoster", () => ({
+  default: ({ position, posters, onChange }: { position: number; posters: number; onChange: (next: { position: number }) => void }) =>
+    <figure data-testid="top-earners" data-position={position} data-posters={posters}>
+      <button onClick={() => onChange({ position: position + 1 })}>Move later</button>
+    </figure>,
+}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: api.rpc, storage: { from: () => api } } }));
 vi.mock("@/lib/productionPosterImage", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/productionPosterImage")>(), withPosterEdits: async () => new Blob(["edited-image"], { type: "image/png" }) }));
 const day = "2026-11-30";
@@ -18,6 +25,8 @@ function mount(studio = false, search = "") {
 }
 beforeEach(() => {
   cards = [poster];
+  api.admin = true;
+  window.localStorage.clear();
   api.rpc.mockReset().mockResolvedValue({ data: null, error: null });
   api.list.mockReset().mockResolvedValue({ data: [{ name: day + ".json" }], error: null });
   api.download.mockReset().mockImplementation(async (key: string) => ({
@@ -29,6 +38,36 @@ beforeEach(() => {
 });
 
 describe("daily recognition", () => {
+  it("puts the owner's top earners card on the wall and lets the owner move it", async () => {
+    mount();
+    const card = await screen.findByTestId("top-earners");
+    await screen.findByRole("heading", { name: "Agency Growth" });
+    const order = () => [...document.querySelectorAll(".daily-awards__grid > figure")].map(f => f.getAttribute("data-testid") ?? "poster");
+    expect(order()).toEqual(["top-earners", "poster"]);
+    expect(card).toHaveAttribute("data-posters", "1");
+    fireEvent.click(screen.getByRole("button", { name: "Move later" }));
+    await waitFor(() => expect(order()).toEqual(["poster", "top-earners"]));
+    expect(JSON.parse(window.localStorage.getItem("galaxy.awards.top-earners.v1.member")!)).toMatchObject({ position: 1 });
+    // One more press cannot push it past the end of the wall.
+    fireEvent.click(screen.getByRole("button", { name: "Move later" }));
+    expect(screen.getByTestId("top-earners")).toHaveAttribute("data-position", "1");
+  });
+  it("keeps the top earners card off the wall for everyone but the owner", async () => {
+    api.admin = false;
+    mount();
+    await screen.findByRole("heading", { name: "Agency Growth" });
+    expect(screen.queryByTestId("top-earners")).toBeNull();
+  });
+  it("never shows the top earners card on the page the team watches together", async () => {
+    const file = `artwork/weekly/${day}/${"c".repeat(64)}.png`;
+    api.download.mockImplementation(async (key: string) => ({
+      data: key === file ? new Blob(["image"], { type: "image/png" })
+        : { text: async () => JSON.stringify({ day, period: "weekly", stage: "final", cards: [{ ...poster, path: file, leader: true }] }) }, error: null,
+    }));
+    mount(false, "?view=monday");
+    await screen.findByRole("heading", { name: "Agency Growth" });
+    expect(screen.queryByTestId("top-earners")).toBeNull();
+  });
   it.each([false, true])("opens the poster edition by default (studio %s) and downloads its preview bytes", async studio => {
     mount(studio);
     expect(await screen.findByRole("heading", { name: "Agency Growth" })).toBeVisible();

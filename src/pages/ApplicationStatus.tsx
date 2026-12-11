@@ -5,6 +5,7 @@ import { ApplicationConfirmationV2 as ApplicationConfirmation } from "@/componen
 import { NextStepCandidateCard } from "@/components/next-step/NextStepCandidateCard";
 import { useMyNextStep } from "@/components/next-step/useNextStepData";
 import { ApplicantSelfReport } from "@/components/landing/ApplicantSelfReport";
+import { ApplicantAskBot } from "@/components/landing/ApplicantAskBot";
 import { useApplicationStatus } from "@/hooks/useApplicationStatus";
 
 // Public status page — applicants can come back at any time via
@@ -41,6 +42,8 @@ export default function ApplicationStatus() {
               }}
             />
           )}
+          {/* Numbers + the ask-a-question assistant; every ladder email links here (#ask). */}
+          <ApplicantAskBot applicationId={applicationId} />
         </div>
       )}
       <ApplicationConfirmation

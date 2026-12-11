@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -23,6 +24,7 @@ import { differenceInDays, format } from "date-fns";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
+import { RECENTLY_LICENSED_KEY, RECENTLY_LICENSED_LABEL, parseStageParam, recentlyLicensedSince } from "@/lib/licensingProgress";
 
 /**
  * Pre-Licensing Manager
@@ -31,7 +33,7 @@ import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
  */
 
 const STAGES = [
-  { key: "unlicensed", label: "Not Started", color: "bg-slate-500" },
+  { key: "unlicensed", label: "Not Started", color: "bg-muted-foreground/50" },
   { key: "course_purchased", label: "Course Purchased", color: "bg-amber-500" },
   { key: "finished_course", label: "Course Finished", color: "bg-info" },
   { key: "test_scheduled", label: "Exam Scheduled", color: "bg-info" },
@@ -42,6 +44,12 @@ const STAGES = [
 ] as const;
 
 type StageKey = typeof STAGES[number]["key"];
+// "Licensed, last 30 days" is a filter, not a stage a person can be set to: the main list leaves
+// licensed people out, so without it nobody could see who just got their licence.
+type StageFilter = "all" | StageKey | typeof RECENTLY_LICENSED_KEY;
+const STAGE_FILTERS: readonly StageFilter[] = ["all", ...STAGES.map((s) => s.key), RECENTLY_LICENSED_KEY];
+
+const APPLICATION_COLUMNS = "id, first_name, last_name, email, phone, state, status, license_status, license_progress, hiring_scope_at_intake, referral_source, assigned_agent_id, referral_manager_id, recruiter_id, course_purchased_at, course_started_at, exam_scheduled_at, exam_passed_at, licensed_at, last_response_at, last_contacted_at, created_at, updated_at";
 
 function producerType(app: any): string {
   const hay = [app.hiring_scope_at_intake, app.referral_source, app.notes]
@@ -69,7 +77,9 @@ export default function PrelicensingManager() {
   const { user, isAdmin, isManager } = useAuth();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
-  const [stageFilter, setStageFilter] = useState<"all" | StageKey>("all");
+  // Home's Licensing progress card opens this page on one stage: /dashboard/prelicensing?stage=passed_test
+  const [searchParams] = useSearchParams();
+  const [stageFilter, setStageFilter] = useState<StageFilter>(() => parseStageParam(searchParams.get("stage"), STAGE_FILTERS) ?? "all");
   const [stuckOnly, setStuckOnly] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [visibleCount, setVisibleCount] = useState(100);
@@ -94,7 +104,7 @@ export default function PrelicensingManager() {
     queryFn: async () => {
       let q = supabase
         .from("applications")
-        .select("id, first_name, last_name, email, phone, state, status, license_status, license_progress, hiring_scope_at_intake, referral_source, assigned_agent_id, referral_manager_id, recruiter_id, course_purchased_at, course_started_at, exam_scheduled_at, exam_passed_at, licensed_at, last_response_at, last_contacted_at, created_at, updated_at")
+        .select(APPLICATION_COLUMNS)
         .is("terminated_at", null)
         .neq("license_status", "licensed")
         .order("updated_at", { ascending: false })
@@ -113,10 +123,45 @@ export default function PrelicensingManager() {
     staleTime: 60_000,
   });
 
+  // People who became licensed in the last 30 days, under the same manager scope as the list above.
+  // A failed read must never look like "0 newly licensed": the tile and the list both say it did not load.
+  const {
+    data: recentLicensed = [],
+    isError: recentLicensedFailed,
+    error: recentLicensedError,
+    refetch: refetchRecentLicensed,
+  } = useQuery({
+    queryKey: ["prelicensing-recent-licensed", user?.id, currentAgentId, isAdmin, isManager],
+    queryFn: async () => {
+      let q = supabase
+        .from("applications")
+        .select(APPLICATION_COLUMNS)
+        .is("terminated_at", null)
+        .eq("license_status", "licensed")
+        .gte("licensed_at", recentlyLicensedSince())
+        .order("licensed_at", { ascending: false })
+        .limit(500);
+
+      if (!isAdmin && isManager) {
+        if (!currentAgentId) return [];
+        q = q.or(`assigned_agent_id.eq.${currentAgentId},referral_manager_id.eq.${currentAgentId},recruiter_id.eq.${currentAgentId}`);
+      }
+
+      const { data, error } = await q;
+      if (error) throw error;
+      return data || [];
+    },
+    enabled: !!user && (isAdmin || (isManager && !currentAgentLoading)),
+    staleTime: 60_000,
+  });
+
+  const showingRecentLicensed = stageFilter === RECENTLY_LICENSED_KEY;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return apps.filter((a: any) => {
-      if (stageFilter !== "all" && (a.license_progress || "unlicensed") !== stageFilter) return false;
+    const source = showingRecentLicensed ? recentLicensed : apps;
+    return source.filter((a: any) => {
+      if (!showingRecentLicensed && stageFilter !== "all" && (a.license_progress || "unlicensed") !== stageFilter) return false;
       if (q) {
         const hay = `${a.first_name} ${a.last_name} ${a.email} ${a.phone || ""} ${a.state || ""} ${producerType(a)} ${nextStep(a)}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -127,7 +172,7 @@ export default function PrelicensingManager() {
       }
       return true;
     });
-  }, [apps, search, stageFilter, stuckOnly]);
+  }, [apps, recentLicensed, showingRecentLicensed, search, stageFilter, stuckOnly]);
 
   const stageCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -209,7 +254,7 @@ export default function PrelicensingManager() {
       "Hey,\n\nTo move forward with Galaxy you need your life insurance license. Here's the path:\n\n" +
       "1. Start your pre-licensing course (we'll send the link).\n" +
       "2. Finish the course and pass the state exam.\n" +
-      "3. Book your onboarding call once you're licensed.\n\n" +
+      "3. Watch your onboarding video once you're licensed: https://galaxyfinancial.org/welcome\n\n" +
       "Reply here if you're stuck on any step and we'll help.\n\nGalaxy Financial"
     );
     window.location.href = `mailto:?bcc=${emails}&subject=${subject}&body=${body}`;
@@ -306,6 +351,21 @@ export default function PrelicensingManager() {
             <div className="text-xs text-muted-foreground truncate">{stage.label}</div>
           </button>
         ))}
+        <button
+          onClick={() => setStageFilter(RECENTLY_LICENSED_KEY)}
+          className={cn(
+            "p-3 rounded-lg border text-left transition",
+            showingRecentLicensed
+              ? "border-primary bg-primary/10"
+              : "border-border/40 bg-card/50 hover:border-border",
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-emerald-500" />
+            <div className="text-2xl font-bold text-foreground">{recentLicensedFailed ? "–" : recentLicensed.length}</div>
+          </div>
+          <div className="text-xs text-muted-foreground truncate">{recentLicensedFailed ? `${RECENTLY_LICENSED_LABEL}: did not load` : RECENTLY_LICENSED_LABEL}</div>
+        </button>
       </div>
 
       {/* Filters row */}
@@ -359,6 +419,10 @@ export default function PrelicensingManager() {
       {/* List */}
       {isLoading ? (
         <GlassCard className="p-8 text-center text-muted-foreground">Loading…</GlassCard>
+      ) : showingRecentLicensed && recentLicensedFailed ? (
+        <GlassCard className="p-4">
+          <QueryState status="error" label="the newly licensed list" error={recentLicensedError} onRetry={() => void refetchRecentLicensed()} />
+        </GlassCard>
       ) : filtered.length === 0 ? (
         <GlassCard className="p-8 text-center">
           <CheckCircle2 className="h-8 w-8 mx-auto mb-2 text-emerald-400" />
@@ -380,7 +444,7 @@ export default function PrelicensingManager() {
                 new Date(),
                 new Date(a.last_response_at || a.updated_at || a.created_at),
               );
-              const stuck = daysSinceUpdate >= 7;
+              const stuck = daysSinceUpdate >= 7 && a.license_status !== "licensed";
 
               return (
                 <div key={a.id} className="p-3 flex items-center gap-3 hover:bg-muted/20 transition">

@@ -1,4 +1,4 @@
-CREATE OR REPLACE FUNCTION public.agent_player_card(p_agent uuid)
+CREATE OR REPLACE FUNCTION public.agent_player_card_v2(p_agent uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -102,6 +102,8 @@ begin
   return v;
 end;
 $function$;
+revoke all on function public.agent_player_card_v2(uuid) from public,anon;
+grant execute on function public.agent_player_card_v2(uuid) to authenticated;
 
 create or replace function public.owner_daily_hires()
 returns table(day date, hires integer)

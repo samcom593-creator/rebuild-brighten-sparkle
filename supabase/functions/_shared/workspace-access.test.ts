@@ -17,12 +17,31 @@ Deno.test("course access uses the caller's token and accepts only a verified pos
     const r = req({ authorization: "Bearer student-fixture" });
     const denial = await workspaceDenial(r, config, async (url, options) => {
       const headers = new Headers(options?.headers);
-      if (String(url) !== "https://fixture.invalid/rest/v1/rpc/galaxy_workspace_admitted" ||
-          headers.get("authorization") !== "Bearer student-fixture" || headers.get("apikey") !== config.anonKey) throw new Error("Wrong caller");
+      if (headers.get("authorization") !== "Bearer student-fixture" || headers.get("apikey") !== config.anonKey) throw new Error("Wrong caller");
+      if (String(url) === "https://fixture.invalid/rest/v1/rpc/galaxy_session_verified") return new Response("true", { status: 200 });
+      if (String(url) !== "https://fixture.invalid/rest/v1/rpc/galaxy_workspace_admitted") throw new Error("Wrong caller");
       return new Response(body, { status });
     });
     if ((denial?.status ?? 0) !== expected) throw new Error("Incorrect admission");
   }
+});
+Deno.test("an admitted session still needs its emailed sign-in code before workspace data", async () => {
+  for (const [body, status, expected, code] of [["true",200,0,null],["false",200,403,"SIGNIN_CODE_REQUIRED"],["{}",200,503,"ACCESS_UNAVAILABLE"],["null",500,503,"ACCESS_UNAVAILABLE"],["null",401,401,"AUTH_REQUIRED"]] as const) {
+    const calls: string[] = [];
+    const denial = await workspaceDenial(req({ authorization: "Bearer agent-fixture" }), config, async (url) => {
+      calls.push(String(url).split("/rpc/")[1]);
+      return String(url).endsWith("/galaxy_workspace_admitted") ? new Response("true") : new Response(body, { status });
+    });
+    if ((denial?.status ?? 0) !== expected) throw new Error(`Expected ${expected} for ${body}/${status}`);
+    if (code && (await denial!.json()).error?.code !== code) throw new Error(`Expected ${code}`);
+    if (calls.join(",") !== "galaxy_workspace_admitted,galaxy_session_verified") throw new Error(`Calls: ${calls}`);
+  }
+  // A person not admitted is refused before the code is ever asked about.
+  const calls: string[] = [];
+  const pending = await workspaceDenial(req({ authorization: "Bearer agent-fixture" }), config, async (url) => {
+    calls.push(String(url)); return new Response("false");
+  });
+  if (pending?.status !== 403 || calls.length !== 1) throw new Error("Pending applicant asked for a code");
 });
 
 Deno.test("the scheduler's bot token passes the gate; a wrong token still needs sign-in", async () => {

@@ -17318,6 +17318,59 @@
         "unnamed": false,
         "raw": "p_user uuid, p_pause boolean, p_reason text"
       }
+    ],
+    "login_guard_begin": [
+      {
+        "all": [
+          "p_code_hash",
+          "p_device_hash",
+          "p_ip",
+          "p_location",
+          "p_location_label",
+          "p_resend",
+          "p_session",
+          "p_user",
+          "p_user_agent"
+        ],
+        "required": [
+          "p_code_hash",
+          "p_device_hash",
+          "p_ip",
+          "p_location",
+          "p_location_label",
+          "p_session",
+          "p_user",
+          "p_user_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_session uuid, p_device_hash text, p_location text, p_location_label text, p_ip text, p_user_agent text, p_code_hash text, p_resend boolean DEFAULT false"
+      }
+    ],
+    "login_guard_verify": [
+      {
+        "all": [
+          "p_challenge",
+          "p_code_hash",
+          "p_session",
+          "p_user"
+        ],
+        "required": [
+          "p_challenge",
+          "p_code_hash",
+          "p_session",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_session uuid, p_challenge uuid, p_code_hash text"
+      }
+    ],
+    "galaxy_session_verified": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
     ]
   }
 }

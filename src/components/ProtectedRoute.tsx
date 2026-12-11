@@ -6,6 +6,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { AccessDeniedPanel } from "@/components/AccessDeniedPanel";
 import { describeAccessRequirement, safeHomeHref } from "@/lib/accessRequirement";
 
+const SignInCodeGate = lazy(() => import("@/components/auth/SignInCodeGate").then(m => ({ default: m.SignInCodeGate })));
 const ApplicantHome = lazy(() => import("@/components/onboarding/ApplicantHome").then(m => ({ default: m.ApplicantHome })));
 
 interface ProtectedRouteProps {
@@ -38,7 +39,7 @@ export function ProtectedRoute({
   allowPresenters = false,
   allowRoles,
 }: ProtectedRouteProps) {
-  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole, rolesUnavailable, retryRoles, workspacePending, signOut } = useAuth();
+  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole, rolesUnavailable, retryRoles, workspacePending, signOut, signInCode, updateSignInCode, completeSignInCode } = useAuth();
   const location = useLocation();
   const [isPresenter, setIsPresenter] = useState(false);
   const [presenterLoading, setPresenterLoading] = useState(false);
@@ -147,6 +148,20 @@ export function ProtectedRoute({
           </Button>
         </section>
       </main>
+    );
+  }
+
+  if (signInCode) {
+    return (
+      <Suspense fallback={<PageSkeleton fullScreen />}>
+        <SignInCodeGate
+          key={signInCode.challengeId || "rate-limited"}
+          pending={signInCode}
+          onVerified={() => void completeSignInCode?.()}
+          onNewChallenge={(next) => updateSignInCode?.(next)}
+          onSignOut={() => void signOut()}
+        />
+      </Suspense>
     );
   }
 

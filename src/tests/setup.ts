@@ -67,6 +67,19 @@ afterEach(() => {
   cleanup();
 });
 
+// ── Sign-in code check (lockdown 2026-12-08) ────────────────────────────────
+// The auth provider asks login-guard whether this sign-in needs an emailed code. Tests that are not
+// about that screen get "not required"; src/tests/lib/signInCode.test.tsx covers the real module.
+vi.mock("@/lib/signInCode", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/signInCode")>();
+  return {
+    ...actual,
+    checkSignIn: vi.fn(async () => ({ status: "not_required" as const })),
+    resendSignInCode: vi.fn(async () => ({ status: "not_required" as const })),
+    verifySignInCode: vi.fn(async () => ({ status: "verified" as const })),
+  };
+});
+
 // ── Supabase client mock ─────────────────────────────────────────────────────
 // All tests that import @/integrations/supabase/client get this mock by default.
 // Individual tests can override specific methods via vi.mocked().

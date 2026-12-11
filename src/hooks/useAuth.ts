@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, createContext, useContext, ReactNode } from "react";
 import type { User, Session } from "@supabase/supabase-js";
 import { withRequestDeadline } from "@/lib/requestDeadline";
+import type { PendingSignInCode } from "@/components/auth/SignInCodeGate";
 import { setDeploymentDraftUser } from "@/lib/deploymentDrafts";
 import { useIdleSession } from "@/shared/auth/useIdleSession";
 
@@ -86,6 +87,12 @@ interface AuthContextValue {
   /** True when an agents row is linked to this login. A role-agent login without one is an applicant. */
   hasAgentRecord: boolean;
   workspacePending?: boolean;
+  /** Set while this sign-in (new device or region) still needs its emailed code; the workspace stays closed. */
+  signInCode?: PendingSignInCode | null;
+  /** The gate got a fresh code (resend). */
+  updateSignInCode?: (pending: PendingSignInCode) => void;
+  /** The code was accepted: re-run the access checks and open the workspace. */
+  completeSignInCode?: () => Promise<void>;
   /** The mode that decides home screen + nav. Admin always wins; otherwise account_mode, falling back to roles. */
   effectiveMode: AccountMode;
   hasRole: (role: AppRole) => boolean;
@@ -103,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<UserRole[]>([]);
   const [workspacePending, setWorkspacePending] = useState(false);
+  const [signInCode, setSignInCode] = useState<PendingSignInCode | null>(null);
   const [accountMode, setAccountMode] = useState<string | null>(null);
   const [hasAgentRecord, setHasAgentRecord] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -162,9 +170,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (admission.error) throw admission.error;
       setWorkspacePending(admission.data !== true);
       if (admission.data !== true) {
+        setSignInCode(null);
         setRoles([]); setAccountMode(null); setHasAgentRecord(false); setRolesUnavailable(false);
         return;
       }
+      // Lockdown 2026-12-08: a new device or region must enter the emailed code before any workspace read.
+      // The database refuses unverified sessions either way; this only shows the code screen first.
+      const { checkSignIn } = await import("@/lib/signInCode");
+      const signInState = await withRequestDeadline(15_000, "Sign-in check timed out.", () => checkSignIn());
+      if (!isCurrentUserRequest(userId, generation)) return;
+      if (signInState.status === "code_required" || signInState.status === "rate_limited") {
+        setSignInCode(signInState.status === "code_required"
+          ? { challengeId: signInState.challengeId, sentTo: signInState.sentTo, locationLabel: signInState.locationLabel }
+          : { challengeId: "", sentTo: null, locationLabel: null, rateLimited: true });
+        setRoles([]); setAccountMode(null); setHasAgentRecord(false); setRolesUnavailable(false);
+        return;
+      }
+      setSignInCode(null);
       const [roleRead, modeRead] = await withRequestDeadline(8_000, "Account access check timed out.", signal =>
         Promise.all([
           supabase.from("user_roles").select("role").eq("user_id", userId).abortSignal(signal),
@@ -267,6 +289,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRolesUnavailable(false);
       setAccountMode(null);
       setWorkspacePending(false);
+      setSignInCode(null);
       setHasAgentRecord(false);
       setRolesLoading(Boolean(newUserId));
       setIsLoading(true);
@@ -556,6 +579,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isRecruiter,
     accountMode,
     workspacePending,
+    signInCode,
+    updateSignInCode: setSignInCode,
+    completeSignInCode: async () => { if (user) await fetchAccess(user.id); },
     hasAgentRecord,
     effectiveMode,
     hasRole,
@@ -564,7 +590,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     refreshProfile: () => user && fetchProfile(user.id),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [user, session, profile, roles, rolesUnavailable, retryRoles, isFullyLoaded, isAdmin, isManager, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, workspacePending, effectiveMode, signUp, signIn, signOut]);
+  }), [user, session, profile, roles, rolesUnavailable, retryRoles, isFullyLoaded, isAdmin, isManager, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, workspacePending, signInCode, fetchAccess, effectiveMode, signUp, signIn, signOut]);
 
   return React.createElement(
     AuthContext.Provider,

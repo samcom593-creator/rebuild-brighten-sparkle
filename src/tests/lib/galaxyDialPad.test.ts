@@ -32,3 +32,13 @@ describe("call log labels", () => {
     expect(callResultLabel("N", 20).text).toBe("No answer");
   });
 });
+
+describe("call back from a recording (Sam 12-11)", () => {
+  it("hands the number to the dial pad through the link", async () => {
+    const { callBackHref, handedNumber } = await import("@/lib/galaxyDialPad");
+    expect(callBackHref("7153072245")).toBe("/dashboard/dialer?dial=7153072245");
+    expect(handedNumber("?dial=7153072245")).toMatch(/715.*307.*2245/);
+    expect(handedNumber("?dial=12")).toBe("");
+    expect(handedNumber("")).toBe("");
+  });
+});

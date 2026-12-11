@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, Phone, PhoneCall, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPhoneDisplay } from "@/lib/phone";
-import { agoLabel, callResultLabel, typedPhone10 } from "@/lib/galaxyDialPad";
+import { agoLabel, callResultLabel, handedNumber, typedPhone10 } from "@/lib/galaxyDialPad";
 
 /** One of the agent's own recent calls, as galaxy_my_dialer_recent_calls() returns it. Do-not-call numbers never come back. */
 export type RecentCall = {
@@ -34,7 +34,7 @@ type Props = {
  * Every number is checked against our do-not-call records first; the dialer checks its own lists and the calling hours.
  */
 export function GalaxyDialPad({ onDial, dialing, now }: Props) {
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(() => (typeof window === "undefined" ? "" : handedNumber(window.location.search)));
   const [said, setSaid] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [all, setAll] = useState(false);
@@ -82,6 +82,7 @@ export function GalaxyDialPad({ onDial, dialing, now }: Props) {
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <PhoneCall className="size-4" aria-hidden />}Call
         </button>
       </form>
+      {typed && !said && typed === handedNumber(typeof window === "undefined" ? "" : window.location.search) ? <p className="gdp__note" role="status">Number ready from your recording. Tap Call.</p> : null}
       {said ? <p className="gdp__said" role="alert">{said}</p> : null}
       <div className="gdp__recent">
         <p className="gdp__label"><RotateCcw className="size-3.5" aria-hidden />My calls · tap to call back</p>

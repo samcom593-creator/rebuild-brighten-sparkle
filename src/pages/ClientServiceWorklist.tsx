@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
@@ -63,7 +63,7 @@ function localInput(iso: string) {
   return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-const filters = { all: "All open", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier", team: "Overdue through me" } as const;
+const filters = { all: "All open", policy: "Policy reviews", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier", team: "Overdue through me" } as const;
 type Filter = keyof typeof filters;
 
 function upcoming(item: Case, now: number) {
@@ -86,7 +86,8 @@ export default function ClientServiceWorklist() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [editing, setEditing] = useState<string>();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(params.get("intent") === "policy" ? "policy" : "all");
   const queryKey = ["client-service-worklist", user?.id];
   const queue = useQuery({ queryKey, enabled: Boolean(user?.id), queryFn: loadWorklist });
   const mutation = useMutation({
@@ -112,12 +113,14 @@ export default function ClientServiceWorklist() {
   const oversight = queue.data?.oversight;
   const counts = {
     all: cases.length,
+    policy: cases.filter((item) => item.intent === "policy").length,
     due: cases.filter((item) => dueNow(item, now)).length,
     booked: cases.filter((item) => upcoming(item, now)).length,
     verify: cases.filter(needsCarrier).length + deals.length,
     team: oversight?.total ?? 0,
   };
   const visibleCases = cases.filter((item) => {
+    if (filter === "policy") return item.intent === "policy";
     if (filter === "due") return dueNow(item, now);
     if (filter === "booked") return upcoming(item, now);
     if (filter === "verify") return needsCarrier(item);

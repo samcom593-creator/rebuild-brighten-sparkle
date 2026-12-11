@@ -25,7 +25,7 @@ export default function ClientService() {
   const requested = params.get("intent");
   const intent: Intent = requested === "application" || requested === "coverage" ? requested : "policy";
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [callbackOpen, setCallbackOpen] = useState(false);
+  const [callbackOpen, setCallbackOpen] = useState(requested === "policy" && params.get("source") === "book");
   const [state, setState] = useState("");
   const [config, setConfig] = useState<{ state: string; result: ServiceConfig | null }>();
   const [submitting, setSubmitting] = useState(false);
@@ -162,7 +162,7 @@ export default function ClientService() {
 
         {showCallback && (
           <form id="client-service-callback" onSubmit={requestCallback} onFocus={() => setCallbackOpen(true)} className="grid gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground sm:grid-cols-2 sm:p-7">
-            <h2 className="text-xl font-semibold sm:col-span-2">Request a callback</h2>
+            <h2 className="text-xl font-semibold sm:col-span-2">{intent === "policy" ? "Request a policy review" : "Request a callback"}</h2>
             {sent ? <div role="status" className="space-y-1 sm:col-span-2">
               <p className="font-medium">Your callback request was received.</p>
               <p className="text-sm text-muted-foreground">{book ? "You can also choose a time above." : "We’ll use the contact details you provided to follow up."}</p>

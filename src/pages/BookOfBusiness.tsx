@@ -1332,6 +1332,7 @@ export default function BookOfBusiness() {
         subtitle="Every policy record across the agency: deals posted in-app, Ethos policies, and historical AgentLink imports."
         actions={
           <>
+            <Button asChild variant="outline" size="sm"><Link to="/client-service?intent=policy&source=book">Review invitation form</Link></Button>
             <Button
               variant="outline"
               size="sm"

@@ -387,3 +387,28 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs__soldcheck { display: grid; justify-items: center; gap: 0.7rem; margin-top: 0.4rem; padding: 0.9rem 1.2rem; border: 1px solid hsl(var(--gx-green, 145 72% 45%) / 0.7); border-radius: 1rem; background: hsl(var(--gx-green, 145 72% 45%) / 0.1); color: #fff; text-align: center; }
 .gcs__soldcheck p { margin: 0; font-size: 1rem; font-weight: 700; }
 .gcs__soldcheck b { font-weight: 900; }
+/* Laptop on a call (12-11, "visual bug on the dialer"): the action buttons share the left column with the lead card.
+   At full size Hang up, Bring in help, Hold and the one-tap outcomes wrapped into three rows and squeezed the card until
+   the number was cut in half at 1280x800 and Age, Where, Phone, Lead type and Notes were gone. Desktop keeps them
+   compact (Hang up still the biggest and red), and the card fades out at the bottom instead of slicing a line of text. */
+@media (min-width: 1024px) {
+  .gcs .gcs__person .gcs__row { gap: 0.5rem 0.55rem; padding: 0.65rem 1.5rem 0.7rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn { gap: 0.45rem; padding: 0.6rem 1.05rem; font-size: 0.92rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--hang { padding: 0.7rem 1.45rem; font-size: 1.05rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--quick { padding: 0.42rem 0.85rem; font-size: 0.8rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn > svg { width: 1.1rem; height: 1.1rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--quick > svg { width: 0.95rem; height: 0.95rem; }
+  .gcs .gcs__person .gcs__row .gcs__break { font-size: 0.82rem; }
+  .gcs .gcs__personscroll { gap: 0.6rem; padding: 1rem 1.5rem 0.75rem; }
+  .gcs .gcs__personscroll::after {
+    content: ""; position: sticky; bottom: -0.75rem; flex: none; height: 1.4rem; margin-top: -1.4rem; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, #060606);
+  }
+}
+/* Short laptop screens: the name and number shrink a step so the tiles stay in view without scrolling. */
+@media (min-width: 1024px) and (max-height: 940px) {
+  .gcs .gcs__name { font-size: clamp(1.75rem, 2.7vw, 2.45rem); }
+  .gcs .gcs__number { margin-top: 0; font-size: clamp(1.25rem, 1.9vw, 1.7rem); }
+  .gcs .gcs__timer { font-size: 1.5rem; }
+  .gcs .gcs__tile { padding: 0.38rem 0.75rem 0.42rem; }
+}

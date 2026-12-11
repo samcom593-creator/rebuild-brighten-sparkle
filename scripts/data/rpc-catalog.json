@@ -9524,6 +9524,16 @@
         "raw": ""
       }
     ],
+    "galaxy_my_dial_pulse": [
+      {
+        "all": [
+          "p_campaign"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_campaign text DEFAULT NULL::text"
+      }
+    ],
     "galaxy_my_dialer_session": [
       {
         "all": [],

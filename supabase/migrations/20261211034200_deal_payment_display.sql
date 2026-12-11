@@ -55,6 +55,16 @@ begin
     from public.pipeline_flip_referrals f join public.deals d on d.id=f.deal_id
     left join public.carriers c on c.id=d.carrier_id
     where f.referrer_agent_id=any(ids) and not (coalesce(lane.licensed,false) and coalesce(lane.ethos,false))
+    union all
+    -- Keep personally submitted legacy deals visible while awaiting a recorded referral payment.
+    -- A carrier becoming active never establishes that the referring agent received a bonus.
+    select x.d,x.seller,x.ap,x.carrier,x.client_name,100::numeric,null::timestamptz,
+           case when x.lost then 'lost' else 'pending' end
+      from e x join public.deals d on d.id::text=x.row_key
+      join public.agents a on a.id=d.agent_id and a.user_id=d.submitted_by_user_id
+      where x.kind='direct' and x.origin='apex_native' and x.seller=any(ids)
+        and not (coalesce(lane.licensed,false) and coalesce(lane.ethos,false))
+        and not exists (select from public.pipeline_flip_referrals f where f.deal_id=d.id)
   ), referral as (
     select x.d, case when x.paid_out_at is null then 'referral_pending' else 'referral' end as kind,
            x.seller,null::uuid as via,count(*)::int as n,sum(x.ap) as ap,x.bonus_usd as rate,sum(x.bonus_usd) as amount

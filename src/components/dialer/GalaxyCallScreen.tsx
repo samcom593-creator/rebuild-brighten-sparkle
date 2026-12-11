@@ -872,6 +872,14 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           {feed.stale ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />This screen is catching up. Your call is not affected.</p> : null}
           {view !== "ended" && view !== "problem" ? <PhoneStrip compact={false} onRing={ringPhone} onRestart={onRestart} /> : null}
           <div className="gcs__body">{body}</div>
+          {/* Phones (Sam 12-10): the call screen scrolls as one column there, so the Hang up in the call card scrolls away
+              while the agent reads the script. This bar sits outside the scroll, above the footer, for the whole call. */}
+          {view === "incall" ? (
+            <div className="gcs__dock" role="group" aria-label="Call controls">
+              <button type="button" className="gcs__mini-btn gcs__mini-btn--hang" onClick={hangUp}><PhoneOff className="size-4" aria-hidden />Hang up</button>
+              {galaxyPhone ? <MuteButton compact /> : null}
+            </div>
+          ) : null}
           {showFoot ? (
             <footer className="gcs__foot">
               <span>{callsTaken} {callsTaken === 1 ? "call" : "calls"} this session</span>

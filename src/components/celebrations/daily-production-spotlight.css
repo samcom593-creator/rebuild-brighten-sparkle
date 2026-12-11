@@ -95,7 +95,7 @@
 .daily-spotlight-ranks li {
   display: grid; grid-template-columns: 2ch minmax(0, 1fr) max-content; align-items: center;
   gap: .65rem; min-height: 2.75rem; padding: .45rem .65rem; text-align: left;
-  border: 1px solid hsl(0 0% 27%); border-radius: .3rem; background: hsl(0 0% 7% / .96);
+  border: 1px solid hsl(0 0% 27%); border-radius: .3rem; background: hsl(350 40% 6% / .96);
   font-variant-numeric: tabular-nums; line-height: 1.1;
 }
 .daily-spotlight-ranks b { overflow-wrap: anywhere; }

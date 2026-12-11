@@ -7735,14 +7735,6 @@
         "raw": ""
       }
     ],
-    "fn_post_policy_issued_congrats": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "fn_post_unlicensed_digest": [
       {
         "all": [
@@ -9342,6 +9334,16 @@
         "raw": "p_user text, p_lead jsonb"
       }
     ],
+    "galaxy_dialer_can_supervise": [
+      {
+        "all": [
+          "p_dialer_user"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_dialer_user text DEFAULT NULL::text"
+      }
+    ],
     "galaxy_dialer_event": [
       {
         "all": [
@@ -9360,6 +9362,76 @@
         ],
         "unnamed": false,
         "raw": "p_user text, p_event text, p_message text, p_lead_id text, p_counter integer"
+      }
+    ],
+    "galaxy_dialer_live_floor": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dialer_merge_answer": [
+      {
+        "all": [
+          "p_id",
+          "p_join"
+        ],
+        "required": [
+          "p_id",
+          "p_join"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_join boolean"
+      }
+    ],
+    "galaxy_dialer_merge_ask": [
+      {
+        "all": [
+          "p_agent",
+          "p_lead_first",
+          "p_lead_state"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p_lead_first text DEFAULT NULL::text, p_lead_state text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_dialer_merge_cancel": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "galaxy_dialer_merge_status": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "galaxy_dialer_phone_failed": [
+      {
+        "all": [
+          "p_reason"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_reason text DEFAULT NULL::text"
       }
     ],
     "galaxy_free_sales_course": [
@@ -9422,6 +9494,44 @@
         "required": [],
         "unnamed": false,
         "raw": "p_earners uuid[] DEFAULT NULL::uuid[]"
+      }
+    ],
+    "galaxy_my_dialer_dial_check": [
+      {
+        "all": [
+          "p_phone"
+        ],
+        "required": [
+          "p_phone"
+        ],
+        "unnamed": false,
+        "raw": "p_phone text"
+      }
+    ],
+    "galaxy_my_dialer_merge_asks": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_recent_calls": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dial_pulse": [
+      {
+        "all": [
+          "p_campaign"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_campaign text DEFAULT NULL::text"
       }
     ],
     "galaxy_my_dialer_session": [
@@ -16970,6 +17080,36 @@
         "raw": ""
       }
     ],
+    "galaxy_owner_dialer_pool": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_seat_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_seat_inactive": [
+      {
+        "all": [
+          "p_inactive",
+          "p_user_id"
+        ],
+        "required": [
+          "p_inactive",
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid, p_inactive boolean"
+      }
+    ],
     "galaxy_owner_dialer_seat": [
       {
         "all": [
@@ -16982,6 +17122,18 @@
         ],
         "unnamed": false,
         "raw": "p_user_id uuid, p_on boolean"
+      }
+    ],
+    "galaxy_dialer_report_issue": [
+      {
+        "all": [
+          "p_text"
+        ],
+        "required": [
+          "p_text"
+        ],
+        "unnamed": false,
+        "raw": "p_text text"
       }
     ],
     "galaxy_owner_dialer_campaign": [
@@ -17089,6 +17241,82 @@
         "required": [],
         "unnamed": false,
         "raw": "p_cashapp_name text DEFAULT NULL::text"
+      }
+    ],
+    "private_deal_slack_recipient": [
+      {
+        "all": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "required": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_deal uuid, p_kind text, p_installation uuid"
+      }
+    ],
+    "owner_lead_review": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_record_lead_economics": [
+      {
+        "all": [
+          "p_evidence",
+          "p_month",
+          "p_net_receipts",
+          "p_spend",
+          "p_user"
+        ],
+        "required": [
+          "p_evidence",
+          "p_month",
+          "p_net_receipts",
+          "p_spend",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_month date, p_spend numeric, p_net_receipts numeric, p_evidence text"
+      }
+    ],
+    "owner_review_lead_case": [
+      {
+        "all": [
+          "p_key",
+          "p_reason",
+          "p_user"
+        ],
+        "required": [
+          "p_key",
+          "p_reason",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_reason text, p_key text"
+      }
+    ],
+    "owner_set_lead_review": [
+      {
+        "all": [
+          "p_pause",
+          "p_reason",
+          "p_user"
+        ],
+        "required": [
+          "p_pause",
+          "p_reason",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_pause boolean, p_reason text"
       }
     ]
   }

@@ -468,7 +468,7 @@ export default function DashboardCRM() {
             <p className="basis-full text-sm text-foreground/80">Active means a sale in the last 60 days or on the site in the last 14. Nobody is removed: the others are one tap away.</p>
           </div>
         )}
-        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={mapRows} onOpen={team.openPerson} stateById={activity?.stateById} />
+        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={mapRows} onOpen={team.openPerson} stateById={activity?.stateById} homeId={myAgentId} />
           : rosterStatus === "error" ? <p role="alert">The team map could not load. <Button variant="outline" onClick={() => void rosterQuery.refetch()}>Retry</Button></p>
           : <p role="status">Loading team hierarchy…</p>)}
         {mode === "team" ? (

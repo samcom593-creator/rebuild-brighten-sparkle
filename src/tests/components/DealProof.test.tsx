@@ -15,6 +15,7 @@ const deal = (o: Record<string, unknown>) => ({
 });
 const PAYLOAD = {
   days: 30,
+  unmatched_dialer_sales: [{ seat: "Fixture seat", calls: 2 }],
   totals: { deals: 148, on_record: 78, talked: 6, no_proof: 64, waiting: 2, no_proof_ap: 100082, posted_ap: 223000 },
   agents: [
     agent({ agent_id: "a-jon", name: "Jontay", deals: 46, on_record: 25, no_proof: 21, no_proof_ap: 31679 }),
@@ -37,9 +38,10 @@ describe("DealProof", () => {
   it("says how much of what was posted is on a carrier's record and how much has no proof", async () => {
     show();
     expect(await screen.findByText("Jontay")).toBeInTheDocument();
+    expect(screen.getByText("Fixture seat · 2")).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith("owner_deal_proof", { p_days: 30 });
     expect(screen.getByText(/78 of 148 posted deals are on a\s+carrier's record, 2 are too new to judge/)).toBeInTheDocument();
-    expect(screen.getByTestId("no-proof-summary")).toHaveTextContent("64 posted deals worth $100,082 a year have no proof");
+    expect(screen.getByTestId("no-proof-summary")).toHaveTextContent("64 posted deals worth $100,082 a year have unverified writing or sale details");
     expect(screen.getByText("46 posted, 25 on a carrier's record")).toBeInTheDocument();
     expect(screen.getByText("21 with no proof ($31,679)")).toBeInTheDocument();
     expect(screen.getByText("2 with a call only")).toBeInTheDocument();

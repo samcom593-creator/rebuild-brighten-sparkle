@@ -800,7 +800,7 @@ body, #root {
   100% { background-position: 200% 0; }
 }
 .skeleton-shimmer {
-  background: linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.08) 50%, hsl(var(--muted)) 75%);
+  background: linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--muted-foreground) / 0.08) 50%, hsl(var(--muted)) 75%); /* glass-ok: loading shimmer / gradient text */
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.5s ease-in-out infinite;
 }
@@ -1405,7 +1405,7 @@ header[class*="bg-gradient-to-br"]::after {
 header[class*="bg-gradient-to-br"] h1 {
   font-size: clamp(1.75rem, 4vw, 2.5rem) !important;
   line-height: 1.1 !important;
-  background: linear-gradient(135deg,
+  background: linear-gradient(135deg, /* glass-ok: loading shimmer / gradient text */
     hsl(var(--foreground)) 0%,
     hsl(var(--foreground) / 0.85) 70%);
   -webkit-background-clip: text;
@@ -2283,10 +2283,10 @@ select:focus {
   box-shadow: var(--apex-focus-ring);
 }
 .dark *::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.35);
+  background: hsl(var(--primary) / 0.35);
 }
 .dark *::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.55);
+  background: hsl(var(--primary) / 0.55);
 }
 
 /* ---------- Galaxy Dialer (MP-311): the dialer console. Always black and Galaxy red, in both site themes. ---------- */
@@ -2335,7 +2335,7 @@ select:focus {
   gap: 0.4rem;
   border-radius: 999px;
   border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(255 255 255 / 0.06);
+  background: hsl(356 75% 62% / 0.06);
   padding: 0.3rem 0.7rem;
   font-size: 0.72rem;
   font-weight: 800;
@@ -2416,7 +2416,7 @@ select:focus {
   box-shadow: 0 0 0 0.4rem hsl(var(--gx-red) / 0.14), 0 18px 50px -10px hsl(var(--gx-red) / 0.95);
 }
 .galaxy-dialer .galaxy-dialer__ghost,
-.galaxy-dialer .galaxy-dialer__select { height: 3.4rem; border-color: rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.06); color: #fff; }
+.galaxy-dialer .galaxy-dialer__select { height: 3.4rem; border-color: rgb(255 255 255 / 0.25); background: hsl(356 75% 62% / 0.06); color: #fff; }
 /* Leads line on the start screen and the waiting screen: the dialer's own count. */
 .galaxy-dialer__leads, .gcs__leads {
   margin: 0; max-width: 40rem; border-radius: 0.6rem; border: 1px solid hsl(148 90% 45% / 0.45);
@@ -2438,7 +2438,7 @@ select:focus {
 .gdm__rows { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
 .gdm__row {
   display: grid; grid-template-columns: minmax(7rem, 1.1fr) minmax(0, 2fr) max-content; align-items: center; gap: 0.5rem 0.9rem;
-  border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); padding: 0.5rem 0.75rem;
+  border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.12); background: hsl(356 75% 62% / 0.04); padding: 0.5rem 0.75rem;
 }
 .gdm__row--seat { grid-template-columns: minmax(8rem, 1.3fr) minmax(0, 1.6fr) max-content max-content; }
 .gdm__row--test { border-style: dashed; }
@@ -2519,10 +2519,15 @@ select:focus {
   box-shadow: 0 12px 40px -10px hsl(var(--gx-red) / 0.9);
 }
 .gcs__body { display: flex; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.gcs__dock { display: none; } /* phones only, see the max-width: 1023px block */
 .gcs__center, .gcs__wrap {
-  display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 1.15rem;
+  display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1.15rem;
   padding: 2rem 1.25rem; text-align: center; animation: gcs-in 0.28s ease-out both;
 }
+/* Centred with auto margins, not justify-content: center. When the screen is shorter than the content (a phone at
+   wrap-up), plain centring pushed the top out of reach: "Call ended" and the SOLD tile could not be scrolled to. */
+.gcs__center > :first-child, .gcs__wrap > :first-child { margin-top: auto; }
+.gcs__center > :last-child, .gcs__wrap > :last-child { margin-bottom: auto; }
 @keyframes gcs-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
 .gcs__headline {
   margin: 0; font-size: clamp(2rem, 4.4vw, 3.6rem); font-style: normal; font-weight: 900; line-height: 1.02; letter-spacing: -0.02em; text-transform: none;
@@ -2544,7 +2549,7 @@ select:focus {
 .gcs__btn:focus-visible, .gcs__outcome:focus-visible, .gcs__foot button:focus-visible, .gcs__tabs button:focus-visible, .gcs__back:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .gcs__btn--go { background: hsl(var(--gx-red)); box-shadow: 0 18px 60px -14px hsl(var(--gx-red) / 0.95); animation: gcs-breathe 2.2s ease-in-out infinite; }
 .gcs__btn--hang { background: hsl(var(--gx-red)); box-shadow: 0 14px 44px -14px hsl(var(--gx-red) / 0.9); }
-.gcs__btn--ghost { border-color: rgb(255 255 255 / 0.35); background: rgb(255 255 255 / 0.06); padding: 0.85rem 1.8rem; font-size: 1rem; }
+.gcs__btn--ghost { border-color: hsl(356 75% 72% / 0.47); background: hsl(356 75% 62% / 0.06); padding: 0.85rem 1.8rem; font-size: 1rem; }
 .gcs__btn--small { padding: 0.8rem 1.5rem; font-size: 0.95rem; animation: none; }
 @keyframes gcs-breathe { 50% { box-shadow: 0 18px 80px -8px hsl(var(--gx-red)); } }
 .gcs__ring {
@@ -2575,24 +2580,23 @@ select:focus {
 @keyframes gcs-live { from { box-shadow: 0 0 0 0 hsl(var(--gx-green) / 0.7); } to { box-shadow: 0 0 0 0.7rem hsl(var(--gx-green) / 0); } }
 .gcs__timer { margin-left: auto; font-size: 1.9rem; font-variant-numeric: tabular-nums; letter-spacing: 0; color: hsl(var(--gx-green)); }
 .gcs__name { margin: 0; font-size: clamp(2rem, 3.6vw, 3.2rem); font-style: normal; font-weight: 900; line-height: 1; letter-spacing: -0.02em; text-transform: none; overflow-wrap: anywhere; }
+.gcs__number { margin: 0.35rem 0 0; font-size: clamp(1.5rem, 2.6vw, 2.2rem); font-weight: 900; line-height: 1.1; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: #fff; user-select: all; }
 .gcs__notes { display: grid; gap: 0.35rem; }
 .gcs__notes span, .gcs__callback label span { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: rgb(255 255 255 / 0.65); }
 .gcs__notes textarea, .gcs__callback input {
-  width: 100%; resize: vertical; border-radius: 0.9rem; border: 1px solid rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.06); color: #fff;
+  width: 100%; resize: vertical; border-radius: 0.9rem; border: 1px solid rgb(255 255 255 / 0.25); background: hsl(356 75% 62% / 0.06); color: #fff;
   padding: 0.75rem 0.9rem; font-size: 1rem; color-scheme: dark;
 }
 .gcs__notes textarea:focus, .gcs__callback input:focus { outline: 2px solid hsl(var(--gx-red)); outline-offset: 1px; }
-.gcs__person .gcs__row { flex: 0 0 auto; justify-content: flex-start; margin-top: 0; padding: 0.8rem 1.75rem 1rem; border-top: 1px solid rgb(255 255 255 / 0.14); background: rgb(0 0 0 / 0.35); }
+.gcs__person .gcs__row { flex: 0 0 auto; justify-content: flex-start; margin-top: 0; padding: 0.8rem 1.75rem 1rem; border-top: 1px solid hsl(356 75% 72% / 0.26); background: rgb(0 0 0 / 0.35); }
 .gcs__break { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 700; color: rgb(255 255 255 / 0.85); cursor: pointer; }
 .gcs__break input { width: 1.1rem; height: 1.1rem; accent-color: hsl(var(--gx-red)); }
-.gcs__script { display: flex; min-height: 0; flex-direction: column; border-left: 1px solid hsl(var(--gx-red) / 0.35); background: rgb(255 255 255 / 0.03); }
-.gcs__first { margin: 0; padding: 1rem 1.25rem; border-bottom: 1px solid hsl(var(--gx-red) / 0.35); background: hsl(var(--gx-red) / 0.14); font-size: 1.05rem; line-height: 1.45; }
-.gcs__first b { display: block; margin-bottom: 0.3rem; font-size: 0.72rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em; color: hsl(var(--gx-red)); filter: brightness(1.5); }
+.gcs__script { display: flex; min-height: 0; flex-direction: column; border-left: 1px solid hsl(var(--gx-red) / 0.35); background: hsl(356 75% 62% / 0.03); }
 .gcs__scriptbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0.9rem 1.25rem 1.25rem; }
 .gcs__scripttext { margin: 0; white-space: pre-wrap; font-size: 1rem; line-height: 1.6; color: rgb(255 255 255 / 0.92); }
 /* Lead card: what the agent needs to know about the person, readable at a glance. */
 .gcs__tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0; }
-.gcs__tile { min-width: 0; border-radius: 0.9rem; border: 1px solid rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.06); padding: 0.5rem 0.85rem 0.55rem; }
+.gcs__tile { min-width: 0; border-radius: 0.9rem; border: 1px solid hsl(356 75% 72% / 0.34); background: hsl(356 75% 62% / 0.06); padding: 0.5rem 0.85rem 0.55rem; }
 .gcs__tile--wide { grid-column: 1 / -1; }
 .gcs__tile dt { font-size: 0.68rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em; color: rgb(255 255 255 / 0.62); }
 .gcs__tile dd { margin: 0.15rem 0 0; font-size: clamp(1.15rem, 1.7vw, 1.5rem); font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; }
@@ -2604,14 +2608,14 @@ select:focus {
 .gcs__tile dd small { display: block; margin-top: 0.2rem; font-size: 0.82rem; font-weight: 600; color: rgb(255 255 255 / 0.78); }
 /* Script steps, and the pushback that belongs to the step on screen. */
 .gcs__steps { position: relative; display: flex; flex: 0 0 auto; gap: 0.35rem; overflow-x: auto; padding: 0.7rem 1.25rem 0.2rem; scrollbar-width: none; scroll-behavior: smooth; }
-.gcs__steps button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.4rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.25); padding: 0.3rem 0.8rem 0.3rem 0.35rem; font-size: 0.78rem; font-weight: 800; color: rgb(255 255 255 / 0.78); white-space: nowrap; }
-.gcs__steps button i { display: grid; width: 1.35rem; height: 1.35rem; place-items: center; border-radius: 999px; background: rgb(255 255 255 / 0.14); font-style: normal; font-size: 0.72rem; font-weight: 900; }
+.gcs__steps button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 0.4rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.37); padding: 0.3rem 0.8rem 0.3rem 0.35rem; font-size: 0.78rem; font-weight: 800; color: rgb(255 255 255 / 0.78); white-space: nowrap; }
+.gcs__steps button i { display: grid; width: 1.35rem; height: 1.35rem; place-items: center; border-radius: 999px; background: hsl(356 75% 62% / 0.14); font-style: normal; font-size: 0.72rem; font-weight: 900; }
 .gcs__steps button.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red)); color: #fff; }
 .gcs__steps button.is-on i { background: #fff; color: hsl(var(--gx-red)); }
 .gcs__steps button.is-done i { background: hsl(var(--gx-green)); color: #04130a; }
 .gcs__steptitle { margin: 0 0 0.55rem; font-size: 0.8rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: hsl(var(--gx-red)); filter: brightness(1.5); }
 .gcs__stepnav { display: flex; justify-content: space-between; gap: 0.6rem; margin-top: 1.1rem; }
-.gcs__stepnav button { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.28); padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 800; color: #fff; }
+.gcs__stepnav button { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.4); padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 800; color: #fff; }
 .gcs__stepnav button:disabled { opacity: 0.35; }
 .gcs__stepnav button.is-next { margin-left: auto; border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.16); }
 .gcs__pushback { flex: 0 0 auto; border-top: 1px solid hsl(var(--gx-red) / 0.35); background: rgb(0 0 0 / 0.35); padding: 0.6rem 1.25rem 0.75rem; }
@@ -2623,7 +2627,7 @@ select:focus {
 .gcs__chips--list { max-height: none; overflow: visible; }
 .gcs__chips--list button { font-size: 0.95rem; padding: 0.5rem 1rem; }
 .gcs__chips button.gcs__chips-all { border-style: dashed; color: #fff; }
-.gcs__chips button, .gcs__heard button { border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.25); padding: 0.38rem 0.85rem; font-size: 0.82rem; font-weight: 700; color: rgb(255 255 255 / 0.82); text-align: left; }
+.gcs__chips button, .gcs__heard button { border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.37); padding: 0.38rem 0.85rem; font-size: 0.82rem; font-weight: 700; color: rgb(255 255 255 / 0.82); text-align: left; }
 .gcs__chips button.is-here { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.2); color: #fff; font-weight: 800; }
 .gcs__chips button.is-open { border-color: #fff; background: #fff; color: #060606; }
 .gcs__heard { flex: 0 0 auto; border-bottom: 1px solid hsl(var(--gx-green) / 0.4); background: hsl(var(--gx-green) / 0.12); padding: 0.5rem 1.25rem 0.3rem; animation: gcs-in 0.28s ease-out both; }
@@ -2635,19 +2639,19 @@ select:focus {
 /* After the call: one tap. */
 .gcs__outcomes { display: grid; width: min(100%, 58rem); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; }
 .gcs__outcome {
-  display: grid; gap: 0.2rem; border-radius: 1.1rem; border: 1px solid rgb(255 255 255 / 0.25); background: rgb(255 255 255 / 0.06); color: #fff;
+  display: grid; gap: 0.2rem; border-radius: 1.1rem; border: 1px solid hsl(356 75% 72% / 0.37); background: hsl(356 75% 62% / 0.06); color: #fff;
   padding: 1.15rem 0.9rem; text-align: center; transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 .gcs__outcome b { font-size: 1.15rem; font-weight: 900; font-style: italic; text-transform: uppercase; }
 .gcs__outcome span { font-size: 0.8rem; color: rgb(255 255 255 / 0.7); }
-.gcs__outcome:hover { transform: translateY(-3px); border-color: #fff; background: rgb(255 255 255 / 0.12); }
+.gcs__outcome:hover { transform: translateY(-3px); border-color: #fff; background: hsl(356 75% 62% / 0.12); }
 .gcs__outcome:active { transform: scale(0.96); }
 .gcs__outcome--win { border-color: hsl(var(--gx-green) / 0.8); background: hsl(var(--gx-green) / 0.16); }
 .gcs__outcome--win b { color: hsl(var(--gx-green)); }
 .gcs__outcome--win:hover { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.28); }
 .gcs__outcome--stop { border-color: hsl(var(--gx-red) / 0.8); background: hsl(var(--gx-red) / 0.16); }
 .gcs__outcome--stop:hover { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.3); }
-.gcs__outcome.is-open { border-color: #fff; background: rgb(255 255 255 / 0.14); }
+.gcs__outcome.is-open { border-color: #fff; background: hsl(356 75% 62% / 0.14); }
 .gcs__callback { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 0.9rem; }
 .gcs__callback label { display: grid; gap: 0.35rem; text-align: left; }
 .gcs__foot {
@@ -2656,7 +2660,7 @@ select:focus {
 }
 .gcs__footgap { flex: 1 1 auto; }
 .gcs__foot button { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; padding: 0.3rem 0.7rem; color: rgb(255 255 255 / 0.8); text-transform: uppercase; letter-spacing: 0.06em; }
-.gcs__foot button:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); color: #fff; }
+.gcs__foot button:hover:not(:disabled) { background: hsl(356 75% 62% / 0.1); color: #fff; }
 .gcs__foot button:disabled { opacity: 0.45; }
 @media (prefers-reduced-motion: reduce) {
   .gcs__center, .gcs__wrap, .gcs__call, .gcs__btn--go, .gcs__ring--pulse, .gcs__live i { animation: none; }
@@ -2668,8 +2672,10 @@ select:focus {
   .gcs__call { display: block; overflow-y: auto; }
   .gcs__person, .gcs__personscroll, .gcs__scriptbody { overflow: visible; }
   .gcs__personscroll { flex: none; }
-  .gcs__steps { position: sticky; top: 0; z-index: 2; background: #0b0b0b; padding-bottom: 0.6rem; }
-  .gcs__pushback { position: sticky; bottom: 0; z-index: 2; background: #0b0b0b; }
+  .gcs__steps { position: sticky; top: 0; z-index: 2; background: hsl(350 42% 5%); box-shadow: 0 1px 0 hsl(356 75% 72% / 0.16); padding-bottom: 0.6rem; }
+  .gcs__pushback { position: sticky; bottom: 0; z-index: 2; background: hsl(350 42% 5%); box-shadow: 0 -1px 0 hsl(356 75% 72% / 0.16); }
+  .gcs__dock { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1rem; border-top: 1px solid hsl(356 75% 72% / 0.3); background: hsl(350 42% 5%); }
+  .gcs__dock .gcs__mini-btn--hang { flex: 1 1 auto; justify-content: center; padding: 0.75rem 1rem; font-size: 0.95rem; }
   .gcs__tile dd { font-size: 1.1rem; }
   .gcs__tile dd.gcs__tile-line { white-space: nowrap; font-size: clamp(0.9rem, 4.1vw, 1.1rem); }
   .gcs__script { border-left: 0; border-top: 1px solid hsl(var(--gx-red) / 0.35); }

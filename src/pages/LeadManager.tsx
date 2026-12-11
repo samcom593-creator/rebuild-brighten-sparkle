@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
-import { PrivateAudioPlayer } from "@/components/calls/PrivateAudioPlayer";
+import { LeadRecordingPlayer } from "@/components/leads/LeadRecordingPlayer";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
@@ -28,6 +28,7 @@ import {
   PACK_SIZE_CHOICES, POOL_FLAGS, POOL_TIERS, describeDrop, parseDropRoster, recentRecipients,
   type AgentDropMemory, type DropRecipe, type PoolKey,
 } from "@/lib/leadDropMemory";
+import { LeadUseReview } from "@/components/leads/LeadUseReview";
 import { LeadScoreboard } from "@/components/leads/LeadScoreboard";
 import { DealProof } from "@/components/leads/DealProof";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
@@ -133,7 +134,9 @@ type LeadRecording = {
   id: string; created_at: string; path: string; summary: string | null; sentiment: string | null;
   agent: string | null; lead_name: string | null; state: string | null; tier: string | null; status: string | null;
 };
-type AssignableAgent = { user_id: string; agent_id: string; display_name: string; subagency: string | null; is_live?: boolean };
+type AssignableAgent = { user_id: string; agent_id: string; display_name: string; subagency: string | null; is_live?: boolean;
+  /** Why this agent cannot take a pack today (Inactive, Terminated...). Null when they can. Only the main drop picker asks for these. */
+  held_reason?: string | null };
 type RecentBundle = {
   bundle_id: string; name: string; note: string | null; created_at: string; archived_at: string | null;
   live_items: number; sold: number; under_9mo: number; resold: boolean;
@@ -174,9 +177,9 @@ class UnconfirmedDrop extends Error {
 
 const ROSTER_CACHE_KEY = "lead-agent-roster-v2"; // v2: rows carry is_live
 
-function readRosterCache(userId: string): AssignableAgent[] | null {
+function readRosterCache(userId: string, includeHeld = false): AssignableAgent[] | null {
   try {
-    const raw = localStorage.getItem(`${ROSTER_CACHE_KEY}:${userId}`);
+    const raw = localStorage.getItem(`${ROSTER_CACHE_KEY}${includeHeld ? ":all" : ""}:${userId}`);
     if (!raw) return null;
     const rows = JSON.parse(raw) as AssignableAgent[];
     const sound = Array.isArray(rows) && rows.length > 0
@@ -187,9 +190,9 @@ function readRosterCache(userId: string): AssignableAgent[] | null {
   }
 }
 
-function writeRosterCache(userId: string, rows: AssignableAgent[]) {
+function writeRosterCache(userId: string, rows: AssignableAgent[], includeHeld = false) {
   try {
-    localStorage.setItem(`${ROSTER_CACHE_KEY}:${userId}`, JSON.stringify(rows));
+    localStorage.setItem(`${ROSTER_CACHE_KEY}${includeHeld ? ":all" : ""}:${userId}`, JSON.stringify(rows));
   } catch {
     return; // storage unavailable (private window) — the roster just won't survive reloads
   }
@@ -197,17 +200,19 @@ function writeRosterCache(userId: string, rows: AssignableAgent[]) {
 
 // Both pickers use the last successful roster for the current account when a
 // live read fails. Ordinary reads and retries use the SDK's session lifecycle.
-function useAgentRoster() {
+// includeHeld (Sam 2026-12-10: "search and add every agent"): also list agents who cannot take a pack
+// today, each with the reason, so the owner can find anyone and turn them back on.
+function useAgentRoster(includeHeld = false) {
   const { user } = useAuth();
   const userId = user?.id;
   const q = useQuery<AssignableAgent[]>({
-    queryKey: ["assignable-agents-all", userId],
+    queryKey: ["assignable-agents-all", userId, includeHeld],
     enabled: Boolean(userId),
     queryFn: async () => {
-      const { data, error } = await rpc("lead_assignable_agents", { p_search: null });
+      const { data, error } = await rpc("lead_assignable_agents", includeHeld ? { p_search: null, p_include_held: true } : { p_search: null });
       if (error) throw error;
       const rows = (data as AssignableAgent[]) ?? [];
-      if (userId) writeRosterCache(userId, rows);
+      if (userId) writeRosterCache(userId, rows, includeHeld);
       return rows;
     },
     retry: 1,
@@ -220,7 +225,7 @@ function useAgentRoster() {
     refetchOnWindowFocus: true,
     refetchInterval: (query) => (query.state.status === "error" ? 20_000 : false),
   });
-  const fallback = useMemo(() => userId ? readRosterCache(userId) ?? [] : [], [userId]);
+  const fallback = useMemo(() => userId ? readRosterCache(userId, includeHeld) ?? [] : [], [userId, includeHeld]);
   const roster = q.data ?? fallback;
   // True when what's on screen is the cached list, not a confirmed live read.
   const degraded = roster.length > 0 && (q.isError || !q.data);
@@ -263,7 +268,7 @@ function AgentDropdown({
   // the grant row that marks them live, so the short list maintains itself.
   // is_live !== false (not === true) so pre-v2 cached rows without the field
   // still render instead of blanking the list.
-  const live = agents.filter((a) => a.is_live !== false);
+  const live = agents.filter((a) => a.is_live !== false && !a.held_reason);
   const expanded = showAll || query.trim().length > 0 || live.length === 0;
   const shown = expanded
     ? agents
@@ -308,13 +313,14 @@ function AgentDropdown({
             {shown.map((a) => (
               <CommandItem
                 key={a.user_id}
-                value={`${a.display_name} ${a.subagency ?? ""} ${hint?.(a) ?? ""}`}
+                value={`${a.display_name} ${a.subagency ?? ""} ${hint?.(a) ?? ""} ${a.held_reason ?? ""}`}
                 onSelect={() => { onPick(a); setOpen(false); }}
                 className="gap-2 py-2.5"
               >
                 <Check className={cn("h-4 w-4 shrink-0", selectedId === a.user_id ? "text-primary opacity-100" : "opacity-0")} />
                 <span className="flex-1 truncate">{a.display_name}</span>
                 {hint?.(a) && <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground" aria-hidden="true">{hint(a)}</span>}
+                {a.held_reason && <span className="lm-held shrink-0">{a.held_reason}</span>}
                 {a.subagency && <span className="shrink-0 text-xs text-muted-foreground">{a.subagency}</span>}
               </CommandItem>
             ))}
@@ -331,6 +337,62 @@ function AgentDropdown({
         </Command>
       </PopoverContent>
     </Popover>
+  );
+}
+
+async function loadFacets(pool: PoolKey): Promise<PoolFacets> {
+  const { data, error } = await rpc("lead_pool_facets", { p_source: pool });
+  if (error) throw error;
+  const f = (data ?? {}) as Partial<PoolFacets>;
+  return { states: f.states ?? [], no_state: f.no_state ?? 0, campaigns: f.campaigns ?? [] };
+}
+
+/** Lead types, as the dialer pool's ReadyMode campaign names spell them (Sam 2026-12-10: "every single lead type ... including americo"). */
+const LEAD_FAMILIES: { key: string; label: string; match: RegExp }[] = [
+  { key: "fex", label: "Final expense", match: /fex|final/i },
+  { key: "vet", label: "Veterans", match: /vet/i },
+  { key: "gen", label: "General", match: /general/i },
+  { key: "ben", label: "Beneficiary", match: /benef/i },
+  { key: "pol", label: "Policyholders", match: /policyholder/i },
+  { key: "mortgage", label: "Mortgage", match: /mortgage/i },
+];
+
+const HELD_TEXT: Record<string, string> = {
+  Inactive: "inactive",
+  Terminated: "terminated",
+  "Marked as left": "marked as left the team",
+  "Merged profile": "a merged profile. Pick their main profile instead",
+  "Hiring record closed": "closed in Hiring. Re-open their hire first",
+};
+const TURN_ON_REASONS = new Set(["Inactive", "Terminated", "Marked as left"]);
+
+// Sam 2026-12-10: "i should be able to search and add every agent". Anyone can be picked; a held agent
+// shows why, and the owner turns them back on in one tap (lead_agent_turn_on, same change as Activate on the roster).
+function HeldAgentPanel({ agent, onTurnedOn }: { agent: AssignableAgent; onTurnedOn: () => void }) {
+  const reason = agent.held_reason ?? "";
+  const first = agent.display_name.split(" ")[0];
+  const turnOn = useMutation({
+    retry: false,
+    networkMode: "always",
+    mutationFn: async () => {
+      const { error } = await rpc("lead_agent_turn_on", { p_user_id: agent.user_id });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => { toast.success(`${agent.display_name} is back on. Drop their pack.`); onTurnedOn(); },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  return (
+    <div className="lm-held-panel" role="status">
+      <p>
+        <b>{agent.display_name}</b> is {HELD_TEXT[reason] ?? reason.toLowerCase()}. A pack can't reach them until they're back on.
+        {TURN_ON_REASONS.has(reason) && <small>Same as Activate on the roster: their portal opens again. Their dialer seat stays as it is.</small>}
+      </p>
+      {TURN_ON_REASONS.has(reason) && (
+        <Button type="button" className="h-11" disabled={turnOn.isPending} onClick={() => turnOn.mutate()}>
+          {turnOn.isPending ? "Turning on…" : `Turn ${first} back on`}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -358,6 +420,7 @@ function LeadWorkQueue() {
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
       <AccessSummary />
+      <LeadUseReview />
       <LeadScoreboard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
@@ -406,7 +469,7 @@ function LeadAssignmentWorkspace() {
 
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   // Shared tap-roster (see useAgentRoster above) — the same list BundleManage taps from.
-  const agentsRoster = useAgentRoster();
+  const agentsRoster = useAgentRoster(true);
   const agents = agentsRoster.roster;
   const agent = agents.find((row) => row.user_id === selectedAgentId);
   const refreshAgents = () => { void agentsRoster.refetch(); };
@@ -516,7 +579,6 @@ function LeadAssignmentWorkspace() {
   });
   const posCarriers = useQuery<{ value: string; label: string }[]>({
     queryKey: ["lead-pos-carriers"],
-    enabled: showPosCarriers,
     queryFn: async () => {
       const { data, error } = await rpc("lead_pos_carriers");
       if (error) throw error;
@@ -576,14 +638,22 @@ function LeadAssignmentWorkspace() {
   // 10-minute snapshot as the counts; cached per pool.
   const facetsQuery = useQuery<PoolFacets>({
     queryKey: ["lead-pool-facets", pool],
-    queryFn: async () => {
-      const { data, error } = await rpc("lead_pool_facets", { p_source: pool });
-      if (error) throw error;
-      const f = (data ?? {}) as Partial<PoolFacets>;
-      return { states: f.states ?? [], no_state: f.no_state ?? 0, campaigns: f.campaigns ?? [] };
-    },
+    queryFn: () => loadFacets(pool),
     staleTime: 10 * 60_000,
   });
+  // The lead-type row reads the dialer pool's campaigns whatever pool is open (same cache entry as that pool's facets).
+  const dialerFacets = useQuery<PoolFacets>({
+    queryKey: ["lead-pool-facets", "dialer"],
+    queryFn: () => loadFacets("dialer"),
+    staleTime: 10 * 60_000,
+  });
+  const families = LEAD_FAMILIES.map((family) => {
+    const hits = (dialerFacets.data?.campaigns ?? []).filter((c) => family.match.test(c.k));
+    return { ...family, names: hits.map((c) => c.k), total: hits.reduce((sum, c) => sum + c.n, 0) };
+  }).filter((family) => family.names.length > 0);
+  const familyOn = (names: string[]) => pool === "dialer" && campaigns.size === names.length && names.every((name) => campaigns.has(name));
+  const pickFamily = (names: string[]) => { selectPool("dialer"); setCampaigns(new Set(names)); };
+  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); };
   const facets = facetsQuery.data ?? { states: [], no_state: 0, campaigns: [] };
   const toggleIn = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (k: string) =>
     setter((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -791,6 +861,7 @@ function LeadAssignmentWorkspace() {
               <RotateCcw className={cn("h-4 w-4", agentsRoster.isFetching && "animate-spin")} />
             </Button>
           </div>
+          {agent?.held_reason && <HeldAgentPanel key={`held-${agent.user_id}`} agent={agent} onTurnedOn={() => void agentsRoster.refetch()} />}
           {/* Sam 2026-12-09: pick an agent -> their dialer login, or Create dialer login. Owner only (hidden for anyone else). */}
           {agent && <DialerLoginPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
           {agent && (
@@ -834,12 +905,24 @@ function LeadAssignmentWorkspace() {
           <span className="lm-step" aria-hidden="true">2</span>
           <div>
             <h2 className="font-semibold">Pick a pool</h2>
-            <p className="text-sm text-muted-foreground">Or jump straight to POS inventory.</p>
+            <p className="text-sm text-muted-foreground">Or jump straight to a lead type.</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
+        </div>
+        <div className="lm-types w-full" role="group" aria-label="Lead types">
+          {posCarriers.data?.map((carrier) => (
+            <Button key={carrier.value} type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers && carrierFlag === `pos_carrier:${carrier.value}`}
+              onClick={() => pickCarrier(carrier.value)}>{carrier.label} policyholders</Button>
+          ))}
+          {families.map((family) => (
+            <Button key={family.key} type="button" variant="outline" className="h-11" aria-pressed={familyOn(family.names)}
+              onClick={() => pickFamily(family.names)} title={family.names.join(", ")}>
+              {family.label}<small>{compactCount(family.total)}</small>
+            </Button>
+          ))}
         </div>
       </section>
 
@@ -1125,7 +1208,7 @@ function LeadAssignmentWorkspace() {
             onChange={(e) => setNote(e.target.value)} className="max-w-md" aria-label="Pack note" />
 
           <Button type="button" data-primary-action size="lg" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
-            disabled={!agent || !validSize || filterProblems.length > 0 || emptyInventory || assign.isPending}
+            disabled={!agent || !!agent.held_reason || !validSize || filterProblems.length > 0 || emptyInventory || assign.isPending}
             onClick={dropPack}>
             <Send className="mr-1.5 h-4 w-4 shrink-0" />
             {assign.isPending ? "Dropping…"
@@ -1711,11 +1794,7 @@ function RecordingsCard() {
               </div>
               {r.summary && <p className="mt-1 text-xs text-muted-foreground">{r.summary}</p>}
               {playing === r.id && (
-                <PrivateAudioPlayer sourceKey={`lead:${r.id}`} resolveSource={async (signal) => {
-                  const { data, error } = await supabase.functions.invoke("lead-recording-url", { body: { recordingId: r.id }, signal });
-                  if (error || !data || typeof data.signedUrl !== "string" || typeof data.expiresInSeconds !== "number") throw new Error("Recording access could not be verified.");
-                  return { signedUrl: data.signedUrl, expiresInSeconds: data.expiresInSeconds };
-                }} playOnLoad />
+                <LeadRecordingPlayer recordingId={r.id} playOnLoad />
               )}
             </div>
           ))

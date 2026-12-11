@@ -32,11 +32,12 @@ describe("LeadScoreboard", () => {
       fn === "lead_scoreboard" ? { data: BOARD, error: null } : { data: { leads_returned: 1631 }, error: null }));
   });
 
-  it("puts leads next to posted sales and names who is wasting them", async () => {
+  it("compares assigned leads with posted sales and explains a fresh-lead pause", async () => {
     show();
     expect(await screen.findByText("Zach")).toBeInTheDocument();
     expect(screen.getByText("2,752 leads, 2 sales from our leads, one per 1,376 leads")).toBeInTheDocument();
-    expect(screen.getByText("Waste of leads")).toBeInTheDocument();
+    expect(screen.getByText(/previously opened numbers available for follow-up/)).toBeInTheDocument();
+    expect(screen.getByText("High use of assigned leads")).toBeInTheDocument();
     expect(screen.getByText("1,275 leads, no sales from our leads")).toBeInTheDocument();
     expect(screen.getByText("368 untouched for 3 days or more")).toBeInTheDocument();
     expect(screen.getByText(/Removed by the rule/)).toBeInTheDocument();
@@ -50,7 +51,7 @@ describe("LeadScoreboard", () => {
     expect(screen.getByText("20 from outside leads")).toBeInTheDocument();
     // Everyone holding leads: Zach 2 + Edwin 6 + Aisha 5 from ours, Edwin 20 + Aisha 3 from outside.
     expect(screen.getByTestId("outside-summary")).toHaveTextContent("posted 23 sales from outside leads and 13 from ours");
-    expect(screen.getByText(/A sale from outside leads does not count/)).toBeInTheDocument();
+    expect(screen.getByText(/A matched sale or completed referral counts as a return/)).toBeInTheDocument();
   });
 
   it("still reads a board from before the split", async () => {

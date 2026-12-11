@@ -65,9 +65,14 @@ const SupabaseHealthBanner = lazy(() =>
 import { initTelemetry } from "@/shared/telemetry/track";
 
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+// MP-311: the Galaxy Dialer line, held above every page once an agent starts it (stay on the call anywhere on the site).
+const GalaxyDialerEngineHost = lazy(() => import("@/components/dialer/GalaxyDialerEngineHost"));
+// MP-311: a teammate on a live call can ask you in; the ask covers whatever page you are on.
+const GalaxyMergeAskListener = lazy(() => import("@/components/dialer/GalaxyMergeAskListener"));
 const SamOnlyRoute = lazy(() => import("@/components/SamOnlyRoute").then((module) => ({ default: module.SamOnlyRoute })));
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { RecruitingShortLink } from "@/components/RecruitingShortLink";
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { legacyRedirectTarget } from "@/lib/legacyRedirect";
 
 initTelemetry();
@@ -408,6 +413,17 @@ function AgentProfileDrawerHost() {
   );
 }
 
+/** Loads the dialer line only once a line is running; every other visit pays for nothing but this check. */
+function DialerLineHost() {
+  const running = useDialerEngine((s) => s.run !== null);
+  if (!running) return null;
+  return (
+    <Suspense fallback={null}>
+      <GalaxyDialerEngineHost />
+    </Suspense>
+  );
+}
+
 function QueryShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
@@ -430,6 +446,12 @@ function QueryShell() {
           openAgentProfile(agentId) and the deep profile slides in over
           whatever page Sam is on. 2026-06-15 directive. */}
       <AgentProfileDrawerHost />
+      <DialerLineHost />
+      {user ? (
+        <Suspense fallback={null}>
+          <GalaxyMergeAskListener userId={user.id} />
+        </Suspense>
+      ) : null}
     </LazyQueryRoot>
   );
 }

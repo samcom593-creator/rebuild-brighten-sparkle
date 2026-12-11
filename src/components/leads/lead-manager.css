@@ -95,7 +95,7 @@
   inset: 0.6rem auto 0.6rem 0;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: hsl(var(--muted-foreground) / 0.4);
+  background: hsl(356 92% 60% / 0.55);
 }
 .lm-row[data-state="on"]::before { background: hsl(145 90% 47%); box-shadow: 0 0 10px hsl(145 90% 47% / 0.6); }
 .lm-row[data-state="off"]::before { background: hsl(var(--primary)); }
@@ -180,3 +180,11 @@
   .lm-stat, .lm-pool { transition: none; }
   .lm-stat:hover, .lm-pool:hover { transform: none; }
 }
+
+/* Held agents in the picker and the one-tap "turn back on" panel (Sam 2026-12-10: search and add every agent). */
+.lm-held { border-radius: 9999px; padding: 0.05rem 0.45rem; font-size: 0.68rem; font-weight: 700; color: hsl(356 92% 70%); background: hsl(var(--primary) / 0.14); }
+.lm-held-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border: 1px solid hsl(var(--primary) / 0.45); border-radius: 0.75rem; background: hsl(var(--primary) / 0.08); padding: 0.75rem 0.9rem; font-size: 0.875rem; }
+.lm-held-panel small { display: block; margin-top: 0.15rem; font-size: 0.75rem; opacity: 0.8; }
+/* Lead-type shortcuts: one tap opens the right pool with that type already picked. */
+.lm-types { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lm-types small { margin-left: 0.35rem; font-size: 0.72rem; font-weight: 700; opacity: 0.75; font-variant-numeric: tabular-nums; }

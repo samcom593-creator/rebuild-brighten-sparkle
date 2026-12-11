@@ -1,13 +1,15 @@
 /* Galaxy Dialer, Dec 10 additions: full screen, objection search, Bring in help, My numbers. Red brand, green money, no grey. */
 
-/* Full screen: the section becomes the whole display. */
-.galaxy-dialer:fullscreen { background: #060606; --gd-fill: calc(100vh - 3.6rem); }
-.galaxy-dialer:fullscreen .galaxy-dialer__stage { height: var(--gd-fill); }
+/* Full screen: the whole document goes full screen and the section covers it. The line (.gde) sits outside the section,
+   so making the section alone full screen would hide the call. */
+.galaxy-dialer--full { position: fixed; inset: 0; z-index: 9000; border-radius: 0; border: 0; background: #060606; --gd-fill: calc(100vh - 3.6rem); }
+.galaxy-dialer--full .galaxy-dialer__stage { height: var(--gd-fill); }
+:root.gd-full .apex-main-canvas, :root.gd-full .galaxy-workspace main.apex-main-canvas { isolation: auto; }
 .galaxy-dialer__pill--btn { cursor: pointer; }
 .galaxy-dialer__pill--btn:hover, .galaxy-dialer__pill--btn:focus-visible { border-color: #fff; color: #fff; }
 
 /* Objection search in the pushback box. */
-.gcs__find { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.45rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.3rem 0.75rem; color: rgb(255 255 255 / 0.7); }
+.gcs__find { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.45rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.42); background: #0a0305; padding: 0.3rem 0.75rem; color: rgb(255 255 255 / 0.7); }
 .gcs__find:focus-within { border-color: hsl(var(--gx-red)); }
 .gcs__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 0.92rem; font-weight: 700; color: #fff; }
 .gcs__find input::placeholder { color: rgb(255 255 255 / 0.45); font-weight: 600; }
@@ -24,7 +26,7 @@
 .gbi__head { display: flex; align-items: center; justify-content: space-between; }
 .gbi__head b { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; font-weight: 900; }
 .gbi__x { display: inline-flex; border-radius: 50%; padding: 0.3rem; color: rgb(255 255 255 / 0.7); }
-.gbi__x:hover { background: rgb(255 255 255 / 0.12); color: #fff; }
+.gbi__x:hover { background: hsl(356 75% 62% / 0.12); color: #fff; }
 .gbi__find { display: flex; align-items: center; gap: 0.45rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.7rem; color: rgb(255 255 255 / 0.7); }
 .gbi__find:focus-within { border-color: hsl(var(--gx-green)); }
 .gbi__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1rem; font-weight: 700; color: #fff; }
@@ -62,7 +64,7 @@
 .gdm__h small { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: rgb(255 255 255 / 0.7); }
 .gdm__tiles--scroll { max-height: 19rem; overflow-y: auto; padding-right: 0.25rem; scrollbar-width: thin; scrollbar-color: hsl(var(--gx-red) / 0.6) transparent; }
 .gdm__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr)); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
-.gdm__tile { position: relative; display: grid; gap: 0.1rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.04); padding: 0.55rem 0.7rem 0.5rem; color: #fff; }
+.gdm__tile { position: relative; display: grid; gap: 0.1rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: hsl(356 75% 62% / 0.04); padding: 0.55rem 0.7rem 0.5rem; color: #fff; }
 .gdm__tile i { position: absolute; top: 0.6rem; right: 0.6rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.45); }
 .gdm__tile.is-on { border-color: hsl(var(--gx-red) / 0.7); }
 .gdm__tile.is-on i { background: hsl(var(--gx-red)); border-color: hsl(var(--gx-red)); }
@@ -91,6 +93,10 @@
 .gdm__pick-types label { padding: 0.25rem 0.6rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.18); font-size: 0.74rem; font-weight: 800; cursor: pointer; user-select: none; }
 .gdm__pick-types label.is-on { border-color: #39f58f; background: hsl(148 90% 45% / 0.16); color: #39f58f; }
 .gdm__pick-types input { position: absolute; opacity: 0; width: 0; height: 0; }
+.gdm__pick-row { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; width: 100%; }
+.gdm__pick-row > label:first-child { min-width: 7.5rem; }
+.gdm__pick-types label em { margin-left: 0.3rem; font-style: normal; font-weight: 600; color: rgb(255 255 255 / 0.6); }
+.gdm__pick-types label.is-on em { color: #39f58f; }
 .gdm__tile.is-pending { border-style: dashed; }
 .gdm__tile.is-pending i { animation: gdm-blink 0.9s ease-in-out infinite; }
 @keyframes gdm-blink { 50% { opacity: 0.25; } }
@@ -105,11 +111,12 @@
 .gdm__pick-save { padding: 0.4rem 0.85rem; border-radius: 999px; border: 1px solid #39f58f; background: hsl(148 90% 45% / 0.16); color: #39f58f; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .gdm__pick-save:disabled { opacity: 0.5; }
 .gdm__pick-plain { padding: 0.4rem 0.5rem; border: 0; background: none; color: rgb(255 255 255 / 0.75); font-size: 0.78rem; text-decoration: underline; }
+.gdm__pick-error { margin: 0.5rem 0 0; color: hsl(356 92% 72%); font-size: 0.8rem; font-weight: 600; }
 .galaxy-dialer__label { font-size: 0.75rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.6); }
 
 /* Floor stats strip at the top of Team and leads */
 .gdm__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
-.gdm__stats li { display: grid; gap: 0.05rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.04); padding: 0.55rem 0.75rem; }
+.gdm__stats li { display: grid; gap: 0.05rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: hsl(356 75% 62% / 0.04); padding: 0.55rem 0.75rem; }
 .gdm__stats b { font-size: 1.45rem; font-weight: 900; line-height: 1.05; color: #fff; font-style: italic; }
 .gdm__stats span { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.62); }
 .gdm__stats li.is-live { border-color: #39f58f; background: hsl(148 90% 45% / 0.1); }
@@ -118,7 +125,7 @@
 .gdm__pick-quick small { font-size: 0.74rem; font-weight: 700; color: rgb(255 255 255 / 0.7); margin-right: auto; }
 /* Lead type pills on the start screen, with the dialer's own count per type */
 .galaxy-dialer__types { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.galaxy-dialer__type { display: inline-grid; justify-items: start; gap: 0; padding: 0.4rem 0.8rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.04); color: rgb(255 255 255 / 0.8); font: inherit; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
+.galaxy-dialer__type { display: inline-grid; justify-items: start; gap: 0; padding: 0.4rem 0.8rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.22); background: hsl(356 75% 62% / 0.04); color: rgb(255 255 255 / 0.8); font: inherit; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
 .galaxy-dialer__type b { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.02em; }
 .galaxy-dialer__type small { font-size: 0.72rem; font-weight: 700; color: rgb(255 255 255 / 0.6); }
 .galaxy-dialer__type:hover { transform: translateY(-1px); border-color: #fff; }
@@ -127,3 +134,325 @@
 .galaxy-dialer__type.is-off { opacity: 0.55; }
 .galaxy-dialer__calls-link { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0.6rem auto 0; font-size: 0.8rem; font-weight: 700; color: rgb(255 255 255 / 0.78); text-decoration: underline; text-underline-offset: 0.2em; }
 .galaxy-dialer__calls-link:hover { color: #fff; }
+.galaxy-dialer__types--set { margin: 0; padding: 0; list-style: none; }
+li.galaxy-dialer__type { cursor: default; }
+li.galaxy-dialer__type:hover { transform: none; border-color: rgb(255 255 255 / 0.22); }
+li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
+/* Fix my dialer */
+.gfx { position: absolute; inset: auto 0.75rem 0.75rem auto; z-index: 30; width: min(34rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow: auto; display: grid; gap: 0.7rem; border-radius: 1rem; border: 1px solid hsl(var(--gx-red) / 0.7); background: #0b0304; box-shadow: 0 20px 60px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06) inset; padding: 0.9rem 1rem 1rem; color: #fff; }
+.gfx__head { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #ff5a5a; }
+.gfx__x { margin-left: auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); background: none; color: #fff; }
+.gfx__lead { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.72); }
+.gfx__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
+.gfx__btn { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: center; text-align: left; padding: 0.65rem 0.8rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.16); background: hsl(356 75% 62% / 0.04); color: #fff; font: inherit; cursor: pointer; transition: border-color 120ms ease, transform 120ms ease; }
+.gfx__btn:hover:not(:disabled) { border-color: #fff; transform: translateY(-1px); }
+.gfx__btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.gfx__btn > svg { grid-row: 1 / span 2; color: #ff5a5a; }
+.gfx__btn b { font-size: 0.9rem; font-weight: 900; }
+.gfx__btn small { font-size: 0.74rem; line-height: 1.25; color: rgb(255 255 255 / 0.68); }
+.gfx__meter { grid-column: 1 / -1; display: block; height: 0.5rem; margin-top: 0.4rem; border-radius: 999px; background: hsl(356 75% 62% / 0.1); overflow: hidden; }
+.gfx__meter span { display: block; height: 100%; background: linear-gradient(90deg, #39f58f, #ffd13b 70%, #ff5a5a); transition: width 80ms linear; }
+.gfx__tell { display: grid; gap: 0.4rem; }
+.gfx__tell label { display: grid; }
+.gfx__tell label b { font-size: 0.85rem; font-weight: 900; }
+.gfx__tell label small { font-size: 0.74rem; color: rgb(255 255 255 / 0.68); }
+.gfx__tell textarea { width: 100%; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.2); background: hsl(356 75% 62% / 0.05); color: #fff; padding: 0.5rem 0.65rem; font: inherit; font-size: 0.85rem; resize: vertical; }
+.gfx__send { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid #ff5a5a; background: hsl(var(--gx-red) / 0.18); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.gfx__send:disabled { opacity: 0.45; }
+.gfx__said { margin: 0; font-size: 0.85rem; font-weight: 700; color: #39f58f; }
+
+/* Headset and speaker */
+.gad { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid rgb(255 90 90 / 0.35); border-radius: 0.8rem; background: rgb(255 40 40 / 0.06); }
+.gad__head { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: #ff5a5a; }
+.gad__row { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: end; }
+.gad__field { display: grid; gap: 0.25rem; min-width: 0; }
+.gad__field span { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.74rem; font-weight: 800; color: rgb(255 255 255 / 0.75); }
+.gad__field select { width: 100%; min-width: 0; height: 2.4rem; padding: 0 0.6rem; border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.22); background: #120708; color: #fff; font-size: 0.85rem; }
+.gad__test { height: 2.4rem; padding: 0 0.9rem; border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.3); background: transparent; color: #fff; font-weight: 800; font-size: 0.8rem; }
+.gad__test:hover:not(:disabled) { border-color: #fff; }
+.gad__test:disabled { opacity: 0.5; }
+.gad__meter { display: block; height: 0.45rem; border-radius: 99px; background: hsl(356 75% 62% / 0.1); overflow: hidden; }
+.gad__meter span { display: block; height: 100%; background: linear-gradient(90deg, #39f58f, #b6ff5a); transition: width 0.1s linear; }
+.gad__note { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; color: rgb(255 255 255 / 0.8); }
+.gad__note--bad { color: #ffb4b4; }
+.gad__note button { text-decoration: underline; font-weight: 800; color: #fff; }
+.gad__use { justify-self: start; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.55rem 0.95rem; border-radius: 99px; background: #e11d2e; color: #fff; font-weight: 900; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.gad__use:hover { background: #ff2a3d; }
+.gad__how { margin: 0; font-size: 0.76rem; line-height: 1.35; color: rgb(255 255 255 / 0.7); }
+.gad__how b { color: #fff; }
+.gad__note--bad { display: block; line-height: 1.4; }
+
+.gdm__find { width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.65rem 0.85rem; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red) / 0.45); background: hsl(350 40% 5%); color: #fff; font-size: 0.95rem; }
+.gdm__find:focus { outline: 2px solid hsl(var(--gx-red)); outline-offset: 1px; }
+.gdm__pool { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.25rem 0 0.75rem; padding: 0.75rem 0.9rem; border-radius: 0.7rem; border: 1px solid hsl(var(--gx-red) / 0.45); }
+.gdm__pool.is-on { border-color: hsl(142 70% 45% / 0.6); background: hsl(142 70% 45% / 0.08); }
+.gdm__pool.is-off { background: hsl(var(--gx-red) / 0.12); }
+.gdm__pool p { margin: 0; font-size: 0.85rem; }
+.gdm__pool p b { display: block; font-size: 0.95rem; }
+.gdm__switch.is-ask { background: hsl(var(--gx-red)); color: #fff; }
+
+/* Dial pad: type a number or call someone back (Sam, 2026-12-10). Shown while paused. */
+.gdp { display: grid; gap: 0.7rem; width: min(30rem, 100%); margin-top: 0.4rem; text-align: left; animation: gcs-in 0.2s ease-out both; }
+.gdp__type { display: flex; align-items: center; gap: 0.5rem; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 0.8rem; background: #0a0305; padding: 0.35rem 0.4rem 0.35rem 0.8rem; color: rgb(255 255 255 / 0.75); }
+.gdp__type:focus-within { border-color: hsl(var(--gx-green)); box-shadow: 0 0 0 3px hsl(var(--gx-green) / 0.2); }
+.gdp__type input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1.1rem; font-weight: 800; letter-spacing: 0.02em; color: #fff; }
+.gdp__type input::placeholder { color: rgb(255 255 255 / 0.5); font-weight: 600; }
+.gdp__call { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 0.6rem; background: hsl(var(--gx-green)); padding: 0.55rem 1rem; font-weight: 900; color: #04140a; transition: transform 0.12s ease, filter 0.12s ease; }
+.gdp__call:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+.gdp__call:disabled { opacity: 0.45; cursor: not-allowed; }
+.gdp__said { margin: 0; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.18); padding: 0.45rem 0.7rem; font-size: 0.9rem; font-weight: 700; color: #fff; }
+.gdp__recent { display: grid; gap: 0.35rem; }
+.gdp__label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.7); }
+.gdp__note { margin: 0; font-size: 0.88rem; color: rgb(255 255 255 / 0.7); }
+.gdp__recent ul { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow-y: auto; }
+.gdp__person { display: flex; width: 100%; align-items: center; gap: 0.6rem; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 0.7rem; background: hsl(356 75% 62% / 0.04); padding: 0.5rem 0.7rem; color: #fff; text-align: left; transition: border-color 0.12s ease, background 0.12s ease, transform 0.12s ease; }
+.gdp__person:hover:not(:disabled) { border-color: hsl(var(--gx-green) / 0.8); background: hsl(var(--gx-green) / 0.1); transform: translateX(2px); }
+.gdp__person:disabled { opacity: 0.5; cursor: not-allowed; }
+.gdp__person.is-callback { border-color: hsl(var(--gx-green) / 0.7); background: hsl(var(--gx-green) / 0.12); }
+.gdp__who { display: grid; flex: 1; min-width: 0; }
+.gdp__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.98rem; font-weight: 900; }
+.gdp__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; color: rgb(255 255 255 / 0.7); }
+.gdp__tag { flex: none; border-radius: 999px; background: hsl(var(--gx-green)); padding: 0.15rem 0.55rem; font-size: 0.72rem; font-style: normal; font-weight: 900; color: #04140a; }
+.gdp__go { display: inline-flex; flex: none; border-radius: 50%; background: hsl(var(--gx-red)); padding: 0.45rem; color: #fff; }
+.gdp__more { justify-self: start; border-radius: 0.5rem; padding: 0.25rem 0.5rem; font-size: 0.85rem; font-weight: 800; color: hsl(var(--gx-green)); }
+.gdp__more:hover { background: hsl(var(--gx-green) / 0.12); }
+.gdp__tag--plain { background: hsl(356 75% 62% / 0.12); color: #fff; }
+.gdp__tag--warm { background: hsl(var(--gx-green) / 0.25); color: hsl(var(--gx-green)); }
+.gdp__tag--cut { background: hsl(var(--gx-red)); color: #fff; }
+.gcs__btn--hold { border: 1px solid hsl(356 75% 72% / 0.52); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs__btn--hold:hover { background: hsl(356 75% 62% / 0.14); }
+.gcs__btn--hold.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.3); animation: gcs-breathe 1.6s ease-in-out infinite; }
+.gcs__helper--hold i { background: hsl(var(--gx-red)); }
+/* Galaxy phone (12-10): Mute with a live mic bar, and the phone's own status line. White on black, red when muted. */
+.gcs .gcs__btn.gcs__btn--mute { border: 1px solid hsl(356 75% 72% / 0.52); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs .gcs__btn.gcs__btn--mute:hover:not(:disabled) { background: hsl(356 75% 62% / 0.14); }
+.gcs .gcs__btn.gcs__btn--mute.is-on, .gcs .gcs__mini-btn.gcs__mini-btn--mute.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red)); color: #fff; animation: gcs-breathe 1.6s ease-in-out infinite; }
+.gcs__btn--mute:disabled, .gcs__mini-btn--mute:disabled { opacity: 0.5; cursor: not-allowed; }
+.gcs__mic { display: inline-flex; align-items: flex-end; width: 0.4rem; height: 1.1rem; margin-left: 0.15rem; border-radius: 2px; background: hsl(356 75% 62% / 0.16); overflow: hidden; }
+.gcs__mic i { display: block; width: 100%; height: 100%; background: #39f58f; transform-origin: bottom; transition: transform 0.1s linear; }
+.gcs__mini-btn .gcs__mic { height: 0.9rem; }
+.gcs__helper--muted { color: #fff; }
+.gcs__helper--muted i { background: hsl(var(--gx-red)); }
+.gcs__phone { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.gcs__phone button { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: auto; border: 1px solid #fff; border-radius: 999px; background: #fff; padding: 0.25rem 0.75rem; font-size: 0.8rem; font-weight: 900; color: #0a0a0a; }
+.gcs__phone button:hover { background: hsl(var(--gx-red)); border-color: hsl(var(--gx-red)); color: #fff; }
+.gcs__phone--bad { border-color: hsl(var(--gx-red)); }
+.gcs__mini-note.gcs__phone--bad { color: #fff; border-left: 3px solid hsl(var(--gx-red)); padding-left: 0.45rem; }
+
+/* Speed: one-tap voicemail / no answer during a call, number keys on the outcome step (12-10). */
+.gcs__btn--quick { border: 1px solid hsl(356 75% 72% / 0.42); background: hsl(356 75% 62% / 0.05); color: #fff; padding: 0.6rem 1rem; font-size: 0.9rem; animation: none; }
+.gcs__btn--quick:hover { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.14); }
+.gcs__key { display: inline-grid; place-items: center; justify-self: center; min-width: 1.4rem; height: 1.4rem; margin-bottom: 0.2rem; border-radius: 0.35rem; border: 1px solid hsl(356 75% 72% / 0.57); background: hsl(356 75% 62% / 0.08); font: 900 0.8rem/1 ui-monospace, monospace; color: #fff; }
+/* What a past recorded conversation told us. */
+.gcs__known { display: grid; gap: 0.45rem; margin-top: 0.7rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.8rem; background: hsl(var(--gx-green) / 0.08); padding: 0.7rem 0.85rem; color: #fff; }
+.gcs__known > b { font-size: 0.75rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--gx-green)); }
+.gcs__known p { margin: 0; font-size: 0.92rem; line-height: 1.4; }
+.gcs__known ul { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.gcs__known li { border-radius: 999px; background: hsl(var(--gx-green) / 0.22); padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 800; }
+
+/* Owner menu: each seat's day (calls per hour, time bar, what happened). */
+.gdm__today { display: grid; gap: 0.3rem; justify-items: end; white-space: normal; min-width: 11rem; max-width: 17rem; }
+.gdm__today > span:first-child { white-space: nowrap; }
+.gdm__today b { color: #fff; font-weight: 900; }
+.gdm__split { display: flex; width: 100%; height: 0.45rem; overflow: hidden; border-radius: 999px; background: #000; border: 1px solid rgb(255 255 255 / 0.2); }
+.gdm__split i, .gdm__legend i { display: block; height: 100%; }
+.gdm__split--talk { background: hsl(var(--gx-green)); box-shadow: 0 0 8px hsl(var(--gx-green) / 0.7); }
+.gdm__split--wait { background: #fff; }
+.gdm__split--dispo { background: hsl(var(--gx-red)); }
+.gdm__split--pause { background: hsl(var(--gx-red) / 0.38); }
+.gdm__daychips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; }
+.gdm__daychip { font-style: normal; font-size: 0.68rem; font-weight: 800; line-height: 1.2; border-radius: 999px; padding: 0.12rem 0.45rem; border: 1px solid rgb(255 255 255 / 0.3); color: #fff; }
+.gdm__daychip--win { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.18); color: hsl(var(--gx-green)); }
+.gdm__daychip--warn { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.16); }
+.gdm__legend { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0.15rem 0 0.4rem; font-size: 0.7rem; font-weight: 800; color: rgb(255 255 255 / 0.74); }
+.gdm__legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.gdm__legend i { width: 0.8rem; height: 0.45rem; border-radius: 999px; }
+@media (max-width: 640px) {
+  .gdm__today { justify-items: start; max-width: none; min-width: 0; }
+  .gdm__daychips { justify-content: flex-start; }
+}
+
+/* The dialer line, held above every page (GalaxyDialerEngineHost). Over the dialer page's stage there; a bar in the
+   corner everywhere else. The frame inside is never moved, only this box. */
+.gde { --gx-red: 0 78% 46%; --gx-green: 145 72% 45%; position: absolute; z-index: 20; display: flex; flex-direction: column; overflow: hidden; border-radius: 0 0 calc(1.25rem - 1px) calc(1.25rem - 1px); }
+.gde--full { z-index: 9001; border-radius: 0; }
+.gde--dock {
+  position: fixed; top: auto; left: auto; right: 1rem; bottom: 1rem; z-index: 45; width: min(25rem, calc(100vw - 2rem));
+  border-radius: 1rem; border: 1px solid hsl(var(--gx-red) / 0.7); background: #060606;
+  box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+.gde--dock .galaxy-dialer__frame { position: absolute; inset: 0; flex: none; height: 100%; min-height: 0; }
+.gde--dock .gcs { position: relative; inset: auto; }
+.gcs--compact { display: grid; gap: 0.45rem; padding: 0.8rem 2.6rem 0.8rem 0.9rem; background: #060606; overflow: visible; }
+.gcs__mini-fold { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.42); color: #fff; }
+.gcs__mini-fold:hover, .gcs__mini-fold:focus-visible { border-color: #fff; }
+.gcs--folded .gcs__mini-note, .gcs--folded .gcs__mini-row { display: none; }
+.gcs--compact.gcs--incall { background: radial-gradient(90% 120% at 0% 0%, hsl(var(--gx-green) / 0.2), transparent 60%), #060606; }
+.gcs--compact.gcs--wrap { box-shadow: inset 0 0 0 2px hsl(var(--gx-red)); animation: gde-ask 1.4s ease-in-out infinite; }
+@keyframes gde-ask { 50% { box-shadow: inset 0 0 0 2px hsl(var(--gx-red) / 0.35); } }
+.gde--dock:has(.gcs--incall) { border-color: hsl(var(--gx-green)); }
+.gcs__mini-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; margin: 0; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
+.gcs__mini-line b { font-size: 1rem; letter-spacing: 0; text-transform: none; font-weight: 900; }
+.gcs__mini-number { font-size: 0.95rem; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; text-transform: none; color: #fff; user-select: all; }
+.gcs__mini-line .gcs__timer { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 0.95rem; letter-spacing: 0; }
+.gcs__mini-dot { width: 0.55rem; height: 0.55rem; border-radius: 999px; background: hsl(var(--gx-green)); box-shadow: 0 0 10px hsl(var(--gx-green)); animation: galaxy-dialer-pulse 1.6s ease-out infinite; }
+.gcs__mini-dot--wait { background: hsl(var(--gx-red)); box-shadow: 0 0 10px hsl(var(--gx-red)); }
+.gcs__mini-note { margin: 0; font-size: 0.78rem; font-weight: 700; color: rgb(255 255 255 / 0.8); }
+.gcs__mini-note--warn { color: #fff; border-left: 3px solid hsl(var(--gx-red)); padding-left: 0.45rem; }
+.gcs__mini-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.gcs__mini-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.35);
+  background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.45rem 0.8rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.gcs__mini-btn:hover, .gcs__mini-btn:focus-visible { border-color: #fff; }
+.gcs__mini-btn.is-on { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.18); }
+.gcs__mini-btn--hang { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red)); }
+.gcs__mini-btn--go { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.22); }
+.gcs__mini-btn--open { margin-left: auto; border-color: hsl(var(--gx-red)); }
+@media (prefers-reduced-motion: reduce) { .gcs--compact.gcs--wrap, .gcs__mini-dot { animation: none; } }
+/* Phones and tablets: sit above the bottom tab bar (MobileBottomNav, lg:hidden), never on it. */
+@media (max-width: 1023px) { .gde--dock { bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 640px) { .gde--dock { right: 0.5rem; width: calc(100vw - 1rem); } }
+
+/* "Come into my call": the whole screen, on any page, for the teammate being asked. Red alarm, green go. */
+.gma { --gx-red: 0 78% 46%; --gx-green: 145 72% 45%; position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; padding: 1rem;
+  background: radial-gradient(70% 60% at 50% 40%, hsl(var(--gx-red) / 0.45), transparent 70%), rgb(4 2 3 / 0.94); color: #fff; animation: gma-in 0.18s ease-out both; }
+.gma--ask { animation: gma-in 0.18s ease-out both, gma-flash 1.2s ease-in-out infinite; }
+.gma--joining { background: radial-gradient(70% 60% at 50% 40%, hsl(var(--gx-green) / 0.35), transparent 70%), rgb(4 2 3 / 0.94); }
+@keyframes gma-in { from { opacity: 0; transform: scale(1.02); } }
+@keyframes gma-flash { 50% { box-shadow: inset 0 0 0 6px hsl(var(--gx-red) / 0.9); } }
+.gma__card { display: grid; justify-items: center; gap: 0.9rem; width: min(34rem, 100%); text-align: center; }
+.gma__ring { display: grid; place-items: center; width: 7rem; height: 7rem; border-radius: 999px; border: 2px solid hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.2);
+  box-shadow: 0 0 0 0 hsl(var(--gx-red) / 0.7); animation: galaxy-dialer-pulse 1.2s ease-out infinite; }
+.gma__ring--go { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.2); }
+.gma__title { margin: 0; font-size: clamp(1.7rem, 4.5vw, 2.6rem); font-weight: 900; font-style: italic; line-height: 1.05; text-transform: uppercase; letter-spacing: -0.01em; }
+.gma__sub { margin: 0; font-size: 1.05rem; color: rgb(255 255 255 / 0.86); }
+.gma__sub b { color: #fff; }
+.gma__join { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; width: min(22rem, 100%); border-radius: 999px; border: 0; padding: 1.1rem 1.6rem;
+  background: hsl(var(--gx-green)); color: #04140a; font-size: 1.25rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em;
+  box-shadow: 0 0 34px hsl(var(--gx-green) / 0.7); }
+.gma__join:hover, .gma__join:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.gma__no { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.4); padding: 0.6rem 1.1rem; color: #fff; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.85rem; }
+.gma__no:hover, .gma__no:focus-visible { border-color: #fff; }
+.gma__left { margin: 0; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.7); }
+@media (prefers-reduced-motion: reduce) { .gma, .gma--ask, .gma__ring { animation: none; } }
+
+/* Live floor (Sam 12-10: "make tracking agents easy"): one line per signed-in agent, busiest first. */
+.gdl__rows { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.gdl__row { display: grid; grid-template-columns: auto minmax(8rem, 1.2fr) minmax(9rem, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.12); background: hsl(356 75% 62% / 0.03); }
+.gdl__dot { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: rgb(255 255 255 / 0.35); } /* glass-ok: idle status dot, neutral on purpose */
+.gdl__name { font-size: 0.98rem; font-weight: 900; color: #fff; overflow-wrap: anywhere; }
+.gdl__what { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: rgb(255 255 255 / 0.78); }
+.gdl__what em { margin-left: 0.45rem; font-style: normal; font-variant-numeric: tabular-nums; color: #fff; }
+.gdl__nums { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.7rem; font-size: 0.78rem; color: rgb(255 255 255 / 0.7); white-space: nowrap; }
+.gdl__nums b { color: #fff; font-weight: 900; }
+.gdl__sale, .gdl__sale b { color: #39f58f; }
+.gdl__row--call { border-color: #39f58f; background: hsl(148 90% 45% / 0.1); }
+.gdl__row--call .gdl__dot { background: #39f58f; box-shadow: 0 0 8px hsl(148 90% 45% / 0.8); animation: gdl-pulse 1.4s ease-in-out infinite; }
+.gdl__row--call .gdl__what { color: #39f58f; }
+.gdl__row--wait .gdl__dot { background: #fff; }
+.gdl__row--wrap .gdl__dot { background: hsl(var(--gx-red)); }
+.gdl__row.is-look { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.12); }
+.gdl__row.is-look .gdl__what { color: hsl(var(--gx-red)); }
+@keyframes gdl-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .gdl__row--call .gdl__dot { animation: none; } }
+@media (max-width: 640px) {
+  .gdl__row { grid-template-columns: auto 1fr; }
+  .gdl__what, .gdl__nums { grid-column: 2; justify-content: flex-start; }
+}
+/* Seats and Leads fold away under the Live floor. */
+.gdm__fold { border-top: 1px solid rgb(255 255 255 / 0.1); padding-top: 0.4rem; }
+.gdm__fold > summary { cursor: pointer; list-style: none; }
+.gdm__fold > summary::-webkit-details-marker { display: none; }
+.gdm__fold > summary .gdm__h::before { content: "+"; display: inline-block; width: 1.1rem; color: hsl(var(--gx-red)); font-style: normal; }
+.gdm__fold[open] > summary .gdm__h::before { content: "−"; }
+
+/* Laptop on a call (12-11, "visual bug on the dialer"): the action buttons share the left column with the lead card.
+   At full size Hang up, Bring in help, Hold and the one-tap outcomes wrapped into three rows and squeezed the card until
+   the number was cut in half at 1280x800 and Age, Where, Phone, Lead type and Notes were gone. Desktop keeps them
+   compact (Hang up still the biggest and red), and the card fades out at the bottom instead of slicing a line of text. */
+@media (min-width: 1024px) {
+  .gcs .gcs__person .gcs__row { gap: 0.5rem 0.55rem; padding: 0.65rem 1.5rem 0.7rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn { gap: 0.45rem; padding: 0.6rem 1.05rem; font-size: 0.92rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--hang { padding: 0.7rem 1.45rem; font-size: 1.05rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--quick { padding: 0.42rem 0.85rem; font-size: 0.8rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn > svg { width: 1.1rem; height: 1.1rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn--quick > svg { width: 0.95rem; height: 0.95rem; }
+  .gcs .gcs__person .gcs__row .gcs__break { font-size: 0.82rem; }
+  .gcs .gcs__personscroll { gap: 0.6rem; padding: 1rem 1.5rem 0.75rem; }
+  .gcs .gcs__personscroll::after {
+    content: ""; position: sticky; bottom: -0.75rem; flex: none; height: 1.4rem; margin-top: -1.4rem; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, #060606);
+  }
+}
+/* Short laptop screens: the name and number shrink a step so the tiles stay in view without scrolling. */
+@media (min-width: 1024px) and (max-height: 940px) {
+  .gcs .gcs__name { font-size: clamp(1.75rem, 2.7vw, 2.45rem); }
+  .gcs .gcs__number { margin-top: 0; font-size: clamp(1.25rem, 1.9vw, 1.7rem); }
+  .gcs .gcs__timer { font-size: 1.5rem; }
+  .gcs .gcs__tile { padding: 0.38rem 0.75rem 0.42rem; }
+}
+
+/* Live floor (Sam 2026-12-11): who is on a call, the lead's state, listen / talk / take over / send to rep. */
+.glf { display: grid; gap: 0.75rem; color: #fff; }
+.glf__sum { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.7); }
+.glf__sum b { font-size: 1.1rem; font-weight: 900; color: #39f58f; }
+.glf__note { margin: 0; font-size: 0.8rem; color: rgb(255 255 255 / 0.65); }
+.glf__err { margin: 0; font-size: 0.85rem; font-weight: 800; color: hsl(356 90% 70%); }
+.glf__list { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; max-height: 55vh; overflow-y: auto; }
+.glf__seat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.16); background: #070707; padding: 0.6rem 0.8rem; }
+.glf__seat--call { border-color: #39f58f; box-shadow: 0 0 0 1px hsl(var(--gx-green) / 0.35), 0 0 18px hsl(var(--gx-green) / 0.18); }
+.glf__seat--mine { border-color: hsl(var(--gx-red)); box-shadow: 0 0 0 1px hsl(var(--gx-red) / 0.5), 0 0 18px hsl(var(--gx-red) / 0.25); }
+.glf__who { display: grid; flex: 1 1 12rem; min-width: 0; }
+.glf__who b { font-size: 1rem; font-weight: 900; }
+.glf__who small { font-size: 0.78rem; color: rgb(255 255 255 / 0.7); }
+.glf__seat--call .glf__who small:first-of-type { color: #39f58f; font-weight: 800; }
+.glf__state { display: inline-flex; align-items: center; justify-content: center; min-width: 3rem; border-radius: 0.55rem; border: 2px solid hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.18); padding: 0.2rem 0.55rem; font-size: 1.25rem; font-weight: 900; letter-spacing: 0.06em; color: #fff; }
+.glf__state--sm { min-width: 0; margin-left: 0.45rem; border-width: 1px; padding: 0 0.4rem; font-size: 0.8rem; }
+.glf__acts { display: flex; flex-wrap: wrap; gap: 0.4rem; flex-basis: 100%; }
+.glf__btn { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.45); padding: 0.45rem 0.8rem; font-size: 0.88rem; font-weight: 800; color: #fff; }
+.glf__btn:hover:not(:disabled), .glf__btn:focus-visible { border-color: #fff; background: hsl(var(--gx-red) / 0.14); }
+.glf__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.glf__btn--take { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.22); }
+.glf__btn--go { border-color: #39f58f; background: hsl(var(--gx-green) / 0.18); color: #39f58f; }
+.glf__btn--end { border-color: hsl(var(--gx-red)); color: #fff; }
+.glf__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; border-radius: 0.8rem; border: 1px solid hsl(var(--gx-red)); background: #0a0305; padding: 0.65rem 0.85rem; animation: gcs-in 0.2s ease-out both; }
+.glf__bar--on { border-color: #39f58f; }
+.glf__bar-who { display: inline-flex; flex: 1 1 14rem; align-items: center; gap: 0.45rem; font-size: 1rem; font-weight: 900; }
+.glf__bar-who i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: #39f58f; animation: gbi-pulse 1.4s ease-out infinite; }
+.glf__bar-acts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.glf__bar .glf__err { flex-basis: 100%; }
+.glf__reps { display: grid; gap: 0.55rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.9rem; background: #070707; padding: 0.8rem 0.9rem; animation: gcs-in 0.2s ease-out both; }
+.glf__reps-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.95rem; }
+.glf__x { display: inline-flex; border-radius: 50%; padding: 0.3rem; color: rgb(255 255 255 / 0.7); }
+.glf__x:hover { background: hsl(356 75% 62% / 0.12); color: #fff; }
+.glf__find { display: flex; align-items: center; gap: 0.45rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.7rem; color: rgb(255 255 255 / 0.7); }
+.glf__find:focus-within { border-color: #39f58f; }
+.glf__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1rem; font-weight: 700; color: #fff; }
+.glf__rep { display: flex; width: 100%; align-items: center; gap: 0.6rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.18); padding: 0.5rem 0.7rem; text-align: left; color: #fff; }
+.glf__rep:hover, .glf__rep:focus-visible { border-color: #39f58f; background: hsl(var(--gx-green) / 0.12); }
+.glf__rep b { flex: 1; font-weight: 800; }
+.glf__rep small { font-size: 0.75rem; color: rgb(255 255 255 / 0.65); }
+.glf__dot { width: 0.6rem; height: 0.6rem; flex: 0 0 auto; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.5); }
+.glf__dot--on { border-color: #39f58f; background: #39f58f; box-shadow: 0 0 8px #39f58f; }
+@media (prefers-reduced-motion: reduce) { .glf__bar, .glf__reps, .glf__bar-who i { animation: none; } }
+
+/* Dial pulse (Sam 12-11): what the dialer just did for the agent, newest first. Fixed height so the line never jumps. */
+.gpl { display: grid; gap: 0.35rem; height: 5.6rem; overflow: hidden; margin: 0 0 0.5rem; border-radius: 0.9rem; border: 1px solid hsl(356 75% 60% / 0.45); background: linear-gradient(120deg, #1a0408, #060606 70%); padding: 0.55rem 0.8rem; color: #fff; }
+.gpl__sum { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 0.9rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpl__dot { width: 0.6rem; height: 0.6rem; flex: none; border-radius: 999px; background: #39f58f; box-shadow: 0 0 0 0 #39f58f88; animation: gpl-ping 1.6s ease-out infinite; }
+.gpl__row { display: flex; gap: 0.35rem; margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.gpl__chip { flex: none; border-radius: 999px; border: 1px solid hsl(356 75% 70% / 0.5); background: #120306; padding: 0.15rem 0.6rem; font-size: 0.74rem; font-weight: 800; white-space: nowrap; color: #fff; }
+.gpl__chip:first-child { animation: gpl-in 0.45s ease-out; }
+.gpl__chip--vm { border-color: hsl(356 90% 62%); background: hsl(356 80% 30% / 0.55); }
+.gpl__chip--bad, .gpl__chip--drop { border-color: hsl(356 90% 62% / 0.8); }
+.gpl__chip--you { border-color: #39f58f; background: #062a17; color: #39f58f; }
+.gpl__chip--team { border-color: #39f58f88; color: #b9ffd9; }
+.gpl__note { margin: 0; font-size: 0.75rem; color: #fff; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes gpl-ping { 0% { box-shadow: 0 0 0 0 #39f58f88; } 100% { box-shadow: 0 0 0 0.6rem #39f58f00; } }
+@keyframes gpl-in { from { transform: translateX(-0.8rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gpl__dot, .gpl__chip:first-child { animation: none; } }
+.galaxy-dialer--full .gpl { margin: 0.4rem 0.6rem; }
+.galaxy-dialer__states { max-width: 30rem; margin: 0.35rem 0 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.75); }
+.galaxy-dialer__states b { color: #fff; }
+.gpl__note--moved { opacity: 1; font-weight: 800; color: #39f58f; }

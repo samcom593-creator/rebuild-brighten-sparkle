@@ -1038,6 +1038,13 @@ if git diff --cached --name-only | grep -qE '^(src/.*\.tsx?|scripts/check-brand-
   npm run --silent check:theme-literals || exit 1
 fi
 
+# Glass ratchet (Sam 2026-12-10, "remove the ugly gray"): white mixed into black is grey.
+# Background rules whose only colours are white/grey may fall, never rise.
+if git diff --cached --name-only | grep -qE '^(src/.*\.css|scripts/check-glass-white-tint\.mjs|scripts/data/glass-white-tint-baseline\.txt)$'; then
+  echo "[pre-commit] CSS staged — running check:glass-white-tint…"
+  npm run --silent check:glass-white-tint || exit 1
+fi
+
 # Link-share card: og:image must be the rendered SVG and say brand.ts legalName.
 # A rename that only sweeps text leaves the old name in the image (2026-10-08).
 if git diff --cached --name-only | grep -qE '^(index\.html|src/config/brand\.ts|public/galaxy-recruit-og\.(svg|jpg)|public/galaxy-recruiting-20261126\.jpg|public/img/galaxy-financial-logo\.webp|scripts/data/share-card\.json|scripts/(check|render)-share-card\.mjs)$'; then

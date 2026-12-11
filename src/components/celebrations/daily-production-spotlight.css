@@ -95,7 +95,7 @@
 .daily-spotlight-ranks li {
   display: grid; grid-template-columns: 2ch minmax(0, 1fr) max-content; align-items: center;
   gap: .65rem; min-height: 2.75rem; padding: .45rem .65rem; text-align: left;
-  border: 1px solid hsl(0 0% 27%); border-radius: .3rem; background: hsl(0 0% 7% / .96);
+  border: 1px solid hsl(0 0% 27%); border-radius: .3rem; background: hsl(350 40% 6% / .96);
   font-variant-numeric: tabular-nums; line-height: 1.1;
 }
 .daily-spotlight-ranks b { overflow-wrap: anywhere; }
@@ -221,3 +221,18 @@ li.daily-spotlight-rank-first > strong { font-size: clamp(1.3rem, 4vw, 1.9rem); 
 .daily-spotlight-reveal .daily-spotlight-ap { order: 5; position: relative; margin: 0; }
 .daily-spotlight-reveal p[id]:not(.daily-spotlight-name):not(.daily-spotlight-ap) { order: 6; position: relative; }
 .daily-spotlight-reveal .daily-spotlight-copy button { order: 7; position: relative; }
+
+/* Sam, 2026-12-09: the top producer cannot be skipped. Until the reveal has been on screen, the close control is not there. */
+.daily-spotlight[data-locked="true"] > button { display: none; }
+
+
+/* The way out: one clear button. Hidden (its space kept) until the top producer has been on screen. */
+.daily-spotlight-reveal .daily-spotlight-copy button:not(.daily-spotlight-continue) { order: 8; }
+.daily-spotlight .daily-spotlight-continue {
+  order: 7; position: relative; min-height: 48px; min-width: min(100%, 14rem); margin-top: .35rem; padding: .5rem 1.6rem;
+  border: 1px solid #ff2d55; border-radius: 999px; background: hsl(352 90% 40%); color: #fff;
+  font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-decoration: none;
+  box-shadow: 0 0 1.4rem hsl(352 95% 50% / .45);
+}
+.daily-spotlight .daily-spotlight-continue:disabled { visibility: hidden; }
+.daily-spotlight-board-footer:has(.daily-spotlight-continue) > button:not(.daily-spotlight-continue) { background: transparent; }

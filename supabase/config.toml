@@ -698,6 +698,10 @@ verify_jwt = false
 [functions.slack-announce]
 verify_jwt = false
 
+# Bot-token gated in the function itself (same as slack-announce); pg_cron calls it with the bot token, not a JWT.
+[functions.slack-admin]
+verify_jwt = false
+
 [functions.call-lab-turn]
 verify_jwt = true
 
@@ -887,4 +891,10 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.applicant-ask]
+verify_jwt = false
+
+[functions.dialer-hook]
+verify_jwt = false
+
+[functions.dialer-supervise]
 verify_jwt = false

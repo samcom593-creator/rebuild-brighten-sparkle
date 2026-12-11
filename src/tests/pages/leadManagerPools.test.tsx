@@ -127,7 +127,7 @@ describe("Lead Manager pools", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh agent list" }));
     expect(await screen.findByText("No agents are currently eligible to receive leads.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Drop leads" })).toBeDisabled();
-    expect(localStorage.getItem("lead-agent-roster-v2:manager-a")).toBe("[]");
+    expect(localStorage.getItem("lead-agent-roster-v2:all:manager-a")).toBe("[]");
     fireEvent.click(screen.getByRole("combobox", { name: /Pick an agent/ }));
     expect(screen.queryByRole("option", { name: "Chudi" })).toBeNull();
   });

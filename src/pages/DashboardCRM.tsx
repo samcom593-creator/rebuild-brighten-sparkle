@@ -13,6 +13,8 @@ import { useTeamFacts } from "@/hooks/useTeamFacts";
 import { saveDashboardContact } from "@/hooks/useDashboardContacts";
 import { errorMessage } from "@/lib/queryState";
 import { useTeamProfiles } from "@/hooks/useTeamProfiles";
+import { useTeamActivity } from "@/hooks/useTeamActivity";
+import { rosterActivity, rosterForList, rosterForMap, type ActivityFilter } from "@/lib/teamActivity";
 import { usePortalLoginSender } from "@/hooks/usePortalLoginSender";
 import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
 import { type RosterRow } from "@/lib/teamRoster";
@@ -178,6 +180,24 @@ export default function DashboardCRM() {
       lastCheckin: checkinByAgent.get(row.agent_id)?.last_checkin ?? undefined,
     })),
     [rows, factsById, profiles.data, checkinByAgent, checkinWorkspace],
+  );
+  // Owner, 2026-12-09: the hierarchy showed 100+ people, most of them gone. The list and the map now open on the
+  // people who sold or signed in over the last 60 days; the rest are one tap away and nobody is changed. If the
+  // activity read fails, everyone is shown as before and the choice is simply not offered.
+  const activityQuery = useTeamActivity(!authLoading && !!user);
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("active");
+  const activity = useMemo(
+    () => (activityQuery.data ? rosterActivity(rows, activityQuery.data, Date.now()) : null),
+    [rows, activityQuery.data],
+  );
+  const shownFilter: ActivityFilter = activity ? activityFilter : "all";
+  const shownMembers = useMemo(
+    () => (activity ? rosterForList(members, activity.stateById, shownFilter) : members),
+    [members, activity, shownFilter],
+  );
+  const mapRows = useMemo(
+    () => (activity ? rosterForMap(rows, activity.stateById, shownFilter) : rows),
+    [rows, activity, shownFilter],
   );
   const factsState = !facts.canRead ? "none" : facts.facts ? "ready" : facts.query.isError ? "error" : "loading";
   const profileState = profiles.data ? "ready" : profiles.isError ? "error" : "loading";
@@ -448,12 +468,28 @@ export default function DashboardCRM() {
         ) : null}
 
         {mode === "map" && !team.contractingEnabled && <Button variant="outline" className="self-start" onClick={() => showView("team")}>Back to team roster</Button>}
-        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={rows} onOpen={team.openPerson} />
+        {(mode === "map" || mode === "team") && activity && rosterStatus === "ready" && (
+          <div role="group" aria-label="Who to show" className="flex flex-wrap items-center gap-2">
+            {([
+              ["active", `Active (${activity.counts.active})`],
+              ["new", `New, not started (${activity.counts.new})`],
+              ["quiet", `Quiet (${activity.counts.quiet})`],
+              ["all", `Everyone (${rows.length})`],
+            ] as const).map(([key, label]) => (
+              <Button key={key} type="button" size="sm" variant={shownFilter === key ? "default" : "outline"}
+                className="min-h-11" aria-pressed={shownFilter === key} onClick={() => setActivityFilter(key)}>
+                {label}
+              </Button>
+            ))}
+            <p className="basis-full text-sm text-foreground/80">Active means a sale in the last 60 days or on the site in the last 14. Nobody is removed: the others are one tap away.</p>
+          </div>
+        )}
+        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={mapRows} onOpen={team.openPerson} stateById={activity?.stateById} homeId={myAgentId} />
           : rosterStatus === "error" ? <p role="alert">The team map could not load. <Button variant="outline" onClick={() => void rosterQuery.refetch()}>Retry</Button></p>
           : <p role="status">Loading team hierarchy…</p>)}
         {mode === "team" ? (
           <TeamList
-            members={members}
+            members={shownMembers}
             status={rosterStatus}
             error={rosterQuery.error}
             staleSince={staleSince}

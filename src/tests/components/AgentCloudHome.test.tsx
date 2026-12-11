@@ -55,6 +55,10 @@ vi.mock("@/components/dashboard/HomeConversions", () => ({
   ),
   SellingAgentsTile: () => <div data-testid="selling-agents" />,
 }));
+vi.mock("@/components/leads/LeadTrainingCheckIn", () => ({
+  LeadTrainingCheckIn: () => <div data-testid="lead-training-check-in" />,
+  LeadTrainingOwnerLink: () => <a href="/dashboard/lead-training">Lead training</a>,
+}));
 vi.mock("@/hooks/useOwnerProductionWorklist", () => ({
   useOwnerProductionWorklist: () => ({ data: undefined, isPending: true, fetchStatus: "fetching" }),
 }));

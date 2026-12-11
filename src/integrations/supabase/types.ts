@@ -75383,6 +75383,57 @@ export type Database = {
           },
         ]
       }
+      dialer_listen_phones: {
+        Row: {
+          created_at: string
+          ext: string
+          secret: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          ext: string
+          secret: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          ext?: string
+          secret?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      dialer_supervise_log: {
+        Row: {
+          action: string
+          at: string
+          detail: string | null
+          dialer_user: string | null
+          id: number
+          ok: boolean
+          user_id: string
+        }
+        Insert: {
+          action: string
+          at?: string
+          detail?: string | null
+          dialer_user?: string | null
+          id?: number
+          ok: boolean
+          user_id: string
+        }
+        Update: {
+          action?: string
+          at?: string
+          detail?: string | null
+          dialer_user?: string | null
+          id?: number
+          ok?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
       dialer_weekly_payments: {
         Row: {
           agent_id: string | null
@@ -209035,6 +209086,14 @@ export type Database = {
           p_target_role?: string
         }
         Returns: Json
+      }
+      crm_agent_activity: {
+        Args: never
+        Returns: {
+          activity_state: string
+          agent_id: string
+          last_active_at: string
+        }[]
       }
       crm_agent_contacts: {
         Args: never

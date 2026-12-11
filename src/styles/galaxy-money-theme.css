@@ -12,9 +12,9 @@
 :root.dark.galaxy-money {
   --background: 0 0% 2.5%;
   --foreground: 0 0% 98%;
-  --card: 0 0% 5.5%;
+  --card: 350 30% 5%;
   --card-foreground: 0 0% 98%;
-  --popover: 0 0% 6.5%;
+  --popover: 350 32% 6%;
   --popover-foreground: 0 0% 98%;
 
   /* red: the brand and every primary action (the old Galaxy red, a touch hotter) */
@@ -31,11 +31,11 @@
   --secondary: 0 0% 8.5%;
   --secondary-foreground: 0 0% 98%;
   --muted: 0 0% 8.5%;
-  --muted-foreground: 0 0% 70%;
+  --muted-foreground: 350 18% 79%; /* warm white, not grey (liquid glass, 12-10) */
   --accent: 356 60% 11%;
   --accent-foreground: 356 100% 80%;
   --border: 0 8% 14%;
-  --input: 0 6% 26%;
+  --input: 356 45% 32%;
 
   /* green is money and up; red-orange is a loss; cyan is info */
   --success: 145 90% 47%;
@@ -61,12 +61,12 @@
   --tone-hot: 356 92% 60%;
   --tone-cool: 188 92% 54%;
   --tone-gold: var(--primary);
-  --tone-slate: 0 0% 70%;
+  --tone-slate: 350 38% 80%;
 
   --sidebar-background: 0 0% 2%;
   --sidebar-accent: 356 60% 11%;
   --sidebar-accent-foreground: 356 100% 80%;
-  --sidebar-border: 0 8% 11%;
+  --sidebar-border: 356 34% 13%;
 
   --elev-2: 0 2px 10px hsl(0 0% 0% / 0.6);
   --elev-3: 0 12px 32px hsl(0 0% 0% / 0.7);
@@ -78,7 +78,7 @@
 /* ---------- the ground: black, a red glow and a green glow that drift, a grid that fades out ---------- */
 .galaxy-money.dark .galaxy-workspace {
   --workspace-canvas: 0 0% 2.5%;
-  --workspace-panel: 0 0% 5.5%;
+  --workspace-panel: 350 30% 5%;
   --workspace-rule: 0 8% 14%;
   --workspace-sweep: 0.2;
   --workspace-trace: 0.05;
@@ -150,8 +150,8 @@
   border-color: hsl(356 92% 60% / 0.22);
 }
 .galaxy-money.dark .galaxy-sidebar {
-  --workspace-rail: 0 0% 2%;
-  --workspace-rail-control: 0 0% 5.5%;
+  --workspace-rail: 350 35% 2.5%;
+  --workspace-rail-control: 350 35% 6%;
   --workspace-rail-sweep: 0.1;
   border-color: hsl(356 92% 60% / 0.18);
 }
@@ -241,20 +241,24 @@
 
 /* ---------- buttons: no grey. Outline and secondary are black with a red edge that lights up ---------- */
 .galaxy-money.dark .galaxy-button.border-input {
-  border-color: hsl(356 92% 60% / 0.35);
-  background-color: hsl(0 0% 4%);
-  color: hsl(0 0% 96%);
+  border-color: hsl(356 80% 68% / 0.3);
+  background-color: hsl(350 45% 5% / 0.6);
+  background-image: var(--glass-sheen), var(--glass-tint);
+  box-shadow: var(--glass-edge);
+  color: hsl(0 0% 97%);
 }
 .galaxy-money.dark .galaxy-button.bg-secondary {
-  border: 1px solid hsl(356 92% 60% / 0.3);
-  background-color: hsl(0 0% 5%);
+  border: 1px solid hsl(356 80% 68% / 0.28);
+  background-color: hsl(350 45% 6% / 0.7);
+  background-image: var(--glass-sheen), var(--glass-tint);
+  box-shadow: var(--glass-edge);
 }
 @media (hover: hover) {
   .galaxy-money.dark .galaxy-button:is(.border-input, .bg-secondary):hover {
     border-color: hsl(356 92% 62%);
-    background-color: hsl(356 80% 12%);
+    background-color: hsl(356 80% 14% / 0.85);
     color: hsl(0 0% 100%);
-    box-shadow: 0 0 0 1px hsl(356 92% 60% / 0.25), 0 8px 22px -12px hsl(356 95% 50% / 0.9);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.2), 0 0 0 1px hsl(356 92% 60% / 0.25), 0 8px 22px -12px hsl(356 95% 50% / 0.9);
   }
 }
 
@@ -275,8 +279,8 @@
   filter: drop-shadow(0 4px 18px hsl(145 90% 45% / 0.4));
 }
 .dashboard-pace-card__wait { font-size: 1rem; font-weight: 700; color: hsl(var(--muted-foreground)); }
-.galaxy-money.dark .production-pace-chart__track { border-radius: 999px; overflow: hidden; background: hsl(0 0% 100% / 0.06); }
-.galaxy-money.dark .production-pace-chart__estimate { border: 1px dashed hsl(0 0% 100% / 0.28); background: transparent; border-radius: inherit; }
+.galaxy-money.dark .production-pace-chart__track { border-radius: 999px; overflow: hidden; background: hsl(356 70% 45% / 0.16); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .5); }
+.galaxy-money.dark .production-pace-chart__estimate { border: 1px dashed hsl(356 80% 75% / 0.4); background: transparent; border-radius: inherit; }
 .galaxy-money.dark .production-pace-chart__actual {
   border-radius: inherit;
   background: linear-gradient(90deg, hsl(145 90% 36%), hsl(145 95% 58%));
@@ -284,9 +288,9 @@
 }
 .galaxy-money.dark .production-pace-chart__legend > span::before { background: hsl(145 90% 50%); }
 .galaxy-money.dark .production-pace-chart__legend > span:last-child::before { background: none; border-color: hsl(0 0% 100% / 0.5); }
-.galaxy-money.dark .production-pace-chart__time { border-radius: 999px; overflow: hidden; background: hsl(0 0% 100% / 0.06); }
+.galaxy-money.dark .production-pace-chart__time { border-radius: 999px; overflow: hidden; background: hsl(356 70% 45% / 0.16); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .5); }
 .galaxy-money.dark .production-pace-chart__time > span { border-radius: inherit; background: linear-gradient(90deg, hsl(348 82% 40%), hsl(356 92% 60%)); }
-.galaxy-money.dark .production-mix-chart__track { border-radius: 999px; overflow: hidden; background: hsl(0 0% 100% / 0.06); }
+.galaxy-money.dark .production-mix-chart__track { border-radius: 999px; overflow: hidden; background: hsl(356 70% 45% / 0.16); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .5); }
 .galaxy-money.dark .production-mix-chart__track > span { border-radius: inherit; background: linear-gradient(90deg, hsl(145 90% 36%), hsl(145 95% 58%)); box-shadow: 0 0 14px hsl(145 90% 48% / 0.6); }
 .galaxy-money.dark .production-mix-chart__amount { color: hsl(145 90% 55%); }
 .galaxy-money.dark .production-mix-chart__row[data-rank="1"] .production-mix-chart__rank { background: hsl(356 92% 60%); color: hsl(0 0% 100%); border-color: transparent; }
@@ -298,7 +302,7 @@
   }
   .galaxy-money.dark :is(.production-pace-chart__actual, .production-mix-chart__track > span)::after {
     content: ""; position: absolute; inset: 0;
-    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.45), transparent);
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.45), transparent); /* glass-ok: light running through a green bar */
     transform: translateX(-100%); animation: galaxy-run 2.6s ease-in-out 1s infinite;
   }
   .galaxy-money.dark .production-mix-chart__track > span { position: relative; overflow: hidden; display: block; height: 100%; }
@@ -348,16 +352,16 @@
   [class~="bg-white/5"], [class~="bg-white/10"], [class~="bg-white/20"], [class~="dark:bg-white/5"], [class~="dark:bg-white/10"],
   [class~="bg-foreground/5"], [class~="bg-foreground/10"]
 ):not([class*="bg-muted-foreground"], [class*="bg-secondary-foreground"], .galaxy-button, svg, svg *) {
-  background-color: hsl(0 0% 3.5%);
-  box-shadow: inset 0 0 0 1px hsl(356 92% 60% / 0.16);
+  background-color: hsl(352 42% 6.5%);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06), inset 0 0 0 1px hsl(356 80% 66% / 0.14);
 }
 /* thin tracks and dots stay solid black, no edge (a hairline on a 4px bar reads as noise) */
 :root.dark.galaxy-money :is([class^="bg-muted"], [class*=" bg-muted"], [class*=" bg-slate-"], [class*=" bg-gray-"]):is(.h-1, .h-1\.5, .h-2, .h-2\.5, .w-1\.5, .w-2) {
-  background-color: hsl(0 0% 1.5%);
-  box-shadow: inset 0 0 0 1px hsl(356 92% 60% / 0.12);
+  background-color: hsl(356 70% 45% / 0.16);
+  box-shadow: inset 0 1px 2px hsl(0 0% 0% / 0.5);
 }
 /* the default panel edge: a faint red instead of a neutral grey line */
-:root.dark.galaxy-money { --border: 356 30% 13%; }
+:root.dark.galaxy-money { --border: 356 36% 15%; }
 
 /* ---------- full-screen agent profile (Sam, 2026-12-08: FIFA card + full screen) ---------- */
 .galaxy-money.dark .galaxy-profile-overlay {
@@ -384,7 +388,7 @@
   --amber: 145 90% 50%;
   --rose: 356 92% 64%;
   --silver: 0 0% 92%;
-  --bronze: 14 92% 60%;
+  --bronze: 22 84% 60%;
 }
 
 /* ---------- fine print folded to one line (src/components/ui/fine-print.tsx) ---------- */
@@ -427,3 +431,321 @@
 :root.dark.galaxy-money :is([class~="bg-amber-300"], [class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-amber-700"], [class~="bg-yellow-300"], [class~="bg-yellow-400"], [class~="bg-yellow-500"], [class~="bg-yellow-600"], [class~="bg-yellow-700"]) { background-color: hsl(356 92% 56%); }
 :root.dark.galaxy-money [class*="from-amber-"] { --tw-gradient-from: hsl(356 92% 50%) var(--tw-gradient-from-position); }
 :root.dark.galaxy-money [class*="to-amber-"] { --tw-gradient-to: hsl(356 80% 12%) var(--tw-gradient-to-position); }
+
+/* ==========================================================================================================
+ * Liquid glass (Sam, 2026-12-10: "remove the ugly gray on the dashboard or any of the other screens ...
+ * replace it with liquid glass"). The old "clear lens" panels mixed plain white into black, which is grey.
+ * This glass is tinted ruby: a dark see-through fill that picks up the drifting red and green glows, a lit
+ * one-pixel top edge, a red rim and a red glow along the bottom. No surface here is neutral grey.
+ * Cheap on purpose: no pseudo-elements and no loops. backdrop-filter only on things that float over content
+ * (top bar, menus and popovers, the dialog dimmer, the phone tab bar), never on cards, so a card can never
+ * trap a fixed child and calls and scrolling stay smooth. Controls that get a box-shadow get their focus
+ * ring back at the end.
+ * ========================================================================================================== */
+:root.dark.galaxy-money {
+  --glass-base: 350 45% 4%;
+  --glass-ruby: 356 88% 56%;
+  --glass-rim: 356 75% 72%;
+  --glass-sheen: linear-gradient(180deg, hsl(0 0% 100% / .075), hsl(0 0% 100% / 0) 36%);
+  --glass-tint: linear-gradient(155deg, hsl(356 88% 56% / .1), hsl(356 88% 56% / .02) 48%, hsl(348 85% 40% / .07));
+  --glass-edge: inset 0 1px 0 hsl(0 0% 100% / .18), inset 0 0 0 1px hsl(356 75% 72% / .06);
+  --glass-glow: inset 0 -22px 40px -34px hsl(356 88% 56% / .55);
+  --glass-drop: 0 26px 60px -36px hsl(0 0% 0% / .95);
+}
+
+/* panels */
+:root.dark.galaxy-money .galaxy-workspace .galaxy-card,
+:root.dark.galaxy-money .galaxy-workspace .apex-page-header.galaxy-page-header,
+:root.dark.galaxy-money .galaxy-target-results {
+  border-color: hsl(var(--glass-rim) / .14);
+  background-color: hsl(var(--glass-base) / .76);
+  box-shadow: var(--glass-edge), var(--glass-glow), var(--glass-drop);
+}
+:root.dark.galaxy-money .galaxy-workspace .galaxy-card:not([class*="bg-gradient"], [class*="bg-["], [style*="background"]),
+:root.dark.galaxy-money .galaxy-target-results {
+  background-image: var(--glass-sheen), var(--glass-tint);
+}
+:root.dark.galaxy-money .galaxy-workspace .apex-page-header.galaxy-page-header {
+  border-inline-start-color: hsl(var(--primary));
+  background-image: radial-gradient(ellipse at 100% 0%, hsl(356 95% 52% / .22), transparent 60%), var(--glass-sheen), var(--glass-tint);
+}
+@media (hover: hover) {
+  :root.dark.galaxy-money .galaxy-workspace :is(a, button, [role="button"]).galaxy-card:hover {
+    border-color: hsl(var(--glass-ruby) / .6);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / .18), inset 0 -26px 44px -30px hsl(var(--glass-ruby) / .75), 0 24px 54px -28px hsl(356 95% 50% / .65);
+  }
+}
+
+/* tiles inside panels: goal tiles, hire milestones */
+:root.dark.galaxy-money :is(.galaxy-personal-targets > div, .galaxy-hire-milestone:not([data-earned="true"])) {
+  border-color: hsl(var(--glass-rim) / .16);
+  background: var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .5);
+  box-shadow: var(--glass-edge);
+}
+
+/* tab rails, the competition bar (My pace / Standings / Team map / Awards) and the header shortcut pills */
+:root.dark.galaxy-money .galaxy-workspace :is(.galaxy-tabs, .galaxy-home-tabs),
+:root.dark.galaxy-money .galaxy-circuit__bar,
+:root.dark.galaxy-money .galaxy-production-hero nav > :is(a, button) {
+  border: 1px solid hsl(var(--glass-rim) / .16);
+  background: var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .62);
+  box-shadow: var(--glass-edge), 0 14px 34px -26px hsl(0 0% 0% / .9);
+}
+@media (hover: hover) {
+  :root.dark.galaxy-money .galaxy-production-hero nav > :is(a, button):hover {
+    border-color: hsl(var(--glass-ruby) / .6);
+    background: linear-gradient(180deg, hsl(356 92% 64% / .26), hsl(356 92% 48% / .1)), hsl(var(--glass-base) / .62);
+  }
+}
+:root.dark.galaxy-money .galaxy-workspace .galaxy-tab[data-state="active"],
+:root.dark.galaxy-money .galaxy-circuit__bar [aria-current="page"] {
+  color: hsl(0 0% 100%);
+  background: linear-gradient(180deg, hsl(356 92% 64% / .34), hsl(356 92% 48% / .14));
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .22), inset 0 -2px 0 hsl(var(--primary)), 0 8px 22px -12px hsl(356 95% 50% / .8);
+}
+:root.dark.galaxy-money .galaxy-workspace .galaxy-home-tabs [aria-selected="true"] {
+  background-image: linear-gradient(180deg, hsl(0 0% 100% / .2), transparent 55%), var(--gradient-primary);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .3), 0 8px 22px -12px hsl(356 95% 50% / .9);
+}
+
+/* round icons (sidebar, team rows, page headers) and empty goal dots: ruby marbles with a highlight */
+:root.dark.galaxy-money :is(.galaxy-workspace, .galaxy-sidebar) .galaxy-tone-bubble,
+:root.dark.galaxy-money .galaxy-goal-bubble:not([data-earned="true"]) {
+  border: 1px solid hsl(var(--glass-rim) / .34);
+  background:
+    radial-gradient(ellipse 60% 45% at 34% 18%, hsl(0 0% 100% / .3), transparent 70%),
+    radial-gradient(circle at 50% 115%, hsl(var(--glass-ruby) / .5), transparent 62%),
+    hsl(var(--glass-base) / .7);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .26), inset 0 -2px 6px hsl(var(--glass-ruby) / .25), 0 3px 10px -4px hsl(0 0% 0% / .8);
+}
+:root.dark.galaxy-money .galaxy-goal-bubble:not([data-earned="true"]) {
+  background: radial-gradient(ellipse 60% 45% at 34% 18%, hsl(0 0% 100% / .22), transparent 70%), hsl(var(--glass-ruby) / .1);
+}
+:root.dark.galaxy-money :is(.win-action-icon, .win-path-icon) {
+  background: radial-gradient(ellipse at 32% 15%, hsl(0 0% 100% / .42), transparent 45%),
+    linear-gradient(150deg, hsl(var(--glass-ruby) / .3), hsl(var(--glass-ruby) / .06) 70%);
+}
+:root.dark.galaxy-money .galaxy-button.win-action[data-win-action="hire"] {
+  border-color: hsl(var(--glass-rim) / .3);
+  background: var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .7);
+  box-shadow: var(--glass-edge);
+}
+
+/* sidebar: a dark ruby rail with a lit edge; the open page is a red glass bar */
+:root.dark.galaxy-money .galaxy-sidebar { box-shadow: inset -1px 0 0 hsl(var(--glass-rim) / .12); }
+:root.dark.galaxy-money .galaxy-sidebar-nav .galaxy-nav-link[aria-current="page"],
+:root.dark.galaxy-money .galaxy-sidebar-nav :is(.galaxy-nav-group-trigger, .galaxy-nav-link)[data-active="true"] {
+  background-image: linear-gradient(90deg, hsl(356 92% 60% / .3), hsl(356 92% 60% / .06));
+  box-shadow: inset 3px 0 hsl(var(--primary)), inset 0 1px 0 hsl(0 0% 100% / .12);
+}
+
+/* fields: dark glass wells with a red edge (no box-shadow here, so the focus ring is untouched) */
+:root.dark.galaxy-money :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select, button[role="combobox"]).border-input {
+  border-color: hsl(356 60% 62% / .3);
+  background-color: hsl(350 40% 3% / .6);
+}
+
+/* chips, ranks, pills and bar tracks that used plain white haze. :is(tag).class keeps these at one class
+   and one tag, so the first-place colours (two classes and up) still win. */
+:where(:root.dark.galaxy-money) :is(span, div, li, a, button, b, strong):is(.money-rank, .who-sold__rank, .money-podium__rank, .production-mix-chart__rank),
+:where(:root.dark.galaxy-money) :is(span, a, button, div).money-chip:not([class*="money-chip--"]),
+:where(:root.dark.galaxy-money) :is(span, a, button).galaxy-dialer__pill:not(.galaxy-dialer__pill--live, .galaxy-dialer__pill--state) {
+  border-color: hsl(var(--glass-rim) / .24);
+  background: radial-gradient(ellipse 70% 50% at 35% 12%, hsl(0 0% 100% / .16), transparent 70%), linear-gradient(160deg, hsl(var(--glass-ruby) / .24), hsl(var(--glass-ruby) / .07));
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .16), inset 0 0 0 1px hsl(var(--glass-rim) / .14);
+}
+:where(:root.dark.galaxy-money) :is(span, div).who-sold__bar { background: hsl(356 70% 45% / .16); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .5); }
+:where(:root.dark.galaxy-money) :is(span, div).hype-bar__track { background: hsl(0 0% 0% / .35); }
+:where(:root.dark.galaxy-money) :is(button).money-chart__hit[aria-pressed="true"] { background: hsl(var(--glass-ruby) / .12); }
+:root.dark.galaxy-money [class*="bg-muted-foreground/"]:not(svg, svg *) { background-color: hsl(var(--glass-ruby) / .22); }
+
+/* grey text and hairline utilities left in components */
+:root.dark.galaxy-money :is(
+  [class~="text-gray-300"], [class~="text-gray-400"], [class~="text-gray-500"],
+  [class~="text-slate-300"], [class~="text-slate-400"], [class~="text-slate-500"],
+  [class~="text-zinc-300"], [class~="text-zinc-400"], [class~="text-zinc-500"],
+  [class~="text-neutral-300"], [class~="text-neutral-400"], [class~="text-neutral-500"]
+) { color: hsl(var(--muted-foreground)); }
+:root.dark.galaxy-money :is([class*=" border-gray-"], [class*=" border-slate-"], [class*=" border-zinc-"], [class*=" border-neutral-"]) { border-color: hsl(var(--glass-rim) / .18); }
+
+/* dialogs are frosted ruby glass over a blurred, dimmed page */
+:root.dark.galaxy-money :is([role="dialog"], [role="alertdialog"]):is(.bg-background, .bg-card, .bg-popover) {
+  border-color: hsl(var(--glass-rim) / .2);
+  background-color: hsl(350 40% 4.5% / .92);
+  background-image: var(--glass-sheen), var(--glass-tint);
+}
+
+/* things that float over content: real frosted glass where the browser supports it */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root.dark.galaxy-money .galaxy-workspace .galaxy-topbar {
+    background: linear-gradient(100deg, hsl(356 95% 52% / .12), transparent 70%), hsl(350 40% 3% / .62);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+  }
+  :root.dark.galaxy-money .galaxy-workspace .galaxy-mobile-nav {
+    background: hsl(350 40% 3% / .7);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+  }
+  :root.dark.galaxy-money [data-radix-popper-content-wrapper] > :is(.bg-popover, .bg-background, .bg-card) {
+    border-color: hsl(var(--glass-rim) / .2);
+    background-color: hsl(350 40% 5% / .78);
+    background-image: var(--glass-sheen), var(--glass-tint);
+    box-shadow: var(--glass-edge), 0 24px 60px -20px hsl(0 0% 0% / .9);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+  }
+  :root.dark.galaxy-money .fixed.inset-0[class~="dark:bg-black/80"] {
+    background-color: hsl(350 50% 2% / .6);
+    -webkit-backdrop-filter: blur(8px) saturate(130%);
+    backdrop-filter: blur(8px) saturate(130%);
+  }
+}
+
+/* focus rings back on the controls above that now carry a box-shadow */
+:root.dark.galaxy-money :is(.galaxy-button.border-input, .galaxy-button.bg-secondary, .galaxy-button.win-action, .galaxy-tab, .galaxy-circuit__bar :is(a, button), .galaxy-production-hero nav > :is(a, button), a.galaxy-card, button.galaxy-card, .galaxy-card[role="button"]):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* people who ask the system for less transparency get solid panels */
+@media (prefers-reduced-transparency: reduce) {
+  :root.dark.galaxy-money .galaxy-workspace :is(.galaxy-card, .galaxy-topbar, .galaxy-mobile-nav, .galaxy-tabs, .galaxy-home-tabs),
+  :root.dark.galaxy-money :is(.galaxy-circuit__bar, .galaxy-target-results, [data-radix-popper-content-wrapper] > *, [role="dialog"], [role="alertdialog"]) {
+    background-color: hsl(350 35% 5%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  :root.dark.galaxy-money :is(.galaxy-tone-bubble, .galaxy-goal-bubble, .money-rank, .money-chip) { background: Canvas; border-color: CanvasText; }
+}
+/* a card pinned over scrolling content stays solid so rows never show through it */
+:root.dark.galaxy-money .galaxy-workspace .galaxy-card:is(.sticky, .fixed) { background-color: hsl(350 35% 5%); }
+/* money board palette (money-board.css keeps its own colours): ruby glass panels, warm white labels */
+:root.dark.galaxy-money :is(.money-board, .money-panel, .money-leaders, .money-mini) {
+  --mb-panel: hsl(350 45% 4% / .76);
+  --mb-raise: hsl(352 42% 7.5%);
+  --mb-line: hsl(356 75% 72% / .15);
+  --mb-dim: hsl(350 18% 79%);
+}
+:root.dark.galaxy-money .money-panel { background-image: var(--glass-sheen), var(--glass-tint); box-shadow: var(--glass-edge), var(--glass-glow); }
+
+/* ---------- 2nd place = white glass (Sam 2026-12-10). The body stays ruby glass, because a white haze over black
+   reads as silver-grey; the white is a bright rim, a white base bar, a white glow and a solid white rank badge. ---------- */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="2"] {
+  border-color: hsl(0 0% 100% / .72);
+  border-block-end-color: hsl(0 0% 100%);
+  background: radial-gradient(ellipse 70% 26% at 50% 0%, hsl(0 0% 100% / .24), transparent 70%), var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .82);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .5), 0 14px 40px -18px hsl(0 0% 100% / .3);
+}
+:root.dark.galaxy-money .standing-row[data-place="2"] {
+  border-color: hsl(0 0% 100% / .38);
+  border-inline-start-color: hsl(0 0% 100%);
+  background: linear-gradient(108deg, hsl(0 0% 100% / .09), transparent 42%), var(--glass-tint), hsl(var(--glass-base) / .8);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .2), 0 10px 30px -20px hsl(0 0% 100% / .35);
+}
+:root.dark.galaxy-money .money-podium__spot:not(.money-podium__spot--1) {
+  background: var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .7);
+  box-shadow: var(--glass-edge);
+}
+:root.dark.galaxy-money .money-podium__spot--2 {
+  border-color: hsl(0 0% 100% / .6);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .45), 0 16px 44px -24px hsl(0 0% 100% / .35);
+}
+:root.dark.galaxy-money :is(.standing-row[data-place="2"] .standing-rank, .money-podium__spot--2 .money-podium__rank, .galaxy-podium__place[data-rank="2"] .galaxy-podium__face:not(:has(img))) {
+  color: hsl(350 40% 7%);
+  border-color: hsl(0 0% 100%);
+  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(0 0% 90%)); /* glass-ok: solid white 2nd-place badge, not a tint */
+  box-shadow: inset 0 1px 0 hsl(0 0% 100%), 0 0 16px -2px hsl(0 0% 100% / .5);
+}
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="2"] .galaxy-podium__face { border-color: hsl(0 0% 100%); }
+
+/* ---------- 3rd place = bronze glass (Sam 2026-12-10, "all 3"): same build as 2nd, in bronze. Ruby glass body,
+   bronze rim, bronze base bar, bronze glow, a solid bronze rank badge and an etched bronze "3". ---------- */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="3"] {
+  border-color: hsl(22 84% 62% / .7);
+  border-block-end-color: hsl(24 90% 66%);
+  background: radial-gradient(ellipse 70% 26% at 50% 0%, hsl(24 92% 66% / .26), transparent 70%), var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .82);
+  box-shadow: inset 0 1px 0 hsl(26 95% 76% / .5), 0 14px 40px -18px hsl(22 90% 55% / .4);
+}
+:root.dark.galaxy-money .standing-row[data-place="3"] {
+  border-color: hsl(22 84% 62% / .4);
+  border-inline-start-color: hsl(24 90% 66%);
+  background: linear-gradient(108deg, hsl(22 88% 60% / .12), transparent 42%), var(--glass-tint), hsl(var(--glass-base) / .8);
+  box-shadow: inset 0 1px 0 hsl(26 95% 76% / .2), 0 10px 30px -20px hsl(22 90% 55% / .45);
+}
+:root.dark.galaxy-money .money-podium__spot--3 {
+  border-color: hsl(22 84% 62% / .6);
+  box-shadow: inset 0 1px 0 hsl(26 95% 76% / .45), 0 16px 44px -24px hsl(22 90% 55% / .45);
+}
+:root.dark.galaxy-money :is(.standing-row[data-place="3"] .standing-rank, .money-podium__spot--3 .money-podium__rank, .galaxy-podium__place[data-rank="3"] .galaxy-podium__face:not(:has(img))) {
+  color: hsl(16 60% 10%);
+  border-color: hsl(26 95% 76%);
+  background: linear-gradient(180deg, hsl(28 92% 74%), hsl(20 78% 50%) 62%, hsl(16 72% 40%));
+  box-shadow: inset 0 1px 0 hsl(30 100% 86%), 0 0 16px -2px hsl(22 90% 58% / .55);
+}
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="3"] .galaxy-podium__face { border-color: hsl(24 90% 66%); }
+
+/* ---------- glass sweep (2026-12-10, every signed-in page scanned): leftovers found on live ---------- */
+/* buttons that carry their own white haze (bg-foreground/N, bg-white/N) get the glass button look */
+:root.dark.galaxy-money .galaxy-button:is([class~="bg-foreground/5"], [class~="bg-foreground/10"], [class~="bg-foreground/20"], [class~="bg-white/5"], [class~="bg-white/10"], [class*=" bg-white/["]) {
+  border-color: hsl(356 80% 68% / .3);
+  background-color: hsl(350 45% 5% / .6);
+  background-image: var(--glass-sheen), var(--glass-tint);
+  box-shadow: var(--glass-edge);
+}
+@media (hover: hover) {
+  :root.dark.galaxy-money .galaxy-button:is([class*="hover:bg-white/"], [class*="hover:bg-foreground/"]):hover {
+    border-color: hsl(356 92% 62%);
+    background-color: hsl(356 80% 14% / .85);
+    color: hsl(0 0% 100%);
+  }
+}
+/* see-through white boxes written with arbitrary values (bg-white/[0.05]) */
+:root.dark.galaxy-money :is([class*=" bg-white/["], [class^="bg-white/["]):not(.galaxy-button, svg, svg *) {
+  background-color: hsl(352 42% 6.5%);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .06), inset 0 0 0 1px hsl(356 80% 66% / .14);
+}
+/* grey text written as dark: variants */
+:root.dark.galaxy-money :is(
+  [class~="dark:text-gray-300"], [class~="dark:text-gray-400"], [class~="dark:text-gray-500"],
+  [class~="dark:text-slate-300"], [class~="dark:text-slate-400"], [class~="dark:text-slate-500"],
+  [class~="dark:text-zinc-300"], [class~="dark:text-zinc-400"], [class~="dark:text-zinc-500"],
+  [class~="text-stone-300"], [class~="text-stone-400"], [class~="text-stone-500"], [class~="dark:text-stone-400"]
+) { color: hsl(var(--muted-foreground)); }
+/* race tracks on the competition screens */
+:root.dark.galaxy-money .galaxy-race__track { background: hsl(356 70% 45% / .16); box-shadow: inset 0 1px 2px hsl(0 0% 0% / .5); }
+/* podium and team-map faces without a photo: ruby marbles */
+:root.dark.galaxy-money :is(.galaxy-podium__face, .galaxy-map__face) {
+  background: radial-gradient(ellipse 60% 45% at 34% 18%, hsl(0 0% 100% / .22), transparent 70%), radial-gradient(circle at 50% 115%, hsl(var(--glass-ruby) / .45), transparent 62%), hsl(var(--glass-base) / .85);
+}
+/* the big "2" behind second place: an etched white outline instead of a faint grey number */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="2"]::before {
+  color: transparent;
+  -webkit-text-stroke: 1.5px hsl(0 0% 100% / .42);
+  text-shadow: 0 0 18px hsl(0 0% 100% / .18);
+}
+/* the big "3" behind third place: the same etched outline, in bronze */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="3"]::before {
+  color: transparent;
+  -webkit-text-stroke: 1.5px hsl(24 92% 66% / .5);
+  text-shadow: 0 0 18px hsl(22 90% 58% / .25);
+}
+
+/* ---------- loading skeletons (src/components/ui/skeleton.tsx): ruby glass with a ruby shimmer, never a grey bar.
+   Found by the phone-width sweep 2026-12-10 (/dashboard/recruiting/follow-ups loads slowly on a phone). ---------- */
+:root.dark.galaxy-money .ui-skeleton { background-color: hsl(var(--glass-base) / .9); background-image: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root.dark.galaxy-money .ui-skeleton {
+    background-image: linear-gradient(110deg, hsl(var(--glass-ruby) / .07) 8%, hsl(var(--glass-ruby) / .2) 18%, hsl(var(--glass-ruby) / .07) 33%);
+    background-size: 200% 100%;
+  }
+}
+
+/* ---------- faint white borders written as Tailwind classes (Command Center, Apex Control, Call Center): a ruby rim,
+   never a grey line. Found by the 207-page phone sweep 2026-12-10. Exact class matches only. ---------- */
+:root.dark.galaxy-money :is(
+  [class~="border-white/5"], [class~="border-white/10"], [class~="border-white/15"], [class~="border-white/20"],
+  [class~="dark:border-white/5"], [class~="dark:border-white/10"], [class~="dark:border-white/15"], [class~="dark:border-white/20"]
+) { border-color: hsl(356 75% 72% / .2); }

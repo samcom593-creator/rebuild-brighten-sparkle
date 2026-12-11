@@ -254,7 +254,7 @@ export default function PrelicensingManager() {
       "Hey,\n\nTo move forward with Galaxy you need your life insurance license. Here's the path:\n\n" +
       "1. Start your pre-licensing course (we'll send the link).\n" +
       "2. Finish the course and pass the state exam.\n" +
-      "3. Book your onboarding call once you're licensed.\n\n" +
+      "3. Watch your onboarding video once you're licensed: https://galaxyfinancial.org/welcome\n\n" +
       "Reply here if you're stuck on any step and we'll help.\n\nGalaxy Financial"
     );
     window.location.href = `mailto:?bcc=${emails}&subject=${subject}&body=${body}`;

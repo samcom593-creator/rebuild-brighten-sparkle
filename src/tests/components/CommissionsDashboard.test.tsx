@@ -60,13 +60,17 @@ describe("CommissionsDashboard", () => {
     expect(await screen.findByText("Your deals and what they pay")).toBeInTheDocument();
     expect(supabase.rpc).toHaveBeenCalledWith("commissions_dashboard", { p_agent_id: null });
     expect(supabase.from).not.toHaveBeenCalled();
-    expect(screen.getByText("You are on a 85% contract. Each estimate is what the deal pays you when it posts, before the carrier pays, adjusts or charges back.")).toBeInTheDocument();
-    expect(screen.getByText("$1,201")).toBeInTheDocument(); // this month
-    expect(screen.getByText("$9,000")).toBeInTheDocument(); // year to date
-    expect(screen.getByText("$9,500")).toBeInTheDocument(); // last 12 months
+    expect(screen.getByText("You are on a 85% contract. Each figure is the deal's full first year; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.")).toBeInTheDocument();
+    // Full first year (premium x 85%) as the headline, the server's estimate (the advance) under it.
+    expect(screen.getByText("$1,275")).toBeInTheDocument(); // this month: $1,500 x 85%
+    expect(screen.getByText("Advance $1,201")).toBeInTheDocument();
+    expect(screen.getByText("$9,350")).toBeInTheDocument(); // year to date: $11,000 x 85%
+    expect(screen.getByText("Advance $9,000")).toBeInTheDocument();
+    expect(screen.getByText("$9,775")).toBeInTheDocument(); // last 12 months: $11,500 x 85%
+    expect(screen.getByText("Advance $9,500")).toBeInTheDocument();
     expect(screen.getByText("13 deals · $11,500 premium")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Too new to check/ })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Estimated" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "First year" })).toBeInTheDocument();
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(screen.getByText("Client One")).toBeInTheDocument();

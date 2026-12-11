@@ -16,20 +16,24 @@ export const EARNER_RANGES: ReadonlyArray<{ id: MoneyRange; label: string; noun:
 ];
 export const rangeNoun = (range: MoneyRange) => EARNER_RANGES.find((r) => r.id === range)?.noun ?? "this month";
 
-export interface EarnerLike { id: string; name: string | null; is_owner: boolean; gross: number; deals: number }
-export interface PodiumEarner { id: string; name: string; amount: number; deals: number }
+/** gross is the advance; full_gross the full first year of the same deals (Sam, 2026-12-09: the full year is public). */
+export interface EarnerLike { id: string; name: string | null; is_owner: boolean; gross: number; full_gross?: number; deals: number }
+/** amount: full first year, the printed headline. advance: the small line under it. */
+export interface PodiumEarner { id: string; name: string; amount: number; advance?: number; deals: number }
 export interface PodiumSpec { range: MoneyRange; start: string; end: string; earners: PodiumEarner[]; showAmounts: boolean }
 
 /** The ranking the owner board shows: everyone but the owner who made money in the range, most first. */
 export function pickPodium(earners: readonly EarnerLike[], count = 3): PodiumEarner[] {
+  const full = (e: EarnerLike) => (typeof e.full_gross === "number" && Number.isFinite(e.full_gross) ? e.full_gross : e.gross);
   return earners
-    .filter((e) => !e.is_owner && Number.isFinite(e.gross) && e.gross > 0)
-    .sort((a, b) => b.gross - a.gross || (a.name ?? "").localeCompare(b.name ?? ""))
+    .filter((e) => !e.is_owner && Number.isFinite(full(e)) && full(e) > 0)
+    .sort((a, b) => full(b) - full(a) || (a.name ?? "").localeCompare(b.name ?? ""))
     .slice(0, Math.max(0, count))
     .map((e) => ({
       id: e.id,
       name: e.name?.trim() || NO_NAME,
-      amount: e.gross,
+      amount: full(e),
+      ...(full(e) !== e.gross && Number.isFinite(e.gross) ? { advance: e.gross } : {}),
       deals: Number.isFinite(e.deals) ? Math.max(0, Math.round(e.deals)) : 0,
     }));
 }
@@ -61,7 +65,7 @@ const dealsText = (deals: number) => `${deals} ${deals === 1 ? "deal" : "deals"}
 /** What a screen reader hears, and what the page prints under the image. */
 export function podiumAlt(spec: PodiumSpec): string {
   const lines = spec.earners.slice(0, 3).map((e, index) =>
-    `${PLACE[index]}: ${e.name}${spec.showAmounts ? `, ${usd(e.amount)}` : ""}`);
+    `${PLACE[index]}: ${e.name}${spec.showAmounts ? `, ${usd(e.amount)}${e.advance !== undefined ? ` (advance ${usd(e.advance)})` : ""}` : ""}`);
   return `Top earners ${rangeNoun(spec.range)}, ${podiumDates(spec.start, spec.end)}. ${lines.join(". ")}.`;
 }
 
@@ -214,6 +218,10 @@ function step(ctx: Ctx, index: number, earner: PodiumEarner | undefined, image: 
   if (showAmounts) {
     ctx.fillStyle = GREEN;
     y = fitted(ctx, usd(earner.amount), slot.x + 18, y, inner, { size: slot.amount, min: 34, weight: 900, italic: true }) + 6;
+    if (earner.advance !== undefined) {
+      ctx.fillStyle = MUTED;
+      y = fitted(ctx, `ADVANCE ${usd(earner.advance)}`, slot.x + 18, y, inner, { size: 22, weight: 700 }) + 4;
+    }
   }
   if (earner.deals > 0) {
     ctx.fillStyle = MUTED;

@@ -68,8 +68,8 @@ const FAQ: FaqItem[] = [
 
   // Tools
   { category: "Tools", q: "How do I use the dialer?",
-    a: "Select Get a Dialer in My Leads to request ReadyMode access. Track the request in Support Desk and use My Leads for your assigned leads.",
-    links: [{ label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Track my request", to: "/dashboard/help?tab=desk" }] },
+    a: "Your ReadyMode login is on Home in the card \"Your ReadyMode login\". If it says your dialer is switched off, your manager switches it on. No card at all? Tap Get a Dialer in My Leads.",
+    links: [{ label: "Go to Home", to: "/dashboard" }, { label: "Open My Leads", to: "/dashboard/my-leads" }] },
   { category: "Tools", q: "How do I request a lead pack?",
     a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
@@ -124,6 +124,10 @@ export default function HelpCenter() {
         }
       />
       {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} bugReport={isBugReport} /> : (
+        <>
+        <Link to="/dashboard/resources" className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-primary/50 bg-primary/10 px-4 py-3 font-semibold hover:bg-primary/20">
+          Newest answers and the training videos are in Resources. Start there. <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+        </Link>
         <div className="grid gap-5 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] md:gap-8">
           <div className="galaxy-card h-fit space-y-2 border p-3 sm:p-4">
             <label className="block text-sm font-semibold" htmlFor="help-topic">Topic</label>
@@ -166,6 +170,7 @@ export default function HelpCenter() {
             </Button>
           </section>
         </div>
+        </>
       )}
     </div>
   );

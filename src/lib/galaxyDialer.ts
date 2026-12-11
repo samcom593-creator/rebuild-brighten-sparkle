@@ -82,9 +82,15 @@ export function poolLeads(counts: PoolCounts | null | undefined, states: readonl
 }
 
 /** Campaign ids are GX + state (GXAZ), GX + state + lead type (GXAZVET), or GXTEST. */
+/**
+ * Shared lines (Sam 12-11, "make the dialer way faster"): one line per lead type across every state (GXUSFEX ...), so the
+ * whole team shares one pace and the dialer can ring several numbers per agent under the 3% dropped-call limit.
+ */
+export const SHARED_STATE = "US";
+
 export function parseCampaign(id: string): { state: string | null; type: string | null } {
   const m = /^GX([A-Z]{2})([A-Z]{3})?$/.exec(id);
-  if (!m || !STATE_NAMES[m[1]]) return { state: null, type: null };
+  if (!m || !(STATE_NAMES[m[1]] || m[1] === SHARED_STATE)) return { state: null, type: null };
   return { state: m[1], type: m[2] && LEAD_TYPES[m[2]] ? m[2] : null };
 }
 
@@ -107,7 +113,8 @@ export function campaignLabel(id: string): string {
   if (id === POOL_CAMPAIGN) return "Smart pool · every state you hold";
   const { state, type } = parseCampaign(id);
   if (!state) return id;
-  return type ? `${STATE_NAMES[state]} · ${LEAD_TYPES[type]}` : STATE_NAMES[state];
+  const where = state === SHARED_STATE ? "All states" : STATE_NAMES[state];
+  return type ? `${where} · ${LEAD_TYPES[type]}` : where;
 }
 
 /** The fields the dialer's own sign-in form posts. */

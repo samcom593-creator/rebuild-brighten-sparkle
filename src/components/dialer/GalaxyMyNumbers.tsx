@@ -1,3 +1,6 @@
+import { Trophy, Zap } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { dialerPoints } from "@/lib/dialerPoints";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { MY_STATS_KEY, money, pct, talkTime, type MyDialerStats } from "@/lib/galaxyDialerAnalytics";
@@ -7,9 +10,10 @@ type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unkno
 const client = supabase as unknown as { rpc: Rpc };
 
 /** An agent's own dialing numbers for today and the week, on the dialer's start screen. Their numbers only, never the team's. */
-export function GalaxyMyNumbers() {
+export function GalaxyMyNumbers({ compact = false }: { compact?: boolean }) {
+  const { user } = useAuth();
   const q = useQuery({
-    queryKey: MY_STATS_KEY, refetchInterval: 60_000, staleTime: 30_000, retry: 1,
+    queryKey: [...MY_STATS_KEY, user?.id], enabled: Boolean(user?.id), refetchInterval: 60_000, staleTime: 30_000, retry: 1,
     queryFn: async () => {
       const { data, error } = await client.rpc("galaxy_my_dialer_stats");
       if (error) throw new Error(error.message);
@@ -20,8 +24,29 @@ export function GalaxyMyNumbers() {
   if (!d || !d.ok) return null;
   const t = d.today, w = d.week;
   const quiet = t.dials === 0 && w.dials === 0;
+  const points = dialerPoints(t);
+  const { level, next } = points;
+  const milestone = (
+    <section className="dialer-progress" aria-label="Daily dialer points">
+      <div className="dialer-progress__head">
+        <span><Zap size={15} aria-hidden /> {level.name}</span>
+        <strong>{points.total.toLocaleString()} <small>PTS TODAY</small></strong>
+      </div>
+      {next ? <>
+        <progress aria-label={`Progress to ${next.name}`} max={next.at - level.at} value={points.total - level.at} />
+        <p>{next.at - points.total} points to {next.name}</p>
+      </> : <p><Trophy size={14} aria-hidden /> Top gear earned</p>}
+      {!compact && <details><summary>How you earn points</summary>
+        <ul><li>5 dials · 1 point, up to 10 daily</li>
+          <li>Call lasting 60+ seconds · 3 points, up to 60 daily</li>
+          <li>Deal in your production record · 50 points</li></ul>
+      </details>}
+    </section>
+  );
+  if (compact) return milestone;
   return (
     <section className="gmn" aria-label="My numbers">
+      {milestone}
       <p className="gmn__head">My numbers</p>
       {quiet ? <p className="gmn__note">Your first dial starts the count.</p> : (
         <>

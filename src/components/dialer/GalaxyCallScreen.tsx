@@ -1,3 +1,4 @@
+import { GalaxyMyNumbers } from "./GalaxyMyNumbers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Mic, MicOff, Pause, Phone, PhoneCall, PhoneIncoming, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
@@ -872,6 +873,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           {feed.stale ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />This screen is catching up. Your call is not affected.</p> : null}
           {view !== "ended" && view !== "problem" ? <PhoneStrip compact={false} onRing={ringPhone} onRestart={onRestart} /> : null}
           <div className="gcs__body">{body}</div>
+          {(view === "ready" || view === "paused" || view === "ended") && <GalaxyMyNumbers compact />}
           {showFoot ? (
             <footer className="gcs__foot">
               <span>{callsTaken} {callsTaken === 1 ? "call" : "calls"} this session</span>

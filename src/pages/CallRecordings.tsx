@@ -6,10 +6,14 @@
 // transcribes it. call_recordings_list() decides the rows (own calls; only the owner sees everyone, Sam 12-10) and
 // returns the transcript (numbers removed for everyone but the owner). Audio plays through CallAudioPlayer, which
 // signs a short-lived link only after call_audio_for() admits the caller: no recording is ever publicly readable.
+//
+// Sam 12-11 ("Major said one of his recent calls that he sold, the client data is blocked out and he has no way to
+// call it"): each call also carries the client's full name and number (withheld when the number is do-not-call), and a
+// Call back button opens the dialer with that number typed in. Transcript digits stay hidden (SSN, bank).
 import { useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, Mic, Search, Users } from "lucide-react";
+import { ChevronDown, Mic, PhoneCall, Search, Users } from "lucide-react";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
@@ -21,6 +25,8 @@ import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { isSamEmail } from "@/lib/samOnly";
+import { formatPhoneDisplay } from "@/lib/phone";
+import { callBackHref } from "@/lib/galaxyDialPad";
 
 type View = "mine" | "team";
 interface Segment { t?: string; s?: number; text?: string; sp?: string }
@@ -37,7 +43,13 @@ export interface RecordingRow {
   lead_first_name: string | null;
   transcript: Segment[] | null;
   numbers_hidden: boolean;
+  lead_last_name: string | null;
+  /** Ten digits, or null when there is no number or it is do-not-call. */
+  lead_phone10: string | null;
 }
+
+const clientOf = (r: RecordingRow) => [r.lead_first_name, r.lead_last_name].map(v => v?.trim()).filter(v => v && v.toLowerCase() !== "unknown").join(" ") || "Client";
+
 const PAGE = 60;
 
 async function fetchPage(view: View, before: string | null): Promise<RecordingRow[]> {
@@ -75,8 +87,9 @@ export default function CallRecordings() {
     if (target) return all.filter(r => r.call_id === target);
     const term = search.trim().toLowerCase();
     if (!term) return all;
-    return all.filter((r) => [r.agent_name, r.dialer_login, r.lead_first_name, r.campaign_name, r.disposition]
-      .some((v) => (v ?? "").toLowerCase().includes(term)));
+    const digits = term.replace(/\D/g, "");
+    return all.filter((r) => [r.agent_name, r.dialer_login, r.lead_first_name, r.lead_last_name, r.campaign_name, r.disposition]
+      .some((v) => (v ?? "").toLowerCase().includes(term)) || (digits.length >= 4 && (r.lead_phone10 ?? "").includes(digits)));
   }, [q.data, search, target]);
 
   return (
@@ -103,7 +116,7 @@ export default function CallRecordings() {
         </div>
         <div className="relative min-w-[12rem] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-primary" aria-hidden />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={view === "team" ? "Agent, client, result" : "Client, result"}
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={view === "team" ? "Agent, client, phone, result" : "Client, phone, result"}
             className="border-primary/40 bg-black pl-8" aria-label="Search recordings" />
         </div>
       </div>
@@ -146,21 +159,31 @@ function RecordingItem({ row, showAgent, initiallyOpen }: { row: RecordingRow; s
   const sold = /sale|sold/i.test(row.disposition ?? "");
   return (
     <li className="overflow-hidden rounded-xl border border-primary/35 bg-black">
+      <div className="flex items-stretch">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-        className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-primary/10">
+        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left hover:bg-primary/10">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><Mic className="h-4 w-4" aria-hidden /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">
-            {showAgent ? `${row.agent_name ?? row.dialer_login ?? "Unknown seat"} · ` : ""}{row.lead_first_name || "Client"}
+            {showAgent ? `${row.agent_name ?? row.dialer_login ?? "Unknown seat"} · ` : ""}{clientOf(row)}
           </span>
           <span className="block truncate text-xs text-foreground/70">
             {when(row.call_started_at)} · {mmss(row.duration_seconds)}{row.disposition ? ` · ` : ""}
             {row.disposition ? <span className={sold ? "font-semibold text-emerald-400" : undefined}>{dispositionLabel(row.disposition)}</span> : null}
             {row.source === "galaxy_dialer" ? " · Galaxy Dialer" : ""}
+            {row.lead_phone10 ? ` · ${formatPhoneDisplay(row.lead_phone10)}` : ""}
           </span>
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-primary transition-transform", open && "rotate-180")} aria-hidden />
       </button>
+      {row.lead_phone10 ? (
+        <Link to={callBackHref(row.lead_phone10)} aria-label={`Call back ${clientOf(row)}`}
+          className={cn("flex shrink-0 items-center gap-1.5 border-l border-primary/35 px-3 text-sm font-semibold hover:bg-primary/15",
+            sold ? "bg-emerald-500/15 text-emerald-400" : "text-primary")}>
+          <PhoneCall className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Call back</span>
+        </Link>
+      ) : null}
+      </div>
       {open ? (
         <div className="space-y-3 border-t border-primary/25 px-3 py-3">
           <CallAudioPlayer callId={row.call_id} />

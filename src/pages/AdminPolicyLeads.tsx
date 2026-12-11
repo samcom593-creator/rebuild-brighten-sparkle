@@ -102,16 +102,18 @@ export default function AdminPolicyLeads() {
             Policy Help Center — Leads
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Consumer policy-review inbounds. Separate from recruiting.{" "}
-            <a
-              href="https://policy-help-center-gamma.vercel.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-primary hover:underline"
-            >
-              View site <ExternalLink className="h-3 w-3" />
-            </a>
+            Open the invitation link for the channel you’re sending through.
           </p>
+          <div className="mt-2 flex flex-wrap gap-4">
+            {(["sms", "email"] as const).map((channel) => (
+              <a key={channel}
+                href={`https://policy-help-center-gamma.vercel.app/?utm_source=book_of_business&utm_medium=${channel}&utm_campaign=policy_review#review-form`}
+                target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+                {channel === "sms" ? "SMS invitation" : "Email invitation"} <ExternalLink className="h-3 w-3" />
+              </a>
+            ))}
+          </div>
         </div>
       </div>
 

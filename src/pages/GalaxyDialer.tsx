@@ -125,7 +125,17 @@ export default function GalaxyDialer() {
     const ra = leadRows.find((c) => c.id === a), rb = leadRows.find((c) => c.id === b);
     return ((rb?.on ? rb.ready : 0) - (ra?.on ? ra.ready : 0)) || ((rb?.on ? rb.leads : 0) - (ra?.on ? ra.leads : 0));
   })[0];
-  const chosen = run?.campaign || campaign || best || campaigns[0] || "";
+  // The agent's own pick holds only while the seat still has that line, and only for the lines it was made on: a seat
+  // changed in Team and leads starts again on the best of its new lines (Sam 12-10: the page kept dialing Hawaii).
+  const lineSet = campaigns.join(",");
+  const pickedFor = useRef(lineSet);
+  useEffect(() => {
+    if (pickedFor.current === lineSet) return;
+    pickedFor.current = lineSet;
+    setCampaign("");
+  }, [lineSet]);
+  const picked = campaign && campaigns.includes(campaign) && pickedFor.current === lineSet ? campaign : "";
+  const chosen = run?.campaign || picked || best || campaigns[0] || "";
   // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).
   const stateOf = (id: string) => (id === "GXTEST" ? "TEST" : parseCampaign(id).state ?? id);
   const stateChoices = Array.from(new Set(campaigns.map(stateOf)));

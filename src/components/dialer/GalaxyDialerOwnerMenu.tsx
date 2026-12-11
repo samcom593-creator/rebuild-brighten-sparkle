@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY } from "@/lib/galaxyDialerQueries";
 import "@/styles/galaxy-dialer-more.css";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -174,21 +175,27 @@ function readFold(): Record<string, boolean> {
 
 export function GalaxyDialerOwnerMenu() {
   const cache = useQueryClient();
+  // Sam 12-10: "I switched the leads I want to dial, and it keeps saying I'm dialing Hawaii". A change here (his own seat's
+  // states, a line or a seat switched) must reach the dial page behind this menu before he presses Start, not minutes later.
+  const mySeatChanged = () => {
+    void cache.invalidateQueries({ queryKey: DIALER_SESSION_KEY });
+    void cache.invalidateQueries({ queryKey: MY_DIALER_LEADS_KEY });
+  };
   const floor = useQuery({ queryKey: KEY, queryFn: () => call("galaxy_owner_dialer_floor"), refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
   const move = useMutation({
     mutationFn: (seat: { user: string; on: boolean }) => call("galaxy_owner_dialer_seat", { p_user_id: seat.user, p_on: seat.on }),
     onMutate: () => cache.cancelQueries({ queryKey: KEY }),
-    onSuccess: (data) => { cache.setQueryData(KEY, data); void cache.invalidateQueries({ queryKey: OWNER_DUES_KEY }); },
+    onSuccess: (data) => { cache.setQueryData(KEY, data); void cache.invalidateQueries({ queryKey: OWNER_DUES_KEY }); mySeatChanged(); },
   });
   const flip = useMutation({
     mutationFn: (c: { id: string; on: boolean }) => call("galaxy_owner_dialer_campaign", { p_id: c.id, p_on: c.on }),
     onMutate: () => cache.cancelQueries({ queryKey: KEY }),
-    onSuccess: (data) => cache.setQueryData(KEY, data),
+    onSuccess: (data) => { cache.setQueryData(KEY, data); mySeatChanged(); },
   });
   const pick = useMutation({
     mutationFn: (v: { user: string; states: string[]; types: string[] }) => call("galaxy_owner_dialer_seat_states", { p_user_id: v.user, p_states: v.states, p_types: v.types.length ? v.types : null }),
     onMutate: () => cache.cancelQueries({ queryKey: KEY }),
-    onSuccess: (data) => cache.setQueryData(KEY, data),
+    onSuccess: (data) => { cache.setQueryData(KEY, data); mySeatChanged(); },
   });
   const pool = useQuery({
     queryKey: ["galaxy-dialer", "pool"], refetchInterval: 120_000, staleTime: 60_000, retry: 1,

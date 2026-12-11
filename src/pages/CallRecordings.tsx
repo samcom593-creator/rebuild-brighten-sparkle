@@ -170,8 +170,9 @@ function RecordingItem({ row, showAgent, initiallyOpen }: { row: RecordingRow; s
           <span className="block truncate text-xs text-foreground/70">
             {when(row.call_started_at)} · {mmss(row.duration_seconds)}{row.disposition ? ` · ` : ""}
             {row.disposition ? <span className={sold ? "font-semibold text-emerald-400" : undefined}>{dispositionLabel(row.disposition)}</span> : null}
-            {row.source === "galaxy_dialer" ? " · Galaxy Dialer" : ""}
             {row.lead_phone10 ? ` · ${formatPhoneDisplay(row.lead_phone10)}` : ""}
+            {/* the number comes before the source so a phone-width row still shows it (Sam 12-11) */}
+            {row.source === "galaxy_dialer" ? <span className="hidden sm:inline"> · Galaxy Dialer</span> : ""}
           </span>
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-primary transition-transform", open && "rotate-180")} aria-hidden />

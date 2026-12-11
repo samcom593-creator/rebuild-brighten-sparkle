@@ -742,3 +742,10 @@
     background-size: 200% 100%;
   }
 }
+
+/* ---------- faint white borders written as Tailwind classes (Command Center, Apex Control, Call Center): a ruby rim,
+   never a grey line. Found by the 207-page phone sweep 2026-12-10. Exact class matches only. ---------- */
+:root.dark.galaxy-money :is(
+  [class~="border-white/5"], [class~="border-white/10"], [class~="border-white/15"], [class~="border-white/20"],
+  [class~="dark:border-white/5"], [class~="dark:border-white/10"], [class~="dark:border-white/15"], [class~="dark:border-white/20"]
+) { border-color: hsl(356 75% 72% / .2); }

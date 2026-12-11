@@ -45,7 +45,7 @@ interface CallCenterVoiceRecorderProps {
   onSummaryComplete?: (summary: CallSummary) => void;
   onSendFollowUp?: (calendarLink?: string) => Promise<void>;
   /** Fired with the storage path once a recording finishes uploading. */
-  onAudioSaved?: (path: string) => void;
+  onAudioSaved?: (path: string, transcript?: string) => void;
   className?: string;
 }
 
@@ -82,6 +82,7 @@ export function CallCenterVoiceRecorder({
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recognizedText = useRef("");
   const audioChunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
@@ -117,12 +118,10 @@ export function CallCenterVoiceRecorder({
       }
 
       if (finalText) {
-        setTranscript((prev) => {
-          const newTranscript = prev + finalText;
-          onTranscriptionUpdate(newTranscript);
-          return newTranscript;
-        });
+        setTranscript(finalText);
+        onTranscriptionUpdate(finalText);
       }
+      recognizedText.current = (finalText + interimText).trim();
       setInterimTranscript(interimText);
     };
 
@@ -256,7 +255,7 @@ export function CallCenterVoiceRecorder({
     }
   };
 
-  const uploadAudioBlob = useCallback(async (blob: Blob, mime: string) => {
+  const uploadAudioBlob = useCallback(async (blob: Blob, mime: string, recognized: string) => {
     if (!blob || blob.size === 0) {
       console.warn("[CallCenterVoiceRecorder] blob empty — nothing to upload");
       return;
@@ -282,7 +281,7 @@ export function CallCenterVoiceRecorder({
         return;
       }
       setAudioStoragePath(path);
-      onAudioSaved?.(path);
+      onAudioSaved?.(path, recognized);
       if (import.meta.env.DEV) console.log(`[CallCenterVoiceRecorder] upload OK → ${path}`);
       toast.success(`Audio saved (${(blob.size / 1024).toFixed(0)} KB) → ${path}`);
     } catch (e: any) {
@@ -305,6 +304,7 @@ export function CallCenterVoiceRecorder({
       setDuration(0);
       setAudioStoragePath(null);
       audioChunksRef.current = [];
+      recognizedText.current = "";
 
       let stream: MediaStream;
       try {
@@ -357,7 +357,7 @@ export function CallCenterVoiceRecorder({
           mr.onstop = async () => {
             const blob = new Blob(audioChunksRef.current, { type: effectiveMime });
             if (import.meta.env.DEV) console.log(`[CallCenterVoiceRecorder] recorder stopped, blob=${blob.size}b`);
-            await uploadAudioBlob(blob, effectiveMime);
+            await uploadAudioBlob(blob, effectiveMime, recognizedText.current);
           };
           mr.start(1000);
           mediaRecorderRef.current = mr;
@@ -466,7 +466,7 @@ export function CallCenterVoiceRecorder({
           variant="outline"
           size="lg"
           onClick={toggleRecording}
-          disabled={isAnalyzing}
+          disabled={isAnalyzing || isUploadingAudio}
           className={cn(
             "relative overflow-hidden transition-all duration-300",
             isRecording

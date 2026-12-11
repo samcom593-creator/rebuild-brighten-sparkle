@@ -1,3 +1,4 @@
+import { NextCallTraining } from "@/components/training/NextCallTraining";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -258,7 +259,7 @@ export default function TrainingHub() {
       {(isLeader || isVa) && <TrainingWorkspaceNav />}
       <PageHeader
         title="Training"
-        subtitle="Four steps to get phone-ready. Do them in order."
+        subtitle="Prepare for your next call."
         accent="primary"
         actions={
           (isAdmin || isManager) ? (
@@ -273,6 +274,8 @@ export default function TrainingHub() {
           ) : null
         }
       />
+
+      {(tab === "path" || tab === "videos") && <NextCallTraining />}
 
       {/* The tab shell is OUTSIDE the `data &&` guard on purpose. "Your path"
           and the leader view read Supabase, not the external content library —

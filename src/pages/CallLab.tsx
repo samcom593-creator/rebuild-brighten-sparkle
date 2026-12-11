@@ -49,12 +49,13 @@ export default function CallLab() {
     navigate(`/dashboard/call-lab/live/${id}`);
   };
 
+  const focusedScenario = scenarios.data?.find(s => s.id === preselect && s.objections.some(o => o.id === focus));
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Training" eyebrowIcon={<Mic className="h-4 w-4" aria-hidden />} title="Call Lab" subtitle="Practice a real sales conversation. Choose a prospect, speak or type your responses, then review specific feedback and retry your weakest objection." actions={<ModeToggle mode={mode} onChange={setMode} />} />
       <p className="text-sm text-muted-foreground">{mode === "coach" ? "Coach mode gives you prompts for handling the prospect’s objections during the call." : "Practice mode keeps coaching until the report so you can test yourself."} No real customer is called. Only the practice transcript is saved.</p>
       <MicCheck onDemo={() => { const s = scenarios.data?.find((x) => x.id === DEMO_SCENARIO_ID); if (s) void start(s, "demo"); else toast.error("The demo scenario is not loaded yet."); }} demoReady={Boolean(scenarios.data?.some((x) => x.id === DEMO_SCENARIO_ID)) && starting === null} />
-      {focus && preselect && <p className="rounded-lg border border-primary/40 bg-primary/5 px-4 py-2 text-sm">Drill loaded: this run opens straight into the objection you missed. Start the matching scenario below.</p>}
+      {focusedScenario && <Button disabled={starting !== null} onClick={() => void start(focusedScenario, "composed")}>{starting ? "Starting…" : "Start my objection drill"}</Button>}
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {scenarios.isLoading && [0, 1, 2].map((n) => <Skeleton key={`scenario-skeleton-${n}`} className="h-56 rounded-xl" />)}
         {scenarios.data?.map((s) => { const b = bests[s.id]; const required = s.objections.filter((o) => o.required).length; const hot = preselect === s.id; return (

@@ -190,6 +190,7 @@ export default function GalaxyDialer() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
+          <Link to="/dashboard/dialer-conversion" className="galaxy-dialer__pill galaxy-dialer__pill--btn">Conversion</Link>
           <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
           <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(true); setFixOpen((o) => !(o && audioFirst)); }} aria-expanded={fixOpen && audioFirst}><Headphones className="size-3.5" aria-hidden />Headset</button>
           <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(false); setFixOpen((o) => !(o && !audioFirst)); }} aria-expanded={fixOpen && !audioFirst}><Wrench className="size-3.5" aria-hidden />Fix my dialer</button>
@@ -289,8 +290,6 @@ export default function GalaxyDialer() {
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
             <GalaxyDialerDues />
-            <GalaxyMyNumbers />
-            <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
               {isAdmin && stateChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
@@ -370,6 +369,8 @@ export default function GalaxyDialer() {
                 </Button>
               ) : null}
             </div>
+            <GalaxyMyNumbers />
+            <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Review calls and practice objections</Link>
           </>
         )}
       </div>

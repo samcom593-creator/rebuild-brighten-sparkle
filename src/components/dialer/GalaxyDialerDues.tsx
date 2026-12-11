@@ -76,7 +76,8 @@ export function GalaxyDialerOwnerDues() {
 
   return (
     <section aria-labelledby="gdm-dues">
-      <h3 id="gdm-dues" className="gdm__h">Dues · {dollars(amount_cents)} a week</h3>
+      <h3 id="gdm-dues" className="gdm__h">Seat dues · {dollars(amount_cents)} per seat per week</h3>
+      <p className="gdm__note">{seats.filter(s => s.paid === "verified").length} verified · {seats.filter(s => s.paid === "claimed").length} awaiting verification · {seats.filter(s => !s.free_reason && (s.paid === "none" || s.paid === "rejected")).length} unpaid</p>
       {!cashapp_tag ? <p className="gdm__flag">No Cash App tag is set, so agents see "Ask Sam for the Cash App tag" instead of a pay button.</p> : null}
       {waiting.length ? (
         <ul className="gdm__rows">

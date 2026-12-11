@@ -213,7 +213,7 @@ function SalesRow({
   pending: boolean;
   onCheer: (row: TeamBoardRow, cheer: boolean, from: HTMLElement) => void;
 }) {
-  const facts = rowFacts(board.incomeBasis ? row : { ...row, estEarnings: null }, todayKey).filter((fact) => fact !== "First day");
+  const facts = rowFacts({ ...row, estEarnings: null }, todayKey).filter((fact) => fact !== "First day");
   const cheers = cheerLine(row);
   const can = canCheer(board, row);
   const shownName = row.name ?? "this agent";
@@ -357,7 +357,6 @@ function SalesBoardBody({
     format: t.kind === "count" ? (n: number) => n.toLocaleString("en-US") : t.kind === "rank" ? formatRank : formatTileMoney,
   }));
   const empty = emptyBoardText(board, window, todayKey);
-  const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);
   const below = board.fullReader && board.belowBarAp !== null && board.belowBarAp > 0 ? board.belowBarAp : null;
 
   return (
@@ -401,7 +400,7 @@ function SalesBoardBody({
           </ul>
         </details>
       )}
-      {below !== null || board.agencyGap.length > 0 || anyEstimate ? (
+      {below !== null || board.agencyGap.length > 0 ? (
         <div className="space-y-1.5 px-1 text-sm leading-5 text-muted-foreground">
           {below !== null ? (
             <p>
@@ -415,13 +414,6 @@ function SalesBoardBody({
               {g.agency}: {formatMoney(g.ap)} from {plural(g.deals, "deal")} the agency reported that is not matched to a seller yet. Not ranked.
             </p>
           ))}
-          {anyEstimate ? (
-            <p>
-              {board.incomeBasis === "contract"
-                ? "Estimated income uses recorded contract rates and excludes chargebacks, advances, renewals and overrides."
-                : "Estimated income uses 80% of posted annual premium for every producer on this board."}
-            </p>
-          ) : null}
         </div>
       ) : null}
     </div>

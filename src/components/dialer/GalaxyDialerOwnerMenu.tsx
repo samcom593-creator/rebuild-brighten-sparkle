@@ -1,6 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
+import { ChevronDown, Headphones, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
@@ -173,6 +174,25 @@ function readFold(): Record<string, boolean> {
   try { return JSON.parse(window.localStorage.getItem(FOLD_KEY) ?? "{}") as Record<string, boolean>; } catch { return {}; }
 }
 
+function SeatRecordings({ login, sales }: { login: string; sales: boolean }) {
+  const [playing, setPlaying] = useState<string | null>(null);
+  const q = useQuery({
+    queryKey: ["owner-seat-recordings", login, sales], gcTime: 0, refetchInterval: 30_000,
+    queryFn: async () => {
+      const { data, error } = await client.rpc("galaxy_owner_seat_recordings", { p_login: login, p_sales: sales });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as { call_id: string; started_at: string; result: string | null }[];
+    },
+  });
+  if (q.isLoading) return <p role="status">Loading recordings…</p>;
+  if (q.isError) return <button type="button" onClick={() => void q.refetch()}>Recordings unavailable · Retry</button>;
+  if (!q.data?.length) return <p>No matching recordings available today.</p>;
+  return <div><small>{q.data.length} available recordings</small><ul>{q.data.map(r => <li key={r.call_id}>
+    <button type="button" aria-expanded={playing === r.call_id} onClick={() => setPlaying(playing === r.call_id ? null : r.call_id)}>{new Date(r.started_at).toLocaleTimeString("en-US", { timeZone: "America/Phoenix", hour: "numeric", minute: "2-digit" })} · {r.result ?? "Call"} · Open recording</button>
+      {playing === r.call_id && <CallAudioPlayer callId={r.call_id} compact />}
+  </li>)}</ul></div>;
+}
+
 export function GalaxyDialerOwnerMenu() {
   const cache = useQueryClient();
   // Sam 12-10: "I switched the leads I want to dial, and it keeps saying I'm dialing Hawaii". A change here (his own seat's
@@ -215,6 +235,8 @@ export function GalaxyDialerOwnerMenu() {
   });
   const [now, setNow] = useState(() => Date.now());
   // Sam 2026-12-10: 48 seats and no way to find one. Name or login, any part of it.
+  const [metric, setMetric] = useState<"sales" | "live" | null>(null);
+  const [recordSeat, setRecordSeat] = useState<string | null>(null);
   const [find, setFind] = useState("");
   // The smart pool line feeds every agent; switching it off takes a second tap.
   const [poolOffAsk, setPoolOffAsk] = useState(false);
@@ -248,6 +270,10 @@ export function GalaxyDialerOwnerMenu() {
   const poolLine = pool.data?.live ? data.campaigns.find((c) => c.id === "GXPOOL") ?? null : null;
   const states = data.campaigns.filter((c) => c.id !== "GXTEST" && c.id !== "GXPOOL");
   const test = data.campaigns.find((c) => c.id === "GXTEST");
+  const sellers = data.seats.filter(s => (s.sales_today ?? 0) > 0).sort((a, b) => (b.sales_today ?? 0) - (a.sales_today ?? 0) || a.name.localeCompare(b.name));
+  const sales = sellers.reduce((total, s) => total + (s.sales_today ?? 0), 0);
+  const callers = liveFloor(data.seats, now, data.fresh).filter(r => r.group === "call").map(r => r.seat);
+  const changeMetric = (next: "sales" | "live") => { setMetric(metric === next ? null : next); setRecordSeat(null); };
   const team = data.seats.filter((s) => s.can_switch);
   const others = data.seats.filter((s) => !s.can_switch);
   const needle = find.trim().toLowerCase();
@@ -288,11 +314,21 @@ export function GalaxyDialerOwnerMenu() {
         The dialer's own numbers, {countAge(data.taken_at, now)}.{data.fresh ? "" : " The dialer has not answered since, so these may be out of date."}
       </p>
       <ul className="gdm__stats" aria-label="The floor today">
-        <li className={data.seats.some((s) => s.status === "incall") ? "is-live" : undefined}><b>{data.seats.filter((s) => s.status === "incall").length}</b><span>on a call</span></li>
+        <li className={callers.length ? "is-live" : undefined}><button type="button" aria-expanded={metric === "live"} onClick={() => changeMetric("live")}><b>{callers.length}</b><span>On a call <ChevronDown size={13} /></span></button></li>
         <li><b>{data.seats.reduce((n, s) => n + s.calls_today, 0).toLocaleString("en-US")}</b><span>calls today</span></li>
         <li><b>{data.seats.reduce((n, s) => n + (s.talks_today ?? 0), 0).toLocaleString("en-US")}</b><span>talks of 1 min+</span></li>
-        <li className={data.seats.some((s) => (s.sales_today ?? 0) > 0) ? "is-live" : undefined}><b>{data.seats.reduce((n, s) => n + (s.sales_today ?? 0), 0)}</b><span>sales on the dialer</span></li>
+        <li className={sales ? "is-live" : undefined}><button type="button" aria-expanded={metric === "sales"} onClick={() => changeMetric("sales")}><b>{sales}</b><span>Calls marked sold <ChevronDown size={13} /></span></button></li>
       </ul>
+      {metric && <section className="gdm__breakdown">
+        <h3>{metric === "sales" ? `${sales} sold calls · ${sellers.length} selling seats` : `${callers.length} on a call`}</h3>
+        <small>{metric === "sales" ? "Today in Phoenix · agent-selected sale outcomes" : "Latest dialer snapshot"}</small>
+        {(metric === "sales" ? sellers : callers).map(seat => <div key={seat.user_id}>
+          <button type="button" aria-expanded={recordSeat === seat.user_id} onClick={() => setRecordSeat(recordSeat === seat.user_id ? null : seat.user_id)}>
+            <strong>{seat.name}</strong><span>{metric === "sales" ? seat.sales_today + " sold" : "Today's calls"} <Headphones size={14} /></span>
+          </button>
+          {recordSeat === seat.user_id && <SeatRecordings login={seat.dialer_user} sales={metric === "sales"} />}
+        </div>)}
+      </section>}
       <LiveFloor seats={data.seats} now={now} fresh={data.fresh} />
       {noRealLeads(data) ? (
         <p className="gdm__flag" role="status">

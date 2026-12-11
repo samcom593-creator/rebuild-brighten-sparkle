@@ -50,3 +50,10 @@
 .gda__filters .gda__range { margin-left: 0; flex-wrap: wrap; }
 .gda__who { min-width: 11rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.4); background: #0a0305; padding: 0.35rem 0.8rem; font-size: 0.85rem; font-weight: 700; color: #fff; }
 .gda__who:focus { outline: 0; border-color: hsl(var(--gx-red)); }
+.conversion-row { display: grid; grid-template-columns: 1.2fr 1fr 1.5fr 1fr; gap: 1rem; align-items: start; padding: 1rem 0; border-top: 1px solid hsl(var(--border)); }
+.conversion-row small, .conversion-row strong, .conversion-row a, .conversion-row button { display: block; }
+.conversion-row small { font-size: .75rem; color: hsl(var(--muted-foreground)); }
+.conversion-row p, .conversion-row a, .conversion-row button { font-size: .875rem; }
+.conversion-row a, .conversion-row button { text-decoration: underline; text-underline-offset: .2em; margin-top: .3rem; }
+.conversion-audio { grid-column: 1 / -1; }
+@media(max-width: 700px) { .conversion-row { grid-template-columns: 1fr 1fr; } }

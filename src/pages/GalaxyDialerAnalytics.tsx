@@ -17,16 +17,10 @@ const WHITE = "hsla(350, 70%, 86%, 0.55)"; // soft rose-white: a white haze on b
 type SortKey = keyof Pick<AgentRow, "name" | "dials" | "convos" | "talk_s" | "deals" | "ap" | "close_rate" | "convo_rate" | "ap_per_hour" | "dials_today" | "deals_today">;
 const COLS: { key: SortKey; label: string; fmt: (a: AgentRow) => string; money?: boolean }[] = [
   { key: "name", label: "Agent", fmt: (a) => a.name },
-  { key: "dials_today", label: "Dials today", fmt: (a) => a.dials_today.toLocaleString() },
-  { key: "deals_today", label: "Deals today", fmt: (a) => String(a.deals_today), money: true },
   { key: "dials", label: "Dials", fmt: (a) => a.dials.toLocaleString() },
   { key: "convos", label: "Convos", fmt: (a) => a.convos.toLocaleString() },
-  { key: "convo_rate", label: "Convo rate", fmt: (a) => pct(a.convo_rate) },
-  { key: "talk_s", label: "Talk time", fmt: (a) => talkTime(a.talk_s) },
   { key: "deals", label: "Deals", fmt: (a) => String(a.deals), money: true },
   { key: "ap", label: "AP", fmt: (a) => money(a.ap), money: true },
-  { key: "close_rate", label: "Close rate", fmt: (a) => pct(a.close_rate) },
-  { key: "ap_per_hour", label: "AP per talk hour", fmt: (a) => money(a.ap_per_hour), money: true },
 ];
 
 function Delta({ today, base }: { today: number; base: number }) {
@@ -75,6 +69,7 @@ export default function GalaxyDialerAnalytics() {
     <main className="gda" aria-label="Galaxy Dialer analytics">
       <header className="gda__bar">
         <Link to="/dashboard/dialer" className="gda__back"><ArrowLeft className="size-4" aria-hidden />Dialer</Link>
+        <Link to="/dashboard/dialer-conversion" className="gda__back">Producer conversion</Link>
         <h1 className="gda__title">Floor <span>analytics</span></h1>
         <div className="gda__range" role="tablist" aria-label="Days shown">
           {[7, 14, 30].map((n) => <button key={n} type="button" role="tab" aria-selected={days === n} className={days === n ? "is-on" : ""} onClick={() => setDays(n)}>{n} days</button>)}
@@ -100,9 +95,9 @@ export default function GalaxyDialerAnalytics() {
             <section className={`gda__card gda__card--wide gda__read gda__read--${read.verdict}`} aria-label="Why today looks like this">
               <h2>Why today looks like this</h2>
               <p className="gda__verdict">{read.headline}</p>
-              <ul className="gda__list">{read.what.map((w) => <li key={w}>{w}</li>)}</ul>
+              <details><summary>View breakdown</summary><ul className="gda__list">{read.what.map((w) => <li key={w}>{w}</li>)}</ul></details>
               <p className="gda__sub">What to do</p>
-              <ul className="gda__list gda__list--fix">{read.fix.map((w) => <li key={w}>{w}</li>)}</ul>
+              <ul className="gda__list gda__list--fix">{read.fix.slice(0, 1).map((w) => <li key={w}>{w}</li>)}</ul>
             </section>
 
             <section className="gda__card">
@@ -154,15 +149,16 @@ export default function GalaxyDialerAnalytics() {
               <div className="gda__scroll">
                 <table className="gda__table">
                   <thead>
-                    <tr>{COLS.map((c) => <th key={c.key} className={sort.key === c.key ? "is-on" : ""} onClick={() => clickSort(c.key)} aria-sort={sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>{c.label}{sort.key === c.key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</th>)}</tr>
+                    <tr>{COLS.map((c) => <th key={c.key} className={sort.key === c.key ? "is-on" : ""} onClick={() => clickSort(c.key)} aria-sort={sort.key === c.key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>{c.label}{sort.key === c.key ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</th>)}<th>Next review</th></tr>
                   </thead>
                   <tbody>
                     {agents.map((r) => (
                       <tr key={r.key} className={r.dials_today === 0 && r.days_active >= 3 ? "is-off" : ""}>
                         {COLS.map((c) => <td key={c.key} className={c.money && Number(r[c.key]) > 0 ? "is-money" : ""}>{c.fmt(r)}</td>)}
+                        <td>{r.deals > 0 ? "Review a winning call" : r.convos > 0 ? "Listen to a conversation" : r.dials > 0 ? "Check contact outcomes" : "Check dialer activity"}</td>
                       </tr>
                     ))}
-                    {agents.length === 0 ? <tr><td colSpan={COLS.length}>{a.agents.length ? "Nobody matches that filter." : "No dialing in this window."}</td></tr> : null}
+                    {agents.length === 0 ? <tr><td colSpan={COLS.length + 1}>{a.agents.length ? "Nobody matches that filter." : "No dialing in this window."}</td></tr> : null}
                   </tbody>
                 </table>
               </div>

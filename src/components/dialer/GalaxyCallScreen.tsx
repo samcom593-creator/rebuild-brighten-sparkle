@@ -1,3 +1,4 @@
+import { GalaxyMyNumbers } from "./GalaxyMyNumbers";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { useQuery } from "@tanstack/react-query";
@@ -718,7 +719,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <button type="button" className="gcs__btn gcs__btn--hang" onClick={hangUp}><PhoneOff className="size-6" aria-hidden />Hang up</button>
             {galaxyPhone ? <MuteButton /> : null}
             <button type="button" className="gcs__btn gcs__btn--help" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
-              <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Bring in help"}
+              <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Merge agent"}
             </button>
             <button type="button" className={onHold ? "gcs__btn gcs__btn--hold is-on" : "gcs__btn gcs__btn--hold"} aria-pressed={onHold}
               onClick={() => { const next = !onHold; setHeldFor(next ? callKey ?? null : null); void send({ fn: next ? "hold" : "take_back" }); }}>
@@ -876,6 +877,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           {feed.stale ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />This screen is catching up. Your call is not affected.</p> : null}
           {view !== "ended" && view !== "problem" ? <PhoneStrip compact={false} onRing={ringPhone} onRestart={onRestart} /> : null}
           <div className="gcs__body">{body}</div>
+          {(view === "ready" || view === "paused" || view === "ended") && <GalaxyMyNumbers compact />}
           {/* Phones (Sam 12-10): the call screen scrolls as one column there, so the Hang up in the call card scrolls away
               while the agent reads the script. This bar sits outside the scroll, above the footer, for the whole call. */}
           {view === "incall" ? (

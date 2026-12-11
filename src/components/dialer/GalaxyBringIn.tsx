@@ -21,7 +21,7 @@ type Props = {
 };
 
 /**
- * "Bring in help": ring a teammate into the live call (Sam, 2026-12-09: "merge in someone to help or close").
+ * "Merge agent": ring a teammate into the live call (Sam, 2026-12-09: "merge in someone to help or close").
  * The customer hears hold music while the teammate's phone rings, then everyone is on. Drop sends the teammate away;
  * Hand off leaves the customer with the teammate and frees this agent for the next call.
  */
@@ -38,9 +38,9 @@ export function GalaxyBringIn({ helper, onBringIn, onDrop, onHandOff, onClose, a
   const shown = useMemo(() => matchHelpers(helpers.data ?? [], q).slice(0, 12), [helpers.data, q]);
 
   return (
-    <div className="gbi" role="dialog" aria-label="Bring in help">
+    <div className="gbi" role="dialog" aria-label="Merge agent">
       <div className="gbi__head">
-        <b><UserPlus className="size-4" aria-hidden />Bring in help</b>
+        <b><UserPlus className="size-4" aria-hidden />Merge agent</b>
         <button type="button" className="gbi__x" onClick={onClose} aria-label="Close"><X className="size-4" aria-hidden /></button>
       </div>
       {helper ? (

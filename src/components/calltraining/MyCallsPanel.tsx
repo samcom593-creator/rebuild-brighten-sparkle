@@ -3,6 +3,7 @@
 // Each agent hears their own calls (the muted copy) with the grade, the reasons and the script checklist, and reads the
 // coaching written about them. RLS does the scoping: rmca_self_read and readymode_agent_coaching_self_read return only
 // the signed-in agent's rows, and call_audio_for() serves only the muted copy of their own calls.
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, Mic } from "lucide-react";
@@ -104,7 +105,7 @@ export function MyCallsPanel() {
                         </div>
                       )}
                       {c.coaching_notes && <p><span className="font-semibold">Coaching note:</span> {c.coaching_notes}</p>}
-                      <CallReviewCredit key={c.call_id} callId={c.call_id} reviewed={momentum.data?.reviewed_call_ids?.includes(c.call_id) === true} />
+                      <CallReviewCredit key={c.call_id} callId={c.call_id} suggestion={c.improvements?.find(s => typeof s === "string" && s.trim().length >= 12 && s.trim().length <= 300)?.trim()} reviewed={momentum.data?.reviewed_call_ids?.includes(c.call_id) === true} />
                     </div>
                   )}
                 </li>
@@ -118,7 +119,7 @@ export function MyCallsPanel() {
 }
 
 
-function CallReviewCredit({ callId, reviewed }: { callId: string; reviewed: boolean }) {
+function CallReviewCredit({ callId, reviewed, suggestion }: { callId: string; reviewed: boolean; suggestion?: string }) {
   const { user } = useAuth();
   const cache = useQueryClient();
   const [note, setNote] = useState("");
@@ -130,10 +131,11 @@ function CallReviewCredit({ callId, reviewed }: { callId: string; reviewed: bool
     },
     onError: () => toast.error("This review did not save. Check the note and retry."),
   });
-  if (reviewed || save.isSuccess) return <p role="status" className="flex items-center gap-2 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" aria-hidden /> Review recorded</p>;
+  if (reviewed || save.isSuccess) return <p role="status" className="flex items-center gap-2 text-sm font-semibold text-success"><CheckCircle2 className="h-4 w-4" aria-hidden /> Review recorded · <Link to="/dashboard/dialer" className="underline">Return to dialing</Link></p>;
   return (
     <form className="space-y-2 border-t border-border pt-3" onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
       <Label htmlFor={`review-${callId}`}>What will you do differently on your next call?</Label>
+      {suggestion && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={note === suggestion} onChange={e => setNote(e.target.checked ? suggestion : "")} />Use the coach’s suggested next action</label>}
       <Textarea id={`review-${callId}`} minLength={12} maxLength={300} required rows={2} value={note}
         onChange={event => setNote(event.target.value)} placeholder="Write one coaching takeaway without any client details." />
       <Button type="submit" size="sm" className="min-h-11" disabled={note.trim().length < 12 || save.isPending}>{save.isPending ? "Saving…" : "Save review · +10 points"}</Button>

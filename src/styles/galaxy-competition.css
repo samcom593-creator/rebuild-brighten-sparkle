@@ -240,7 +240,7 @@
 .galaxy-legs__title { display:flex; align-items:center; gap:.35rem; font-size:.78rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:hsl(var(--primary)); }
 .galaxy-legs button { display:grid; grid-template-columns:minmax(0,9rem) minmax(0,1fr); grid-template-areas:"name bar" "name nums"; column-gap:.7rem; align-items:center; width:100%; min-height:48px; padding:.4rem .7rem; border:1px solid var(--arena-edge); border-radius:.7rem; background:hsl(var(--card)/.9); text-align:start; }
 .galaxy-legs__name { grid-area:name; font-size:.86rem; font-weight:700; overflow-wrap:anywhere; }
-.galaxy-legs__bar { grid-area:bar; height:.5rem; border-radius:1rem; background:hsl(var(--muted)); overflow:hidden; }
+.galaxy-legs__bar { grid-area:bar; height:.5rem; border-radius:1rem; background:hsl(356 70% 45% / .16); box-shadow:inset 0 1px 2px hsl(350 80% 2% / .6); overflow:hidden; } /* a ruby groove, never a grey track */
 .galaxy-legs__bar span { display:block; height:100%; border-radius:inherit; background:hsl(var(--primary)); }
 .galaxy-legs__nums { grid-area:nums; font-size:.74rem; color:hsl(var(--muted-foreground)); font-variant-numeric:tabular-nums; }
 .galaxy-legs button.galaxy-legs--building .galaxy-legs__bar span { background:hsl(var(--success)); }

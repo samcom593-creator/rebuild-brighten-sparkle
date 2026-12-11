@@ -60,7 +60,7 @@ export default function GalaxyDialerEngineHost() {
 
   const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], queryFn: loadDialerSession, enabled: !!run && !!user && run.userId === user.id, refetchInterval: 60_000, staleTime: 0, retry: 1 });
   const data = session.data;
-  const leads = useQuery({ queryKey: MY_DIALER_LEADS_KEY, queryFn: loadMyDialerLeads, enabled: !!run && !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
+  const leads = useQuery({ queryKey: [...MY_DIALER_LEADS_KEY, user?.id], queryFn: loadMyDialerLeads, enabled: !!run && !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
 
   // The seat is read again on every Start: the Galaxy phone is switched per seat, and the site and the dialer must agree
   // on which phone answers. Each new line waits for a successful current seat check.

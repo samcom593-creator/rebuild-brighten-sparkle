@@ -15,8 +15,8 @@ const MOVE_NOTE_MS = 3 * 60_000;
  * line under it never jumps when results arrive. Says so when the dialer moved them to another state (Sam 12-11).
  */
 export function GalaxyDialPulse({ campaign }: { campaign: string }) {
-  const pulse = useQuery({ queryKey: pulseKey(campaign), queryFn: () => loadPulse(campaign), refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
   const run = useDialerEngine((s) => s.run);
+  const pulse = useQuery({ queryKey: [...pulseKey(campaign), run?.userId], queryFn: () => loadPulse(campaign), refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
   const status = useDialerEngine((s) => s.callStatus);
   const statusAt = useDialerEngine((s) => s.callStatusAt);
   const moveNote = useDialerEngine((s) => s.moveNote);

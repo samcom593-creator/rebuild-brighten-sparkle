@@ -4,7 +4,7 @@
  */
 export type PulseKind = "vm" | "na" | "bad" | "drop" | "you" | "team";
 export type DialPulse = {
-  ok: boolean; reason?: string; campaign?: string; window_min?: number; dialed?: number;
+  ok: boolean; taken_at?: string; reason?: string; campaign?: string; window_min?: number; dialed?: number;
   vm?: number; na?: number; bad?: number; drop?: number; you?: number; team?: number;
   last_at?: number | null; recent?: { at: number; k: PulseKind }[];
   status?: string | null; lines?: DialLine[];
@@ -79,7 +79,9 @@ export const QUIET_MOVE_MS = 10 * 60_000;
  */
 export function moveTarget(args: { campaign: string; readySince: number; now: number; lines: readonly DialLine[]; tried: readonly string[] }): string | null {
   const { campaign, readySince, now, lines, tried } = args;
-  if (now - readySince < QUIET_MOVE_MS) return null;
+  const current = lines.find(l => l.id === campaign);
+  const wait = current?.on && current.ready === 0 ? 60_000 : QUIET_MOVE_MS;
+  if (now - readySince < wait) return null;
   const type = typeOf(campaign);
   if (!type) return null;
   return pickLine(type, lines, [campaign, ...tried]);

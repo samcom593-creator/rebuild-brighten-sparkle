@@ -21,7 +21,7 @@ const outcomes = {
 };
 type Case = {
   id: string; intent: keyof typeof labels; first_name: string | null; email: string | null;
-  phone: string | null; preferred_callback?: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes;
+  phone: string | null; book_invitation?: boolean; preferred_callback?: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes;
   source: "callback" | "calendly" | "deal";
   deal_id: string | null; evidence: string | null; evidence_at: string | null; due_at: string;
   booking: { scheduled_at: string; canceled_at: string | null; no_show: boolean } | null;
@@ -63,7 +63,7 @@ function localInput(iso: string) {
   return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-const filters = { all: "All open", policy: "Policy reviews", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier", team: "Overdue through me" } as const;
+const filters = { all: "All open", policy: "Policy reviews", book: "Book callbacks", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier", team: "Overdue through me" } as const;
 type Filter = keyof typeof filters;
 
 function upcoming(item: Case, now: number) {
@@ -87,7 +87,7 @@ export default function ClientServiceWorklist() {
   const { user } = useAuth();
   const [editing, setEditing] = useState<string>();
   const [params] = useSearchParams();
-  const [filter, setFilter] = useState<Filter>(params.get("intent") === "policy" ? "policy" : "all");
+  const [filter, setFilter] = useState<Filter>(params.get("intent") === "book" ? "book" : params.get("intent") === "policy" ? "policy" : "all");
   const queryKey = ["client-service-worklist", user?.id];
   const queue = useQuery({ queryKey, enabled: Boolean(user?.id), queryFn: loadWorklist });
   const mutation = useMutation({
@@ -113,6 +113,7 @@ export default function ClientServiceWorklist() {
   const oversight = queue.data?.oversight;
   const counts = {
     all: cases.length,
+    book: cases.filter((item) => item.book_invitation).length,
     policy: cases.filter((item) => item.intent === "policy").length,
     due: cases.filter((item) => dueNow(item, now)).length,
     booked: cases.filter((item) => upcoming(item, now)).length,
@@ -120,6 +121,7 @@ export default function ClientServiceWorklist() {
     team: oversight?.total ?? 0,
   };
   const visibleCases = cases.filter((item) => {
+    if (filter === "book") return item.book_invitation;
     if (filter === "policy") return item.intent === "policy";
     if (filter === "due") return dueNow(item, now);
     if (filter === "booked") return upcoming(item, now);

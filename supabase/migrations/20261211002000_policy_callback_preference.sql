@@ -1,4 +1,4 @@
-alter table public.client_service_cases add column preferred_callback text;
+alter table public.client_service_cases add column book_invitation boolean not null default false, add column preferred_callback text;
 
 create or replace function public.client_service_list(p_user uuid) returns jsonb
 language sql stable set search_path = public as $$
@@ -41,7 +41,7 @@ language sql stable set search_path = public as $$
         order by (b.canceled_at is null and not b.no_show) desc,b.scheduled_at desc limit 1
       )) order by c.due_at)
       from (
-        select id,intent,source,deal_id,first_name,email,phone,state,preferred_callback,reason,status,evidence,evidence_at,due_at
+        select id,intent,source,deal_id,first_name,email,phone,state,book_invitation,preferred_callback,reason,status,evidence,evidence_at,due_at
         from public.client_service_cases
         where owner_user_id=p_user and status in ('open','waiting_client','waiting_carrier')
         order by due_at limit 150
@@ -89,3 +89,20 @@ revoke all on function public.queue_policy_review_owner_alert() from public, ano
 create trigger client_policy_review_owner_alert after insert on public.client_service_cases
 for each row when (new.intent='policy' and new.source='callback')
 execute function public.queue_policy_review_owner_alert();
+
+create function public.book_review_summary(p_user uuid) returns jsonb
+language sql stable set search_path = public as $$
+  select case when public.has_role(p_user, 'admin'::public.app_role) then (
+    select jsonb_build_object(
+      'invitations', (select count(*) from public.outreach_queue
+        where source_run='galaxy-book-policy-review' and sent_at is not null),
+      'requests', count(*),
+      'open', count(*) filter(where status in ('open','waiting_client','waiting_carrier')),
+      'overdue', count(*) filter(where status in ('open','waiting_client','waiting_carrier') and due_at < now()),
+      'resolved', count(*) filter(where status in ('resolved','paid_active')))
+    from public.client_service_cases where book_invitation and intent='policy'
+    and owner_user_id=p_user
+  ) end;
+$$;
+revoke all on function public.book_review_summary(uuid) from public, anon, authenticated;
+grant execute on function public.book_review_summary(uuid) to service_role;

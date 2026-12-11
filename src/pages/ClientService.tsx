@@ -51,7 +51,7 @@ export default function ClientService() {
     try {
       const result = await supabase.functions.invoke<{ ok: boolean }>("client-service", {
         body: {
-          action: "callback", intent, state, request_key: requestKey,
+          action: "callback", intent, state, request_key: requestKey, book_invitation: intent === "policy" && params.get("source") === "book",
           first_name: data.get("first_name"), email: data.get("email"), phone: data.get("phone"),
           preferred_callback: data.get("preferred_callback"), reason: data.get("reason"), permission: data.has("permission"), company_website: data.get("company_website"),
         },

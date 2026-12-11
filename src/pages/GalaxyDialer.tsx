@@ -166,6 +166,7 @@ export default function GalaxyDialer() {
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
+          <Link to="/dashboard/dialer-conversion" className="galaxy-dialer__pill galaxy-dialer__pill--btn">Conversion</Link>
           <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
           <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(true); setFixOpen((o) => !(o && audioFirst)); }} aria-expanded={fixOpen && audioFirst}><Headphones className="size-3.5" aria-hidden />Headset</button>
           <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(false); setFixOpen((o) => !(o && !audioFirst)); }} aria-expanded={fixOpen && !audioFirst}><Wrench className="size-3.5" aria-hidden />Fix my dialer</button>

@@ -69,6 +69,7 @@ export default function GalaxyDialerAnalytics() {
     <main className="gda" aria-label="Galaxy Dialer analytics">
       <header className="gda__bar">
         <Link to="/dashboard/dialer" className="gda__back"><ArrowLeft className="size-4" aria-hidden />Dialer</Link>
+        <Link to="/dashboard/dialer-conversion" className="gda__back">Producer conversion</Link>
         <h1 className="gda__title">Floor <span>analytics</span></h1>
         <div className="gda__range" role="tablist" aria-label="Days shown">
           {[7, 14, 30].map((n) => <button key={n} type="button" role="tab" aria-selected={days === n} className={days === n ? "is-on" : ""} onClick={() => setDays(n)}>{n} days</button>)}

@@ -228,8 +228,8 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
 @media (prefers-reduced-motion: no-preference) {
   .celebration-spotlight-card::before, .celebration-spotlight-card::after {
     content: ""; position: absolute; z-index: -1; inset: -55% 0 -40%; pointer-events: none;
-    background: conic-gradient(from 163deg at 50% 0%, transparent 0 4deg, hsl(42 95% 78% / .15) 6deg 15deg, transparent 18deg);
-    transform-origin: 50% 0; animation: galaxy-win-lights 3.6s ease-in-out 2 alternate both;
+    background: conic-gradient(from 163deg at 50% 0%, transparent 0 4deg, hsl(352 100% 80% / .16) 6deg 15deg, transparent 18deg);
+    transform-origin: 50% 0; animation: galaxy-win-lights 3.6s ease-in-out 3 alternate both;
   }
   .celebration-spotlight-card::after { animation-direction: alternate-reverse; }
   @keyframes galaxy-win-lights { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
@@ -237,7 +237,7 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
 
 /* ------------------------------------------------------------------
    MP-HYPE takeover (Sam, 2026-12-07): every win covers the screen for
-   about four seconds. Red strike, slash streaks, slammed headline, the
+   ten seconds. Red strike, slash streaks, slammed headline, the
    person's photo and name centre stage, then out. The layer is
    click-through (only the card takes taps), so nobody loses a tap or a
    keystroke to someone else's win; the close button ends it early.
@@ -304,14 +304,14 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
 .celebration-takeover .celebration-spotlight-label { color: #ff5470; }
 .celebration-takeover-powerup {
   display: inline-block; margin: .6rem 0 0; padding: .3rem .7rem; border-radius: 999px;
-  background: linear-gradient(90deg, #ffd34d, #ff9f1a); color: #2a0a00;
+  background: linear-gradient(90deg, #39f58f, #12c76a); color: #032112;
   font-size: .8rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
-  box-shadow: 0 0 18px hsl(42 100% 60% / .6);
+  box-shadow: 0 0 18px hsl(148 90% 50% / .6);
   animation: takeover-powerup .5s cubic-bezier(.2, 1.6, .3, 1) .85s both;
 }
-.celebration-takeover.hire-celebration .celebration-takeover-slam { text-shadow: 0 0 2px #fff, 0 0 28px #ffb21f, 0 0 70px hsl(32 100% 50% / .7), 6px 6px 0 #8c0d2e; }
+.celebration-takeover.hire-celebration .celebration-takeover-slam { text-shadow: 0 0 2px #fff, 0 0 28px #2cf08a, 0 0 70px hsl(148 90% 45% / .7), 6px 6px 0 #8c0d2e; }
 
-@keyframes takeover-strike { 0% { opacity: 0; } 12% { opacity: 1; background-color: hsl(0 0% 100% / .35); } 100% { opacity: 1; background-color: transparent; } }
+@keyframes takeover-strike { 0% { opacity: 0; } 12% { opacity: 1; background-color: hsl(0 0% 100% / .35); } 100% { opacity: 1; background-color: transparent; } } /* glass-ok: flash frame */
 @keyframes takeover-slash { to { transform: rotate(-14deg) translateX(110%); } }
 @keyframes takeover-slash-back { to { transform: rotate(-14deg) translateX(-110%); } }
 @keyframes takeover-slam { 0% { opacity: 0; transform: scale(2.6) rotate(-4deg); } 60% { opacity: 1; transform: scale(.94) rotate(0); } 100% { opacity: 1; transform: scale(1); } }
@@ -382,4 +382,63 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
 @media (prefers-reduced-motion: reduce) {
   .celebration-takeover.share-celebration .celebration-takeover-slam,
   .celebration-takeover.share-celebration .celebration-takeover-slashes i { animation: none; }
+}
+
+/* ------------------------------------------------------------------
+   NIGHT-SWEEP (Sam, 2026-12-08): "animations long lasting, 10 seconds".
+   The intro still hits in the first second; after it the win keeps
+   moving until the 10 s fade instead of freezing. Only transform,
+   scale, translate and opacity move (compositor-only, full frame rate);
+   nothing animates filter, box-shadow or layout. Off under reduced motion.
+   ------------------------------------------------------------------ */
+.celebration-takeover-timer { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .celebration-takeover .celebration-spotlight-card,
+  .celebration-takeover-slam, .celebration-takeover-slashes i,
+  .celebration-screen-burst span, .celebration-spotlight-sparks span { will-change: transform, opacity; }
+
+  /* Slashes strike again every 2.4 s. */
+  .celebration-takeover-slashes i:nth-child(1) { animation: takeover-slash .5s cubic-bezier(.7, 0, .2, 1) .05s both, takeover-slash-loop 2.4s cubic-bezier(.7, 0, .2, 1) 1.4s 3; }
+  .celebration-takeover-slashes i:nth-child(2) { animation: takeover-slash-back .5s cubic-bezier(.7, 0, .2, 1) .14s both, takeover-slash-loop-back 2.4s cubic-bezier(.7, 0, .2, 1) 2.2s 3; }
+  .celebration-takeover-slashes i:nth-child(3) { animation: takeover-slash .5s cubic-bezier(.7, 0, .2, 1) .22s both, takeover-slash-loop 2.4s cubic-bezier(.7, 0, .2, 1) 3s 3; }
+
+  /* Headline: slam, shake, then a heartbeat until the fade. */
+  .celebration-takeover-slam { animation: takeover-slam .62s cubic-bezier(.2, 1.4, .3, 1) .12s both, takeover-shake .32s linear .62s 1, takeover-heartbeat 1.2s ease-in-out 1.1s 7; }
+  /* Card floats; portrait and power-up pulse. */
+  .celebration-takeover .celebration-spotlight-card { animation: takeover-card .7s cubic-bezier(.16, 1, .3, 1) .3s both, takeover-float 2.6s ease-in-out 1s 4 alternate; }
+  .celebration-takeover .celebration-spotlight-emblem { animation: celebration-emblem-in 1s cubic-bezier(.16, 1, .3, 1) both, takeover-pulse 1.4s ease-in-out 1.2s 6; }
+  .celebration-takeover-powerup { animation: takeover-powerup .5s cubic-bezier(.2, 1.6, .3, 1) .85s both, takeover-pulse 1s ease-in-out 1.4s 8; }
+  /* Sparks and screen rings keep firing for the full ten seconds. */
+  .celebration-takeover .celebration-spotlight-sparks span { animation-iteration-count: 3; }
+  .celebration-screen-burst, .celebration-screen-burst--hire { animation: celebration-screen-hold 10s ease-out both; }
+  .celebration-screen-burst span { animation-iteration-count: 3; }
+  /* Backdrop breathes. */
+  .celebration-takeover-backdrop::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, hsl(352 100% 50% / .35), transparent 58%);
+    animation: takeover-breathe 1.8s ease-in-out .6s 5 alternate both;
+  }
+  .celebration-takeover.hire-celebration .celebration-takeover-backdrop::after,
+  .celebration-takeover.deal-celebration .celebration-takeover-backdrop::after { background: radial-gradient(ellipse at 50% 45%, hsl(148 90% 45% / .22), transparent 55%); }
+  /* A thin green bar counts down the ten seconds. */
+  .celebration-takeover-timer {
+    display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; pointer-events: none;
+    background: linear-gradient(90deg, #12c76a, #39f58f); transform-origin: 0 50%;
+    animation: takeover-countdown 10s linear both;
+  }
+}
+@keyframes takeover-slash-loop { from { transform: rotate(-14deg) translateX(-110%); } to { transform: rotate(-14deg) translateX(110%); } }
+@keyframes takeover-slash-loop-back { from { transform: rotate(-14deg) translateX(110%); } to { transform: rotate(-14deg) translateX(-110%); } }
+@keyframes takeover-heartbeat { 0%, 100% { scale: 1; } 14% { scale: 1.07; } 28% { scale: 1; } 42% { scale: 1.04; } 70% { scale: 1; } }
+@keyframes takeover-float { from { translate: 0 0; } to { translate: 0 -10px; } }
+@keyframes takeover-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.06; } }
+@keyframes takeover-breathe { from { opacity: .35; } to { opacity: 1; } }
+@keyframes takeover-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes celebration-screen-hold {
+  0% { opacity: 0; transform: scale(1.03); }
+  5% { opacity: 1; transform: translate(-3px, 2px) scale(1.02); }
+  8% { transform: translate(3px, -2px) scale(1.02); }
+  12% { transform: translate(-1px, 1px) scale(1.01); }
+  16%, 86% { opacity: .9; transform: none; }
+  100% { opacity: 0; visibility: hidden; }
 }

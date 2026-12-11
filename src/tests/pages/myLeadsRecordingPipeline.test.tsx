@@ -18,9 +18,10 @@ const db = vi.hoisted(() => ({
 
 // The recorder stands in as two buttons: "upload done" and "summary done", in whichever order a test taps them.
 vi.mock("@/components/callcenter/CallCenterVoiceRecorder", () => ({
-  CallCenterVoiceRecorder: (p: { onAudioSaved?: (path: string) => void; onSummaryComplete?: (s: unknown) => void }) => (
+  CallCenterVoiceRecorder: (p: { onAudioSaved?: (path: string, transcript?: string) => void; onSummaryComplete?: (s: unknown) => void }) => (
     <div>
       <button type="button" onClick={() => p.onAudioSaved?.("callcenter/2026-11-24/rec-1.webm")}>fake upload done</button>
+      <button type="button" onClick={() => p.onAudioSaved?.("callcenter/2026-11-24/rec-2.webm", "fixture ".repeat(60) + "your application has been submitted")}>recognized upload done</button>
       <button type="button" onClick={() => p.onSummaryComplete?.({ briefSummary: "Wants a call back Friday" })}>fake summary done</button>
     </div>
   ),
@@ -65,6 +66,24 @@ describe("My Leads recordings and pipeline", () => {
     await waitFor(() => expect(saved()).toHaveLength(1));
     expect(saved()[0].args).toMatchObject({ p_item: "item-1", p_path: "callcenter/2026-11-24/rec-1.webm", p_summary: null });
     expect(db.calls.some((c) => c.fn === "lead_bundle_item_log")).toBe(false);
+  });
+
+  it("marks a substantial recorded application conversation for review without storing its text", async () => {
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    fireEvent.click(screen.getByRole("button", { name: /Record the call/ }));
+    fireEvent.click(screen.getByText("recognized upload done"));
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0].args.p_summary).toEqual({ application_language_observed: true });
+  });
+
+  it("keeps a locked client file and policy history behind the tracked reveal", async () => {
+    db.leads = [lead(1, { attrs: { pool: "marketing", contact_locked: true } })];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    fireEvent.click(screen.getByRole("button", { name: "Full info" }));
+    expect(await screen.findByText(/Reveal this number to open the client file/)).toBeTruthy();
+    expect(db.calls.some(c => ["my_lead_detail","my_lead_source_history"].includes(c.fn))).toBe(false);
   });
 
   it("adds the summary to the same recording when it arrives after the upload", async () => {

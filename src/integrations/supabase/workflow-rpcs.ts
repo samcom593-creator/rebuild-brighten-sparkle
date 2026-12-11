@@ -24,14 +24,19 @@ export interface OrientationStatus {
 }
 
 export interface LeadAccessStatus {
+  /** Cleared onto the team and not paused by the owner. Nothing else decides it. */
   allowed: boolean;
   workspace_eligible: boolean;
   license_verified: boolean;
+  /** Always false since 2026-12-09: a licence is never asked for in front of Leads. */
   license_required: boolean;
   course_complete: boolean;
+  /** Always false since 2026-12-09: the sales course is coaching, never a wall. */
   course_required: boolean;
   course_passed_count: number;
   has_recorded_sale: boolean;
+  /** Sam or Aisha hid this person's leads from the Lead Manager board. */
+  paused_by_owner?: boolean;
 }
 
 /** Authored migration contracts kept separate from the generated database snapshot. */

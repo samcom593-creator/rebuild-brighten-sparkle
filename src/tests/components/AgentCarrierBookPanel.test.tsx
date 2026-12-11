@@ -27,7 +27,7 @@ describe("producer carrier book", () => {
     expect(await screen.findByText("Synthetic declined")).toBeInTheDocument();
     const row = screen.getByText("Synthetic declined").closest("li")!;
     expect(within(row).getAllByText("Declined")).toHaveLength(2);
-    expect(screen.getByText("Premium paying")).toBeInTheDocument();
+    expect(screen.getAllByText("Premium paying")).toHaveLength(2);
     expect(screen.getByText(/oldest observation Nov 23, 26/)).toBeInTheDocument();
     expect(screen.queryByText("Submitted")).not.toBeInTheDocument();
     expect(screen.queryByText("Lapsed · charged back")).not.toBeInTheDocument();

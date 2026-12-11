@@ -81,7 +81,7 @@
   margin-inline-end: .35rem;
   height: 4px;
   border-radius: 1rem;
-  background: hsl(var(--foreground) / .075);
+  background: hsl(356 75% 62% / .075);
 }
 .standing-track > span {
   display: block;

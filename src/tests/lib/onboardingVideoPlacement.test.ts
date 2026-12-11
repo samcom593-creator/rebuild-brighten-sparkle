@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -23,8 +23,10 @@ describe("new-agent onboarding video placement", () => {
 
   it("releases the canonical hosted media", () => {
     const media = read("src/lib/onboardingMedia.ts");
-    expect(media).toContain("new-agent-welcome.mp4");
-    expect(media).toContain("new-agent-welcome.jpg");
+    // 2026-12-09: the briefing-format onboarding video is the canonical file; the old clip is only the fallback.
+    expect(media).toContain("galaxy-onboarding.mp4");
+    expect(media).toContain("galaxy-onboarding.jpg");
+    expect(media).toContain('backupSrc: "/media/agent-training/2026-12-02/new-agent-welcome.mp4"');
     expect(media).toMatch(/ready:\s*true/);
   });
 
@@ -50,5 +52,18 @@ describe("new-agent onboarding video placement", () => {
     const training = read("src/pages/TrainingIndex.tsx");
     expect(training).toContain('href: FIELD_GUIDE.path');
     expect(read('src/lib/onboardingMedia.ts')).toContain('/dashboard/training/sales-course#field-guide');
+  });
+
+  it("shows the what-to-tap walkthroughs first where new hires land", async () => {
+    const { LICENSED_FIRST_TAPS, UNLICENSED_FIRST_TAPS } = await import("@/lib/onboardingMedia");
+    for (const film of [UNLICENSED_FIRST_TAPS, LICENSED_FIRST_TAPS]) {
+      for (const file of [film.src, film.poster, film.captions]) {
+        expect(existsSync(resolve(ROOT, "public" + file.split("?")[0]))).toBe(true);
+      }
+    }
+    expect(read("src/pages/GetLicensed.tsx")).toContain("UNLICENSED_FIRST_TAPS");
+    expect(read("src/components/onboarding/ApplicantHome.tsx")).toContain("UNLICENSED_FIRST_TAPS");
+    expect(read("src/components/onboarding/AgentTrainingVideo.tsx")).toContain("<TapWalkthroughVideo film={LICENSED_FIRST_TAPS} />");
+    expect(read("src/components/onboarding/TapWalkthroughVideo.tsx")).toContain("Watch first: what to tap");
   });
 });

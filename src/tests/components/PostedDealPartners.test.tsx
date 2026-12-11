@@ -108,6 +108,40 @@ describe("Posting a split on an existing deal", () => {
     else expect(screen.queryByText(/Policy number:/)).toBeNull();
   });
 
+  it("lets the writer set the split or remove an agent Galaxy shared the deal with automatically", async () => {
+    let writerShare = 50;
+    let automatic = true;
+    mocks.rpc.mockImplementation(async (fn, args) => {
+      if (fn === "posted_deal_split") {
+        return { data: [{ ...claim, partner_proposed_share_percent: null, writer_share_percent: writerShare, auto_shared: automatic, matched_on: "policy number, date of birth" }] };
+      }
+      writerShare = args.p_writer_share;
+      automatic = false;
+      return { data: "original" };
+    });
+    show(<AddPostedDealPartner writerId="writer" dealId="original" />);
+    expect(await screen.findByText("You 50% · Partner Example 50%")).toBeInTheDocument();
+    expect(screen.getByText(/matched yours on policy number, date of birth/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "This agent was not on this sale" })).toBeInTheDocument();
+    const share = screen.getByLabelText("Your production share (%)");
+    expect(share).toHaveValue(50);
+    fireEvent.change(share, { target: { value: "70" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save split" }));
+    expect(await screen.findByText("You 70% · Partner Example 30%")).toBeInTheDocument();
+    expect(mocks.rpc).toHaveBeenCalledWith("attach_posted_deal_partner", {
+      p_deal_id: "original", p_partner_id: "partner", p_writer_share: 70, p_used_partner_portal: false,
+    });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save split" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "This agent was not on this sale" })).toBeNull();
+  });
+
+  it("tells the partner when Galaxy matched their post and who can adjust the split", async () => {
+    mocks.rpc.mockResolvedValue({ data: [{ ...claim, viewer_role: "partner", writer_share_percent: 50, auto_shared: true, client_name: "Synthetic Client", policy_number: "ABC789" }] });
+    show(<SharedDealDetails dealId="original" viewerId="partner" status="Active" />);
+    expect(await screen.findByText("Your share: 50%")).toBeInTheDocument();
+    expect(screen.getByText("Galaxy matched your post to this deal. Writer Example can adjust the split.")).toBeInTheDocument();
+  });
+
   it("lets the invited partner post using only the original deal ID", async () => {
     const onPosted = vi.fn();
     let posted = false;

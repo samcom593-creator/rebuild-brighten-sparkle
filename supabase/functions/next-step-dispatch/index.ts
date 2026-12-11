@@ -71,6 +71,7 @@ import { classifyEmailError, EmailSendError, planRetry } from "./retry.ts";
 import { hasEmptyHref, stripDeadReplyStop } from "./footer.ts";
 import { rebookUrl } from "./rebook.ts";
 import { idempotencyKeyFor, idempotentSendOptions } from "./idempotency.ts";
+import { withApplicantExtras, type Win } from "./applicant-extras.ts";
 
 // The trigger dispatches a row seconds after insert, and the nudge sweep never
 // evaluates a step older than 20h (20261016210500_next_step_quiet_hours.sql).
@@ -147,6 +148,24 @@ type GateVerdict = {
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
+
+// At most one read per 10 minutes per warm instance; a failed read just leaves the wins
+// lines out (the ask link stays).
+let winsCache: Promise<Win[]> | null = null;
+let winsAt = 0;
+function newAgentWins(): Promise<Win[]> {
+  if (Date.now() - winsAt > 600_000) { winsCache = null; winsAt = Date.now(); }
+  winsCache ??= (async () => {
+    try {
+      const { data, error } = await supabase.rpc("fn_new_agent_wins", { p_limit: 2 });
+      return !error && Array.isArray(data) ? data as Win[] : [];
+    } catch (err) {
+      console.error("fn_new_agent_wins failed", String(err));
+      return [];
+    }
+  })();
+  return winsCache;
+}
 
 function render(tpl: string, ctx: Record<string, any>): string {
   return tpl.replace(/\{\{\s*([\w_.]+)\s*\}\}/g, (_m, key) => {
@@ -505,9 +524,13 @@ async function dispatchOne(msg: Row, dry: boolean) {
   const tgBody = render(stage.telegram_template || stage.candidate_message_template, ctx);
   const smsBody = render(stage.sms_template || stage.candidate_message_template, ctx);
   const emailSubject = render(step?.subject || stage.email_subject_template || stage.display_name, ctx);
-  const emailBody = stripDeadReplyStop(
+  const baseEmailBody = stripDeadReplyStop(
     render(step?.body || stage.email_body_template || stage.candidate_message_template, ctx),
   );
+  // Applicants: verified new-agent wins + the status-page assistant (applicant-extras.ts).
+  const emailBody = person.kind === "applicant"
+    ? withApplicantExtras(baseEmailBody, msg.application_id, await newAgentWins())
+    : baseEmailBody;
 
   if (dry) {
     return {

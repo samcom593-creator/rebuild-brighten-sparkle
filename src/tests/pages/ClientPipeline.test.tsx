@@ -150,12 +150,12 @@ describe("My Pipeline", () => {
     db.share.mockResolvedValue({data: "shared-client",error: null});
     renderPage();
     await screen.findByRole("heading", { name: /^Up next:/ });
-    fireEvent.click(screen.getByRole("button", {name: "Share deal"}));
+    fireEvent.click(screen.getByRole("button", {name: "Flip deal"}));
     const dialog = within(screen.getByRole("dialog"));
-    fireEvent.change(dialog.getByLabelText("Selling agent"), {target:{value:"Smiht"}});
+    fireEvent.change(dialog.getByLabelText("Licensed agent who writes it"), {target:{value:"Smiht"}});
     fireEvent.click(await dialog.findByRole("button", {name:/Jordan Smith/}));
     fireEvent.click(dialog.getByRole("button", {name:/Lena Late/}));
-    fireEvent.click(dialog.getByRole("button", {name:"Share deal"}));
+    fireEvent.click(dialog.getByRole("button", {name:"Flip deal"}));
     await waitFor(() => expect(db.share).toHaveBeenCalledWith(expect.objectContaining({
       p_agent_id:"agent-jv", p_client_id:db.clients.find(c=>c.first_name==="Lena")?.id, p_new_client:null,
     })));
@@ -192,7 +192,7 @@ describe("My Pipeline", () => {
     const call = card.getByRole("link", { name: "Call back: call Lena Late" });
     expect(call.getAttribute("href")).toMatch(/^(tel:|https:)/);
     const gold = Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"));
-    expect(gold).toEqual([screen.getByRole("button", {name: "Share deal"}), call]);
+    expect(gold).toEqual([screen.getByRole("button", {name: "Flip deal"}), call]);
   });
 
   it("shows four numbers, each equal to the list it opens, and To do as their sum", async () => {
@@ -239,7 +239,7 @@ describe("My Pipeline", () => {
     expect(screen.queryByRole("heading", { name: /^Up next: / })).toBeNull();
     expect(screen.getByText("Callback Nov 4")).toBeInTheDocument();
     expect(screen.getByText("Follow-up Nov 2")).toBeInTheDocument();
-    expect(Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"))).toEqual([screen.getByRole("button", {name:"Share deal"})]);
+    expect(Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"))).toEqual([screen.getByRole("button", {name:"Flip deal"})]);
 
     fireEvent.click(chips.getByRole("button", { name: /^Sold/ }));
     await waitFor(() => expect(shownNames()).toEqual(["Sol Sold"]));
@@ -344,7 +344,7 @@ describe("My Pipeline", () => {
     expect(screen.queryByRole("region", { name: "Pipeline numbers" })).toBeNull();
     expect(screen.queryByRole("searchbox", { name: "Search clients" })).toBeNull();
     const gold = Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"));
-    expect(gold.map((el) => el.textContent?.trim())).toEqual(["Share deal", "Add client"]);
+    expect(gold.map((el) => el.textContent?.trim())).toEqual(["Flip deal", "Add client"]);
   });
 
   it("says when a list is clear and offers the way back", async () => {

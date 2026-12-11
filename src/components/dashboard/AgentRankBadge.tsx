@@ -135,7 +135,7 @@ export function AgentRankBadge({
 
   const getRankGradient = () => {
     if (currentRank === 1) return "from-yellow-400 to-orange-500";
-    if (currentRank === 2) return "from-gray-300 to-gray-500";
+    if (currentRank === 2) return "from-gray-300 to-muted/60";
     if (currentRank === 3) return "from-orange-600 to-orange-800";
     return "from-muted to-muted";
   };

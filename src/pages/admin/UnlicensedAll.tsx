@@ -124,7 +124,7 @@ const PROGRESS_TONE: Record<string, string> = {
   in_course: "bg-info/15 text-info border-info/30",
   course_started: "bg-info/15 text-info border-info/30",
   bought_not_started: "bg-rose-500/15 text-rose-300 border-rose-500/40",
-  not_started: "bg-slate-500/15 text-slate-300 border-slate-500/40",
+  not_started: "bg-muted/60 text-slate-300 border-border",
 };
 
 function formatPhone(raw: string | null): string {

@@ -112,14 +112,14 @@ const statusBadge = (s: string) => {
   if (s === "shipped")  return <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">shipped</Badge>;
   if (s === "approved") return <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40">approved</Badge>;
   if (s === "rejected") return <Badge className="bg-rose-500/20 text-rose-300 border border-rose-500/40">rejected</Badge>;
-  return <Badge className="bg-zinc-700/40 text-zinc-300 border border-zinc-600/50">{s.replace(/_/g, " ")}</Badge>;
+  return <Badge className="bg-muted/60 text-zinc-300 border border-border">{s.replace(/_/g, " ")}</Badge>;
 };
 const canReviewDraft = (status: Draft["status"]) => status === "pending" || status === "awaiting_approval" || status === "awaiting_film" || status === "rejected";
 const severityBadge = (s: string) => {
   if (s === "critical") return <Badge className="bg-rose-600/30 text-rose-200 border border-rose-500">CRITICAL</Badge>;
   if (s === "high")     return <Badge className="bg-orange-500/30 text-orange-200 border border-orange-500/50">high</Badge>;
   if (s === "medium")   return <Badge className="bg-amber-500/30 text-amber-200 border border-amber-500/50">medium</Badge>;
-  return <Badge className="bg-zinc-700/40 text-zinc-300">low</Badge>;
+  return <Badge className="bg-muted/60 text-zinc-300">low</Badge>;
 };
 const fmtNum = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
 const fmtUsd = (n: number | null | undefined) =>
@@ -325,7 +325,7 @@ export default function SocialMediaBot() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
           >
-            <GlassCard className="p-5 md:p-6 border-amber-500/20 bg-gradient-to-br from-amber-500/[0.03] via-zinc-900/40 to-zinc-900/60 hover:border-amber-500/40 transition-colors">
+            <GlassCard className="p-5 md:p-6 border-amber-500/20 bg-gradient-to-br from-amber-500/[0.03] via-black to-black hover:border-amber-500/40 transition-colors">
               <div className="flex items-center gap-2 text-[12px] text-amber-300/90 uppercase tracking-[0.14em] font-semibold">
                 <k.icon className="h-4 w-4" />
                 {k.label}

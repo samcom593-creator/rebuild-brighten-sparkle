@@ -1,0 +1,190 @@
+/*
+ * Lead Manager + dialer switches look (Sam, 2026-12-09: "all numbersy and cloggy... no color at all, it's all blank").
+ * Galaxy red for brand and steps, green for "on / working", red-orange for "needs a look". No gold, no grey panels.
+ * Motion is transform/opacity only and stops under reduced motion.
+ */
+.lm-card {
+  position: relative;
+  overflow: hidden;
+  border-color: hsl(var(--primary) / 0.3);
+  background:
+    radial-gradient(120% 90% at 0% 0%, hsl(var(--primary) / 0.13), transparent 55%),
+    radial-gradient(90% 80% at 100% 100%, hsl(145 90% 42% / 0.06), transparent 60%),
+    hsl(var(--card));
+}
+.lm-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.5) 55%, transparent);
+}
+
+.lm-step {
+  display: inline-flex;
+  height: 1.75rem;
+  width: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: hsl(0 0% 100%);
+  background: linear-gradient(160deg, hsl(var(--primary)), hsl(356 80% 42%));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.18), 0 4px 14px hsl(var(--primary) / 0.35);
+}
+
+/* Small coloured counts and states. */
+.lm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lm-pill--on { color: hsl(145 90% 55%); background: hsl(145 90% 45% / 0.12); border-color: hsl(145 90% 45% / 0.4); }
+.lm-pill--off { color: hsl(356 92% 68%); background: hsl(var(--primary) / 0.12); border-color: hsl(var(--primary) / 0.4); }
+.lm-pill--warn { color: hsl(18 95% 62%); background: hsl(18 95% 55% / 0.12); border-color: hsl(18 95% 55% / 0.4); }
+.lm-pill--quiet { color: hsl(var(--muted-foreground)); background: hsl(var(--muted) / 0.5); }
+.lm-dot { height: 0.45rem; width: 0.45rem; border-radius: 9999px; background: currentColor; }
+.lm-pill--on .lm-dot { box-shadow: 0 0 8px currentColor; animation: lm-pulse 2.2s ease-in-out infinite; }
+
+/* Big filter tiles at the top of the switchboard. */
+.lm-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  border-radius: 0.9rem;
+  border: 1px solid hsl(var(--border) / 0.7);
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+  background: hsl(var(--card));
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.lm-stat:hover { transform: translateY(-2px); }
+.lm-stat strong { font-size: 1.75rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.lm-stat span { font-size: 0.78rem; color: hsl(var(--muted-foreground)); }
+.lm-stat--on strong { color: hsl(145 90% 52%); }
+.lm-stat--off strong { color: hsl(356 92% 64%); }
+.lm-stat--warn strong { color: hsl(18 95% 60%); }
+.lm-stat--all strong { color: hsl(var(--foreground)); }
+.lm-stat[aria-pressed="true"] { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.1); box-shadow: 0 0 0 1px hsl(var(--primary) / 0.5); }
+
+/* One person on the switchboard. The left edge says their state at a glance. */
+.lm-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid hsl(var(--border) / 0.6);
+  padding: 0.7rem 0.9rem 0.7rem 1rem;
+  background: hsl(var(--card));
+  animation: lm-rise 0.35s ease both;
+}
+.lm-row::before {
+  content: "";
+  position: absolute;
+  inset: 0.6rem auto 0.6rem 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: hsl(356 92% 60% / 0.55);
+}
+.lm-row[data-state="on"]::before { background: hsl(145 90% 47%); box-shadow: 0 0 10px hsl(145 90% 47% / 0.6); }
+.lm-row[data-state="off"]::before { background: hsl(var(--primary)); }
+.lm-row[data-state="warn"]::before { background: hsl(18 95% 55%); }
+@media (min-width: 768px) {
+  .lm-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+.lm-row__controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.9rem; }
+@media (min-width: 768px) { .lm-row__controls { grid-column: auto; } }
+
+.lm-avatar {
+  display: inline-flex;
+  height: 2.5rem;
+  width: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: hsl(var(--foreground));
+  background: hsl(var(--primary) / 0.16);
+  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.45);
+}
+.lm-row[data-state="on"] .lm-avatar { background: hsl(145 90% 45% / 0.14); box-shadow: 0 0 0 2px hsl(145 90% 47% / 0.7); }
+.lm-row[data-state="warn"] .lm-avatar { background: hsl(18 95% 55% / 0.14); box-shadow: 0 0 0 2px hsl(18 95% 55% / 0.7); }
+
+/* Switches: green when on, red track when off. */
+.lm-toggle { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.55rem; font-size: 0.8rem; font-weight: 600; }
+.lm-toggle [role="switch"][data-state="checked"] { background: hsl(145 90% 42%); box-shadow: 0 0 12px hsl(145 90% 45% / 0.45); }
+.lm-toggle [role="switch"][data-state="unchecked"] { background: hsl(var(--primary) / 0.35); }
+
+.lm-details > summary { cursor: pointer; list-style: none; font-size: 0.75rem; color: hsl(var(--muted-foreground)); }
+.lm-details > summary::-webkit-details-marker { display: none; }
+.lm-details[open] > summary { color: hsl(var(--foreground)); }
+
+/* Pool tiles: one big number, a coloured bar for the mix, nothing else. */
+.lm-pool {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  border-radius: 1rem;
+  border: 1px solid hsl(var(--border) / 0.7);
+  padding: 0.9rem;
+  text-align: left;
+  background: radial-gradient(120% 100% at 100% 0%, hsl(var(--lm-pool) / 0.16), transparent 60%), hsl(var(--card));
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.lm-pool:hover { transform: translateY(-2px); }
+.lm-pool[aria-pressed="true"] { border-color: hsl(var(--lm-pool)); box-shadow: 0 0 0 1px hsl(var(--lm-pool) / 0.6), 0 10px 30px hsl(var(--lm-pool) / 0.22); }
+.lm-pool__icon {
+  display: inline-flex; height: 2rem; width: 2rem; align-items: center; justify-content: center; border-radius: 0.6rem;
+  color: hsl(var(--lm-pool)); background: hsl(var(--lm-pool) / 0.15);
+}
+.lm-pool__total { font-size: 1.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.lm-pool[aria-pressed="true"] .lm-pool__total { color: hsl(var(--lm-pool)); }
+
+.lm-tierbar { display: flex; height: 0.45rem; width: 100%; gap: 2px; overflow: hidden; border-radius: 9999px; background: hsl(var(--muted) / 0.4); }
+.lm-tierbar > span { height: 100%; transform-origin: left; animation: lm-grow 0.7s cubic-bezier(.2,.8,.2,1) both; }
+.lm-tier--S { background: hsl(var(--primary)); }
+.lm-tier--pos { background: hsl(280 80% 65%); }
+.lm-tier--A { background: hsl(145 90% 47%); }
+.lm-tier--B { background: hsl(210 90% 60%); }
+.lm-tier--F { background: hsl(188 85% 50%); }
+.lm-tier--C { background: hsl(18 95% 58%); }
+.lm-tier--D { background: hsl(356 70% 50%); }
+.lm-tierkey { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; font-size: 0.7rem; color: hsl(var(--muted-foreground)); }
+.lm-tierkey i { display: inline-block; height: 0.5rem; width: 0.5rem; margin-right: 0.25rem; border-radius: 2px; vertical-align: middle; }
+
+/* "N left" on the agent chips. */
+.lm-left { margin-left: 0.4rem; border-radius: 9999px; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lm-left--some { color: hsl(145 90% 55%); background: hsl(145 90% 45% / 0.14); }
+.lm-left--none { color: hsl(356 92% 70%); background: hsl(var(--primary) / 0.14); }
+
+@keyframes lm-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes lm-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes lm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  .lm-row, .lm-tierbar > span, .lm-pill--on .lm-dot { animation: none; }
+  .lm-stat, .lm-pool { transition: none; }
+  .lm-stat:hover, .lm-pool:hover { transform: none; }
+}
+
+/* Held agents in the picker and the one-tap "turn back on" panel (Sam 2026-12-10: search and add every agent). */
+.lm-held { border-radius: 9999px; padding: 0.05rem 0.45rem; font-size: 0.68rem; font-weight: 700; color: hsl(356 92% 70%); background: hsl(var(--primary) / 0.14); }
+.lm-held-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border: 1px solid hsl(var(--primary) / 0.45); border-radius: 0.75rem; background: hsl(var(--primary) / 0.08); padding: 0.75rem 0.9rem; font-size: 0.875rem; }
+.lm-held-panel small { display: block; margin-top: 0.15rem; font-size: 0.75rem; opacity: 0.8; }
+/* Lead-type shortcuts: one tap opens the right pool with that type already picked. */
+.lm-types { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lm-types small { margin-left: 0.35rem; font-size: 0.72rem; font-weight: 700; opacity: 0.75; font-variant-numeric: tabular-nums; }

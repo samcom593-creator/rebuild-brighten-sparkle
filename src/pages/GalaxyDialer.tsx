@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { BarChart3, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Headphones, Wrench } from "lucide-react";
+import { BarChart3, Ear, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Headphones, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu";
 import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
+import { GalaxyLiveFloor, loadCanSupervise } from "@/components/dialer/GalaxyLiveFloor";
 import "@/styles/galaxy-dialer-more.css";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
@@ -83,6 +84,10 @@ export default function GalaxyDialer() {
   const [fixOpen, setFixOpen] = useState(false);
   const [audioFirst, setAudioFirst] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [floorOpen, setFloorOpen] = useState(false);
+  // Live floor (Sam 12-11): the owner, and any upline for their own downline. One small check per sign-in.
+  const supervise = useQuery({ queryKey: ["galaxy-dialer", "can-supervise", user?.id], enabled: !!user, queryFn: loadCanSupervise, staleTime: 10 * 60_000, retry: 0 });
+  const canSupervise = isAdmin || supervise.data === true;
   const [reach, setReach] = useState<"checking" | "ok" | "blocked">("checking");
   const shellRef = useRef<HTMLElement>(null);
   const fill = useFillHeight(shellRef);
@@ -174,6 +179,11 @@ export default function GalaxyDialer() {
               {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}{fullscreen ? "Exit full screen" : "Full screen"}
             </button>
           ) : null}
+          {canSupervise ? (
+            <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--menu" onClick={() => { if (fullscreen) leaveFull(); setFloorOpen(true); }}>
+              <Ear className="size-3.5" aria-hidden />Live floor
+            </button>
+          ) : null}
           {isAdmin ? (
             <>
               <Link to="/dashboard/dialer-analytics" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><BarChart3 className="size-3.5" aria-hidden />Analytics</Link>
@@ -186,6 +196,15 @@ export default function GalaxyDialer() {
       </header>
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
+      {canSupervise ? (
+        <Dialog open={floorOpen} onOpenChange={setFloorOpen}>
+          <DialogContent className="gdm-dialog">
+            <DialogTitle className="gdm__title">Live floor</DialogTitle>
+            <DialogDescription className="sr-only">Who is on a call, the state of the lead, and listen, talk, take over or send to a rep.</DialogDescription>
+            {floorOpen ? <GalaxyLiveFloor /> : null}
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {isAdmin ? (
         <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
           <DialogContent className="gdm-dialog">

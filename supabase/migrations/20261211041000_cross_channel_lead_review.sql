@@ -346,8 +346,8 @@ $$;
 do $migration$
 declare signature text; body text; anchor text; replacement text;
 begin
-  foreach signature in array array['public.fn_morning_lead_candidates()','public.fn_starter_pack_candidates()','public.lead_assignable_agents(text)'] loop
-    if signature='public.lead_assignable_agents(text)' then
+  foreach signature in array array['public.fn_morning_lead_candidates()','public.fn_starter_pack_candidates()','public.lead_assignable_agents(text,boolean)'] loop
+    if signature='public.lead_assignable_agents(text,boolean)' then
       anchor:='when galaxy_operations.lead_recipient_available(a.user_id) then null';
       replacement:='when galaxy_operations.fresh_lead_allocation_paused(a.user_id) then ''Lead use review'' ';
     else

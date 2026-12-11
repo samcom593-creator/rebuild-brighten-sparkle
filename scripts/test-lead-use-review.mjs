@@ -15,7 +15,8 @@ const login = uid => query("select set_config('test.uid',$1,false)",[uid]);
 try {
   await db.exec(await read("./tests/verified-contract-fixture.sql"));
   await db.exec(await read("./tests/lead-review-fixture.sql"));
-  for (const name of ["20261211041000_cross_channel_lead_review","20261211041100_lead_review_desk","20261211041200_log_contact_before_file"]) {
+  for (const name of ["20261211041000_cross_channel_lead_review","20261211041100_lead_review_desk","20261211041200_log_contact_before_file",
+    "20261211041100_lead_review_desk","20261211041200_log_contact_before_file"]) {
     await db.exec(await read("../supabase/migrations/"+name+".sql"));
   }
   await login(user);

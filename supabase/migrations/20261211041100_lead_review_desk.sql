@@ -1,7 +1,7 @@
 begin;
 set local lock_timeout='2s';
 
-create function public.owner_lead_review() returns jsonb
+create or replace function public.owner_lead_review() returns jsonb
 language plpgsql stable security definer set search_path='' as $$
 declare result jsonb;
 begin
@@ -42,7 +42,7 @@ begin
 end $$;
 
 -- Control only new lead access; never alter a sale, payout or historical lead record.
-create function public.owner_set_lead_review(p_user uuid,p_pause boolean,p_reason text) returns void
+create or replace function public.owner_set_lead_review(p_user uuid,p_pause boolean,p_reason text) returns void
 language plpgsql security definer set search_path='' as $$
 declare lim galaxy_operations.lead_review_limits%rowtype;
 begin
@@ -76,7 +76,7 @@ begin
  end if;
 end $$;
 
-create function public.owner_review_lead_case(p_user uuid,p_reason text,p_key text) returns void
+create or replace function public.owner_review_lead_case(p_user uuid,p_reason text,p_key text) returns void
 language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null or not coalesce(public.is_sam() or public.is_owner(),false) then raise insufficient_privilege; end if;
@@ -84,7 +84,7 @@ begin
    where user_id=p_user and reason=p_reason and evidence_key=p_key and reviewed_at is null;
 end $$;
 
-create function public.owner_record_lead_economics(p_user uuid,p_month date,p_spend numeric,p_net_receipts numeric,p_evidence text)
+create or replace function public.owner_record_lead_economics(p_user uuid,p_month date,p_spend numeric,p_net_receipts numeric,p_evidence text)
 returns void language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null or not coalesce(public.is_sam() or public.is_owner(),false) then raise insufficient_privilege; end if;

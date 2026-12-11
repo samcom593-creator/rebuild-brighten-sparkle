@@ -7735,14 +7735,6 @@
         "raw": ""
       }
     ],
-    "fn_post_policy_issued_congrats": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "fn_post_unlicensed_digest": [
       {
         "all": [
@@ -17252,6 +17244,82 @@
         "required": [],
         "unnamed": false,
         "raw": "p_days integer DEFAULT 14"
+      }
+    ],
+    "private_deal_slack_recipient": [
+      {
+        "all": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "required": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_deal uuid, p_kind text, p_installation uuid"
+      }
+    ],
+    "owner_lead_review": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_record_lead_economics": [
+      {
+        "all": [
+          "p_evidence",
+          "p_month",
+          "p_net_receipts",
+          "p_spend",
+          "p_user"
+        ],
+        "required": [
+          "p_evidence",
+          "p_month",
+          "p_net_receipts",
+          "p_spend",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_month date, p_spend numeric, p_net_receipts numeric, p_evidence text"
+      }
+    ],
+    "owner_review_lead_case": [
+      {
+        "all": [
+          "p_key",
+          "p_reason",
+          "p_user"
+        ],
+        "required": [
+          "p_key",
+          "p_reason",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_reason text, p_key text"
+      }
+    ],
+    "owner_set_lead_review": [
+      {
+        "all": [
+          "p_pause",
+          "p_reason",
+          "p_user"
+        ],
+        "required": [
+          "p_pause",
+          "p_reason",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_pause boolean, p_reason text"
       }
     ]
   }

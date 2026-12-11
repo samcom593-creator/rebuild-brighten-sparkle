@@ -42,7 +42,7 @@
 }
 .galaxy-player-card__shine {
   position: absolute; inset: -40% -60%; pointer-events: none;
-  background: linear-gradient(105deg, transparent 42%, hsl(0 0% 100% / 0.16) 50%, transparent 58%);
+  background: linear-gradient(105deg, transparent 42%, hsl(0 0% 100% / 0.16) 50%, transparent 58%); /* glass-ok: moving shine */
   transform: translateX(-60%);
   opacity: 0;
 }
@@ -131,7 +131,7 @@
 }
 .galaxy-player-stats__fill.is-strong { background: linear-gradient(90deg, hsl(145 90% 32%), hsl(145 90% 52%)); box-shadow: 0 0 12px hsl(145 90% 45% / 0.6); }
 .galaxy-player-stats__fill.is-weak { background: linear-gradient(90deg, hsl(8 90% 38%), hsl(8 95% 62%)); }
-.galaxy-player-stats__value { margin: 5px 0 0; font-size: 13px; line-height: 1.35; color: hsl(0 0% 78%); }
+.galaxy-player-stats__value { margin: 5px 0 0; font-size: 13px; line-height: 1.35; color: hsl(350 18% 82%); }
 
 @keyframes galaxy-pc-enter {
   from { opacity: 0; transform: perspective(900px) rotateY(-28deg) translateY(18px) scale(.9); }

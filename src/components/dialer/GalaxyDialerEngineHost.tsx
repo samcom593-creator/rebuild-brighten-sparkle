@@ -57,16 +57,16 @@ export default function GalaxyDialerEngineHost() {
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const agentName = spokenName(me.identity?.status === "resolved" ? me.identity.row.display_name : null, meta.full_name, meta.name, meta.first_name);
 
-  const session = useQuery({ queryKey: DIALER_SESSION_KEY, queryFn: loadDialerSession, enabled: !!run, staleTime: 5 * 60_000, retry: 1 });
+  const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], queryFn: loadDialerSession, enabled: !!run && !!user && run.userId === user.id, refetchInterval: 60_000, staleTime: 0, retry: 1 });
   const data = session.data;
   const leads = useQuery({ queryKey: MY_DIALER_LEADS_KEY, queryFn: loadMyDialerLeads, enabled: !!run && !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
 
   // The seat is read again on every Start: the Galaxy phone is switched per seat, and the site and the dialer must agree
-  // on which phone answers. A failed re-read falls back to the last answer rather than leaving the agent stuck.
+  // on which phone answers. Each new line waits for a successful current seat check.
   const runRound = run?.round ?? null;
   const refetchSession = session.refetch;
   useEffect(() => { if (runRound !== null) void refetchSession(); }, [runRound, refetchSession]);
-  const fresh = !!run && (session.dataUpdatedAt >= run.at || (session.errorUpdatedAt >= run.at && !session.isFetching));
+  const fresh = !!run && user?.id === run.userId && !session.isError && session.dataUpdatedAt >= run.at;
 
   // The sign-in this line was started with. Held for the whole line, so a later refresh of the seat can never pull the
   // frame (and the call in it) out from under the agent.
@@ -74,7 +74,10 @@ export default function GalaxyDialerEngineHost() {
   useEffect(() => {
     if (run && fresh && data?.ok && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass, phone: data.phone ?? null });
   }, [run, fresh, data, line?.round]);
-  const on = !!run && line?.round === run.round;
+  const on = !!run && user?.id === run.userId && data?.ok && line?.round === run.round;
+  useEffect(() => {
+    if (run && (data?.ok === false || (!line && session.isError && !session.isFetching))) restart();
+  }, [run, data, line, session.isError, session.isFetching, restart]);
 
   // Someone else signed in on this browser: the line ends. A sign-out alone does not end it: a failed token refresh
   // looks the same, and the call in the frame does not depend on the site sign-in. The bar keeps Hang up and End session.

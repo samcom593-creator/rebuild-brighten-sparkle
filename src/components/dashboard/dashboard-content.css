@@ -69,7 +69,7 @@
   height: 2rem;
   place-items: center;
   border-radius: 0.6rem;
-  background: hsl(var(--foreground) / 0.1);
+  background: hsl(356 75% 62% / 0.1);
   color: hsl(var(--foreground));
   font-weight: 900;
   font-size: 0.875rem;
@@ -80,7 +80,7 @@
 .production-mix-chart__labels { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0.15rem 0.75rem; margin-bottom: 0.45rem; }
 .production-mix-chart__name { overflow-wrap: anywhere; font-size: 0.9375rem; font-weight: 700; color: hsl(var(--foreground)); }
 .production-mix-chart__amount { min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 1.3rem; font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: hsl(var(--tone-good)); font-variant-numeric: tabular-nums; }
-.production-mix-chart__track { height: 0.6rem; overflow: hidden; border-radius: 999px; background: hsl(var(--foreground) / 0.08); }
+.production-mix-chart__track { height: 0.6rem; overflow: hidden; border-radius: 999px; background: hsl(356 75% 62% / 0.08); }
 .production-mix-chart__track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, hsl(var(--rank-color) / 0.7), hsl(var(--rank-color))); box-shadow: 0 0 12px hsl(var(--rank-color) / 0.5); }
 .production-mix-chart__track > span[data-empty="true"] { box-shadow: none; }
 .production-mix-chart__foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.15rem 0.75rem; margin-top: 0.45rem; color: hsl(var(--muted-foreground)); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
@@ -90,7 +90,7 @@
 .who-sold__group { overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 0.9rem; background: hsl(var(--card)); }
 .who-sold__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.85rem; padding: 0.8rem 0.6rem 0.8rem 1rem; cursor: pointer; background: linear-gradient(90deg, hsl(var(--tone-good) / 0.13), hsl(var(--tone-good) / 0) 72%); }
 .who-sold__rows { border-top: 1px solid hsl(var(--border)); }
-.who-sold__rank { display: grid; width: 2.1rem; height: 2.1rem; place-items: center; border-radius: 0.65rem; background: hsl(var(--foreground) / 0.1); color: hsl(var(--foreground)); font-weight: 900; font-variant-numeric: tabular-nums; }
+.who-sold__rank { display: grid; width: 2.1rem; height: 2.1rem; place-items: center; border-radius: 0.65rem; background: hsl(356 75% 62% / 0.1); color: hsl(var(--foreground)); font-weight: 900; font-variant-numeric: tabular-nums; }
 .who-sold__group[data-rank="1"] .who-sold__rank { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); box-shadow: 0 0 18px hsl(var(--primary) / 0.55); }
 .who-sold__team { min-width: 0; }
 .who-sold__team-name { overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 800; line-height: 1.25; color: hsl(var(--foreground)); }
@@ -98,16 +98,16 @@
 .who-sold__figures { text-align: right; }
 .who-sold__team-ap { font-size: clamp(1.3rem, 3vw, 1.7rem); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: hsl(var(--tone-good)); font-variant-numeric: tabular-nums; }
 .who-sold__toggle { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; border: 0; border-radius: 0.65rem; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
-.who-sold__toggle:hover { background: hsl(var(--foreground) / 0.08); color: hsl(var(--foreground)); }
+.who-sold__toggle:hover { background: hsl(356 75% 62% / 0.08); color: hsl(var(--foreground)); }
 .who-sold__toggle:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 .who-sold__row { display: grid; grid-template-columns: 1.75rem minmax(10rem, 1.15fr) minmax(4rem, 1.5fr) 7.5rem 7rem; align-items: center; gap: 0.85rem; padding: 0.7rem 1rem; border-bottom: 1px solid hsl(var(--border) / 0.6); }
 .who-sold__row:last-child { border-bottom: 0; }
-@media (hover: hover) { .who-sold__row:hover { background: hsl(var(--foreground) / 0.035); } }
+@media (hover: hover) { .who-sold__row:hover { background: hsl(356 75% 62% / 0.035); } }
 .who-sold__pos { text-align: center; font-size: 0.8125rem; font-weight: 800; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
 .who-sold__who { min-width: 0; }
 .who-sold__name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; overflow-wrap: anywhere; font-size: 0.9375rem; font-weight: 700; color: hsl(var(--foreground)); }
 .who-sold__you { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: hsl(var(--primary)); }
-.who-sold__bar { display: block; height: 0.6rem; overflow: hidden; border-radius: 999px; background: hsl(var(--foreground) / 0.08); }
+.who-sold__bar { display: block; height: 0.6rem; overflow: hidden; border-radius: 999px; background: hsl(356 75% 62% / 0.08); }
 .who-sold__bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, hsl(var(--tone-good) / 0.65), hsl(var(--tone-good))); box-shadow: 0 0 12px hsl(var(--tone-good) / 0.5); transform-origin: left; animation: who-sold-grow 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
 .who-sold__override { text-align: right; font-size: 0.9375rem; font-weight: 600; color: hsl(var(--foreground) / 0.9); font-variant-numeric: tabular-nums; }
 .who-sold__override > span { display: block; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
@@ -347,7 +347,7 @@
 .recruiting-activity__tick { position: absolute; left: -1.75rem; width: 1.4rem; transform: translateY(50%); text-align: right; font-size: 0.75rem; line-height: 1; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
 .recruiting-activity__columns { position: absolute; inset: 0; display: grid; }
 .recruiting-activity__column { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: clamp(1px, 0.35vw, 4px); min-width: 0; padding: 0 clamp(1px, 0.6vw, 8px); border-radius: 0.4rem 0.4rem 0 0; cursor: default; transition: opacity 0.15s; }
-.recruiting-activity__column[data-on="true"] { background: hsl(var(--foreground) / 0.06); }
+.recruiting-activity__column[data-on="true"] { background: hsl(356 75% 62% / 0.06); }
 .recruiting-activity__column[data-dim="true"] { opacity: 0.45; }
 .recruiting-activity__bar { position: relative; flex: 1 1 0; min-width: 0; max-width: 2.4rem; min-height: 0; border-radius: 0.3rem 0.3rem 0 0; background: linear-gradient(180deg, hsl(var(--activity-color)), hsl(var(--activity-color) / 0.62)); box-shadow: 0 0 14px hsl(var(--activity-color) / 0.28); transform-origin: bottom; animation: recruiting-activity-rise 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 22ms); }
 .recruiting-activity__bar[data-empty="true"] { box-shadow: none; }
@@ -421,7 +421,7 @@
 .goal-progress { margin-top: 1.1rem; }
 .goal-progress__rail { position: relative; height: 2rem; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); border-radius: 0.25rem; }
 .goal-progress__fill { position: absolute; inset: 0 auto 0 0; border-radius: 0.2rem; background: hsl(var(--tone-good)); }
-.goal-progress__tick { position: absolute; top: 0; bottom: 0; width: 1px; background: hsl(var(--foreground) / 0.3); }
+.goal-progress__tick { position: absolute; top: 0; bottom: 0; width: 1px; background: hsl(var(--foreground) / 0.3); } /* glass-ok: 1px goal tick marker */
 .goal-progress__today { position: absolute; top: -0.35rem; bottom: -0.35rem; width: 3px; background: hsl(var(--tone-warm)); transform: translateX(-50%); }
 .goal-progress__labels { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.75rem; font-size: 0.875rem; line-height: 1.4; color: hsl(var(--muted-foreground)); }
 .goal-progress__labels > strong { color: hsl(var(--tone-good)); font-size: 1rem; font-weight: 850; font-variant-numeric: tabular-nums; }

@@ -9,7 +9,7 @@
 .galaxy-dialer__pill--btn:hover, .galaxy-dialer__pill--btn:focus-visible { border-color: #fff; color: #fff; }
 
 /* Objection search in the pushback box. */
-.gcs__find { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.45rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.3rem 0.75rem; color: rgb(255 255 255 / 0.7); }
+.gcs__find { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.45rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.42); background: #0a0305; padding: 0.3rem 0.75rem; color: rgb(255 255 255 / 0.7); }
 .gcs__find:focus-within { border-color: hsl(var(--gx-red)); }
 .gcs__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 0.92rem; font-weight: 700; color: #fff; }
 .gcs__find input::placeholder { color: rgb(255 255 255 / 0.45); font-weight: 600; }
@@ -26,7 +26,7 @@
 .gbi__head { display: flex; align-items: center; justify-content: space-between; }
 .gbi__head b { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; font-weight: 900; }
 .gbi__x { display: inline-flex; border-radius: 50%; padding: 0.3rem; color: rgb(255 255 255 / 0.7); }
-.gbi__x:hover { background: rgb(255 255 255 / 0.12); color: #fff; }
+.gbi__x:hover { background: hsl(356 75% 62% / 0.12); color: #fff; }
 .gbi__find { display: flex; align-items: center; gap: 0.45rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.7rem; color: rgb(255 255 255 / 0.7); }
 .gbi__find:focus-within { border-color: hsl(var(--gx-green)); }
 .gbi__find input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 1rem; font-weight: 700; color: #fff; }
@@ -64,7 +64,7 @@
 .gdm__h small { display: block; margin-top: 0.15rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: rgb(255 255 255 / 0.7); }
 .gdm__tiles--scroll { max-height: 19rem; overflow-y: auto; padding-right: 0.25rem; scrollbar-width: thin; scrollbar-color: hsl(var(--gx-red) / 0.6) transparent; }
 .gdm__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr)); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
-.gdm__tile { position: relative; display: grid; gap: 0.1rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.04); padding: 0.55rem 0.7rem 0.5rem; color: #fff; }
+.gdm__tile { position: relative; display: grid; gap: 0.1rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: hsl(356 75% 62% / 0.04); padding: 0.55rem 0.7rem 0.5rem; color: #fff; }
 .gdm__tile i { position: absolute; top: 0.6rem; right: 0.6rem; width: 0.5rem; height: 0.5rem; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.45); }
 .gdm__tile.is-on { border-color: hsl(var(--gx-red) / 0.7); }
 .gdm__tile.is-on i { background: hsl(var(--gx-red)); border-color: hsl(var(--gx-red)); }
@@ -116,7 +116,7 @@
 
 /* Floor stats strip at the top of Team and leads */
 .gdm__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
-.gdm__stats li { display: grid; gap: 0.05rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.04); padding: 0.55rem 0.75rem; }
+.gdm__stats li { display: grid; gap: 0.05rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.14); background: hsl(356 75% 62% / 0.04); padding: 0.55rem 0.75rem; }
 .gdm__stats b { font-size: 1.45rem; font-weight: 900; line-height: 1.05; color: #fff; font-style: italic; }
 .gdm__stats span { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgb(255 255 255 / 0.62); }
 .gdm__stats li.is-live { border-color: #39f58f; background: hsl(148 90% 45% / 0.1); }
@@ -125,7 +125,7 @@
 .gdm__pick-quick small { font-size: 0.74rem; font-weight: 700; color: rgb(255 255 255 / 0.7); margin-right: auto; }
 /* Lead type pills on the start screen, with the dialer's own count per type */
 .galaxy-dialer__types { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.galaxy-dialer__type { display: inline-grid; justify-items: start; gap: 0; padding: 0.4rem 0.8rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.04); color: rgb(255 255 255 / 0.8); font: inherit; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
+.galaxy-dialer__type { display: inline-grid; justify-items: start; gap: 0; padding: 0.4rem 0.8rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.22); background: hsl(356 75% 62% / 0.04); color: rgb(255 255 255 / 0.8); font: inherit; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
 .galaxy-dialer__type b { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.02em; }
 .galaxy-dialer__type small { font-size: 0.72rem; font-weight: 700; color: rgb(255 255 255 / 0.6); }
 .galaxy-dialer__type:hover { transform: translateY(-1px); border-color: #fff; }
@@ -144,19 +144,19 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gfx__x { margin-left: auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); background: none; color: #fff; }
 .gfx__lead { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.72); }
 .gfx__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
-.gfx__btn { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: center; text-align: left; padding: 0.65rem 0.8rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.16); background: rgb(255 255 255 / 0.04); color: #fff; font: inherit; cursor: pointer; transition: border-color 120ms ease, transform 120ms ease; }
+.gfx__btn { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 0.6rem; align-items: center; text-align: left; padding: 0.65rem 0.8rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.16); background: hsl(356 75% 62% / 0.04); color: #fff; font: inherit; cursor: pointer; transition: border-color 120ms ease, transform 120ms ease; }
 .gfx__btn:hover:not(:disabled) { border-color: #fff; transform: translateY(-1px); }
 .gfx__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .gfx__btn > svg { grid-row: 1 / span 2; color: #ff5a5a; }
 .gfx__btn b { font-size: 0.9rem; font-weight: 900; }
 .gfx__btn small { font-size: 0.74rem; line-height: 1.25; color: rgb(255 255 255 / 0.68); }
-.gfx__meter { grid-column: 1 / -1; display: block; height: 0.5rem; margin-top: 0.4rem; border-radius: 999px; background: rgb(255 255 255 / 0.1); overflow: hidden; }
+.gfx__meter { grid-column: 1 / -1; display: block; height: 0.5rem; margin-top: 0.4rem; border-radius: 999px; background: hsl(356 75% 62% / 0.1); overflow: hidden; }
 .gfx__meter span { display: block; height: 100%; background: linear-gradient(90deg, #39f58f, #ffd13b 70%, #ff5a5a); transition: width 80ms linear; }
 .gfx__tell { display: grid; gap: 0.4rem; }
 .gfx__tell label { display: grid; }
 .gfx__tell label b { font-size: 0.85rem; font-weight: 900; }
 .gfx__tell label small { font-size: 0.74rem; color: rgb(255 255 255 / 0.68); }
-.gfx__tell textarea { width: 100%; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.2); background: rgb(255 255 255 / 0.05); color: #fff; padding: 0.5rem 0.65rem; font: inherit; font-size: 0.85rem; resize: vertical; }
+.gfx__tell textarea { width: 100%; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.2); background: hsl(356 75% 62% / 0.05); color: #fff; padding: 0.5rem 0.65rem; font: inherit; font-size: 0.85rem; resize: vertical; }
 .gfx__send { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid #ff5a5a; background: hsl(var(--gx-red) / 0.18); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .gfx__send:disabled { opacity: 0.45; }
 .gfx__said { margin: 0; font-size: 0.85rem; font-weight: 700; color: #39f58f; }
@@ -171,7 +171,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gad__test { height: 2.4rem; padding: 0 0.9rem; border-radius: 0.55rem; border: 1px solid rgb(255 255 255 / 0.3); background: transparent; color: #fff; font-weight: 800; font-size: 0.8rem; }
 .gad__test:hover:not(:disabled) { border-color: #fff; }
 .gad__test:disabled { opacity: 0.5; }
-.gad__meter { display: block; height: 0.45rem; border-radius: 99px; background: rgb(255 255 255 / 0.1); overflow: hidden; }
+.gad__meter { display: block; height: 0.45rem; border-radius: 99px; background: hsl(356 75% 62% / 0.1); overflow: hidden; }
 .gad__meter span { display: block; height: 100%; background: linear-gradient(90deg, #39f58f, #b6ff5a); transition: width 0.1s linear; }
 .gad__note { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; color: rgb(255 255 255 / 0.8); }
 .gad__note--bad { color: #ffb4b4; }
@@ -182,7 +182,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gad__how b { color: #fff; }
 .gad__note--bad { display: block; line-height: 1.4; }
 
-.gdm__find { width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.65rem 0.85rem; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red) / 0.45); background: hsl(0 0% 6%); color: #fff; font-size: 0.95rem; }
+.gdm__find { width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.65rem 0.85rem; border-radius: 0.6rem; border: 1px solid hsl(var(--gx-red) / 0.45); background: hsl(350 40% 5%); color: #fff; font-size: 0.95rem; }
 .gdm__find:focus { outline: 2px solid hsl(var(--gx-red)); outline-offset: 1px; }
 .gdm__pool { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.25rem 0 0.75rem; padding: 0.75rem 0.9rem; border-radius: 0.7rem; border: 1px solid hsl(var(--gx-red) / 0.45); }
 .gdm__pool.is-on { border-color: hsl(142 70% 45% / 0.6); background: hsl(142 70% 45% / 0.08); }
@@ -205,7 +205,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gdp__label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.7); }
 .gdp__note { margin: 0; font-size: 0.88rem; color: rgb(255 255 255 / 0.7); }
 .gdp__recent ul { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; max-height: 16rem; overflow-y: auto; }
-.gdp__person { display: flex; width: 100%; align-items: center; gap: 0.6rem; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 0.7rem; background: rgb(255 255 255 / 0.04); padding: 0.5rem 0.7rem; color: #fff; text-align: left; transition: border-color 0.12s ease, background 0.12s ease, transform 0.12s ease; }
+.gdp__person { display: flex; width: 100%; align-items: center; gap: 0.6rem; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 0.7rem; background: hsl(356 75% 62% / 0.04); padding: 0.5rem 0.7rem; color: #fff; text-align: left; transition: border-color 0.12s ease, background 0.12s ease, transform 0.12s ease; }
 .gdp__person:hover:not(:disabled) { border-color: hsl(var(--gx-green) / 0.8); background: hsl(var(--gx-green) / 0.1); transform: translateX(2px); }
 .gdp__person:disabled { opacity: 0.5; cursor: not-allowed; }
 .gdp__person.is-callback { border-color: hsl(var(--gx-green) / 0.7); background: hsl(var(--gx-green) / 0.12); }
@@ -216,19 +216,19 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gdp__go { display: inline-flex; flex: none; border-radius: 50%; background: hsl(var(--gx-red)); padding: 0.45rem; color: #fff; }
 .gdp__more { justify-self: start; border-radius: 0.5rem; padding: 0.25rem 0.5rem; font-size: 0.85rem; font-weight: 800; color: hsl(var(--gx-green)); }
 .gdp__more:hover { background: hsl(var(--gx-green) / 0.12); }
-.gdp__tag--plain { background: rgb(255 255 255 / 0.12); color: #fff; }
+.gdp__tag--plain { background: hsl(356 75% 62% / 0.12); color: #fff; }
 .gdp__tag--warm { background: hsl(var(--gx-green) / 0.25); color: hsl(var(--gx-green)); }
 .gdp__tag--cut { background: hsl(var(--gx-red)); color: #fff; }
-.gcs__btn--hold { border: 1px solid rgb(255 255 255 / 0.4); background: rgb(255 255 255 / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
-.gcs__btn--hold:hover { background: rgb(255 255 255 / 0.14); }
+.gcs__btn--hold { border: 1px solid hsl(356 75% 72% / 0.52); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs__btn--hold:hover { background: hsl(356 75% 62% / 0.14); }
 .gcs__btn--hold.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red) / 0.3); animation: gcs-breathe 1.6s ease-in-out infinite; }
 .gcs__helper--hold i { background: hsl(var(--gx-red)); }
 /* Galaxy phone (12-10): Mute with a live mic bar, and the phone's own status line. White on black, red when muted. */
-.gcs .gcs__btn.gcs__btn--mute { border: 1px solid rgb(255 255 255 / 0.4); background: rgb(255 255 255 / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
-.gcs .gcs__btn.gcs__btn--mute:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+.gcs .gcs__btn.gcs__btn--mute { border: 1px solid hsl(356 75% 72% / 0.52); background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.85rem 1.4rem; font-size: 1rem; animation: none; }
+.gcs .gcs__btn.gcs__btn--mute:hover:not(:disabled) { background: hsl(356 75% 62% / 0.14); }
 .gcs .gcs__btn.gcs__btn--mute.is-on, .gcs .gcs__mini-btn.gcs__mini-btn--mute.is-on { border-color: hsl(var(--gx-red)); background: hsl(var(--gx-red)); color: #fff; animation: gcs-breathe 1.6s ease-in-out infinite; }
 .gcs__btn--mute:disabled, .gcs__mini-btn--mute:disabled { opacity: 0.5; cursor: not-allowed; }
-.gcs__mic { display: inline-flex; align-items: flex-end; width: 0.4rem; height: 1.1rem; margin-left: 0.15rem; border-radius: 2px; background: rgb(255 255 255 / 0.16); overflow: hidden; }
+.gcs__mic { display: inline-flex; align-items: flex-end; width: 0.4rem; height: 1.1rem; margin-left: 0.15rem; border-radius: 2px; background: hsl(356 75% 62% / 0.16); overflow: hidden; }
 .gcs__mic i { display: block; width: 100%; height: 100%; background: #39f58f; transform-origin: bottom; transition: transform 0.1s linear; }
 .gcs__mini-btn .gcs__mic { height: 0.9rem; }
 .gcs__helper--muted { color: #fff; }
@@ -240,9 +240,9 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs__mini-note.gcs__phone--bad { color: #fff; border-left: 3px solid hsl(var(--gx-red)); padding-left: 0.45rem; }
 
 /* Speed: one-tap voicemail / no answer during a call, number keys on the outcome step (12-10). */
-.gcs__btn--quick { border: 1px solid rgb(255 255 255 / 0.3); background: rgb(255 255 255 / 0.05); color: #fff; padding: 0.6rem 1rem; font-size: 0.9rem; animation: none; }
+.gcs__btn--quick { border: 1px solid hsl(356 75% 72% / 0.42); background: hsl(356 75% 62% / 0.05); color: #fff; padding: 0.6rem 1rem; font-size: 0.9rem; animation: none; }
 .gcs__btn--quick:hover { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.14); }
-.gcs__key { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; margin-bottom: 0.2rem; border-radius: 0.35rem; border: 1px solid rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.08); font: 900 0.8rem/1 ui-monospace, monospace; color: #fff; }
+.gcs__key { display: inline-grid; place-items: center; justify-self: center; min-width: 1.4rem; height: 1.4rem; margin-bottom: 0.2rem; border-radius: 0.35rem; border: 1px solid hsl(356 75% 72% / 0.57); background: hsl(356 75% 62% / 0.08); font: 900 0.8rem/1 ui-monospace, monospace; color: #fff; }
 /* What a past recorded conversation told us. */
 .gcs__known { display: grid; gap: 0.45rem; margin-top: 0.7rem; border: 1px solid hsl(var(--gx-green) / 0.6); border-radius: 0.8rem; background: hsl(var(--gx-green) / 0.08); padding: 0.7rem 0.85rem; color: #fff; }
 .gcs__known > b { font-size: 0.75rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--gx-green)); }
@@ -284,7 +284,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gde--dock .galaxy-dialer__frame { position: absolute; inset: 0; flex: none; height: 100%; min-height: 0; }
 .gde--dock .gcs { position: relative; inset: auto; }
 .gcs--compact { display: grid; gap: 0.45rem; padding: 0.8rem 2.6rem 0.8rem 0.9rem; background: #060606; overflow: visible; }
-.gcs__mini-fold { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.3); color: #fff; }
+.gcs__mini-fold { position: absolute; top: 0.55rem; right: 0.55rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.42); color: #fff; }
 .gcs__mini-fold:hover, .gcs__mini-fold:focus-visible { border-color: #fff; }
 .gcs--folded .gcs__mini-note, .gcs--folded .gcs__mini-row { display: none; }
 .gcs--compact.gcs--incall { background: radial-gradient(90% 120% at 0% 0%, hsl(var(--gx-green) / 0.2), transparent 60%), #060606; }
@@ -302,7 +302,7 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs__mini-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .gcs__mini-btn {
   display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.35);
-  background: rgb(255 255 255 / 0.06); color: #fff; padding: 0.45rem 0.8rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  background: hsl(356 75% 62% / 0.06); color: #fff; padding: 0.45rem 0.8rem; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
 }
 .gcs__mini-btn:hover, .gcs__mini-btn:focus-visible { border-color: #fff; }
 .gcs__mini-btn.is-on { border-color: hsl(var(--gx-green)); background: hsl(var(--gx-green) / 0.18); }
@@ -339,8 +339,8 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 
 /* Live floor (Sam 12-10: "make tracking agents easy"): one line per signed-in agent, busiest first. */
 .gdl__rows { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
-.gdl__row { display: grid; grid-template-columns: auto minmax(8rem, 1.2fr) minmax(9rem, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.03); }
-.gdl__dot { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: rgb(255 255 255 / 0.35); }
+.gdl__row { display: grid; grid-template-columns: auto minmax(8rem, 1.2fr) minmax(9rem, 1fr) auto; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.12); background: hsl(356 75% 62% / 0.03); }
+.gdl__dot { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: rgb(255 255 255 / 0.35); } /* glass-ok: idle status dot, neutral on purpose */
 .gdl__name { font-size: 0.98rem; font-weight: 900; color: #fff; overflow-wrap: anywhere; }
 .gdl__what { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: rgb(255 255 255 / 0.78); }
 .gdl__what em { margin-left: 0.45rem; font-style: normal; font-variant-numeric: tabular-nums; color: #fff; }

@@ -1,5 +1,7 @@
 /** Consumer coverage invitations. This link is never an agent signup or contracting link. */
-export const ETHOS_CONSUMER_COVERAGE_URL = "https://agents.ethoslife.com/invite/e1c102";
+// Client apply link (Ethos records it as applyLink on applications). agents.ethoslife.com/invite is the agent
+// invite page and must never reach a client (fixed 2026-12-10).
+export const ETHOS_CONSUMER_COVERAGE_URL = "https://app.ethoslife.com/partner/e1c102";
 export const ETHOS_CONSUMER_CAMPAIGN_KEY = "ethos-consumer-20261124-v1";
 export const ETHOS_CONSUMER_TEMPLATE_VERSION = "coverage-invitation-v1";
 
@@ -15,7 +17,7 @@ export function consumerCoverageMessage(firstName: string | null) {
   const name = String(firstName ?? "").replace(/[\r\n<>]/g, "").trim().slice(0, 60);
   const greeting = name ? `Hi ${name},` : "Hi,";
   const subject = "Explore life insurance options with Sam";
-  const text = `${greeting}\n\nI'm Sam James with Galaxy Financial. If you're interested in life insurance, you can review options and request a quote through my Ethos coverage page:\n\n${ETHOS_CONSUMER_COVERAGE_URL}\n\nAvailability, pricing, and eligibility depend on your state and the insurer's review. This invitation does not confirm coverage or approval.\n\nYou can reply with questions. There is no obligation to apply.\n\nSam James\nGalaxy Financial`;
+  const text = `${greeting}\n\nI'm Sam James, a licensed life insurance agent. If you're interested in life insurance, you can review options and request a quote through my Ethos coverage page:\n\n${ETHOS_CONSUMER_COVERAGE_URL}\n\nAvailability, pricing, and eligibility depend on your state and the insurer's review. This invitation does not confirm coverage or approval.\n\nYou can reply with questions. There is no obligation to apply.\n\nSam James`;
   return { subject, text };
 }
 

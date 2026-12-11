@@ -591,7 +591,6 @@
   "fn_policy_slack_agent": "jsonb",
   "fn_post_deal_celebration": "bigint",
   "fn_post_new_applicant_to_onboarding_chat": "trigger",
-  "fn_post_policy_issued_congrats": "text",
   "fn_post_unlicensed_digest": "void",
   "fn_private_surface_alert": "integer",
   "fn_production_integrity_anchor": "timestamp with time zone",
@@ -1302,7 +1301,12 @@
   "word_similarity_dist_commutator_op": "real",
   "word_similarity_dist_op": "real",
   "word_similarity_op": "boolean",
-  "zz_money": "numeric"
+  "zz_money": "numeric",
+  "private_deal_slack_recipient": "text",
+  "owner_lead_review": "jsonb",
+  "owner_record_lead_economics": "void",
+  "owner_review_lead_case": "void",
+  "owner_set_lead_review": "void"
  },
  "columns": {
   "active_manager_emails.email": {

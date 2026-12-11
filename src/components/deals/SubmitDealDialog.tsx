@@ -275,6 +275,8 @@ export interface InitialDealDetails {
   monthlyPremium?: number | string | null;
   faceAmount?: number | string | null;
   effectiveDate?: string | null;
+  /** A lead type label from LEAD_TYPES ("Veteran", "FEX", "Mortgage"...). The Galaxy Dialer knows it from the line. */
+  leadSource?: string | null;
 }
 
 export interface PostedDealReceipt {
@@ -284,7 +286,7 @@ export interface PostedDealReceipt {
   policyNumber: string;
 }
 
-export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, description, onPosted, secondaryAction }: {
+export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, description, onPosted, secondaryAction, autoOpen = false, onOpenChange }: {
   trigger?: ReactNode;
   initialClient?: InitialDealClient;
   initialDeal?: InitialDealDetails;
@@ -292,6 +294,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   description?: string;
   onPosted?: (receipt: PostedDealReceipt) => void;
   secondaryAction?: { label: string; onClick: () => void };
+  /** Open by itself once, as soon as it is drawn (Sold on the Galaxy Dialer goes straight into the post). */
+  autoOpen?: boolean;
+  /** Told whenever the form opens or closes, by any button. `saved`: a deal was posted (or stored to post) while it was open. */
+  onOpenChange?: (open: boolean, how: { saved: boolean }) => void;
 }) {
   const { user, isAdmin, isManager } = useAuth();
   const downline = useMyDownline();
@@ -1099,12 +1105,34 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         premiumMode: current.modalPremium || !money(initialDeal?.monthlyPremium) ? current.premiumMode : "monthly",
         faceAmount: current.faceAmount || money(initialDeal?.faceAmount),
         effectiveDate: current.effectiveDate || initialDeal?.effectiveDate || "",
+        leadSource: current.leadSource || (LEAD_TYPES.some((t) => t.label === initialDeal?.leadSource) ? initialDeal?.leadSource ?? "" : ""),
       }));
       if (initialDeal?.effectiveDate) setDetailsOpen(true);
     }
     setOpen(next);
     if (!next) resetAfterClose();
   };
+  // Several buttons close the form with setOpen(false) directly, so open and close are reported from here.
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  const savedThisOpen = useRef(false);
+  useEffect(() => { if (receipt || offlineReceipt) savedThisOpen.current = true; }, [receipt, offlineReceipt]);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current === open) return;
+    wasOpen.current = open;
+    const saved = !open && savedThisOpen.current;
+    if (open) savedThisOpen.current = false;
+    onOpenChangeRef.current?.(open, { saved });
+  }, [open]);
+  const handleOpenChangeRef = useRef(handleOpenChange);
+  handleOpenChangeRef.current = handleOpenChange;
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!autoOpen || autoOpened.current) return;
+    autoOpened.current = true;
+    handleOpenChangeRef.current(true);
+  }, [autoOpen]);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

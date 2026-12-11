@@ -17222,6 +17222,27 @@
         "unnamed": false,
         "raw": "p_cashapp_name text DEFAULT NULL::text"
       }
+    ],
+    "galaxy_my_unposted_dialer_sales": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dismiss_dialer_sale": [
+      {
+        "all": [
+          "p_id",
+          "p_reason"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id bigint, p_reason text DEFAULT 'not_a_sale'::text"
+      }
     ]
   }
 }

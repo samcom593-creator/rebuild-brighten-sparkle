@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, CirclePaus
 import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
 import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
+import { DialerSoldDeals } from "@/components/dialer/DialerSoldDeals";
 import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
 import "@/styles/galaxy-dialer-more.css";
 import { useDialerState } from "@/hooks/useDialerState";
@@ -29,10 +30,12 @@ import {
   scriptSteps,
   sendDialerCommand,
   insightChips,
+  soldLeadFromCall,
   type CallOutcome,
   type DialerCommand,
   type LeadCard,
   type PendingMove,
+  type SoldLead,
   type LeadsNote, LEAD_TYPES, parseCampaign } from "@/lib/galaxyDialer";
 import { formatPhoneDisplay } from "@/lib/phone";
 
@@ -166,6 +169,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [callbackAt, setCallbackAt] = useState(defaultCallbackValue);
   const [sendFailed, setSendFailed] = useState(false);
   const [callsTaken, setCallsTaken] = useState(0);
+  // Sold goes straight into Post a Deal (Sam 12-10): the person from the call, kept after the dialer moves on.
+  const [sold, setSold] = useState<SoldLead[]>([]);
+  const [soldOpen, setSoldOpen] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   const [openObjection, setOpenObjection] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -330,9 +336,20 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     if ((state?.status === "incall" || state?.status === "dead") && text !== (lead?.comments ?? "").trim()) void send({ fn: "notes", text });
   };
   const chooseOutcome = (outcome: CallOutcome, when?: Date) => {
+    // Sold: the dialer pauses after saving it and the deal form opens with this person in it, so the next call does not
+    // ring in while the agent is posting (Izayah sold on 12-10, kept dialing, and the deal was never posted).
+    const isSale = outcome.code === "SALE";
+    if (isSale) {
+      const s = soldLeadFromCall(lead, card.data ?? null);
+      if (s) {
+        setSold((list) => [...list.filter((x) => x.key !== s.key), s]);
+        setSoldOpen(s.key);
+      }
+      setBreakAfter(true);
+    }
     setUnsaved(false);
     setSavedOutcome({ label: outcome.label, at: Date.now(), call: callKey });
-    setPending({ to: "saved", at: Date.now(), then: breakAfter ? "paused" : "ready" });
+    setPending({ to: "saved", at: Date.now(), then: breakAfter || isSale ? "paused" : "ready" });
     setCallbackOpen(false);
     if (state?.status === "dispo" && Date.now() - feed.statusSeenAt > OUTCOME_SETTLE_MS) {
       void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined });
@@ -618,6 +635,16 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     </label>
   );
 
+  const soldPanel = (
+    <DialerSoldDeals
+      fresh={sold}
+      autoOpenKey={soldOpen}
+      onAutoOpened={() => setSoldOpen(null)}
+      onDone={(key) => setSold((list) => list.filter((x) => x.key !== key))}
+      compact={compact}
+    />
+  );
+
   let body: JSX.Element;
   if (view === "connecting") {
     body = (
@@ -856,6 +883,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         {sendFailed ? <p className="gcs__mini-note gcs__mini-note--warn" role="alert">That did not reach the dialer. Press it again.</p> : null}
         {view !== "ended" && view !== "problem" ? <PhoneStrip compact onRing={ringPhone} onRestart={onRestart} /> : null}
         {line}
+        {soldPanel}
       </div>
     );
   }
@@ -871,6 +899,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           {sendFailed ? <p className="gcs__notice" role="alert"><TriangleAlert className="size-4" aria-hidden />That did not reach the dialer. Check your connection and press it again.</p> : null}
           {feed.stale ? <p className="gcs__notice" role="status"><TriangleAlert className="size-4" aria-hidden />This screen is catching up. Your call is not affected.</p> : null}
           {view !== "ended" && view !== "problem" ? <PhoneStrip compact={false} onRing={ringPhone} onRestart={onRestart} /> : null}
+          {soldPanel}
           <div className="gcs__body">{body}</div>
           {showFoot ? (
             <footer className="gcs__foot">

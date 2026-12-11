@@ -388,7 +388,7 @@
   --amber: 145 90% 50%;
   --rose: 356 92% 64%;
   --silver: 0 0% 92%;
-  --bronze: 14 92% 60%;
+  --bronze: 22 84% 60%;
 }
 
 /* ---------- fine print folded to one line (src/components/ui/fine-print.tsx) ---------- */
@@ -661,6 +661,32 @@
 }
 :root.dark.galaxy-money .galaxy-podium__place[data-rank="2"] .galaxy-podium__face { border-color: hsl(0 0% 100%); }
 
+/* ---------- 3rd place = bronze glass (Sam 2026-12-10, "all 3"): same build as 2nd, in bronze. Ruby glass body,
+   bronze rim, bronze base bar, bronze glow, a solid bronze rank badge and an etched bronze "3". ---------- */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="3"] {
+  border-color: hsl(22 84% 62% / .7);
+  border-block-end-color: hsl(24 90% 66%);
+  background: radial-gradient(ellipse 70% 26% at 50% 0%, hsl(24 92% 66% / .26), transparent 70%), var(--glass-sheen), var(--glass-tint), hsl(var(--glass-base) / .82);
+  box-shadow: inset 0 1px 0 hsl(26 95% 76% / .5), 0 14px 40px -18px hsl(22 90% 55% / .4);
+}
+:root.dark.galaxy-money .standing-row[data-place="3"] {
+  border-color: hsl(22 84% 62% / .4);
+  border-inline-start-color: hsl(24 90% 66%);
+  background: linear-gradient(108deg, hsl(22 88% 60% / .12), transparent 42%), var(--glass-tint), hsl(var(--glass-base) / .8);
+  box-shadow: inset 0 1px 0 hsl(26 95% 76% / .2), 0 10px 30px -20px hsl(22 90% 55% / .45);
+}
+:root.dark.galaxy-money .money-podium__spot--3 {
+  border-color: hsl(22 84% 62% / .6);
+  box-shadow: inset 0 1px 0 hsl(26 95% 76% / .45), 0 16px 44px -24px hsl(22 90% 55% / .45);
+}
+:root.dark.galaxy-money :is(.standing-row[data-place="3"] .standing-rank, .money-podium__spot--3 .money-podium__rank, .galaxy-podium__place[data-rank="3"] .galaxy-podium__face:not(:has(img))) {
+  color: hsl(16 60% 10%);
+  border-color: hsl(26 95% 76%);
+  background: linear-gradient(180deg, hsl(28 92% 74%), hsl(20 78% 50%) 62%, hsl(16 72% 40%));
+  box-shadow: inset 0 1px 0 hsl(30 100% 86%), 0 0 16px -2px hsl(22 90% 58% / .55);
+}
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="3"] .galaxy-podium__face { border-color: hsl(24 90% 66%); }
+
 /* ---------- glass sweep (2026-12-10, every signed-in page scanned): leftovers found on live ---------- */
 /* buttons that carry their own white haze (bg-foreground/N, bg-white/N) get the glass button look */
 :root.dark.galaxy-money .galaxy-button:is([class~="bg-foreground/5"], [class~="bg-foreground/10"], [class~="bg-foreground/20"], [class~="bg-white/5"], [class~="bg-white/10"], [class*=" bg-white/["]) {
@@ -699,4 +725,20 @@
   color: transparent;
   -webkit-text-stroke: 1.5px hsl(0 0% 100% / .42);
   text-shadow: 0 0 18px hsl(0 0% 100% / .18);
+}
+/* the big "3" behind third place: the same etched outline, in bronze */
+:root.dark.galaxy-money .galaxy-podium__place[data-rank="3"]::before {
+  color: transparent;
+  -webkit-text-stroke: 1.5px hsl(24 92% 66% / .5);
+  text-shadow: 0 0 18px hsl(22 90% 58% / .25);
+}
+
+/* ---------- loading skeletons (src/components/ui/skeleton.tsx): ruby glass with a ruby shimmer, never a grey bar.
+   Found by the phone-width sweep 2026-12-10 (/dashboard/recruiting/follow-ups loads slowly on a phone). ---------- */
+:root.dark.galaxy-money .ui-skeleton { background-color: hsl(var(--glass-base) / .9); background-image: none; }
+@media (prefers-reduced-motion: no-preference) {
+  :root.dark.galaxy-money .ui-skeleton {
+    background-image: linear-gradient(110deg, hsl(var(--glass-ruby) / .07) 8%, hsl(var(--glass-ruby) / .2) 18%, hsl(var(--glass-ruby) / .07) 33%);
+    background-size: 200% 100%;
+  }
 }

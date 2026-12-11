@@ -15,7 +15,7 @@ const login = uid => query("select set_config('test.uid',$1,false)",[uid]);
 try {
   await db.exec(await read("./tests/verified-contract-fixture.sql"));
   await db.exec(await read("./tests/lead-review-fixture.sql"));
-  for (const name of ["20261211041000_cross_channel_lead_review","20261211041100_lead_review_desk"]) {
+  for (const name of ["20261211041000_cross_channel_lead_review","20261211041100_lead_review_desk","20261211041200_log_contact_before_file"]) {
     await db.exec(await read("../supabase/migrations/"+name+".sql"));
   }
   await login(user);
@@ -53,6 +53,14 @@ try {
   assert.equal(reasons.filter(r=>r==='new_agent_sample').length,3);
   assert.ok(reasons.includes('carrier_without_post')); assert.ok(reasons.includes('application_language'));
   assert.equal((await query("select galaxy_operations.lead_recipient_available($1) as allowed",[user])).rows[0].allowed,false);
+  await db.exec(`insert into storage.objects values('call-recordings','hand-audio','${user}');
+    insert into lead_item_recordings values('${id(64)}','${item}','5550000001','${user}','hand-audio','{"application_language_observed":true}',now()-interval '5 days')`);
+  await scan();
+  assert.ok((await report()).cases.some(c=>c.reason==='application_language' && c.details.hand_recording_id===id(64)));
+  assert.ok((await report()).cases.some(c=>c.reason==='new_agent_sample' && c.details.hand_recording_id===id(64)));
+  await login(writer);
+  await assert.rejects(query("select public.lead_item_add_recording($1,'hand-audio','{}')",[item]),/signed-in uploader/);
+  await login(owner);
   await query("update galaxy_operations.lead_review_settings set enabled_at=now()-interval '14 days'");
   await scan();
   assert.equal((await report()).limited,true);
@@ -73,7 +81,7 @@ try {
   assert.deepEqual([...new Set(row.cases.map(c=>c.reason))],['new_agent_sample']);
   await query("select public.owner_review_lead_case($1,$2,$3)",[user,row.cases[0].reason,row.cases[0].key]);
   await scan();
-  assert.equal((await report()).cases.length,2);
+  assert.equal((await report()).cases.length,3);
   await query("select public.owner_record_lead_economics($1,date_trunc('month',current_date-interval '1 month')::date,200,100,'Reconciled fixture')",[user]);
   assert.equal((await report()).roi_pct,-50);
   assert.equal((await query("select galaxy_operations.low_lead_conversion(200,1,300,18) as flag")).rows[0].flag,true);
@@ -86,5 +94,19 @@ try {
   `);
   await scan();
   assert.equal((await report()).limit_reason,'High lead use with conversion below comparable agents');
+  await db.exec(`insert into public.lead_bundle_grants(id,user_id) values('${id(61)}','${writer}');
+    insert into public.fixture_raw_leads values('${id(62)}','${id(61)}','5551102222','Case','File','case@example.test')`);
+  await login(writer);
+  const listLead = async () => (await query("select * from public.my_lead_bundles()")).rows[0];
+  const detail = async () => (await query("select public.my_lead_detail($1) as file,public.my_lead_source_history($1) as history",[id(62)])).rows[0];
+  assert.equal((await listLead()).last_name,'F.'); assert.equal((await listLead()).email,null);
+  assert.deepEqual(await detail(),{file:{detail:{}},history:[]});
+  await query("insert into lead_phone_reveals(actor,phone10,item_id,grant_id) values($1,'5551102222',$2,$3)",[writer,id(62),id(61)]);
+  assert.equal((await listLead()).email,'case@example.test'); assert.equal((await listLead()).attrs.contact_locked,false);
+  assert.deepEqual((await detail()).history,[{policy:'fixture'}]);
+  await login(user); assert.deepEqual(await detail(),{file:{detail:{}},history:[]});
+  await login(writer);
+  await query("update lead_bundle_grants set revoked_at=now() where id=$1",[id(61)]);
+  assert.equal(await listLead(),undefined); assert.deepEqual(await detail(),{file:{detail:{}},history:[]});
   console.log("Cross-channel counting, rollout, holds, peer conversion, referral credit, carrier evidence, transcript sampling, privacy and reconciled ROI passed.");
 } finally { await db.close(); }

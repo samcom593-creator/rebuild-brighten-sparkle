@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { LeadRecordingPlayer } from "./LeadRecordingPlayer";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,7 @@ import { looseSupabase } from "@/lib/looseSupabase";
 
 type ReviewCase = {
   reason: string; key: string; date: string;
-  details: { carrier?: string; channel?: string; call_id?: string; match?: string; writer_matches?: boolean | null };
+  details: { carrier?: string; channel?: string; call_id?: string; hand_recording_id?: string; match?: string; writer_matches?: boolean | null };
 };
 type Agent = {
   user_id: string; name: string; hand: number; dialer: number; leads: number; returns: number;
@@ -59,8 +60,9 @@ function AgentReview({ agent, refresh }: { agent: Agent; refresh: () => void }) 
       <p>{agent.since_return} mature contacts since the last return · {agent.stale} stale leads in current inventory · {agent.off_script} of {agent.graded} graded calls flagged</p>
       <p>{agent.roi_pct === null ? "Dollar ROI unknown. A reconciled cost and receipt total is required." : `Recorded lead ROI for ${agent.period_start?.slice(0, 7)}: ${agent.roi_pct}%`}</p>
       {agent.cases.map(c => <div key={c.reason + c.key} className="rounded border border-border p-2">
-        <p>{c.reason === "new_agent_sample" ? "New-agent transcript sample" : c.reason === "application_language" ? `Application language in a ${c.details.channel || "recorded"} call` : c.reason === "undisclosed_writer" ? `${c.details.carrier || "Carrier"} policy posted by another writer without a linked handoff` : `${c.details.carrier || "Carrier"} policy without a matching Galaxy post`} · {c.date.slice(0,10)}</p>
+        <p>{c.reason === "new_agent_sample" ? (c.details.hand_recording_id ? "New-agent hand-call sample" : "New-agent transcript sample") : c.reason === "application_language" ? `Application language in a ${c.details.channel || "recorded"} call` : c.reason === "undisclosed_writer" ? `${c.details.carrier || "Carrier"} policy posted by another writer without a linked handoff` : `${c.details.carrier || "Carrier"} policy without a matching Galaxy post`} · {c.date.slice(0,10)}</p>
         <p className="text-muted-foreground">{c.details.call_id ? <Link className="underline" to={`/dashboard/recordings?view=team&call=${encodeURIComponent(c.details.call_id)}&at=${encodeURIComponent(c.date)}`}>Open recording and transcript</Link> : c.details.match}{c.details.writer_matches === false && " · A different writer appears on the carrier record"}</p>
+        {c.details.hand_recording_id && <LeadRecordingPlayer recordingId={c.details.hand_recording_id} />}
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => save(() => looseSupabase.rpc("owner_review_lead_case", { p_user: agent.user_id, p_reason: c.reason, p_key: c.key }))}>Mark reviewed</Button>
       </div>)}
       <div className="flex flex-wrap items-end gap-2">
@@ -106,7 +108,7 @@ export function LeadUseReview() {
         <p className="text-sm text-muted-foreground">{query.data?.checked_at ? `Last checked ${new Date(query.data.checked_at).toLocaleString()}.` : "Waiting for the first scan."} Each phone counts once per agent over 30 days, across hand-opened leads and attributed dialer attempts. A posted sale or a completed referral counts as a return.</p>
         <p className="text-sm text-muted-foreground">At 150 mature contacts without a return, review the agent. Fresh leads pause at 200 mature leads since monitoring or release when there are no returns or conversion is significantly below comparable agents. Each contact gets three days to convert. Transcript findings require review.</p>
         {query.data?.checked_at && query.data.coverage && <p className="text-sm text-muted-foreground">
-          {query.data.coverage.attributed.toLocaleString()} of {query.data.coverage.calls.toLocaleString()} imported call records have an agent. {query.data.coverage.transcripts.toLocaleString()} have both an agent and a transcript of at least 60 words. Hand-dialed calls from a personal phone supply no audio here.
+          {query.data.coverage.attributed.toLocaleString()} of {query.data.coverage.calls.toLocaleString()} imported call records have an agent. {query.data.coverage.transcripts.toLocaleString()} have both an agent and a transcript of at least 60 words. Hand-dialed calls can be reviewed when agents record them in My Leads.
         </p>}
         <Button variant="outline" size="sm" onClick={()=>setShowAll(v=>!v)}>{showAll ? "Show flagged agents" : "Show all agents"}</Button>
         {!visible.length && query.data?.checked_at && <p>No agents match this view.</p>}

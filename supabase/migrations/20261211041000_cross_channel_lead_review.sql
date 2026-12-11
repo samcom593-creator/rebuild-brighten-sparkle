@@ -203,6 +203,23 @@ begin
       and c.call_started_at between a.created_at and stamp and c.duration_seconds>=90
       and exists(select from public.readymode_call_transcripts tr where tr.call_id=c.id and tr.word_count>=60)
   ) calls where sample<=3;
+  -- Uploaded hand calls use their own authenticated recording receipt. Recognition only creates a human review item.
+  with hand as (
+    select r.id,r.user_id,r.phone10,r.created_at,r.summary,
+      exists(select from public.agents a where a.user_id=r.user_id and a.created_at between since_at and r.created_at) as newcomer
+    from public.lead_item_recordings r where r.created_at between since_at and stamp
+      and exists(select from storage.objects o where o.bucket_id='call-recordings' and o.name=r.recording_path and o.owner_id=r.user_id::text)
+      and exists(select from public.lead_phone_reveals e where e.item_id=r.item_id and e.actor=r.user_id and e.phone10=r.phone10 and e.revealed_at<=r.created_at)
+  ), samples as (
+    select h.*,row_number() over(partition by user_id order by created_at,id) as sample from hand h where newcomer
+  )
+  insert into pg_temp.lr_evidence
+  select h.user_id,'new_agent_sample',h.id::text,h.created_at,jsonb_build_object('hand_recording_id',h.id) from samples h where h.sample<=3
+  union all
+  select h.user_id,'application_language',h.id::text,h.created_at,jsonb_build_object('hand_recording_id',h.id,'channel','hand-dialed')
+  from hand h where h.summary @> '{"application_language_observed":true}'::jsonb and h.created_at<=stamp-interval '1 day'
+    and not exists(select from pg_temp.lr_return r where r.uid=h.user_id and r.phone=h.phone10
+      and r.posted_at between h.created_at-interval '1 day' and h.created_at+interval '14 days');
   insert into galaxy_operations.lead_review_cases(user_id,reason,evidence_key,observed_at,details,checked_at)
   select distinct on(uid,reason,evidence_key) uid,reason,evidence_key,at,details,stamp from pg_temp.lr_evidence
   order by uid,reason,evidence_key,at desc
@@ -286,6 +303,8 @@ begin
   if tg_table_schema='public' then
     if new.active and galaxy_operations.lead_under_review(new.user_id) then
       new.active:=false; new.off_reason:='lead_review';
+      update galaxy_operations.lead_review_limits set seat_paused=true
+        where user_id=new.user_id and released_at is null and not seat_paused;
     end if;
   else
     if new.allowed and not new.is_system and exists (select from galaxy_operations.readymode_personal_logins p

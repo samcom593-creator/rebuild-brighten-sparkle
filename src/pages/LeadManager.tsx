@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
-import { PrivateAudioPlayer } from "@/components/calls/PrivateAudioPlayer";
+import { LeadRecordingPlayer } from "@/components/leads/LeadRecordingPlayer";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
@@ -1794,11 +1794,7 @@ function RecordingsCard() {
               </div>
               {r.summary && <p className="mt-1 text-xs text-muted-foreground">{r.summary}</p>}
               {playing === r.id && (
-                <PrivateAudioPlayer sourceKey={`lead:${r.id}`} resolveSource={async (signal) => {
-                  const { data, error } = await supabase.functions.invoke("lead-recording-url", { body: { recordingId: r.id }, signal });
-                  if (error || !data || typeof data.signedUrl !== "string" || typeof data.expiresInSeconds !== "number") throw new Error("Recording access could not be verified.");
-                  return { signedUrl: data.signedUrl, expiresInSeconds: data.expiresInSeconds };
-                }} playOnLoad />
+                <LeadRecordingPlayer recordingId={r.id} playOnLoad />
               )}
             </div>
           ))

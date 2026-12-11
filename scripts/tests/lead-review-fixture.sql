@@ -47,3 +47,41 @@ $$;
 create function public.lead_assignable_agents(text) returns setof text language sql as $$
  select case when galaxy_operations.lead_recipient_available(a.user_id) then null else 'Inactive' end from public.agents a
 $$;
+alter table public.lead_phone_reveals add column grant_id uuid;
+create table public.lead_bundle_grants(id uuid primary key,user_id uuid,revoked_at timestamptz);
+create table public.fixture_raw_leads(item_id uuid,bundle_grant uuid,phone10 text,first_name text,last_name text,email text);
+create function public.my_lead_phone_grant(p_item uuid) returns table(grant_id uuid,phone10 text) language sql as $$
+ select g.id,r.phone10 from public.fixture_raw_leads r join public.lead_bundle_grants g on g.id=r.bundle_grant
+ where r.item_id=p_item and g.user_id=auth.uid() and g.revoked_at is null
+$$;
+create function public.mask_lead_phone_text(text) returns text language sql as $$ select $1 $$;
+create function public.my_lead_bundles_raw() returns setof public.fixture_raw_leads language sql as $$
+ select r.* from public.fixture_raw_leads r join public.lead_bundle_grants g on g.id=r.bundle_grant and g.user_id=auth.uid() and g.revoked_at is null
+$$;
+create function public.my_lead_bundles() returns table(first_name text,last_name text,email text,attrs jsonb)
+language sql security definer set search_path='' as $$
+ select public.mask_lead_phone_text(r.first_name), public.mask_lead_phone_text(r.last_name),
+  public.mask_lead_phone_text(r.email),jsonb_build_object('has_phone', coalesce(r.phone10 ~ '^[0-9]{10}$',false))
+ from public.my_lead_bundles_raw() r
+$$;
+create function public.my_lead_detail_raw(uuid) returns jsonb language sql as $$ select '{"detail":{"address":"fixture"}}'::jsonb $$;
+create function public.my_lead_detail(p_item uuid) returns jsonb language sql as $$
+ select payload from (select public.my_lead_detail_raw(p_item) as payload) d
+$$;
+create function public.my_lead_source_history_raw(uuid) returns jsonb language sql as $$ select '[{"policy":"fixture"}]'::jsonb $$;
+create function public.my_lead_source_history(p_item uuid) returns jsonb language sql as $$
+ select coalesce(jsonb_agg(r.value),'[]'::jsonb) from jsonb_array_elements(public.my_lead_source_history_raw(p_item)) r(value)
+$$;
+create schema storage;
+create table storage.objects(bucket_id text,name text,owner_id text);
+create table public.lead_item_recordings(id uuid primary key,item_id uuid,phone10 text,user_id uuid,
+ recording_path text,summary jsonb,created_at timestamptz);
+create unique index on public.lead_item_recordings(item_id,recording_path);
+create function public.lead_item_add_recording(p_item uuid,p_path text,p_summary jsonb default null) returns jsonb language plpgsql security definer set search_path='' as $$
+declare v_path text:=p_path;
+begin
+  insert into public.lead_item_recordings(id,item_id,user_id,recording_path,summary,created_at)
+  values(gen_random_uuid(),p_item,auth.uid(),v_path,p_summary,now())
+  on conflict(item_id,recording_path) do update set summary=coalesce(excluded.summary, public.lead_item_recordings.summary);
+  return '{}'::jsonb;
+end $$;

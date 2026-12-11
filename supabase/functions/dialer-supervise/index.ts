@@ -13,6 +13,7 @@
 // browser phone; take over rang it in, the agent stepped off and the caller stayed on with the watcher.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
+import { nanpTenDigits } from "../_shared/nanp-phone.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -86,8 +87,8 @@ async function repPhone(sb: Sb, agentId: string): Promise<{ phone: string; name:
   const { data: a } = await sb.from("agents").select("user_id, display_name, agent_code, status").eq("id", agentId).maybeSingle();
   if (!a?.user_id || a.status !== "active") return null;
   const { data: p } = await sb.from("profiles").select("phone").eq("user_id", a.user_id).maybeSingle();
-  const phone = String(p?.phone ?? "").replace(/\D/g, "").slice(-10);
-  return phone.length === 10 ? { phone, name: (a.display_name ?? a.agent_code ?? "the rep").trim() } : null;
+  const phone = nanpTenDigits(p?.phone ?? null);
+  return phone ? { phone, name: (a.display_name ?? a.agent_code ?? "the rep").trim() } : null;
 }
 
 Deno.serve(async (req) => {

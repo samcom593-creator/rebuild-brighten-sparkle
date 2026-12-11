@@ -1,3 +1,4 @@
+import { HireActivationPulse } from "@/components/recruiting/HireActivationPulse";
 import { lazy } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,6 +21,7 @@ export default function DashboardRecruiting() {
   return (
     <div className="page-enter w-full space-y-5 pb-24">
       <RecruitingWorkspaceNav />
+      {(isAdmin || isManager) && <HireActivationPulse />}
       {/* WP3: the SLA queue is the first thing staff see; rows open the person below. */}
       {(isAdmin || isManager || isVaManager || isVa) && <RecruitSlaQueue />}
       <RecruitingWorklist />

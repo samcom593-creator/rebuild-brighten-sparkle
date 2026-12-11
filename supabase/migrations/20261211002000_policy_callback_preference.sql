@@ -1,5 +1,22 @@
 alter table public.client_service_cases add column book_invitation boolean not null default false, add column preferred_callback text;
 
+create function public.book_review_summary(p_user uuid) returns jsonb
+language sql stable set search_path = public as $$
+  select case when public.has_role(p_user, 'admin'::public.app_role) then (
+    select jsonb_build_object(
+      'invitations', (select count(*) from public.outreach_queue
+        where source_run='galaxy-book-policy-review' and sent_at is not null),
+      'requests', count(*),
+      'open', count(*) filter(where status in ('open','waiting_client','waiting_carrier')),
+      'overdue', count(*) filter(where status in ('open','waiting_client','waiting_carrier') and due_at < now()),
+      'resolved', count(*) filter(where status in ('resolved','paid_active')))
+    from public.client_service_cases where book_invitation and intent='policy'
+    and owner_user_id=p_user
+  ) end;
+$$;
+revoke all on function public.book_review_summary(uuid) from public, anon, authenticated;
+grant execute on function public.book_review_summary(uuid) to service_role;
+
 create or replace function public.client_service_list(p_user uuid) returns jsonb
 language sql stable set search_path = public as $$
   with owner as (
@@ -27,6 +44,7 @@ language sql stable set search_path = public as $$
       )
   )
   select jsonb_build_object(
+    'book_summary', public.book_review_summary(p_user),
     'oversight', case when p_user=public.fn_recruit_sam_user_id() then jsonb_build_object(
       'total', (select count(*) from oversight),
       'deals', coalesce((select jsonb_agg(to_jsonb(o) order by o.lapse_first desc,o.sort_due,o.id)
@@ -90,19 +108,3 @@ create trigger client_policy_review_owner_alert after insert on public.client_se
 for each row when (new.intent='policy' and new.source='callback')
 execute function public.queue_policy_review_owner_alert();
 
-create function public.book_review_summary(p_user uuid) returns jsonb
-language sql stable set search_path = public as $$
-  select case when public.has_role(p_user, 'admin'::public.app_role) then (
-    select jsonb_build_object(
-      'invitations', (select count(*) from public.outreach_queue
-        where source_run='galaxy-book-policy-review' and sent_at is not null),
-      'requests', count(*),
-      'open', count(*) filter(where status in ('open','waiting_client','waiting_carrier')),
-      'overdue', count(*) filter(where status in ('open','waiting_client','waiting_carrier') and due_at < now()),
-      'resolved', count(*) filter(where status in ('resolved','paid_active')))
-    from public.client_service_cases where book_invitation and intent='policy'
-    and owner_user_id=p_user
-  ) end;
-$$;
-revoke all on function public.book_review_summary(uuid) from public, anon, authenticated;
-grant execute on function public.book_review_summary(uuid) to service_role;

@@ -44,7 +44,7 @@ $$;
 create function public.fn_starter_pack_candidates() returns setof text language sql as $$
  select case when not galaxy_operations.lead_recipient_available(p.user_id) then 'departed' else 'active' end from public.agents p
 $$;
-create function public.lead_assignable_agents(text) returns setof text language sql as $$
+create function public.lead_assignable_agents(p_search text default null,p_include_held boolean default false) returns setof text language sql as $$
  select case when galaxy_operations.lead_recipient_available(a.user_id) then null else 'Inactive' end from public.agents a
 $$;
 alter table public.lead_phone_reveals add column grant_id uuid;

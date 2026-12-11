@@ -142,9 +142,9 @@ async function staff(action: string, body: Record<string, unknown>, request: Req
   const { data: { user }, error: authError } = await database.auth.getUser(token);
   if (authError || !user) return response({ ok: false }, 401);
   if (action === "book_summary") {
-    const { data, error } = await database.rpc("book_review_summary", { p_user: user.id });
+    const { data, error } = await database.rpc("client_service_list", { p_user: user.id });
     if (error) return response({ ok: false }, 503);
-    return data ? response(data) : response({ ok: false }, 403);
+    return data?.book_summary ? response(data.book_summary) : response({ ok: false }, 403);
   }
   if (action === "list") {
     const { data, error } = await database.rpc("client_service_list", { p_user: user.id });

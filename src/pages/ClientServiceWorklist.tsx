@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { formatPhoneDisplay, phoneHref } from "@/lib/phone";
+import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
 import { ledgerDealKeys } from "@/lib/commissionLedger";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -180,7 +180,7 @@ export default function ClientServiceWorklist() {
               {needsCarrier(item) && <p className="text-sm font-medium">Confirm the status and deadline with the carrier before client follow-up.</p>}
               {item.reason && reasons[item.reason] && <p className="text-sm font-medium">{reasons[item.reason]}</p>}
               <p className="text-sm">{[item.state, item.email].filter(Boolean).join(" · ")}</p>
-              {item.phone && phoneHref(item.phone) && <a className="inline-flex min-h-10 items-center underline" href={phoneHref(item.phone)!}>Call {formatPhoneDisplay(item.phone)}</a>}
+              {item.phone && phoneHref(item.phone) && <a className="inline-flex min-h-10 items-center underline" href={phoneHref(item.phone)!} {...contactLinkProps(phoneHref(item.phone))}>Call {formatPhoneDisplay(item.phone)}</a>}
               {item.preferred_callback && <p className="text-sm">Preferred time · {item.preferred_callback} (client’s local time)</p>}
               {item.booking && <p className="text-sm">{item.booking.canceled_at ? "Canceled" : item.booking.no_show ? "No-show" : "Booked"} · {new Date(item.booking.scheduled_at).toLocaleString()}</p>}
               {item.evidence && <p className="text-sm"><span className="font-medium">Latest case note</span> · {item.evidence}</p>}

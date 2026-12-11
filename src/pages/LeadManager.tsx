@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
-import { PrivateAudioPlayer } from "@/components/calls/PrivateAudioPlayer";
+import { LeadRecordingPlayer } from "@/components/leads/LeadRecordingPlayer";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
@@ -28,6 +28,7 @@ import {
   PACK_SIZE_CHOICES, POOL_FLAGS, POOL_TIERS, describeDrop, parseDropRoster, recentRecipients,
   type AgentDropMemory, type DropRecipe, type PoolKey,
 } from "@/lib/leadDropMemory";
+import { LeadUseReview } from "@/components/leads/LeadUseReview";
 import { LeadScoreboard } from "@/components/leads/LeadScoreboard";
 import { DealProof } from "@/components/leads/DealProof";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
@@ -419,6 +420,7 @@ function LeadWorkQueue() {
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
       <AccessSummary />
+      <LeadUseReview />
       <LeadScoreboard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
         void queryClient.invalidateQueries({ queryKey: ["lead-pool"] });
@@ -1793,11 +1795,7 @@ function RecordingsCard() {
               </div>
               {r.summary && <p className="mt-1 text-xs text-muted-foreground">{r.summary}</p>}
               {playing === r.id && (
-                <PrivateAudioPlayer sourceKey={`lead:${r.id}`} resolveSource={async (signal) => {
-                  const { data, error } = await supabase.functions.invoke("lead-recording-url", { body: { recordingId: r.id }, signal });
-                  if (error || !data || typeof data.signedUrl !== "string" || typeof data.expiresInSeconds !== "number") throw new Error("Recording access could not be verified.");
-                  return { signedUrl: data.signedUrl, expiresInSeconds: data.expiresInSeconds };
-                }} playOnLoad />
+                <LeadRecordingPlayer recordingId={r.id} playOnLoad />
               )}
             </div>
           ))

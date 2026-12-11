@@ -714,7 +714,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <button type="button" className="gcs__btn gcs__btn--hang" onClick={hangUp}><PhoneOff className="size-6" aria-hidden />Hang up</button>
             {galaxyPhone ? <MuteButton /> : null}
             <button type="button" className="gcs__btn gcs__btn--help" onClick={() => setHelpOpen((v) => !v)} aria-expanded={helpOpen}>
-              <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Bring in help"}
+              <UserPlus className="size-5" aria-hidden />{helper ? helper.name.split(" ")[0] : "Merge agent"}
             </button>
             <button type="button" className={onHold ? "gcs__btn gcs__btn--hold is-on" : "gcs__btn gcs__btn--hold"} aria-pressed={onHold}
               onClick={() => { const next = !onHold; setHeldFor(next ? callKey ?? null : null); void send({ fn: next ? "hold" : "take_back" }); }}>

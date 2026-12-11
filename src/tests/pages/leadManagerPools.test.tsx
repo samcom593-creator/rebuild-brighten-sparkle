@@ -20,6 +20,7 @@ const db = vi.hoisted(() => ({
   packRows: [] as Array<Record<string, unknown>>,
   isAdmin: false,
   assignment: vi.fn(),
+  roster: vi.fn(),
   preview: vi.fn(),
 }));
 
@@ -43,7 +44,7 @@ vi.mock("@/integrations/supabase/client", () => {
           ? { states: [{ k: "TX", n: 45000 }, { k: "FL", n: 30000 }], no_state: 12, campaigns: [{ k: "POS", n: 600 }, { k: "Veterans-A", n: 11000 }] }
           : { states: [{ k: "TX", n: 20000 }], no_state: 0, campaigns: [] });
       case "lead_assignable_agents":
-        return ok([{ user_id: "u-chudi", agent_id: "a-1", display_name: "Chudi", subagency: null, is_live: true }, { user_id: "u-danon", agent_id: "a-2", display_name: "Danon", subagency: null, is_live: true }]);
+        return db.roster() ?? ok([{ user_id: "u-chudi", agent_id: "a-1", display_name: "Chudi", subagency: null, is_live: true }, { user_id: "u-danon", agent_id: "a-2", display_name: "Danon", subagency: null, is_live: true }]);
       case "lead_holder_board":
         return ok([
           { user_id: "u-danon", name: "Danon", packs: 3, live_leads: 133, unworked: 130, worked: 3, follow_ups: 1, sold: 0, oldest_unworked_at: "2026-11-10T16:00:00Z", last_worked_at: "2026-11-17T17:00:00Z", last_sign_in_at: "2026-11-20T17:00:00Z", recordings: 0, paused: false },
@@ -98,7 +99,7 @@ describe("Lead Manager pools", () => {
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
   });
   afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-  beforeEach(() => { db.calls.length = 0; db.signed.length = 0; db.invoked.length = 0; db.recent = []; db.packRows = []; db.isAdmin = false; db.assignment.mockReset(); db.preview.mockReset(); vi.mocked(HTMLMediaElement.prototype.play).mockClear(); localStorage.clear(); });
+  beforeEach(() => { db.calls.length = 0; db.signed.length = 0; db.invoked.length = 0; db.recent = []; db.packRows = []; db.isAdmin = false; db.assignment.mockReset(); db.roster.mockReset(); db.preview.mockReset(); vi.mocked(HTMLMediaElement.prototype.play).mockClear(); localStorage.clear(); });
 
   it("loads inventory navigation without running the exact assignment preview until requested", async () => {
     renderPage();
@@ -116,6 +117,19 @@ describe("Lead Manager pools", () => {
     const snapshot = screen.getByTestId("pool-snapshot-age");
     expect(snapshot).toHaveTextContent(/The full inventory rebuild runs overnight/);
     expect(within(snapshot).getByText(/Nov 23, 2026.*5:20 PM Arizona time/)).toHaveAttribute("datetime", "2026-11-24T00:20:00Z");
+  });
+
+  it("removes a picked agent when a refresh returns an empty eligible roster", async () => {
+    renderPage();
+    await pickChudi();
+    expect(screen.getByRole("button", { name: /Drop up to .*Chudi/ })).toBeEnabled();
+    db.roster.mockResolvedValue({ data: [], error: null });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh agent list" }));
+    expect(await screen.findByText("No agents are currently eligible to receive leads.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Drop leads" })).toBeDisabled();
+    expect(localStorage.getItem("lead-agent-roster-v2:all:manager-a")).toBe("[]");
+    fireEvent.click(screen.getByRole("combobox", { name: /Pick an agent/ }));
+    expect(screen.queryByRole("option", { name: "Chudi" })).toBeNull();
   });
 
   it("opens separate Readymode and policy-info POS queues with the matching server filters", async () => {

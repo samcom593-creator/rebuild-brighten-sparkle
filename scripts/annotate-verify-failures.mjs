@@ -3,7 +3,9 @@
  * annotate-verify-failures.mjs — name every red link in the Actions UI.
  *
  * verify-core.yml tees `npm test` into vitest.log and `npm run verify:core:all`
- * into verify-core.log. When the job fails, this reads whichever of those
+ * into verify-core.log. Since 2026-12-02 those run in separate parallel jobs
+ * (unit-tests, guards, edge-types), so each job passes only the log it wrote.
+ * When a job fails, this reads whichever of the named logs
  * exist and emits one `::error` annotation per failure: for verify:core, the
  * check's name as the title and the last lines of that check's own output as
  * the message; for vitest, each failed test with its assertion. Annotations are
@@ -12,7 +14,8 @@
  * finds out WHAT went red. Before this, the only annotation said "read which
  * check failed in the log above".
  *
- * Usage: node scripts/annotate-verify-failures.mjs verify-core.log vitest.log
+ * Usage: node scripts/annotate-verify-failures.mjs <log> [<log> ...]
+ *        (a file with "vitest" in its name is read as the unit-test log)
  * Never fails the job itself: a missing log prints one notice and moves on.
  */
 import { readFileSync, existsSync } from "node:fs";

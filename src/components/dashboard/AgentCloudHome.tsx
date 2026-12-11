@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, ClipboardList, LineChart as LineChartIcon, UsersRound } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, ClipboardList, FileSearch, LineChart as LineChartIcon, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -26,6 +26,8 @@ import { OwnerDailyRoster } from "@/components/dashboard/OwnerDailyRoster";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { ApplicantQuestionsCard } from "@/components/dashboard/ApplicantQuestionsCard";
+import { LeadTrainingCheckIn, LeadTrainingOwnerLink } from "@/components/leads/LeadTrainingCheckIn";
 
 const HomeOperationsSummary = lazy(() =>
   import("@/components/dashboard/HomeOperationsSummary").then((m) => ({ default: m.HomeOperationsSummary })),
@@ -35,6 +37,12 @@ const RecordsAndBounties = lazy(() =>
 );
 const MondayRollCall = lazy(() =>
   import("@/components/dashboard/MondayRollCall").then((m) => ({ default: m.MondayRollCall })),
+);
+const CarrierCoverage = lazy(() =>
+  import("@/components/dashboard/CarrierCoverage").then((m) => ({ default: m.CarrierCoverage })),
+);
+const EthosContractCheck = lazy(() =>
+  import("@/components/dashboard/EthosContractCheck").then((m) => ({ default: m.EthosContractCheck })),
 );
 const TeamAttendance = lazy(() =>
   import("@/components/team/TeamAttendance").then((m) => ({ default: m.TeamAttendance })),
@@ -46,6 +54,8 @@ const NeedsAttention = lazy(() =>
 // F24: the only Recharts consumer on the Home route. Lazy, and rendered only
 // after the "Trend and policy status" disclosure has been opened once, so a
 // cold visit neither requests the vendor-charts chunk nor mounts the chart.
+const OwnerMoneyLeaders = lazy(() => import("@/components/finances/OwnerMoneyLeaders"));
+const ANALYTICS_OPEN_KEY = "galaxy:home:analytics-open";
 const HomeAnalyticsPanel = lazy(() =>
   import("@/components/dashboard/HomeAnalyticsPanel").then((m) => ({ default: m.HomeAnalyticsPanel })),
 );
@@ -117,7 +127,12 @@ export function AgentCloudHome() {
   const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin && view === "overview" && dailyRoster.isFetched);
   // F24: the analytics panel mounts on the first expansion and stays mounted
   // afterwards, so re-opening does not refetch the chunk or lose chart state.
-  const [analyticsOpened, setAnalyticsOpened] = useState(false);
+  // Sam 2026-12-08 ("reintroduce the whole graph"): once someone opens the production graph it stays open on
+  // their later visits. It still never loads for anyone who has not opened it (the RPC below costs ~2.2s).
+  const [analyticsStartsOpen] = useState(() => {
+    try { return window.localStorage.getItem(ANALYTICS_OPEN_KEY) === "1"; } catch { return false; } // empty-catch-allow:localstorage-incognito
+  });
+  const [analyticsOpened, setAnalyticsOpened] = useState(analyticsStartsOpen);
   const home = useQuery({
     queryKey: ["apex-home-dashboard", win.start, win.end, user?.id],
     // OVERHAUL-home (2026-10-29): the trend chart and policy status under Reports are the
@@ -181,6 +196,7 @@ export function AgentCloudHome() {
     <div className="space-y-5">
       {!isAdmin && (
         <>
+          <LeadTrainingCheckIn />
           <JoinYourTeam />
           <TrainingNextStep />
           <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
@@ -198,6 +214,7 @@ export function AgentCloudHome() {
             <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
               Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
+            <LeadTrainingOwnerLink />
             <button type="button" onClick={() => openDashboardSection("operations")} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
               Meeting attendance and leads
             </button>
@@ -238,17 +255,19 @@ export function AgentCloudHome() {
                 onPeriodChange={setPeriod}
                 onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
               />
-              <OwnerProductionWorklist query={worklist} label={win.label}
-                  fallback={<HireFollowUpRoster start={range.start} end={range.end} viewer={user?.id} />} />
+              <OwnerProductionWorklist viewer={user?.id} query={worklist} label={win.label}
+                  fallback={<HireFollowUpRoster withContacts start={range.start} end={range.end} viewer={user?.id} />} />
             </div>
           )}
           {isAdmin && <MyDailyStandard />}
-          {isAdmin && <ProducerFollowUp data={worklist.data} />}
+          {isAdmin && <ProducerFollowUp viewer={user?.id} data={worklist.data} />}
+          {isAdmin && view === "overview" && <ApplicantQuestionsCard />}
           {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
           <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
             <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
           </div>
 
+          {isAdmin && <Suspense fallback={null}><OwnerMoneyLeaders compact /></Suspense>}
           {isAdmin && <SellingAgentsTile range={range} />}
 
         </TabsContent>
@@ -264,6 +283,8 @@ export function AgentCloudHome() {
               {[
                 { key: "attendance", label: "Meeting attendance", Icon: CalendarDays, content: <TeamAttendance defaultKind="agency_meeting" /> },
                 { key: "roll-call", label: "Monday roll call", Icon: UsersRound, content: <MondayRollCall /> },
+                { key: "ethos-contracts", label: "Ethos contracts", Icon: ShieldCheck, content: <EthosContractCheck /> },
+                { key: "carrier-records", label: "Carrier records", Icon: FileSearch, content: <CarrierCoverage /> },
                 { key: "follow-up", label: "Needs attention", Icon: CircleAlert, content: <NeedsAttention /> },
                 { key: "worklists", label: "Recruiting and contracting", Icon: ClipboardList, content: <><OperationsCommandCenter /><HomeOperationsSummary /></> },
               ].map(({ key, label, Icon, content }) => (
@@ -299,10 +320,15 @@ export function AgentCloudHome() {
           opened (onToggle), and its module is imported lazily at that moment. */}
       <details
         className="group [&[open]_.chev]:rotate-180"
-        onToggle={(event) => { if (event.currentTarget.open) setAnalyticsOpened(true); }}
+        open={analyticsStartsOpen}
+        onToggle={(event) => {
+          const open = event.currentTarget.open;
+          if (open) setAnalyticsOpened(true);
+          try { window.localStorage.setItem(ANALYTICS_OPEN_KEY, open ? "1" : "0"); } catch { /* private mode */ } // empty-catch-allow:localstorage-incognito
+        }}
       >
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.15em] text-muted-foreground hover:text-foreground">
-          <LineChartIcon className="h-3.5 w-3.5" />
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-[13px] font-extrabold uppercase tracking-[0.15em] text-primary hover:bg-primary/15">
+          <LineChartIcon className="h-4 w-4" />
           Trend and policy status
           <ChevronDown className="chev ml-auto h-4 w-4 transition-transform" />
         </summary>
@@ -318,7 +344,7 @@ export function AgentCloudHome() {
                 title="No trend or policy status for this window"
                 body="The secured source returned nothing to show."
               >
-                {data ? <HomeAnalyticsPanel trend={data.trend} lifetime={data.lifetime} policyStatus={data.policy_status} /> : null}
+                {data ? <HomeAnalyticsPanel trend={data.trend} lifetime={data.lifetime} policyStatus={data.policy_status} todayKey={todayKey} /> : null}
               </QueryState>
             </Suspense>
           ) : null}

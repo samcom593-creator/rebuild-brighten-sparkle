@@ -47,7 +47,7 @@ function stage(label: string) { return screen.getByText(label, { exact: true }).
 beforeEach(() => {
   state.auth = { user: { id: "viewer-agent" }, isLoading: false, isAdmin: false, isManager: false, isRecruiter: false, isVa: false, isVaManager: false, effectiveMode: "agent" };
   state.preview = false;
-  counts = { applications: 2501, contacted_at: 1250, licensed_at: 1500, first_deal_at: 250 };
+  counts = { applications: 2501, contacted_at: 1250, licensed_at: 1500, course_started_at: 250 };
   fail = false; delayed = null; calls.length = 0;
   vi.mocked(supabase.from).mockReset();
   vi.mocked(supabase.from).mockImplementation((table: string) => chainFor(table) as never);
@@ -74,6 +74,8 @@ describe("Client Marketing recruiting access and counts", () => {
     openFunnels();
     expect(await screen.findByText("2,501")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open pipeline" })).toHaveAttribute("href", "/dashboard/recruiting");
+    expect(screen.getByRole("link", { name: "Onboarding meetings" })).toHaveAttribute("href", "/dashboard/recruiting/interviews?tab=onboarding");
+    expect(within(stage("Course started")).getByText("250")).toBeInTheDocument();
     expect(calls).toHaveLength(4);
     for (const call of calls) {
       expect(call.table).toBe("applications");
@@ -81,7 +83,7 @@ describe("Client Marketing recruiting access and counts", () => {
       expect(call.filters).toContainEqual(["or", "is_duplicate.eq.false,is_duplicate.is.null"]);
       expect(call.signal).toBeInstanceOf(AbortSignal);
     }
-    expect(calls.map(call => call.filters.find(filter => filter[0] === "not")?.[1] ?? "applications")).toEqual(["applications", "contacted_at", "licensed_at", "first_deal_at"]);
+    expect(calls.map(call => call.filters.find(filter => filter[0] === "not")?.[1] ?? "applications")).toEqual(["applications", "contacted_at", "course_started_at", "licensed_at"]);
     // Licensed can exceed contacted because these are independently recorded milestones.
     expect(within(stage("Licensed")).getByText("60%")).toBeInTheDocument();
     expect(within(stage("Contacted")).getByText("50%")).toBeInTheDocument();
@@ -129,7 +131,7 @@ describe("Client Marketing recruiting access and counts", () => {
     const view = mount(); openFunnels(); await screen.findByText("2,501");
     expect(view.client.getQueryData(["recruiting-funnel-overview", "viewer-agent", "admin"])).toMatchObject({ applications: 2501 });
     state.auth = { ...state.auth, user: { id: "viewer-next" }, isAdmin: false, isRecruiter: true };
-    counts = { applications: 17, contacted_at: 4, licensed_at: 2, first_deal_at: 1 };
+    counts = { applications: 17, contacted_at: 4, licensed_at: 2, course_started_at: 1 };
     view.rerender(view.node());
     expect(screen.queryByText("2,501")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Client Marketing" })).toBeInTheDocument();
@@ -144,7 +146,7 @@ describe("Client Marketing recruiting access and counts", () => {
     state.auth.isAdmin = true;
     const view = mount(); openFunnels(); await screen.findByText("2,501");
     state.auth = { ...state.auth, isAdmin: false, isManager: true };
-    counts = { applications: 5, contacted_at: 3, licensed_at: 2, first_deal_at: 1 };
+    counts = { applications: 5, contacted_at: 3, licensed_at: 2, course_started_at: 1 };
     view.rerender(view.node());
     expect(screen.queryByText("2,501")).not.toBeInTheDocument();
     expect(await screen.findByText("5")).toBeInTheDocument();
@@ -170,7 +172,7 @@ describe("Client Marketing recruiting access and counts", () => {
 
   it("shows a verified empty state only after four successful zero counts", async () => {
     state.auth.isAdmin = true;
-    counts = { applications: 0, contacted_at: 0, licensed_at: 0, first_deal_at: 0 };
+    counts = { applications: 0, contacted_at: 0, licensed_at: 0, course_started_at: 0 };
     mount(); openFunnels();
     expect(await screen.findByText("No applications in your scope")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

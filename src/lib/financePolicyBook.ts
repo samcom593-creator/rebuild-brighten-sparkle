@@ -40,6 +40,10 @@ export interface FinancePolicy {
   changedOn: string | null;
   chargeback: number | null;
   lastSeenOn: string | null;
+  /** Set when the carrier lists this policy under another agent's writing code. */
+  writtenUnder: string | null;
+  /** Set when the policy is on this agent's code but another agent posted the sale. */
+  soldBy: string | null;
 }
 
 export interface FinancePolicyBook {
@@ -48,6 +52,8 @@ export interface FinancePolicyBook {
   policies: FinancePolicy[];
   carrierSources: Array<{ carrier: string; policyCount: number; lastSeenOn: string | null }>;
   chargebacks: { count: number; amount: number; outstandingDebt: number | null } | null;
+  /** The agent's own posts of the last 60 days that no readable carrier list contains. */
+  postedNotOnFile: { count: number; annualPremium: number } | null;
   /** Latest ALL_TIME hierarchical Ethos portal report for a matched NPN.
    * It is not the policy-row total and is not evidence of premium receipts. */
   ethosPortal: {
@@ -121,6 +127,7 @@ export function parseFinancePolicyBook(value: unknown, expectedAgentId: string):
       annualPremium: amount(row.annual_premium), faceAmount: amount(row.face_amount),
       soldOn: day(row.sold_on), effectiveOn: day(row.effective_on), changedOn: day(row.changed_on),
       chargeback, lastSeenOn: day(row.last_seen_on),
+      writtenUnder: text(row.written_under), soldBy: text(row.sold_by),
     };
   });
   let ethosPortal: FinancePolicyBook["ethosPortal"] = null;
@@ -153,7 +160,17 @@ export function parseFinancePolicyBook(value: unknown, expectedAgentId: string):
       (outstandingDebt !== null && outstandingDebt < 0)) throw new Error("The carrier returned invalid chargeback totals.");
     chargebacks = { count, amount: total, outstandingDebt };
   }
-  return { agentId: expectedAgentId, asOf, policies, carrierSources, chargebacks, ethosPortal };
+  let postedNotOnFile: FinancePolicyBook["postedNotOnFile"] = null;
+  if (value.posted_not_on_file != null) {
+    if (!object(value.posted_not_on_file)) throw new Error("The policy book returned an invalid posted-deal count.");
+    const count = amount(value.posted_not_on_file.count);
+    const annualPremium = amount(value.posted_not_on_file.annual_premium);
+    if (count === null || !Number.isInteger(count) || count < 0 || annualPremium === null || annualPremium < 0) {
+      throw new Error("The policy book returned an invalid posted-deal count.");
+    }
+    postedNotOnFile = { count, annualPremium };
+  }
+  return { agentId: expectedAgentId, asOf, policies, carrierSources, chargebacks, ethosPortal, postedNotOnFile };
 }
 
 /** Counts reflect returned carrier policies. No policy/ledger join or payment inference. */

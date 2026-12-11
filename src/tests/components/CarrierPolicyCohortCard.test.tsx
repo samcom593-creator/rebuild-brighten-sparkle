@@ -15,20 +15,22 @@ describe("carrier cohort presentation", () => {
     render(<CarrierPolicyCohortView data={base} />);
     expect(screen.getByText("50%")).toBeInTheDocument();
     expect(screen.getByText("$2,400")).toBeInTheDocument();
-    expect(screen.getByText(/Exact carrier matches: 4 \/ 4/)).toBeInTheDocument();
-    expect(screen.getByText(/not premium receipts or commission cash/)).toBeInTheDocument();
+    expect(screen.getByText("4 of 4")).toBeInTheDocument();
+    expect(screen.getByText(/2 of 4 posted applications are paying/)).toBeInTheDocument();
+    expect(screen.getByText(/Carrier records read Nov 23 to Nov 24\. Annual premium is a year of premium, not money received or commission paid\./)).toBeInTheDocument();
   });
   it("withholds an incomplete total rather than dividing only the matched subset", () => {
     render(<CarrierPolicyCohortView data={{ ...base, scopes: { personal: { ...base.scopes.personal, payment_supported_policies: 3 } } }} />);
     expect(screen.queryByText("50%")).not.toBeInTheDocument();
-    expect(screen.getByText(/total placement rate is withheld/)).toBeInTheDocument();
+    expect(screen.getByText("Placement shows once every application has an answer from the carrier. 1 of 4 still waiting.")).toBeInTheDocument();
   });
   it("masks every financial amount, policy count and calculated rate in Present mode", () => {
     const { container } = render(<CarrierPolicyCohortView data={base} hidden />);
     expect(container).not.toHaveTextContent("$2,400");
     expect(container).not.toHaveTextContent("$4,800");
     expect(container).not.toHaveTextContent("50%");
-    expect(container).not.toHaveTextContent("2 matched policies");
+    expect(container).not.toHaveTextContent("2 policies");
+    expect(container).not.toHaveTextContent("4 of 4");
     expect(screen.getByText("Carrier matching and coverage counts hidden.")).toBeInTheDocument();
   });
 });

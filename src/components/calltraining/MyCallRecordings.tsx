@@ -26,6 +26,8 @@ export function MyCallRecordings() {
   const { user, isLoading } = useAuth();
   const [publishedOnly, setPublishedOnly] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
+  // Sam 12-08: no walls of rows. The newest eight show; the rest are one tap away.
+  const [showAll, setShowAll] = useState(false);
   const recordings = useQuery({
     queryKey: ["my-readymode-recordings", user?.id, publishedOnly],
     enabled: !!user && !isLoading,
@@ -44,7 +46,7 @@ export function MyCallRecordings() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold"><Headphones className="h-4 w-4" aria-hidden /> My call recordings</h2>
-          <p className="text-sm text-muted-foreground">Review calls from your linked Readymode account. Times are shown in Arizona time.</p>
+          <p className="text-sm text-muted-foreground">Your Readymode calls · Arizona time</p>
         </div>
         <Button asChild variant="outline" size="sm">
           <a href={readymodeLogs} target="_blank" rel="noopener noreferrer">Open Readymode Call Logs <ExternalLink className="ml-1.5 h-3.5 w-3.5" aria-hidden /></a>
@@ -62,7 +64,7 @@ export function MyCallRecordings() {
       {recordings.data && !recordings.data.linked && <p className="text-sm text-muted-foreground">Galaxy has no Readymode login linked to this account. You can still open Readymode Call Logs with your dialer login.</p>}
       {recordings.data?.linked && recordings.data.calls.length === 0 && <p className="text-sm text-muted-foreground">{publishedOnly ? "No private Galaxy recordings are available for this account. Check Readymode Call Logs for the originals." : "No Call Logs have been imported for this account yet."}</p>}
       <ul className="divide-y divide-border" aria-label="Calls from your linked Readymode account">
-        {recordings.data?.calls.map((call) => (
+        {(showAll ? recordings.data?.calls : recordings.data?.calls.slice(0, 8))?.map((call) => (
           <li key={call.call_id} className="py-2.5 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <span>{dispositionLabel(call.disposition)} · {callTime.format(new Date(call.call_started_at))}</span>
@@ -78,6 +80,9 @@ export function MyCallRecordings() {
           </li>
         ))}
       </ul>
+      {!showAll && (recordings.data?.calls.length ?? 0) > 8 && (
+        <Button size="sm" variant="outline" onClick={() => setShowAll(true)}>Show all {recordings.data?.calls.length} calls</Button>
+      )}
     </GlassCard>
   );
 }

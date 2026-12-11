@@ -72,7 +72,7 @@ async function sendSMS(app: App): Promise<{ ok: boolean; error?: string }> {
   if (!app.phone) return { ok: false, error: "no phone" };
   const first = app.first_name || "there";
   const body = app.license_status === "licensed"
-    ? `${first} — Sam here. You're licensed, so you skip the course and go straight to contracting. Book 15 min: ${CALENDLY_LICENSED}`
+    ? `${first} — Sam here. You're licensed, so you skip the course and go straight to contracting. Book 10 min: ${CALENDLY_LICENSED}`
     : `${first} — Sam at Galaxy. Your licensing path takes about 2 weeks and we walk you through the costs first. Next step: ${GET_LICENSED_URL}`;
   const res = await supabase.functions.invoke("send-sms-auto-detect", {
     body: { phone: app.phone, message: body, applicationId: app.id },
@@ -97,7 +97,7 @@ async function sendEmail(app: App): Promise<{ ok: boolean; error?: string }> {
   const age = ageDays(app.created_at);
   const licensed = app.license_status === "licensed";
   const cta = licensed
-    ? `<a href="${CALENDLY_LICENSED}" style="display:inline-block;background:#0f172a;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600">Book the 15-min call</a>`
+    ? `<a href="${CALENDLY_LICENSED}" style="display:inline-block;background:#0f172a;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600">Book the 10-min call</a>`
     : `<a href="${GET_LICENSED_URL}" style="display:inline-block;background:#0f172a;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600">Start the licensing path</a>`;
   const html = `<!doctype html><html><body style="margin:0;padding:0;background:#f8fafc;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#0f172a;line-height:1.5">
 <div style="max-width:520px;margin:0 auto;padding:28px 22px">

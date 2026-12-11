@@ -17,6 +17,8 @@ const ADMIN_EMAIL = "info@kingofsales.net";
 // WP7: read from system_settings.slack_community_invite_url (once per isolate
 // boot; never throws, falls back to the current invite).
 const SLACK_LINK = await readSlackInviteUrl();
+// Sam, 2026-12-08: unlicensed prospects are told to join the Monday 10:00 AM Central team huddle in #general.
+const MONDAY_MEETING_LINK = "https://apex-financial-co.slack.com/archives/C0BSRRNVC2V";
 const PORTAL_LINK = "https://galaxyfinancial.org/agent-portal";
 const CONTRACTING_LINK = CONTRACTING_PROFILE_URL;
 const TRAINING_LINK = "https://galaxyfinancial.org/dashboard/training/library";
@@ -193,7 +195,7 @@ const handler = async (req: Request): Promise<Response> => {
                 Since you're already licensed, follow this roadmap in order. Slack is the primary team hub for community and contracting support.
               </p>
               ${buildStepCard("1", "Join the Galaxy Slack", "Join the primary team workspace for daily huddles, support, training, scripts, and sales wins.", SLACK_LINK, "Join Team Slack →", "#D4AF37", "212, 175, 55")}
-              ${buildStepCard("2", "Book Your Onboarding Call", "Book your 30-minute onboarding call to lock in your first-week plan.", SCHEDULING_LINKS.licensed, "Book My Call →", "#667eea", "102, 126, 234")}
+              ${buildStepCard("2", "Book Your Onboarding Call", "Book your 10-minute onboarding call to lock in your first-week plan.", SCHEDULING_LINKS.licensed, "Book My Call →", "#667eea", "102, 126, 234")}
               ${buildStepCard("3", "Set Up Your Galaxy Account", "Open the portal, sign in with your email, confirm your profile, and use the live roadmap as your source of truth.", PORTAL_LINK, "Open My Account &amp; Roadmap →", "#14b8a6", "20, 184, 166")}
               ${buildStepCard("4", "Complete Your Contracting Profile", `Add your NPN number, first name, last name, email address, and resident state. Our team uses this to coordinate your contracting through the MGN Agent Hub and record verified contract receipts on your profile. ${NOT_CONTRACTED_YET}`, CONTRACTING_LINK, "Complete contracting profile →", "#f59e0b", "245, 158, 11")}
               ${buildStepCard("5", "Start Carrier Contracting in the MGN Agent Hub", "Carrier contracting runs through the MGN Agent Hub. Set up your account and complete each carrier there; your team confirms them on your profile as they land.", MGN_CONTRACTING_URL, "Open the MGN Agent Hub →", "#D4AF37", "212, 175, 55")}
@@ -256,6 +258,16 @@ const handler = async (req: Request): Promise<Response> => {
 
               ${buildStepCard(
                 "2",
+                "Join the Monday Team Meeting",
+                "Every Monday at 10:00 AM Central, the whole team meets live as a huddle in Slack #general. Camera on: wins, numbers and the week's plan. Join every week while you get licensed.",
+                MONDAY_MEETING_LINK,
+                "Open #general in Slack →",
+                "#e11d48",
+                "225, 29, 72",
+              )}
+
+              ${buildStepCard(
+                "3",
                 "Set Up Your Course Account",
                 "Create your XCEL account with the same legal name shown on your ID, then begin the pre-licensing course.",
                 PRELICENSING_LINK,
@@ -265,7 +277,7 @@ const handler = async (req: Request): Promise<Response> => {
               )}
 
               ${buildStepCard(
-                "3",
+                "4",
                 "Learn the Licensing Process",
                 "Watch the overview, then work the course modules in order until you are ready for the state exam.",
                 "https://galaxyfinancial.org/get-licensed#licensing-video",
@@ -275,7 +287,7 @@ const handler = async (req: Request): Promise<Response> => {
               )}
 
               ${buildStepCard(
-                "4",
+                "5",
                 "Open Your Galaxy Roadmap",
                 "Sign in to your Galaxy account and update course, exam, fingerprints, and license milestones as they happen.",
                 "https://galaxyfinancial.org/get-licensed",
@@ -285,7 +297,7 @@ const handler = async (req: Request): Promise<Response> => {
               )}
 
               ${buildStepCard(
-                "5",
+                "6",
                 "Pass, Add Your NPN, Then Onboard",
                 "After your license posts, add your NPN in Galaxy and book the onboarding call. Contracting and sales training unlock next.",
                 SCHEDULING_LINKS.licensed,

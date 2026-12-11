@@ -168,7 +168,9 @@ export class ComposedProvider implements CallProvider {
     const r = voice ? await voice : null;
     if (this.ended || this.prospect?.turnId !== turnId) return;
     if (r && this.player && !this.ended) { const out = await this.player.play(r); spoke = out !== "failed"; }
-    if (!spoke && !this.ended) { this.browserVoiceActive = true; const s = speakWithBrowser(text, { pitchHint: this.o?.voice.pitchHint, onProgress: (p) => { this.syntheticLevel = 0.3 + 0.5 * Math.abs(Math.sin(p * Math.PI * 7)); } }); this.cancelSpeech = s.cancel; await s.done; this.cancelSpeech = null; this.browserVoiceActive = false; this.syntheticLevel = 0; }
+    if (!spoke && !this.ended) { this.browserVoiceActive = true; const s = speakWithBrowser(text, { pitchHint: this.o?.voice.pitchHint, onProgress: (p) => { this.syntheticLevel = 0.3 + 0.5 * Math.abs(Math.sin(p * Math.PI * 7)); } }); this.cancelSpeech = s.cancel;
+      if (await s.done === "failed") this.emit({ type: "session.warning", code: "voice_unavailable", recoverable: true, message: "Voice playback failed. Read the prospect’s reply in the transcript to continue.", atMs: this.now() });
+      this.cancelSpeech = null; this.browserVoiceActive = false; this.syntheticLevel = 0; }
     if (this.prospect?.turnId === turnId) this.finalizeProspect();
   }
   private finalizeProspect() { const t = this.prospect; if (!t) return; this.prospect = null; const endMs = this.now(); this.emit({ type: "transcript.final", speaker: "prospect", turnId: t.turnId, text: t.text, startMs: t.startMs, endMs }); this.emit({ type: "speaker.changed", speaker: "none", atMs: endMs }); }

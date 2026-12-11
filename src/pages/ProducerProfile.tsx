@@ -5,6 +5,7 @@
 // instagram_handle/avatar_url; SAVE updates `profiles`. Agents stats are
 // read-only (license_status, license_states, start_date, total_premium, etc).
 
+import { AgentPlayerCard, AgentPlayerStats } from "@/components/dashboard/AgentPlayerCard";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -38,6 +39,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { contactLinkProps, phoneHref } from "@/lib/phone";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 import { carrierPolicyStatus } from "@/lib/carrierPolicyStatus";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 
@@ -273,6 +275,10 @@ function AgentProducerView({ agentId }: { agentId: string }) {
         }
       />
 
+      {/* 2026-12-08 Sam: FIFA-style player card leads every profile. */}
+      <section aria-label="Player card" className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <AgentPlayerCard agentId={a.agent_id} name={a.full_name ?? "—"} avatarUrl={getAvatarUrl(a.avatar_url ?? undefined)} />
+      <div className="min-w-0 space-y-4">
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 p-5">
           <AgentAvatar avatarUrl={getAvatarUrl(a.avatar_url ?? undefined)} name={a.full_name ?? "—"} size="lg" className="shrink-0 ring-2 ring-primary/30" />
@@ -307,6 +313,9 @@ function AgentProducerView({ agentId }: { agentId: string }) {
           )}
         </CardContent>
       </Card>
+      <AgentPlayerStats agentId={a.agent_id} />
+      </div>
+      </section>
 
       {/* MP-391 — admins edit the agent's NPN / license / E&O here. The
           RPC refuses p_agent_id for anyone without the admin role, so a
@@ -324,6 +333,7 @@ function AgentProducerView({ agentId }: { agentId: string }) {
         />
       </div>
 
+      <IpProduction key={`ip-${agentId}`} agentId={agentId} />
       <AgentCarrierBookPanel key={agentId} agentId={agentId} />
       <ContractingStanding agentId={agentId} />
 
@@ -699,6 +709,13 @@ export default function ProducerProfile() {
         <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/profile#contracting-documents">Documents</Link></Button>
       </nav>
 
+      {agentId && (
+        <section aria-label="Player card" className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <AgentPlayerCard agentId={agentId} name={profile.data?.full_name ?? "—"} avatarUrl={getAvatarUrl(profile.data?.avatar_url ?? profile.data?.photo_url ?? undefined)} />
+          <AgentPlayerStats agentId={agentId} />
+        </section>
+      )}
+      {agentId && <IpProduction key={`ip-${agentId}`} agentId={agentId} />}
       {agentId && <AgentCarrierBookPanel key={agentId} agentId={agentId} />}
       <ContractingReadinessCard />
       <ContractingStanding agentId={ag?.id ?? null} />

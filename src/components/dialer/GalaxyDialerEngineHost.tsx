@@ -1,0 +1,206 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
+import "@/styles/galaxy-dialer-more.css";
+import { useAgentIdentity } from "@/hooks/useAgentIdentity";
+import { useAuth } from "@/hooks/useAuth";
+import { useQuietLineMover } from "@/hooks/useQuietLineMover";
+import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
+import { DIALER_FRAME_ALLOW, POOL_CAMPAIGN, dialerLoginFields, leadsNote, postDialerLogin, sendDialerCommand, spokenName } from "@/lib/galaxyDialer";
+import { DIALER_PATH, useDialerEngine } from "@/lib/galaxyDialerEngine";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads, reportPhoneFailed } from "@/lib/galaxyDialerQueries";
+import { type PhoneCreds, startPhone, stopPhone, useGalaxyPhone } from "@/lib/galaxyPhone";
+
+const FRAME_NAME = "galaxy-dialer-frame";
+
+type Box = { top: number; left: number; width: number; height: number };
+
+/**
+ * Where the dialer page's stage sits, in page coordinates, checked every frame while that page is open: banners and
+ * panels above it come and go, and the line has to sit exactly over it.
+ */
+function useSlotBox(slot: HTMLElement | null): Box | null {
+  const [box, setBox] = useState<Box | null>(null);
+  useLayoutEffect(() => {
+    if (!slot) { setBox(null); return; }
+    let raf = 0;
+    let last: Box | null = null;
+    const read = () => {
+      const r = slot.getBoundingClientRect();
+      const next = { top: Math.round(r.top + window.scrollY), left: Math.round(r.left + window.scrollX), width: Math.round(r.width), height: Math.round(r.height) };
+      if (!last || next.top !== last.top || next.left !== last.left || next.width !== last.width || next.height !== last.height) {
+        last = next;
+        setBox(next);
+      }
+      raf = window.requestAnimationFrame(read);
+    };
+    read();
+    return () => window.cancelAnimationFrame(raf);
+  }, [slot]);
+  return box;
+}
+
+/**
+ * The phone and the call screen, mounted once above every page (MP-311). The frame is never moved in the page, since a
+ * moved frame reloads and drops the call. Only its box changes: over the dialer page's stage there, a bar in the
+ * corner everywhere else.
+ */
+export default function GalaxyDialerEngineHost() {
+  const run = useDialerEngine((s) => s.run);
+  const slot = useDialerEngine((s) => s.slot);
+  const engineShown = useDialerEngine((s) => s.engineShown);
+  const { restart, handOver, showEngine, askHeadset } = useDialerEngine.getState();
+  const { user, isAdmin } = useAuth();
+  const me = useAgentIdentity();
+  const navigate = useNavigate();
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const agentName = spokenName(me.identity?.status === "resolved" ? me.identity.row.display_name : null, meta.full_name, meta.name, meta.first_name);
+
+  const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], queryFn: loadDialerSession, enabled: !!run && !!user && run.userId === user.id, refetchInterval: 60_000, staleTime: 0, retry: 1 });
+  const data = session.data;
+  const leads = useQuery({ queryKey: MY_DIALER_LEADS_KEY, queryFn: loadMyDialerLeads, enabled: !!run && !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
+
+  // The seat is read again on every Start: the Galaxy phone is switched per seat, and the site and the dialer must agree
+  // on which phone answers. Each new line waits for a successful current seat check.
+  const runRound = run?.round ?? null;
+  const refetchSession = session.refetch;
+  useEffect(() => { if (runRound !== null) void refetchSession(); }, [runRound, refetchSession]);
+  const fresh = !!run && user?.id === run.userId && !session.isError && session.dataUpdatedAt >= run.at;
+
+  // The sign-in this line was started with. Held for the whole line, so a later refresh of the seat can never pull the
+  // frame (and the call in it) out from under the agent.
+  const [line, setLine] = useState<{ round: number; login: string; pass: string; phone: PhoneCreds | null } | null>(null);
+  useEffect(() => {
+    if (run && fresh && data?.ok && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass, phone: data.phone ?? null });
+  }, [run, fresh, data, line?.round]);
+  const on = !!run && user?.id === run.userId && data?.ok && line?.round === run.round;
+  // Sam 12-11: agents never sit 10 minutes on a line with no live person; the office (admin) picks its own lines.
+  useQuietLineMover(on ? run : null, on ? line : null, !isAdmin);
+  useEffect(() => {
+    if (run && (data?.ok === false || (!line && session.isError && !session.isFetching))) restart();
+  }, [run, data, line, session.isError, session.isFetching, restart]);
+
+  // Someone else signed in on this browser: the line ends. A sign-out alone does not end it: a failed token refresh
+  // looks the same, and the call in the frame does not depend on the site sign-in. The bar keeps Hang up and End session.
+  useEffect(() => { if (run && user && user.id !== run.userId) restart(); }, [run, user, restart]);
+
+  // Sam, 2026-12-10: a site update reloaded Jontay's tab in the middle of a sale and the call dropped. While the line is
+  // open, no update, stale-build heal or missing-chunk recovery may reload the page, and closing the tab asks first.
+  useEffect(() => {
+    if (!run) return;
+    const release = blockDeploymentRefreshWhile(() => true);
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => { release(); window.removeEventListener("beforeunload", ask); };
+  }, [run]);
+
+  // Sam 2026-12-10, "audio not working for people": two tabs are two phones on one headset and the agent hears their own
+  // voice come back. The tab that started last keeps the phone; any other tab lets its phone go and says so.
+  const round = run?.round ?? null;
+  useEffect(() => {
+    if (round === null || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("galaxy-dialer-phone");
+    const mine = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    channel.onmessage = (event: MessageEvent) => {
+      const msg = event.data as { type?: string; from?: string } | null;
+      if (msg?.type === "phone-started" && msg.from !== mine) handOver();
+    };
+    channel.postMessage({ type: "phone-started", from: mine });
+    return () => channel.close();
+  }, [round, handOver]);
+
+  const box = useSlotBox(slot);
+  const docked = !slot;
+  const [full, setFull] = useState(() => typeof document !== "undefined" && !!document.fullscreenElement);
+  useEffect(() => {
+    const onChange = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // Galaxy phone (Sam 12-10, "how does the dialer not have a mute button"): the seat's phone signs in from this page
+  // before the dialer does, so the dialer has a phone to ring. A phone that will not connect sends the seat back to the
+  // dialer's own phone (the Mac switches it within a minute) and the call screen says to Start again.
+  const phone = on ? line?.phone ?? null : null;
+  const [phoneReady, setPhoneReady] = useState<number | null>(null);
+  useEffect(() => {
+    if (!phone || runRound === null) return;
+    let live = true;
+    void startPhone(phone).then((r) => {
+      if (!live) return;
+      if (r === "ready") setPhoneReady(runRound);
+      else if (r === "failed") {
+        void reportPhoneFailed(useGalaxyPhone.getState().error ?? "failed").then((switched) => {
+          if (live && switched) useGalaxyPhone.setState({ error: "The phone would not connect, so your seat is moving to the backup phone. Press Start again in a minute." });
+        });
+      }
+    });
+    return () => { live = false; stopPhone(); };
+  }, [phone, runRound]);
+
+  // Sign in once the frame is in place (and the Galaxy phone is signed in). The form is built, posted and removed in one step.
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const postedFor = useRef<number | null>(null);
+  const [postedRound, setPostedRound] = useState<number | null>(null);
+  useEffect(() => {
+    if (!on || !run || !data?.ok || postedFor.current === run.round || !frameRef.current || (slot && !box)) return;
+    if (phone && phoneReady !== run.round) return;
+    postedFor.current = run.round;
+    const r = frameRef.current.getBoundingClientRect();
+    postDialerLogin(FRAME_NAME, dialerLoginFields(data, run.campaign, { width: r.width, height: r.height }));
+    setPostedRound(run.round);
+  }, [on, run, data, slot, box, phone, phoneReady]);
+
+  // The dialer rings a Galaxy phone only when asked: ask every 3 seconds after sign-in until it is on the line (asks
+  // before the sign-in finishes are turned away by the dialer), and again when the line drops (at most 3 times in 2 min).
+  const answered = useGalaxyPhone((s) => s.answered);
+  const drops = useGalaxyPhone((s) => s.drops);
+  useEffect(() => {
+    if (!phone || !line || postedRound === null || postedRound !== runRound || answered > 0) return;
+    let tries = 0;
+    const id = window.setInterval(() => {
+      const st = useGalaxyPhone.getState();
+      if (st.answered > 0 || st.status === "oncall" || st.status === "ringing" || ++tries > 20) { window.clearInterval(id); return; }
+      if (st.status === "ready") void sendDialerCommand(line, { fn: "ring_phone" });
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [phone, line, postedRound, runRound, answered]);
+  const dropRings = useRef<number[]>([]);
+  useEffect(() => {
+    if (!phone || !line || drops === 0) return;
+    const now = Date.now();
+    dropRings.current = dropRings.current.filter((t) => now - t < 120_000);
+    if (dropRings.current.length >= 3) return;
+    dropRings.current.push(now);
+    const t = window.setTimeout(() => {
+      if (useGalaxyPhone.getState().status === "ready") void sendDialerCommand(line, { fn: "ring_phone" });
+    }, 2500);
+    return () => window.clearTimeout(t);
+  }, [phone, line, drops]);
+
+  if (!on || !run || !line) return null;
+  const shown = engineShown && !docked;
+  const style: CSSProperties | undefined = !docked && box ? { top: box.top, left: box.left, width: box.width, height: box.height } : undefined;
+  return createPortal(
+    <div className={`gde ${docked ? "gde--dock" : "gde--page"}${full && !docked ? " gde--full" : ""}`} style={style}>
+      {/* The phone lives in this frame. It stays loaded and in view under our screen, so its timers keep running. */}
+      <iframe key={run.round} ref={frameRef} name={FRAME_NAME} title="Dialer phone" allow={DIALER_FRAME_ALLOW} className="galaxy-dialer__frame" tabIndex={shown ? 0 : -1} aria-hidden={!shown} />
+      <GalaxyCallScreen
+        key={`screen-${run.round}`}
+        session={line}
+        agentName={agentName}
+        leadsNote={leadsNote(leads.data, run.campaign)}
+        onRestart={restart}
+        engineShown={shown}
+        onToggleEngine={() => showEngine(!engineShown)}
+        onHeadset={() => { askHeadset(); if (docked) navigate(DIALER_PATH); }}
+        pool={run.campaign === POOL_CAMPAIGN}
+        compact={docked}
+        onOpen={() => navigate(DIALER_PATH)}
+      />
+    </div>,
+    document.body,
+  );
+}

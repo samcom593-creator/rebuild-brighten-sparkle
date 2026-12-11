@@ -139,7 +139,7 @@ export default function Scripts() {
       />
 
       {/* Premium gradient hero (v6 §31 — amber) */}
-      <div className="relative overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white shadow-[0_0_48px_-12px_hsl(168_70%_45%/0.25)]">
+      <div className="relative overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-br from-black via-black to-amber-950 text-white shadow-[0_0_48px_-12px_hsl(168_70%_45%/0.25)]">
         <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
         <div className="relative p-5">
@@ -230,7 +230,7 @@ export default function Scripts() {
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         <Badge variant="outline" className="text-11 capitalize">{s.category}</Badge>
                         {(s.tags ?? []).slice(0, 3).map((t) => (
-                          <Badge key={t} variant="outline" className="text-11 bg-slate-500/10 border-slate-500/30">
+                          <Badge key={t} variant="outline" className="text-11 bg-muted/60 border-border">
                             <Tag className="h-2.5 w-2.5 mr-1" /> {t}
                           </Badge>
                         ))}

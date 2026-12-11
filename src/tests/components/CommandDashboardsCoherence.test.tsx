@@ -47,6 +47,19 @@ describe("command dashboards link only to pages their audience can open", () => 
     expect(routeLine(app, "/dashboard/recruit-pipeline")).toContain("<ProtectedRoute>");
   });
 
+  it("agent home shows the applicant welcome only after the agent lookup finished with no agent record", () => {
+    const page = source("pages/AgentCommandDashboard.tsx");
+    const loading = page.indexOf("if (meAgentQuery.isPending) return <PageLoadingSkeleton />;");
+    const failed = page.indexOf("if (meAgentQuery.isError && !meAgent)");
+    const applicant = page.indexOf("return <ApplicantHome />;");
+    // A producer whose lookup is still running, or failed, must never be told to book an onboarding call.
+    expect(loading).toBeGreaterThan(-1);
+    expect(failed).toBeGreaterThan(loading);
+    expect(applicant).toBeGreaterThan(failed);
+    expect(page.match(/<ApplicantHome \/>/g)).toHaveLength(1);
+    expect(page).toContain("onRetry={() => void meAgentQuery.refetch()}");
+  });
+
   it("AgentLink tooling has no entry points from non-admin or settings surfaces", () => {
     expect(source("components/dashboard/ProfileSettings.tsx")).not.toContain("InsuraCloudTokenSection");
     expect(source("pages/ResourcesLicensing.tsx")).not.toContain("agentlink.insuracloud.ai");

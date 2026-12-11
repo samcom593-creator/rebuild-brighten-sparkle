@@ -20,10 +20,28 @@ export interface OrientationStatus {
   sales_passed_count?: number;
   workspace_eligible?: boolean;
   admitted?: boolean;
+  training_required?: boolean;
+}
+
+export interface LeadAccessStatus {
+  /** Cleared onto the team and not paused by the owner. Nothing else decides it. */
+  allowed: boolean;
+  workspace_eligible: boolean;
+  license_verified: boolean;
+  /** Always false since 2026-12-09: a licence is never asked for in front of Leads. */
+  license_required: boolean;
+  course_complete: boolean;
+  /** Always false since 2026-12-09: the sales course is coaching, never a wall. */
+  course_required: boolean;
+  course_passed_count: number;
+  has_recorded_sale: boolean;
+  /** Sam or Aisha hid this person's leads from the Lead Manager board. */
+  paused_by_owner?: boolean;
 }
 
 /** Authored migration contracts kept separate from the generated database snapshot. */
 export interface WorkflowFunctions {
+  galaxy_lead_access: { Args: undefined; Returns: LeadAccessStatus };
   galaxy_orientation_status: { Args: undefined; Returns: OrientationStatus };
   galaxy_orientation_checkpoint: {
     Args: { p_film: NonNullable<OrientationStatus["film"]>; p_position: number };

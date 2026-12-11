@@ -16,16 +16,19 @@ import { CelebrationProvider } from "@/components/celebrations/CelebrationProvid
 // channel/read/removeChannel counts; mounting the hire stream inside it changed
 // them (and its agents reads) and turned Verify core red on a2327d37.
 import { HireCelebrationProvider } from "@/components/celebrations/HireCelebrationProvider";
+import { ShareCelebrationProvider } from "@/components/celebrations/ShareCelebrationProvider";
 import { ProductionDemoProvider } from "@/components/demo/ProductionDemoProvider";
 import { RequireProfilePicture } from "@/components/profile/RequireProfilePicture";
 import { AgentCloudSetupChecklist } from "@/components/layout/AgentCloudSetupChecklist";
-import { DealMeteor } from "@/components/celebrations/DealMeteor";
 import { OfflineSyncStatus } from "@/components/layout/OfflineSyncStatus";
 // WAVE C1 · AskApex AI assistant docked bottom-right on every dashboard route.
 // Lazy to keep landing chunk clean.
 const PriorityBanner = lazy(() => import("@/pages/OwnerPriority").then(m => ({ default: m.PriorityBanner })));
 const DailyProductionSpotlight = lazy(() => import("@/components/celebrations/DailyProductionSpotlight").then(module => ({ default: module.DailyProductionSpotlight })));
 const DailyCloserIntro = lazy(() => import("@/components/celebrations/DailyCloserIntro"));
+const HypeBar = lazy(() => import("@/components/celebrations/HypeBar"));
+const MorningCheckin = lazy(() => import("@/components/celebrations/MorningCheckin"));
+const WeeklyWinnerWelcome = lazy(() => import("@/components/celebrations/WeeklyWinnerWelcome"));
 const AskApex = lazy(() => import("@/components/ai/AskApex").then((m) => ({ default: m.AskApex })));
 // wave-18 (2026-06-04): TooltipProvider lives here, not in App.tsx. Every
 // dashboard component that mounts a <Tooltip> is rendered under this shell,
@@ -64,6 +67,7 @@ function InnerPageLoader() {
 }
 
 function StartupProductionSpotlight() {
+  const practicing = useMatch("/dashboard/call-lab/*");
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // Let the destination page and its critical requests start before the
@@ -71,7 +75,7 @@ function StartupProductionSpotlight() {
     const timer = window.setTimeout(() => setReady(true), 600);
     return () => window.clearTimeout(timer);
   }, []);
-  if (!ready) return null;
+  if (!ready || practicing) return null;
 
   return (
     <ComponentErrorBoundary name="daily-production-spotlight">
@@ -134,12 +138,13 @@ export function AuthenticatedShell() {
         <ConfirmProvider>
           <ProductionDemoProvider>
           <SidebarLayout showPhoneBanner={true}>
+            <ComponentErrorBoundary name="hype-bar"><Suspense fallback={null}><HypeBar /></Suspense></ComponentErrorBoundary>
             <SessionClockBanner />
             <Suspense fallback={null}><PriorityBanner /></Suspense>
             <OfflineSyncStatus />
             <CelebrationProvider />
-            <DealMeteor />
             <HireCelebrationProvider />
+            <ShareCelebrationProvider />
             <CommandPalette />
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}
@@ -150,6 +155,8 @@ export function AuthenticatedShell() {
               </Suspense>
             </ComponentErrorBoundary>
             <StartupProductionSpotlight />
+            <ComponentErrorBoundary name="morning-checkin"><Suspense fallback={null}><MorningCheckin /></Suspense></ComponentErrorBoundary>
+            <ComponentErrorBoundary name="weekly-winner"><Suspense fallback={null}><WeeklyWinnerWelcome /></Suspense></ComponentErrorBoundary>
             <Suspense fallback={null}>
               <AskApex />
             </Suspense>

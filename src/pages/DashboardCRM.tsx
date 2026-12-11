@@ -10,7 +10,11 @@ import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useTeamWorkspace } from "@/hooks/useTeamWorkspace";
 import { useTeamFacts } from "@/hooks/useTeamFacts";
+import { saveDashboardContact } from "@/hooks/useDashboardContacts";
+import { errorMessage } from "@/lib/queryState";
 import { useTeamProfiles } from "@/hooks/useTeamProfiles";
+import { useTeamActivity } from "@/hooks/useTeamActivity";
+import { rosterActivity, rosterForList, rosterForMap, type ActivityFilter } from "@/lib/teamActivity";
 import { usePortalLoginSender } from "@/hooks/usePortalLoginSender";
 import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
 import { type RosterRow } from "@/lib/teamRoster";
@@ -109,8 +113,13 @@ export default function DashboardCRM() {
     enabled: !authLoading && !!user,
     staleTime: 60_000,
     queryFn: async (): Promise<RosterRow[]> => {
-      const [rosterResult, pulseResult, contactResult, freeLeadsResult] = await Promise.all([
-        supabase.rpc("crm_agent_roster" as never),
+      const [{ rosterRows, canonicalMap }, pulseResult, contactResult, freeLeadsResult] = await Promise.all([
+        supabase.rpc("crm_agent_roster" as never).then(async (result) => {
+          const rosterRows = partRows<RosterRow>(ROSTER_PARTS.roster, result);
+          // Only the roster IDs are needed to find merged people. Start while the other reads run.
+          const canonicalMap = await readCanonicalMap(rosterRows.map((row) => row.agent_id));
+          return { rosterRows, canonicalMap };
+        }),
         supabase.rpc("crm_agent_sales_pulse" as never),
         supabase.rpc("crm_agent_contacts" as never),
         supabase.rpc("crm_agent_free_leads_status" as never),
@@ -118,7 +127,6 @@ export default function DashboardCRM() {
       // partRows tags a failure with the read that produced it, so the error names the part that did not load. A
       // part that stops exactly at the platform page limit may be cut short, so it fails too rather than showing a
       // roster that quietly ends.
-      const rosterRows = partRows<RosterRow>(ROSTER_PARTS.roster, rosterResult);
       const pulseRows = partRows<Pick<RosterRow, "agent_id" | "today_alp" | "today_deals" | "selling_streak_days">>(ROSTER_PARTS.salesPulse, pulseResult);
       const contactRows = partRows<RosterContact>(ROSTER_PARTS.contacts, contactResult);
       const freeLeadsRows = partRows<{ agent_id: string; qualifies: boolean; reason: string; needed_for_qual: number | string }>(ROSTER_PARTS.freeLeads, freeLeadsResult);
@@ -139,7 +147,7 @@ export default function DashboardCRM() {
       }));
       // crm_agent_roster() lists a merged duplicate as its own person, with whatever was posted under its id. Fold
       // each into its canonical person so nobody is listed twice or shows "no sale" while the duplicate holds it.
-      return foldMergedTwins(merged, await readCanonicalMap(merged.map((row) => row.agent_id)));
+      return foldMergedTwins(merged, canonicalMap);
     },
   });
 
@@ -158,7 +166,7 @@ export default function DashboardCRM() {
   const { data: checkinWorkspace } = useTeamCheckins(null, canManage);
   const rows = useMemo(() => rosterQuery.data ?? [], [rosterQuery.data]);
   const checkinByAgent = useMemo(() => new Map(
-    checkinWorkspace?.recent_checkins.map((item) => [item.agent_id, item.last_checkin]),
+    checkinWorkspace?.recent_checkins.map((item) => [item.agent_id, item]),
   ), [checkinWorkspace]);
   const team = useTeamWorkspace(rows, !rosterQuery.isLoading);
   const facts = useTeamFacts(team.contractingEnabled);
@@ -169,34 +177,30 @@ export default function DashboardCRM() {
   const members = useMemo<TeamMember[]>(
     () => rows.map((row) => ({
       row, facts: factsById.get(row.agent_id) ?? null, profile: profiles.data?.[row.agent_id] ?? null,
-      lastCheckin: checkinByAgent.get(row.agent_id),
+      lastCheckin: checkinByAgent.get(row.agent_id)?.last_checkin ?? undefined,
     })),
-    [rows, factsById, profiles.data, checkinByAgent],
+    [rows, factsById, profiles.data, checkinByAgent, checkinWorkspace],
+  );
+  // Owner, 2026-12-09: the hierarchy showed 100+ people, most of them gone. The list and the map now open on the
+  // people who sold or signed in over the last 60 days; the rest are one tap away and nobody is changed. If the
+  // activity read fails, everyone is shown as before and the choice is simply not offered.
+  const activityQuery = useTeamActivity(!authLoading && !!user);
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("active");
+  const activity = useMemo(
+    () => (activityQuery.data ? rosterActivity(rows, activityQuery.data, Date.now()) : null),
+    [rows, activityQuery.data],
+  );
+  const shownFilter: ActivityFilter = activity ? activityFilter : "all";
+  const shownMembers = useMemo(
+    () => (activity ? rosterForList(members, activity.stateById, shownFilter) : members),
+    [members, activity, shownFilter],
+  );
+  const mapRows = useMemo(
+    () => (activity ? rosterForMap(rows, activity.stateById, shownFilter) : rows),
+    [rows, activity, shownFilter],
   );
   const factsState = !facts.canRead ? "none" : facts.facts ? "ready" : facts.query.isError ? "error" : "loading";
   const profileState = profiles.data ? "ready" : profiles.isError ? "error" : "loading";
-
-  // Which agents have an application to stamp. The Talked button on a row is off, and says why, for the ones
-  // who do not; while this read is still in flight the button stays on and the write itself re-checks.
-  const agentIds = useMemo(() => rows.map((row) => row.agent_id).sort(), [rows]);
-  const applicationIds = useQuery({
-    queryKey: ["crm-agent-application-ids", agentIds],
-    enabled: canManage && agentIds.length > 0,
-    staleTime: 5 * 60_000,
-    queryFn: async (): Promise<Record<string, string | null>> => {
-      const out: Record<string, string | null> = {};
-      for (let i = 0; i < agentIds.length; i += 100) {
-        const { data, error } = await supabase.from("agents").select("id, source_application_id").in("id", agentIds.slice(i, i + 100));
-        if (error) throw error;
-        for (const row of data ?? []) out[row.id] = row.source_application_id;
-      }
-      return out;
-    },
-  });
-  const markTalkedBlocked = useCallback((agentId: string): string | null => {
-    const known = applicationIds.data;
-    return known && agentId in known && !known[agentId] ? "No application on file" : null;
-  }, [applicationIds.data]);
 
   const refreshAll = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["crm-agent-roster"] });
@@ -220,7 +224,7 @@ export default function DashboardCRM() {
     const { data, error } = await supabase.rpc("crm_agents_export" as never);
     if (error) { toast.error(`Export failed: ${error.message}`); return; }
     const exported = (data ?? []) as Array<Record<string, string | null>>;
-    if (exported.length === 0) { toast.error("No agents to export."); return; }
+    if (exported.length === 0) { toast.error("The agent download is for the owner's login."); return; }
     const cols = ["first_name", "last_name", "email", "npn", "phone", "status", "license_status", "manager_name", "agent_code", "start_date"];
     const cell = (v: string | null | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const csv = [cols.join(","), ...exported.map((r) => cols.map((c) => cell(r[c])).join(","))].join("\r\n");
@@ -248,13 +252,23 @@ export default function DashboardCRM() {
   const personFacts = team.selectedId ? factsById.get(team.selectedId) ?? null : null;
   // One write for the card's "Mark checked in" and the row's "Talked": the stamp the drop-off ranking reads.
   const checkIn = async (row: Pick<RosterRow, "agent_id" | "full_name">) => {
-    // The check-in stamp lives on the person's application (what last_contacted_at reads from), never invented on agents.
+    // Keep linked applications current. Direct hires can record contact on their agent ID.
     const { data: agent, error: readError } = await supabase.from("agents").select("source_application_id").eq("id", row.agent_id).maybeSingle();
     if (readError) { toast.error(`Check-in did not save: ${readError.message}`); return; }
-    if (!agent?.source_application_id) { toast.error(`${row.full_name ?? "This agent"} has no application on file to check in against.`); return; }
+    if (!agent?.source_application_id) {
+      try {
+        await saveDashboardContact(row.agent_id, "talked");
+        void queryClient.invalidateQueries({ queryKey: ["team-checkins", user?.id] });
+        void queryClient.invalidateQueries({ queryKey: ["dashboard-contacts", user?.id] });
+        toast.success(`${row.full_name ?? "Agent"} marked checked in`);
+      } catch (error) { toast.error(errorMessage(error)); }
+      return;
+    }
     const checkedInAt = new Date().toISOString();
-    const { error } = await supabase.from("applications").update({ last_contacted_at: checkedInAt }).eq("id", agent.source_application_id);
+    const { data: confirmed, error } = await supabase.from("applications").update({ last_contacted_at: checkedInAt }).eq("id", agent.source_application_id).select("id").maybeSingle();
     if (error) { toast.error(`Check-in did not save: ${error.message}`); return; }
+    if (confirmed?.id !== agent.source_application_id) { toast.error("The contact update could not be confirmed."); return; }
+    void queryClient.invalidateQueries({ queryKey: ["dashboard-contacts", user?.id] });
     toast.success(`${row.full_name ?? "Agent"} marked checked in`);
     // The roster carries last_contacted_at, so this refetch is what re-sorts the row.
     refreshAll();
@@ -438,12 +452,28 @@ export default function DashboardCRM() {
         ) : null}
 
         {mode === "map" && !team.contractingEnabled && <Button variant="outline" className="self-start" onClick={() => showView("team")}>Back to team roster</Button>}
-        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={rows} onOpen={team.openPerson} />
+        {(mode === "map" || mode === "team") && activity && rosterStatus === "ready" && (
+          <div role="group" aria-label="Who to show" className="flex flex-wrap items-center gap-2">
+            {([
+              ["active", `Active (${activity.counts.active})`],
+              ["new", `New, not started (${activity.counts.new})`],
+              ["quiet", `Quiet (${activity.counts.quiet})`],
+              ["all", `Everyone (${rows.length})`],
+            ] as const).map(([key, label]) => (
+              <Button key={key} type="button" size="sm" variant={shownFilter === key ? "default" : "outline"}
+                className="min-h-11" aria-pressed={shownFilter === key} onClick={() => setActivityFilter(key)}>
+                {label}
+              </Button>
+            ))}
+            <p className="basis-full text-sm text-foreground/80">Active means a sale in the last 60 days or on the site in the last 14. Nobody is removed: the others are one tap away.</p>
+          </div>
+        )}
+        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={mapRows} onOpen={team.openPerson} stateById={activity?.stateById} homeId={myAgentId} />
           : rosterStatus === "error" ? <p role="alert">The team map could not load. <Button variant="outline" onClick={() => void rosterQuery.refetch()}>Retry</Button></p>
           : <p role="status">Loading team hierarchy…</p>)}
         {mode === "team" ? (
           <TeamList
-            members={members}
+            members={shownMembers}
             status={rosterStatus}
             error={rosterQuery.error}
             staleSince={staleSince}
@@ -460,7 +490,6 @@ export default function DashboardCRM() {
             emptyAction={emptyAction}
             pageActions={moreMenu}
             onMarkTalked={canManage ? (id) => { void markTalked(id); } : undefined}
-            markTalkedBlocked={canManage ? markTalkedBlocked : undefined}
             markingTalkedId={markingTalkedId}
             onEmailFirstSteps={canManage ? (id) => { void emailFirstSteps(id); } : undefined}
             emailingFirstStepsId={emailingFirstStepsId}

@@ -118,8 +118,6 @@ async function provisionAndLink(
 }
 
 Deno.serve(async (req) => {
-  const denied = await workspaceDenial(req);
-  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return errorResponse("POST only", 405, "METHOD_NOT_ALLOWED");
   if (!SUPABASE_URL || !SERVICE_KEY || !ANON_KEY) return errorResponse("Server configuration missing", 503, "NOT_CONFIGURED");
@@ -129,6 +127,13 @@ Deno.serve(async (req) => {
   if (!body || typeof body !== "object") return errorResponse("A JSON body is required", 400, "VALIDATION_ERROR");
   const action = String(body.action ?? "").trim();
   if (!PUBLIC_ACTIONS.has(action) && !USER_ACTIONS.has(action)) return errorResponse("Unknown action", 400, "VALIDATION_ERROR");
+  // The hiring link (/contract/:slug) is opened by recruits who have no Galaxy login. The workspace gate (#228,
+  // 2026-12-04) ran before this line and refused every one of them with "Sign in to Galaxy" until 2026-12-09.
+  // Only the two public actions skip it; every signed-in action is still gated.
+  if (!PUBLIC_ACTIONS.has(action)) {
+    const denied = await workspaceDenial(req);
+    if (denied) return denied;
+  }
 
   // deno-lint-ignore no-explicit-any
   const sb: any = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });

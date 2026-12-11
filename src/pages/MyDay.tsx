@@ -20,7 +20,7 @@ type SaveState = "idle" | "saving" | "saved" | "offline";
 const CATEGORY_DOT: Record<string, string> = {
   faith: "bg-violet-400", health: "bg-emerald-400", sales: "bg-primary", recruiting: "bg-orange-400",
   content: "bg-sky-400", leadership: "bg-rose-400", ceo: "bg-amber-300", learning: "bg-teal-400",
-  planning: "bg-indigo-400", rest: "bg-slate-400",
+  planning: "bg-indigo-400", rest: "bg-muted-foreground/50",
 };
 // Q4 schedule (MP-BRAND-ENGINE part 5): the weekday spine is the same every day; this is what rotates.
 // Topics are decided Tuesday and filmed Saturday, so no block names a topic for the day.

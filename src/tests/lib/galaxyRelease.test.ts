@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inReleaseWindow, queuedFor, validateCandidate } from "../../../scripts/galaxy-release.mjs";
+import { gateSeen, inReleaseWindow, queuedFor, validateCandidate } from "../../../scripts/galaxy-release.mjs";
 
 const sha = "1".repeat(40);
 const checks = [
@@ -39,5 +39,26 @@ describe("nighttime Galaxy promotion", () => {
     expect(queuedFor(19, [marker])).toBe(false);
     expect(queuedFor(18, [{ ...marker, state: "pending" }, marker])).toBe(false);
     expect(queuedFor(18, [])).toBe(false);
+  });
+});
+
+describe("waiting for GitHub to apply the release gate", () => {
+  const noWait = async () => {};
+  it("merges once the PR is no longer blocked", async () => {
+    const states = ["BLOCKED", "BLOCKED", "CLEAN"];
+    let reads = 0;
+    expect(await gateSeen("1", { read: () => states[reads++], wait: noWait })).toBe(true);
+    expect(reads).toBe(3);
+  });
+  it("keeps waiting while GitHub is still working the answer out", async () => {
+    const states = ["UNKNOWN", "BLOCKED", "UNKNOWN", "CLEAN"];
+    let reads = 0;
+    expect(await gateSeen("1", { read: () => states[reads++], wait: noWait })).toBe(true);
+    expect(reads).toBe(4);
+  });
+  it("gives up after its tries and lets the merge report the refusal", async () => {
+    let reads = 0;
+    expect(await gateSeen("1", { read: () => { reads++; return "BLOCKED"; }, wait: noWait, tries: 3 })).toBe(false);
+    expect(reads).toBe(3);
   });
 });

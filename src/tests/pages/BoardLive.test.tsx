@@ -78,7 +78,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("BoardLive", () => {
-  it("opens on today and adds the team bonus once", async () => {
+  it("opens on today and shows real team production", async () => {
     renderBoard();
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
     expect(screen.getByText("Ranked by today’s posted annual premium.")).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe("BoardLive", () => {
     expect(await within(totals).findByText("$89,609.00")).toBeInTheDocument();
     expect(screen.queryByText(/team bonus|includes.*10,000/i)).toBeNull();
     expect(document.body).not.toHaveTextContent(/\bpoints?\b/i);
-    expect(within(totals).getByText("Team deals · 47")).toBeInTheDocument();
+    expect(within(totals).queryByText(/Team deals|Recognition total/)).toBeNull();
     expect(screen.queryByText("$47,766")).not.toBeInTheDocument();
     expect(screen.getByText("3 cheers")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/lead spend/i);

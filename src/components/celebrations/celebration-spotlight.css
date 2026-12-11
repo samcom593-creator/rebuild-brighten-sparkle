@@ -228,9 +228,217 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
 @media (prefers-reduced-motion: no-preference) {
   .celebration-spotlight-card::before, .celebration-spotlight-card::after {
     content: ""; position: absolute; z-index: -1; inset: -55% 0 -40%; pointer-events: none;
-    background: conic-gradient(from 163deg at 50% 0%, transparent 0 4deg, hsl(42 95% 78% / .15) 6deg 15deg, transparent 18deg);
-    transform-origin: 50% 0; animation: galaxy-win-lights 3.6s ease-in-out 2 alternate both;
+    background: conic-gradient(from 163deg at 50% 0%, transparent 0 4deg, hsl(352 100% 80% / .16) 6deg 15deg, transparent 18deg);
+    transform-origin: 50% 0; animation: galaxy-win-lights 3.6s ease-in-out 3 alternate both;
   }
   .celebration-spotlight-card::after { animation-direction: alternate-reverse; }
   @keyframes galaxy-win-lights { from { transform: rotate(-22deg); } to { transform: rotate(22deg); } }
+}
+
+/* ------------------------------------------------------------------
+   MP-HYPE takeover (Sam, 2026-12-07): every win covers the screen for
+   ten seconds. Red strike, slash streaks, slammed headline, the
+   person's photo and name centre stage, then out. The layer is
+   click-through (only the card takes taps), so nobody loses a tap or a
+   keystroke to someone else's win; the close button ends it early.
+   ------------------------------------------------------------------ */
+.celebration-spotlight.celebration-takeover {
+  inset: 0;
+  left: 0; right: 0; top: 0; bottom: 0;
+  place-items: center;
+  align-content: center;
+  gap: clamp(.5rem, 2vh, 1.25rem);
+  pointer-events: none;
+  animation: takeover-out 10s linear both;
+}
+.celebration-takeover-backdrop, .celebration-takeover-slashes, .celebration-takeover-slam { pointer-events: none; }
+/* A deal and a hire at the same moment: deal up top, hire below, one backdrop and one headline. */
+.celebration-takeover.deal-celebration:has(~ .hire-celebration) { align-content: start; padding-top: max(1rem, 4vh); }
+.deal-celebration ~ .celebration-takeover.hire-celebration { align-content: end; padding-bottom: max(1rem, 4vh); }
+.deal-celebration ~ .hire-celebration .celebration-takeover-backdrop,
+.deal-celebration ~ .hire-celebration .celebration-takeover-slashes,
+.deal-celebration ~ .hire-celebration .celebration-takeover-slam { display: none; }
+.celebration-takeover.deal-celebration:has(~ .hire-celebration) .celebration-spotlight-card,
+.deal-celebration ~ .celebration-takeover.hire-celebration .celebration-spotlight-card { max-height: 38vh; max-height: 38dvh; }
+.celebration-takeover-backdrop {
+  position: fixed; inset: 0; z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 45%, hsl(352 95% 42% / .55), transparent 62%),
+    radial-gradient(ellipse at 50% 50%, hsl(350 60% 6% / .82), hsl(350 70% 3% / .94));
+  animation: takeover-strike .55s cubic-bezier(.2, .9, .2, 1) both;
+}
+.celebration-takeover-slashes { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.celebration-takeover-slashes i {
+  position: absolute; left: -20%; width: 140%; height: clamp(10px, 1.6vh, 18px);
+  background: linear-gradient(90deg, transparent, #ff1f45 30%, #fff 50%, #ff1f45 70%, transparent);
+  box-shadow: 0 0 24px #ff1f45, 0 0 60px hsl(352 95% 50% / .6);
+  transform: rotate(-14deg) translateX(-110%);
+  animation: takeover-slash .5s cubic-bezier(.7, 0, .2, 1) both;
+}
+.celebration-takeover-slashes i:nth-child(1) { top: 28%; animation-delay: .05s; }
+.celebration-takeover-slashes i:nth-child(2) { top: 50%; animation-delay: .14s; transform: rotate(-14deg) translateX(110%); animation-name: takeover-slash-back; }
+.celebration-takeover-slashes i:nth-child(3) { top: 72%; animation-delay: .22s; }
+.celebration-takeover-slam {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(2.6rem, 11vw, 7.5rem);
+  font-weight: 900; font-style: italic; line-height: .9;
+  letter-spacing: -.04em; text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 0 2px #fff, 0 0 28px #ff1f45, 0 0 70px hsl(352 95% 50% / .8), 6px 6px 0 #8c0d2e;
+  -webkit-text-stroke: 1px hsl(352 95% 70%);
+  animation: takeover-slam .62s cubic-bezier(.2, 1.4, .3, 1) .12s both, takeover-shake .32s linear .62s 1;
+}
+.celebration-takeover .celebration-spotlight-card {
+  width: min(92vw, 640px);
+  max-height: none;
+  grid-template-columns: auto minmax(0, 1fr);
+  border: 1px solid hsl(352 95% 60% / .7);
+  border-top: 4px solid #ff1f45;
+  background: linear-gradient(160deg, hsl(352 70% 14% / .95), hsl(350 40% 6% / .96));
+  box-shadow: 0 0 0 1px hsl(0 0% 100% / .06), 0 30px 80px hsl(350 90% 4% / .7), 0 0 60px hsl(352 95% 45% / .35);
+  animation: takeover-card .7s cubic-bezier(.16, 1, .3, 1) .3s both;
+}
+.celebration-takeover .celebration-spotlight-emblem { width: clamp(4rem, 14vw, 6.5rem); border-color: #ff1f45; box-shadow: 0 0 0 3px hsl(352 95% 50% / .35), 0 0 30px hsl(352 95% 50% / .55); }
+.celebration-takeover .celebration-spotlight-title { font-size: clamp(1.6rem, 6vw, 3rem); }
+.celebration-takeover .celebration-spotlight-label { color: #ff5470; }
+.celebration-takeover-powerup {
+  display: inline-block; margin: .6rem 0 0; padding: .3rem .7rem; border-radius: 999px;
+  background: linear-gradient(90deg, #39f58f, #12c76a); color: #032112;
+  font-size: .8rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase;
+  box-shadow: 0 0 18px hsl(148 90% 50% / .6);
+  animation: takeover-powerup .5s cubic-bezier(.2, 1.6, .3, 1) .85s both;
+}
+.celebration-takeover.hire-celebration .celebration-takeover-slam { text-shadow: 0 0 2px #fff, 0 0 28px #2cf08a, 0 0 70px hsl(148 90% 45% / .7), 6px 6px 0 #8c0d2e; }
+
+@keyframes takeover-strike { 0% { opacity: 0; } 12% { opacity: 1; background-color: hsl(0 0% 100% / .35); } 100% { opacity: 1; background-color: transparent; } } /* glass-ok: flash frame */
+@keyframes takeover-slash { to { transform: rotate(-14deg) translateX(110%); } }
+@keyframes takeover-slash-back { to { transform: rotate(-14deg) translateX(-110%); } }
+@keyframes takeover-slam { 0% { opacity: 0; transform: scale(2.6) rotate(-4deg); } 60% { opacity: 1; transform: scale(.94) rotate(0); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes takeover-shake { 0%, 100% { translate: 0 0; } 25% { translate: -6px 3px; } 50% { translate: 5px -4px; } 75% { translate: -3px 2px; } }
+@keyframes takeover-card { from { opacity: 0; transform: translateY(2.5rem) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes takeover-powerup { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes takeover-out { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .celebration-spotlight.celebration-takeover, .celebration-takeover-backdrop, .celebration-takeover-slam,
+  .celebration-takeover .celebration-spotlight-card, .celebration-takeover-powerup { animation: none !important; }
+  .celebration-takeover-slashes { display: none; }
+}
+
+/* PL-BOB-ADD-SHARE-001: shared deal = its own look. Teal/violet, two slashes
+   meet in the middle and the headline clashes in from both sides (a high five). */
+.celebration-screen-burst--share { color: #2ee6d6; box-shadow: inset 0 0 7rem hsl(174 80% 50% / .28); }
+.celebration-takeover.share-celebration .celebration-takeover-backdrop {
+  background:
+    radial-gradient(ellipse at 30% 45%, hsl(174 85% 40% / .5), transparent 58%),
+    radial-gradient(ellipse at 70% 55%, hsl(268 85% 55% / .5), transparent 58%),
+    radial-gradient(ellipse at 50% 50%, hsl(240 50% 6% / .85), hsl(250 60% 3% / .94));
+}
+.celebration-takeover.share-celebration .celebration-takeover-slashes i { background: linear-gradient(90deg, transparent, #2ee6d6 30%, #fff 50%, #9b5cff 70%, transparent); box-shadow: 0 0 24px #2ee6d6, 0 0 60px hsl(268 85% 60% / .6); }
+.celebration-takeover.share-celebration .celebration-takeover-slashes i:nth-child(3) { display: none; }
+.celebration-takeover.share-celebration .celebration-takeover-slam {
+  text-shadow: 0 0 2px #fff, 0 0 28px #2ee6d6, 0 0 70px hsl(268 85% 60% / .8), 6px 6px 0 #3b137a;
+  -webkit-text-stroke: 1px hsl(174 85% 70%);
+  animation: share-clash .7s cubic-bezier(.2, 1.3, .3, 1) .12s both, takeover-shake .32s linear .7s 2;
+}
+.celebration-takeover.share-celebration .celebration-spotlight-card { border-color: hsl(174 80% 55% / .7); border-top-color: #2ee6d6; background: linear-gradient(160deg, hsl(200 70% 12% / .95), hsl(262 45% 8% / .96)); box-shadow: 0 30px 80px hsl(250 90% 4% / .7), 0 0 60px hsl(174 85% 45% / .35); }
+.celebration-takeover.share-celebration .celebration-spotlight-emblem { border-color: #2ee6d6; box-shadow: 0 0 0 3px hsl(174 85% 50% / .35), 0 0 30px hsl(268 85% 60% / .55); }
+.celebration-takeover.share-celebration .celebration-spotlight-label { color: #5ff3e6; }
+.celebration-takeover.share-celebration .celebration-takeover-powerup { background: linear-gradient(90deg, #2ee6d6, #9b5cff); color: #06121f; }
+@keyframes share-clash {
+  0% { opacity: 0; letter-spacing: .9em; transform: scale(1.3); }
+  55% { opacity: 1; letter-spacing: -.08em; transform: scale(.92); }
+  70% { transform: scale(1.08); }
+  100% { opacity: 1; letter-spacing: -.04em; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .celebration-takeover.share-celebration .celebration-takeover-slam { animation: none; } }
+
+/* PL-BOB-ADD-SHARE-001: shared deal has its own look. Teal + violet, two slashes
+   meeting from both sides (a high five) and a slam that clashes in from wide letters. */
+.celebration-takeover.share-celebration .celebration-takeover-backdrop {
+  background:
+    radial-gradient(ellipse at 30% 50%, hsl(174 90% 40% / .5), transparent 55%),
+    radial-gradient(ellipse at 70% 50%, hsl(268 90% 55% / .5), transparent 55%),
+    radial-gradient(ellipse at 50% 50%, hsl(230 50% 6% / .85), hsl(240 60% 3% / .95));
+}
+.celebration-takeover.share-celebration .celebration-takeover-slashes i { background: linear-gradient(90deg, transparent, #19e6c8 30%, #fff 50%, #9b5cff 70%, transparent); box-shadow: 0 0 24px #19e6c8, 0 0 60px hsl(268 90% 60% / .6); animation-name: share-meet-left; transform: none; width: 70%; }
+.celebration-takeover.share-celebration .celebration-takeover-slashes i:nth-child(2) { left: auto; right: -20%; animation-name: share-meet-right; }
+.celebration-takeover.share-celebration .celebration-takeover-slam {
+  color: #fff;
+  text-shadow: 0 0 2px #fff, 0 0 28px #19e6c8, 0 0 70px hsl(268 90% 60% / .8), 6px 6px 0 #3b1a8c;
+  -webkit-text-stroke: 1px hsl(174 90% 70%);
+  animation: share-clash .75s cubic-bezier(.2, 1.3, .3, 1) .12s both, takeover-shake .32s linear .8s 2;
+}
+.celebration-takeover.share-celebration .celebration-spotlight-card { border-color: hsl(174 90% 50% / .7); border-top-color: #19e6c8; background: linear-gradient(160deg, hsl(250 60% 16% / .95), hsl(200 50% 7% / .96)); box-shadow: 0 0 0 1px hsl(0 0% 100% / .06), 0 30px 80px hsl(240 90% 4% / .7), 0 0 60px hsl(174 90% 45% / .35); }
+.celebration-takeover.share-celebration .celebration-spotlight-emblem { border-color: #19e6c8; box-shadow: 0 0 0 3px hsl(174 90% 50% / .35), 0 0 30px hsl(268 90% 60% / .55); }
+.celebration-takeover.share-celebration .celebration-spotlight-label { color: #5ff5dc; }
+.celebration-takeover.share-celebration .celebration-takeover-powerup { background: linear-gradient(90deg, #19e6c8, #9b5cff); color: #08041a; box-shadow: 0 0 18px hsl(174 90% 55% / .6); }
+.celebration-screen-burst--share { color: #19e6c8; box-shadow: inset 0 0 7rem hsl(268 90% 60% / .3); }
+.share-celebration-detail { margin: .35rem 0 0; font-weight: 700; color: hsl(174 80% 85%); }
+@keyframes share-clash { 0% { opacity: 0; letter-spacing: .9em; transform: scale(1.4); } 55% { opacity: 1; letter-spacing: -.08em; transform: scale(.92); } 100% { opacity: 1; letter-spacing: -.04em; transform: scale(1); } }
+@keyframes share-meet-left { from { transform: rotate(-14deg) translateX(-120%); } to { transform: rotate(-14deg) translateX(0); } }
+@keyframes share-meet-right { from { transform: rotate(-14deg) translateX(120%); } to { transform: rotate(-14deg) translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .celebration-takeover.share-celebration .celebration-takeover-slam,
+  .celebration-takeover.share-celebration .celebration-takeover-slashes i { animation: none; }
+}
+
+/* ------------------------------------------------------------------
+   NIGHT-SWEEP (Sam, 2026-12-08): "animations long lasting, 10 seconds".
+   The intro still hits in the first second; after it the win keeps
+   moving until the 10 s fade instead of freezing. Only transform,
+   scale, translate and opacity move (compositor-only, full frame rate);
+   nothing animates filter, box-shadow or layout. Off under reduced motion.
+   ------------------------------------------------------------------ */
+.celebration-takeover-timer { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .celebration-takeover .celebration-spotlight-card,
+  .celebration-takeover-slam, .celebration-takeover-slashes i,
+  .celebration-screen-burst span, .celebration-spotlight-sparks span { will-change: transform, opacity; }
+
+  /* Slashes strike again every 2.4 s. */
+  .celebration-takeover-slashes i:nth-child(1) { animation: takeover-slash .5s cubic-bezier(.7, 0, .2, 1) .05s both, takeover-slash-loop 2.4s cubic-bezier(.7, 0, .2, 1) 1.4s 3; }
+  .celebration-takeover-slashes i:nth-child(2) { animation: takeover-slash-back .5s cubic-bezier(.7, 0, .2, 1) .14s both, takeover-slash-loop-back 2.4s cubic-bezier(.7, 0, .2, 1) 2.2s 3; }
+  .celebration-takeover-slashes i:nth-child(3) { animation: takeover-slash .5s cubic-bezier(.7, 0, .2, 1) .22s both, takeover-slash-loop 2.4s cubic-bezier(.7, 0, .2, 1) 3s 3; }
+
+  /* Headline: slam, shake, then a heartbeat until the fade. */
+  .celebration-takeover-slam { animation: takeover-slam .62s cubic-bezier(.2, 1.4, .3, 1) .12s both, takeover-shake .32s linear .62s 1, takeover-heartbeat 1.2s ease-in-out 1.1s 7; }
+  /* Card floats; portrait and power-up pulse. */
+  .celebration-takeover .celebration-spotlight-card { animation: takeover-card .7s cubic-bezier(.16, 1, .3, 1) .3s both, takeover-float 2.6s ease-in-out 1s 4 alternate; }
+  .celebration-takeover .celebration-spotlight-emblem { animation: celebration-emblem-in 1s cubic-bezier(.16, 1, .3, 1) both, takeover-pulse 1.4s ease-in-out 1.2s 6; }
+  .celebration-takeover-powerup { animation: takeover-powerup .5s cubic-bezier(.2, 1.6, .3, 1) .85s both, takeover-pulse 1s ease-in-out 1.4s 8; }
+  /* Sparks and screen rings keep firing for the full ten seconds. */
+  .celebration-takeover .celebration-spotlight-sparks span { animation-iteration-count: 3; }
+  .celebration-screen-burst, .celebration-screen-burst--hire { animation: celebration-screen-hold 10s ease-out both; }
+  .celebration-screen-burst span { animation-iteration-count: 3; }
+  /* Backdrop breathes. */
+  .celebration-takeover-backdrop::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 45%, hsl(352 100% 50% / .35), transparent 58%);
+    animation: takeover-breathe 1.8s ease-in-out .6s 5 alternate both;
+  }
+  .celebration-takeover.hire-celebration .celebration-takeover-backdrop::after,
+  .celebration-takeover.deal-celebration .celebration-takeover-backdrop::after { background: radial-gradient(ellipse at 50% 45%, hsl(148 90% 45% / .22), transparent 55%); }
+  /* A thin green bar counts down the ten seconds. */
+  .celebration-takeover-timer {
+    display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; pointer-events: none;
+    background: linear-gradient(90deg, #12c76a, #39f58f); transform-origin: 0 50%;
+    animation: takeover-countdown 10s linear both;
+  }
+}
+@keyframes takeover-slash-loop { from { transform: rotate(-14deg) translateX(-110%); } to { transform: rotate(-14deg) translateX(110%); } }
+@keyframes takeover-slash-loop-back { from { transform: rotate(-14deg) translateX(110%); } to { transform: rotate(-14deg) translateX(-110%); } }
+@keyframes takeover-heartbeat { 0%, 100% { scale: 1; } 14% { scale: 1.07; } 28% { scale: 1; } 42% { scale: 1.04; } 70% { scale: 1; } }
+@keyframes takeover-float { from { translate: 0 0; } to { translate: 0 -10px; } }
+@keyframes takeover-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.06; } }
+@keyframes takeover-breathe { from { opacity: .35; } to { opacity: 1; } }
+@keyframes takeover-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes celebration-screen-hold {
+  0% { opacity: 0; transform: scale(1.03); }
+  5% { opacity: 1; transform: translate(-3px, 2px) scale(1.02); }
+  8% { transform: translate(3px, -2px) scale(1.02); }
+  12% { transform: translate(-1px, 1px) scale(1.01); }
+  16%, 86% { opacity: .9; transform: none; }
+  100% { opacity: 0; visibility: hidden; }
 }

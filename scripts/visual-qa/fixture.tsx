@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { ArrowRight, Trophy } from "lucide-react";
 import { PageHeader } from "../../src/components/ui/page-header";
 import { Button } from "../../src/components/ui/button";
@@ -10,11 +10,13 @@ import { DealCelebration } from "../../src/components/celebrations/DealCelebrati
 import { HireCelebration } from "../../src/components/celebrations/HireCelebration";
 import { TrophyProgressionView } from "../../src/components/awards/TrophyProgression";
 import { TROPHY_LEVELS } from "../../src/lib/trophyProgression";
+import { LeadAccessGate } from "../../src/components/leads/LeadAccessGate";
 import "../../src/styles/delight.css";
 import "../../src/styles/galaxy-workspace.css";
 import "./fixture.css";
 
-// Rendering-only fixture: no providers, sign-in, events, database records or send actions.
+// Rendering-only fixture: synthetic navigation and hook results, never sign-in,
+// database records, provider calls or send actions.
 const params = new URLSearchParams(location.search);
 const scene = params.get("scene") ?? "overview";
 document.documentElement.className = params.get("theme") === "dark" ? "dark" : "light";
@@ -41,6 +43,38 @@ const hires = {
     agentCode: row.code, licensed: row.licensed, onboardingStage: null, managerIds: ["synthetic-manager"],
   })),
 };
+
+function SyntheticLeadInventory() {
+  useEffect(() => {
+    const previous = Number(document.documentElement.dataset.syntheticLeadMounts ?? "0");
+    document.documentElement.dataset.syntheticLeadMounts = String(previous + 1);
+  }, []);
+  return <section className="space-y-3 p-4 sm:p-6" data-testid="synthetic-lead-inventory">
+    <h1 className="text-3xl font-bold">My Leads</h1>
+    <p>This synthetic inventory mounted after the real access gate allowed it.</p>
+    <p>No client records or lead requests are used in this fixture.</p>
+  </section>;
+}
+
+function LeadAccessFixture() {
+  return <MemoryRouter initialEntries={["/dashboard/my-leads"]}>
+    <div className="apex-app-shell galaxy-workspace visual-qa-workspace" data-lead-access-fixture>
+      <div className="apex-main-canvas" id="visual-qa-root">
+        <div className="apex-content-frame">
+          <p className="px-4 pt-4 text-sm text-muted-foreground">Synthetic lead-access verification · no account data</p>
+          <Routes>
+            <Route path="/dashboard/my-leads" element={<LeadAccessGate><SyntheticLeadInventory /></LeadAccessGate>} />
+            <Route path="/dashboard" element={<section className="space-y-3 p-4 sm:p-6">
+              <h1 className="text-3xl font-bold">Home</h1>
+              <p>Home navigation remains available while lead requirements are incomplete.</p>
+              <Button asChild className="min-h-11"><Link to="/dashboard/my-leads">Open My Leads</Link></Button>
+            </section>} />
+          </Routes>
+        </div>
+      </div>
+    </div>
+  </MemoryRouter>;
+}
 
 function Fixture() {
   const [dealVisible, setDealVisible] = useState(true);
@@ -106,4 +140,4 @@ function Fixture() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<Fixture />);
+createRoot(document.getElementById("root")!).render(scene.startsWith("leads-") ? <LeadAccessFixture /> : <Fixture />);

@@ -31,11 +31,14 @@ await db.exec(`
     policy_number text,monthly_premium numeric,annual_premium numeric,face_amount numeric,occurred_at timestamptz,posted_date date,status text,metadata jsonb,created_at timestamptz,updated_at timestamptz);
   create table truth_refresh_state(name text,dirty boolean,updated_at timestamptz);
   create function fn_carrier_pn_key(text) returns text language sql immutable as $$select nullif(lower(regexp_replace($1,'[^a-zA-Z0-9]','','g')),'')$$;
-  create function deal_coverage_name(text,text) returns text language sql immutable as $$select lower(btrim($1||' '||$2))$$;
   create function fn_agent_is_roster_excluded(uuid) returns boolean language sql as $$select false$$;
   create function fn_book_agent_name_known(text) returns boolean language sql as $$select true$$;
   create function production_can_read_agent(uuid) returns boolean language sql as $$select $1=nullif(current_setting('fixture.agent',true),'')::uuid$$;
 `);
+const coverage = await sql("20261127050000_deal_coverage_review.sql");
+await db.exec(coverage.slice(coverage.indexOf("create or replace function public.deal_coverage_name("),
+  coverage.indexOf("create or replace function public.deal_coverage_phone(")));
+await db.exec("revoke all on function deal_coverage_name(text,text) from public, anon, authenticated, service_role");
 const comp = await sql("20261130204500_deal_comp_splits.sql");
 await db.exec(comp.slice(comp.indexOf("create view public.v_deal_comp_split_credit"),comp.indexOf("revoke all on public.v_deal_comp_split_credit")));
 if(process.env.SPLIT_CANONICAL_BASELINE){
@@ -93,6 +96,22 @@ if (process.env.SPLIT_SCALE_TEST) {
   await db.exec("rollback");
 }
 await db.exec(migration); await db.exec(migration);
+// The actual signed-in role hit this error even when the list had no matching splits.
+await db.exec("set role authenticated");
+await db.query("select set_config('fixture.agent',$1,false)",[writer]);
+await assert.rejects(db.query("select * from v_posted_split_production"),
+  { code: "42501", message: /permission denied for function deal_coverage_name/ });
+await db.exec("reset role");
+const readerRepair = await sql("20261204215500_restore_book_split_reader.sql");
+await db.exec(readerRepair);
+await db.exec(readerRepair);
+await db.query("update deals set client_first_name='  FiXTure  ', client_last_name=' One ' where id=$1",[deal]);
+await db.exec("set role authenticated");
+const writerRows = (await db.query("select agent_id, annual_premium::float8 as ap from v_posted_split_production")).rows;
+assert.deepEqual(writerRows, [{agent_id:writer, ap:660.01}]);
+assert.equal((await db.query("select count(*)::integer as n from v_posted_split_production")).rows[0].n, 1);
+assert.equal((await db.query("select has_function_privilege(current_user,'deal_coverage_name(text,text)','execute') as allowed")).rows[0].allowed, false);
+await db.exec("reset role");
 let rows = await read();
 assert.deepEqual(rows.map(r=>[r.agent_id,r.ap]),[[writer,660.01],[partner,440]]);
 await db.query("update v_agentlink_book_scoped set agent_id=$1, policy_number='E123'",[partner]);

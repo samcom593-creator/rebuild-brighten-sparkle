@@ -60,9 +60,9 @@ const STAGE_COLOR: Record<string, string> = {
   applied: "bg-amber-600/15 text-amber-300 border-amber-600/40",
   contacted: "bg-info/15 text-info border-info/30",
   started_prelicense: "bg-purple-600/15 text-purple-300 border-purple-600/40",
-  finished_prelicense: "bg-slate-500/15 text-info border-info/30",
+  finished_prelicense: "bg-muted/60 text-info border-info/30",
   passed_exam: "bg-emerald-600/15 text-emerald-400 border-emerald-600/40",
-  closed_lost: "bg-zinc-600/15 text-muted-foreground border-zinc-600/40",
+  closed_lost: "bg-muted/60 text-muted-foreground border-border",
 };
 
 function hoursSince(iso: string): number {

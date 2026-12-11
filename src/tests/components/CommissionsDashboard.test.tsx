@@ -57,16 +57,20 @@ describe("CommissionsDashboard", () => {
   it("prices the tiles at the contract rate, shows every deal with the carrier's verdict, and never reads the agents table for a plain agent", async () => {
     vi.mocked(supabase.rpc).mockResolvedValue({ data: payload(), error: null } as never);
     mount();
-    expect(await screen.findByText("Pat Example's commissions")).toBeInTheDocument();
+    expect(await screen.findByText("Your deals and what they pay")).toBeInTheDocument();
     expect(supabase.rpc).toHaveBeenCalledWith("commissions_dashboard", { p_agent_id: null });
     expect(supabase.from).not.toHaveBeenCalled();
-    expect(screen.getByText("Contract rate 85% (admin ui). Estimates are annual premium times this rate, before carrier payment, adjustments or chargebacks.")).toBeInTheDocument();
-    expect(screen.getByText("$1,201")).toBeInTheDocument(); // this month
-    expect(screen.getByText("$9,000")).toBeInTheDocument(); // year to date
-    expect(screen.getByText("$9,500")).toBeInTheDocument(); // last 12 months
+    expect(screen.getByText("You are on a 85% contract. Each figure is the deal's full first year; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.")).toBeInTheDocument();
+    // Full first year (premium x 85%) as the headline, the server's estimate (the advance) under it.
+    expect(screen.getByText("$1,275")).toBeInTheDocument(); // this month: $1,500 x 85%
+    expect(screen.getByText("Advance $1,201")).toBeInTheDocument();
+    expect(screen.getByText("$9,350")).toBeInTheDocument(); // year to date: $11,000 x 85%
+    expect(screen.getByText("Advance $9,000")).toBeInTheDocument();
+    expect(screen.getByText("$9,775")).toBeInTheDocument(); // last 12 months: $11,500 x 85%
+    expect(screen.getByText("Advance $9,500")).toBeInTheDocument();
     expect(screen.getByText("13 deals · $11,500 premium")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Awaiting carrier feed/ })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Estimated" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Too new to check/ })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "First year" })).toBeInTheDocument();
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(screen.getByText("Client One")).toBeInTheDocument();
@@ -75,7 +79,7 @@ describe("CommissionsDashboard", () => {
     expect(screen.getByText("$100.00 across 2 transactions")).toBeInTheDocument();
     expect(screen.getByText("Ethos · $20.00")).toBeInTheDocument();
     expect(screen.getByText(/Current balance unavailable/)).toBeInTheDocument();
-    expect(screen.getByText("Recovery amounts unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Recovered so far")).not.toBeInTheDocument();
     expect(screen.getByText(/nothing here is money received/)).toBeInTheDocument();
     expect(screen.getByText(/3 rows for this record/)).toBeInTheDocument();
   });
@@ -87,7 +91,7 @@ describe("CommissionsDashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: /^In force/ }));
     expect(screen.queryByText("Client One")).not.toBeInTheDocument();
     expect(screen.getByText("Client Two")).toBeInTheDocument();
-    expect(screen.getByText("1 of 2 policy records")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 deals")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.getByText("Client One")).toBeInTheDocument();
   });
@@ -104,11 +108,11 @@ describe("CommissionsDashboard", () => {
       }],
     }), error: null } as never);
     mount();
-    expect(await screen.findByText("Recorded lost business by reason")).toBeInTheDocument();
+    expect(await screen.findByText("Lost business by reason")).toBeInTheDocument();
     expect(screen.getByText("2 policies · $300.00 recorded premium · 1 without premium")).toBeInTheDocument();
     expect(screen.getByText("13 deals · $11,500 premium")).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "September 2026" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Recorded loss/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Lost/ }));
     expect(screen.queryByText("Client One")).not.toBeInTheDocument();
     expect(screen.getByText("Loss Example")).toBeInTheDocument();
     expect(screen.getByText(/Not taken · carrier observation · Nov 23/)).toBeInTheDocument();
@@ -121,12 +125,12 @@ describe("CommissionsDashboard", () => {
     p.kpis = { ...p.kpis, mtd_est: null, last_month_est: null, ytd_est: null, est_12m: null };
     vi.mocked(supabase.rpc).mockResolvedValue({ data: p, error: null } as never);
     mount();
-    await screen.findByText("Pat Example's commissions");
+    await screen.findByText("Your deals and what they pay");
     expect(screen.getAllByText("Rate not on file")).toHaveLength(4);
     expect(screen.getByText(/Contract rate not on file/)).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Estimated" })).not.toBeInTheDocument();
     expect(screen.queryByText("$850")).not.toBeInTheDocument();
-    expect(screen.getByText("Net production premium by month")).toBeInTheDocument();
+    expect(screen.getByText("Premium by month")).toBeInTheDocument();
   });
 
   it("reports a failed read as unavailable with Retry, never as an empty book", async () => {
@@ -161,5 +165,43 @@ describe("CommissionsDashboard", () => {
     expect(within(picker).getAllByRole("option")).toHaveLength(3);
     fireEvent.change(picker, { target: { value: "a2" } });
     await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith("commissions_dashboard", { p_agent_id: "a2" }));
+  });
+
+  it("leaves the totals and the monthly chart to the money card above when Finances asks it to", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: payload(), error: null } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><CommissionsDashboard embedded summary={false} /></QueryClientProvider>);
+    expect(await screen.findByText("Client One")).toBeInTheDocument();
+    expect(screen.queryByText("Estimated commission")).not.toBeInTheDocument();
+    expect(screen.queryByText("$9,500")).not.toBeInTheDocument();
+    expect(screen.queryByText("Estimated commission by month")).not.toBeInTheDocument();
+    // Nothing lost in the fixture: the empty "lost business" block is not drawn at all.
+    expect(screen.queryByText("Lost business by reason")).not.toBeInTheDocument();
+    expect(screen.getByText("$100.00 across 2 transactions")).toBeInTheDocument();
+  });
+
+  it("stacks deals on a phone, ten at a time, with what each pays and no sideways table", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("max-width: 639px"), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    try {
+      const base = payload().deals[0];
+      const deals = Array.from({ length: 12 }, (_, i) => ({ ...base, row_key: `p${i}`, client_name: `Phone Client ${i}`, policy_number: `PH-${i}` }));
+      vi.mocked(supabase.rpc).mockResolvedValue({ data: payload({ deals }), error: null } as never);
+      mount();
+      const list = await screen.findByRole("list", { name: "Deals" });
+      expect(screen.queryByRole("table")).toBeNull();
+      const items = within(list).getAllByRole("listitem");
+      expect(items).toHaveLength(10);
+      expect(items[0]).toHaveTextContent("Phone Client 0");
+      expect(items[0]).toHaveTextContent("$850");
+      expect(items[0]).toHaveTextContent("Nov 25 · Ethos · Life · $1,000 premium");
+      expect(items[0]).toHaveTextContent("Too new to check");
+      expect(items[0]).toHaveTextContent("PH-0");
+      fireEvent.click(screen.getByRole("button", { name: "Show 2 more of 12 deals" }));
+      expect(within(list).getAllByRole("listitem")).toHaveLength(12);
+      expect(screen.queryByRole("button", { name: /more of 12 deals/ })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

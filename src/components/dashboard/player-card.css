@@ -1,0 +1,149 @@
+/*
+ * Galaxy player card (Sam, 2026-12-08): FIFA-style card on top of the full-screen profile.
+ * Black and Galaxy red, green for strong numbers, red-orange for weak ones. No grey, no gold.
+ * Motion: the card flips in, the shine sweeps (elite and icon), stats rise in one by one.
+ * Transform and opacity only; all of it stops under reduced motion.
+ */
+.galaxy-player-card {
+  --pc-edge: hsl(356 70% 32%);
+  --pc-glow: hsl(356 95% 50% / 0.25);
+  --pc-red: hsl(356 92% 60%);
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 300 / 430;
+  margin: 0 auto;
+  padding: 3px;
+  clip-path: polygon(14% 0, 86% 0, 100% 6%, 100% 88%, 50% 100%, 0 88%, 0 6%);
+  background: linear-gradient(160deg, hsl(358 96% 66%), var(--pc-edge) 40%, hsl(0 0% 4%) 70%, var(--pc-edge));
+  filter: drop-shadow(0 24px 40px var(--pc-glow));
+  animation: galaxy-pc-enter 700ms cubic-bezier(.2, .9, .25, 1.12) both;
+  transform-origin: 50% 60%;
+}
+.galaxy-player-card[data-tier="icon"] { --pc-edge: hsl(356 92% 52%); --pc-glow: hsl(356 95% 50% / 0.6); }
+.galaxy-player-card[data-tier="elite"] { --pc-edge: hsl(356 85% 44%); --pc-glow: hsl(356 95% 50% / 0.42); }
+.galaxy-player-card[data-tier="rare"] { --pc-edge: hsl(356 75% 36%); --pc-glow: hsl(356 95% 50% / 0.3); }
+.galaxy-player-card--loading {
+  background: linear-gradient(160deg, hsl(356 60% 18%), hsl(0 0% 4%));
+  animation: galaxy-pc-breathe 1.4s ease-in-out infinite;
+}
+
+.galaxy-player-card__face {
+  position: relative;
+  display: flex; flex-direction: column; height: 100%;
+  overflow: hidden;
+  clip-path: inherit;
+  padding: 22px 22px 0;
+  color: hsl(0 0% 98%);
+  background:
+    radial-gradient(120% 70% at 80% 0%, hsl(356 95% 50% / 0.42), transparent 60%),
+    radial-gradient(90% 60% at 0% 100%, hsl(356 95% 40% / 0.22), transparent 65%),
+    repeating-linear-gradient(135deg, hsl(0 0% 100% / 0.025) 0 2px, transparent 2px 9px),
+    hsl(0 0% 3%);
+}
+.galaxy-player-card__shine {
+  position: absolute; inset: -40% -60%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, hsl(0 0% 100% / 0.16) 50%, transparent 58%); /* glass-ok: moving shine */
+  transform: translateX(-60%);
+  opacity: 0;
+}
+.galaxy-player-card:is([data-tier="icon"], [data-tier="elite"]) .galaxy-player-card__shine {
+  opacity: 1;
+  animation: galaxy-pc-shine 3.6s ease-in-out 900ms infinite;
+}
+
+.galaxy-player-card__top { display: flex; align-items: flex-start; gap: 10px; }
+.galaxy-player-card__rating { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding-top: 6px; }
+.galaxy-player-card__overall {
+  font-size: 54px; font-weight: 900; line-height: .9; letter-spacing: -0.04em;
+  background: linear-gradient(180deg, hsl(0 0% 100%) 30%, hsl(356 100% 78%));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 14px hsl(356 95% 50% / 0.7));
+}
+.galaxy-player-card__position { margin-top: 4px; font-size: 17px; font-weight: 800; letter-spacing: .08em; color: var(--pc-red); }
+.galaxy-player-card__brand {
+  margin-top: 10px; padding: 2px 6px; border: 1px solid hsl(356 92% 60% / 0.5); border-radius: 4px;
+  font-size: 9px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: hsl(0 0% 92%);
+}
+.galaxy-player-card__photo {
+  flex: 1; aspect-ratio: 1; max-width: 170px; margin-left: auto;
+  display: grid; place-items: center; overflow: hidden;
+  border-radius: 50%;
+  border: 2px solid hsl(356 92% 60% / 0.65);
+  background: radial-gradient(circle at 50% 35%, hsl(356 80% 28%), hsl(0 0% 4%) 75%);
+  box-shadow: 0 0 0 6px hsl(356 95% 50% / 0.08), 0 18px 40px -16px hsl(356 95% 50% / 0.9);
+}
+.galaxy-player-card__photo img { width: 100%; height: 100%; object-fit: cover; }
+.galaxy-player-card__photo span { font-size: 46px; font-weight: 900; letter-spacing: -0.03em; color: hsl(0 0% 98%); }
+
+.galaxy-player-card__name {
+  margin: 16px -22px 0; padding: 8px 12px;
+  text-align: center; text-transform: uppercase;
+  font-size: 19px; font-weight: 900; letter-spacing: .04em; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-block: 1px solid hsl(356 92% 60% / 0.45);
+  background: linear-gradient(90deg, transparent, hsl(356 95% 45% / 0.35), transparent);
+}
+.galaxy-player-card__name[data-long] { font-size: 15px; letter-spacing: .02em; padding-block: 10px; }
+.galaxy-player-card__stats {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, auto);
+  column-gap: 18px; row-gap: 6px;
+  margin: 14px 4px 0; padding: 0;
+}
+.galaxy-player-card__stat {
+  display: flex; align-items: baseline; gap: 8px; margin: 0;
+  animation: galaxy-pc-rise 420ms cubic-bezier(.2, .8, .2, 1) both;
+  animation-delay: calc(450ms + var(--i, 0) * 70ms);
+}
+.galaxy-player-card__stat:nth-child(-n + 3) { justify-content: flex-start; }
+.galaxy-player-card__stat dd { margin: 0; min-width: 2ch; font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.galaxy-player-card__stat dd[data-tone="strong"] { color: hsl(145 90% 52%); }
+.galaxy-player-card__stat dd[data-tone="weak"] { color: hsl(8 95% 62%); }
+.galaxy-player-card__stat dd[data-tone="none"] { color: hsl(0 0% 75%); }
+.galaxy-player-card__stat dt { font-size: 14px; font-weight: 700; letter-spacing: .08em; color: hsl(0 0% 88%); }
+.galaxy-player-card__tier {
+  margin: auto 0 9%; text-align: center;
+  font-size: 10px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: hsl(356 92% 70%);
+}
+
+/* the breakdown beside the card */
+.galaxy-player-stats {
+  border: 1px solid hsl(356 92% 60% / 0.22); border-radius: 18px; padding: 16px;
+  background: radial-gradient(80% 60% at 100% 0%, hsl(356 95% 50% / 0.12), transparent 60%), hsl(0 0% 3.5%);
+}
+.galaxy-player-stats__rank { margin: 0 0 12px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: hsl(356 92% 70%); }
+.galaxy-player-stats ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .galaxy-player-stats ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; } }
+.galaxy-player-stats li { animation: galaxy-pc-rise 420ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(300ms + var(--i, 0) * 60ms); }
+.galaxy-player-stats__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.galaxy-player-stats__label { font-size: 14px; font-weight: 700; color: hsl(0 0% 96%); }
+.galaxy-player-stats__rating { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.galaxy-player-stats__rating.is-strong { color: hsl(145 90% 52%); }
+.galaxy-player-stats__rating.is-weak { color: hsl(8 95% 62%); }
+.galaxy-player-stats__rating.is-none { color: hsl(0 0% 75%); }
+.galaxy-player-stats__track {
+  position: relative; height: 6px; margin-top: 6px; overflow: hidden; border-radius: 999px;
+  background: hsl(0 0% 2%); box-shadow: inset 0 0 0 1px hsl(356 92% 60% / 0.2);
+}
+.galaxy-player-stats__fill {
+  position: absolute; inset: 0 auto 0 0; border-radius: inherit;
+  transform-origin: left center; animation: galaxy-pc-grow 800ms cubic-bezier(.2, .8, .2, 1) both;
+  animation-delay: calc(400ms + var(--i, 0) * 60ms);
+}
+.galaxy-player-stats__fill.is-strong { background: linear-gradient(90deg, hsl(145 90% 32%), hsl(145 90% 52%)); box-shadow: 0 0 12px hsl(145 90% 45% / 0.6); }
+.galaxy-player-stats__fill.is-weak { background: linear-gradient(90deg, hsl(8 90% 38%), hsl(8 95% 62%)); }
+.galaxy-player-stats__value { margin: 5px 0 0; font-size: 13px; line-height: 1.35; color: hsl(350 18% 82%); }
+
+@keyframes galaxy-pc-enter {
+  from { opacity: 0; transform: perspective(900px) rotateY(-28deg) translateY(18px) scale(.9); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes galaxy-pc-shine { 0%, 55% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+@keyframes galaxy-pc-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes galaxy-pc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes galaxy-pc-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-player-card, .galaxy-player-card__shine, .galaxy-player-card__stat,
+  .galaxy-player-stats li, .galaxy-player-stats__fill, .galaxy-player-card--loading { animation: none !important; }
+  .galaxy-player-card__shine { opacity: 0 !important; }
+}

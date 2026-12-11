@@ -1,8 +1,9 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Instagram, Mail, MessageSquare, Phone, PhoneOff } from "lucide-react";
+import { ArrowUpRight, Instagram, Mail, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref } from "@/lib/phone";
+import { contactLinkProps, formatPhoneDisplay, smsHref } from "@/lib/phone";
 import { daysSince, isSyncOnly, plural, usdOrNull, type RosterRow } from "@/lib/teamRoster";
 import { useContractReview } from "@/hooks/useContractReview";
 import { useFirstStepLinks } from "@/hooks/useFirstStepLinks";
@@ -17,6 +18,7 @@ import { SendLinksMenu, TeamStageMark } from "@/components/team/TeamList";
 import { RecruitingSystemPanel } from "@/components/team/RecruitingSystemPanel";
 import { CarrierContractsPanel } from "@/components/team/CarrierContractsPanel";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 
 // The card opens in a portal, outside the page's type floor, so its small text is set at 13px here.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -167,7 +169,6 @@ export function TeamPersonDrawer({ open, onOpenChange, row, onOpenContracting, m
   const firstStepLinks = useFirstStepLinks();
   const name = row?.full_name ?? "Name not on file";
   const phone = row?.phone ?? null;
-  const call = phoneHref(phone);
   const text = smsHref(phone);
   const email = row?.email ?? null;
   const agentId = row?.agent_id ?? "";
@@ -190,14 +191,9 @@ export function TeamPersonDrawer({ open, onOpenChange, row, onOpenContracting, m
         </SheetHeader>
 
         <div className="mt-4 space-y-4">
+          {agentId ? <IpProduction agentId={agentId} /> : null}
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 p-3">
-            {call ? (
-              <Button asChild size="sm" className="h-11 gap-1.5">
-                <a href={call} {...contactLinkProps(call)}><Phone className="h-4 w-4" aria-hidden />Call</a>
-              </Button>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-sm text-muted-foreground"><PhoneOff className="h-4 w-4" aria-hidden />No phone on file</span>
-            )}
+            <PhoneNumberLink phone={phone} name={name} />
             {text ? <Button asChild size="sm" variant="outline" className="h-11 gap-1.5"><a href={text} {...contactLinkProps(text)}><MessageSquare className="h-4 w-4" aria-hidden />Text</a></Button> : null}
             {email ? <Button asChild size="sm" variant="outline" className="h-10 gap-1.5"><a href={`mailto:${email}`}><Mail className="h-4 w-4" aria-hidden />Email</a></Button> : null}
             {instagram ? <Button asChild size="sm" variant="outline" className="h-10 gap-1.5"><a href={instagram} target="_blank" rel="noopener noreferrer"><Instagram className="h-4 w-4" aria-hidden />Instagram</a></Button> : null}

@@ -53,9 +53,11 @@ describe("licensed and unlicensed onboarding email policy", () => {
 
   it("uses the Galaxy licensed curriculum instead of sending licensed agents to prelicensing", () => {
     // MP-FIRST-STEPS (2026-11-26): the course email is the first-steps email, every link in one place.
-    expect(queueWorker).toContain("Your first steps at Galaxy: training videos, Slack, Discord, your call");
+    expect(queueWorker).toContain("Your first steps at Galaxy: training videos, Slack, Discord, your onboarding video");
     expect(queueWorker).toContain("Step 1 — Watch the training videos");
-    expect(queueWorker).toContain("Step 4 — Book your onboarding call with Sam");
+    // Sam 2026-12-09: the onboarding video replaced the onboarding call. No booking link in this email.
+    expect(queueWorker).toContain("Step 4 — Watch your onboarding video");
+    expect(queueWorker).not.toContain("Book your onboarding call");
     // WP6: the 6 required modules live on the sales course, so the course email points there.
     expect(queueWorker).toContain("const trainingUrl = FIELD_COURSE_URL");
     expect(read("supabase/functions/send-agent-onboarding-email/reminders.ts")).toContain('FIELD_COURSE_URL = "https://galaxyfinancial.org/dashboard/training/sales-course"');

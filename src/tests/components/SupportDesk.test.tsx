@@ -23,14 +23,43 @@ const request = {
   resolution_note: null,
 };
 
-function showDesk(leadPackRequest = false) {
+function showDesk(leadPackRequest = false, bugReport = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SupportDesk leadPackRequest={leadPackRequest} />
+      <SupportDesk leadPackRequest={leadPackRequest} bugReport={bugReport} />
     </QueryClientProvider>,
   );
 }
+
+describe("Bug report", () => {
+  beforeEach(() => {
+    auth.isAdmin = false;
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: [], error: null });
+    window.sessionStorage.clear();
+  });
+
+  it("sends the person's words with the page they were on attached for them", async () => {
+    window.sessionStorage.setItem("galaxy.bug-report.last-page", "/dashboard/my-leads");
+    const user = userEvent.setup();
+    showDesk(false, true);
+    expect(screen.getByLabelText("Which page?")).toHaveValue("/dashboard/my-leads");
+    expect(screen.getByRole("button", { name: "Send bug report" })).toBeDisabled();
+    await user.type(screen.getByLabelText("What went wrong?"), "The call button did nothing.");
+    await user.click(screen.getByRole("button", { name: "Send bug report" }));
+
+    const [name, sent] = rpc.mock.calls.find(([called]) => called === "apex_submit_support_request")!;
+    expect(name).toBe("apex_submit_support_request");
+    expect(sent.p_category).toBe("website");
+    expect(sent.p_priority).toBe("high");
+    expect(sent.p_subject).toBe("Bug report: /dashboard/my-leads");
+    expect(sent.p_details).toMatch(/^The call button did nothing\.\n/);
+    expect(sent.p_details).toContain("Page: /dashboard/my-leads");
+    expect(sent.p_details).toContain("Device: ");
+    expect(sent.p_details).toContain("App build: ");
+  });
+});
 
 describe("Lead pack support handoff", () => {
   beforeEach(() => {

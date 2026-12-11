@@ -22,3 +22,8 @@ it("interruption settles browser speech even when cancel emits no end event", as
   speech.cancel();
   await expect(speech.done).resolves.toBe("cancelled");
 });
+
+it("reports unavailable browser speech as failed playback", async () => {
+  vi.stubGlobal("speechSynthesis", undefined);
+  await expect(speakWithBrowser("Hello", {}).done).resolves.toBe("failed");
+});

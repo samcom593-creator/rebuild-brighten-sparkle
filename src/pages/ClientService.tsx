@@ -114,7 +114,7 @@ export default function ClientService() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-4xl space-y-6 px-5 pb-12 pt-5 sm:px-8 sm:pt-8">
-        <Link to="/" className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground">Galaxy Financial home</Link>
+        <Link to="/" className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground">Home</Link>
         <header>
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Life insurance client service</h1>
         </header>
@@ -139,7 +139,7 @@ export default function ClientService() {
           {(book || quote || !showCallback) && (
             <div className="flex flex-wrap items-center gap-2">
               {book && <Button type="button" className="min-h-11" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
-                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 15-minute policy review" : "Choose a time with Sam"}
+                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 10-minute policy review" : "Choose a time with Sam"}
               </Button>}
               {quote && <Button asChild variant="outline" className="min-h-11"><a href={quote}>Get a quote through Ethos</a></Button>}
               {!showCallback && <Button type="button" variant="outline" className="min-h-11" onClick={() => setCallbackOpen(true)}>

@@ -153,7 +153,7 @@ interface FinOverview {
   production: { policies: number; alp: number; producers: number; last_synced_at: string | null };
   commission_types: { direct_ytd: number; override_pending: number; trail_pending: number; renewal_pending: number };
   forecast: Array<{ month: string; direct: number; override: number; trail: number; renewal: number }>;
-  payouts: { month: string; total: number; rows: Array<{ date: string; agent: string | null; client: string | null; carrier: string | null; product: string | null; ap: number; est: number; component: "direct" | "override" | "team_direct" | "gap" }> };
+  payouts: { month: string; total: number; rows: Array<{ date: string; agent: string | null; client: string | null; carrier: string | null; product: string | null; ap: number; est: number; component: "direct" | "override" | "team_direct" | "gap"; later?: boolean }> };
   breakdown: Record<"by_carrier" | "by_product" | "by_month" | "by_agent_overrides", Array<{ name: string; deals: number; ap: number; est: number }>>;
 }
 
@@ -362,7 +362,7 @@ function OverviewTab({ scope, viewerId, overridesOnly = false }: { scope: FinSco
         <CardContent className="grid gap-4 grid-cols-2 xl:grid-cols-4">
           <TypeCard icon={DollarSign} label="Direct YTD" value={money(q.direct_ytd)} sub="Advance + trail, estimated" tone="text-primary" />
           <TypeCard icon={Users} label="Override pending" value={money(q.override_pending)} sub="From downline production" tone="text-success" />
-          <TypeCard icon={Clock} label="Trail pending" value={money(q.trail_pending)} sub="Months 10–12 deferred" tone="text-info" />
+          <TypeCard icon={Clock} label="Trail pending" value={money(q.trail_pending)} sub="Later months still to come" tone="text-info" />
           <TypeCard icon={TrendingUp} label="Renewal pending" value={money(q.renewal_pending)} sub="Years 2+ renewals" tone="text-warning" />
         </CardContent>
       </Card>
@@ -401,7 +401,7 @@ function OverviewTab({ scope, viewerId, overridesOnly = false }: { scope: FinSco
         </summary>
         <div className="border-t border-border px-4 py-3 text-sm text-muted-foreground space-y-2">
           <p>{data.comp_note}</p>
-          <p>Direct = annual premium × the resolved producer comp. Override = your positive comp spread on downline production. Trail and renewal remain estimates until a carrier-paid feed is connected.</p>
+          <p>Direct = annual premium × the Ethos comp rate × the months paid up front. Override = the same on your spread to a direct report. Later months land one at a time on policies shown in force. Every figure is an estimate until a carrier-paid feed is connected.</p>
         </div>
       </details>
 
@@ -449,7 +449,7 @@ function OverviewTab({ scope, viewerId, overridesOnly = false }: { scope: FinSco
                       <td className="py-2 pr-3 tabular-nums text-muted-foreground">{r.date}</td>
                       <td className="max-w-36 py-2 pr-3">
                         <span className="block truncate">{r.agent ?? "—"}</span>
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{r.component.replace("team_", "")}</span>
+                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{r.component.replace("team_", "")}{r.later ? " · later month" : ""}</span>
                       </td>
                       <td className="max-w-36 truncate py-2 pr-3">{r.client ?? "—"}</td>
                       <td className="max-w-28 truncate py-2 pr-3 text-muted-foreground">{r.carrier ?? "—"}</td>

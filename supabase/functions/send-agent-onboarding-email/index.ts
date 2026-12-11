@@ -2,10 +2,12 @@
 import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { SPAM_NOTE_HTML, SPAM_NOTE_TEXT } from "../_shared/spam-note.ts";
 import { humanize } from "../_shared/humanize.ts";
+import { ONBOARDING_VIDEO_URL } from "../_shared/scheduling-links.ts";
 //
 // Drains agent_onboarding_queue: licensed online-training, team Slack,
-// get-licensed, scripts-packet, onboarding-call and onboarding-call reminder
-// emails.
+// get-licensed, scripts-packet and onboarding-video emails. (The queue kind
+// `onboarding_call` now sends the onboarding video; its booking reminders are
+// retired. Sam, 2026-12-09.)
 //
 // Triggered by pg_cron job 111 (apex-agent-onboarding-emails-hourly, :07).
 // WP6 (2026-11-10) unscheduled the old 15:00/16:00 UTC "10 AM Central" jobs:
@@ -26,7 +28,6 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 // supabase-js died at boot on ws's optional native deps).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import {
-  buildOnboardingCallReminderEmail,
   FIELD_COURSE_URL,
   isReminderKind,
   reminderEligibleAtSend,
@@ -134,44 +135,6 @@ async function loadSettings(sb: any): Promise<Settings> {
   };
 }
 
-/**
- * Lane 3 (2026-08-26): the booking link for the onboarding-call email.
- * Preferred: a single-use Calendly scheduling link minted server-side (one
- * booking, dies after use, cannot be forwarded). Needs CALENDLY_API_TOKEN (the
- * same secret calendly-backfill reconciles with) + the event type URI. Falls
- * back to the event type's public scheduling URL and records WHY, so the queue
- * row never claims a single-use link it did not get.
- */
-async function resolveOnboardingBookingLink(
-  settings: Settings,
-): Promise<{ url: string; kind: "single_use" | "event_type"; error: string | null } | null> {
-  const fallback = (reason: string) => {
-    const url = settings.onboarding_call_scheduling_url;
-    return url ? { url, kind: "event_type" as const, error: reason } : null;
-  };
-  if (!settings.calendly_api_token) return fallback("CALENDLY_API_TOKEN not set");
-  if (!settings.onboarding_call_event_type_uri) return fallback("onboarding_call_event_type_uri not set");
-  try {
-    const r = await fetch("https://api.calendly.com/scheduling_links", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${settings.calendly_api_token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        max_event_count: 1,
-        owner: settings.onboarding_call_event_type_uri,
-        owner_type: "EventType",
-      }),
-    });
-    const text = await r.text();
-    if (!r.ok) return fallback(`Calendly ${r.status}: ${text.slice(0, 160)}`);
-    const parsed = JSON.parse(text) as { resource?: { booking_url?: string } };
-    const url = parsed.resource?.booking_url;
-    if (url && url.startsWith("https://")) return { url, kind: "single_use", error: null };
-    return fallback(`single-use link response had no booking_url: ${text.slice(0, 160)}`);
-  } catch (err) {
-    return fallback(`single-use link fetch failed: ${String(err)}`);
-  }
-}
-
 function firstName(fullName: string | null | undefined): string {
   if (!fullName) return "there";
   const cleaned = fullName.trim();
@@ -244,8 +207,7 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   const roadmapUrl = "https://galaxyfinancial.org/agent-portal";
   const slackUrl = settings.community_invite_url;
   const discordUrl = settings.discord_invite_url;
-  const callUrl = settings.onboarding_call_scheduling_url;
-  const subject = "Your first steps at Galaxy: training videos, Slack, Discord, your call";
+  const subject = "Your first steps at Galaxy: training videos, Slack, Discord, your onboarding video";
 
   const linkOrAsk = (url: string | null, what: string) =>
     url ? url : `(reply to this email and I'll send you the ${what} link)`;
@@ -262,8 +224,8 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
     `Step 2 — Join the team Slack: ${linkOrAsk(slackUrl, "Slack")}`,
     `   Questions, contracting help and sales wins live there.`,
     `Step 3 — Join the Discord: ${linkOrAsk(discordUrl, "Discord")}`,
-    `Step 4 — Book your onboarding call with Sam: ${linkOrAsk(callUrl, "booking")}`,
-    `   Already booked? You're set.`,
+    `Step 4 — Watch your onboarding video: ${ONBOARDING_VIDEO_URL}`,
+    `   Five minutes: where to sign in, when to show up and your first week.`,
     `Step 5 — Open your roadmap: ${roadmapUrl}`,
     `   It shows your next unlocked action, and your scripts open once training is passed.`,
     ``,
@@ -291,9 +253,9 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   <span style="color:#444;font-size:14px;">Questions, contracting help and sales wins live there.</span></p>
   <p style="margin-top:20px;"><strong>Step 3. Join the Discord.</strong><br/>
   ${discordUrl ? btn(discordUrl, "Join the Discord", "#5865F2") : ask("Discord")}</p>
-  <p style="margin-top:20px;"><strong>Step 4. Book your onboarding call with Sam.</strong><br/>
-  ${callUrl ? btn(callUrl, "Book my onboarding call", "#0a0a0a") : ask("booking")}<br/>
-  <span style="color:#444;font-size:14px;">Already booked? You're set.</span></p>
+  <p style="margin-top:20px;"><strong>Step 4. Watch your onboarding video.</strong><br/>
+  ${btn(ONBOARDING_VIDEO_URL, "Watch the onboarding video", "#0a0a0a")}<br/>
+  <span style="color:#444;font-size:14px;">Five minutes: where to sign in, when to show up and your first week.</span></p>
   <p style="margin-top:20px;"><strong>Step 5. Open your roadmap.</strong><br/>
   <a href="${escapeHtml(roadmapUrl)}">${escapeHtml(roadmapUrl)}</a><br/>
   <span style="color:#444;font-size:14px;">It shows your next unlocked action, and your scripts open once training is passed.</span></p>
@@ -378,19 +340,25 @@ function buildScriptsPacketEmail(name: string): { subject: string; html: string;
   return { subject, html, text };
 }
 
-function buildOnboardingCallEmail(name: string, bookingUrl: string): { subject: string; html: string; text: string } {
+// Sam, 2026-12-09: "Remove the calendar email ... that's too much workload for me. Instead, make an
+// automated AI video." The queue kind is still `onboarding_call` (one row per hire, same trigger and
+// sweep), but what it sends is the onboarding video. Nothing here mints or mentions a booking link.
+function buildOnboardingVideoEmail(name: string): { subject: string; html: string; text: string } {
   const fn = escapeHtml(firstName(name));
-  const url = escapeHtml(bookingUrl);
-  const subject = "Book your Galaxy onboarding call";
+  const url = escapeHtml(ONBOARDING_VIDEO_URL);
+  const subject = "Start here: your Galaxy onboarding video";
 
   const text = [
     `Hey ${fn},`,
     ``,
-    `You're licensed and you're in. Next step is your 30-minute onboarding call.`,
+    `You're licensed and you're in. Start with the onboarding video. It's five minutes and it covers where to sign in, when to show up, your first week and where the training lives.`,
     ``,
-    `Pick a time here: ${bookingUrl}`,
+    `Watch it here: ${ONBOARDING_VIDEO_URL}`,
     ``,
-    `Come with your NPN and your contracting login. We set up your systems, walk your first-week plan, and get you into the 10:00 AM Central huddle.`,
+    `Then do three things today:`,
+    `1. Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.`,
+    `2. Join the team Slack and the Discord.`,
+    `3. Be in the Meeting room on Discord Monday at 10:00 AM Central.`,
     ``,
     `— Sam`,
     `Galaxy Financial`,
@@ -400,9 +368,14 @@ function buildOnboardingCallEmail(name: string, bookingUrl: string): { subject: 
 <!doctype html>
 <html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111;line-height:1.55;">
   <p>Hey ${fn},</p>
-  <p>You're licensed and you're in. Next step is your <strong>30-minute onboarding call</strong>.</p>
-  <p><a href="${url}" style="display:inline-block;padding:12px 20px;background:#0a0a0a;color:#EDB81D;text-decoration:none;border-radius:6px;font-weight:600;">Book your onboarding call</a></p>
-  <p>Come with your NPN and your contracting login. We set up your systems, walk your first-week plan, and get you into the 10:00 AM Central huddle.</p>
+  <p>You're licensed and you're in. Start with the <strong>onboarding video</strong>. It's five minutes and it covers where to sign in, when to show up, your first week and where the training lives.</p>
+  <p><a href="${url}" style="display:inline-block;padding:12px 20px;background:#0a0a0a;color:#EDB81D;text-decoration:none;border-radius:6px;font-weight:600;">Watch the onboarding video</a></p>
+  <p>Then do three things today:</p>
+  <ol>
+    <li>Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.</li>
+    <li>Join the team Slack and the Discord.</li>
+    <li>Be in the Meeting room on Discord Monday at 10:00 AM Central.</li>
+  </ol>
   <p style="margin-top:24px;">— Sam<br/>Galaxy Financial</p>
 </body></html>`.trim();
 
@@ -501,6 +474,7 @@ interface ProcessResult {
   skipped_wrong_cohort: number;
   skipped_booking_exists: number;
   skipped_retired_channel: number;
+  skipped_retired_reminder: number;
   skipped_superseded: number;
   skipped_refused: number;
   errors: Array<{ queue_id: string; agent_id: string; kind: string; error: string }>;
@@ -517,7 +491,7 @@ const SLACK_DEDUPE_WINDOW_MS = 14 * 24 * 3600 * 1000;
 async function drainQueue(sb: any, settings: Settings, dryRun: boolean): Promise<ProcessResult> {
   const result: ProcessResult = {
     dry_run: dryRun, processed: 0, sent: 0, failed: 0, skipped_no_email: 0, skipped_wrong_cohort: 0,
-    skipped_booking_exists: 0, skipped_retired_channel: 0, skipped_superseded: 0, skipped_refused: 0, errors: [], decisions: [],
+    skipped_booking_exists: 0, skipped_retired_channel: 0, skipped_retired_reminder: 0, skipped_superseded: 0, skipped_refused: 0, errors: [], decisions: [],
   };
 
   if (!settings.resend_api_key && !dryRun) {
@@ -711,44 +685,22 @@ async function drainQueue(sb: any, settings: Settings, dryRun: boolean): Promise
     let built: { subject: string; html: string; text: string };
     let meta: Record<string, unknown> | null = null;
     if (row.email_kind === "get_licensed") {
-      built = buildGetLicensedEmail(name ?? "", settings.onboarding_call_scheduling_url ?? null);
+      // No booking link: the address in onboarding_call_scheduling_url was the owner's calendar.
+      built = buildGetLicensedEmail(name ?? "", null);
     } else if (row.email_kind === "course") {
       built = buildCourseEmail(name ?? "", settings);
     } else if (row.email_kind === "scripts_packet") {
       built = buildScriptsPacketEmail(name ?? "");
       meta = { packet_version: (row.meta as Record<string, unknown> | null)?.packet_version ?? null };
-    } else if (row.email_kind === "onboarding_call" || isReminderKind(row.email_kind)) {
-      // Lane 3 (2026-08-26): ONE booking link per send. Re-check the calendar
-      // at send time — a hire who booked between enqueue and drain must not be
-      // asked to book again (this is also what stops the WP6 reminders).
-      const { data: existingBooking, error: bookingErr } = await sb.rpc("fn_agent_onboarding_call_booking", { p_agent_id: row.agent_id });
-      if (bookingErr) {
-        await patch(row, { attempt_count: row.attempt_count + 1, last_error: `booking lookup failed: ${bookingErr.message}` }, "fail:booking_lookup");
-        result.failed += 1;
-        result.errors.push({ queue_id: row.id, agent_id: row.agent_id, kind: row.email_kind, error: `booking lookup failed: ${bookingErr.message}` });
-        continue;
-      }
-      if (existingBooking) {
-        await patch(row, { attempt_count: 5, last_error: `skipped_booking_exists: interview_events ${String(existingBooking)}` }, "skip:booking_exists");
-        result.skipped_booking_exists += 1;
-        continue;
-      }
-      if (dryRun) {
-        // Minting a Calendly link is an external write; a preview stops here.
-        result.decisions.push({ queue_id: row.id, kind: row.email_kind, decision: "would_send (link minted at send time)" });
-        continue;
-      }
-      const link = await resolveOnboardingBookingLink(settings);
-      if (!link) {
-        await patch(row, { attempt_count: row.attempt_count + 1, last_error: "no onboarding booking link: set system_settings.onboarding_call_scheduling_url" }, "fail:no_link");
-        result.failed += 1;
-        result.errors.push({ queue_id: row.id, agent_id: row.agent_id, kind: row.email_kind, error: "no onboarding booking link configured" });
-        continue;
-      }
-      built = isReminderKind(row.email_kind)
-        ? buildOnboardingCallReminderEmail(name ?? "", link.url, row.email_kind)
-        : buildOnboardingCallEmail(name ?? "", link.url);
-      meta = { booking_url: link.url, link_kind: link.kind, link_error: link.error };
+    } else if (isReminderKind(row.email_kind)) {
+      // The d2 / d5 / d10 "book your call" reminders are retired with the call itself. Rows already
+      // queued are closed here, terminally, without a send.
+      await patch(row, { attempt_count: 5, last_error: "retired: onboarding call reminders stopped 2026-12-09" }, "skip:retired_reminder");
+      result.skipped_retired_reminder += 1;
+      continue;
+    } else if (row.email_kind === "onboarding_call") {
+      built = buildOnboardingVideoEmail(name ?? "");
+      meta = { video_url: ONBOARDING_VIDEO_URL };
     } else {
       built = buildCommunityEmail(name ?? "", settings.community_invite_url);
     }

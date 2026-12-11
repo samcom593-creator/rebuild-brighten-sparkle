@@ -1,3 +1,5 @@
+import { LeadTrainingCheckIn } from "@/components/leads/LeadTrainingCheckIn";
+import { ResourcesLink } from "@/components/dashboard/ResourcesLink";
 import { parseHealthReport, summarizeHealth } from "../../supabase/functions/_shared/system-health-report";
 import { lazy, Suspense, useState, type ElementType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -47,6 +49,9 @@ const UnclaimedLeadsCommandCard = lazy(() =>
 const XcelStalledCard = lazy(() =>
   import("@/components/dashboard/XcelStalledCard").then((m) => ({ default: m.XcelStalledCard })),
 );
+const LicensingProgressCard = lazy(() =>
+  import("@/components/dashboard/LicensingProgressCard").then((m) => ({ default: m.LicensingProgressCard })),
+);
 const LicensedHiresRange = lazy(() =>
   import("@/components/dashboard/LicensedHiresRange").then((m) => ({ default: m.LicensedHiresRange })),
 );
@@ -77,6 +82,7 @@ import { ReferralLinkCard } from "@/components/dashboard/ReferralLinkCard";
 import { AgentCloudHome } from "@/components/dashboard/AgentCloudHome";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
 import { DealCarrierStatusCard } from "@/components/dashboard/DealCarrierStatusCard";
+import { AgentSpotlightCard } from "@/components/dashboard/AgentSpotlightCard";
 import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
 // MP-MORNING-LEADS: a licensed agent with no state on file answers once and gets their leads.
 import { LeadStatePrompt } from "@/components/dashboard/LeadStatePrompt";
@@ -815,6 +821,11 @@ function ExecutiveDashboard({
         <LazyPanel minHeight="h-32"><XcelStalledCard /></LazyPanel>
       </div>
 
+      {/* Licensing progress (2026-12-08, Sam: "very easy for me to see a breakdown of agents who
+          pass their insurance license, pass their course"). The Pre-Licensing page had every name
+          and stage but no link anywhere in the app; each number here opens it on those people. */}
+      <LazyPanel minHeight="h-32"><LicensingProgressCard /></LazyPanel>
+
       {/* MP-268: earnings restored to the dashboard. ALP tiles above are premium volume,
           not income — this is the only honest income answer the data supports. */}
       
@@ -998,15 +1009,22 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
+          <ResourcesLink />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
-          <ScopedProductionScoreboard />
-          <DealCarrierStatusCard />
+          <AgentSpotlightCard />
         </div>
+        {/* Sam 2026-12-08: the gold production graph leads Home. It used to sit under the
+            scoreboard and the every-deal list, 7,000px down the page. */}
         <Suspense fallback={<PageLoadingSkeleton />}>
           <AgentCommandDashboard />
         </Suspense>
+        <div className="space-y-4 px-4 pb-10 sm:px-6">
+          <ScopedProductionScoreboard />
+          <DealCarrierStatusCard />
+        </div>
       </div>
     );
   }
@@ -1023,9 +1041,12 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
+          <ResourcesLink />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <AgentSpotlightCard />
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>
@@ -1045,9 +1066,12 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadTrainingCheckIn />
+          <ResourcesLink />
           <LicensingStepPrompt />
           <LeadStatePrompt />
           <LeadsWaitingCard />
+          <AgentSpotlightCard />
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>
@@ -1073,6 +1097,9 @@ function DashboardContent() {
           <Badge variant="outline">Previewing {effectiveRole} dashboard from {actualRole}</Badge>
         </div>
       )}
+      <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
+        <AgentSpotlightCard />
+      </div>
       <ExecutiveDashboard
         role={effectiveRole}
         snapshot={snapshotQuery.data}

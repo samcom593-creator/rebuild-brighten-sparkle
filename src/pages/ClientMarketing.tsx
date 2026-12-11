@@ -110,7 +110,7 @@ const CHANNEL_LABEL: Record<string, string> = {
 const CHANNEL_COLOR: Record<string, string> = {
   sms:   "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
   email: "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300",
-  dm:    "bg-slate-500/15 border-slate-500/30 text-slate-700 dark:text-slate-300",
+  dm:    "bg-muted/60 border-border text-slate-700 dark:text-slate-300",
 };
 
 const CATEGORIES = Array.from(new Set(TEMPLATES.map((t) => t.category)));
@@ -119,7 +119,7 @@ function MarketingTabs({ view, onChange, canUseFunnels }: { view: "clients" | "f
   return <div className="flex gap-1 border-b border-border"><Button type="button" variant="ghost" aria-pressed={view === "clients"} className={cn("rounded-none border-b-2", view === "clients" ? "border-primary text-foreground" : "border-transparent text-muted-foreground")} onClick={() => onChange("clients")}>Client Marketing</Button>{canUseFunnels && <Button type="button" variant="ghost" aria-pressed={view === "funnels"} className={cn("rounded-none border-b-2", view === "funnels" ? "border-primary text-foreground" : "border-transparent text-muted-foreground")} onClick={() => onChange("funnels")}>Recruiting Funnels</Button>}</div>;
 }
 
-const FUNNEL_MILESTONES = [null, "contacted_at", "licensed_at", "first_deal_at"] as const;
+const FUNNEL_MILESTONES = [null, "contacted_at", "course_started_at", "licensed_at"] as const;
 
 async function fetchFunnelCounts(signal: AbortSignal) {
   // Exact HEAD counts stay within the caller's application RLS and cannot be
@@ -134,7 +134,7 @@ async function fetchFunnelCounts(signal: AbortSignal) {
     return count;
   }));
   if (counts.slice(1).some(count => count > counts[0])) throw new Error("Funnel counts changed while loading. Refresh to load a consistent result.");
-  return { applications: counts[0], contacted: counts[1], licensed: counts[2], firstSale: counts[3] };
+  return { applications: counts[0], contacted: counts[1], courseStarted: counts[2], licensed: counts[3] };
 }
 
 function RecruitingFunnelPanel({ viewerId, accessKey, onClients }: { viewerId: string; accessKey: string; onClients: () => void }) {
@@ -147,8 +147,8 @@ function RecruitingFunnelPanel({ viewerId, accessKey, onClients }: { viewerId: s
   const stages = records ? [
     { label: "Applications", value: records.applications, description: "All applications visible to you" },
     { label: "Contacted", value: records.contacted, description: "Contact milestone recorded" },
+    { label: "Course started", value: records.courseStarted, description: "Course start recorded on the application" },
     { label: "Licensed", value: records.licensed, description: "License milestone recorded" },
-    { label: "First Sale", value: records.firstSale, description: "First-sale milestone recorded" },
   ] : [];
   return <div className="page-enter space-y-5 px-4 pb-24 sm:px-6">
     <PageHeader eyebrow="Recruiting" eyebrowIcon={<Users className="h-4 w-4" />} title="Recruiting Funnels" subtitle="Recorded milestones across the applications you can access." actions={<Button asChild size="sm"><Link to="/dashboard/recruiting">Open pipeline <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} />
@@ -160,7 +160,7 @@ function RecruitingFunnelPanel({ viewerId, accessKey, onClients }: { viewerId: s
       })}</div>
       <p className="mt-3 text-xs text-muted-foreground">All-time counts exclude marked duplicates. Each percentage uses the same application total; milestones can be recorded independently.</p>
     </QueryState>
-    <Card><CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold">Move the bottleneck</p><p className="mt-1 text-xs text-muted-foreground">Open the recruiting pipeline to contact, license, and activate the people represented here.</p></div><Button asChild variant="outline"><Link to="/dashboard/recruiting">Manage applicants</Link></Button></CardContent></Card>
+    <Card><CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold">Move the bottleneck</p><p className="mt-1 text-xs text-muted-foreground">Follow up with applicants or find licensed hires who still need an onboarding meeting.</p></div><Button asChild variant="outline"><Link to="/dashboard/recruiting">Manage applicants</Link></Button><Button asChild variant="outline"><Link to="/dashboard/recruiting/interviews?tab=onboarding">Onboarding meetings</Link></Button></CardContent></Card>
   </div>;
 }
 

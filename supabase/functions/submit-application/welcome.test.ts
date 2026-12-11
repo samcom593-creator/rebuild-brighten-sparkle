@@ -40,7 +40,9 @@ function sentenceCount(w: { copy: string[] }): number {
 }
 
 Deno.test("sentence counter: the 2026-11-12 review's licensed welcome had 4; every variant now has 3", () => {
-  // the reviewed licensed copy: 2 body lines with 3 sentences + the secondary lead
+  // the reviewed licensed copy: 2 body lines with 3 sentences + the secondary lead. It is quoted as
+  // it read on 2026-11-12, when the call was 15 minutes. The copy that ships today is pinned at 10
+  // minutes in the "licensed" test below.
   assertEquals(sentenceCount({ copy: [
     "Jordan, I got your application and saw you're already licensed.",
     "The next step is a 15-minute call with me. Have your NPN and your resident state ready.",
@@ -80,6 +82,10 @@ Deno.test("licensed: the button is the licensed call, prefilled, utm_content = a
   assertEquals(u.searchParams.get("utm_content"), APP);
   assertEquals(u.searchParams.get("email"), "jordan@example.com");
   assertStringIncludes(w.html, "NPN");
+  // Every live call is 10 minutes since 2026-12-01 (Calendly: licensed-prospect-call-clone, duration 10).
+  assertStringIncludes(w.text, "Pick a time for a 10-minute call with me, and have your NPN ready.");
+  assertStringIncludes(w.html, "Pick a time for a 10-minute call with me, and have your NPN ready.");
+  assertEquals(/\b(15|20|30)[- ]?min/i.test(`${w.subject}\n${w.html}\n${w.text}`), false, "stale call length");
 });
 
 Deno.test("unlicensed: status page is the button; the questions-call line is kept", () => {

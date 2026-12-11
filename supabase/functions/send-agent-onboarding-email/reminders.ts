@@ -47,7 +47,7 @@ const REMINDER_COPY: Record<ReminderKind, { subject: string; opener: (fn: string
   onboarding_call_reminder_d2: {
     subject: "Your onboarding call isn't booked yet",
     opener: (fn) => `Hey ${fn},`,
-    body: "Your onboarding call is the step that gets you contracted and on the phones. It takes 30 minutes.",
+    body: "Your onboarding call is the step that gets you contracted and on the phones. It takes 10 minutes.",
   },
   onboarding_call_reminder_d5: {
     subject: "Still need your onboarding call on the calendar",

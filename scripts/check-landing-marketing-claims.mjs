@@ -46,6 +46,8 @@ const NUMERIC_TRACKED_GLOBS = [
   // this wave; now that it's a real indexed surface, its claims stay truth-locked
   // alongside StateCareerLanding so the hub can't drift independently.
   "src/pages/CareersIndex.tsx",
+  // 2026-12-09: /agency (agency owners) keeps prices and counts truth-locked too.
+  "src/pages/AgencyPartners.tsx",
 ];
 
 // MP-WIB-APPLY-EARNINGS-NUMERIC (2026-11-22): the applicant funnel was in

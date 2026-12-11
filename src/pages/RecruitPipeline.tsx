@@ -1,3 +1,5 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
+import { LicenseStatusFilter } from "@/components/shared/LicenseStatusFilter";
 import { personInitials } from "@/lib/personInitials";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -234,6 +236,7 @@ export default function RecruitPipeline() {
   const [searchParams] = useSearchParams();
   // ?q= deep link (the onboarding queue's "Update license" button lands here).
   const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
+  const [licenseFilter, setLicenseFilter] = useState("all");
   const [stepFilter, setStepFilter] = useState<RecruitStepKey | null>(null);
   const [idle, setIdle] = useState<IdleFilter>("all");
   const [link, setLink] = useState<LinkFilter>("all");
@@ -321,12 +324,13 @@ export default function RecruitPipeline() {
     const q = search.trim().toLowerCase();
     const minDays = idle === "all" ? 0 : Number(idle);
     if (!showClosed && r.status !== "active") return false;
+    if (licenseFilter !== "all" && r.license_status !== licenseFilter) return false;
     if (p.days < minDays) return false;
     if (link !== "all" && (r.person_type !== "agent" || linkState(r) !== link)) return false;
     if (managerFilter === "none" ? !!r.manager_name : managerFilter !== "all" && r.manager_name !== managerFilter) return false;
     if (q && !`${r.display_name} ${r.manager_name ?? ""} ${r.phone ?? ""} ${r.email ?? ""} ${r.stage_name} ${p.step.label} ${r.instagram ?? ""} ${r.resident_state ?? ""}`.toLowerCase().includes(q)) return false;
     return true;
-  }, [search, idle, link, managerFilter, showClosed]);
+  }, [search, idle, link, managerFilter, showClosed, licenseFilter]);
   const based = useMemo(() => people.filter(passesBase), [people, passesBase]);
   const unstepped = useMemo(() => based.filter((p) => xcelMatchesFilter(p.xcel.kind, xcelFilter)), [based, xcelFilter]);
   const visible = useMemo(() => (stepFilter ? unstepped.filter((p) => p.step.key === stepFilter) : unstepped), [unstepped, stepFilter]);
@@ -409,6 +413,21 @@ export default function RecruitPipeline() {
       return true;
     });
   }, [selectedRows, stages, agentFloor]);
+
+  // Recruits at scale (Sam 2026-12-08): one group text or one Bcc email to everyone ticked.
+  // Plain links: the phone's Messages / Mail app does the sending, nothing is logged or automated.
+  const bulkText = useMemo(() => {
+    const numbers = selectedRows.map((r) => (r.phone ?? "").replace(/\D/g, "")).filter((d) => d.length === 10 || (d.length === 11 && d.startsWith("1"))).map((d) => (d.length === 10 ? "+1" + d : "+" + d));
+    if (numbers.length === 0) return null;
+    const body = "Hey, it's Sam from Galaxy. Quick check-in: where are you at on your license? Reply here and I'll get you moving today.";
+    // contact-scheme-allow: operator group text to MANY recruits; smsHref() is single-recipient. On a desktop with no Messages app, Email all beside it is the route.
+    return { n: numbers.length, href: `sms:${numbers.join(",")}?&body=${encodeURIComponent(body)}` };
+  }, [selectedRows]);
+  const bulkEmail = useMemo(() => {
+    const emails = selectedRows.map((r) => (r.email ?? "").trim()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    if (emails.length === 0) return null;
+    return { n: emails.length, href: `mailto:?bcc=${encodeURIComponent(emails.join(","))}&subject=${encodeURIComponent("Quick check-in from Galaxy")}` };
+  }, [selectedRows]);
 
   const bulkMove = useCallback(
     async (toStage: string) => {
@@ -569,7 +588,7 @@ export default function RecruitPipeline() {
   const IDLE_LABELS: Record<IdleFilter, string> = { all: "Any", "7": "7+ days", "21": "21+ days", "60": "60+ days" };
   const LINK_LABELS: Record<LinkFilter, string> = { all: "Any", not_sent: "Not sent", sent: "Sent, not clicked", clicked: "Clicked" };
   const filterCount = [idle !== "all", link !== "all", xcelFilter !== "all", managerFilter !== "all", showClosed].filter(Boolean).length;
-  const clearOthers = () => { setStepFilter(null); setLink("all"); setManagerFilter("all"); setShowClosed(false); setSearch(""); };
+  const clearOthers = () => { setLicenseFilter("all"); setStepFilter(null); setLink("all"); setManagerFilter("all"); setShowClosed(false); setSearch(""); };
   // A number opens exactly the people it counts (active recruits by idle time): every other filter clears.
   const onlyIdle = (k: IdleFilter) => {
     clearOthers(); setIdle(k); setXcelFilter("all");
@@ -579,7 +598,7 @@ export default function RecruitPipeline() {
     clearOthers(); setIdle("all"); setXcelFilter("missing");
     playSoundEffect("tick");
   };
-  const othersOff = !stepFilter && link === "all" && managerFilter === "all" && !showClosed && !search;
+  const othersOff = licenseFilter === "all" && !stepFilter && link === "all" && managerFilter === "all" && !showClosed && !search;
   const tileOn = (k: IdleFilter) => idle === k && xcelFilter === "all" && othersOff;
   // A step chip moves one filter: a tick, from the shared sounds.
   const pickStep = (key: RecruitStepKey | null) => { setStepFilter(key); playSoundEffect("tick"); };
@@ -676,6 +695,7 @@ export default function RecruitPipeline() {
       )}
 
       <div className="space-y-3">
+        <LicenseStatusFilter value={licenseFilter} onChange={(value) => { setLicenseFilter(value); setSelected(new Set()); }} />
         <div className="flex gap-2">
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
@@ -783,6 +803,20 @@ export default function RecruitPipeline() {
             {bulkOptions.some((o) => o.stage_key === "closed_lost") && (
               <Button variant="outline" className="h-11 text-destructive hover:text-destructive" disabled={busy === "bulk"} onClick={() => void bulkClose()}>
                 Close all {selectedRows.length}
+              </Button>
+            )}
+            {bulkText && (
+              <Button asChild variant="outline" className="h-11 gap-1.5">
+                <a href={bulkText.href} {...contactLinkProps(bulkText.href)} aria-label={`Text all ${bulkText.n} selected with a phone`} title="One group text, message prefilled">
+                  <MessageSquare className="h-4 w-4" aria-hidden="true" /> Text all {bulkText.n}
+                </a>
+              </Button>
+            )}
+            {bulkEmail && (
+              <Button asChild variant="outline" className="h-11 gap-1.5">
+                <a href={bulkEmail.href} {...contactLinkProps(bulkEmail.href)} aria-label={`Email all ${bulkEmail.n} selected with an email`} title="One email, everyone in Bcc">
+                  <Mail className="h-4 w-4" aria-hidden="true" /> Email all {bulkEmail.n}
+                </a>
               </Button>
             )}
             <Button variant="ghost" className="h-11 gap-1" onClick={() => setSelected(new Set())}><X className="h-4 w-4" aria-hidden="true" /> Clear</Button>
@@ -939,12 +973,9 @@ export default function RecruitPipeline() {
                             )}
                           </div>
                           <div className="col-span-2 flex flex-wrap items-center gap-2 text-sm sm:col-span-1 xl:col-start-3">
+                            <PhoneNumberLink phone={r.phone} name={name} />
                             {tel ? (
                               <>
-                                <span className="whitespace-nowrap tabular-nums">{formatPhoneDisplay(r.phone)}</span>
-                                <Button asChild variant="outline" className="h-11 px-3">
-                                  <a href={tel} {...contactLinkProps(tel)} aria-label={`Call ${name}`}><Phone className="h-4 w-4" /> Call</a>
-                                </Button>
                                 <Button asChild variant="outline" className="h-11 px-3">
                                   <a href={sms ?? undefined} {...contactLinkProps(sms)} aria-label={`Text ${name}`}><MessageSquare className="h-4 w-4" /> Text</a>
                                 </Button>

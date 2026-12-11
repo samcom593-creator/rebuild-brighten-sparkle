@@ -205,7 +205,7 @@ const TITLE_TONE: Record<string, string> = {
   "Agency Owner": "border-amber-400/50 bg-amber-400/10 text-amber-300",
   "Agency Owner Track - Not Qualified Yet": "border-info/30 bg-info/10 text-info",
   Manager: "border-emerald-400/50 bg-emerald-400/10 text-emerald-300",
-  Agent: "border-slate-400/40 bg-slate-400/10 text-slate-600 dark:text-slate-300",
+  Agent: "border-border bg-muted/60 text-slate-600 dark:text-slate-300",
 };
 
 const SORT_LABELS: Record<SortKey, string> = {

@@ -1,3 +1,4 @@
+import { LicenseStatusFilter } from "@/components/shared/LicenseStatusFilter";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Columns3, List, Phone, PhoneCall, PhoneMissed, RefreshCw, Search, SlidersHorizontal, Sparkles, Table2 } from "lucide-react";
@@ -503,6 +504,7 @@ export function RecruitingWorklist() {
           )}
         </nav>
 
+        <LicenseStatusFilter value={license} onChange={(value) => setParam({ license: value === "all" ? null : value })} />
         <div className={cn("flex gap-2 xl:shrink-0", layout === "table" ? "xl:w-[36rem]" : "xl:w-[28rem]")}>
           <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
@@ -542,22 +544,7 @@ export function RecruitingWorklist() {
                   </Button>
                 </div>
               </fieldset>
-              <fieldset>
-                <legend className="mb-2 text-sm font-semibold text-foreground">License</legend>
-                <div className="flex flex-wrap gap-1.5">
-                  {LICENSE_FILTERS.map((f) => (
-                    <Button
-                      key={f.value}
-                      className="h-11 px-3"
-                      variant={license === f.value ? "secondary" : "ghost"}
-                      aria-pressed={license === f.value}
-                      onClick={() => setParam({ license: f.value === "all" ? null : f.value })}
-                    >
-                      {f.label}
-                    </Button>
-                  ))}
-                </div>
-              </fieldset>
+
               <Link to="/dashboard/recruiting?view=classic" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
                 Classic applicants view
               </Link>

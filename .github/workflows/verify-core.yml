@@ -213,6 +213,7 @@ jobs:
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-mirrored-split-ap.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-posted-ethos-policy-review.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-slack-not-taken-privacy.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-chargeback-date-and-license-name.mjs
 
       - name: Install Chromium for synthetic visual checks
         run: npx playwright install --with-deps chromium

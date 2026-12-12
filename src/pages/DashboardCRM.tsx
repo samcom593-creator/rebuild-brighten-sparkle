@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ClipboardCheck, Clock, Network, Download, KeyRound, Link2, Mail, MoreHorizontal, Phone, RefreshCw, Send, ShieldCheck, Undo2, UserPlus, Users } from "lucide-react";
+import { ChevronDown, ClipboardCheck, Clock, Network, Download, KeyRound, Link2, Mail, MoreHorizontal, Phone, PhoneCall, RefreshCw, Send, ShieldCheck, Undo2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -392,6 +392,10 @@ export default function DashboardCRM() {
     <Button asChild variant="outline" className="h-11"><Link to="/dashboard/referrals/new"><Send className="h-4 w-4" aria-hidden /> Refer a recruit</Link></Button>
   ) : undefined;
 
+  // A team lead works their agents who are not selling yet on Call now. Anyone with a direct report is a
+  // team lead to the database, whatever menu their account mode gives them, so the way in lives here.
+  const leadsAgents = !isAdmin && Boolean(myAgentId) && rows.some((row) => row.manager_id === myAgentId && row.agent_id !== myAgentId);
+
   const rosterStatus = rosterQuery.data !== undefined ? "ready" : rosterQuery.isError ? "error" : "loading";
   const staleSince = rosterQuery.data !== undefined && rosterQuery.isError ? rosterQuery.dataUpdatedAt : null;
 
@@ -405,6 +409,18 @@ export default function DashboardCRM() {
           title="My Team"
           subtitle={subtitle}
         />
+
+        {leadsAgents ? (
+          <Button asChild variant="outline" className="h-12 w-full justify-between bg-card px-4 text-[15px]">
+            <Link to="/dashboard/recruiting/call-now?lane=team">
+              <span className="inline-flex items-center gap-2">
+                <PhoneCall className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                Call my team
+              </span>
+              <span className="truncate text-sm font-normal text-muted-foreground">Agents not selling yet</span>
+            </Link>
+          </Button>
+        ) : null}
 
         {team.contractingEnabled ? (
           // On a phone the views are one menu, so the list starts on the first screen; from 640px they are tabs.

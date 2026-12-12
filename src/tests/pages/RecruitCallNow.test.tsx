@@ -14,10 +14,18 @@ const db: {
   /** The team: what owner_onboarding_dashboard() returns, and the phone book behind it. */
   team: Row[];
   profiles: Row[];
+  /** Whether team_call_floor() says the signed-in user leads a team. */
+  lead: boolean;
   rpcCalls: Array<{ fn: string; args: Record<string, unknown> | undefined }>;
   rpc: (fn: string, args?: Record<string, unknown>) => { data: unknown; error: { message: string; code?: string } | null };
-} = { rows: [], team: [], profiles: [], rpcCalls: [], rpc: () => ({ data: null, error: null }) };
-const auth = { current: { user: { id: ME }, isAdmin: true, isManager: false, isVa: false, isVaManager: false, isRecruiter: false } };
+} = { rows: [], team: [], profiles: [], lead: false, rpcCalls: [], rpc: () => ({ data: null, error: null }) };
+const auth = {
+  current: {
+    user: { id: ME }, isAdmin: true, isManager: false, isVa: false, isVaManager: false, isRecruiter: false,
+    isLoading: false, profile: { full_name: "Morgan Manager" },
+  },
+};
+const LINK_PATH = `/claim?t=${"ab".repeat(32)}`;
 
 function makeRow(id: string, patch: Row = {}): Row {
   return {
@@ -89,8 +97,11 @@ vi.mock("@/components/recruiting/RecruitingWorkspaceNav", () => ({ RecruitingWor
 vi.mock("@/components/ui/delight/SoundToggle", () => ({ SoundToggle: () => null }));
 vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), prefersReducedMotion: () => true }));
 vi.mock("@/hooks/useSoundEffects", () => ({ playSoundEffect: vi.fn(), useSoundEffects: () => ({ playSound: vi.fn() }) }));
+// The real helper navigates the window to an sms: link, which the test browser cannot do.
+vi.mock("@/lib/phone", async (original) => ({ ...(await original<typeof import("@/lib/phone")>()), startSmsThread: vi.fn(() => true) }));
 
 import { celebrate } from "@/lib/celebrate";
+import { startSmsThread } from "@/lib/phone";
 import RecruitCallNow from "@/pages/RecruitCallNow";
 import { makeOnboardingAgent } from "@/tests/fixtures/onboardingAgent";
 
@@ -107,6 +118,8 @@ function renderAt(path = "/dashboard/recruiting/call-now") {
 
 const outcomeCalls = () => db.rpcCalls.filter((c) => c.fn === "record_recruiting_outcome");
 const checkIns = () => db.rpcCalls.filter((c) => c.fn === "owner_log_onboarding_contact");
+const teamCheckIns = () => db.rpcCalls.filter((c) => c.fn === "team_log_onboarding_contact");
+const called = (fn: string) => db.rpcCalls.filter((c) => c.fn === fn);
 const lanes = () => screen.getByRole("group", { name: "Who to call" });
 const cardName = () => screen.getByRole("heading", { level: 2 }).textContent;
 
@@ -135,6 +148,7 @@ beforeEach(() => {
     makeRow("lic", { license_status: "licensed" }),
   ];
   auth.current = { ...auth.current, isAdmin: true, isManager: false };
+  db.lead = false;
   // One agent selling, two licensed and stuck, one of them with no number on file.
   db.team = [
     makeOnboardingAgent("seller", { deals_30d: 2, first_posted: "2026-11-20", last_posted: "2026-12-05" }),
@@ -149,7 +163,7 @@ beforeEach(() => {
   ];
   db.rpc = (fn, args) => {
     if (fn === "record_recruiting_outcome") return { data: savedRow(args), error: null };
-    if (fn === "owner_agent_call_contacts") {
+    if (fn === "owner_agent_call_contacts" || fn === "team_agent_call_contacts") {
       // One row per agent asked for, with the number the database found (or none).
       const ids = (args?.p_agent_ids ?? []) as string[];
       return {
@@ -166,9 +180,17 @@ beforeEach(() => {
     if (fn === "owner_onboarding_dashboard") {
       return { data: { today: "2026-12-09", mgn_fetched_at: null, ethos_snapshot_on: null, production_degraded: false, agents: db.team, unmatched: [] }, error: null };
     }
+    if (fn === "team_call_floor") {
+      return { data: db.lead ? { lead: true, today: "2026-12-09", agents: db.team } : { lead: false, today: "2026-12-09", agents: [] }, error: null };
+    }
+    if (fn === "owner_speed_to_lead") {
+      return { data: { days: 7, applied: 15, called: 3, waiting: 12, within_15: 1, median_minutes: 9 }, error: null };
+    }
+    if (fn === "team_issue_agent_login_link") return { data: { ok: true, path: LINK_PATH, expires_at: "2026-12-16T18:00:00Z" }, error: null };
     return { data: null, error: null };
   };
   vi.mocked(celebrate).mockClear();
+  vi.mocked(startSmsThread).mockClear();
 });
 
 afterEach(() => {
@@ -196,13 +218,114 @@ describe("Call now", () => {
     expect(screen.queryByText("New agents this month")).toBeNull();
   });
 
-  it("gives everyone but the owner one lane and the new-agents goal, and never reads the roster", async () => {
+  it("gives someone who leads no team one lane and the new-agents goal, and never reads the owner's data", async () => {
     auth.current = { ...auth.current, isAdmin: false, isManager: true };
     renderAt("/dashboard/recruiting/call-now?lane=team");
     await waitFor(() => expect(cardName()).toBe("Sample LIC"));
     await waitFor(() => expect(screen.getByText("New agents this month")).toBeTruthy());
+    await waitFor(() => expect(called("team_call_floor")).toHaveLength(1));
     expect(screen.queryByRole("group", { name: "Who to call" })).toBeNull();
-    expect(db.rpcCalls.some((c) => c.fn === "owner_onboarding_dashboard")).toBe(false);
+    expect(screen.queryByText(/Speed to lead/)).toBeNull();
+    for (const fn of ["owner_onboarding_dashboard", "owner_agent_call_contacts", "owner_speed_to_lead", "team_agent_call_contacts"]) {
+      expect(called(fn)).toHaveLength(0);
+    }
+  });
+
+  it("gives a team lead the lane for their own team, and saves through the team path only", async () => {
+    auth.current = { ...auth.current, isAdmin: false, isManager: true };
+    db.lead = true;
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    expect(within(lanes()).getByRole("button", { name: /My agents/ }).getAttribute("aria-pressed")).toBe("true");
+    const bar = screen.getByRole("progressbar", { name: "Your team selling" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("1");
+    expect(bar.getAttribute("aria-valuemax")).toBe("4");
+    expect(screen.getByText(/Riley, it's Morgan\./)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Onboarding record" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /On it/ }));
+    await waitFor(() => expect(teamCheckIns()).toHaveLength(1));
+    expect(teamCheckIns()[0].args).toMatchObject({ p_agent_id: "rookie", p_channel: "Phone", p_outcome: "Reached" });
+    expect(called("team_agent_call_contacts")).toHaveLength(1);
+    for (const fn of ["owner_onboarding_dashboard", "owner_agent_call_contacts", "owner_log_onboarding_contact", "owner_speed_to_lead"]) {
+      expect(called(fn)).toHaveLength(0);
+    }
+  });
+
+  it("gives a team lead with no staff role their team alone, at the plain link, with no applicants", async () => {
+    auth.current = { ...auth.current, isAdmin: false };
+    db.lead = true;
+    renderAt();
+    await waitFor(() => expect(cardName()).toBe("Riley Rookie"));
+    expect(screen.getByText("Your agents who are not selling yet. One tap marks the call.")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Who to call" })).toBeNull();
+    expect(screen.queryByText("New agents this month")).toBeNull();
+    expect(screen.queryByText("Sample LIC")).toBeNull();
+    for (const fn of ["owner_onboarding_dashboard", "owner_agent_call_contacts", "owner_speed_to_lead"]) {
+      expect(called(fn)).toHaveLength(0);
+    }
+  });
+
+  it("tells anyone else who the screen is for, and shows them nobody", async () => {
+    auth.current = { ...auth.current, isAdmin: false };
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    const refusal = await screen.findByRole("alert");
+    expect(within(refusal).getByText("You do not have access to this page")).toBeTruthy();
+    expect(within(refusal).getByText(/needs a recruiting or team lead account/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByText("Sample LIC")).toBeNull();
+    expect(called("team_call_floor")).toHaveLength(1);
+    for (const fn of ["owner_onboarding_dashboard", "owner_agent_call_contacts", "team_agent_call_contacts", "owner_speed_to_lead"]) {
+      expect(called(fn)).toHaveLength(0);
+    }
+  });
+
+  it("offers another try, not a refusal, when the team question itself fails", async () => {
+    auth.current = { ...auth.current, isAdmin: false };
+    const answer = db.rpc;
+    db.rpc = (fn, args) => (fn === "team_call_floor" ? { data: null, error: { message: "boom", code: "XX000" } } : answer(fn, args));
+    renderAt();
+    const problem = await screen.findByRole("alert");
+    expect(within(problem).getByText("Your team did not load. Nothing was changed.")).toBeTruthy();
+    expect(within(problem).getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText("You do not have access to this page")).toBeNull();
+  });
+
+  it("shows the owner how fast applicants got a first call", async () => {
+    renderAt();
+    await waitFor(() => expect(screen.getByText(/3 of 15 applicants called, median 9 working min\. 12 still waiting on a first call\./)).toBeTruthy());
+    expect(called("owner_speed_to_lead")[0].args).toEqual({ p_days: 7 });
+  });
+
+  it("makes a personal login link for an agent with no login and opens the text, without logging a call", async () => {
+    db.team = db.team.filter((a) => a.id === "seller" || a.id === "paper");
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Pat Paper"));
+    const card = screen.getByRole("article", { name: "Call Pat Paper" });
+    expect(within(card).getByText("No Galaxy login")).toBeTruthy();
+    fireEvent.click(within(card).getByRole("button", { name: "Text login link" }));
+    await waitFor(() => expect(within(card).getByText("Login link ready. Good for 7 days, one use.")).toBeTruthy());
+    expect(called("team_issue_agent_login_link")[0].args).toEqual({ p_agent_id: "paper" });
+    const url = `${window.location.origin}${LINK_PATH}`;
+    expect(startSmsThread).toHaveBeenCalledWith("+14808675309", `Pat, it's Sam. Here is your Galaxy login link. It takes 2 minutes: ${url}`);
+    expect(within(card).getByRole("link", { name: "Open the text" }).getAttribute("href")).toBeTruthy();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    fireEvent.click(within(card).getByRole("button", { name: "Copy the text" }));
+    expect(writeText).toHaveBeenCalledWith(`Pat, it's Sam. Here is your Galaxy login link. It takes 2 minutes: ${url}`);
+    await waitFor(() => expect(within(card).getByRole("button", { name: "Copied" })).toBeTruthy());
+    expect(checkIns()).toHaveLength(0);
+    expect(cardName()).toBe("Pat Paper");
+  });
+
+  it("says why when a login link cannot be made", async () => {
+    db.team = db.team.filter((a) => a.id === "seller" || a.id === "paper");
+    const answer = db.rpc;
+    db.rpc = (fn, args) => (fn === "team_issue_agent_login_link" ? { data: { ok: false, reason: "already_linked" }, error: null } : answer(fn, args));
+    renderAt("/dashboard/recruiting/call-now?lane=team");
+    await waitFor(() => expect(cardName()).toBe("Pat Paper"));
+    fireEvent.click(screen.getByRole("button", { name: "Text login link" }));
+    await waitFor(() => expect(screen.getByText("No link made: They already have a login.")).toBeTruthy());
+    expect(startSmsThread).not.toHaveBeenCalled();
   });
 
   it("marks a call in one tap, with a dated next step, and moves to the next person", async () => {
@@ -301,7 +424,7 @@ describe("Call now", () => {
     // Pat has no login: the card says so and the first job on the call is the invite.
     const pat = screen.getByRole("article", { name: "Call Pat Paper" });
     expect(within(pat).getByText("No Galaxy login")).toBeTruthy();
-    expect(within(pat).getByRole("link", { name: "send the Galaxy invite" }).getAttribute("href")).toBe("/admin/invite-links");
+    expect(within(pat).getByRole("button", { name: "Text login link" })).toBeTruthy();
     expect(screen.getByText("1 licensed agent has no Galaxy login.")).toBeTruthy();
     expect(celebrate).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("status").textContent).toContain("Riley Rookie logged: On it.");

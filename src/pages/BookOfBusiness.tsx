@@ -58,6 +58,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
+import { BookPolicyReviewTracker } from "@/components/deals/BookPolicyReviewTracker";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/hooks/useAuth";
@@ -1332,6 +1333,7 @@ export default function BookOfBusiness() {
         subtitle="Every policy record across the agency: deals posted in-app, Ethos policies, and historical AgentLink imports."
         actions={
           <>
+            <Button asChild variant="outline" size="sm"><Link to="/client-service?intent=policy&source=book">Review invitation form</Link></Button>
             <Button
               variant="outline"
               size="sm"
@@ -1375,6 +1377,7 @@ export default function BookOfBusiness() {
 
 
       {/* Sam 2026-09-24: the book audit bot — tallies at the top, flagged policies below. */}
+      {isAdmin && <BookPolicyReviewTracker />}
       <BookAuditPanel />
 
       <div className="flex justify-end">

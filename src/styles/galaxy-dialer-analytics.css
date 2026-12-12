@@ -50,3 +50,8 @@
 .gda__filters .gda__range { margin-left: 0; flex-wrap: wrap; }
 .gda__who { min-width: 11rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.4); background: #0a0305; padding: 0.35rem 0.8rem; font-size: 0.85rem; font-weight: 700; color: #fff; }
 .gda__who:focus { outline: 0; border-color: hsl(var(--gx-red)); }
+/* Sold on the dialer (Sam 12-10): not posted reads red, posted reads green money, slips and "not a sale" step back. */
+.gda__sale--open td { font-weight: 700; }
+.gda__sale--open td:last-child { color: #ff5a5a; font-weight: 800; }
+.gda__sale--slip td, .gda__sale--closed td { color: rgb(255 255 255 / 0.7); }
+.gda__sales td:last-child { white-space: normal; min-width: 18rem; }

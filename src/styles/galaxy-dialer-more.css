@@ -367,6 +367,26 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gdm__fold > summary .gdm__h::before { content: "+"; display: inline-block; width: 1.1rem; color: hsl(var(--gx-red)); font-style: normal; }
 .gdm__fold[open] > summary .gdm__h::before { content: "−"; }
 
+/* Sold on the dialer, deal not posted yet (Sam 12-10). Money is green. The form opens by itself on Sold; this row keeps
+   the deal in front of the agent, on the dialer page and in the bar on other pages, until it is posted. */
+.gcs-sold { display: grid; gap: 0.35rem; margin: 0; padding: 0.45rem 1.1rem; background: hsl(var(--gx-green, 145 72% 45%) / 0.14); border-bottom: 1px solid hsl(var(--gx-green, 145 72% 45%) / 0.6); color: #fff; }
+.gcs-sold__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.gcs-sold__text { display: flex; flex: 1 1 14rem; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; min-width: 0; margin: 0; }
+.gcs-sold__text b { font-size: 1rem; font-weight: 900; overflow-wrap: anywhere; }
+.gcs-sold__text span { font-size: 0.8rem; font-weight: 700; color: rgb(255 255 255 / 0.78); }
+.gcs-sold__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.gcs .gcs-sold__post { background: hsl(var(--gx-green, 145 72% 45%)); color: #03140a; box-shadow: 0 12px 40px -14px hsl(var(--gx-green, 145 72% 45%) / 0.95); padding: 0.5rem 1.1rem; font-size: 0.85rem; }
+.gcs-sold__no { font-size: 0.8rem; font-weight: 700; color: rgb(255 255 255 / 0.75); text-decoration: underline; text-underline-offset: 3px; }
+.gcs-sold__no:hover, .gcs-sold__no:focus-visible { color: #fff; }
+.gcs-sold__more { margin: 0; font-size: 0.78rem; font-weight: 700; color: rgb(255 255 255 / 0.75); }
+.gcs-sold--compact { padding: 0.5rem 0.65rem; border: 1px solid hsl(var(--gx-green, 145 72% 45%) / 0.65); border-radius: 0.75rem; }
+.gcs-sold--compact .gcs-sold__text b { font-size: 0.9rem; }
+.gcs-sold--compact .gcs-sold__text span { display: none; }
+.gcs .gcs__mini-btn--deal { background: hsl(var(--gx-green, 145 72% 45%)); border-color: transparent; color: #03140a; }
+/* Sold on a call under 30 seconds asks first (Zach's 9-second Sold, 12-10). */
+.gcs__soldcheck { display: grid; justify-items: center; gap: 0.7rem; margin-top: 0.4rem; padding: 0.9rem 1.2rem; border: 1px solid hsl(var(--gx-green, 145 72% 45%) / 0.7); border-radius: 1rem; background: hsl(var(--gx-green, 145 72% 45%) / 0.1); color: #fff; text-align: center; }
+.gcs__soldcheck p { margin: 0; font-size: 1rem; font-weight: 700; }
+.gcs__soldcheck b { font-weight: 900; }
 /* Laptop on a call (12-11, "visual bug on the dialer"): the action buttons share the left column with the lead card.
    At full size Hang up, Bring in help, Hold and the one-tap outcomes wrapped into three rows and squeezed the card until
    the number was cut in half at 1280x800 and Age, Where, Phone, Lead type and Notes were gone. Desktop keeps them

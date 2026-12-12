@@ -21,9 +21,9 @@ const SIGNED_IN = new Set(["ready", "incall", "paused", "dispo", "saved", "dead"
 export function useQuietLineMover(run: DialerRun | null, line: { login: string; pass: string } | null, enabled: boolean) {
   const campaign = run?.campaign ?? "";
   const on = enabled && !!run && !!line && lineType(campaign) !== null;
-  const pulse = useQuery({ queryKey: pulseKey(campaign), queryFn: () => loadPulse(campaign), enabled: on, refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
+  const pulse = useQuery({ queryKey: [...pulseKey(campaign), run?.userId], queryFn: () => loadPulse(campaign), enabled: on, refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
   const latest = useRef<DialPulse | undefined>(undefined);
-  latest.current = pulse.data;
+  latest.current = pulse.isError ? undefined : pulse.data;
   // Lines already left this sitting, so a run of quiet states is walked through before any is tried again.
   const tried = useRef<string[]>([]);
   // Lines the dialer would not sign this agent in on (a seat state outside their licence group: Myles 12-11). Never again.
@@ -52,7 +52,7 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
       const st = useDialerEngine.getState();
       if (moving || st.run?.round !== run.round || st.callStatus !== "ready") return;
       const d = latest.current;
-      if (!d?.lines?.length) return;
+      if (!d?.ok || !d.lines?.length || !d.taken_at || Date.now() - Date.parse(d.taken_at) >= 5 * 60_000) return;
       const now = Date.now();
       const readySince = readySinceOf(run.at, st.callStatusAt, d.recent);
       let next = moveTarget({ campaign, readySince, now, lines: d.lines, tried: [...tried.current, ...refused.current] });
@@ -65,7 +65,8 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
       const to = next;
       tried.current = [...tried.current, campaign];
       pending.current = { from: campaign, to };
-      st.setMoveNote(`No live person on ${campaignLabel(campaign)} in 10 minutes, so the dialer moved you to ${campaignLabel(to)}. Stay on Ready.`);
+      const reason = d.lines.find(l => l.id === campaign)?.ready === 0 ? "No callable leads left" : "No live person in 10 minutes";
+      st.setMoveNote(`${reason} on ${campaignLabel(campaign)}. Moving to ${campaignLabel(to)}.`);
       // The same steps as End session then Start: sign out of the quiet line, then sign in on the new one.
       void sendDialerCommand(line, { fn: "logout" }).finally(() => {
         window.setTimeout(() => {

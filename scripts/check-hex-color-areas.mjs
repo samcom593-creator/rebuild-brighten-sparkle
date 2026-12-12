@@ -80,7 +80,7 @@ const EXCLUDED_FILES = new Set([
 const AREAS = [
   // High-traffic surfaces
   { dir: "src/pages", baseline: 0 },
-  { dir: "src/components/landing", baseline: 123 },
+  { dir: "src/components/landing", baseline: 68 },
   { dir: "src/components/dashboard", baseline: 0 },
   { dir: "src/components/layout", baseline: 0 },
   { dir: "src/components/ui", baseline: 0 },

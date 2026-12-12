@@ -21,15 +21,15 @@ export function GalaxyDialPulse({ campaign }: { campaign: string }) {
   const statusAt = useDialerEngine((s) => s.callStatusAt);
   const moveNote = useDialerEngine((s) => s.moveNote);
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(id); }, []);
+  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 2_000); return () => window.clearInterval(id); }, []);
   const d = pulse.data;
   const quiet = quietFor(d, now);
   const recent = (d?.ok ? d.recent ?? [] : []).slice(0, 10);
-  const stuck = !!run && status === "ready" && now - readySinceOf(run.at, statusAt, d?.recent) >= QUIET_MOVE_MS + 60_000;
+  const stuck = !!run && status === "ready" && now - readySinceOf(run.at, statusAt, d?.recent) >= QUIET_MOVE_MS;
   const note = moveNote && now - moveNote.at < MOVE_NOTE_MS
     ? moveNote.text
     : stuck
-      ? `No live person in 10 minutes on ${campaignLabel(campaign)}. Tap End session and pick another lead type.`
+      ? `You’ve been ready for 30 seconds on ${campaignLabel(campaign)}. You’re still in line for the next call.`
       : quiet !== null && quiet > 180
         ? "Nothing dialed in the last 3 minutes. If you are on Ready, tap Fix my dialer."
         : "Voicemails are hung up for you, so you only hear real people. Stay on Ready: the next call comes in by itself.";

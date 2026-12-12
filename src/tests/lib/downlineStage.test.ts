@@ -25,6 +25,12 @@ describe("Grow my team · one plain stage per person (MP-304)", () => {
     expect(downlineStage(row({})).key).toBe("ready");
     expect(downlineStage(row({})).hint).toContain("An NPN alone does not verify eligibility");
   });
+  test("a note naming a server setting is said in plain words, never shown raw", () => {
+    const hint = downlineStage(row({ ethos_state: "not_configured", ethos_note: "No Google service credential. Set the GOOGLE_SERVICE_ACCOUNT_JSON function secret." })).hint;
+    expect(hint).not.toMatch(/GOOGLE_|secret/);
+    expect(hint).toContain("never reached MGN's sheet");
+    expect(downlineStage(row({ ethos_state: "manual_review", ethos_note: "MGN Agent Hub profile needs verification" })).hint).toBe("MGN Agent Hub profile needs verification");
+  });
   test("details saved, no login = login pending", () => expect(downlineStage(row({ agent_status: "intake_only" })).key).toBe("login_pending"));
   test("what needs the manager sorts first", () => expect(STAGE_ORDER.held).toBeLessThan(STAGE_ORDER.on_sheet));
 });

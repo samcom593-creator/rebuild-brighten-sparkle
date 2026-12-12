@@ -1,0 +1,19 @@
+@media (prefers-reduced-motion: no-preference) {
+  .money-chart__svg, .recharts-wrapper, .galaxy-record, main [role="progressbar"] {
+    animation: galaxy-reveal 650ms cubic-bezier(.16,1,.3,1) both;
+  }
+  main .tabular-nums {
+    animation: galaxy-number-in 320ms ease-out both;
+  }
+  @keyframes galaxy-number-in {
+    from { opacity: .4; translate: 0 .18em; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  .galaxy-record:nth-child(2) { animation-delay: 65ms; }
+  .galaxy-record:nth-child(3) { animation-delay: 130ms; }
+  .galaxy-record:nth-child(4) { animation-delay: 195ms; }
+  @keyframes galaxy-reveal {
+    from { opacity: .35; clip-path: inset(0 100% 0 0); }
+    to { opacity: 1; clip-path: inset(0); }
+  }
+}

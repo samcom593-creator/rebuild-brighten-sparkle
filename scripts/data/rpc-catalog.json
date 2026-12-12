@@ -17331,6 +17331,37 @@
         "raw": "p_cashapp_name text DEFAULT NULL::text"
       }
     ],
+    "galaxy_my_unposted_dialer_sales": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dismiss_dialer_sale": [
+      {
+        "all": [
+          "p_id",
+          "p_reason"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id bigint, p_reason text DEFAULT 'not_a_sale'::text"
+      }
+    ],
+    "galaxy_owner_dialer_sales": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 14"
+      }
+    ],
     "private_deal_slack_recipient": [
       {
         "all": [

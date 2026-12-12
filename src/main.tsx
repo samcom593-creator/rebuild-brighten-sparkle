@@ -4,6 +4,7 @@ import "./index.css";
 import { initWebVitals } from "./shared/lib/webVitals";
 import { installRippleOrigin, installRevealObserver } from "./lib/gameFx";
 import { bootAnalytics } from "./lib/analyticsBoot";
+import { inject as injectVercelAnalytics } from "@vercel/analytics";
 import { captureAttribution } from "./lib/attribution";
 import { installChunkRecovery } from "./lib/chunkRecovery";
 import { installDeploymentDrafts } from "./lib/deploymentDrafts";
@@ -28,6 +29,14 @@ if (!hostedPreview) initWebVitals();
 installRippleOrigin();
 installRevealObserver();
 if (!hostedPreview) bootAnalytics();
+// Vercel Web Analytics — the ONLY visitor/funnel telemetry that needs no
+// third-party account. GA4/Meta/PostHog above stay dark until their VITE_ ids
+// are set, so until this landed the recruiting funnel had zero live pageview
+// data: every dollar of IG ad-spend hitting /apply was unmeasured. inject()
+// auto-tracks react-router route changes and captures ?utm_* on the landing
+// view. Gated by hostedPreview for the same reason as bootAnalytics: Lovable's
+// stale copy must not pollute the production funnel's numbers.
+if (!hostedPreview) injectVercelAnalytics();
 
 // ── PWA: autoUpdate + clientsClaim means new SW takes over IMMEDIATELY
 // on deploy. We still hard-reload ONCE when the controller changes so

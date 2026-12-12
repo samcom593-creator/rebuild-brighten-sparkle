@@ -17,7 +17,6 @@
  *
  * NOT YET TESTED (integration-level, need full Supabase mock fidelity):
  *   ❌ signIn / signUp / signOut flows
- *   ❌ Email sync (when profile.email !== auth email)
  *   ❌ IdleSessionGate integration
  *
  * LATENT BUG: PASSWORD_RECOVERY sets window.location.href but test env
@@ -159,6 +158,16 @@ describe("useAuth — provider guard", () => {
       "useAuth must be used within an AuthProvider"
     );
     spy.mockRestore();
+  });
+});
+
+describe("useAuth — confirmed email", () => {
+  it("keeps the confirmed profile when a cached session carries the previous email", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: makeSession("agent", "old@example.test") }, error: null } as never);
+    const calls = mockIdentityReads(async (table, userId) => identityReply(table, userId));
+    mountAuth();
+    await waitFor(() => expect(screen.getByTestId("profile")).toHaveTextContent("Profile agent"));
+    expect(calls.filter(({ table }) => table === "profiles")).toHaveLength(1);
   });
 });
 

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { DialerSession, MyDialerLeads } from "@/lib/galaxyDialer";
+import type { DialPulse } from "@/lib/galaxyDialPulse";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as { rpc: Rpc };
@@ -26,4 +27,13 @@ export async function reportPhoneFailed(reason: string): Promise<boolean> {
   const { data, error } = await client.rpc("galaxy_dialer_phone_failed", { p_reason: reason.slice(0, 120) });
   if (error) return false;
   return !!(data as { switched?: boolean } | null)?.switched;
+}
+
+/** Dial pulse: one cache entry per line, shared by the strip and the quiet-line mover. "" = the agent's lines only. */
+export const pulseKey = (campaign: string) => ["galaxy-dialer", "pulse", campaign] as const;
+
+export async function loadPulse(campaign: string): Promise<DialPulse> {
+  const { data, error } = await client.rpc("galaxy_my_dial_pulse", { p_campaign: campaign || null });
+  if (error) throw new Error(error.message);
+  return (data ?? { ok: false }) as DialPulse;
 }

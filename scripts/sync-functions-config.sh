@@ -290,6 +290,9 @@ PUBLIC_ALLOWLIST=(
   # dialer-hook (MP-311, 2026-12-09): the Galaxy Dialer cannot present a JWT or a header; two keys in
   # the URL, compared in constant time in the handler (403). Reviewed url_token by the security guard.
   "dialer-hook"
+  # dialer-supervise (2026-12-11, PR 415): Live floor; signed-in user JWT checked in the handler
+  # (auth.getUser, 401) plus galaxy_dialer_can_supervise as the caller (403). Reviewed in_handler_gate.
+  "dialer-supervise"
 )
 
 is_public() {

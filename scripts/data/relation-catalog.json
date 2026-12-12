@@ -331,6 +331,8 @@
     "public.deals",
     "public.deleted_leads",
     "public.delivery_attempts",
+    "public.dialer_listen_phones",
+    "public.dialer_supervise_log",
     "public.dialer_weekly_payments",
     "public.discord_deal_ingestion_health",
     "public.discord_deal_ingestion_receipts",

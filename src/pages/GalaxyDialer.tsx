@@ -168,7 +168,7 @@ export default function GalaxyDialer() {
     .sort((a, b) => LEAD_TYPE_CODES.indexOf(parseCampaign(a).type ?? "") - LEAD_TYPE_CODES.indexOf(parseCampaign(b).type ?? ""));
   const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
   const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
-  const note = leadsNote(leads.data, chosen);
+  const note = leadsNote(leads.data, chosen, isAdmin);
 
   const checkReach = () => {
     setReach("checking");
@@ -213,7 +213,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {data?.ok && linesNow.data?.ok && !linesNow.isError ? <GalaxyLeadSupply lines={linesNow.data.lines ?? []} campaign={chosen} assignments={campaigns} /> : null}
+      {isAdmin && data?.ok && linesNow.data?.ok && !linesNow.isError ? <GalaxyLeadSupply lines={linesNow.data.lines ?? []} campaign={chosen} assignments={campaigns} /> : null}
       {live ? <GalaxyDialPulse campaign={chosen} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
@@ -327,7 +327,7 @@ export default function GalaxyDialer() {
                       return (
                         <button key={t} type="button" role="radio" aria-checked={curType === t} onClick={() => setLeadType(t)}
                           className={`galaxy-dialer__type${curType === t ? " is-on" : ""}${n === 0 && leadRows.length ? " is-off" : ""}`}>
-                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length ? <small>{n.toLocaleString("en-US")}</small> : null}
+                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length && n === 0 ? <small>none right now</small> : null}
                         </button>
                       );
                     })}
@@ -352,7 +352,7 @@ export default function GalaxyDialer() {
                       const row = leadRows.find((c) => c.id === id);
                       return (
                         <li key={id} className={`galaxy-dialer__type${id === chosen ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
-                          <b>{campaignLabel(id)}</b>{row ? <small>{row.on ? `${row.leads.toLocaleString("en-US")}${id === chosen ? " · dialing this" : ""}` : "off"}</small> : null}
+                          <b>{campaignLabel(id)}</b>{row ? <small>{row.on ? (id === chosen ? "dialing this" : "on") : "off"}</small> : null}
                         </li>
                       );
                     })}

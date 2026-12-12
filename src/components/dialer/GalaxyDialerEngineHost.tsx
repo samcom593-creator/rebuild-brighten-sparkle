@@ -191,7 +191,7 @@ export default function GalaxyDialerEngineHost() {
         key={`screen-${run.round}`}
         session={line}
         agentName={agentName}
-        leadsNote={leadsNote(leads.data, run.campaign)}
+        leadsNote={leadsNote(leads.data, run.campaign, isAdmin)}
         onRestart={restart}
         engineShown={shown}
         onToggleEngine={() => showEngine(!engineShown)}

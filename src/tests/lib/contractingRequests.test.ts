@@ -76,7 +76,7 @@ describe("contracting request export", () => {
 describe("contracting call list helpers", () => {
   const NOW = Date.parse("2026-10-14T20:00:00Z");
   const call = (o: Partial<CallRow> = {}): CallRow => ({
-    agent_id: "a1", display_name: "Tyler Krejcha", phone: "6025550100", license_states: null, licensed_at: null, start_date: null,
+    agent_id: "a1", display_name: "Tyler Krejcha", phone: "6025550100", instagram_handle: null, license_states: null, licensed_at: null, start_date: null,
     bucket: "to_call", reason: "never_opened", last_opened_at: null, opens: 0, marked_count: 0,
     profile_saved: false, details_saved: false, request_status: null, lifetime_deals: 0, last_sale: null, followup: null, ...o,
   });

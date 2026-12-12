@@ -435,3 +435,31 @@ export function breakStreak(state: StreakState, now: Date): StreakState {
 export function isStreakMilestone(streak: number): boolean {
   return streak > 0 && streak % 5 === 0;
 }
+
+/** owner_speed_to_lead(): applicants in the last N days and how fast a person reached them. */
+export interface SpeedToLead {
+  days: number;
+  applied: number;
+  called: number;
+  waiting: number;
+  within_15: number;
+  median_minutes: number | null;
+}
+
+/** Working minutes as words: "9 working min", "2h 5m of working time". */
+export function workingMinutes(minutes: number): string {
+  const whole = Math.max(0, Math.round(minutes));
+  if (whole < 60) return `${whole} working min`;
+  const rest = whole % 60;
+  return `${Math.floor(whole / 60)}h${rest ? ` ${rest}m` : ""} of working time`;
+}
+
+/** One sentence for the speed-to-lead number. Null when there is nothing to say yet. */
+export function speedToLeadLine(speed: SpeedToLead | null | undefined): string | null {
+  if (!speed || typeof speed.applied !== "number" || typeof speed.called !== "number") return null;
+  if (speed.applied === 0) return "No applicants in this window.";
+  const median = typeof speed.median_minutes === "number" ? `, median ${workingMinutes(speed.median_minutes)}` : "";
+  const waiting = speed.waiting > 0 ? ` ${speed.waiting} still waiting on a first call.` : " Nobody is waiting.";
+  return `${speed.called} of ${speed.applied} applicants called${median}.${waiting}`;
+}
+

@@ -623,8 +623,11 @@ const App = () => (
                     {/* Unified APEX OS destinations. Legacy URLs below remain
                         as redirects so bookmarks keep their filters/query. */}
                     <Route path="/dashboard/recruiting" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><DashboardApplicants /></ProtectedRoute>} />
-                    {/* Call now (2026-12-09): one recruit, one tap to mark the call, next person. Same people as the call list. */}
-                    <Route path="/dashboard/recruiting/call-now" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><RecruitCallNow /></ProtectedRoute>} />
+                    {/* Call now (2026-12-09): one recruit, one tap to mark the call, next person. The page decides who sees what:
+                        applicants for the owner and recruiting staff (same people as the call list), My agents for a team
+                        lead's own downline, and the access message for anyone else. A team lead is known only to the
+                        database (manager flag or mode, not always the manager role), so a role gate here locked 14 of 16 out. */}
+                    <Route path="/dashboard/recruiting/call-now" element={<ProtectedRoute><RecruitCallNow /></ProtectedRoute>} />
                     <Route path="/dashboard/recruiting/pipeline" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><RecruitingPipeline /></ProtectedRoute>} />
                     {/* Licensed agents to bring on (2026-11-12): the Licensed Inbox as a recruiting tab. Staff only, same as before. */}
                     <Route path="/dashboard/recruiting/licensed" element={<ProtectedRoute requireAdmin allowRoles={["va_manager", "va"]}><LicensedInbox /></ProtectedRoute>} />

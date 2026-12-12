@@ -1,3 +1,5 @@
+import { formatPhoneDisplay } from "@/lib/phone";
+
 /**
  * Galaxy Dialer pilot (MP-311). The dialer is a separate server; the portal page frames its agent
  * screen and signs the agent in with a form post, so no password is ever put in a URL.
@@ -723,4 +725,124 @@ export function insightChips(i: LeadCard["insight"]): string[] {
   if (i.ssn_objection) out.push("Pushed back on SSN");
   for (const o of i.other_opportunities ?? []) if (o && o.length <= 60) out.push(o);
   return out.slice(0, 8);
+}
+
+/**
+ * A Sold lead, as the deal form needs it (Sam 12-10: "when an agent clicks sold on lead, should automatically shift into
+ * posting deal, put in the lead information that's already on the lead card"). Kept on the call screen until the deal
+ * is posted or the agent says it was not a sale, because the dialer moves on to the next person the moment Sold saves.
+ */
+export type SoldLead = {
+  /** Same person, same key: the phone's 10 digits, or the dialer's lead id when there is no phone. */
+  key: string;
+  firstName: string;
+  lastName: string;
+  /** As the form shows it, (555) 123-4567. Empty when unknown. */
+  phone: string;
+  /** YYYY-MM-DD or empty. */
+  dob: string;
+  /** A deal lead type label ("Veteran", "FEX", "Mortgage") or empty when the line does not say. */
+  leadSource: string;
+  state: string;
+  /** The dialer's own row for this Sold (dialer_call_log id), once the server has it. "Not a sale" needs it. */
+  callLogId: string | null;
+  soldAt: number;
+};
+
+/** The caller's Sold calls with no deal yet, as galaxy_my_unposted_dialer_sales() returns them. */
+export type UnpostedSale = {
+  id: string; first_name?: string | null; last_name?: string | null; phone10?: string | null; state?: string | null;
+  campaign?: string | null; sold_at?: string | null; date_of_birth?: string | null; lead_type?: string | null;
+};
+
+/** "DANIEL" and "daniel" read as "Daniel"; names already mixed case ("McDonald") stay as typed. */
+export function nameCase(raw: string | null | undefined): string {
+  const s = (raw ?? "").trim().replace(/\s+/g, " ");
+  if (!s || (s !== s.toUpperCase() && s !== s.toLowerCase())) return s;
+  return s.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_, sep: string, c: string) => sep + c.toUpperCase());
+}
+
+/** The deal form's lead type for a dialer line or lead file. Only the plain matches; General and Beneficiary leave it to the agent. */
+export function dealLeadSource(campaign: string | null | undefined, leadFile?: string | null): string {
+  const type = campaign ? parseCampaign(campaign).type : null;
+  if (type === "VET") return "Veteran";
+  if (type === "FEX") return "FEX";
+  if (type === "MTG") return "Mortgage";
+  if (type) return "";
+  const file = (leadFile ?? "").toLowerCase();
+  if (/vet/.test(file)) return "Veteran";
+  if (/mortgage/.test(file)) return "Mortgage";
+  if (/fex|final/.test(file)) return "FEX";
+  return "";
+}
+
+const tenDigits = (raw: string | null | undefined) => (raw ?? "").replace(/\D/g, "").slice(-10);
+const phoneForForm = (ten: string) => (ten.length === 10 ? formatPhoneDisplay(ten) : "");
+
+/** The person on the line as the deal form wants them. What the dialer sent wins; the lead file fills the gaps. */
+export function soldLeadFromCall(lead: DialerLead | null, card: LeadCard | null, now: number = Date.now()): SoldLead | null {
+  if (!lead) return null;
+  const ten = tenDigits(lead.phone_number) || tenDigits(lead.vendor_lead_code) || tenDigits(card?.phone10);
+  const key = ten.length === 10 ? ten : lead.lead_id ? `lead:${lead.lead_id}` : "";
+  if (!key) return null;
+  return {
+    key,
+    firstName: nameCase(lead.first_name),
+    lastName: nameCase(lead.last_name),
+    phone: phoneForForm(ten),
+    dob: birthDateIso(lead.date_of_birth) ?? birthDateIso(card?.lead?.date_of_birth) ?? "",
+    leadSource: dealLeadSource(lead.campaign, card?.lead?.lead_type),
+    state: ((lead.state ?? "").trim() || (card?.lead?.state ?? "").trim()).toUpperCase(),
+    callLogId: null,
+    soldAt: now,
+  };
+}
+
+/** A Sold the server still holds without a deal (another session, another device, or before this screen existed). */
+export function soldLeadFromServer(row: UnpostedSale): SoldLead | null {
+  const ten = tenDigits(row.phone10);
+  const key = ten.length === 10 ? ten : row.id ? `call:${row.id}` : "";
+  if (!key) return null;
+  const at = Date.parse(row.sold_at ?? "");
+  return {
+    key,
+    firstName: nameCase(row.first_name),
+    lastName: nameCase(row.last_name),
+    phone: phoneForForm(ten),
+    dob: birthDateIso(row.date_of_birth) ?? "",
+    leadSource: dealLeadSource(row.campaign, row.lead_type),
+    state: (row.state ?? "").trim().toUpperCase(),
+    callLogId: row.id ?? null,
+    soldAt: Number.isNaN(at) ? 0 : at,
+  };
+}
+
+/**
+ * Every Sold still waiting for its deal, newest first, one per person. The one just tapped (local) keeps what the
+ * call screen knew (birth date from the dialer) and takes the server's row id so "Not a sale" works on it.
+ */
+export function soldLeadsToPost(local: SoldLead[], server: UnpostedSale[] | null | undefined): SoldLead[] {
+  const byKey = new Map<string, SoldLead>();
+  for (const row of server ?? []) {
+    const s = soldLeadFromServer(row);
+    if (s && !byKey.has(s.key)) byKey.set(s.key, s);
+  }
+  for (const l of local) {
+    const known = byKey.get(l.key);
+    byKey.set(l.key, {
+      ...l,
+      dob: l.dob || known?.dob || "",
+      leadSource: l.leadSource || known?.leadSource || "",
+      callLogId: l.callLogId ?? known?.callLogId ?? null,
+    });
+  }
+  return [...byKey.values()].sort((a, b) => b.soldAt - a.soldAt);
+}
+
+/** Under this many seconds on the phone a Sold is almost surely a slip (Zach's 9-second Sold, 12-10): ask first. */
+export const SOLD_CHECK_SECONDS = 30;
+
+/** Ask "did they really buy?" before saving Sold on a call this short. Unknown length: no question. */
+export function soldNeedsCheck(talkSec: number | null | undefined): boolean {
+  return typeof talkSec === "number" && Number.isFinite(talkSec) && talkSec >= 0 && talkSec < SOLD_CHECK_SECONDS;
 }

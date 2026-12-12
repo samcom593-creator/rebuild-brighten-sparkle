@@ -1,3 +1,4 @@
+import { ACCOUNT_RECOVERY_PATH } from "@/lib/accountRecovery";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import "./login-entry.css";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -78,10 +79,10 @@ export default function ResetPassword() {
           {linkInvalid && !recoveryUserId && !done ? (
             <div className="text-center space-y-4">
               <p className="text-sm text-destructive">
-                This reset link is invalid or expired. Request a new one from the login page.
+                This reset link is invalid or expired. You can request a new one.
               </p>
-              <GradientButton type="button" className="w-full" onClick={() => navigate("/login")}>
-                Back to sign in
+              <GradientButton type="button" className="w-full" onClick={() => navigate(ACCOUNT_RECOVERY_PATH)}>
+                Request a new reset link
               </GradientButton>
             </div>
           ) : done ? (

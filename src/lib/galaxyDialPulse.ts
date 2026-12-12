@@ -70,21 +70,18 @@ export function lineStates(ids: readonly string[]): string[] {
   return Array.from(new Set(ids.map(stateOf).filter((s): s is string => !!s))).sort();
 }
 
-/** Ten minutes on Ready with nobody on the line: time to move to another of the agent's states. */
-export const QUIET_MOVE_MS = 10 * 60_000;
+/** Target for one uninterrupted Ready stretch, measured separately for each agent. */
+export const QUIET_MOVE_MS = 30_000;
 
-/**
- * Whether to move now: the agent has been Ready (not on a call, not paused) for 10 straight minutes on this line, and
- * another state line of the same type has leads. Never while on a call, and at most once per 10 minutes.
- */
 export function moveTarget(args: { campaign: string; readySince: number; now: number; lines: readonly DialLine[]; tried: readonly string[] }): string | null {
   const { campaign, readySince, now, lines, tried } = args;
   const current = lines.find(l => l.id === campaign);
-  const wait = current?.on && current.ready === 0 ? 60_000 : QUIET_MOVE_MS;
-  if (now - readySince < wait) return null;
   const type = typeOf(campaign);
-  if (!type) return null;
-  return pickLine(type, lines, [campaign, ...tried]);
+  if (!current || !type || now - readySince < QUIET_MOVE_MS) return null;
+  // Leave a stocked queue only for an assigned line with stronger recent evidence of reaching people.
+  const candidates = !current.on || current.ready === 0 ? lines : lines.filter(l =>
+    l.live10 > 0 && l.dialed10 > 0 && l.live10 / l.dialed10 > current.live10 / Math.max(1, current.dialed10));
+  return pickLine(type, candidates, [campaign, ...tried]);
 }
 
 /** The type part of a state line id (GXAZFEX -> FEX); null for the test and pool lines. */
@@ -92,7 +89,7 @@ export const lineType = typeOf;
 
 /**
  * When the agent's current quiet stretch began: the later of Start, the moment they last went Ready (after a call or a
- * pause), and the last live person the dialer sent them. Ten minutes past it with no one on the line means move.
+ * pause), and the last live person the dialer sent them.
  */
 export function readySinceOf(runAt: number, statusAt: number, recent: readonly { at: number; k: PulseKind }[] | undefined): number {
   const lastLive = (recent ?? []).reduce((m, e) => (e.k === "you" ? Math.max(m, e.at * 1000) : m), 0);

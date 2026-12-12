@@ -980,6 +980,12 @@
   "owner_monday_rollcall_set_states": "jsonb",
   "owner_monday_rollcall_uncached": "jsonb",
   "owner_onboarding_dashboard": "jsonb",
+  "owner_speed_to_lead": "jsonb",
+  "team_call_floor": "jsonb",
+  "team_issue_agent_login_link": "jsonb",
+  "team_log_onboarding_contact": "void",
+  "agent_login_link_resolve": "uuid",
+  "agent_login_link_consume": "boolean",
   "owner_overview_settings": "jsonb",
   "owner_priority_resolve": "boolean",
   "owner_production_worklist": "jsonb",
@@ -30822,6 +30828,106 @@
   "sum_plaque_amounts.total": {
    "candidates": [],
    "body_literals": []
+  },
+  "team_agent_call_contacts.agent_id": {
+    "candidates": [
+      "contracting_intakes.agent_id",
+      "ethos_callsheet_people.agent_id"
+    ],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Profile",
+      "Team lead access required",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
+  "team_agent_call_contacts.has_login": {
+    "candidates": [],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Profile",
+      "Team lead access required",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
+  "team_agent_call_contacts.phone": {
+    "candidates": [
+      "applications.phone",
+      "ethos_callsheet_people.phone",
+      "profiles.phone"
+    ],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Profile",
+      "Team lead access required",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
+  "team_agent_call_contacts.source": {
+    "candidates": [],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Profile",
+      "Team lead access required",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
+  },
+  "team_agent_call_contacts.state": {
+    "candidates": [
+      "applications.state",
+      "profiles.state"
+    ],
+    "body_literals": [
+      "",
+      "22023",
+      "42501",
+      "Application",
+      "Contracting intake",
+      "Ethos call sheet",
+      "Profile",
+      "Team lead access required",
+      "Too many agents in one request",
+      "agent_record",
+      "email",
+      "g",
+      "npn"
+    ]
   },
   "team_dashboard_contact_extras.agent_id": {
    "candidates": [],

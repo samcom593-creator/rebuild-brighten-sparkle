@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { CalendarSyncSection } from "@/components/dashboard/CalendarSyncSection";
 import { IPhoneShortcutsSection } from "@/components/dashboard/IPhoneShortcutsSection";
+import { SignInEmailSettings } from "@/components/dashboard/SignInEmailSettings";
 import { ProfileSettings } from "@/components/dashboard/ProfileSettings";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
@@ -173,6 +174,7 @@ function SecurityControls() {
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not sign out other sessions"),
   });
   return <div className="max-w-3xl space-y-4">
+    <SignInEmailSettings />
     <Section title="Change password" description="Set a new password for signing in with email.">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block text-xs font-medium">New password<Input className="mt-1.5" type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>

@@ -32,6 +32,8 @@ import {
   sendDialerCommand,
   insightChips,
   callFirstLine,
+  profileFacts,
+  profileNotes,
   soldLeadFromCall,
   soldNeedsCheck,
   nameCase,
@@ -535,7 +537,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
   const leadKind = leadTypeLabel(info?.lead_type) ?? (lead?.campaign ? LEAD_TYPES[parseCampaign(lead.campaign).type ?? ""] ?? null : null);
   const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
-  const knownChips = useMemo(() => insightChips(card.data?.insight ?? null), [card.data]);
+  // Every past conversation combined (Sam 12-11); the newest call alone while the server is on the older card.
+  const knownChips = useMemo(() => insightChips(card.data?.profile ?? card.data?.insight ?? null), [card.data]);
+  const knownFacts = useMemo(() => profileFacts(card.data?.profile ?? null), [card.data]);
+  const knownNotes = useMemo(() => profileNotes(card.data?.profile ?? null), [card.data]);
   const askHelper = async (h: Helper) => {
     const { data, error } = await db.rpc("galaxy_dialer_merge_ask", { p_agent: h.agent_id, p_lead_first: firstName || null, p_lead_state: stateCode || null });
     const id = error ? undefined : (data as { ok?: boolean; id?: string } | null)?.id;
@@ -778,10 +783,17 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 <div className="gcs__tile gcs__tile--wide"><dt>Address</dt><dd className="gcs__tile-small">{street}<small>{[place, zip].filter(Boolean).join(" ")}</small></dd></div>
               ) : null}
             </dl>
-            {knownChips.length || card.data?.insight?.summary ? (
-              <section className="gcs__known" aria-label="From a past conversation">
-                <b>From a past conversation</b>
-                {card.data?.insight?.summary ? <p>{card.data.insight.summary}</p> : null}
+            {knownChips.length || knownFacts.length || knownNotes.length || card.data?.insight?.summary ? (
+              <section className="gcs__known" aria-label="What we know about them">
+                <b>What we know about them</b>
+                {knownFacts.length ? (
+                  <dl className="gcs__known-facts">
+                    {knownFacts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+                  </dl>
+                ) : null}
+                {knownNotes.length
+                  ? knownNotes.map((n, i) => <p key={`${i}-${n.when}`}>{n.when ? <small>{n.when}</small> : null}{n.text}</p>)
+                  : card.data?.insight?.summary ? <p>{card.data.insight.summary}</p> : null}
                 {knownChips.length ? <ul>{knownChips.map((c) => <li key={c}>{c}</li>)}</ul> : null}
               </section>
             ) : null}

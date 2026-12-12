@@ -136,14 +136,19 @@ it("closes an already-open admin workspace when its renewed server admission req
   mountAuth();
   await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"));
   vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: false, error: null }) } as never);
-  window.dispatchEvent(new Event("focus"));
-  await waitFor(() => expect(screen.getByTestId("training-pending")).toHaveTextContent("yes"));
+  // The recheck starts listening one render after the roles land, and its first read loads the client on demand.
+  // On a busy runner one focus event could be lost, or the answer could take longer than the default second
+  // (this failed on main and on an unrelated branch on 2026-12-09). Come back to the tab until it takes.
+  await waitFor(() => {
+    if (screen.getByTestId("training-pending").textContent !== "yes") window.dispatchEvent(new Event("focus"));
+    expect(screen.getByTestId("training-pending")).toHaveTextContent("yes");
+  }, { timeout: 5_000 });
   expect(screen.getByTestId("isAdmin")).toHaveTextContent("no");
   vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: true, error: null }) } as never);
   window.dispatchEvent(new StorageEvent("storage", { key: "galaxy-training-finished" }));
-  await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"));
+  await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"), { timeout: 5_000 });
   expect(screen.getByTestId("training-pending")).toHaveTextContent("no");
-});
+}, 15_000);
 
 describe("useAuth — provider guard", () => {
   it("throws descriptive error when used outside AuthProvider", () => {

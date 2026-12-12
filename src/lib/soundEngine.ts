@@ -13,7 +13,7 @@ let removeGestures: (() => void) | null = null;
 let removePreference: (() => void) | null = null;
 const voices = new Set<Voice>();
 const announcerCalls = {
-  deal: ["Goooooal! He scores!", "Gooooooal!", "What a goal!"],
+  deal: ["GOOOOAL! He scores!", "GOAL! What a finish!", "He shoots, he scores!"],
   share: ["What an assist! Shared deal!", "Teamwork! Shared deal!", "Assist and the score!"],
 } as const;
 const lastCall = { deal: -1, share: -1 };
@@ -266,15 +266,22 @@ function playDealCheer(ctx: AudioContext): void {
     { freq: 330, to: 690, at: 0.18, dur: 0.75, type: "triangle", gain: 0.03 },
     { freq: 420, to: 820, at: 0.24, dur: 0.6, type: "sine", gain: 0.035 },
   ], "deal");
+  // Air horn: two detuned saws, the stadium signature of a goal (Sam, 2026-12-08: "GOAL, he scores").
+  playNotes(ctx, [
+    { freq: 233, to: 229, at: 0.05, dur: 0.9, type: "sawtooth", gain: 0.03 },
+    { freq: 236, to: 231, at: 0.05, dur: 0.9, type: "sawtooth", gain: 0.03 },
+    { freq: 233, to: 229, at: 1.15, dur: 1.2, type: "sawtooth", gain: 0.03 },
+    { freq: 236, to: 231, at: 1.15, dur: 1.2, type: "sawtooth", gain: 0.03 },
+  ], "deal");
   const buffer = noise(ctx, 0.4);
-  for (const at of [0, ...Array.from({ length: 10 }, (_, i) => 0.12 + i * 0.34)]) {
+  for (const at of [0, ...Array.from({ length: 24 }, (_, i) => 0.12 + i * 0.34)]) {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.value = at === 0 ? 2100 : 1300;
     filter.Q.value = 0.7;
-    schedule(ctx, source, at, at === 0 ? 0.06 : 0.36, at === 0 ? 0.15 : 0.06 + 0.04 * Math.sin(Math.min(at, 3.5) / 3.5 * Math.PI), [filter], "deal");
+    schedule(ctx, source, at, at === 0 ? 0.06 : 0.36, at === 0 ? 0.15 : 0.05 + 0.05 * Math.sin(Math.min(at, 8.2) / 8.2 * Math.PI), [filter], "deal");
   }
   announce("deal");
 }
@@ -285,7 +292,8 @@ export function playSoundEffect(kind: SoundType): void {
   try {
     if ((!context || context.state !== "running") && hasActiveGesture()) void unlockSoundFromGesture();
     const ctx = context;
-    if (!ctx || ctx.state !== "running" || voices.size > 40) return;
+    // The stadium cheer schedules ~37 voices over 8 s (2026-12-08); the cap keeps a run of wins from piling up unbounded.
+    if (!ctx || ctx.state !== "running" || voices.size > 120) return;
     if (kind === "deal") playDealCheer(ctx);
     else if (kind === "share") playShareCheer(ctx);
     else playNotes(ctx, RECIPES[kind], kind);

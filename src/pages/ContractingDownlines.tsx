@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ShareLinkRow } from "@/components/team/ShareLinkRow";
+import { TeamNameCard } from "@/components/team/TeamNameCard";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
 import { EmailTypoHint } from "@/components/ui/email-typo-hint";
@@ -80,7 +82,9 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const [confirmAdd, setConfirmAdd] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const joinUrl = actor?.ref_slug ? `${PUBLIC_SITE}/contract/${encodeURIComponent(actor.ref_slug)}` : null;
-  const options = useMemo(() => levelOptions(actor?.cap_pct, actor?.default_pct ?? 60), [actor?.cap_pct, actor?.default_pct]);
+  // Dec 8 2026 (Sam): pick anything; the server writes anything at or above your own level at 5% below it.
+  const options = useMemo(() => levelOptions(null, actor?.default_pct ?? 60), [actor?.default_pct]);
+  const belowYou = actor?.cap_pct != null ? Math.max(60, actor.cap_pct - 5) : null;
 
   // ── 1. The one link ─────────────────────────────────────────────────────────────────────────
   const [mgn, setMgn] = useState<string | null>(null);
@@ -94,6 +98,11 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       else toast.error(r.data?.error ?? r.error ?? "Not saved.");
     } finally { setSavingLink(false); }
   };
+  const noteReview = (v: Verdict | null | undefined) => {
+    for (const r of ((v as { review?: Array<{ code: string; message: string }> } | null)?.review ?? [])) {
+      if (r.code === "comp_set_below_upline" || r.code === "contracted_under_owner") toast.message(r.message, { duration: 9000 });
+    }
+  };
   const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); toast.success(`${what} copied.`); } catch { toast.error("Could not copy. Select and copy it by hand."); } };
 
   // ── 2. Add one ──────────────────────────────────────────────────────────────────────────────
@@ -103,10 +112,11 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const [oneLic, setOneLic] = useState(false);
   const [oneEo, setOneEo] = useState(false);
   const [oneReason, setOneReason] = useState("");
+  const [oneNote, setOneNote] = useState("");
   const [oneConfirmDown, setOneConfirmDown] = useState(false);
   const [oneVerdict, setOneVerdict] = useState<Verdict | null>(null);
   const [oneBusy, setOneBusy] = useState<"check" | "submit" | null>(null);
-  const oneRow = (): DownlineRow => ({ row_key: "one", ...one, phone: one.phone, npn: one.npn.replace(/\D/g, ""), comp_pct: oneComp ? Number(oneComp) : null, request_type: oneType, license_attested: oneLic, eo_attested: oneEo, reason: oneReason || undefined, confirm_downgrade: oneConfirmDown });
+  const oneRow = (): DownlineRow => ({ row_key: "one", ...one, phone: one.phone, npn: one.npn.replace(/\D/g, ""), comp_pct: oneComp ? Number(oneComp) : null, request_type: oneType, license_attested: oneLic, eo_attested: oneEo, reason: oneReason || undefined, note: oneNote.trim() || undefined, confirm_downgrade: oneConfirmDown });
   const checkOne = async () => { setOneBusy("check"); try { const r = await contractingDownlines.verdict([oneRow()]); setOneVerdict(r.data?.results?.[0] ?? { ok: false, verdict: "error", message: r.error ?? "Could not check." }); } finally { setOneBusy(null); } };
   const submitOne = async () => {
     setOneBusy("submit");
@@ -114,7 +124,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       const r = await contractingDownlines.submit([oneRow()]);
       const v = r.data?.results?.[0] ?? { ok: false, verdict: "error" as const, message: r.error ?? "Not saved." };
       setOneVerdict(v);
-      if (v.ok) { toast.success(`${one.first_name} ${one.last_name} saved at ${pctLabel(v.comp_pct)}${actor?.is_admin ? ` · ${ADVANCE_TIER}` : ""}${v.delivery === "queued" ? " · queued for Ethos" : ""}.`); setOne(EMPTY); setOneComp(""); setOneLic(false); setOneEo(false); setOneReason(""); setOneConfirmDown(false); void qc.invalidateQueries({ queryKey: ["contracting-downlines"] }); }
+      noteReview(v);
+      if (v.ok) { toast.success(`${one.first_name} ${one.last_name} saved at ${pctLabel(v.comp_pct)}${actor?.is_admin ? ` · ${ADVANCE_TIER}` : ""}${v.delivery === "queued" ? " · queued for Ethos" : ""}.`); setOne(EMPTY); setOneComp(""); setOneLic(false); setOneEo(false); setOneReason(""); setOneNote(""); setOneConfirmDown(false); void qc.invalidateQueries({ queryKey: ["contracting-downlines"] }); }
       else toast.error(v.message ?? VERDICT_COPY[v.verdict]?.label ?? "Not saved.");
     } finally { setOneBusy(null); }
   };
@@ -253,10 +264,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           {recruitUrl ? (
             <div className="space-y-2">
               <Input readOnly value={recruitUrl} className="h-10 font-mono text-xs" aria-label="Your recruiting link" />
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" className="h-10" onClick={() => void copy(recruitUrl, "Recruiting link")}><ClipboardCopy className="mr-1 h-4 w-4" aria-hidden /> Copy</Button>
-                <Button asChild type="button" variant="ghost" className="h-10"><Link to="/dashboard/recruiting">See applicants</Link></Button>
-              </div>
+              <ShareLinkRow url={recruitUrl} what="recruiting link" message="Apply to join my team at Galaxy Financial here:" />
+              <Button asChild type="button" variant="ghost" className="h-10"><Link to="/dashboard/recruiting">See applicants</Link></Button>
             </div>
           ) : recruitQ.isLoading ? <p className="text-xs text-muted-foreground" role="status">Loading your link…</p> : recruitQ.isError ? <p className="text-xs text-destructive" role="alert">Your recruiting link did not load. <button type="button" className="underline" onClick={() => void recruitQ.refetch()}>Try again</button></p> : <p className="text-xs text-destructive">Your recruiting link is not set up. Ask an admin.</p>}
         </li>
@@ -267,10 +276,11 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           {joinUrl ? (
             <div className="space-y-2">
               <Input readOnly value={joinUrl} className="h-10 font-mono text-xs" aria-label="Your contracting join link" />
-              <Button type="button" variant="outline" className="h-10" onClick={() => void copy(joinUrl, "Contracting join link")}><ClipboardCopy className="mr-1 h-4 w-4" aria-hidden /> Copy contracting join link</Button>
+              <ShareLinkRow url={joinUrl} what="contracting join link" message="You are hired. Open this link, enter your details, and your contracting starts:" />
             </div>
           ) : <p className="text-xs text-destructive">Your agent record has no link slug yet. Ask an admin.</p>}
-          <p className="text-xs text-muted-foreground">Licensed: {actor.default_pct}%{actor.is_admin ? ` · ${ADVANCE_TIER}` : ""}. Unlicensed: licensing first.</p>
+          <p className="text-xs text-muted-foreground">Pick any comp for your agent. Anything at or above your own level{actor.cap_pct != null ? ` (${actor.cap_pct}%)` : ""} is written at 5% below you{belowYou != null ? ` (${belowYou}%)` : ""}; the default is {actor.default_pct}%{actor.is_admin ? ` · ${ADVANCE_TIER}` : ""}. Unlicensed hires get licensed first and still show on your team.</p>
+          <p className="text-xs text-muted-foreground">Not Ethos-contracted yet? Your hire is contracted directly under Samuel James and still counts on your team.</p>
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -286,6 +296,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           {actor.is_admin ? <Button asChild variant="ghost" className="h-10"><Link to="/dashboard/contracting/documents">View writing numbers</Link></Button> : null}
         </li>
       </ol>}
+      {!contracts && <TeamNameCard />}
       {contracts && joinUrl && <div className="flex flex-wrap items-center gap-2">
         <Input readOnly aria-label="Your contracting join link" value={joinUrl} className="max-w-lg" />
         <Button variant="outline" onClick={() => void copy(joinUrl, "Contracting link")}>Copy contracting link</Button>
@@ -323,6 +334,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
               <div className="space-y-2">
                 <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4" checked={oneConfirmDown} onChange={(e) => setOneConfirmDown(e.target.checked)} /><span>Yes, lower {oneVerdict.existing_name ?? "them"} from {oneVerdict.current_pct}% to {oneVerdict.proposed_pct}%.</span></label>
                 <Input placeholder="Reason (required to lower a level)" className="h-11" value={oneReason} onChange={(e) => setOneReason(e.target.value)} />
+                <Textarea placeholder="Comment for your agent or MGN (optional, anything you want)" className="min-h-[2.75rem]" maxLength={500} value={oneNote} onChange={(e) => setOneNote(e.target.value)} aria-label="Comment for your agent" />
               </div>
             ) : null}
           </div>

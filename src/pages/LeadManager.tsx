@@ -813,6 +813,7 @@ function LeadAssignmentWorkspace() {
         <Button asChild className="h-11"><a href="#drop-lead-pack">Go to drop form</a></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/consumer-import">Import consumers</Link></Button>
+        {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/dashboard/client-service?intent=policy">Galaxy policy review requests</Link></Button>}
         {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
       </div>
 

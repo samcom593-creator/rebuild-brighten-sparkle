@@ -1,3 +1,5 @@
+import { formatPhoneDisplay } from "@/lib/phone";
+
 /**
  * Galaxy Dialer pilot (MP-311). The dialer is a separate server; the portal page frames its agent
  * screen and signs the agent in with a form post, so no password is ever put in a URL.
@@ -259,8 +261,34 @@ export type DialerCommand =
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
+/**
+ * The dialer reads a call-back time on its own clock, Eastern (server time). This used the browser's zone, so an Arizona
+ * agent's "call back at 3" landed at 1 PM their time, two hours early (12-11: Zach's 12:49 call-back was saved at 14:47).
+ */
+const DIALER_ZONE = "America/New_York";
 export function dialerDateTime(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}+${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: DIALER_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}+${p.hour}:${p.minute}:00`;
+}
+
+/**
+ * One row of "Call these first" (public.galaxy_my_call_first): the agent's own call-back that came due, or a warm lead
+ * (somebody already talked to them; Sam 12-11: leads with client data go to the agents who close the most).
+ */
+export type CallFirstItem = {
+  id: string; kind: "callback" | "warm"; phone10: string;
+  first_name?: string | null; state?: string | null; reason?: string | null; due_at?: string | null;
+};
+
+/** The name to show (empty when unknown; the screen shows the number then) and why this person is first. */
+export function callFirstLine(i: CallFirstItem): { name: string; why: string } {
+  const reason = (i.reason ?? "").trim().slice(0, 90);
+  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || "Talked with us before";
+  return { name: nameCase(i.first_name), why };
 }
 
 /** The form fields for one order to the dialer. The login rides in the body, never in a URL. */
@@ -409,6 +437,19 @@ export type LeadCard = {
   } | null;
   /** Calls on this number in the Galaxy Dialer. */
   galaxy?: { calls?: number | null; last_at?: string | null; last_result?: string | null; dnc_at?: string | null; sold_at?: string | null } | null;
+  /** Every recorded conversation with this number combined (Sam 12-11: the profile builds with each call). */
+  profile?: LeadProfile | null;
+};
+
+/** galaxy_my_dialer_lead_card().profile: each fact is the newest one said, a flag is true if any call said it. */
+export type LeadProfile = {
+  talks?: number | null; last_at?: string | null;
+  approval_status?: "approved" | "declined" | "pending" | null;
+  mortgage_protection?: boolean; spouse_coverage?: boolean; price_objection?: boolean; bank_objection?: boolean; ssn_objection?: boolean;
+  existing_coverage?: string | null; beneficiary?: string | null; address?: string | null; age?: string | null; health?: string | null;
+  budget?: string | null; best_time?: string | null; wants?: string | null;
+  other_opportunities?: string[] | null; pushback?: string[] | null;
+  notes?: { at?: string | null; text?: string | null }[] | null;
 };
 
 /** The zone most of each state keeps. Enough to tell an agent what time it is for the person they are talking to. */
@@ -571,17 +612,22 @@ export type LeadsNote = { empty: boolean; text: string };
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-/** What to tell someone about the leads in the campaign they picked. Null while the count is unknown or too old to trust. */
-export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string): LeadsNote | null {
+/**
+ * What to tell someone about the leads in the campaign they picked. Null while the count is unknown or too old to trust.
+ * Sam 12-12: "dont show lead counts to agents". Only the owner (`showCounts`) sees numbers; agents get the same
+ * meaning in words.
+ */
+export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string, showCounts = false): LeadsNote | null {
   if (!leads || !leads.ok || !leads.fresh) return null;
   const row = leads.campaigns.find((c) => c.id === campaign);
   if (!row) return null;
   const where = campaignLabel(campaign);
   if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
-  if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
+  if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
-  if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  return { empty: true, text: `${count(row.leads)} leads loaded in ${where}, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.` };
+  if (row.leads === 1 && showCounts) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
+  const loaded = showCounts ? `${count(row.leads)} leads loaded in ${where}, ready to go.` : `Leads are loaded in ${where}, ready to go.`;
+  return { empty: true, text: `${loaded} Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.` };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
@@ -709,8 +755,8 @@ export function countAge(takenAt: string | null, now: number): string {
 }
 
 
-/** The facts a past conversation gave us, as short plain chips for the call screen. */
-export function insightChips(i: LeadCard["insight"]): string[] {
+/** The facts past conversations gave us, as short plain chips for the call screen (all calls combined, or the newest one). */
+export function insightChips(i: LeadCard["insight"] | LeadProfile | null | undefined): string[] {
   if (!i) return [];
   const out: string[] = [];
   if (i.approval_status === "approved") out.push("Carrier approved them before");
@@ -723,4 +769,155 @@ export function insightChips(i: LeadCard["insight"]): string[] {
   if (i.ssn_objection) out.push("Pushed back on SSN");
   for (const o of i.other_opportunities ?? []) if (o && o.length <= 60) out.push(o);
   return out.slice(0, 8);
+}
+
+const PROFILE_FACTS: [keyof LeadProfile, string][] = [
+  ["existing_coverage", "Has now"], ["wants", "Wants"], ["beneficiary", "Beneficiary"], ["health", "Health"],
+  ["budget", "Budget"], ["best_time", "Best time"], ["age", "Age they said"], ["address", "Address they gave"],
+];
+
+/** The profile's named facts as label/value rows, only the ones somebody heard, plus their pushback in their words. */
+export function profileFacts(p: LeadProfile | null | undefined): { label: string; value: string }[] {
+  if (!p) return [];
+  const out: { label: string; value: string }[] = [];
+  for (const [key, label] of PROFILE_FACTS) {
+    const v = p[key];
+    const s = typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+    if (s) out.push({ label, value: s.length > 140 ? `${s.slice(0, 139)}…` : s });
+  }
+  const said = (p.pushback ?? []).map((w) => (w ?? "").trim()).filter((w) => w && w.length <= 80).slice(0, 3);
+  if (said.length) out.push({ label: "Their pushback", value: said.map((w) => `"${w}"`).join(" · ") });
+  return out;
+}
+
+/** The newest call summaries (up to three), each with the day it was said. */
+export function profileNotes(p: LeadProfile | null | undefined): { when: string; text: string }[] {
+  return (p?.notes ?? [])
+    .map((n) => ({ at: n?.at ? new Date(n.at) : null, text: (n?.text ?? "").trim() }))
+    .filter((n) => n.text)
+    .slice(0, 3)
+    .map((n) => ({
+      when: n.at && !Number.isNaN(n.at.getTime()) ? n.at.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" }) : "",
+      text: n.text,
+    }));
+}
+
+/**
+ * A Sold lead, as the deal form needs it (Sam 12-10: "when an agent clicks sold on lead, should automatically shift into
+ * posting deal, put in the lead information that's already on the lead card"). Kept on the call screen until the deal
+ * is posted or the agent says it was not a sale, because the dialer moves on to the next person the moment Sold saves.
+ */
+export type SoldLead = {
+  /** Same person, same key: the phone's 10 digits, or the dialer's lead id when there is no phone. */
+  key: string;
+  firstName: string;
+  lastName: string;
+  /** As the form shows it, (555) 123-4567. Empty when unknown. */
+  phone: string;
+  /** YYYY-MM-DD or empty. */
+  dob: string;
+  /** A deal lead type label ("Veteran", "FEX", "Mortgage") or empty when the line does not say. */
+  leadSource: string;
+  state: string;
+  /** The dialer's own row for this Sold (dialer_call_log id), once the server has it. "Not a sale" needs it. */
+  callLogId: string | null;
+  soldAt: number;
+};
+
+/** The caller's Sold calls with no deal yet, as galaxy_my_unposted_dialer_sales() returns them. */
+export type UnpostedSale = {
+  id: string; first_name?: string | null; last_name?: string | null; phone10?: string | null; state?: string | null;
+  campaign?: string | null; sold_at?: string | null; date_of_birth?: string | null; lead_type?: string | null;
+};
+
+/** "DANIEL" and "daniel" read as "Daniel"; names already mixed case ("McDonald") stay as typed. */
+export function nameCase(raw: string | null | undefined): string {
+  const s = (raw ?? "").trim().replace(/\s+/g, " ");
+  if (!s || (s !== s.toUpperCase() && s !== s.toLowerCase())) return s;
+  return s.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_, sep: string, c: string) => sep + c.toUpperCase());
+}
+
+/** The deal form's lead type for a dialer line or lead file. Only the plain matches; General and Beneficiary leave it to the agent. */
+export function dealLeadSource(campaign: string | null | undefined, leadFile?: string | null): string {
+  const type = campaign ? parseCampaign(campaign).type : null;
+  if (type === "VET") return "Veteran";
+  if (type === "FEX") return "FEX";
+  if (type === "MTG") return "Mortgage";
+  if (type) return "";
+  const file = (leadFile ?? "").toLowerCase();
+  if (/vet/.test(file)) return "Veteran";
+  if (/mortgage/.test(file)) return "Mortgage";
+  if (/fex|final/.test(file)) return "FEX";
+  return "";
+}
+
+const tenDigits = (raw: string | null | undefined) => (raw ?? "").replace(/\D/g, "").slice(-10);
+const phoneForForm = (ten: string) => (ten.length === 10 ? formatPhoneDisplay(ten) : "");
+
+/** The person on the line as the deal form wants them. What the dialer sent wins; the lead file fills the gaps. */
+export function soldLeadFromCall(lead: DialerLead | null, card: LeadCard | null, now: number = Date.now()): SoldLead | null {
+  if (!lead) return null;
+  const ten = tenDigits(lead.phone_number) || tenDigits(lead.vendor_lead_code) || tenDigits(card?.phone10);
+  const key = ten.length === 10 ? ten : lead.lead_id ? `lead:${lead.lead_id}` : "";
+  if (!key) return null;
+  return {
+    key,
+    firstName: nameCase(lead.first_name),
+    lastName: nameCase(lead.last_name),
+    phone: phoneForForm(ten),
+    dob: birthDateIso(lead.date_of_birth) ?? birthDateIso(card?.lead?.date_of_birth) ?? "",
+    leadSource: dealLeadSource(lead.campaign, card?.lead?.lead_type),
+    state: ((lead.state ?? "").trim() || (card?.lead?.state ?? "").trim()).toUpperCase(),
+    callLogId: null,
+    soldAt: now,
+  };
+}
+
+/** A Sold the server still holds without a deal (another session, another device, or before this screen existed). */
+export function soldLeadFromServer(row: UnpostedSale): SoldLead | null {
+  const ten = tenDigits(row.phone10);
+  const key = ten.length === 10 ? ten : row.id ? `call:${row.id}` : "";
+  if (!key) return null;
+  const at = Date.parse(row.sold_at ?? "");
+  return {
+    key,
+    firstName: nameCase(row.first_name),
+    lastName: nameCase(row.last_name),
+    phone: phoneForForm(ten),
+    dob: birthDateIso(row.date_of_birth) ?? "",
+    leadSource: dealLeadSource(row.campaign, row.lead_type),
+    state: (row.state ?? "").trim().toUpperCase(),
+    callLogId: row.id ?? null,
+    soldAt: Number.isNaN(at) ? 0 : at,
+  };
+}
+
+/**
+ * Every Sold still waiting for its deal, newest first, one per person. The one just tapped (local) keeps what the
+ * call screen knew (birth date from the dialer) and takes the server's row id so "Not a sale" works on it.
+ */
+export function soldLeadsToPost(local: SoldLead[], server: UnpostedSale[] | null | undefined): SoldLead[] {
+  const byKey = new Map<string, SoldLead>();
+  for (const row of server ?? []) {
+    const s = soldLeadFromServer(row);
+    if (s && !byKey.has(s.key)) byKey.set(s.key, s);
+  }
+  for (const l of local) {
+    const known = byKey.get(l.key);
+    byKey.set(l.key, {
+      ...l,
+      dob: l.dob || known?.dob || "",
+      leadSource: l.leadSource || known?.leadSource || "",
+      callLogId: l.callLogId ?? known?.callLogId ?? null,
+    });
+  }
+  return [...byKey.values()].sort((a, b) => b.soldAt - a.soldAt);
+}
+
+/** Under this many seconds on the phone a Sold is almost surely a slip (Zach's 9-second Sold, 12-10): ask first. */
+export const SOLD_CHECK_SECONDS = 30;
+
+/** Ask "did they really buy?" before saving Sold on a call this short. Unknown length: no question. */
+export function soldNeedsCheck(talkSec: number | null | undefined): boolean {
+  return typeof talkSec === "number" && Number.isFinite(talkSec) && talkSec >= 0 && talkSec < SOLD_CHECK_SECONDS;
 }

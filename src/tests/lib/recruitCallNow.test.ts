@@ -195,3 +195,22 @@ describe("applied ago", () => {
     expect(appliedAgo(null, NOW)).toBe("date unknown");
   });
 });
+
+describe("speed to lead wording", () => {
+  it("says how many were called, the median in working time, and who is still waiting", async () => {
+    const { speedToLeadLine, workingMinutes } = await import("@/lib/recruitCallNow");
+    expect(speedToLeadLine({ days: 7, applied: 15, called: 3, waiting: 12, within_15: 1, median_minutes: 9 }))
+      .toBe("3 of 15 applicants called, median 9 working min. 12 still waiting on a first call.");
+    expect(speedToLeadLine({ days: 7, applied: 4, called: 4, waiting: 0, within_15: 4, median_minutes: 125 }))
+      .toBe("4 of 4 applicants called, median 2h 5m of working time. Nobody is waiting.");
+    expect(workingMinutes(60)).toBe("1h of working time");
+  });
+
+  it("leaves the median out when nobody has been called, and says nothing when there is no answer", async () => {
+    const { speedToLeadLine } = await import("@/lib/recruitCallNow");
+    expect(speedToLeadLine({ days: 7, applied: 15, called: 0, waiting: 15, within_15: 0, median_minutes: null }))
+      .toBe("0 of 15 applicants called. 15 still waiting on a first call.");
+    expect(speedToLeadLine({ days: 7, applied: 0, called: 0, waiting: 0, within_15: 0, median_minutes: null })).toBe("No applicants in this window.");
+    expect(speedToLeadLine(null)).toBeNull();
+  });
+});

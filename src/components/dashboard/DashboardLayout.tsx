@@ -1,3 +1,4 @@
+import "@/styles/dashboard-motion.css";
 import { ReactNode } from "react";
 import { SidebarLayout } from "@/components/layout/SidebarLayout";
 

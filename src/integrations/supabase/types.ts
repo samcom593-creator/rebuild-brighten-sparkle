@@ -210693,6 +210693,11 @@ export type Database = {
         Args: { p_agent_ids: string[] }
         Returns: { agent_id: string; phone: string | null; state: string | null; source: string | null; has_login: boolean | null }[]
       }
+      owner_speed_to_lead: { Args: { p_days?: number }; Returns: Json }
+      team_agent_call_contacts: { Args: { p_agent_ids: string[] }; Returns: { agent_id: string; phone: string | null; state: string | null; source: string | null; has_login: boolean | null }[] }
+      team_call_floor: { Args: never; Returns: Json }
+      team_issue_agent_login_link: { Args: { p_agent_id: string }; Returns: Json }
+      team_log_onboarding_contact: { Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }; Returns: undefined }
       owner_log_onboarding_contact: {
         Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }
         Returns: undefined
@@ -211347,7 +211352,9 @@ export type Database = {
         }
         Returns: Json
       }
+      my_team_name_status: { Args: Record<PropertyKey, never>; Returns: Json }
       set_my_mgn_link: { Args: { p_url: string }; Returns: Json }
+      set_my_team_name: { Args: { p_name: string }; Returns: Json }
       set_owner_overview_settings: {
         Args: {
           p_enabled?: boolean

@@ -8,6 +8,7 @@ import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
 import { GalaxyLiveFloor, loadCanSupervise } from "@/components/dialer/GalaxyLiveFloor";
+import { GalaxyLeadSupply } from "@/components/dialer/GalaxyLeadSupply";
 import { GalaxyDialPulse } from "@/components/dialer/GalaxyDialPulse";
 import { lineStates, lineTypes, pickLine } from "@/lib/galaxyDialPulse";
 import "@/styles/galaxy-dialer-more.css";
@@ -123,7 +124,7 @@ export default function GalaxyDialer() {
 
   const data = session.data;
   // The dialer's own count of leads in this person's campaigns, refreshed each minute.
-  const leads = useQuery({ queryKey: MY_DIALER_LEADS_KEY, queryFn: loadMyDialerLeads, enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
+  const leads = useQuery({ queryKey: [...MY_DIALER_LEADS_KEY, user?.id], queryFn: loadMyDialerLeads, enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
   const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
   // Until the agent picks, start on the line with the most leads ready to ring, then the most loaded.
   const leadRows = leads.data?.ok ? leads.data.campaigns : [];
@@ -148,7 +149,7 @@ export default function GalaxyDialer() {
   // dialer host moves them to their next state after 10 quiet minutes.
   const pool = campaigns.includes("GXPOOL");
   const agentPicks = !isAdmin && !pool;
-  const linesNow = useQuery({ queryKey: pulseKey(""), queryFn: () => loadPulse(""), enabled: !!data?.ok && agentPicks && !run, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
+  const linesNow = useQuery({ queryKey: [...pulseKey(""), user?.id], queryFn: () => loadPulse(""), enabled: !!data?.ok && !pool, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
   const types = lineTypes(campaigns, LEAD_TYPE_CODES);
   const [leadType, setLeadType] = useState("");
   const bestType = parseCampaign(best ?? "").type ?? "";
@@ -167,7 +168,7 @@ export default function GalaxyDialer() {
     .sort((a, b) => LEAD_TYPE_CODES.indexOf(parseCampaign(a).type ?? "") - LEAD_TYPE_CODES.indexOf(parseCampaign(b).type ?? ""));
   const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
   const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
-  const note = leadsNote(leads.data, chosen);
+  const note = leadsNote(leads.data, chosen, isAdmin);
 
   const checkReach = () => {
     setReach("checking");
@@ -212,6 +213,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
+      {isAdmin && data?.ok && linesNow.data?.ok && !linesNow.isError ? <GalaxyLeadSupply lines={linesNow.data.lines ?? []} campaign={chosen} assignments={campaigns} /> : null}
       {live ? <GalaxyDialPulse campaign={chosen} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
@@ -325,7 +327,7 @@ export default function GalaxyDialer() {
                       return (
                         <button key={t} type="button" role="radio" aria-checked={curType === t} onClick={() => setLeadType(t)}
                           className={`galaxy-dialer__type${curType === t ? " is-on" : ""}${n === 0 && leadRows.length ? " is-off" : ""}`}>
-                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length ? <small>{n.toLocaleString("en-US")}</small> : null}
+                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length && n === 0 ? <small>none right now</small> : null}
                         </button>
                       );
                     })}
@@ -350,7 +352,7 @@ export default function GalaxyDialer() {
                       const row = leadRows.find((c) => c.id === id);
                       return (
                         <li key={id} className={`galaxy-dialer__type${id === chosen ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
-                          <b>{campaignLabel(id)}</b>{row ? <small>{row.on ? `${row.leads.toLocaleString("en-US")}${id === chosen ? " · dialing this" : ""}` : "off"}</small> : null}
+                          <b>{campaignLabel(id)}</b>{row ? <small>{row.on ? (id === chosen ? "dialing this" : "on") : "off"}</small> : null}
                         </li>
                       );
                     })}

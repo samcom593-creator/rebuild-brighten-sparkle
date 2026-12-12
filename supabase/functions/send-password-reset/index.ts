@@ -19,9 +19,13 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    const { email, type } = await req.json();
+    const { email, type, targetUserId } = await req.json();
+    const reply = (body: Record<string, unknown>, status: number) =>
+      new Response(JSON.stringify(body), {
+        status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
 
-    if (!email) {
+    if (typeof email !== "string" || !email.trim()) {
       return new Response(
         JSON.stringify({ error: "Email is required" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -35,6 +39,25 @@ const handler = async (req: Request): Promise<Response> => {
     );
 
     const normalizedEmail = email.toLowerCase().trim();
+    if (targetUserId !== undefined) {
+      if (type !== "reset" || typeof targetUserId !== "string" ||
+          !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+        return reply({ error: "Select a valid account to reset." }, 400);
+      }
+      const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
+      if (!token) return reply({ error: "Sign in as an administrator." }, 401);
+      const { data: { user }, error: userError } = await supabaseClient.auth.getUser(token);
+      if (userError || !user) return reply({ error: "Sign in as an administrator." }, 401);
+
+      const { data: role, error: roleError } = await supabaseClient.from("user_roles")
+        .select("role").eq("user_id", user.id).eq("role", "admin").limit(1);
+      if (roleError || !role?.length) return reply({ error: "Administrator access is required." }, 403);
+
+      const { data: target, error: targetError } = await supabaseClient.auth.admin.getUserById(targetUserId);
+      if (targetError || target.user?.email?.trim().toLowerCase() !== normalizedEmail) {
+        return reply({ error: "This email does not match the account’s current sign-in email. Refresh Accounts or update the sign-in email first." }, 409);
+      }
+    }
 
     // ---------------------------------------------------------------------
     // MP-453. This endpoint is PUBLIC BY DESIGN (Login.tsx forgot-password and
@@ -253,7 +276,11 @@ const handler = async (req: Request): Promise<Response> => {
     if (linkError) {
       console.error("Error generating recovery link:", linkError);
       // Don't reveal if user doesn't exist
-      return uniformOk();
+      return targetUserId ? reply({ error: "Could not create a reset link for this account." }, 502) : uniformOk();
+    }
+
+    if (targetUserId && linkData?.user?.id !== targetUserId) {
+      return reply({ error: "The account email changed. Refresh Accounts and try again." }, 409);
     }
 
     // Use the official action_link from Supabase which contains the proper hashed_token
@@ -290,7 +317,7 @@ const handler = async (req: Request): Promise<Response> => {
     // Same second oracle as the magic_link branch: only reachable once the
     // account is known to exist, so a send failure must not surface as a 500.
     try {
-      await resend.emails.send({
+      const { data: receipt, error: deliveryError } = await resend.emails.send({
         from: "Galaxy Financial <notifications@galaxyfinancial.org>",
         to: [normalizedEmail],
         subject: "Reset Your Password – Galaxy",
@@ -318,13 +345,17 @@ const handler = async (req: Request): Promise<Response> => {
           </div>
         `,
       });
+      if (deliveryError || !receipt?.id) {
+        console.error("Password reset email refused:", deliveryError);
+        return targetUserId ? reply({ error: "The email provider did not accept the reset email." }, 502) : uniformOk();
+      }
     } catch (sendErr) {
       console.error("password-reset send failed for", normalizedEmail, sendErr);
-      return uniformOk();
+      return targetUserId ? reply({ error: "Could not send the reset email." }, 502) : uniformOk();
     }
 
     console.log("Password reset email sent to:", normalizedEmail);
-    return uniformOk();
+    return targetUserId ? reply({ accepted: true }, 200) : uniformOk();
   } catch (error: any) {
     console.error("Error in send-password-reset:", error);
     return new Response(

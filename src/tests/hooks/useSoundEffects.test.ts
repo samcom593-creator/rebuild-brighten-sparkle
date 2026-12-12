@@ -107,8 +107,8 @@ describe("gesture-unlocked sound", () => {
     preference.setSoundEnabled(true);
     await engine.unlockSoundFromGesture();
     engine.playSoundEffect("deal");
-    expect(nodes.filter((node) => node.kind === "buffer")).toHaveLength(11);
-    expect(nodes.filter((node) => node.kind === "oscillator")).toHaveLength(8);
+    expect(nodes.filter((node) => node.kind === "buffer")).toHaveLength(25);
+    expect(nodes.filter((node) => node.kind === "oscillator")).toHaveLength(12);
     const count = nodes.length;
     preference.setSoundEnabled(false);
     expect(nodes.every((node) => node.disconnect.mock.calls.length === 1)).toBe(true);
@@ -130,7 +130,7 @@ describe("gesture-unlocked sound", () => {
     engine.playSoundEffect("deal");
     engine.playSoundEffect("deal");
     engine.playSoundEffect("deal");
-    expect(speech.speak.mock.calls.map(([voice]) => voice.text)).toEqual(["Goooooal! He scores!", "Gooooooal!", "What a goal!"]);
+    expect(speech.speak.mock.calls.map(([voice]) => voice.text)).toEqual(["GOOOOAL! He scores!", "GOAL! What a finish!", "He shoots, he scores!"]);
     preference.setSoundEnabled(false);
     expect(speech.cancel).toHaveBeenCalledOnce();
   });

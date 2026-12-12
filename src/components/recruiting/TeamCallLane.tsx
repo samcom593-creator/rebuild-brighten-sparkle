@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   BadgeCheck,
   ChevronRight,
+  Copy,
+  KeyRound,
   LifeBuoy,
   Loader2,
   MessageSquare,
@@ -25,7 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { GoalBar, ScoreTiles, TapButton, UpNext } from "@/components/recruiting/callNowParts";
 import { celebrate, type CelebrationKind } from "@/lib/celebrate";
 import { playSoundEffect } from "@/hooks/useSoundEffects";
-import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref } from "@/lib/phone";
+import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref, startSmsThread } from "@/lib/phone";
 import { errorMessage } from "@/lib/queryState";
 import type { OnboardingAgent } from "@/lib/ownerOnboarding";
 import { DAILY_MARK_TARGET, inCallWindow, isStreakMilestone, localClock, type StreakState } from "@/lib/recruitCallNow";
@@ -36,6 +38,8 @@ import {
   hiredAgo,
   lastCheckInAt,
   lastTouch,
+  loginLinkRefusal,
+  loginLinkText,
   planForTeamTap,
   teamOpenerFor,
   teamTapDefinition,
@@ -43,12 +47,13 @@ import {
   type TeamTap,
 } from "@/lib/teamCallNow";
 import { cn } from "@/lib/utils";
-import type { TeamCallNow } from "./useTeamCallNow";
+import type { TeamCallNow, TeamMode } from "./useTeamCallNow";
 
 /**
- * Call now, "My agents" lane (2026-12-09). Owner only: it reads owner_onboarding_dashboard()
- * and records through owner_log_onboarding_contact(), both admin-gated in the database.
- * The rules are in src/lib/teamCallNow.ts.
+ * Call now, "My agents" lane (2026-12-09). The owner reads owner_onboarding_dashboard() and
+ * records through owner_log_onboarding_contact(). A team lead reads team_call_floor() and
+ * records through team_log_onboarding_contact(), both limited to their own downline in the
+ * database. The rules are in src/lib/teamCallNow.ts.
  */
 
 const TAP_ICON: Record<TeamTap, LucideIcon> = {
@@ -67,9 +72,11 @@ function cheerFor(tap: TeamTap, streak: number): CelebrationKind | null {
 }
 
 export function TeamCallLane({
-  team, streak, bumpStreak, breakStreak, now,
+  team, streak, bumpStreak, breakStreak, now, callerName = "Sam",
 }: {
   team: TeamCallNow;
+  /** First name of the person calling, for the opening line and the login-link text. */
+  callerName?: string;
   streak: StreakState;
   bumpStreak: () => StreakState;
   breakStreak: () => void;
@@ -78,6 +85,7 @@ export function TeamCallLane({
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [lastMarked, setLastMarked] = useState<{ name: string; label: string } | null>(null);
   const { queue, counts } = team;
+  const owner = team.mode === "owner";
   const current = useMemo(() => queue.find((q) => q.agent.id === currentId) ?? queue[0] ?? null, [queue, currentId]);
   const upNext = useMemo(
     () => queue.filter((q) => q.agent.id !== current?.agent.id).slice(0, 3)
@@ -96,9 +104,11 @@ export function TeamCallLane({
         streak={streak}
         summary={counts ? `${counts.checkedToday} check-ins today. Best run ${streak.best}.` : "Loading"}
       />
-      {counts && (
-        <GoalBar label="Agents selling" value={counts.selling} target={SELLING_AGENT_GOAL} detail="a posted deal in the last 30 days" />
-      )}
+      {counts && (owner
+        ? <GoalBar label="Agents selling" value={counts.selling} target={SELLING_AGENT_GOAL} detail="a posted deal in the last 30 days" />
+        : counts.selling + counts.stuck > 0 && (
+          <GoalBar label="Your team selling" value={counts.selling} target={counts.selling + counts.stuck} detail="a posted deal in the last 30 days" />
+        ))}
       {counts && counts.licensedNoLogin > 0 && (
         <span className="block text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">
@@ -134,14 +144,18 @@ export function TeamCallLane({
               ? `${counts.stuckNoPhone} ${counts.stuckNoPhone === 1 ? "agent who is" : "agents who are"} not selling ${counts.stuckNoPhone === 1 ? "has" : "have"} no working phone number on file.`
               : "Nobody is left for today."}
           </span>
-          <Button asChild variant="outline" className="mt-4 h-11">
-            <Link to="/dashboard/onboarding-master">Open onboarding</Link>
-          </Button>
+          {owner && (
+            <Button asChild variant="outline" className="mt-4 h-11">
+              <Link to="/dashboard/onboarding-master">Open onboarding</Link>
+            </Button>
+          )}
         </div>
       ) : (
         <TeamCard
           key={current.agent.id}
           item={current}
+          mode={team.mode}
+          callerName={callerName}
           today={team.today}
           now={now}
           remaining={queue.length}
@@ -169,9 +183,11 @@ export function TeamCallLane({
 }
 
 function TeamCard({
-  item, today, now, remaining, noPhone, onSaved, onSkip,
+  item, mode, callerName, today, now, remaining, noPhone, onSaved, onSkip,
 }: {
   item: TeamQueueItem;
+  mode: TeamMode;
+  callerName: string;
   today: string;
   now: Date;
   remaining: number;
@@ -188,7 +204,10 @@ function TeamCard({
   const zone = { time_zone: null, state: item.state };
   const clock = localClock(zone, now);
   const inWindow = inCallWindow(zone, now);
-  const opener = teamOpenerFor(item);
+  const opener = teamOpenerFor(item, callerName);
+  // The text that carries this agent's personal login link, once one has been made.
+  const [loginLink, setLoginLink] = useState<{ url: string; text: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const callHref = phoneHref(item.phone);
   const textHref = smsHref(item.phone, opener);
   const under = agent.manager_name?.trim() && agent.manager_name.trim() !== agent.name.trim() ? agent.manager_name.trim() : null;
@@ -196,13 +215,39 @@ function TeamCard({
   const record = useMutation({
     mutationFn: async ({ tap }: { tap: TeamTap; control: Element | null }) => {
       const plan = planForTeamTap(tap, item, note);
-      const { error } = await supabase.rpc("owner_log_onboarding_contact", {
-        p_event_id: eventId.current, p_agent_id: agent.id, p_note: plan.note, p_channel: plan.channel, p_outcome: plan.outcome,
-      });
+      const args = { p_event_id: eventId.current, p_agent_id: agent.id, p_note: plan.note, p_channel: plan.channel, p_outcome: plan.outcome };
+      const { error } = mode === "owner"
+        ? await supabase.rpc("owner_log_onboarding_contact", args)
+        : await supabase.rpc("team_log_onboarding_contact", args);
       if (error) throw error;
     },
     onSuccess: (_data, { tap, control }) => onSaved(tap, control),
   });
+
+  // A personal, single-use link to the "activate my login" page. It attaches a login to this
+  // agent's existing record and changes nothing else. Making it sends nothing: the text opens
+  // in the caller's own messages app and they press send.
+  const issueLink = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("team_issue_agent_login_link", { p_agent_id: agent.id });
+      if (error) throw error;
+      const made = data as unknown as { ok?: boolean; path?: string; reason?: string } | null;
+      if (!made?.ok || !made.path) throw new Error(loginLinkRefusal(made?.reason));
+      const url = `${window.location.origin}${made.path}`;
+      return { url, text: loginLinkText(agent.name, callerName, url) };
+    },
+    onSuccess: (made) => {
+      setLoginLink(made);
+      setCopied(false);
+      if (item.phone) startSmsThread(item.phone, made.text);
+    },
+  });
+  const loginTextHref = loginLink ? smsHref(item.phone, loginLink.text) : null;
+  const copyLoginLink = () => {
+    if (!loginLink) return;
+    // The whole message, not just the link: on a computer the text opens with nothing typed in.
+    void navigator.clipboard?.writeText(loginLink.text).then(() => setCopied(true)).catch(() => setCopied(false));
+  };
 
   const onTap = (tap: TeamTap, control: Element) => {
     if (record.isPending) return;
@@ -266,7 +311,7 @@ function TeamCard({
           <span className="font-bold">Get done on this call: </span>
           {item.hasLogin === false && (
             <>
-              Get their email and <Link to="/admin/invite-links" className="font-semibold text-primary underline-offset-4 hover:underline">send the Galaxy invite</Link>. They have no login, so no steps and no emails reach them. Then:{" "}
+              Text them their login link while you have them. They have no login, so no steps and no emails reach them. Then:{" "}
             </>
           )}
           {item.ask}
@@ -302,6 +347,51 @@ function TeamCard({
           </a>
         )}
       </div>
+
+      {item.hasLogin === false && (
+        <div className="mt-2 space-y-2">
+          {!loginLink ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 w-full gap-2 border-primary/60 text-base font-bold"
+              disabled={issueLink.isPending}
+              onClick={() => issueLink.mutate()}
+            >
+              {issueLink.isPending
+                ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                : <KeyRound className="h-5 w-5 text-primary" aria-hidden="true" />}
+              {item.phone ? "Text login link" : "Make login link"}
+            </Button>
+          ) : (
+            <div className="rounded-xl border border-success/40 p-3 text-sm" role="status">
+              <span className="block font-semibold text-foreground">Login link ready. Good for 7 days, one use.</span>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {loginTextHref && (
+                  <a
+                    href={loginTextHref}
+                    {...contactLinkProps(loginTextHref)}
+                    className="inline-flex h-11 items-center gap-2 rounded-md border border-primary/50 px-3 font-semibold text-foreground hover:bg-accent"
+                  >
+                    <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Open the text
+                  </a>
+                )}
+                <Button type="button" variant="outline" className="h-11 gap-2" onClick={copyLoginLink}>
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  {copied ? "Copied" : "Copy the text"}
+                </Button>
+              </div>
+            </div>
+          )}
+          {issueLink.error && (
+            <div role="alert" className="flex items-start gap-2 rounded-md border border-destructive/50 p-3 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+              <span>No link made: {errorMessage(issueLink.error)}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       <h3 className={cn("mt-5 text-sm font-bold uppercase tracking-wide", called ? "call-now-ask text-primary" : "text-muted-foreground")}>
         How did it go?
@@ -344,9 +434,11 @@ function TeamCard({
       )}
 
       <div className="mt-4 flex items-center justify-between gap-3">
-        <Link to="/dashboard/onboarding-master" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-          Onboarding record
-        </Link>
+        {mode === "owner" ? (
+          <Link to="/dashboard/onboarding-master" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+            Onboarding record
+          </Link>
+        ) : <span />}
         <div className="flex items-center gap-2">
           {record.isPending && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Saving" />}
           <Button type="button" variant="ghost" className="h-11 gap-1.5" disabled={record.isPending} onClick={onSkip}>

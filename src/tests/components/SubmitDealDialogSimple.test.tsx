@@ -278,3 +278,47 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     expect(SOURCE.length).toBeGreaterThan(1000);
   });
 });
+
+// Sold on the Galaxy Dialer (Sam 12-10): the form opens by itself with the person from the call and the lead type.
+describe("Post a Deal opened from Sold on the dialer", () => {
+  it("opens by itself with the call's name, phone, birth date and lead type filled, and reports open and close", async () => {
+    const changes: Array<[boolean, boolean]> = [];
+    renderDialog(
+      <SubmitDealDialog
+        trigger={<button type="button">Post the deal</button>}
+        initialClient={{ firstName: "Daniel", lastName: "Rogers", phone: "(414) 555-0127", dob: "1959-03-04" }}
+        initialDeal={{ leadSource: "Veteran" }}
+        title="Post the deal for Daniel"
+        autoOpen
+        onOpenChange={(open, how) => changes.push([open, how.saved])}
+      />,
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Post the deal for Daniel");
+    expect(screen.getByLabelText("First name")).toHaveValue("Daniel");
+    expect(screen.getByLabelText("Last name")).toHaveValue("Rogers");
+    expect(screen.getByLabelText("Phone number")).toHaveValue("(414) 555-0127");
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1959-03-04");
+    expect(screen.getByRole("button", { name: "Veteran" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(changes).toEqual([[true, false]]));
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(changes).toEqual([[true, false], [false, false]]);
+  });
+
+  it("ignores a lead type the form does not offer", async () => {
+    renderDialog(
+      <SubmitDealDialog
+        trigger={<button type="button">Post the deal</button>}
+        initialClient={{ firstName: "Ann", lastName: "Lee", phone: "", dob: "" }}
+        initialDeal={{ leadSource: "General" }}
+        autoOpen
+      />,
+    );
+    await screen.findByRole("dialog");
+    for (const label of ["POS", "Veteran", "FEX", "Mortgage", "Aged", "Referral", "Other"]) {
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "false");
+    }
+  });
+});

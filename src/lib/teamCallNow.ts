@@ -276,18 +276,60 @@ export function lastTouch(agent: Pick<OnboardingAgent, "communications">, today:
   return `Last check-in ${days} days ago`;
 }
 
-export function teamOpenerFor(item: Pick<TeamQueueItem, "tier" | "agent">): string {
+export function teamOpenerFor(item: Pick<TeamQueueItem, "tier" | "agent">, caller = "Sam"): string {
   const name = item.agent.name.trim().split(/\s+/)[0] || "there";
   switch (item.tier) {
     case "first_deal":
-      return `${name}, it's Sam. You're contracted and ready. What's between you and your first deal this week?`;
+      return `${name}, it's ${caller}. You're contracted and ready. What's between you and your first deal this week?`;
     case "quiet":
-      return `${name}, it's Sam. You've written business before. What happened these last few weeks?`;
+      return `${name}, it's ${caller}. You've written business before. What happened these last few weeks?`;
     case "not_contracted":
-      return `${name}, it's Sam. You're licensed, so let's get your contracting finished today. Where did it stop?`;
+      return `${name}, it's ${caller}. You're licensed, so let's get your contracting finished today. Where did it stop?`;
     case "finishing_licence":
-      return `${name}, it's Sam. You finished the course. When is your exam?`;
+      return `${name}, it's ${caller}. You finished the course. When is your exam?`;
     case "not_licensed":
-      return `${name}, it's Sam. Checking in on your licence. Where are you at with the course?`;
+      return `${name}, it's ${caller}. Checking in on your licence. Where are you at with the course?`;
+  }
+}
+
+/** What team_call_floor() sends a team lead for each agent: the lane's fields and nothing about pay. */
+export type TeamFloorAgent = Pick<OnboardingAgent, "id" | "name"> & Partial<OnboardingAgent>;
+
+/**
+ * A full agent record from a team lead's row. What a team lead is not sent (pay, the carrier
+ * sheet, the owner's follow-up) gets a neutral value, so the owner-only checks in
+ * nextOnboardingAction() never fire for them.
+ */
+export function toTeamAgent(row: TeamFloorAgent): OnboardingAgent {
+  const base: OnboardingAgent = {
+    id: row.id, name: row.name, owner_id: "", owner_name: "", owner_comp: null, leg_id: null, leg_name: null,
+    manager_name: null, ethos_agency: null, comp: null, active: false, can_follow_up: false, leader: false,
+    license: "", license_step: null, has_states: false, stage: "Licensing", contracted: false, on_ethos: false,
+    carrier_complete: false, hierarchy_conflict: false, hierarchy_gap: false, mgn_match: false, mgn_conflict: false,
+    mgn_sent: false, mgn_unknown: false, mgn_comp: null, mgn_comp_differs: false, mgn_upline_differs: false,
+    mgn_updates: 0, mgn_rows: 0, intake_at: null, intake_status: null, review_reason: null, delivery_state: null,
+    delivery_at: null, contracted_at: null, contract_sent_at: null, carriers: [], hire_day: null, field_due: null,
+    field_day: null, deal_due: null, hire_first_deal: null, first_posted: null, last_posted: null, paid_day: null,
+    days_to_first: null, deals_30d: 0, ap_30d: 0, training_complete: null, lead_grant_at: null, slack_joined_at: null,
+    onboarding_completed_at: null, communications: [], last_touch_at: null, follow_up_on: null, follow_up_note: null,
+    record_day: "",
+  };
+  return { ...base, ...row, communications: Array.isArray(row.communications) ? row.communications : [] };
+}
+
+/** The text that carries an agent's personal login link. Sent from the caller's own phone. */
+export function loginLinkText(agentName: string, caller: string, url: string, brand = "Galaxy"): string {
+  const name = agentName.trim().split(/\s+/)[0] || "Hi";
+  return `${name}, it's ${caller}. Here is your ${brand} login link. It takes 2 minutes: ${url}`;
+}
+
+/** Why team_issue_agent_login_link() would not make a link, in words. */
+export function loginLinkRefusal(reason: string | null | undefined): string {
+  switch (reason) {
+    case "already_linked": return "They already have a login.";
+    case "refused_privileged": return "This record has to be activated by the owner.";
+    case "refused_inactive": return "This record is not active.";
+    case "too_many_links": return "Too many links were made for this agent today.";
+    default: return "This record cannot get a login link.";
   }
 }

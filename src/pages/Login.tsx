@@ -1,6 +1,6 @@
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import "./login-entry.css";
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { motion } from "framer-motion";
@@ -19,6 +19,9 @@ import { useSoundEffects } from "@/hooks/useSoundEffects";
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 import { homeForRoles } from "@/lib/homeForRoles";
 import { readLoginReturn, type LoginReturnLocation } from "@/lib/loginReturn";
+
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { requestPasswordReset } from "@/lib/accountRecovery";
 
 const agentReturnPaths = new Set([
   "/dashboard", "/agent-portal", "/dashboard/my-leads", "/dashboard/agent-pipeline",
@@ -68,6 +71,10 @@ export default function Login() {
     resolver: zodResolver(loginSchema),
   });
   const watchedEmail = watch("email");
+  const [recoveryOpen, setRecoveryOpen] = useState(() => new URLSearchParams(location.search).get("recover") === "1");
+  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoveryError, setRecoveryError] = useState("");
+  const [resetRequested, setResetRequested] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
   const [linkLoading, setLinkLoading] = useState(false);
 
@@ -197,10 +204,6 @@ export default function Login() {
     }
   };
 
-  // PL-014: real Forgot Password flow — uses the send-password-reset edge function
-  // (custom Resend path), falls back to native Supabase resetPasswordForEmail() if
-  // the edge fn is unreachable. Uses react-hook-form watch() for the email value
-  // instead of brittle document.getElementById which races with re-renders.
   // Passwordless sign-in. Agents forget passwords and then stop trying to get on
   // the platform at all, so a link in their inbox is the shortest path in. Uses the
   // branded Resend sender (send-password-reset type magic_link) rather than
@@ -218,7 +221,7 @@ export default function Login() {
         body: { email, type: "magic_link" },
       });
       if (error) throw error;
-      toast.success(`Sign-in link sent to ${email}. Check your inbox and spam — it works for 24 hours.`);
+      toast.success("If this email matches an account, check your inbox and spam folder for a sign-in link.");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not send the sign-in link.";
       console.error("magic-link send failed:", err);
@@ -228,36 +231,34 @@ export default function Login() {
     }
   };
 
-  const handleForgotPassword = async () => {
-    const email = (watchedEmail || "").trim();
-    if (!email) {
-      toast.error("Type your email above first.");
+  const handleRecoveryOpenChange = (open: boolean) => {
+    if (resetLoading) return;
+    setRecoveryOpen(open);
+    if (open) {
+      setRecoveryEmail((watchedEmail || "").trim());
+      setResetRequested(false);
+      setRecoveryError("");
+    }
+  };
+
+  const handleForgotPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (resetLoading) return;
+
+    const email = recoveryEmail.trim();
+    setRecoveryError("");
+    if (!loginSchema.shape.email.safeParse(email).success) {
+      setRecoveryError("Enter a valid email address.");
       return;
     }
-    if (!email.includes("@")) {
-      toast.error("That doesn't look like a valid email.");
-      return;
-    }
+
     setResetLoading(true);
     try {
-      // Try the branded Resend-based edge fn first.
-      const { error: edgeErr } = await supabase.functions.invoke("send-password-reset", {
-        body: { email, type: "reset" },
-      });
-      if (edgeErr) throw edgeErr;
-      toast.success(`Reset link sent to ${email}. Check your inbox (+ spam).`);
-    } catch (edgeFail: any) {
-      // Native Supabase fallback — always available.
-      try {
-        const { error: nativeErr } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
-        });
-        if (nativeErr) throw nativeErr;
-        toast.success(`Reset link sent to ${email} via Supabase. Check your inbox.`);
-      } catch (nativeFail: any) {
-        console.error("Forgot-password both paths failed:", { edgeFail, nativeFail });
-        toast.error(nativeFail.message || edgeFail.message || "Could not send reset email.");
-      }
+      await requestPasswordReset(email);
+      setResetRequested(true);
+    } catch (error) {
+      setRecoveryError(error instanceof Error ? error.message : "Could not request a reset. Please try again.");
     } finally {
       setResetLoading(false);
     }
@@ -384,7 +385,51 @@ export default function Login() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Dialog open={recoveryOpen} onOpenChange={handleRecoveryOpenChange}>
+                      <DialogTrigger asChild>
+                        <Button type="button" variant="link" className="h-auto p-0">Forgot password?</Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Reset your password</DialogTitle>
+                          <DialogDescription>Enter the email you use to sign in to Galaxy.</DialogDescription>
+                        </DialogHeader>
+                        {resetRequested ? (
+                          <div className="space-y-4">
+                            <p role="status" className="break-words text-sm">
+                              If an account matches <strong>{recoveryEmail.trim()}</strong>, you’ll receive a reset link.
+                              Check your inbox and spam folder.
+                            </p>
+                            <Button className="w-full" type="button" onClick={() => handleRecoveryOpenChange(false)}>
+                              Back to sign in
+                            </Button>
+                            <Button className="w-full" type="button" variant="ghost" onClick={() => setResetRequested(false)}>
+                              Try a different email
+                            </Button>
+                          </div>
+                        ) : (
+                          <form className="space-y-4" onSubmit={handleForgotPassword} noValidate>
+                            <div className="space-y-2">
+                              <Label htmlFor="recovery-email">Sign-in email</Label>
+                              <Input id="recovery-email" type="email" autoComplete="email" value={recoveryEmail}
+                                disabled={resetLoading} aria-invalid={Boolean(recoveryError)}
+                                aria-describedby={recoveryError ? "recovery-error" : undefined}
+                                onChange={(event) => { setRecoveryEmail(event.target.value); setRecoveryError(""); }} />
+                              {recoveryError && <p id="recovery-error" role="alert" className="text-sm text-destructive">{recoveryError}</p>}
+                            </div>
+                            <Button className="w-full" type="submit" disabled={resetLoading}>
+                              {resetLoading ? "Requesting…" : "Email me a reset link"}
+                            </Button>
+                          </form>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                          Forgot your email or lost access to it? Contact your Galaxy admin to recover your account.
+                        </p>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
@@ -446,24 +491,6 @@ export default function Login() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-center mt-4">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="justify-center"
-                  onClick={handleForgotPassword}
-                  disabled={resetLoading}
-                >
-                  {resetLoading ? (
-                    <>
-                      <Loader2 className="h-3 w-3 animate-spin mr-1.5" />
-                      Sending…
-                    </>
-                  ) : (
-                    "Forgot password?"
-                  )}
-                </Button>
-              </div>
             </>
           )}
 

@@ -15,9 +15,16 @@
 //   src/components/landing (ApexLeadsSection + InstagramGrowthSection). All
 //   other trees are clean at 0.
 //
-// Palette (Brand Bible ch 6 + 9 + 19):
-//   #0A0A0A bg | #C9A961 accent | #8A7340 deep
-//   #FFFFFF text | #9A9A9A mid  | #B83A2E alert
+// Palette (Galaxy brand — Brand Bible ch 6 + 9 + 19):
+//   Only neutral/semantic hex literals are always allowed. The brand accent
+//   is now RED, defined as an HSL token (--primary: 0 74% 42%) and consumed
+//   via Tailwind `primary`/`destructive` classes, NOT as a raw hex. The
+//   retired Apex gold (#c9a961 accent / #8a7340 deep) was removed on the
+//   Apex->Galaxy rebrand and is intentionally NOT whitelisted here — leaving
+//   it blessed silently re-ships retired gold through inline style={{}} /
+//   fill=/stroke=/color= attributes (the exact blind spot PR#173 closed in
+//   the sibling bracket guard but left open here). DO NOT re-add gold.
+//     #0A0A0A bg | #FFFFFF text | #9A9A9A mid | #B83A2E alert
 //
 // Mechanic (mirrors check-hex-color-areas.mjs):
 //   For each configured area: walk its tree, count hex literals inside
@@ -41,13 +48,14 @@ import path from "node:path";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
+// Galaxy palette: neutral/semantic only. Brand red lives as an HSL token
+// (--primary), never a raw hex. Retired Apex gold (#c9a961/#8a7340) is
+// deliberately NOT here — see header. Case-insensitive match.
 const PALETTE = new Set([
-  "#0a0a0a",
-  "#c9a961",
-  "#8a7340",
-  "#ffffff",
-  "#9a9a9a",
-  "#b83a2e",
+  "#0a0a0a", // near-black dark-surface neutral
+  "#ffffff", // text
+  "#9a9a9a", // mid / muted
+  "#b83a2e", // alert (semantic error red)
 ]);
 
 const EXCLUDED_FILES = new Set([
@@ -236,12 +244,13 @@ for (const area of AREAS) {
   console.error(
     `\n✗ check:hex-in-jsx-style — ${result.dir} ${result.count} non-palette hex instances exceeds baseline ${result.baseline} (Δ +${result.count - result.baseline})\n`,
   );
-  console.error("The Brand Bible (ch 6 + 9 + 19) locks the palette to 6 hex colors:");
-  console.error("  #0A0A0A bg | #C9A961 accent | #8A7340 deep");
-  console.error("  #FFFFFF text | #9A9A9A mid  | #B83A2E alert");
+  console.error("The Galaxy Brand Bible (ch 6 + 9 + 19) locks inline hex to neutral/semantic only:");
+  console.error("  #0A0A0A bg | #FFFFFF text | #9A9A9A mid | #B83A2E alert");
+  console.error("Brand accent is RED via the --primary HSL token (Tailwind primary/destructive), never a raw hex.");
+  console.error("Retired Apex gold (#C9A961/#8A7340) is NOT palette — use the primary token.");
   console.error("Hex literals leaked into JSX inline style objects or string attributes.");
   console.error("Either:");
-  console.error("  (a) Replace with the closest palette hex or an apex-* Tailwind class, OR");
+  console.error("  (a) Replace with the closest palette hex or a brand token (primary/destructive), OR");
   console.error("  (b) Tag the line with `palette-allow:<reason>` for 3rd-party brand hues (IG pink, FB blue, X teal).");
   console.error("\nNewest hits (showing first 12):");
   const overflow = result.drift.slice(-12);

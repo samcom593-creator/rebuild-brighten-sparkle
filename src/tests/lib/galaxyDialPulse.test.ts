@@ -25,7 +25,7 @@ import { lineStates, lineTypes, moveTarget, pickLine, readySinceOf, QUIET_MOVE_M
 const L = (id: string, o: Partial<DialLine> = {}): DialLine => ({ id, on: true, ready: 1000, dials: 0, live: 0, drops: 0, dialed10: 0, live10: 0, ...o });
 
 describe("all states, agent picks the type", () => {
-  const lines = [L("GXMIFEX", { dials: 291, live: 0, ready: 5184 }), L("GXAZFEX", { ready: 2360 }), L("GXAZVET", { ready: 1480 }), L("GXMIVET", { dials: 100, live: 9 })];
+  const lines = [L("GXMIFEX", { dials: 291, live: 0, ready: 5184 }), L("GXAZFEX", { ready: 2360, dialed10: 8, live10: 2 }), L("GXAZVET", { ready: 1480 }), L("GXMIVET", { dials: 100, live: 9 })];
   it("starts a type on the state with the most real conversations per dial", () => {
     expect(pickLine("FEX", lines)).toBe("GXAZFEX");
     expect(pickLine("VET", lines)).toBe("GXMIVET");
@@ -37,10 +37,19 @@ describe("all states, agent picks the type", () => {
     expect(lineTypes(["GXMIFEX", "GXAZVET", "GXTEST", "GXPOOL"], ["VET", "FEX", "GEN"])).toEqual(["VET", "FEX"]);
     expect(lineStates(["GXMIFEX", "GXAZVET", "GXAZFEX"])).toEqual(["AZ", "MI"]);
   });
-  it("moves after 10 minutes on Ready to another state of the same type, never sooner", () => {
+  it("moves after 30 seconds on Ready to another state of the same type, never sooner", () => {
+    expect(QUIET_MOVE_MS).toBe(30_000);
     const t0 = 1_000_000;
     expect(moveTarget({ campaign: "GXMIFEX", readySince: t0, now: t0 + QUIET_MOVE_MS - 1, lines, tried: [] })).toBeNull();
     expect(moveTarget({ campaign: "GXMIFEX", readySince: t0, now: t0 + QUIET_MOVE_MS, lines, tried: [] })).toBe("GXAZFEX");
+  });
+  it("keeps a producing line unless another has a better recent pickup rate", () => {
+    const current = L("GXMDVET", { live10: 2, dialed10: 10 });
+    const other = L("GXTXVET", { live10: 2, dialed10: 12 });
+    const choose = (source: DialLine) => moveTarget({ campaign: source.id, readySince: 0, now: 30_000, lines: [source, other], tried: [] });
+    expect(choose(current)).toBeNull();
+    expect(choose({ ...current, ready: 0 })).toBe(other.id);
+    expect(moveTarget({ campaign: current.id, readySince: 0, now: 30_000, lines: [other], tried: [] })).toBeNull();
   });
   it("has nowhere to go when the agent has one state, or every other line was tried", () => {
     const t0 = 0;

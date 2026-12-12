@@ -23,6 +23,8 @@ import {
   BadgeDollarSign,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { z } from "zod";
+import { requestPasswordReset } from "@/lib/accountRecovery";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { HireStageSelect } from "@/components/hires/HireStageControl";
 import { useAuth } from "@/hooks/useAuth";
@@ -125,6 +127,8 @@ export default function DashboardAccounts() {
 
   // Edit dialog state
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [resettingUserId, setResettingUserId] = useState<string | null>(null);
   const [editingAccount, setEditingAccount] = useState<AccountInfo | null>(null);
   const [editName, setEditName] = useState("");
   const [editEmail, setEditEmail] = useState("");
@@ -282,8 +286,9 @@ export default function DashboardAccounts() {
     }
   };
 
-  const handleEditAccount = (account: AccountInfo) => {
+  const handleEditAccount = (account: AccountInfo, recover = false) => {
     playSound("click");
+    setRecoveryMode(recover);
     setEditingAccount(account);
     setEditName(account.hasProfile ? account.name : "");
     setEditEmail(account.hasProfile ? account.email : "");
@@ -294,14 +299,19 @@ export default function DashboardAccounts() {
 
   const handleUpdateEmail = async () => {
     if (!editingAccount || !isAdmin) return;
-    if (editEmail === editingAccount.email) {
-      toast.info("Email is the same");
+    const newEmail = editEmail.trim().toLowerCase();
+    if (!z.string().email().safeParse(newEmail).success) {
+      toast.error("Enter a valid email address.");
       return;
     }
-    if (!editEmail || !editEmail.includes("@")) {
-      toast.error("Please enter a valid email address");
-      return;
-    }
+    if (newEmail === editingAccount.email.toLowerCase()) return;
+
+    const confirmed = await askConfirm({
+      title: `Change ${editingAccount.name}’s sign-in email?`,
+      description: `They’ll use ${newEmail} to sign in and receive future reset links. Verify this address belongs to them before changing it.`,
+      confirmText: "Change sign-in email",
+    });
+    if (!confirmed) return;
 
     setIsUpdatingEmail(true);
     try {
@@ -314,23 +324,24 @@ export default function DashboardAccounts() {
             Authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`,
           },
           body: JSON.stringify({
-            newEmail: editEmail.trim().toLowerCase(),
+            newEmail,
             targetUserId: editingAccount.userId,
             fullName: editName.trim() || undefined,
           }),
         }
       );
 
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error || "Failed to update email");
+      const result = await response.json() as { error?: string; profileSynchronized?: boolean };
+      if (!response.ok || !result.profileSynchronized) throw new Error(result.error || "Failed to update email");
 
       playSound("success");
-      toast.success(`Email updated to ${editEmail}`);
+      toast.success(`Sign-in email changed to ${newEmail}`);
+      setEditEmail(newEmail);
       setEditingAccount((current) => current ? {
         ...current,
         hasProfile: true,
-        email: editEmail.trim().toLowerCase(),
-        name: editName.trim() || current.name,
+        email: newEmail,
+        name: recoveryMode ? current.name : editName.trim() || current.name,
       } : current);
       await fetchAccounts();
     } catch (err: unknown) {
@@ -540,6 +551,28 @@ export default function DashboardAccounts() {
 
   const hasReachableEmail = (account: AccountInfo) => account.hasProfile && account.email.includes("@");
 
+  const sendAccountReset = async (account: AccountInfo) => {
+    if (!isAdmin || resettingUserId || !hasReachableEmail(account)) return;
+    setResettingUserId(account.userId);
+    try {
+      await requestPasswordReset(account.email, account.userId);
+      playSound("success");
+      toast.success(`Reset email accepted for sending to ${account.email}`);
+    } catch (err) {
+      playSound("error");
+      toast.error(errorMessage(err, "Failed to send password reset"));
+    } finally {
+      setResettingUserId(null);
+    }
+  };
+
+  const renderRecoveryButton = (account: AccountInfo) => isAdmin && (
+    <Button type="button" size="sm" variant="outline" onClick={() => handleEditAccount(account, true)}
+      aria-label={`Recover account for ${account.name}`}>
+      <Key className="mr-1.5 h-3.5 w-3.5" /> Recover account
+    </Button>
+  );
+
   const renderAccountActions = (account: AccountInfo) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -551,25 +584,6 @@ export default function DashboardAccounts() {
         <DropdownMenuItem onClick={() => handleEditAccount(account)}>
           <Edit className="mr-2 h-4 w-4" />
           Edit Account
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!hasReachableEmail(account)}
-          onClick={async () => {
-            try {
-              const { error } = await supabase.functions.invoke("send-password-reset", {
-                body: { email: account.email, type: "reset" },
-              });
-              if (error) throw error;
-              playSound("success");
-              toast.success(`Password reset email sent to ${account.email}`);
-            } catch (err: unknown) {
-              playSound("error");
-              toast.error(errorMessage(err, "Failed to send password reset"));
-            }
-          }}
-        >
-          <Key className="mr-2 h-4 w-4" />
-          Send Password Reset
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={!hasReachableEmail(account)}
@@ -774,6 +788,7 @@ export default function DashboardAccounts() {
                       {renderAccountActions(account)}
                     </div>
 
+                    <div className="mt-3">{renderRecoveryButton(account)}</div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {getRoleBadge(account.role)}
                       {getStatusBadge(account.status)}
@@ -881,7 +896,7 @@ export default function DashboardAccounts() {
                           {account.createdAt ? new Date(account.createdAt).toLocaleDateString() : "—"}
                         </div>
                       </TableCell>
-                      <TableCell>{renderAccountActions(account)}</TableCell>
+                      <TableCell><div className="flex items-center gap-2">{renderRecoveryButton(account)}{renderAccountActions(account)}</div></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -893,16 +908,16 @@ export default function DashboardAccounts() {
       </div>
 
       {/* Edit Account Dialog */}
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+      <Dialog open={editDialogOpen} onOpenChange={(open) => { if (!isUpdatingEmail && !isSaving) setEditDialogOpen(open); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Account</DialogTitle>
+            <DialogTitle>{recoveryMode ? "Recover account" : "Edit account"}</DialogTitle>
             <DialogDescription>
-              Update account details for {editingAccount?.email}
+              {recoveryMode ? editingAccount?.name : `Update account details for ${editingAccount?.email}`}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="space-y-2">
+            {!recoveryMode && <div className="space-y-2">
               <Label htmlFor="edit-name">Full Name</Label>
               <Input
                 id="edit-name"
@@ -910,15 +925,27 @@ export default function DashboardAccounts() {
                 onChange={(e) => setEditName(e.target.value)}
                 placeholder="Enter full name"
               />
-            </div>
+            </div>}
             {isAdmin && (
               <>
+                {recoveryMode && editingAccount && (
+                  <div className="space-y-2 border-b border-border pb-4">
+                    <p className="break-words text-sm text-muted-foreground">
+                      {hasReachableEmail(editingAccount) ? <>Current sign-in email <strong>{editingAccount.email}</strong></> : "Add a sign-in email before sending a reset link."}
+                    </p>
+                    <Button type="button" onClick={() => sendAccountReset(editingAccount)}
+                      disabled={!hasReachableEmail(editingAccount) || Boolean(resettingUserId) || isUpdatingEmail}>
+                      {resettingUserId === editingAccount.userId ? "Sending…" : "Send password reset link"}
+                    </Button>
+                  </div>
+                )}
                 <div className="space-y-2">
-                  <Label htmlFor="edit-email">Email Address</Label>
-                  <div className="flex gap-2">
+                  <Label htmlFor="edit-email">{recoveryMode ? "Replace sign-in email" : "Sign-in email"}</Label>
+                  <div className="flex flex-wrap gap-2">
                     <Input
                       id="edit-email"
                       type="email"
+                      disabled={isUpdatingEmail}
                       value={editEmail}
                       onChange={(e) => setEditEmail(e.target.value)}
                       placeholder="Enter email address"
@@ -928,16 +955,17 @@ export default function DashboardAccounts() {
                       type="button"
                       variant="outline"
                       onClick={handleUpdateEmail}
-                      disabled={isUpdatingEmail || editEmail === editingAccount?.email}
+                      disabled={isSaving || isUpdatingEmail || Boolean(resettingUserId) ||
+                        !editEmail.trim() || editEmail.trim().toLowerCase() === editingAccount?.email.toLowerCase()}
                     >
-                      {isUpdatingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update"}
+                      {isUpdatingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : "Change email"}
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Email will be updated immediately without confirmation required.
+                    Use an address you’ve verified with the account owner. The change takes effect immediately.
                   </p>
                 </div>
-                {editingAccount?.hasAgentRecord && <div className="space-y-2">
+                {!recoveryMode && editingAccount?.hasAgentRecord && <div className="space-y-2">
                   <Label htmlFor="edit-contract-percentage">Comp Percentage</Label>
                   <Input
                     id="edit-contract-percentage"
@@ -952,7 +980,7 @@ export default function DashboardAccounts() {
                   />
                   <p className="text-xs text-muted-foreground">Used for the producer's estimated earnings and commission views.</p>
                 </div>}
-                <div className="space-y-2">
+                {!recoveryMode && <div className="space-y-2">
                   <Label htmlFor="edit-role">Role</Label>
                   <Select value={editRole} onValueChange={(v) => setEditRole(v as AccountRole)}>
                     <SelectTrigger id="edit-role">
@@ -966,17 +994,17 @@ export default function DashboardAccounts() {
                       <SelectItem value="va">VA</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
+                </div>}
               </>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
-              Cancel
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)} disabled={isSaving || isUpdatingEmail}>
+              {recoveryMode ? "Done" : "Cancel"}
             </Button>
-            <Button onClick={handleSaveEdit} disabled={isSaving}>
+            {!recoveryMode && <Button onClick={handleSaveEdit} disabled={isSaving || isUpdatingEmail}>
               {isSaving ? "Saving..." : "Save Changes"}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

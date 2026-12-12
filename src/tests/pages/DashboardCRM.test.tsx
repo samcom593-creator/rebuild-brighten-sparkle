@@ -537,6 +537,26 @@ describe("My Team: the person card manages the training stage and work days", ()
     expect(card().queryByRole("button", { name: "Mark checked in" })).toBeNull();
   });
 
+  it("gives anyone with a direct report a way to call their team, and the owner none because Call now is already in the menu", async () => {
+    auth.current = { ...auth.current, isAdmin: false };
+    const first = renderPage();
+    const link = await screen.findByRole("link", { name: /Call my team/ });
+    expect(link.getAttribute("href")).toBe("/dashboard/recruiting/call-now?lane=team");
+    first.unmount();
+
+    identity.agentId = "bo";
+    const second = renderPage();
+    await screen.findByRole("region", { name: "Team numbers" });
+    expect(screen.queryByRole("link", { name: /Call my team/ })).toBeNull();
+    second.unmount();
+
+    identity.agentId = "me";
+    auth.current = { ...auth.current, isAdmin: true };
+    renderPage();
+    await screen.findByRole("region", { name: "Team numbers" });
+    expect(screen.queryByRole("link", { name: /Call my team/ })).toBeNull();
+  });
+
   it("lets a direct hire without an application be marked talked", async () => {
     db.agents = [{ id: "ann", source_application_id: null }];
     renderPage("/dashboard/team?person=ann");

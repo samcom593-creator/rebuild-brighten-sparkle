@@ -1,7 +1,7 @@
 import { isDealId } from "@/lib/dealCelebrations";
 
 /** Same on-screen time as deal and hire takeovers so people can film it. */
-export const SHARE_CELEBRATION_DURATION_MS = 10_000;
+export const SHARE_CELEBRATION_DURATION_MS = 12_000;
 /** A split saved together with a brand-new post already gets the deal takeover. */
 export const SHARE_FRESH_POST_WINDOW_MS = 120_000;
 

@@ -207,13 +207,13 @@ export function ProducerFollowUp({ data, viewer }: { viewer?: string; data: Work
   const contacts = useDashboardContacts(viewer, shown.map((agent) => agent.agent_id));
   if (!data) return null;
   return (
-    <section aria-labelledby="producer-follow-up-heading" className="rounded-2xl border border-border bg-card p-4 sm:px-6">
+    <section aria-labelledby="producer-follow-up-heading" className="px-1 sm:px-0">
       <h2 id="producer-follow-up-heading" className="flex items-center gap-2 text-lg font-semibold">
         <TrendingUp className="size-5 text-primary" aria-hidden /> Producer follow-up
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">Agents who posted in the past 30 days. Pace uses the last five completed selling days.</p>
       {atRisk.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No recent producers flagged for follow-up.</p> : (
-        <ul className="mt-3 divide-y divide-border rounded-xl border border-border">
+        <ul className="mt-3 divide-y divide-border">
           {shown.map((agent) => (
             <li key={agent.agent_id} className="grid gap-2 px-3 py-3 sm:grid-cols-2 sm:items-start sm:px-4">
               <div>

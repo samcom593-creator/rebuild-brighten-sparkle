@@ -875,7 +875,7 @@ export default function InterviewRecovery() {
             </Button>
             <Button
               size="sm"
-              className="h-10 bg-[#C9A961] font-bold text-black hover:bg-[#8A7340]"
+              className="h-10 bg-primary font-bold text-primary-foreground hover:bg-primary/90"
               disabled={!backlog.length}
               onClick={() => { setCatchId(catchQueue[0]?.id ?? null); setCatchUp(true); }}
             >

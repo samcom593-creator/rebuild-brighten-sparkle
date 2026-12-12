@@ -122,8 +122,13 @@ describe("galaxyDialer", () => {
     });
 
     it("sends a call back with its time in the dialer's own format, for this agent only", () => {
-      const when = new Date(2026, 11, 10, 14, 30, 45);
+      // 19:30:45 UTC = 2:30 PM Eastern, the dialer's clock, whatever zone the agent's browser is in.
+      const when = new Date(Date.UTC(2026, 11, 10, 19, 30, 45));
       expect(dialerDateTime(when)).toBe("2026-12-10+14:30:00");
+      // 12-11: an Arizona agent's 1 PM call-back (8 PM UTC) is 3 PM on the dialer, not 1 PM (two hours early).
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 11, 20, 0, 0)))).toBe("2026-12-11+15:00:00");
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 12, 4, 59, 0)))).toBe("2026-12-11+23:59:00");
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 12, 5, 0, 0)))).toBe("2026-12-12+00:00:00");
       expect(dialerCommandFields({ login: "a1", pass: "p" }, { fn: "outcome", code: "CALLBK", callbackAt: when, note: "after lunch" })).toMatchObject({
         function: "external_status", value: "CALLBK", callback_datetime: "2026-12-10+14:30:00", callback_type: "USERONLY", callback_comments: "after lunch",
       });
@@ -308,13 +313,25 @@ describe("galaxyDialer leads and seats", () => {
   it("says plainly when a campaign has nothing to dial", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
     expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
-    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST")).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("1,400 leads loaded in Ohio, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.");
+    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST", true)).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH", true)?.text).toBe("1,400 leads loaded in Ohio, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.");
+  });
+
+  it("never shows agents a lead count (Sam 12-12)", () => {
+    const cases = [
+      { id: "GXAZ", on: true, leads: 907, ready: 1250 },
+      { id: "GXOH", on: true, leads: 1400, ready: 0 },
+      { id: "GXTEST", on: true, leads: 1, ready: 0 },
+      { id: "GXAZ", on: true, leads: 0, ready: 0 },
+    ];
+    for (const c of cases) expect(leadsNote(fresh([c]), c.id)?.text.replace("8 AM to 7 PM", "")).not.toMatch(/\d/);
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "Leads are loaded in Arizona and queued to ring." });
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.empty).toBe(true);
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "907 leads loaded in Arizona · 1,250 queued to ring next." });
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ")?.text).toBe("5 leads loaded in Arizona · 1 queued to ring next.");
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ", true)).toEqual({ empty: false, text: "907 leads loaded in Arizona · 1,250 queued to ring next." });
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ", true)?.text).toBe("5 leads loaded in Arizona · 1 queued to ring next.");
     expect(leadsNote({ ...fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), fresh: false }, "GXAZ")).toBeNull();
     expect(leadsNote(fresh([]), "GXAZ")).toBeNull();
     expect(leadsNote({ ok: false }, "GXAZ")).toBeNull();

@@ -11,6 +11,7 @@ import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { TrainingNextStep } from "@/components/dashboard/TrainingNextStep";
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
+import { PulseTicker } from "@/components/dashboard/PulseTicker";
 import { HomeConversions, SellingAgentsTile } from "@/components/dashboard/HomeConversions";
 const OperationsCommandCenter = lazy(() => import("@/components/dashboard/OperationsCommandCenter").then(m => ({ default: m.OperationsCommandCenter })));
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
@@ -263,6 +264,7 @@ export function AgentCloudHome() {
           {isAdmin && <ProducerFollowUp viewer={user?.id} data={worklist.data} />}
           {isAdmin && view === "overview" && <ApplicantQuestionsCard />}
           {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
+          <PulseTicker />
           <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
             <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
           </div>

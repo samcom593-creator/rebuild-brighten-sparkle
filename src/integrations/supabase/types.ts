@@ -207878,6 +207878,7 @@ export type Database = {
       }
     }
     Functions: {
+      galaxy_pulse: { Args: Record<PropertyKey, never>; Returns: Json }
       galaxy_workspace_admitted: { Args: never; Returns: boolean }
       galaxy_require_workspace: { Args: never; Returns: undefined }
       record_owner_recruit_call: { Args: { p_id: string }; Returns: string }

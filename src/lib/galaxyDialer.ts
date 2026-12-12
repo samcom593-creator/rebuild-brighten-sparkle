@@ -1,3 +1,5 @@
+import { formatPhoneDisplay } from "@/lib/phone";
+
 /**
  * Galaxy Dialer pilot (MP-311). The dialer is a separate server; the portal page frames its agent
  * screen and signs the agent in with a form post, so no password is ever put in a URL.
@@ -10,10 +12,12 @@ export const DIALER_PROBE_URL = `${DIALER_ORIGIN}/agc/images/vdc_tab_vicidial.gi
 /** Where an agent approves the network they are on. */
 export const DIALER_APPROVE_URL = "https://firewall.vicifast.com/galaxydialer";
 /** The frame may use the microphone and play audio, for the dialer's own origin only. */
-export const DIALER_FRAME_ALLOW = `microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}`;
+// speaker-selection lets the phone inside the frame switch the speaker (setSinkId) when the agent picks one.
+export const DIALER_FRAME_ALLOW = `microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}; speaker-selection ${DIALER_ORIGIN}`;
 
 export type DialerSession =
-  | { ok: true; login: string; pass: string; campaigns: string[] }
+  // phone: the seat is on the Galaxy phone (in-site phone with a real mute); null while it uses the dialer's own phone.
+  | { ok: true; login: string; pass: string; campaigns: string[]; referral_only?: boolean; phone?: { ext: string; secret: string } | null }
   | { ok: false; reason: string };
 
 const STATE_NAMES: Record<string, string> = {
@@ -30,14 +34,65 @@ const STATE_NAMES: Record<string, string> = {
 /** Every state the dialer can hold a campaign for, in code order. */
 export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
 
-/** Lead types, as the dialer's campaign suffix names them (GXTXVET). Built from ReadyMode's list names. */
-export const LEAD_TYPES: Record<string, string> = { VET: "Veterans", FEX: "Final expense", GEN: "General", BEN: "Beneficiary" };
+/**
+ * Lead types, as the dialer's campaign suffix names them (GXTXVET). Built from ReadyMode's list names.
+ * MTG = mortgage protection (ReadyMode "Mortgage" list + Sam's mortgage sheets); Sam 12-10: "i dont see mortgage leads as a option".
+ */
+export const LEAD_TYPES: Record<string, string> = { VET: "Veterans", FEX: "Final expense", GEN: "General", BEN: "Beneficiary", MTG: "Mortgage" };
 export const LEAD_TYPE_CODES: readonly string[] = Object.keys(LEAD_TYPES);
 
+/**
+ * Smart pool (Sam, 2026-12-10: "I don't want them targeting one state ... it should be a smart pool"). One campaign holds
+ * every lead; each lead's owner is STATE+OPTION (TXVETB) and the dialer hands an agent only leads whose owner is one of
+ * their territories (their licence states x the lead options the owner switched on). It dials on "Dial Next", so the
+ * call screen presses it after every saved outcome until the agent pauses.
+ */
+export const POOL_CAMPAIGN = "GXPOOL";
+
+/** Lead grades inside each type (the vendor grade on the lead: A best, D weakest). */
+export const LEAD_GRADES: readonly string[] = ["A", "B", "C", "D"];
+/** Policyholders (POS / Americo book). Only the agents the owner ticks get them (Sam 12-10: "I will pick who calls them"). */
+export const POLICYHOLDER_OPTION = "POL";
+/** Counts the Mac keeps per state and option: {"TX": {"VETA": 120, "POL": 14}}. */
+export type PoolCounts = Record<string, Record<string, number>>;
+
+/** A seat's option codes, as the dialer sees them: VET = VETA..VETD, VETB = VETB, POL = POL. None = every graded option, no POL. */
+export function expandOptions(codes: readonly string[] | null | undefined): string[] {
+  const list = codes?.length ? codes : LEAD_TYPE_CODES;
+  const out = new Set<string>();
+  for (const c of list) {
+    if (c === POLICYHOLDER_OPTION) out.add(c);
+    else if (LEAD_TYPES[c]) for (const g of LEAD_GRADES) out.add(c + g);
+    else if (c.length === 4 && LEAD_TYPES[c.slice(0, 3)] && LEAD_GRADES.includes(c[3])) out.add(c);
+  }
+  return [...out];
+}
+
+/** "Veterans", "Veterans B", "Policyholders". */
+export function optionLabel(code: string): string {
+  if (code === POLICYHOLDER_OPTION) return "Policyholders";
+  if (LEAD_TYPES[code]) return LEAD_TYPES[code];
+  return LEAD_TYPES[code.slice(0, 3)] ? `${LEAD_TYPES[code.slice(0, 3)]} ${code[3]}` : code;
+}
+
+/** Leads the pool holds for these states and option codes (codes already expanded). */
+export function poolLeads(counts: PoolCounts | null | undefined, states: readonly string[], options: readonly string[]): number {
+  if (!counts) return 0;
+  let n = 0;
+  for (const st of states) for (const o of options) n += counts[st]?.[o] ?? 0;
+  return n;
+}
+
 /** Campaign ids are GX + state (GXAZ), GX + state + lead type (GXAZVET), or GXTEST. */
+/**
+ * Shared lines (Sam 12-11, "make the dialer way faster"): one line per lead type across every state (GXUSFEX ...), so the
+ * whole team shares one pace and the dialer can ring several numbers per agent under the 3% dropped-call limit.
+ */
+export const SHARED_STATE = "US";
+
 export function parseCampaign(id: string): { state: string | null; type: string | null } {
   const m = /^GX([A-Z]{2})([A-Z]{3})?$/.exec(id);
-  if (!m || !STATE_NAMES[m[1]]) return { state: null, type: null };
+  if (!m || !(STATE_NAMES[m[1]] || m[1] === SHARED_STATE)) return { state: null, type: null };
   return { state: m[1], type: m[2] && LEAD_TYPES[m[2]] ? m[2] : null };
 }
 
@@ -57,9 +112,11 @@ export function campaignStates(ids: readonly string[]): string[] {
 /** Show agents the state and lead type, not the id. */
 export function campaignLabel(id: string): string {
   if (id === "GXTEST") return "Test line";
+  if (id === POOL_CAMPAIGN) return "Smart pool · every state you hold";
   const { state, type } = parseCampaign(id);
   if (!state) return id;
-  return type ? `${STATE_NAMES[state]} · ${LEAD_TYPES[type]}` : STATE_NAMES[state];
+  const where = state === SHARED_STATE ? "All states" : STATE_NAMES[state];
+  return type ? `${where} · ${LEAD_TYPES[type]}` : where;
 }
 
 /** The fields the dialer's own sign-in form posts. */
@@ -189,12 +246,18 @@ export const CALL_OUTCOMES: CallOutcome[] = [
 
 export type DialerCommand =
   | { fn: "resume" } | { fn: "pause" } | { fn: "hangup" } | { fn: "logout" }
+  | { fn: "dial_next" }                 // smart pool: the dialer picks the next lead from the agent's territories
+  | { fn: "dial_number"; phone: string } // a typed number or a call back; the dialer finds the lead if it holds one
   | { fn: "outcome"; code: string; callbackAt?: Date; note?: string }
   | { fn: "notes"; text: string }
   // Three-way (Sam, 2026-12-09: "merge in someone to help or close"). The customer stays on the whole time.
   | { fn: "bring_in"; phone: string }   // ring a teammate into the call
   | { fn: "drop_helper" }               // hang up the teammate's leg, keep the customer
-  | { fn: "leave_3way" };               // hand the customer to the teammate and step off
+  | { fn: "leave_3way" }                // hand the customer to the teammate and step off
+  // Hold: the customer waits on hold (they hear the hold sound, not the agent) and comes back on Take back.
+  | { fn: "hold" } | { fn: "take_back" }
+  // Galaxy phone: ask the dialer to ring the agent's phone into their session (after sign-in, or when it dropped).
+  | { fn: "ring_phone" };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
@@ -208,12 +271,18 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
   switch (cmd.fn) {
     case "resume": return { ...base, function: "external_pause", value: "RESUME" };
     case "pause": return { ...base, function: "external_pause", value: "PAUSE" };
+    case "dial_next": return { ...base, function: "external_dial", value: "MANUALNEXT", phone_code: "1", search: "NO", preview: "NO", focus: "YES" };
+    // search=YES: a number already on a list dials as that lead (name, notes, call-back); a new one is added to the manual list.
+    case "dial_number": return { ...base, function: "external_dial", value: cmd.phone.replace(/\D/g, "").slice(-10), phone_code: "1", search: "YES", preview: "NO", focus: "YES" };
     case "hangup": return { ...base, function: "external_hangup", value: "1" };
     case "logout": return { ...base, function: "logout", value: "LOGOUT" };
     case "notes": return { ...base, function: "update_fields", comments: cmd.text.slice(0, 600) };
     case "bring_in": return { ...base, function: "transfer_conference", value: "DIAL_WITH_CUSTOMER", phone_number: cmd.phone.replace(/\D/g, "").slice(-10) };
     case "drop_helper": return { ...base, function: "transfer_conference", value: "HANGUP_XFER" };
     case "leave_3way": return { ...base, function: "transfer_conference", value: "LEAVE_3WAY_CALL" };
+    case "hold": return { ...base, function: "park_call", value: "PARK_CUSTOMER" };
+    case "take_back": return { ...base, function: "park_call", value: "GRAB_CUSTOMER" };
+    case "ring_phone": return { ...base, function: "call_agent", value: "CALL" };
     case "outcome": {
       const fields: Record<string, string> = { ...base, function: "external_status", value: cmd.code };
       if (cmd.callbackAt) {
@@ -333,6 +402,12 @@ export type LeadCard = {
   history?: {
     calls?: number | null; last_at?: string | null; last_result?: string | null;
     dnc_at?: string | null; sold_at?: string | null; objections?: string[] | null;
+  } | null;
+  /** What a past recorded conversation with this number told us (Sam 12-10: transcript facts pre-filled on recalls). */
+  insight?: {
+    at?: string | null; summary?: string | null; approval_status?: "approved" | "declined" | "pending" | "not_said" | null;
+    mortgage_protection?: boolean; spouse_coverage?: boolean; price_objection?: boolean; bank_objection?: boolean;
+    ssn_objection?: boolean; other_opportunities?: string[] | null;
   } | null;
   /** Calls on this number in the Galaxy Dialer. */
   galaxy?: { calls?: number | null; last_at?: string | null; last_result?: string | null; dnc_at?: string | null; sold_at?: string | null } | null;
@@ -508,7 +583,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   if (row.ready > 0) return { empty: false, text: `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   if (row.leads === 1) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  return { empty: true, text: `${count(row.leads)} leads loaded in ${where}, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.` };
+  return { empty: true, text: `${count(row.leads)} leads loaded in ${where}, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.` };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
@@ -516,7 +591,45 @@ export type FloorSeat = {
   user_id: string; name: string; mine: boolean; dialer_user: string; on: boolean; can_switch: boolean;
   campaigns: string[]; states: string[]; states_by_owner?: boolean; types?: string[] | null; status: string; status_at: string | null;
   calls_today: number; talk_today: number; access_sent_at: string | null;
+  /** Today's call log: talks of a minute or more, sales, call-backs set, calls cut off with no outcome. */
+  talks_today?: number; sales_today?: number; callbacks_today?: number; cut_today?: number;
+  /** The dialer's own split of today, in seconds (floor-snapshot.py, refreshed each minute). */
+  time_today?: SeatTime | null;
 };
+export type SeatTime = { calls: number; pause: number; wait: number; talk: number; dispo: number; dead: number };
+export type SeatDayPart = { key: "talk" | "wait" | "dispo" | "pause"; label: string; secs: number; pct: number };
+export type SeatDayChip = { tone: "win" | "warn" | "plain"; text: string };
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** A seat's day for the owner: calls per hour, what happened, and where the signed-in time went. */
+export function seatDay(seat: FloorSeat): { perHour: number | null; signedIn: number; split: SeatDayPart[]; chips: SeatDayChip[] } {
+  const t = seat.time_today ?? null;
+  const parts: SeatDayPart[] = t
+    ? [
+        { key: "talk", label: "Talking", secs: t.talk, pct: 0 },
+        { key: "wait", label: "Waiting for a call", secs: t.wait, pct: 0 },
+        { key: "dispo", label: "Outcome step", secs: t.dispo + t.dead, pct: 0 },
+        { key: "pause", label: "Paused", secs: t.pause, pct: 0 },
+      ]
+    : [];
+  const signedIn = parts.reduce((n, p) => n + Math.max(0, p.secs), 0);
+  const split = signedIn > 0 ? parts.filter((p) => p.secs > 0).map((p) => ({ ...p, pct: Math.round((p.secs / signedIn) * 1000) / 10 })) : [];
+  // Ten minutes signed in before a rate means anything.
+  const perHour = t && signedIn >= 600 ? Math.round(t.calls / (signedIn / 3600)) : null;
+  const chips: SeatDayChip[] = [];
+  const sales = seat.sales_today ?? 0, talks = seat.talks_today ?? 0, backs = seat.callbacks_today ?? 0, cut = seat.cut_today ?? 0;
+  if (sales > 0) chips.push({ tone: "win", text: plural(sales, "sale") });
+  if (talks > 0) chips.push({ tone: "plain", text: `${plural(talks, "talk")} of 1 min+` });
+  if (backs > 0) chips.push({ tone: "plain", text: `${plural(backs, "call-back")} set` });
+  if (cut > 0) chips.push({ tone: "warn", text: `${plural(cut, "call")} cut off` });
+  if (t) {
+    const wrap = t.dispo + t.dead;
+    if (wrap >= 600 && wrap > t.talk) chips.push({ tone: "warn", text: `Slow outcomes: ${talkToday(wrap)} on the outcome step` });
+    if (signedIn >= 1800 && t.pause / signedIn >= 0.4) chips.push({ tone: "warn", text: `Paused ${Math.round((t.pause / signedIn) * 100)}% of the time` });
+  }
+  return { perHour, signedIn, split, chips };
+}
 export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };
 
 /** One state's line in the owner's menu. */
@@ -550,6 +663,38 @@ export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" |
   return { tone: "idle", text: "Seat on. Not signed in" };
 }
 
+export type LiveGroup = "call" | "wrap" | "wait" | "paused";
+export type LiveRow = { seat: FloorSeat; group: LiveGroup; since: number | null };
+const LIVE_ORDER: Record<LiveGroup, number> = { call: 0, wrap: 1, wait: 2, paused: 3 };
+export const LIVE_LABEL: Record<LiveGroup, string> = { call: "On a call", wrap: "Saving outcome", wait: "Waiting for a call", paused: "Paused" };
+
+/**
+ * Who is signed in right now, for the owner's Live floor (Sam 12-10: "very cluttered, make tracking agents easy").
+ * Busiest first: on a call, saving an outcome, waiting for a call, paused; inside a group the longest in it first.
+ * When the dialer's count is fresh the floor already marks signed-out seats offline, so a long pause still shows
+ * (that is what the owner wants to see). When it is not fresh, the same stale rule as seatNow leaves old rows out.
+ */
+export function liveFloor(seats: FloorSeat[], now: number, fresh: boolean): LiveRow[] {
+  const rows: LiveRow[] = [];
+  for (const seat of seats) {
+    const group: LiveGroup | null = seat.status === "incall" ? "call"
+      : seat.status === "dead" || seat.status === "dispo" || seat.status === "saved" ? "wrap"
+      : seat.status === "ready" ? "wait"
+      : seat.status === "paused" ? "paused" : null;
+    if (!group) continue;
+    const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
+    if (!fresh && since !== null && since > (group === "call" ? 45 : 20) * 60) continue;
+    rows.push({ seat, group, since });
+  }
+  return rows.sort((x, y) => LIVE_ORDER[x.group] - LIVE_ORDER[y.group] || (y.since ?? -1) - (x.since ?? -1) || x.seat.name.localeCompare(y.seat.name));
+}
+
+/** A row the owner should look at: paused 10+ minutes, or stuck on the outcome step 2+ minutes. */
+export function liveNeedsLook(row: LiveRow): boolean {
+  if (row.since === null) return false;
+  return (row.group === "paused" && row.since >= 600) || (row.group === "wrap" && row.since >= 120);
+}
+
 /** Talk time today: "0m", "42m", "1h 05m". */
 export function talkToday(seconds: number): string {
   const m = Math.floor(Math.max(0, seconds) / 60);
@@ -565,3 +710,139 @@ export function countAge(takenAt: string | null, now: number): string {
   return `counted ${Math.floor(sec / 3600)} h ago`;
 }
 
+
+/** The facts a past conversation gave us, as short plain chips for the call screen. */
+export function insightChips(i: LeadCard["insight"]): string[] {
+  if (!i) return [];
+  const out: string[] = [];
+  if (i.approval_status === "approved") out.push("Carrier approved them before");
+  if (i.approval_status === "declined") out.push("Carrier declined them before");
+  if (i.approval_status === "pending") out.push("Carrier decision was pending");
+  if (i.mortgage_protection) out.push("Talked mortgage protection");
+  if (i.spouse_coverage) out.push("Wants spouse covered");
+  if (i.price_objection) out.push("Pushed back on price");
+  if (i.bank_objection) out.push("Pushed back on bank info");
+  if (i.ssn_objection) out.push("Pushed back on SSN");
+  for (const o of i.other_opportunities ?? []) if (o && o.length <= 60) out.push(o);
+  return out.slice(0, 8);
+}
+
+/**
+ * A Sold lead, as the deal form needs it (Sam 12-10: "when an agent clicks sold on lead, should automatically shift into
+ * posting deal, put in the lead information that's already on the lead card"). Kept on the call screen until the deal
+ * is posted or the agent says it was not a sale, because the dialer moves on to the next person the moment Sold saves.
+ */
+export type SoldLead = {
+  /** Same person, same key: the phone's 10 digits, or the dialer's lead id when there is no phone. */
+  key: string;
+  firstName: string;
+  lastName: string;
+  /** As the form shows it, (555) 123-4567. Empty when unknown. */
+  phone: string;
+  /** YYYY-MM-DD or empty. */
+  dob: string;
+  /** A deal lead type label ("Veteran", "FEX", "Mortgage") or empty when the line does not say. */
+  leadSource: string;
+  state: string;
+  /** The dialer's own row for this Sold (dialer_call_log id), once the server has it. "Not a sale" needs it. */
+  callLogId: string | null;
+  soldAt: number;
+};
+
+/** The caller's Sold calls with no deal yet, as galaxy_my_unposted_dialer_sales() returns them. */
+export type UnpostedSale = {
+  id: string; first_name?: string | null; last_name?: string | null; phone10?: string | null; state?: string | null;
+  campaign?: string | null; sold_at?: string | null; date_of_birth?: string | null; lead_type?: string | null;
+};
+
+/** "DANIEL" and "daniel" read as "Daniel"; names already mixed case ("McDonald") stay as typed. */
+export function nameCase(raw: string | null | undefined): string {
+  const s = (raw ?? "").trim().replace(/\s+/g, " ");
+  if (!s || (s !== s.toUpperCase() && s !== s.toLowerCase())) return s;
+  return s.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_, sep: string, c: string) => sep + c.toUpperCase());
+}
+
+/** The deal form's lead type for a dialer line or lead file. Only the plain matches; General and Beneficiary leave it to the agent. */
+export function dealLeadSource(campaign: string | null | undefined, leadFile?: string | null): string {
+  const type = campaign ? parseCampaign(campaign).type : null;
+  if (type === "VET") return "Veteran";
+  if (type === "FEX") return "FEX";
+  if (type === "MTG") return "Mortgage";
+  if (type) return "";
+  const file = (leadFile ?? "").toLowerCase();
+  if (/vet/.test(file)) return "Veteran";
+  if (/mortgage/.test(file)) return "Mortgage";
+  if (/fex|final/.test(file)) return "FEX";
+  return "";
+}
+
+const tenDigits = (raw: string | null | undefined) => (raw ?? "").replace(/\D/g, "").slice(-10);
+const phoneForForm = (ten: string) => (ten.length === 10 ? formatPhoneDisplay(ten) : "");
+
+/** The person on the line as the deal form wants them. What the dialer sent wins; the lead file fills the gaps. */
+export function soldLeadFromCall(lead: DialerLead | null, card: LeadCard | null, now: number = Date.now()): SoldLead | null {
+  if (!lead) return null;
+  const ten = tenDigits(lead.phone_number) || tenDigits(lead.vendor_lead_code) || tenDigits(card?.phone10);
+  const key = ten.length === 10 ? ten : lead.lead_id ? `lead:${lead.lead_id}` : "";
+  if (!key) return null;
+  return {
+    key,
+    firstName: nameCase(lead.first_name),
+    lastName: nameCase(lead.last_name),
+    phone: phoneForForm(ten),
+    dob: birthDateIso(lead.date_of_birth) ?? birthDateIso(card?.lead?.date_of_birth) ?? "",
+    leadSource: dealLeadSource(lead.campaign, card?.lead?.lead_type),
+    state: ((lead.state ?? "").trim() || (card?.lead?.state ?? "").trim()).toUpperCase(),
+    callLogId: null,
+    soldAt: now,
+  };
+}
+
+/** A Sold the server still holds without a deal (another session, another device, or before this screen existed). */
+export function soldLeadFromServer(row: UnpostedSale): SoldLead | null {
+  const ten = tenDigits(row.phone10);
+  const key = ten.length === 10 ? ten : row.id ? `call:${row.id}` : "";
+  if (!key) return null;
+  const at = Date.parse(row.sold_at ?? "");
+  return {
+    key,
+    firstName: nameCase(row.first_name),
+    lastName: nameCase(row.last_name),
+    phone: phoneForForm(ten),
+    dob: birthDateIso(row.date_of_birth) ?? "",
+    leadSource: dealLeadSource(row.campaign, row.lead_type),
+    state: (row.state ?? "").trim().toUpperCase(),
+    callLogId: row.id ?? null,
+    soldAt: Number.isNaN(at) ? 0 : at,
+  };
+}
+
+/**
+ * Every Sold still waiting for its deal, newest first, one per person. The one just tapped (local) keeps what the
+ * call screen knew (birth date from the dialer) and takes the server's row id so "Not a sale" works on it.
+ */
+export function soldLeadsToPost(local: SoldLead[], server: UnpostedSale[] | null | undefined): SoldLead[] {
+  const byKey = new Map<string, SoldLead>();
+  for (const row of server ?? []) {
+    const s = soldLeadFromServer(row);
+    if (s && !byKey.has(s.key)) byKey.set(s.key, s);
+  }
+  for (const l of local) {
+    const known = byKey.get(l.key);
+    byKey.set(l.key, {
+      ...l,
+      dob: l.dob || known?.dob || "",
+      leadSource: l.leadSource || known?.leadSource || "",
+      callLogId: l.callLogId ?? known?.callLogId ?? null,
+    });
+  }
+  return [...byKey.values()].sort((a, b) => b.soldAt - a.soldAt);
+}
+
+/** Under this many seconds on the phone a Sold is almost surely a slip (Zach's 9-second Sold, 12-10): ask first. */
+export const SOLD_CHECK_SECONDS = 30;
+
+/** Ask "did they really buy?" before saving Sold on a call this short. Unknown length: no question. */
+export function soldNeedsCheck(talkSec: number | null | undefined): boolean {
+  return typeof talkSec === "number" && Number.isFinite(talkSec) && talkSec >= 0 && talkSec < SOLD_CHECK_SECONDS;
+}

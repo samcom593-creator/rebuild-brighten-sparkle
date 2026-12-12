@@ -58,10 +58,16 @@ export function DealProof() {
               dialer is evidence. Last {data.days} days: {n(data.totals.on_record)} of {n(data.totals.deals)} posted deals are on a
               carrier's record{data.totals.waiting > 0 ? `, ${n(data.totals.waiting)} are too new to judge` : ""}.
             </p>
+            {!!data.unmatched_dialer_sales?.length && (
+              <div className="text-sm">
+                <p className="font-semibold">Dialer sales awaiting a matching deal or referral</p>
+                <ul>{data.unmatched_dialer_sales.map(({ seat, calls }) => <li key={seat}>{seat} · {n(calls)}</li>)}</ul>
+              </div>
+            )}
             {data.totals.no_proof > 0 ? (
               <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200" data-testid="no-proof-summary">
                 {n(data.totals.no_proof)} posted deal{data.totals.no_proof === 1 ? "" : "s"} worth {usd(data.totals.no_proof_ap)} a year
-                {data.totals.no_proof === 1 ? " has" : " have"} no proof: not on any carrier record and no real call on our dialer.
+                {data.totals.no_proof === 1 ? " has" : " have"} unverified writing or sale details. Review the reasons below.
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">Every posted deal has a carrier record or a real call behind it.</p>

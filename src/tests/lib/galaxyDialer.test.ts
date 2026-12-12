@@ -57,7 +57,7 @@ describe("galaxyDialer", () => {
     const policies = vercel.headers.flatMap((h) => h.headers).filter((h) => h.key === "Permissions-Policy").map((h) => h.value);
     expect(policies.length).toBeGreaterThan(0);
     for (const value of policies) expect(value).toMatch(new RegExp(`microphone=\\(self "${DIALER_ORIGIN.replace(/[.]/g, "\\.")}"\\)`));
-    expect(DIALER_FRAME_ALLOW).toBe(`microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}`);
+    expect(DIALER_FRAME_ALLOW).toBe(`microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}; speaker-selection ${DIALER_ORIGIN}`);
   });
 
   describe("call screen", () => {
@@ -111,6 +111,8 @@ describe("galaxyDialer", () => {
       const me = { login: "a1", pass: "secret-pass" };
       expect(dialerCommandFields(me, { fn: "resume" })).toEqual({ source: "galaxy", user: "a1", pass: "secret-pass", agent_user: "a1", function: "external_pause", value: "RESUME" });
       expect(dialerCommandFields(me, { fn: "pause" }).value).toBe("PAUSE");
+      // Galaxy phone: the dialer rings the agent's own phone into their session only when asked.
+      expect(dialerCommandFields(me, { fn: "ring_phone" })).toMatchObject({ agent_user: "a1", function: "call_agent", value: "CALL" });
       expect(dialerCommandFields(me, { fn: "hangup" })).toMatchObject({ function: "external_hangup", value: "1" });
       expect(dialerCommandFields(me, { fn: "logout" })).toMatchObject({ function: "logout", value: "LOGOUT" });
       expect(dialerCommandFields(me, { fn: "outcome", code: "NI" })).toMatchObject({ function: "external_status", value: "NI" });
@@ -307,7 +309,7 @@ describe("galaxyDialer leads and seats", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
     expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
     expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST")).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("1,400 leads loaded in Ohio, none can ring right now: outside calling hours, or all called today. The dialer refills the queue as the day opens.");
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.text).toBe("1,400 leads loaded in Ohio, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.");
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {

@@ -15,9 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
  * marks it on the lead, which almost nobody does, so everyone read as zero sales. This reads posted
  * deals instead (lead_scoreboard) and says in words who is wasting leads and who is sitting on them.
  *
- * The rule runs on the server every ten minutes: 200 leads worked since the last sale from our leads
- * with no sale takes every lead back. A sale from our leads protects for three days. Owners and the
- * lead desk are exempt.
+ * This board measures assigned packs. Cross-channel lead review controls fresh inventory and keeps
+ * previously opened numbers available for follow-up. A manager can still reclaim a pack explicitly.
  *
  * Outside leads (Sam, 2026-12-08: "People are posting deals ... using Penguin leads ... make sure we
  * notice"). A deal names no vendor, so the server matches each sold client to our leads by phone and
@@ -57,9 +56,9 @@ export type LeadScore = {
 };
 
 const VERDICT: Record<LeadScore["verdict"], { label: string; tone: string }> = {
-  waste: { label: "Waste of leads", tone: "border-red-500/50 bg-red-500/15 text-red-300" },
+  waste: { label: "High use of assigned leads", tone: "border-red-500/50 bg-red-500/15 text-red-300" },
   outside: { label: "Selling outside leads", tone: "border-red-500/50 bg-red-500/15 text-red-300" },
-  close: { label: "Close to the limit", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300" },
+  close: { label: "Approaching pack review threshold", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300" },
   not_working: { label: "Not working their leads", tone: "border-amber-500/40 bg-amber-500/10 text-amber-300" },
   removed: { label: "Leads removed", tone: "border-red-500/40 bg-transparent text-red-300" },
   ok: { label: "On track", tone: "border-green-500/40 bg-green-500/10 text-green-300" },
@@ -140,9 +139,8 @@ export function LeadScoreboard({ onChange }: { onChange?: () => void }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
-              Sales here are posted deals, matched to our leads by the client's phone and name. Anyone who works {n(limit)} of
-              our leads after their last sale from them without another loses every lead automatically. A sale from our
-              leads protects for three days. A sale from outside leads does not count.
+              This board compares assigned packs with posted sales. Lead use and unposted sales tracks distinct contacts across
+              both dialing methods. A matched sale or completed referral counts as a return. A fresh-lead pause keeps previously opened numbers available for follow-up.
             </p>
             {outsideTotal > 0 && (
               <p className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200" data-testid="outside-summary">
@@ -153,7 +151,7 @@ export function LeadScoreboard({ onChange }: { onChange?: () => void }) {
             {shown.length === 0 && <p className="text-sm text-muted-foreground">Nobody needs a look right now.</p>}
             {shown.map((s) => {
               const verdict = VERDICT[s.verdict];
-              const since = s.last_sale_at ? `since their last sale from our leads ${formatTimeAgo(s.last_sale_at)}` : "and has never sold one of our leads";
+              const since = s.last_sale_at ? `since their last sale from our leads ${formatTimeAgo(s.last_sale_at)}` : "without a matched sale from our leads";
               const outside = outsideOf(s);
               return (
                 <div key={s.user_id} className="space-y-1.5 rounded-lg border border-border/50 px-3 py-2.5" data-testid="score-row">

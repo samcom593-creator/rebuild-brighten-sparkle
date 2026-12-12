@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { DialerSalesCard } from "@/components/dialer/DialerSalesCard";
 import { ANALYTICS_KEY, deltaPct, hourLabel, money, pct, phoenixClock, readToday, talkTime, type AgentRow, type DialerAnalytics } from "@/lib/galaxyDialerAnalytics";
 import "@/styles/galaxy-dialer-analytics.css";
 
@@ -12,7 +13,7 @@ const client = supabase as unknown as { rpc: Rpc };
 
 const RED = "hsl(0 78% 46%)";
 const GREEN = "#39f58f";
-const WHITE = "rgba(255,255,255,0.35)";
+const WHITE = "hsla(350, 70%, 86%, 0.55)"; // soft rose-white: a white haze on black reads grey
 
 type SortKey = keyof Pick<AgentRow, "name" | "dials" | "convos" | "talk_s" | "deals" | "ap" | "close_rate" | "convo_rate" | "ap_per_hour" | "dials_today" | "deals_today">;
 const COLS: { key: SortKey; label: string; fmt: (a: AgentRow) => string; money?: boolean }[] = [
@@ -104,6 +105,8 @@ export default function GalaxyDialerAnalytics() {
               <p className="gda__sub">What to do</p>
               <ul className="gda__list gda__list--fix">{read.fix.map((w) => <li key={w}>{w}</li>)}</ul>
             </section>
+
+            <DialerSalesCard days={a.days} />
 
             <section className="gda__card">
               <h2>Dials by hour · today vs a normal day</h2>

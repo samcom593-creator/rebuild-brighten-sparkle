@@ -172,7 +172,7 @@ export type FollowupChannel = "call" | "text" | "note";
 export type FollowupOutcome = "reached" | "will_finish" | "voicemail" | "no_answer" | "not_interested";
 export interface CallFollowup { channel: FollowupChannel; outcome: FollowupOutcome | null; at: string; by: string | null; mine: boolean }
 export interface CallRow {
-  agent_id: string; display_name: string; phone: string | null;
+  agent_id: string; display_name: string; phone: string | null; instagram_handle: string | null;
   license_states: string[] | null; licensed_at: string | null; start_date: string | null;
   bucket: CallBucket; reason: CallReason;
   last_opened_at: string | null; opens: number; marked_count: number;

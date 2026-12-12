@@ -459,7 +459,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
                       <span className="money-row__meta">{shortDay(r.d)}{r.carrier ? ` · ${r.carrier}` : ""} · {usd(r.ap)} premium</span>
                       <span className={cn("money-row__amount", r.state === "lost" ? "is-red" : r.state === "paid" ? "is-green" : "is-gold")}>
                         {r.state === "lost" ? "$0" : "$100"}
-                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "Paid out" : r.state === "lost" ? "Lost" : "Pending payout"}</span></small>
+                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "Referral bonus paid" : r.state === "lost" ? "Lost" : "Pending payout"}</span></small>
                       </span>
                     </li>
                   ))}</ul>}
@@ -579,7 +579,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
                       <span className={cn("money-row__amount", r.state === "lost" ? "is-red" : r.kind === "override" ? "is-green" : "is-gold")}>
                         {r.state === "lost" ? `-${usd(fullYearOf(r))}` : `+${usd(fullYearOf(r))}`}
                         <small>{advPanel(r.state === "lost" ? -r.amount : r.amount)}</small>
-                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "In force" : r.state === "lost" ? "Charged back" : "Pending"}</span></small>
+                        <small><span className={`money-state money-state--${r.state}`}>{r.state === "paid" ? "Commission paid" : r.state === "lost" ? "Charged back" : "Pending"}</span></small>
                       </span>
                     </li>
                   ))}</ul>}

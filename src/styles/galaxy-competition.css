@@ -179,7 +179,7 @@
 /* Planets (owner 2026-12-10): size = the leg's people + its premium this month; the head sits on top of the planet,
    recruits circle it as moons, a leg of 5+ wears a ring, green = building, joined in 30 days = pings as new. */
 .galaxy-orbit__slot--outer { --pmin:4cqw; --pspan:4.5cqw; }
-.galaxy-planet { --d:calc(var(--pmin) + var(--pspan) * var(--size)); position:relative; display:block; width:var(--d); height:var(--d); padding:0; border:0; border-radius:50%; background:none; color:inherit; cursor:pointer; }
+.galaxy-planet { --d:calc(var(--pmin) + var(--pspan) * var(--planet-size)); position:relative; display:block; width:var(--d); height:var(--d); padding:0; border:0; border-radius:50%; background:none; color:inherit; cursor:pointer; }
 /* Planets stay round: the shell's 44px touch minimum (delight.css) stretched small ones into pills on phones; the
    invisible ring below gives the tap target instead (planet + 1.8rem, at least about 44px). */
 .galaxy-orbit .galaxy-planet { min-width:0; min-height:0; }
@@ -267,3 +267,25 @@
 @keyframes galaxy-sun-glow { 50% { box-shadow:0 0 0 1px hsl(var(--primary) / .7),0 0 60px hsl(var(--primary) / .55); } }
 @keyframes galaxy-sun-glow-green { 50% { box-shadow:0 0 0 1px hsl(var(--success) / .8),0 0 60px hsl(var(--success) / .55); } }
 @keyframes galaxy-orbit-enter { from { opacity:0; transform:translate(-50%,-50%) scale(.4); } }
+
+/* Watch it grow + camera fly-in (owner, 2026-12-11). --planet-size is registered so a planet grows smoothly
+   day to day in the replay instead of jumping. */
+@property --planet-size { syntax:'<number>'; inherits:true; initial-value:0; }
+.galaxy-map__parent.galaxy-orbit__play { border-color:hsl(var(--primary) / .8); background:linear-gradient(180deg,hsl(356 88% 56%),hsl(352 80% 40%)); color:hsl(0 0% 100%); box-shadow:0 0 22px -6px hsl(var(--primary) / .85); }
+.galaxy-map__parent.galaxy-orbit__play[aria-pressed="true"] { background:hsl(350 45% 6%); color:hsl(var(--primary)); }
+.galaxy-orbit__stats > .galaxy-orbit__when { flex-basis:9rem; border-color:hsl(var(--primary) / .7); box-shadow:0 0 22px -6px hsl(var(--primary) / .8); }
+.galaxy-orbit__when dd { color:hsl(var(--primary)); white-space:nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .galaxy-orbit__slot { transition:--planet-size .45s cubic-bezier(.2,.8,.2,1); }
+  /* the camera dives into the tapped planet: the new galaxy starts small where that planet sat and fills the frame */
+  .galaxy-orbit--arrive { animation:galaxy-fly-in .7s cubic-bezier(.16,.84,.24,1) both; }
+  /* Upline pulls back: the bigger galaxy settles in from close up */
+  .galaxy-orbit--depart { animation:galaxy-fly-out .6s cubic-bezier(.16,.84,.24,1) both; }
+  .galaxy-orbit--arrive .galaxy-orbit__slot, .galaxy-orbit--depart .galaxy-orbit__slot { animation-delay:calc(180ms + var(--i, 0) * 45ms); }
+  /* in the replay a planet is born the day its person joins: straight out of the sun, no stagger */
+  .galaxy-orbit--replay .galaxy-orbit__slot { animation-duration:.6s; animation-delay:0ms; }
+  .galaxy-orbit--replay .galaxy-orbit__when dd { animation:galaxy-when-tick .42s ease-out; }
+}
+@keyframes galaxy-fly-in { from { transform:translate(var(--fx, 0px), var(--fy, 0px)) scale(.16); opacity:.25; filter:blur(3px) brightness(1.7); } 55% { opacity:1; } to { transform:none; opacity:1; filter:none; } }
+@keyframes galaxy-fly-out { from { transform:scale(2.2); opacity:0; filter:blur(4px); } to { transform:none; opacity:1; filter:none; } }
+@keyframes galaxy-when-tick { from { opacity:.4; transform:translateY(-.3rem); } }

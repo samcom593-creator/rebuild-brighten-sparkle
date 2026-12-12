@@ -568,6 +568,12 @@ const PUBLIC_ALLOWLIST = new Set([
   // key unset that door stays shut. Probed live 2026-12-09: no key and a wrong key -> HTTP 403 on
   // both doors. Writes only through three service-role RPCs that ignore an unknown dialer login.
   "dialer-hook",
+  // dialer-supervise (2026-12-11, PR 415): the Live floor buttons (listen, talk, take over, send to a
+  // rep). Called only by a signed-in user through supabase.functions.invoke. The handler refuses
+  // without a verified user JWT (auth.getUser -> 401 "signed_out") before it reads anything, then
+  // asks galaxy_dialer_can_supervise(p_dialer_user) AS THE CALLER (owner/admin, or that agent's
+  // upline) and refuses with 403 otherwise. The dialer API password lives only in function secrets.
+  "dialer-supervise",
 ]);
 
 // ---------------------------------------------------------------------------
@@ -615,6 +621,7 @@ const PUBLIC_ALLOWLIST = new Set([
 // instead of hiding inside a flat list.
 const PUBLIC_CONTRACT = {
   // --- gates its caller in code; CHECKED every run -----------------------
+  "dialer-supervise": "in_handler_gate",
   "money-inbox-classify": "in_handler_gate",
   "agentlink-clients-sync": "in_handler_gate",
   "content-library": "in_handler_gate",

@@ -37,7 +37,8 @@ export const MY_LEADS_QUERY_KEY = ["my-leads"] as const;
 export async function fetchMyLeads<T extends MyLeadRow = MyLeadRow>(): Promise<T[]> {
   const { data, error } = await supabase.rpc("my_lead_bundles" as never);
   if (error) throw new Error(error.message);
-  return (Array.isArray(data) ? data : []) as T[];
+  if (!Array.isArray(data)) throw new Error("Your lead list could not be loaded. Refresh leads to try again.");
+  return data as T[];
 }
 
 export interface LeadsWaiting {

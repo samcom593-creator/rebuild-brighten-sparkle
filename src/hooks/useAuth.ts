@@ -85,6 +85,7 @@ interface AuthContextValue {
   accountMode: string | null;
   /** True when an agents row is linked to this login. A role-agent login without one is an applicant. */
   hasAgentRecord: boolean;
+  workspacePending?: boolean;
   /** The mode that decides home screen + nav. Admin always wins; otherwise account_mode, falling back to roles. */
   effectiveMode: AccountMode;
   hasRole: (role: AppRole) => boolean;
@@ -101,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<UserRole[]>([]);
+  const [workspacePending, setWorkspacePending] = useState(false);
   const [accountMode, setAccountMode] = useState<string | null>(null);
   const [hasAgentRecord, setHasAgentRecord] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -139,6 +141,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const supabase = await getSupabase();
       if (!isCurrentUserRequest(userId, generation)) return;
+      const admission = await withRequestDeadline(8_000, "Workspace admission timed out.", signal =>
+        supabase.rpc("galaxy_workspace_admitted").abortSignal(signal));
+      if (!isCurrentUserRequest(userId, generation)) return;
+      if (admission.error) throw admission.error;
+      setWorkspacePending(admission.data !== true);
+      if (admission.data !== true) {
+        setRoles([]); setAccountMode(null); setHasAgentRecord(false); setRolesUnavailable(false);
+        return;
+      }
       const [roleRead, modeRead] = await withRequestDeadline(8_000, "Account access check timed out.", signal =>
         Promise.all([
           supabase.from("user_roles").select("role").eq("user_id", userId).abortSignal(signal),
@@ -163,8 +174,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [isCurrentUserRequest]);
 
   const retryRoles = useCallback(() => {
-    if (user && rolesUnavailable && !rolesLoading) void fetchAccess(user.id);
-  }, [user, rolesUnavailable, rolesLoading, fetchAccess]);
+    if (user && (rolesUnavailable || workspacePending) && !rolesLoading) void fetchAccess(user.id);
+  }, [user, rolesUnavailable, workspacePending, rolesLoading, fetchAccess]);
+
+  // Admission can change while an already signed-in workspace is open. Recheck only
+  // the caller's admission bit unless its answer changed. Hidden tabs do no polling.
+  useEffect(() => {
+    const id = user?.id;
+    if (!id || rolesLoading || isLoading || rolesUnavailable) return;
+    let active = true;
+    let checking = false;
+    let checkedAt = 0;
+    const check = async (force = false) => {
+      if (document.visibilityState === "hidden" || checking || (!force && Date.now() - checkedAt < 15_000)) return;
+      checking = true;
+      checkedAt = Date.now();
+      try {
+        const db = await getSupabase();
+        const result = await withRequestDeadline(8_000, "Workspace check timed out.", signal =>
+          db.rpc("galaxy_workspace_admitted").abortSignal(signal));
+        if (!active || currentUserIdRef.current !== id) return;
+        if (result.error || typeof result.data !== "boolean") throw new Error("Workspace access could not be verified.");
+        if (!result.data && !workspacePending) {
+          const generation = requestGenerationRef.current;
+          setWorkspacePending(true);
+          setRoles([]); setAccountMode(null); setHasAgentRecord(false);
+          const { queryClient } = await import("@/shared/api/queryClient");
+          if (currentUserIdRef.current === id && requestGenerationRef.current === generation) queryClient.clear();
+        } else if (result.data && workspacePending) {
+          void fetchAccess(id);
+        }
+      } catch {
+        if (active && currentUserIdRef.current === id) setRolesUnavailable(true);
+      } finally { checking = false; }
+    };
+    const resume = () => { void check(); };
+    const storage = (event: StorageEvent) => {
+      if (event.key === "galaxy-training-finished") void check(true);
+    };
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("storage", storage);
+    const timer = window.setInterval(resume, 120_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("storage", storage);
+    };
+  }, [user?.id, rolesLoading, isLoading, rolesUnavailable, workspacePending, fetchAccess]);
 
   // Consolidated handler: fetches profile+roles only if userId changed
   const handleSession = useCallback(async (
@@ -190,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRoles([]);
       setRolesUnavailable(false);
       setAccountMode(null);
+      setWorkspacePending(false);
       setHasAgentRecord(false);
       setRolesLoading(Boolean(newUserId));
       setIsLoading(true);
@@ -232,6 +294,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRoles([]);
       setRolesUnavailable(false);
       setAccountMode(null);
+      setWorkspacePending(false);
       setHasAgentRecord(false);
       setRolesLoading(false);
       setIsLoading(false);
@@ -477,6 +540,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isVa,
     isRecruiter,
     accountMode,
+    workspacePending,
     hasAgentRecord,
     effectiveMode,
     hasRole,
@@ -485,7 +549,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     refreshProfile: () => user && fetchProfile(user.id),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [user, session, profile, roles, rolesUnavailable, retryRoles, isFullyLoaded, isAdmin, isManager, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, effectiveMode, signUp, signIn, signOut]);
+  }), [user, session, profile, roles, rolesUnavailable, retryRoles, isFullyLoaded, isAdmin, isManager, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, workspacePending, effectiveMode, signUp, signIn, signOut]);
 
   return React.createElement(
     AuthContext.Provider,

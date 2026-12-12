@@ -42,6 +42,7 @@ function TestConsumer() {
     <div>
       <span data-testid="loading">{auth.isLoading ? "loading" : "ready"}</span>
       <span data-testid="user">{auth.user?.id ?? "none"}</span>
+      <span data-testid="training-pending">{auth.workspacePending ? "yes" : "no"}</span>
       <span data-testid="isAdmin">{auth.isAdmin ? "yes" : "no"}</span>
       <span data-testid="isManager">{auth.isManager ? "yes" : "no"}</span>
       <span data-testid="isAgent">{auth.isAgent ? "yes" : "no"}</span>
@@ -121,12 +122,28 @@ beforeEach(() => {
   // Default: no session
   mockGetSession.mockResolvedValue({ data: { session: null }, error: null } as any);
 
+  vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: true, error: null }) } as never);
   // Default profiles/roles mocks (returns null profile, empty roles)
   mockIdentityReads(async table => ({ data: table === "user_roles" ? [] : null, error: null }));
 });
 afterEach(() => { queryClient.clear(); vi.restoreAllMocks(); });
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
+
+it("closes an already-open admin workspace when its renewed server admission requires training", async () => {
+  mockGetSession.mockResolvedValue({ data: { session: sessionFor("owner") }, error: null } as never);
+  mockIdentityReads(async table => ({ data: table === "user_roles" ? [{ role: "admin" }] : null, error: null }));
+  mountAuth();
+  await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"));
+  vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: false, error: null }) } as never);
+  window.dispatchEvent(new Event("focus"));
+  await waitFor(() => expect(screen.getByTestId("training-pending")).toHaveTextContent("yes"));
+  expect(screen.getByTestId("isAdmin")).toHaveTextContent("no");
+  vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: true, error: null }) } as never);
+  window.dispatchEvent(new StorageEvent("storage", { key: "galaxy-training-finished" }));
+  await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"));
+  expect(screen.getByTestId("training-pending")).toHaveTextContent("no");
+});
 
 describe("useAuth — provider guard", () => {
   it("throws descriptive error when used outside AuthProvider", () => {

@@ -4,6 +4,7 @@ import "./index.css";
 import { initWebVitals } from "./shared/lib/webVitals";
 import { installRippleOrigin, installRevealObserver } from "./lib/gameFx";
 import { bootAnalytics } from "./lib/analyticsBoot";
+import { inject as injectVercelAnalytics } from "@vercel/analytics";
 import { captureAttribution } from "./lib/attribution";
 import { installChunkRecovery } from "./lib/chunkRecovery";
 import { installDeploymentDrafts } from "./lib/deploymentDrafts";
@@ -23,10 +24,19 @@ initDemoMode();
 installDeploymentDrafts();
 installChunkRecovery();
 
-initWebVitals();
+const hostedPreview = Boolean(import.meta.env.VITE_GALAXY_PREVIEW_MODE);
+if (!hostedPreview) initWebVitals();
 installRippleOrigin();
 installRevealObserver();
-bootAnalytics();
+if (!hostedPreview) bootAnalytics();
+// Vercel Web Analytics — the ONLY visitor/funnel telemetry that needs no
+// third-party account. GA4/Meta/PostHog above stay dark until their VITE_ ids
+// are set, so until this landed the recruiting funnel had zero live pageview
+// data: every dollar of IG ad-spend hitting /apply was unmeasured. inject()
+// auto-tracks react-router route changes and captures ?utm_* on the landing
+// view. Gated by hostedPreview for the same reason as bootAnalytics: Lovable's
+// stale copy must not pollute the production funnel's numbers.
+if (!hostedPreview) injectVercelAnalytics();
 
 // ── PWA: autoUpdate + clientsClaim means new SW takes over IMMEDIATELY
 // on deploy. We still hard-reload ONCE when the controller changes so
@@ -40,7 +50,13 @@ bootAnalytics();
 // long task on the main thread — by the time idle fires, LCP is paid and
 // the SW install runs in dead time. Subsequent visits remain instant
 // because the precached shell + content-hashed bundles are already cached.
-if ("serviceWorker" in navigator) {
+if (hostedPreview && "serviceWorker" in navigator) {
+  // Existing browser visits can carry a worker from an older preview build.
+  // empty-catch-allow:preview-sw-unregister — it must not block the preview from opening.
+  void navigator.serviceWorker.getRegistrations()
+    .then(registrations => Promise.allSettled(registrations.map(registration => registration.unregister())))
+    .catch(error => console.warn("Unable to clear the preview service worker.", error));
+} else if ("serviceWorker" in navigator) {
   const register = () =>
     // empty-catch-allow:sw-register — service worker registration is opportunistic; failure just means no offline shell.
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});

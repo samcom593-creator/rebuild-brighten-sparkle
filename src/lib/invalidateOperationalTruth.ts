@@ -42,6 +42,15 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   // manager's resolved team. OVERHAUL-book (2026-10-29): its four tiles (Active,
   // Pending, Lapsing, Gone) replaced the status tiles and the production totals.
   "book-standing",
+  "pending-policy-numbers",
+  "pending-shared-deals",
+  "posted-deal-partner",
+  // A posted sale or corrected number can remove a client from the available lead pools.
+  "my-leads",
+  "my-lead-detail",
+  "book-flips",
+  "book-flip-counts",
+  "easy-resells",
   "deal-by-key",
   "resolved-downline",
   // OVERHAUL-home (2026-10-29): Home's conversion strip and Selling agents. A first deal, a

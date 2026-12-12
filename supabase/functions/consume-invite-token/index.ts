@@ -33,12 +33,14 @@
 //     matching claim id) and records the accepted-terms snapshot.
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { validReleaseAnswer } from "../_shared/carrier-releases.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { findAuthUserByEmail, type AuthUserLister } from "../_shared/find-auth-user.ts";
 import { nanpTenDigits, nanpRefusalReason } from "../_shared/nanp-phone.ts";
 import { postNtfyGraded } from "../_shared/ntfy-post.ts";
 import { isDepartedAgent } from "../_shared/departed.ts";
 import { emailPattern } from "../_shared/like-escape.ts";
+import { provisionOnboarding } from "../_shared/provision-onboarding.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -60,6 +62,8 @@ interface ConsumeBody {
   email: string;
   state?: string;
   licensed?: boolean;
+  needs_release?: boolean;
+  release_carriers?: string[];
   nipr_number?: string;
   // WP5 (2026-11-10): a licensed hire who cannot find their NPN right now says why instead of being turned away.
   // Recorded on agents.metadata.npn_missing_reason; the hire clock keeps showing "no NPN" until one is on file.
@@ -289,6 +293,37 @@ serve(async (req) => {
       return json({ ok: false, error: (joinDone as { error?: string } | null)?.error ?? "invite_already_used" }, 409);
     }
 
+    // Sam 2026-12-09: "People must be able to get on." A join link from a team member put the recruit
+    // in applications only (no agent row), so the workspace gate refused them and Jontay kept minting
+    // new links. Now the recruit lands on that member's team the same way a hire link does: login +
+    // agent row under the link owner, then a one-tap sign-in. Non-fatal: the application is already
+    // saved, so a provisioning failure falls back to the old status page and pings Sam.
+    let joinAgentId: string | null = null;
+    let joinMagic: string | null = null;
+    if (targetManager?.id) {
+      try {
+        const out = await provisionOnboarding(
+          admin,
+          { first_name, last_name, email, phone: phone_digits, npn: nipr_number ?? "" },
+          licensedJoin ? "licensed" : "unlicensed",
+          { managerId: targetManager.id, createdByPath: "consume-invite-token:join", userSource: "magic_join_link" },
+        );
+        joinAgentId = out.agentId;
+        const raw = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+        const { error: magicErr } = await admin.from("magic_login_tokens").insert({
+          agent_id: joinAgentId,
+          email,
+          token: raw,
+          destination: "portal",
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        });
+        if (!magicErr) joinMagic = raw;
+      } catch (e) {
+        console.error("join_provision_failed", e);
+        ntfyPush("Join link: recruit NOT on team", `application ${appRow.id} · provisioning failed, add by hand`);
+      }
+    }
+
     ntfyPush(
       licensedJoin ? "LICENSED prospect via join link" : "New prospect via join link",
       `${full_name} · ${email} · ${licensedJoin ? "licensed" : "unlicensed"} · token …${token.slice(-4)}`,
@@ -298,8 +333,9 @@ serve(async (req) => {
       ok: true,
       kind: "join",
       application_id: appRow.id,
+      agent_id: joinAgentId,
       licensed: licensedJoin,
-      redirect_url: `/status/${appRow.id}`,
+      redirect_url: joinMagic ? `/magic-login?token=${joinMagic}` : `/status/${appRow.id}`,
     });
   }
 
@@ -472,6 +508,8 @@ serve(async (req) => {
       existingAgent = { ...existingAgent, user_id: null };
     }
   }
+
+  if (licensed && !validReleaseAnswer(body)) return json({ ok: false, error: "carrier_release_answer_required" }, 422);
 
   // 3. Create an auth user only when no existing identity can be reused.
   if (!authUserId) {
@@ -727,6 +765,18 @@ serve(async (req) => {
     }
   }
 
+  let mgnUrl: string | null = null;
+  if (licensed) {
+    const { error: releaseError } = await admin.rpc("record_hire_release", { p_agent: agentId, p: { needs_release: body.needs_release, release_carriers: body.release_carriers } });
+    if (releaseError) return json({ ok: false, error: "carrier_release_save_failed" }, 503);
+    mgnUrl = "https://mgnagenthub.com/dashboard";
+    if (resolvedManagerId) {
+      const { data: link, error } = await admin.from("contracting_links").select("url").eq("manager_id", resolvedManagerId).eq("name", "mgn_referral").maybeSingle();
+      if (error) return json({ ok: false, error: "mgn_link_lookup_failed" }, 503);
+      if (link?.url && /^https:\/\/(www\.)?mgnagenthub\.com\//.test(link.url)) mgnUrl = link.url;
+    }
+  }
+
   // Slack access is hired-only and provider-exclusion aware. The dispatcher
   // repeats this check immediately before sending, so a stale/manual outbox row
   // cannot bypass the roster policy.
@@ -819,6 +869,7 @@ serve(async (req) => {
       comp_pct: terms.offered_comp_pct ?? null,
     },
     contracting,
+    mgn_url: mgnUrl,
     redirect_url,
   });
   }

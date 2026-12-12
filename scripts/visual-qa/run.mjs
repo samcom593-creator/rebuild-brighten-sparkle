@@ -20,6 +20,37 @@ let server;
 let browser;
 await fs.mkdir(output, { recursive: true });
 
+// Only the lead-status hook is replaced. The gate, controls and routes are the
+// application components; synthetic outcomes never reach a backend.
+const leadAccessFixture = `
+  import { useState } from "react";
+  const scene = new URLSearchParams(location.search).get("scene");
+  const initial = scene === "leads-error" ? "error" : scene === "leads-allowed" ? "allowed" : "blocked";
+  // The server closes Leads for two reasons only: an owner pause, or no team clearance.
+  // Unfinished training and an unverified licence are in every fixture and must never show as a wall.
+  const saved = {
+    allowed: false, workspace_eligible: scene !== "leads-not-cleared", paused_by_owner: scene === "leads-paused",
+    license_verified: false, license_required: false,
+    course_complete: false, course_required: false, course_passed_count: 2,
+    has_recorded_sale: false,
+  };
+  const cleared = { ...saved, allowed: true, workspace_eligible: true, paused_by_owner: false };
+  export function useLeadAccess() {
+    const [phase, setPhase] = useState(initial);
+    return {
+      data: phase === "allowed" ? cleared : phase === "blocked" ? saved : undefined,
+      isPending: phase === "pending", isFetching: phase === "pending", isError: phase === "error",
+      refetch: async () => {
+        setPhase("pending");
+        await new Promise(resolve => window.addEventListener("synthetic-lead-access-confirmed", resolve, { once: true }));
+        const next = initial === "error" ? "allowed" : initial;
+        setPhase(next);
+        return { data: next === "allowed" ? cleared : saved };
+      },
+    };
+  }
+`;
+
 try {
   await build({
     absWorkingDir: project,
@@ -29,12 +60,14 @@ try {
     plugins: [{
       name: "synthetic-data-boundary",
       setup(builder) {
+        builder.onResolve({ filter: /^@\/hooks\/useLeadAccess$/ }, () => ({ path: "lead-access", namespace: "visual-qa-only" }));
         builder.onResolve({ filter: /^@\/hooks\/(useAgentIdentity|useBusinessToday|useProducerWorkspace)$/ }, (args) => ({ path: args.path, namespace: "visual-qa-only" }));
         builder.onResolve({ filter: /^@\/integrations\/supabase\/client$/ }, () => ({ path: "supabase", namespace: "visual-qa-only" }));
         builder.onLoad({ filter: /.*/, namespace: "visual-qa-only" }, (args) => ({
-          contents: args.path === "supabase"
+          contents: args.path === "lead-access" ? leadAccessFixture : args.path === "supabase"
             ? 'export const supabase = new Proxy({}, {get(){throw new Error("Backend access is disabled in visual QA");}});'
             : `export function ${args.path.split("/").pop()}(){throw new Error("Data hooks must not run in visual QA");}`,
+          resolveDir: project,
           loader: "js",
         }));
         builder.onResolve({ filter: /^@\// }, (args) => {
@@ -102,7 +135,7 @@ try {
         const page = await context.newPage();
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
-        for (const scene of ["overview", "deal", "hire", "both"]) {
+        for (const scene of ["overview", "deal", "hire", "both", "leads-allowed", "leads-paused", "leads-not-cleared", "leads-error"]) {
           const name = [viewport.name, theme, motion, scene].join("-");
           await page.goto(`${origin}/?scene=${scene}&theme=${theme}`, { waitUntil: "networkidle" });
           await page.locator("#visual-qa-root").waitFor({ timeout: 10000 });
@@ -110,8 +143,8 @@ try {
             await Promise.all(["Hanken Grotesk", "Syne", "DM Sans"].map((family) => document.fonts.load(`16px "${family}"`)));
             await document.fonts.ready;
           });
-          await page.waitForTimeout(motion === "reduce" ? 50 : 1000);
-          await page.screenshot({ path: path.join(output, `${name}.png`), fullPage: scene === "overview" });
+          await page.waitForTimeout(scene.startsWith("leads-") || motion === "reduce" ? 50 : 1000);
+          await page.screenshot({ path: path.join(output, `${name}.png`), fullPage: scene === "overview" || scene.startsWith("leads-") });
           const metrics = await page.evaluate(() => {
             const rect = (element) => {
               const box = element.getBoundingClientRect();
@@ -123,10 +156,18 @@ try {
               width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth,
               fontsLoaded: ["Hanken Grotesk", "Syne", "DM Sans"].every((family) => document.fonts.check(`16px "${family}"`)),
               headings: [...document.querySelectorAll("h1,h2,h3")].map((element) => ({ text: element.textContent, ...rect(element) })),
-              controls: [...document.querySelectorAll(".apex-page-actions .galaxy-button,.win-action")].filter((element) => element.getBoundingClientRect().width > 0).map((element) => ({ label: element.getAttribute("aria-label") || element.textContent, ...rect(element) })),
+              controls: [...document.querySelectorAll(".apex-page-actions .galaxy-button,.win-action,[data-lead-access-fixture] .galaxy-button")].filter((element) => element.getBoundingClientRect().width > 0).map((element) => ({ label: element.getAttribute("aria-label") || element.textContent, ...rect(element) })),
               cards: [...document.querySelectorAll(".deal-celebration-card,.hire-celebration-card")].map(rect),
               trophies: [...document.querySelectorAll(".celebration-spotlight-emblem,.trophy-path__medallion")].map(rect),
               sparksVisible: [...document.querySelectorAll(".celebration-spotlight-sparks")].some((element) => getComputedStyle(element).display !== "none"),
+              leadAccess: document.querySelector("[data-lead-access-fixture]") ? {
+                inventoryMounted: Number(document.documentElement.dataset.syntheticLeadMounts ?? "0"),
+                inventoryVisible: Boolean(document.querySelector('[data-testid="synthetic-lead-inventory"]')),
+                homeHref: document.querySelector('a[href="/dashboard"]')?.getAttribute("href") ?? null,
+                licenseHref: document.querySelector('a[href="/dashboard/contracting-profile"]')?.getAttribute("href") ?? null,
+                courseHref: document.querySelector('a[href="/dashboard/training/sales-course"]')?.getAttribute("href") ?? null,
+                videosMounted: document.querySelectorAll("video").length,
+              } : null,
             };
           });
           const problems = [];
@@ -139,10 +180,38 @@ try {
             if (!dealCard || !hireCard || dealCard.bottom > hireCard.y) problems.push("Concurrent deal and hire celebrations overlap");
           }
           if (motion === "reduce" && (metrics.sparksVisible || metrics.trophies.some((trophy) => trophy.animation !== "none"))) problems.push("Celebration motion remains enabled under reduced motion");
+          const leadProof = {};
+          if (scene.startsWith("leads-")) {
+            const lead = metrics.leadAccess;
+            if (scene === "leads-allowed") {
+              if (!lead?.inventoryVisible || lead.inventoryMounted !== 1) problems.push("The cleared producer did not enter the lead inventory");
+              if (lead?.courseHref || lead?.licenseHref || lead?.videosMounted) problems.push("An agent with unfinished training was sent to training instead of the leads");
+            } else {
+              if (lead?.inventoryVisible || lead?.inventoryMounted !== 0) problems.push("Lead inventory mounted before permission was granted");
+              if (lead?.homeHref !== "/dashboard") problems.push("Blocked Leads has no Home navigation");
+              if (lead?.licenseHref || lead?.courseHref) problems.push("Closed Leads blames the licence or the sales course");
+              if (lead?.videosMounted) problems.push("The lead-access gate mounted a required video");
+              await page.getByRole("link", { name: "Back Home", exact: true }).click();
+              await page.getByRole("heading", { name: "Home", exact: true }).waitFor();
+              leadProof.homeNavigation = true;
+              if (await page.getByTestId("synthetic-lead-inventory").count()) problems.push("Home navigation exposed lead inventory");
+              if (scene === "leads-error") {
+                await page.getByRole("link", { name: "Open My Leads", exact: true }).click();
+                await page.getByRole("alert").waitFor();
+                await page.getByRole("button", { name: "Retry access check", exact: true }).click();
+                await page.getByRole("status").filter({ hasText: "Checking your access" }).waitFor();
+                leadProof.pendingInventoryAbsent = await page.getByTestId("synthetic-lead-inventory").count() === 0;
+                if (!leadProof.pendingInventoryAbsent) problems.push("Retry exposed lead inventory before confirmation");
+                await page.evaluate(() => window.dispatchEvent(new Event("synthetic-lead-access-confirmed")));
+                await page.getByTestId("synthetic-lead-inventory").waitFor();
+                leadProof.recovered = true;
+              }
+            }
+          }
           if (errors.length) problems.push(...errors);
           if (external.length) problems.push("The synthetic fixture attempted an external request");
           if (problems.length) failures.push({ name, problems });
-          results.push({ name, synthetic: true, metrics, errors: [...errors], external: [...external], problems });
+          results.push({ name, synthetic: true, metrics, leadProof, errors: [...errors], external: [...external], problems });
           for (const kind of ["deal", "hire"]) {
             if (scene !== "both" && scene !== kind) continue;
             await page.getByRole("button", { name: `Dismiss ${kind} celebration` }).click();
@@ -164,3 +233,7 @@ try {
   if (server) await new Promise((resolve) => server.close(resolve));
   await fs.rm(runtime, { recursive: true, force: true });
 }
+
+// The auth/navigation release gate uses the actual provider and pages with an
+// isolated transport. It is also built by --build-only; timings require Chromium.
+if (!process.exitCode) await import("./startup.mjs");

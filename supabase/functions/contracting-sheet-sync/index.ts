@@ -10,6 +10,7 @@
 //   3. Records the provider receipt (updatedRange) before calling the row synced. A failed write stays failed with
 //      a readable, PII-free error; the request itself is never touched.
 // Auth: an admin's JWT (Sync now) or the APEX_BOT_TOKEN bearer (the 15-minute pg_cron reconciliation).
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { createSheetsClient, getAccessToken } from "../_shared/google-sheets.ts";
 
@@ -71,6 +72,7 @@ async function callerAllowed(req: Request): Promise<"bot" | "admin" | null> {
   if (BOT_TOKEN && auth === `Bearer ${BOT_TOKEN}`) return "bot";
   const jwt = auth.replace(/^Bearer\s+/i, "");
   if (!jwt) return null;
+  if (await workspaceDenial(req)) return null;
   const asUser = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: `Bearer ${jwt}` } } });
   const { data: userData, error } = await asUser.auth.getUser(jwt);
   if (error || !userData?.user) return null;

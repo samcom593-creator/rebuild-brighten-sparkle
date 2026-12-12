@@ -1,3 +1,5 @@
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
+import { DialerWarmup } from "@/components/competition/DialerWarmup";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Check, TrendingUp, Users, Award, ArrowRight } from "lucide-react";
@@ -16,7 +18,7 @@ export default function LeadsLanding() {
       <nav className="sticky top-0 z-50 backdrop-blur-sm border-b border-slate-200 dark:border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <Link to="/" className="text-2xl font-bold text-foreground">
-            GALAXY FINANCIAL
+            <GalaxyLogo className="h-10 w-auto" />
           </Link>
           <Button asChild variant="outline">
             <Link to="/dashboard">Dashboard</Link>
@@ -54,6 +56,8 @@ export default function LeadsLanding() {
           </div>
         </div>
       </section>
+
+      <div className="mx-auto max-w-5xl px-4 pb-8"><DialerWarmup /></div>
 
       {/* Benefits Section */}
       <section className="py-24 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-muted/50">
@@ -237,7 +241,7 @@ const features = [
   { title: "Manager Support", desc: "Dedicated agent support team" },
   { title: "Compliance Tools", desc: "Licensing and contracting resources" },
   { title: "Training Library", desc: "Scripts, videos, and best practices" },
-  { title: "Weekly Contests", desc: "Bonuses for top performers" },
+  { title: "Weekly awards", desc: "Recognition for top producers and team milestones" },
 ];
 
 const faqs = [

@@ -1104,7 +1104,7 @@ export default function DashboardAgedLeads() {
                           <Badge variant="outline" className="text-[10px] h-4 px-1 bg-amber-500/10 text-amber-500 border-amber-500/20">Dupe</Badge>
                         )}
                         {lead.leadSource === "new_drip" && (
-                          <Badge variant="outline" className="text-[10px] h-4 px-1 bg-slate-500/10 text-foreground border-info/30">Drip</Badge>
+                          <Badge variant="outline" className="text-[10px] h-4 px-1 bg-muted/60 text-foreground border-info/30">Drip</Badge>
                         )}
                       </div>
                       <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>

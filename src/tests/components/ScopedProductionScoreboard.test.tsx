@@ -53,6 +53,19 @@ describe("scoped production scoreboard", () => {
     expect(component).not.toContain('"current agent")} incl. you');
   });
 
+  it("Who sold is a ranked list on one scale, not a six-column table with raw dates", () => {
+    const component = source("components/dashboard/ScopedProductionScoreboard.tsx");
+    expect(component).toContain('<ol className="who-sold" aria-label="Who sold, by agency">');
+    expect(component).toContain('data-testid="who-sold-row"');
+    // Every bar is measured against the top producer in the window, so two teams compare directly.
+    expect(component).toContain("row.ap / whoSoldTop * 100");
+    expect(component).toContain("last sale ${saleDay(row.last_sale_date, businessToday)}");
+    expect(component).not.toContain("<TableHead>Last sale</TableHead>");
+    // The owner Home leads the block with the team graph; the lone personal tile left two empty boxes.
+    expect(component).toContain("board={isAdmin}");
+    expect(component).toContain("{!(isAdmin && control?.homeRecognition) && <KPIStat");
+  });
+
   it("MP-372: an empty window explains itself instead of reading as broken", () => {
     const component = source("components/dashboard/ScopedProductionScoreboard.tsx");
     expect(component).toContain('{ key: "last_month", label: "Last month" }');
@@ -130,7 +143,7 @@ describe("scoped production scoreboard", () => {
     // hierarchy-scoped scoreboard — the single production source on /dashboard.
     expect(dashboard.match(/<ScopedProductionScoreboard \/>/g)).toHaveLength(3);
     // Home mounts the same scoreboard and hands it the page's one date bar.
-    expect(source("components/dashboard/AgentCloudHome.tsx")).toMatch(/<ScopedProductionScoreboard control=\{\{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate \}\} \/>/);
+    expect(source("components/dashboard/AgentCloudHome.tsx")).toMatch(/<ScopedProductionScoreboard control=\{\{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate \}\} \/>/);
   });
 
   it("MP-425 projects personal, scoped team, IMO and agency production from the canonical ledger", () => {

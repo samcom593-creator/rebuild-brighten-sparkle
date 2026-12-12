@@ -13,6 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { gateResend } from "../_shared/resend-gate.ts";
 import { requireSendAuth } from "../_shared/require-send-auth.ts";
+import { leaderboardAward } from "../apex-outbox-dispatcher/leaderboard-score.ts";
 import { buildAppUrl } from "../_shared/apex.ts";
 
 const corsHeaders = {
@@ -86,9 +87,10 @@ Deno.serve(async (req) => {
 
     // ── 1. Discord leaderboard post ──
     const webhookUrl = Deno.env.get("DISCORD_WEBHOOK_URL");
-    if (webhookUrl && top5.length > 0) {
+    const publicLeaders = top5.filter(e => e.alp > 0);
+    if (webhookUrl && publicLeaders.length > 0) {
       const medals = ["🥇", "🥈", "🥉"];
-      const desc = top5.map((e, i) => `${i < 3 ? medals[i] : `${i + 1}.`} **${e.name}** — ${fmt$(e.alp)}`).join("\n");
+      const desc = publicLeaders.map((e, i) => `${i < 3 ? medals[i] : `${i + 1}.`} **${e.name}**`).join("\n");
       await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -100,6 +102,8 @@ Deno.serve(async (req) => {
 
 🏆 Top 5 This Week:
 ${desc}
+
+${leaderboardAward(weekAlp, Object.values(totals).filter(alp => alp > 0).length, "week").summary}
 
 Pipeline: ${(pipeline as any) ?? 0} live · ${(uncontacted as any) ?? 0} uncontacted · ${(contractedWeek as any) ?? 0} new contracts last 7 days.
 

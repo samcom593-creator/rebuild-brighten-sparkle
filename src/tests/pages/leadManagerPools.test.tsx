@@ -19,6 +19,9 @@ const db = vi.hoisted(() => ({
   recent: [] as Array<Record<string, unknown>>,
   packRows: [] as Array<Record<string, unknown>>,
   isAdmin: false,
+  assignment: vi.fn(),
+  roster: vi.fn(),
+  preview: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -31,9 +34,9 @@ vi.mock("@/integrations/supabase/client", () => {
       case "lead_pool_tiles":
         return ok({ marketing: { total: 195000, by_tier: { A: 70000, B: 39000, C: 65000, D: 20000 } }, dialer: { total: 380000, by_tier: { pos: 427, A: 1300, B: 430, F: 220000, C: 120000, D: 38000 } }, rewrite: { total: 213, by_tier: { S: 157 } }, winback: { total: 190, by_tier: { A: 62 } } });
       case "lead_pool_counts":
-        return ok({ total: 1234, by_tier: { A: 10, F: 900 }, under_9mo: 0, dnc_excluded: 3, resold_excluded: 0, in_bundle_excluded: 0, sample: [], as_of: "2026-11-24T00:20:00Z" });
+        return { abortSignal: (signal: AbortSignal) => db.preview(signal) ?? ok({ total: 1234, by_tier: { A: 10, F: 900 }, under_9mo: 0, dnc_excluded: 3, resold_excluded: 0, in_bundle_excluded: 0, sample: [], as_of: "2026-11-24T00:20:00Z" }) };
       case "lead_pos_carriers": return ok([{ value: "americo", label: "Americo" }]);
-      case "lead_pool_assign": return ok({ items: 100, agent: "Chudi" });
+      case "lead_pool_assign": return db.assignment() ?? ok({ bundle_id: "00000000-0000-4000-8000-000000000001", items: 100, agent: "Chudi" });
       case "lead_bundle_recent": return ok(db.recent);
       case "lead_bundle_export_detail": return ok(db.packRows);
       case "lead_pool_facets":
@@ -41,7 +44,7 @@ vi.mock("@/integrations/supabase/client", () => {
           ? { states: [{ k: "TX", n: 45000 }, { k: "FL", n: 30000 }], no_state: 12, campaigns: [{ k: "POS", n: 600 }, { k: "Veterans-A", n: 11000 }] }
           : { states: [{ k: "TX", n: 20000 }], no_state: 0, campaigns: [] });
       case "lead_assignable_agents":
-        return ok([{ user_id: "u-chudi", agent_id: "a-1", display_name: "Chudi", subagency: null, is_live: true }, { user_id: "u-danon", agent_id: "a-2", display_name: "Danon", subagency: null, is_live: true }]);
+        return db.roster() ?? ok([{ user_id: "u-chudi", agent_id: "a-1", display_name: "Chudi", subagency: null, is_live: true }, { user_id: "u-danon", agent_id: "a-2", display_name: "Danon", subagency: null, is_live: true }]);
       case "lead_holder_board":
         return ok([
           { user_id: "u-danon", name: "Danon", packs: 3, live_leads: 133, unworked: 130, worked: 3, follow_ups: 1, sold: 0, oldest_unworked_at: "2026-11-10T16:00:00Z", last_worked_at: "2026-11-17T17:00:00Z", last_sign_in_at: "2026-11-20T17:00:00Z", recordings: 0, paused: false },
@@ -73,6 +76,15 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import LeadManager from "@/pages/LeadManager";
 
+function loadPreview() {
+  fireEvent.click(screen.getByRole("button", { name: "Load exact preview" }));
+}
+
+async function pickChudi() {
+  fireEvent.click(await screen.findByRole("combobox", { name: /Pick an agent/ }));
+  fireEvent.click(await screen.findByRole("option", { name: "Chudi" }));
+}
+
 function renderPage(entry = "/dashboard/lead-manager") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={qc}><MemoryRouter initialEntries={[entry]}><LeadManager /></MemoryRouter></QueryClientProvider>);
@@ -87,24 +99,59 @@ describe("Lead Manager pools", () => {
     vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
   });
   afterAll(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-  beforeEach(() => { db.calls.length = 0; db.signed.length = 0; db.invoked.length = 0; db.recent = []; db.packRows = []; db.isAdmin = false; vi.mocked(HTMLMediaElement.prototype.play).mockClear(); localStorage.clear(); });
+  beforeEach(() => { db.calls.length = 0; db.signed.length = 0; db.invoked.length = 0; db.recent = []; db.packRows = []; db.isAdmin = false; db.assignment.mockReset(); db.roster.mockReset(); db.preview.mockReset(); vi.mocked(HTMLMediaElement.prototype.play).mockClear(); localStorage.clear(); });
+
+  it("loads inventory navigation without running the exact assignment preview until requested", async () => {
+    renderPage();
+    const preview = await screen.findByRole("button", { name: "Load exact preview" });
+    expect(db.calls.map(c => c.fn)).not.toContain("lead_bundle_recent");
+    expect(db.calls.map(c => c.fn)).not.toContain("lead_recordings_recent");
+    expect(db.calls.map(c => c.fn)).not.toContain("lead_closers_leaderboard");
+    await waitFor(() => expect(db.calls.some((c) => c.fn === "lead_pool_tiles")).toBe(true));
+    expect(db.calls.some((c) => c.fn === "lead_pool_counts")).toBe(false);
+    fireEvent.click(preview);
+    await waitFor(() => expect(lastCounts()?.args).toMatchObject({
+      p_source: "marketing", p_filters: { exclude_dnc: true, exclude_resold: true, sort: "tier" },
+    }));
+    expect(await screen.findByText("1,234")).toBeInTheDocument();
+    const snapshot = screen.getByTestId("pool-snapshot-age");
+    expect(snapshot).toHaveTextContent(/The full inventory rebuild runs overnight/);
+    expect(within(snapshot).getByText(/Nov 23, 2026.*5:20 PM Arizona time/)).toHaveAttribute("datetime", "2026-11-24T00:20:00Z");
+  });
+
+  it("removes a picked agent when a refresh returns an empty eligible roster", async () => {
+    renderPage();
+    await pickChudi();
+    expect(screen.getByRole("button", { name: /Drop up to .*Chudi/ })).toBeEnabled();
+    db.roster.mockResolvedValue({ data: [], error: null });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh agent list" }));
+    expect(await screen.findByText("No agents are currently eligible to receive leads.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Drop leads" })).toBeDisabled();
+    expect(localStorage.getItem("lead-agent-roster-v2:all:manager-a")).toBe("[]");
+    fireEvent.click(screen.getByRole("combobox", { name: /Pick an agent/ }));
+    expect(screen.queryByRole("option", { name: "Chudi" })).toBeNull();
+  });
 
   it("opens separate Readymode and policy-info POS queues with the matching server filters", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Readymode POS" }));
+    loadPreview();
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
       fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "dialer", p_filters: expect.objectContaining({ tiers: ["pos"] }) }),
     })));
     fireEvent.click(screen.getByRole("button", { name: "Policy-info POS" }));
+    loadPreview();
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
       fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory"], sort: "departed" }) }),
     })));
     await screen.findByRole("option", { name: "Americo" });
     fireEvent.change(screen.getByLabelText("Reported policy carrier"), { target: { value: "pos_carrier:americo" } });
+    loadPreview();
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
       fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory", "pos_carrier:americo"] }) }),
     })));
     fireEvent.change(screen.getByRole("combobox", { name: "Policy age" }), { target: { value: "pos_age:9mo_plus" } });
+    loadPreview();
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
       fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory", "pos_carrier:americo", "pos_age:9mo_plus"], sort: "departed" }) }),
     })));
@@ -141,6 +188,7 @@ describe("Lead Manager pools", () => {
     await screen.findByTestId("tier-legend");
     fireEvent.click(screen.getByRole("button", { name: /Dialer/ }));
     fireEvent.change(screen.getAllByPlaceholderText("Any")[0], { target: { value: "50" } });
+    loadPreview();
     await waitFor(() => {
       const c = lastCounts();
       expect(c?.args.p_source).toBe("dialer");
@@ -167,6 +215,7 @@ describe("Lead Manager pools", () => {
 
   it("lists calls recorded from lead cards and opens one through a signed link", async () => {
     renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Call recordings" }));
     const card = await screen.findByTestId("lead-recordings");
     expect(await within(card).findByText(/Wants a call back Friday/)).toBeTruthy();
     fireEvent.click(within(card).getByRole("button", { name: /Play/ }));
@@ -177,24 +226,113 @@ describe("Lead Manager pools", () => {
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the exact work-filter preview for assignment and waits out the debounce", async () => {
+  it("sends current filters immediately, even after a zero-match preview of different filters", async () => {
+    db.preview.mockResolvedValue({ data: { total: 0, by_tier: {}, sample: [] }, error: null });
     renderPage();
-    fireEvent.click(await screen.findByRole("combobox", { name: /Pick an agent/ }));
-    fireEvent.click(await screen.findByRole("option", { name: "Chudi" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Drop 100 into Chudi/ })).not.toBeDisabled());
+    await pickChudi();
+    expect(db.preview).not.toHaveBeenCalled();
+    loadPreview();
+    await screen.findByText("No assignable leads match these filters.");
     fireEvent.click(screen.getByRole("button", { name: /Work history and source filters/ }));
     fireEvent.change(screen.getByLabelText("Last caller"), { target: { value: "Caller One" } });
     fireEvent.change(screen.getByLabelText("Minimum attempts"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Callback due by"), { target: { value: "2026-11-24" } });
-    expect(screen.getByRole("button", { name: /Drop 100 into Chudi/ })).toBeDisabled();
-    await waitFor(() => expect(lastCounts()?.args.p_filters).toMatchObject({ caller: "Caller One", min_attempts: 2, callback_before: "2026-11-24", exclude_dnc: true, exclude_resold: true }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Drop 100 into Chudi/ })).not.toBeDisabled());
-    const preview = lastCounts()?.args.p_filters;
-    fireEvent.click(screen.getByRole("button", { name: /Drop 100 into Chudi/ }));
-    await waitFor(() => expect(db.calls.find((call) => call.fn === "lead_pool_assign")?.args.p_filters).toEqual(preview));
+    expect(screen.queryByText("No assignable leads match these filters.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Drop up to 100 into Chudi/ }));
+    await screen.findByText("100 leads delivered to Chudi’s My Leads.");
+    expect(db.preview).toHaveBeenCalledTimes(1);
+    expect(db.calls.find((call) => call.fn === "lead_pool_assign")?.args).toEqual({
+      p_agent_user_id: "u-chudi", p_source: "marketing", p_limit: 100, p_name: null, p_note: null,
+      p_filters: { caller: "Caller One", min_attempts: 2, callback_before: "2026-11-24", exclude_dnc: true, exclude_resold: true, sort: "tier" },
+    });
     expect(screen.getByRole("link", { name: "Import consumers" })).toHaveAttribute("href", "/dashboard/consumer-import");
     expect(screen.queryByRole("link", { name: "Policy review leads" })).toBeNull();
     expect(screen.queryByText("Hold back Do-Not-Call")).toBeNull();
+  });
+
+  it("cancels a slow optional preview when the manager drops a pack", async () => {
+    db.preview.mockImplementation((signal: AbortSignal) => new Promise((_, reject) => {
+      signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    }));
+    renderPage();
+    await pickChudi();
+    loadPreview();
+    expect(await screen.findByText("Updating the matching leads preview…")).toBeInTheDocument();
+    const signal: AbortSignal = db.preview.mock.calls[0][0];
+    fireEvent.click(screen.getByRole("button", { name: /Drop up to 100 into Chudi/ }));
+    await screen.findByText("100 leads delivered to Chudi’s My Leads.");
+    expect(signal.aborted).toBe(true);
+  });
+
+  it("delivers a partial pack with a failed preview and keeps rapid taps to one write", async () => {
+    db.preview.mockResolvedValue({ data: null, error: { message: "Count timed out" } });
+    let finish!: (result: unknown) => void;
+    db.assignment.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    renderPage();
+    loadPreview();
+    await screen.findByRole("alert");
+    await pickChudi();
+    const drop = screen.getByRole("button", { name: /Drop up to 100 into Chudi/ });
+    fireEvent.click(drop);
+    fireEvent.click(drop);
+    await waitFor(() => expect(db.assignment).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("button", { name: "Dropping…" })).toBeDisabled();
+    finish({ data: { bundle_id: "00000000-0000-4000-8000-000000000001", items: 7, agent_user_id: "u-chudi", agent: "Chudi" }, error: null });
+    await screen.findByText("7 leads delivered to Chudi’s My Leads.");
+    expect(db.assignment).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { data: null, error: null },
+    { data: { agent: "Chudi", items: 100 }, error: null },
+    { data: { bundle_id: "wrong", agent: "Chudi", items: 1 }, error: null },
+    { data: { bundle_id: "00000000-0000-4000-8000-000000000001", agent: "Chudi", items: 0 }, error: null },
+    { data: { bundle_id: "00000000-0000-4000-8000-000000000001", agent: "Chudi", agent_user_id: "u-danon", items: 1 }, error: null },
+    { data: { bundle_id: "00000000-0000-4000-8000-000000000001", agent: "Danon", items: 1 }, error: null },
+    { data: null, error: { message: "Failed to fetch", code: "" } },
+  ])("opens recent drops and requires a new selection after an unconfirmed result %#", async (result) => {
+    db.assignment.mockResolvedValue(result);
+    renderPage();
+    await pickChudi();
+    fireEvent.click(screen.getByRole("button", { name: /Drop up to 100 into Chudi/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check Recent drops before sending another pack");
+    expect(screen.getByRole("button", { name: "Drop leads" })).toBeDisabled();
+    expect(screen.queryByText(/delivered to Chudi/)).toBeNull();
+    expect(db.assignment).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(db.calls.some(call => call.fn === "lead_bundle_recent")).toBe(true));
+  });
+
+  it("checks inventory after an empty drop and pauses the same filters until stock is available", async () => {
+    db.assignment.mockResolvedValue({ data: null, error: { code: "22023", message: "No assignable leads remain for these filters." } });
+    const counts = { total: 0, by_tier: {}, sample: [], review_excluded: 106 };
+    db.preview.mockResolvedValueOnce({ data: counts, error: null })
+      .mockResolvedValueOnce({ data: { ...counts, total: 5 }, error: null });
+    renderPage();
+    await pickChudi();
+    const drop = screen.getByRole("button", { name: /Drop up to 100 into Chudi/ });
+    fireEvent.click(drop);
+    expect(await screen.findByText(/106 awaiting import review/)).toBeVisible();
+    expect(drop).toBeDisabled();
+    fireEvent.click(drop);
+    expect(db.assignment).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Recheck availability" }));
+    await waitFor(() => expect(drop).toBeEnabled());
+    expect(db.preview).toHaveBeenCalledTimes(2);
+    expect(db.assignment).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an empty, fractional, or over-limit pack from being sent", async () => {
+    renderPage();
+    await pickChudi();
+    for (const value of ["", "1.5", "5001"]) {
+      fireEvent.change(screen.getByLabelText("Pack size"), { target: { value } });
+      expect(screen.getByRole("button", { name: "Drop leads" })).toBeDisabled();
+      expect(screen.getByRole("alert")).toHaveTextContent("Enter a whole number from 1 to 5,000.");
+    }
+    fireEvent.change(screen.getByLabelText("Pack size"), { target: { value: "25" } });
+    expect(screen.getByRole("button", { name: /Drop up to 25 into Chudi/ })).toBeEnabled();
+    expect(db.assignment).not.toHaveBeenCalled();
+    expect(db.preview).not.toHaveBeenCalled();
   });
 
   it("gives an admin a contextual route to policy review leads", async () => {
@@ -207,7 +345,7 @@ describe("Lead Manager pools", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("combobox", { name: /Pick an agent/ }));
     fireEvent.click(await screen.findByRole("option", { name: "Chudi" }));
-    const drop = screen.getByRole("button", { name: /Drop 100 into Chudi/ });
+    const drop = await screen.findByRole("button", { name: /Drop up to 100 into Chudi/ });
     await waitFor(() => expect(drop).not.toBeDisabled());
     fireEvent.change(screen.getByLabelText("Min age"), { target: { value: "65" } });
     fireEvent.change(screen.getByLabelText("Max age"), { target: { value: "40" } });
@@ -218,7 +356,8 @@ describe("Lead Manager pools", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
     await waitFor(() => expect(drop).not.toBeDisabled());
     expect(screen.getByLabelText("Min age")).toHaveValue(null);
-    expect(lastCounts()?.args.p_filters).toEqual({ exclude_dnc: true, exclude_resold: true, sort: "tier" });
+    loadPreview();
+    await waitFor(() => expect(lastCounts()?.args.p_filters).toEqual({ exclude_dnc: true, exclude_resold: true, sort: "tier" }));
   });
 
   it("lets pack details reach leads beyond the former 100-row cap and search formatted phones", async () => {
@@ -226,6 +365,7 @@ describe("Lead Manager pools", () => {
       live_items: 105, sold: 0, under_9mo: 0, resold: false, worked: 0, dialed: 0, last_worked_at: null, holders: [] }];
     db.packRows = Array.from({ length: 105 }, (_, i) => ({ first_name: `Contact ${i + 1}`, last_name: "Test", phone10: `602555${String(i + 1).padStart(4, "0")}`, state: "AZ" }));
     renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Recent drops" }));
     fireEvent.click(await screen.findByRole("button", { name: "Details" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByRole("heading", { name: "Contact 1 Test" });

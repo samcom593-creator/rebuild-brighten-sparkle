@@ -12,6 +12,7 @@
  *  8. pipeline_leaderboard — stage_counts, fastest[], completion_rates[]
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
@@ -20,8 +21,10 @@ import {
   resolveDiscordWebhook,
   type DiscordAudience,
 } from "../_shared/apex.ts";
+import { leaderboardAward } from "../apex-outbox-dispatcher/leaderboard-score.ts";
 import { discordDealBoard } from "../apex-outbox-dispatcher/daily-deal-board.ts";
 import { sendToDiscord, WebhookDeadError } from "./send.ts";
+import { DiscordReceiptMissingError } from "../_shared/discord-message-receipt.ts";
 
 // ─── Discord embed colors ─────────────────────────────────────────────────────
 const CLR = {
@@ -301,6 +304,9 @@ function embedRecruitingMilestone(d: Record<string, unknown>) {
   };
 }
 
+const productionAP = (ap: number | undefined) => typeof ap === "number" && Number.isFinite(ap)
+  ? ap.toLocaleString("en-US", { style: "currency", currency: "USD" }) + " AP" : "AP unavailable";
+
 function embedDailyLeaderboard(d: Record<string, unknown>) {
   const entries = (d.entries as Array<{rank:number;name:string;aop:number;instagram?:string}>) || [];
   const date    = (d.date_label as string) || new Date().toLocaleDateString("en-US", { month:"short", day:"numeric" });
@@ -308,7 +314,7 @@ function embedDailyLeaderboard(d: Record<string, unknown>) {
   const desc = entries.length === 0
     ? "*No production logged today yet*"
     : entries.map((e, i) =>
-        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}** — ${fmt$(e.aop)}`
+        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}** · ${productionAP(e.aop)}`
       ).join("\n");
 
   return {
@@ -316,7 +322,7 @@ function embedDailyLeaderboard(d: Record<string, unknown>) {
       title:       `📊 Daily Leaderboard — ${date}`,
       description: desc,
       color:       CLR.blue,
-      footer:      { text: "Top 10 producers by ALP · Posted 9pm CT" },
+      footer:      { text: leaderboardAward(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.aop), 0)), Number(d.agentCount ?? entries.length)).summary },
       timestamp:   new Date().toISOString(),
     }],
   };
@@ -329,7 +335,7 @@ function embedWeeklyLeaderboard(d: Record<string, unknown>) {
   const desc = entries.length === 0
     ? "*No production logged this week yet*"
     : entries.map((e, i) =>
-        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}** — ${fmt$(e.weekly_alp)}`
+        `${rankEmoji(i)} **${e.name}${ig(e.instagram)}** · ${productionAP(e.weekly_alp)}`
       ).join("\n");
 
   return {
@@ -337,7 +343,7 @@ function embedWeeklyLeaderboard(d: Record<string, unknown>) {
       title:       `🏆 Weekly Leaderboard — ${weekRange}`,
       description: desc,
       color:       CLR.purple,
-      footer:      { text: "Top 10 weekly producers · Mon-Sun · Posted Sundays 9pm CT" },
+      footer:      { text: leaderboardAward(Number(d.totalAP ?? entries.reduce((sum, e) => sum + Number(e.weekly_alp), 0)), Number(d.agentCount ?? entries.length), "week").summary },
       timestamp:   new Date().toISOString(),
     }],
   };
@@ -429,14 +435,32 @@ async function publishDailyPosters(sb: SupabaseClient, body: Record<string, unkn
   if (switchResult.data?.value !== "true") return reply({ ok: false, reason: "paused" });
   const webhook = Deno.env.get("DISCORD_VERIFIED_DEAL_WEBHOOK_URL")?.trim();
   if (!isDiscordWebhookUrl(webhook)) throw new Error("Verified Discord celebrations webhook is not configured");
-  const claim = await sb.rpc("claim_daily_production_poster", { p_day: day });
-  if (claim.error) throw claim.error;
-  if (claim.data !== true) return reply({ ok: false, reason: "date_already_claimed_or_invalid" });
+  const recap = await sb.rpc("production_discord_recap", { p_day: day });
+  if (recap.error) throw recap.error;
+  const data = recap.data;
+  if (!data || !Array.isArray(data.leaders)) throw new Error("Daily production recap unavailable");
+  const revising = body.revise_existing === true;
+  if (revising && !data.messageId) return reply({ ok: false, reason: "no_confirmed_message" }, 409);
+  const team = `Team deals: ${data.teamDeals} · Team production · ${leaderboardAward(data.totalAP, data.leaders.length).amount} recognition total`;
+  const ranks = data.leaders.map((person: {name:string;ap:number;deals:number}) =>
+    `${person.name.replace(/[\r\n]/g, " ")} · ${person.deals} ${person.deals === 1 ? "deal" : "deals"} · ${productionAP(person.ap)}`);
+  const heading = `**Galaxy Financial | Daily production** · ${day}\n${team}`;
+  let content = [heading, ...ranks].join("\n");
+  if (content.length > 1900) {
+    attachments.push({ name: "producer-standings.txt", blob: new Blob([content], { type: "text/plain" }) });
+    content = heading + "\nComplete producer standings attached.";
+  }
+  if (!revising) {
+    const claim = await sb.rpc("claim_daily_production_poster", { p_day: day });
+    if (claim.error) throw claim.error;
+    if (claim.data !== true) return reply({ ok: false, reason: "date_already_claimed_or_invalid" });
+  }
   const { messageId } = await sendToDiscord(webhook, {
     username: "Galaxy Financial",
-    content: `**Galaxy Financial | One Day Wins** · ${day}\nVerified production and agency milestones.`,
+    content,
     allowed_mentions: { parse: [] },
-  }, { attachments });
+  }, { attachments, editMessageId: revising ? data.messageId : undefined });
+  if (revising) return reply({ ok: true, provider_message_id: messageId, producers: ranks.length, team_deals: data.teamDeals, posted_ap: data.totalAP });
   if (!messageId) throw new Error("The production poster has no Discord delivery receipt");
   const receipt = await sb.rpc("finish_daily_production_poster", { p_day: day, p_message: messageId });
   if (receipt.error || receipt.data !== true) throw new Error("Discord delivered the poster, but its receipt was not stored");
@@ -445,6 +469,8 @@ async function publishDailyPosters(sb: SupabaseClient, body: Record<string, unkn
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
 Deno.serve(async (req: Request) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -495,6 +521,24 @@ Deno.serve(async (req: Request) => {
     if (event_type === "verified_deal_leaderboard") {
       const reply = (data: Record<string, unknown>, status = 200) => Response.json(data, { status, headers: corsHeaders });
       if (authedAs !== "bot") return reply({ ok: false, error: "forbidden" }, 403);
+      if (body.revise_existing === true) {
+        const enabled = await supabase.from("system_settings").select("value").eq("key", "discord_deal_celebrations_enabled").maybeSingle();
+        if (enabled.error) throw enabled.error;
+        if (enabled.data?.value !== "true") return reply({ ok: false, reason: "paused" }, 409);
+        const event = await supabase.from("outbox_events").select("id,payload").eq("id", body.production_outbox_id)
+          .eq("destination", "discord").eq("event_type", "production.daily_leaderboard").eq("aggregate_type", "production_board").eq("status", "delivered").maybeSingle();
+        if (event.error) throw event.error;
+        if (!event.data) return reply({ ok: false, error: "no_delivered_board" }, 409);
+        const receipt = await supabase.from("delivery_attempts").select("provider_message_id").eq("outbox_event_id", event.data.id)
+          .not("provider_message_id", "is", null).order("finished_at", { ascending:false }).limit(1).maybeSingle();
+        if (receipt.error) throw receipt.error;
+        if (!receipt.data?.provider_message_id) return reply({ ok:false, error:"no_confirmed_message" },409);
+        const hook = Deno.env.get("DISCORD_VERIFIED_DEAL_WEBHOOK_URL")?.trim();
+        if (!isDiscordWebhookUrl(hook)) throw new Error("Verified Discord celebrations webhook is not configured");
+        const { payload, attachments } = discordDealBoard(event.data.payload);
+        const { messageId } = await sendToDiscord(hook, payload, { attachments, editMessageId:receipt.data.provider_message_id });
+        return reply({ ok:true, provider_message_id:messageId, producer_rows:event.data.payload.leaders.length });
+      }
       const { data: board, error } = await supabase.rpc("verified_daily_deal_board", { p_event: body.production_outbox_id });
       if (error) throw error;
       if (!board) return reply({ ok: false, error: "no_verified_board" }, 409);
@@ -622,6 +666,9 @@ Deno.serve(async (req: Request) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
+    if (err instanceof DiscordReceiptMissingError) {
+      return Response.json({ ok: false, terminal: "receipt_missing" }, { headers: corsHeaders });
+    }
     return new Response(
       JSON.stringify({ error: String(err) }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }

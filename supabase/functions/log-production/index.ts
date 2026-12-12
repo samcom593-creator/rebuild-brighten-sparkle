@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 
 const corsHeaders = {
@@ -83,6 +84,8 @@ function validActivity(raw: unknown): Record<string, number> {
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 

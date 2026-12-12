@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
+  revealTimeout: false,
   leads: [] as Array<Record<string, unknown>>,
   logged: [] as Array<{ item: string; status: string }>,
 }));
@@ -22,7 +23,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
-      if (fn === "my_lead_reveal_phone") return Promise.resolve({ data: { phone: "6025550103" }, error: null });
+      if (fn === "my_lead_reveal_phone") {
+        return Promise.resolve(db.revealTimeout
+          ? { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }
+          : { data: { phone: "6025550103" }, error: null });
+      }
       if (fn === "lead_bundle_item_log" || fn === "my_lead_schedule_outcome") {
         const item = String(args?.p_item), status = String(args?.p_status);
         db.logged.push({ item, status });
@@ -71,6 +76,17 @@ describe("My Leads work list", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("shows a newly dropped pack after refreshing an already-open empty inbox", async () => {
+    db.leads = [];
+    renderPage();
+    await screen.findByText("No leads assigned to you yet.");
+    db.leads = [lead(4, { bundle_name: "Fresh pack" })];
+    fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
+    const row = await screen.findByTestId("lead-row");
+    expect(row).toHaveTextContent("Lead4");
+    expect(screen.getByRole("option", { name: "Fresh pack" })).toBeInTheDocument();
+  });
+
   it("opens only the first lead; every other lead is one line with no result buttons", async () => {
     renderPage();
     await screen.findAllByTestId("lead-row");
@@ -117,12 +133,15 @@ describe("My Leads work list", () => {
     expect(rowNames()).toEqual(["Lead3"]);
   });
 
-  it("recording a result on the open lead opens the next one down", async () => {
+  it("saving a result focuses the next callable lead and keeps numbers masked", async () => {
+    db.leads = [lead(1), lead(2, { phone10: "000" }), lead(3)];
     renderPage();
     await screen.findAllByTestId("lead-row");
     fireEvent.click(screen.getByRole("button", { name: "No answer" }));
     await waitFor(() => expect(db.logged).toEqual([{ item: "item-1", status: "no_answer" }]));
-    await waitFor(() => expect(openRows()[0]?.textContent).toContain("Lead2"));
+    await waitFor(() => expect(openRows()[0]?.textContent).toContain("Lead3"));
+    expect(openRows()[0]).toHaveFocus();
+    expect(within(openRows()[0]).getByTestId("lead-reveal-number")).toBeInTheDocument();
     expect(openRows()).toHaveLength(1);
   });
 
@@ -201,6 +220,22 @@ describe("My Leads work list", () => {
     await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead5"));
     expect(screen.getAllByTestId("lead-reveal-number")).toHaveLength(1);
     expect(db.logged).toEqual([]);
+  });
+
+  it("shows a failed POS reveal on the row and lets the agent retry", async () => {
+    db.leads = [lead(1, { attrs: { has_phone: true, pos_source: "POS pack" } })];
+    db.revealTimeout = true;
+    try {
+      renderPage();
+      fireEvent.click(await screen.findByTestId("lead-reveal-number"));
+      expect(await screen.findByRole("alert")).toHaveTextContent("lookup timed out");
+      expect(screen.queryByTestId("lead-call-link")).toBeNull();
+      db.revealTimeout = false;
+      fireEvent.click(screen.getByRole("button", { name: "Retry number reveal" }));
+      expect(await screen.findByTestId("lead-call-link")).toHaveAttribute("href", expect.stringContaining("6025550103"));
+    } finally {
+      db.revealTimeout = false;
+    }
   });
 
   it("shows an unknown assignment time and keeps the first outcome pending after a launch tap", async () => {

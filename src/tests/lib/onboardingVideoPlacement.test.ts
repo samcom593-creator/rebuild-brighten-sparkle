@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -8,9 +8,9 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 describe("new-agent onboarding video placement", () => {
   it("uses the current get-licensed video everywhere", () => {
     const media = read("src/lib/licensingMedia.ts");
-    expect(media).toContain("licensing/2026-09-15");
-    expect(media).toContain('durationLabel: "5:18"');
-    expect(media).toContain("durationSeconds: 318");
+    expect(media).toContain("licensing/2026-12-03");
+    expect(media).toContain('durationLabel: "1:54"');
+    expect(media).toContain("durationSeconds: 114");
 
     for (const page of [
       "src/components/onboarding/ApplicantHome.tsx",
@@ -23,18 +23,17 @@ describe("new-agent onboarding video placement", () => {
 
   it("releases the canonical hosted media", () => {
     const media = read("src/lib/onboardingMedia.ts");
-    // .mp4 is still apex-branded on purpose: the brand is burned into the title
-    // card/outro and needs a source re-render (content-lane), not a rename.
-    expect(media).toContain("apex-new-agent-onboarding.mp4");
-    // Poster was re-rendered Apex->Galaxy (1ae152ae) and is live (200, image/jpeg).
-    expect(media).toContain("galaxy-new-agent-onboarding-poster.jpg");
+    // 2026-12-09: the briefing-format onboarding video is the canonical file; the old clip is only the fallback.
+    expect(media).toContain("galaxy-onboarding.mp4");
+    expect(media).toContain("galaxy-onboarding.jpg");
+    expect(media).toContain('backupSrc: "/media/agent-training/2026-12-02/new-agent-welcome.mp4"');
     expect(media).toMatch(/ready:\s*true/);
   });
 
   it("puts onboarding after the licensing walkthrough for unlicensed applicants", () => {
     const page = read("src/pages/GetLicensed.tsx");
     expect(page.indexOf('id="licensing-video"')).toBeLessThan(
-      page.indexOf('id="apex-onboarding"'),
+      page.indexOf('id="galaxy-onboarding"'),
     );
     expect(page).toContain("onEnded={startOnboardingVideo}");
 
@@ -51,6 +50,20 @@ describe("new-agent onboarding video placement", () => {
 
   it("keeps the video discoverable from the training index", () => {
     const training = read("src/pages/TrainingIndex.tsx");
-    expect(training).toContain('/get-licensed#apex-onboarding');
+    expect(training).toContain('href: FIELD_GUIDE.path');
+    expect(read('src/lib/onboardingMedia.ts')).toContain('/dashboard/training/sales-course#field-guide');
+  });
+
+  it("shows the what-to-tap walkthroughs first where new hires land", async () => {
+    const { LICENSED_FIRST_TAPS, UNLICENSED_FIRST_TAPS } = await import("@/lib/onboardingMedia");
+    for (const film of [UNLICENSED_FIRST_TAPS, LICENSED_FIRST_TAPS]) {
+      for (const file of [film.src, film.poster, film.captions]) {
+        expect(existsSync(resolve(ROOT, "public" + file.split("?")[0]))).toBe(true);
+      }
+    }
+    expect(read("src/pages/GetLicensed.tsx")).toContain("UNLICENSED_FIRST_TAPS");
+    expect(read("src/components/onboarding/ApplicantHome.tsx")).toContain("UNLICENSED_FIRST_TAPS");
+    expect(read("src/components/onboarding/AgentTrainingVideo.tsx")).toContain("<TapWalkthroughVideo film={LICENSED_FIRST_TAPS} />");
+    expect(read("src/components/onboarding/TapWalkthroughVideo.tsx")).toContain("Watch first: what to tap");
   });
 });

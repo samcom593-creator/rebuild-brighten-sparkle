@@ -1,3 +1,4 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -5,12 +6,17 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref } from "@/lib/phone";
+import { contactLinkProps, smsHref } from "@/lib/phone";
+import { instagramProfileLink } from "@/lib/instagram";
 import {
   OUTCOMES, callReason, contractingLink, fetchCallList, followupText, licenseText, logFollowup, smsBody,
   type CallRow, type FollowupChannel, type FollowupOutcome,
 } from "@/lib/contractingRequests";
-import { ChevronDown, Copy, MessageSquare, Phone, Search } from "lucide-react";
+import { ChevronDown, Copy, Instagram, MessageSquare, Search } from "lucide-react";
+
+import { stateName } from "@/lib/teamProfile";
+
+const licenseStates = (row: CallRow) => (row.license_states ?? []).map((state) => state.trim().toUpperCase()).filter(Boolean);
 
 const QK = ["contracting-call-list"];
 
@@ -26,6 +32,8 @@ export function ContractingCallList() {
   const [params] = useSearchParams();
   const q = useQuery({ queryKey: QK, queryFn: fetchCallList, staleTime: 30_000, refetchOnWindowFocus: true });
   const [search, setSearch] = useState("");
+  const [licenseState, setLicenseState] = useState("");
+  const stateOptions = useMemo(() => Array.from(new Set((q.data?.rows ?? []).flatMap(licenseStates))).sort(), [q.data]);
   const [showNotNow, setShowNotNow] = useState(false);
   const [showFinished, setShowFinished] = useState(false);
   const [showSelling, setShowSelling] = useState(false);
@@ -42,8 +50,11 @@ export function ContractingCallList() {
 
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase();
-    return (q.data?.rows ?? []).filter((r) => !s || r.display_name.toLowerCase().includes(s) || (r.phone ?? "").includes(s));
-  }, [q.data, search]);
+    return (q.data?.rows ?? []).filter((r) =>
+      (!licenseState || licenseStates(r).includes(licenseState)) &&
+      (!s || r.display_name.toLowerCase().includes(s) || (r.phone ?? "").includes(s) || (r.instagram_handle ?? "").toLowerCase().includes(s))
+    );
+  }, [q.data, search, licenseState]);
   const toCall = rows.filter((r) => r.bucket === "to_call");
   const called = rows.filter((r) => r.bucket === "called_recently");
   const notNow = rows.filter((r) => r.bucket === "not_now");
@@ -66,9 +77,8 @@ export function ContractingCallList() {
   const c = q.data.counts;
 
   const Row = ({ r, muted }: { r: CallRow; muted?: boolean }) => {
-    const call = phoneHref(r.phone);
     const text = smsHref(r.phone, smsBody(r.display_name));
-    const phone = formatPhoneDisplay(r.phone);
+    const instagram = instagramProfileLink(r.instagram_handle);
     const touch = followupText(r);
     return (
       <li className={cn("rounded-xl border border-border bg-card p-3", muted && "opacity-75")}>
@@ -76,17 +86,18 @@ export function ContractingCallList() {
           <button type="button" onClick={() => openPerson(r)} className="min-w-0 flex-1 text-left" aria-label={`Open ${r.display_name}`}>
             <span className="block truncate text-base font-semibold text-foreground">{r.display_name}</span>
             <span className="block text-sm text-muted-foreground">{licenseText(r)} · {callReason(r)}</span>
-            <span className="block text-sm text-foreground/80">{phone || "No phone on file"}{touch ? <span className="text-muted-foreground"> · {touch}</span> : null}</span>
+            {touch ? <span className="block text-sm text-muted-foreground">{touch}</span> : null}
           </button>
-          <div className="flex shrink-0 gap-1.5">
-            {call ? (
-              <a href={call} {...contactLinkProps(call)} onClick={() => start(r, "call")} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 flex-1 gap-1.5 px-3 sm:flex-none")} aria-label={`Call ${r.display_name}`}>
-                <Phone className="h-4 w-4" aria-hidden /> Call
-              </a>
-            ) : null}
+          <div className="flex flex-wrap gap-1.5">
+            <PhoneNumberLink phone={r.phone} name={r.display_name} onClick={() => start(r, "call")} />
             {text ? (
               <a href={text} {...contactLinkProps(text)} onClick={() => start(r, "text")} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 flex-1 gap-1.5 px-3 sm:flex-none")} aria-label={`Text ${r.display_name}`}>
                 <MessageSquare className="h-4 w-4" aria-hidden /> Text
+              </a>
+            ) : null}
+            {instagram ? (
+              <a href={instagram.href} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 flex-1 gap-1.5 px-3 sm:flex-none")} aria-label={`Open @${instagram.handle} on Instagram`} title={`Open @${instagram.handle} on Instagram`}>
+                <Instagram className="h-4 w-4 text-pink-700 dark:text-pink-400" aria-hidden /> IG
               </a>
             ) : null}
             <Button type="button" size="sm" variant="ghost" className="h-10 px-3" onClick={() => setActive({ id: r.agent_id, channel: "note" })} aria-label={`Log a call with ${r.display_name}`}>Log</Button>
@@ -112,15 +123,21 @@ export function ContractingCallList() {
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl border border-primary/50 bg-primary/5 px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{c.to_call}</p><p className="text-xs text-muted-foreground">to call</p></div>
-        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{c.called_recently}</p><p className="text-xs text-muted-foreground">called this week</p></div>
-        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{c.finished}</p><p className="text-xs text-muted-foreground">previous queue complete</p></div>
+        <div className="rounded-xl border border-primary/50 bg-primary/5 px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{toCall.length}</p><p className="text-xs text-muted-foreground">to call</p></div>
+        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{called.length}</p><p className="text-xs text-muted-foreground">called this week</p></div>
+        <div className="rounded-xl border border-border bg-card px-2 py-3"><p className="text-2xl font-bold tabular-nums text-foreground">{finished.length}</p><p className="text-xs text-muted-foreground">previous queue complete</p></div>
       </div>
       <p className="text-xs text-muted-foreground">
-        {c.selling > 0 ? `${c.selling} ${c.selling === 1 ? "person is" : "people are"} already selling, so they are listed below the call list, not in it. ` : ""}{c.unlicensed} unlicensed {c.unlicensed === 1 ? "person is" : "people are"} not shown; they cannot contract until licensed.
+        Across all states: {c.selling > 0 ? `${c.selling} ${c.selling === 1 ? "person is" : "people are"} already selling, so they are listed below the call list, not in it. ` : ""}{c.unlicensed} unlicensed {c.unlicensed === 1 ? "person is" : "people are"} not shown; they cannot contract until licensed.
         {c.no_phone > 0 ? ` ${c.no_phone} on the list ${c.no_phone === 1 ? "has" : "have"} no phone on file.` : ""}
       </p>
 
+      <label className="block text-sm font-medium">Licensed in
+        <select className="mt-1 block h-11 w-full rounded-md border border-input bg-card px-3 sm:w-64" value={licenseState} onChange={(event) => setLicenseState(event.target.value)}>
+          <option value="">All states</option>
+          {stateOptions.map((state) => <option key={state} value={state}>{stateName(state)}</option>)}
+        </select>
+      </label>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a name or number" aria-label="Search people" className="h-11 pl-9" />
@@ -140,7 +157,7 @@ export function ContractingCallList() {
 
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-foreground">To call · {toCall.length}</h3>
-        <List items={toCall} empty={search ? "No one on the list matches that." : "No agents are in this follow-up bucket. Current carrier approval is checked separately."} />
+        <List items={toCall} empty={search || licenseState ? "No one on the list matches that." : "No agents are in this follow-up bucket. Current carrier approval is checked separately."} />
       </div>
 
       {called.length > 0 ? (

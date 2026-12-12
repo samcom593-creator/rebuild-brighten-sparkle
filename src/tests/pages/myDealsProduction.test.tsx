@@ -1,9 +1,8 @@
 /**
  * Book of Business (src/pages/MyDeals.tsx) rendered against a stubbed book.
  *
- * F09: the server answers fewer rows than .limit() asks (1,000 of 1,373 live),
- * so "Load more" must follow the server's count, not the page length. Here
- * the stub cuts page 1 short at 30 of 45 rows the same way.
+ * F09: keep the full book reachable below the server’s 1,000-row response cap.
+ * Each page asks for 60 policies and a lookahead row, then continues by stable key.
  * F10 / F17: a manager whose team list fails sees that error, never their own
  * deals as the team's and never an empty book.
  * F37: the header's Post a Deal hides at lg, where the shell rail carries one.
@@ -13,7 +12,7 @@
  * Gone) and the policies with no status yet; each number opens exactly the list it counts, and the
  * money sections (totals, Production by Agency) are gone.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -142,7 +141,7 @@ const deal = (i: number) => {
   };
 };
 const book = Array.from({ length: 45 }, (_, i) => deal(i));
-const PAGE_ONE = 30; // the stub's server cap, standing in for PostgREST's 1,000
+const PAGE_ONE = 60;
 
 /** The rows a chain's standing / status filters select, the way PostgREST would. */
 function filtered(chain: Chain) {
@@ -174,9 +173,7 @@ function bookResponder(overrides: { pages?: (chain: Chain) => Answer } = {}) {
         if (chain.options?.head) return { count: rows.length };
         if (chain.eqs.some(([c]) => c === "row_key")) return { data: rows };
         if (overrides.pages) return overrides.pages(chain);
-        const isPageTwo = chain.ors.some((f) => f.includes("posted_date.lt."));
-        if (isPageTwo) return { data: rows.slice(PAGE_ONE), count: Math.max(0, rows.length - PAGE_ONE) };
-        return { data: rows.slice(0, PAGE_ONE), count: rows.length };
+        return { data: rows.slice(0, chain.limit) };
       }
       default:
         return { error: { message: `no stub for ${chain.table}` } };
@@ -246,21 +243,33 @@ beforeEach(() => {
 });
 
 describe("Book of Business", () => {
-  it("offers Load more when the server cut the first page short, and the next page continues after the last row (F09)", async () => {
+  it("shows 60 policies from one bounded mobile or desktop list read and resumes after the 60th row", async () => {
+    const policies = Array.from({ length: 65 }, (_, i) => deal(i));
+    rpcOverride = fn => fn === "book_of_business_counts" ? Promise.resolve({ data: countsOf(policies), error: null }) : undefined;
+    respond = bookResponder({ pages: chain => {
+      const cursor = dealsPageCursorFilter(policies[PAGE_ONE - 1]);
+      const start = chain.ors.includes(cursor) ? PAGE_ONE : 0;
+      return { data: policies.slice(start, start + (chain.limit ?? 1000)) };
+    } });
     renderPage();
     expect(await screen.findByText("Client0 Last0")).toBeInTheDocument();
-    expect(await screen.findByText(`Showing ${PAGE_ONE} of 45 · ${PAGE_ONE} loaded`)).toBeInTheDocument();
-
+    expect(await screen.findByText(`Showing ${PAGE_ONE} of 65 · ${PAGE_ONE} loaded`)).toBeInTheDocument();
+    expect(screen.queryByText("Client60 Last60")).not.toBeInTheDocument();
     const pageOne = requests.find((c) => c.table === "v_book_of_business" && c.select === "*");
-    expect(pageOne?.options).toEqual({ count: "exact" });
-    expect(pageOne?.limit).toBe(3000);
+    expect(pageOne?.options).toBeUndefined();
+    expect(pageOne?.limit).toBe(61);
+    expect(lastHeadCount()).toBeUndefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
-    expect(await screen.findByText("Client44 Last44")).toBeInTheDocument();
-
-    const pageTwo = requests.filter((c) => c.table === "v_book_of_business" && c.select === "*").at(-1);
-    const last = book[PAGE_ONE - 1];
-    expect(pageTwo?.ors).toContain(dealsPageCursorFilter({ posted_date: last.posted_date, row_key: last.row_key }));
+    const more = screen.getByRole("button", { name: "Load more" });
+    fireEvent.click(more);
+    fireEvent.click(more);
+    expect(await screen.findByText("Client64 Last64")).toBeInTheDocument();
+    expect(screen.getAllByText("Client60 Last60")).toHaveLength(1);
+    const pageTwo = lastListRead();
+    expect(pageTwo?.ors).toContain(dealsPageCursorFilter(policies[PAGE_ONE - 1]));
+    expect(pageTwo?.options).toBeUndefined();
+    expect(pageTwo?.limit).toBe(61);
+    expect(lastHeadCount()).toBeUndefined();
     // Everything is loaded and shown: the footer is gone, no further page is asked for.
     await waitFor(() => expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument());
     expect(screen.queryByText(/loaded$/)).not.toBeInTheDocument();
@@ -268,9 +277,9 @@ describe("Book of Business", () => {
   });
 
   it("says so when the count is higher than the rows loaded and no next page is known (F09)", async () => {
-    respond = bookResponder({ pages: () => ({ data: book.slice(0, PAGE_ONE), count: PAGE_ONE }) });
+    respond = bookResponder({ pages: () => ({ data: book.slice(0, 30) }) });
     renderPage();
-    expect(await screen.findByText(`Showing ${PAGE_ONE} of 45 · ${PAGE_ONE} loaded`)).toBeInTheDocument();
+    expect(await screen.findByText("Showing 30 of 45 · 30 loaded")).toBeInTheDocument();
     expect(screen.getByText("The count is higher than the rows loaded.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reload list" })).toBeInTheDocument();
   });
@@ -301,7 +310,7 @@ describe("Book of Business", () => {
     await waitFor(() => expect(screen.queryByText("Client0 Last0")).not.toBeInTheDocument());
     expect(screen.getByText("Client2 Last2")).toBeInTheDocument();
     expect(lastListRead()?.eqs).toEqual([["standing", "lapsing"]]);
-    expect(lastHeadCount()?.eqs).toEqual([["standing", "lapsing"]]);
+    expect(lastHeadCount()).toBeUndefined();
     // The heading says what is showing, and its count is the tile's number.
     expect(screen.getByText("2 policies")).toBeInTheDocument();
     expect(tile(/Lapsing/)).toHaveAttribute("aria-pressed", "true");
@@ -329,7 +338,7 @@ describe("Book of Business", () => {
     expect(await screen.findByText("Client7 Last7")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Client0 Last0")).not.toBeInTheDocument());
     expect(lastListRead()?.nots).toEqual([["standing", "in", "(active,pending,lapsing,gone)"]]);
-    expect(lastHeadCount()?.nots).toEqual([["standing", "in", "(active,pending,lapsing,gone)"]]);
+    expect(lastHeadCount()).toBeUndefined();
     expect(screen.getByRole("button", { name: /1 policy with no status yet/ })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -356,6 +365,15 @@ describe("Book of Business", () => {
     expect(await screen.findByText("Client0 Last0")).toBeInTheDocument();
   });
 
+  it("requests an independent filtered total when the tile counts fail", async () => {
+    rpcOverride = (fn) => fn === "book_of_business_counts"
+      ? Promise.resolve({ data: null, error: { code: "57014", message: "statement timeout" } })
+      : undefined;
+    renderPage("/dashboard/production?standing=lapsing");
+    expect(await screen.findByText("2 policies")).toBeInTheDocument();
+    expect(lastHeadCount()?.eqs).toEqual([["standing", "lapsing"]]);
+  });
+
   it("keeps the last counts through a failed refresh and says how old they are, never zeros", async () => {
     renderPage();
     await waitFor(() => expect(tile(/Active/)).toHaveTextContent("40"));
@@ -366,6 +384,25 @@ describe("Book of Business", () => {
     expect(tile(/Active/)).toHaveTextContent("40");
     expect(tile(/Lapsing/)).toHaveTextContent("2");
     expect(within(board()).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("fetches the inline sold-call packet when its row reaches the viewport", async () => {
+    let approachRow: (() => void) | undefined;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private receive: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() { approachRow = () => this.receive([{ isIntersecting: true }]); }
+      disconnect() {}
+    });
+    try {
+      soldKeys.names.add("Client3|Last3");
+      renderPage();
+      await waitFor(() => expect(approachRow).toBeTypeOf("function"));
+      expect(screen.queryByTestId("sold-call-panel")).toBeNull();
+      act(() => approachRow?.());
+      expect(await screen.findByTestId("sold-call-panel")).toHaveTextContent("Client3|Last3");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("shows the MP-304 sold-call panel on the row itself for a client with a sold call, never behind the expand", async () => {
@@ -493,9 +530,53 @@ describe("Book of Business", () => {
       expect(screen.queryByText(gone)).not.toBeInTheDocument();
     }
     // The book and the MP-310 dialer summary are all the page reads; no totals, tiles or agency reads.
-    const tablesRead = [...new Set(requests.map((c) => c.table))].sort();
-    expect(tablesRead).toEqual(["v_book_of_business", "v_book_row_call_summary"]);
+    await waitFor(() => expect([...new Set(requests.map((c) => c.table))].sort()).toEqual([
+      "v_book_of_business", "v_book_row_call_summary",
+    ]));
     expect(rpcCalls().some((c) => c.fn === "production_attribution_exceptions")).toBe(false);
+  });
+
+  it("loads policies before their reports and still opens the independent reports if totals fail", async () => {
+    let failTotals!: () => void;
+    rpcOverride = (fn) => fn === "book_of_business_counts"
+      ? new Promise((resolve) => { failTotals = () => resolve({ data: null, error: { message: "timeout" } }); })
+      : undefined;
+    renderPage();
+    expect(await screen.findByText("Client0 Last0")).toBeInTheDocument();
+    await waitFor(() => expect(failTotals).toBeTypeOf("function"));
+    expect(rpcCalls().some((c) => c.fn === "book_state_summary" || c.fn === "lead_state_yield")).toBe(false);
+    expect(requests.some((c) => c.table === "v_book_row_call_summary")).toBe(false);
+
+    failTotals();
+    await waitFor(() => expect(rpcCalls().some((c) => c.fn === "lead_state_yield")).toBe(true));
+    expect(rpcCalls().some((c) => c.fn === "book_state_summary")).toBe(true);
+    await waitFor(() => expect(requests.some((c) => c.table === "v_book_row_call_summary")).toBe(true));
+  });
+
+  it("reads lead yield while the state breakdown is still loading", async () => {
+    let finishSummary!: () => void;
+    rpcOverride = (fn) => fn === "book_state_summary"
+      ? new Promise((resolve) => { finishSummary = () => resolve({ data: [], error: null }); })
+      : undefined;
+    renderPage();
+    await waitFor(() => expect(finishSummary).toBeTypeOf("function"));
+    await waitFor(() => expect(rpcCalls().some((call) => call.fn === "lead_state_yield")).toBe(true));
+    finishSummary();
+  });
+
+  it("shows the carrier review from the deal link even when the full book times out", async () => {
+    const dealId = "10000000-0000-4000-8000-000000000001";
+    respond = bookResponder({ pages: () => ({ error: { message: "canceling statement due to statement timeout", code: "57014" } }) });
+    rpcOverride = (fn) => fn === "posted_ethos_policy_review" ? Promise.resolve({
+      data: { state: "matched", can_write: true, notes: [], observation: {
+        bucket: "active", raw: "PREMIUM_PAYING", pre: null, last_seen: "2026-12-02", history: [],
+      } }, error: null,
+    }) : undefined;
+    renderPage(`/dashboard/production?deal=${dealId}`);
+    const review = await screen.findByRole("region", { name: "Ethos policy review" });
+    expect(await within(review).findByText(/Last seen at Ethos/)).toBeInTheDocument();
+    expect(await screen.findByText("The full deal details could not load.")).toBeInTheDocument();
+    expect(rpcCalls()).toContainEqual({ fn: "posted_ethos_policy_review", args: { p_deal_id: dealId } });
   });
 
   it("does not claim to be looking for a deep-linked deal after the list failed", async () => {
@@ -531,7 +612,7 @@ describe("Book of Business for a manager (not an admin)", () => {
     const team = ["agent-2", "agent-3", "agent-1"];
     expect(rpcCalls().find((c) => c.fn === "book_of_business_counts")?.args).toEqual({ p_agent_ids: team });
     await waitFor(() => expect(lastListRead()?.ins).toEqual([["agent_id", team]]));
-    expect(lastHeadCount()?.ins).toEqual([["agent_id", team]]);
+    expect(lastHeadCount()).toBeUndefined();
     await waitFor(() => expect(tile(/Active/)).toHaveTextContent("40"));
   });
 });

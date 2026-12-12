@@ -1,3 +1,4 @@
+import { FIELD_GUIDE } from "@/lib/onboardingMedia";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import "./galaxy-guide.css";
 import { Link } from "react-router-dom";
@@ -28,12 +29,12 @@ import { Badge } from "@/components/ui/badge";
 
 const DESTINATIONS = [
   {
-    title: "Start Here: Galaxy Onboarding",
-    subtitle: "The official new-agent briefing for licensing, communication, meetings, and your next steps.",
-    href: "/get-licensed#apex-onboarding",
+    title: FIELD_GUIDE.title,
+    subtitle: FIELD_GUIDE.description,
+    href: FIELD_GUIDE.path,
     icon: PlayCircle,
     highlight: true,
-    badge: "New agent · 1:45",
+    badge: `Licensed agents · ${FIELD_GUIDE.durationLabel}`,
     external: false,
   },
   {

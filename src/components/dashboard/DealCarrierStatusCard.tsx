@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { postedDealId } from "@/lib/productionBook";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,7 +13,7 @@ import { statusKeyLabel } from "@/lib/bookStanding";
 // carrier says were never placed, flagged not counted) with its live carrier status.
 // Scoped in the database: owner/admin everyone, a leader their tree, an agent themselves.
 
-interface DealStatusRow {
+export interface DealStatusRow {
   key: string;
   agent_id: string | null;
   agent: string | null;
@@ -79,9 +81,52 @@ function windowFor(p: PeriodKey): { start: string; end: string } {
   if (p === "last30") start.setDate(start.getDate() - 29);
   return { start: iso(start), end: iso(end) };
 }
-const usd = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }));
+const usd = (n: number | null) => (n == null ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }));
 const carrierFeedDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" });
 const day = (s: string) => new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+// Only an explicit shared Galaxy application id joins two producer credits.
+// Similar-looking posts are review candidates and keep their independent AP.
+export function statusPolicies(rows: DealStatusRow[]) {
+  const writers = new Map(rows.filter(row => !row.key.startsWith("shared-deal:")).map(row => [row.key, row]));
+  const assists = new Map<string, DealStatusRow>();
+  for (const row of rows) {
+    const id = postedDealId(row.key);
+    if (row.comp_split && id && row.key.startsWith("shared-deal:") && writers.get(id)?.comp_split) {
+      assists.set(id, row);
+    }
+  }
+  return rows.filter(row => !(row.key.startsWith("shared-deal:") && assists.has(row.key.slice("shared-deal:".length))))
+    .map(row => ({ ...row, assist: assists.get(row.key) }));
+}
+
+export function possibleDoublePosts(rows: DealStatusRow[]) {
+  const groups = new Map<string, DealStatusRow[]>();
+  for (const row of rows) {
+    if (!row.counted || row.comp_split || !row.agent_id || !postedDealId(row.key) || !row.carrier) continue;
+    const name = row.client?.trim().toLowerCase().split(/\s+/);
+    const carrier = row.carrier.trim().toLowerCase();
+    const number = row.policy_number?.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const keys = [];
+    if (number) keys.push(JSON.stringify([carrier, "number", number]));
+    if (name && name.length > 1 && row.annual_premium != null && row.annual_premium > 0) {
+      keys.push(JSON.stringify([carrier, row.posted_date, "initial", name[0][0], name.at(-1), row.annual_premium]));
+      if (row.product?.trim()) keys.push(JSON.stringify([carrier, row.posted_date, "insured", name.join(" "), row.product.trim().toLowerCase()]));
+    }
+    for (const key of keys) {
+      const group = groups.get(key);
+      if (group) group.push(row);
+      else groups.set(key, [row]);
+    }
+  }
+  const candidates = new Set<string>();
+  for (const group of groups.values()) {
+    if (new Set(group.map(row => row.agent_id)).size > 1) {
+      for (const row of group) candidates.add(row.key);
+    }
+  }
+  return candidates;
+}
 
 export function DealCarrierStatusCard() {
   const [period, setPeriod] = useState<PeriodKey>("month");
@@ -98,12 +143,13 @@ export function DealCarrierStatusCard() {
     },
   });
 
-  const deals = useMemo(() => query.data?.deals ?? [], [query.data]);
+  const deals = useMemo(() => statusPolicies(query.data?.deals ?? []), [query.data]);
+  const doublePosts = useMemo(() => possibleDoublePosts(deals), [deals]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, deals.filter((d) => f.match(d.bucket)).length])), [deals]);
-  const shown = useMemo(() => deals.filter((d) => (FILTERS.find((f) => f.key === filter) ?? FILTERS[0]).match(d.bucket)), [deals, filter]);
+  const shown = useMemo(() => deals.filter((d) => filter === "review" ? doublePosts.has(d.key) : (FILTERS.find((f) => f.key === filter) ?? FILTERS[0]).match(d.bucket)), [deals, filter, doublePosts]);
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deals by carrier and status">
+    <section id="deal-carrier-status" className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deals by carrier and status">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Every deal · carrier &amp; status</h2>
@@ -138,8 +184,13 @@ export function DealCarrierStatusCard() {
             {f.label} <span className="tabular-nums opacity-70">{query.data ? counts[f.key] : "—"}</span>
           </button>
         ))}
+        {doublePosts.size > 0 && <button type="button" role="tab" aria-selected={filter === "review"} onClick={() => setFilter("review")}
+          className={cn("h-8 rounded-full border px-3 text-[13px]", filter === "review" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
+          Possible double posts {doublePosts.size}
+        </button>}
       </div>
 
+      {filter === "review" && <p className="mt-2 text-sm text-muted-foreground">These posts from different producers have matching policy details. Both remain in production until the records are reconciled.</p>}
       <div className="mt-3">
         {query.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading deals…</p>
@@ -164,6 +215,7 @@ export function DealCarrierStatusCard() {
                       {d.underwriter ? ` (${d.underwriter})` : ""}{d.product ? ` · ${d.product}` : ""}{d.policy_number ? ` · ${d.policy_number}` : d.comp_split ? "" : " · no policy #"} · {day(d.posted_date)}
                       {d.comp_split ? ` · Comp split${d.portal_agent ? ` · ${d.portal_agent}’s portal` : ""}` : ""}
                       {d.split_share_pending ? " · share pending" : ""}
+                      {doublePosts.has(d.key) ? " · Possible double post" : ""}
                       {d.from_portal ? " · Carrier record" : ""}
                       {!d.counted ? " · not counted in production" : ""}
                     </span>
@@ -175,9 +227,19 @@ export function DealCarrierStatusCard() {
                     {d.recorded_status && <span className="block text-xs text-muted-foreground">
                       Recorded · {statusKeyLabel(d.recorded_status.toLowerCase().replaceAll(" ", "_"))}
                     </span>}
-                    <span className={cn("block text-sm font-semibold tabular-nums", d.counted ? "text-foreground" : "text-muted-foreground line-through")}>{d.from_portal && d.annual_premium == null ? "Premium unavailable" : usd(d.annual_premium)}</span>
+                    <span className={cn("block text-sm font-semibold tabular-nums", d.counted ? "text-foreground" : "text-muted-foreground line-through")}>{d.assist && d.annual_premium != null ? usd(d.annual_premium + (d.assist.annual_premium ?? 0))
+                      : d.split_share_pending && d.annual_premium == null ? "AP pending"
+                      : d.from_portal && d.annual_premium == null ? "Premium unavailable" : usd(d.annual_premium)}</span>
                   </span>
                 </button>
+                {d.assist && <p className="mb-2 px-3 text-xs text-muted-foreground">
+                  {d.agent || "Writer"} · {usd(d.annual_premium)} AP · Assist by {d.assist.agent || "agent"} · {d.assist.annual_premium == null ? "AP pending" : usd(d.assist.annual_premium) + " AP"}
+                </p>}
+                {d.carrier?.trim().toLowerCase() === "ethos" && postedDealId(d.key) && (
+                  <Link className="mb-2 inline-block px-3 text-xs font-semibold underline" to={`/dashboard/production?deal=${encodeURIComponent(d.key)}`}>
+                    View policy review
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

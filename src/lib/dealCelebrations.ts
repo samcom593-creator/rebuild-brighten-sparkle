@@ -3,7 +3,7 @@ export const POSTED_DEAL_RECEIPT_EVENT = "galaxy:posted-deal-receipt";
 export const DEAL_FRESHNESS_MS = 90_000;
 export const DEAL_BATCH_DELAY_MS = 400;
 export const DEAL_CELEBRATION_GAP_MS = 6_000;
-export const DEAL_CELEBRATION_DURATION_MS = 5_000;
+export const DEAL_CELEBRATION_DURATION_MS = 10_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POSTED_STATUSES = new Set(["submitted", "needs_review", "pending", "approved", "issued", "in_force", "active"]);

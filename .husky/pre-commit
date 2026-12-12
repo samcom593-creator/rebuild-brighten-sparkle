@@ -535,7 +535,16 @@ fi
 # verify:core wiring, and the --force flag, end to end. Sub-second, no compiler.
 # Without it, narrowing verify-core.yml would silently leave the repo with NO
 # type-check at all, and nothing would go red.
-if match '^(\.github/workflows/verify-core\.yml$|package\.json$|scripts/check-tsc-error-count\.mjs$|scripts/check-typecheck-authority\.mjs$)'; then
+#
+# 2026-12-02: verify-core.yml runs its work in parallel jobs and the required
+# "verify" check is a final job that only reads their results. The same guard
+# now also asserts that shape (final job needs every other job, runs under
+# always(), accepts only "success", every verify:core shard is run by a job),
+# so the files that define the shape trigger it too: the gate step's script,
+# the runner, and the two libraries. On every green run the guard also edits
+# the workflow into each bad shape it claims to catch and requires red (its
+# positive control; `--selftest` prints all of it). Still sub-second.
+if match '^(\.github/workflows/verify-core\.yml$|package\.json$|scripts/check-tsc-error-count\.mjs$|scripts/check-typecheck-authority\.mjs$|scripts/verify-gate\.mjs$|scripts/run-verify-core\.mjs$|scripts/lib/verify-core-(shards|workflow)\.mjs$)'; then
   echo "[pre-commit] type-check authority chain touched — running check:typecheck-authority…"
   node scripts/check-typecheck-authority.mjs
 fi
@@ -789,6 +798,19 @@ if match '^(src/.*\.(tsx|jsx)$|scripts/check-hex-in-jsx-style\.mjs$)'; then
   node scripts/check-hex-in-jsx-style.mjs
 fi
 
+# ---------- check-retired-gold-literals ----------
+# Trigger: any src/ ts|tsx|js|jsx or the script itself. Closes the blind spot
+# the two hex guards above leave open: a retired Apex gold hex (#c9a961 accent /
+# #8a7340 deep) assigned to a `const`/array and consumed through a VARIABLE is
+# invisible to both the Tailwind-bracket and the JSX-style-attribute scanners,
+# yet still drives live color (it shipped on NextStepFunnelStrip + the public
+# DealsTicker). Galaxy accent is hsl(var(--primary)) (red); these two literals
+# are a hard zero tree-wide, opt-out only via retired-gold-allow:<reason>.
+if match '^(src/.*\.(tsx?|jsx?)$|scripts/check-retired-gold-literals\.mjs$)'; then
+  echo "[pre-commit] src change — running check:retired-gold-literals…"
+  node scripts/check-retired-gold-literals.mjs
+fi
+
 # ---------- check-stale-key-in-list (wave-28, 2026-07-08) ----------
 # Trigger: any src/ tsx|jsx or the script itself. Class-of-fix Round 11 —
 # index-as-key ratchet. React uses `key` for reconciliation; `key={i}` on
@@ -1014,6 +1036,13 @@ if git diff --cached --name-only | grep -qE '^(src/.*\.tsx?|scripts/check-brand-
   npm run --silent check:brand-literals || exit 1
   echo "[pre-commit] src/ file staged — running check:theme-literals…"
   npm run --silent check:theme-literals || exit 1
+fi
+
+# Glass ratchet (Sam 2026-12-10, "remove the ugly gray"): white mixed into black is grey.
+# Background rules whose only colours are white/grey may fall, never rise.
+if git diff --cached --name-only | grep -qE '^(src/.*\.css|scripts/check-glass-white-tint\.mjs|scripts/data/glass-white-tint-baseline\.txt)$'; then
+  echo "[pre-commit] CSS staged — running check:glass-white-tint…"
+  npm run --silent check:glass-white-tint || exit 1
 fi
 
 # Link-share card: og:image must be the rendered SVG and say brand.ts legalName.

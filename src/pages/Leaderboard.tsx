@@ -1,3 +1,4 @@
+import { TeamRecognitionTotal } from "@/components/leaderboard/TeamRecognitionTotal";
 import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
 /**
  * Leaderboard (/dashboard/leaderboard, OVERHAUL-leaderboards 2026-10-29).
@@ -21,14 +22,17 @@ import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone"
  * card. Leaders (admin, managers, agency owners) keep the Recruiting and Referrals boards.
  */
 import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowDown, ArrowRight, ArrowUp, Building2, DollarSign, Minus, PartyPopper, Target, TrendingUp, Trophy, UserPlus, Users } from "lucide-react";
+import { ArrowRight, Building2, ChevronRight, DollarSign, PartyPopper, Target, TrendingUp, Trophy, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery, errorMessage } from "@/components/ui/query-state";
 import { TonePill, ToneBubble } from "@/components/ui/delight/ToneBubble";
+import { LiveRankMovement, ProductionTrack, RankMovement } from "@/components/leaderboard/Standing";
+import { CountUp } from "@/components/ui/delight/CountUp";
 import { RevealList } from "@/components/ui/delight/Reveal";
 import { GrowScoreboard, type ScoreTile } from "@/components/recruiting/GrowScoreboard";
 import { useAuth } from "@/hooks/useAuth";
@@ -38,6 +42,7 @@ import { useSetCheer, useTeamBoard } from "@/hooks/useTeamBoard";
 import { useAgencyGrowthBoard, useRecruitingBoard } from "@/hooks/useRecruitingBoard";
 import { celebrate } from "@/lib/celebrate";
 import { BUSINESS_TIMEZONE } from "@/lib/dateUtils";
+import { BoardPodium } from "@/components/competition/BoardPodium";
 import { personInitials } from "@/lib/personInitials";
 import { TONE_CLASS, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
@@ -55,8 +60,8 @@ import {
   customRangePhrase,
   emptyBoardText,
   formatMoney,
+  formatPostedAP,
   formatTileMoney,
-  fullBoardPremium,
   isBoardWindow,
   isValidCustomRange,
   monthName,
@@ -76,7 +81,6 @@ import "@/styles/growth-leaderboard.css";
 
 type BoardKind = "sales" | "agency" | RecruitingKind;
 
-const exactPremium = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -169,7 +173,7 @@ function RankMark({ rank }: { rank: number }) {
   return (
     <span
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-bold tabular-nums",
+        "standing-rank flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-bold tabular-nums",
         tone ? cn("border", TONE_CLASS[tone].soft, TONE_CLASS[tone].text, TONE_CLASS[tone].border) : "text-muted-foreground",
       )}
     >
@@ -214,11 +218,17 @@ function SalesRow({
   const can = canCheer(board, row);
   const shownName = row.name ?? "this agent";
   return (
-    <li
+    <motion.li
+      id={"galaxy-standing-" + row.agentKey} tabIndex={-1}
+      data-place={row.rank}
+      data-viewer={row.isViewer || undefined}
+      layout="position"
+      layoutDependency={row.rank}
+      transition={{ layout: { duration: 0.36 } }}
       className={cn(
         // Rank, then the name with its facts and who cheered, then the amount. On phones the Cheer
         // button sits under the amount; from sm it sits to the amount's left.
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-3.5 sm:items-center sm:gap-x-4 sm:px-5",
+        "standing-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-3.5 sm:items-center sm:gap-x-4 sm:px-5",
         row.isViewer && "bg-tone-gold/8",
       )}
     >
@@ -229,6 +239,7 @@ function SalesRow({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <PersonName name={row.name} agentId={row.agentId} linkable={row.readable} />
+          <LiveRankMovement rank={row.rank} />
           <ProductionMilestone firstDate={row.firstPolicyDate} endExclusive={board.windowEnd} today={todayKey} />
           {row.isViewer ? <TonePill tone="gold">You</TonePill> : null}
           {row.departed ? <TonePill tone="slate">Left the team</TonePill> : null}
@@ -243,7 +254,7 @@ function SalesRow({
         ) : null}
       </div>
       <div className="flex flex-col items-end gap-2 sm:flex-row-reverse sm:items-center sm:gap-5">
-        <span className="pt-0.5 text-lg font-bold leading-6 tabular-nums text-foreground sm:min-w-[6.5rem] sm:pt-0 sm:text-right sm:text-xl">{formatMoney(row.ap)}</span>
+        <span className="standing-amount pt-0.5 text-lg font-bold leading-6 tabular-nums text-foreground sm:min-w-[6.5rem] sm:pt-0 sm:text-right sm:text-xl"><CountUp value={row.ap} format={formatPostedAP} /> <small className="text-xs">AP</small></span>
         {can ? (
           <Button
             type="button"
@@ -263,7 +274,8 @@ function SalesRow({
           </Button>
         ) : null}
       </div>
-    </li>
+      <ProductionTrack premium={row.ap} leader={board.rows[0]?.ap ?? 0} />
+    </motion.li>
   );
 }
 
@@ -342,24 +354,16 @@ function SalesBoardBody({
     tone: t.tone,
     emphasis: t.emphasis,
     icon: TILE_ICON[t.key],
-    format: t.kind === "rank" ? formatRank : formatTileMoney,
+    format: t.kind === "count" ? (n: number) => n.toLocaleString("en-US") : t.kind === "rank" ? formatRank : formatTileMoney,
   }));
   const empty = emptyBoardText(board, window, todayKey);
   const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);
-  const todayPremium = window === "today" ? fullBoardPremium(board) : null;
   const below = board.fullReader && board.belowBarAp !== null && board.belowBarAp > 0 ? board.belowBarAp : null;
 
   return (
     <div className="space-y-4">
-      {todayPremium !== null && (
-        <section aria-label="Today's agency production" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-          <div>
-            <h2 className="text-base font-semibold text-foreground">Today’s agency production</h2>
-            <p className="text-sm text-muted-foreground">Annual premium across the agency · Phoenix time</p>
-          </div>
-          <strong className="text-xl tabular-nums text-foreground">{exactPremium.format(todayPremium)}</strong>
-        </section>
-      )}
+      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board />
+      <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 
       {board.minimum > 0 && <div className="flex items-start gap-3 rounded-xl border border-tone-gold/35 bg-card px-4 py-3">
@@ -377,11 +381,11 @@ function SalesBoardBody({
         </div>
       ) : (
         <section aria-label={`Leaderboard ${when}`}>
-          <RevealList as="ol" className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <ol key={`${window}:${board.windowStart}:${board.windowEnd}`} className="standing-list">
             {board.rows.map((row) => (
               <SalesRow key={row.agentKey} row={row} board={board} todayKey={todayKey} pending={pendingKey === row.agentKey} onCheer={onCheer} />
             ))}
-          </RevealList>
+          </ol>
         </section>
       )}
 
@@ -424,17 +428,6 @@ function SalesBoardBody({
   );
 }
 
-function RankMovement({ rank, priorRank }: { rank: number; priorRank: number | null | undefined }) {
-  if (priorRank === undefined) return null;
-  if (priorRank === null) return <span className="growth-board-move" title="First appearance compared with the prior period">New</span>;
-  const change = priorRank - rank;
-  const Icon = change > 0 ? ArrowUp : change < 0 ? ArrowDown : Minus;
-  const label = change === 0 ? "Rank unchanged" : `${change > 0 ? "Up" : "Down"} ${plural(Math.abs(change), "place")} from the prior period`;
-  return <span className="growth-board-move" data-direction={change > 0 ? "up" : change < 0 ? "down" : "same"} aria-label={label} title={label}>
-    <Icon className="h-3.5 w-3.5" aria-hidden="true" />{change !== 0 && <span aria-hidden="true">{Math.abs(change)}</span>}
-  </span>;
-}
-
 function ReferralPrompt() {
   return (
     <aside className="growth-board-referral flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-card px-4 py-3">
@@ -463,10 +456,11 @@ function AgencyGrowthBoardView({ window, when, customInstants }: { window: Board
     >
       {query.data?.length ? (
         <section aria-label="Agency rankings" className="space-y-3">
+          <BoardPodium unit="Agency recruits" entries={query.data.slice(0, 3).map(row => ({ id: row.agency_id, name: row.agency_name, rank: row.rank, value: row.recruits }))} />
           <p className="text-sm text-muted-foreground">Ranked by recruits in these dates. Hires and client referrals break ties. Downline counts show the current active team.</p>
           <RevealList as="ol" className="growth-board-rows divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {query.data.map((row) => (
-              <li key={row.agency_id} className="growth-board-row px-3 py-3 sm:px-5" data-podium={row.rank <= 3 || undefined}>
+              <li key={row.agency_id} id={"galaxy-standing-" + row.agency_id} tabIndex={-1} className="growth-board-row px-3 py-3 sm:px-5" data-place={row.rank} data-podium={row.rank <= 3 || undefined}>
                 <div className="flex items-center gap-3">
                   <RankMark rank={row.rank} />
                   <div className="min-w-0 flex-1">
@@ -507,6 +501,7 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
     >
       {query.data ? (
         <div className="space-y-3">
+          <BoardPodium unit={kind === "referrals" ? "Referred applicants" : "Recruits"} entries={query.data.rows.slice(0, 3).map(row => ({ id: row.ownerId, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.applications }))} />
           {query.data.capped ? (
             <p role="status" className="rounded-xl border border-tone-warm/35 bg-tone-warm/8 px-4 py-3 text-[15px] text-foreground">
               This window has more applications than one read returns, so these counts may be low.
@@ -514,7 +509,7 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
           ) : null}
           <RevealList as="ol" className="growth-board-rows divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
             {query.data.rows.map((row) => (
-              <li key={row.ownerId} className="growth-board-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-3 sm:gap-x-4 sm:px-5" data-podium={row.rank <= 3 || undefined}>
+              <li key={row.ownerId} id={"galaxy-standing-" + row.ownerId} tabIndex={-1} className="growth-board-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-3 sm:gap-x-4 sm:px-5" data-place={row.rank} data-podium={row.rank <= 3 || undefined}>
                 <div className="flex items-center gap-2.5">
                   <RankMark rank={row.rank} />
                   <Face name={row.name} url={row.avatarUrl} />
@@ -621,13 +616,13 @@ export default function Leaderboard() {
   const customError = window === "custom" && !customOk ? customRangeError(customStart, customEnd) : null;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-5 pb-28">
+    <div className="competition-screen mx-auto w-full max-w-5xl space-y-5 pb-28">
       <PageHeader
         icon={<Trophy />}
         tone="gold"
-        title="Leaderboard"
+        title={<span className="standing-heading">Leaderboard<span className="standing-chevrons" aria-hidden><ChevronRight /><ChevronRight /><ChevronRight /></span></span>}
         subtitle={subtitle}
-        primaryAction={<Button asChild variant="outline"><Link to="/dashboard/awards">Wins & Awards</Link></Button>}
+        primaryAction={<Button asChild variant="outline"><Link to={window === "week" ? "/dashboard/awards?period=weekly" : "/dashboard/awards"}>{window === "week" ? "Weekly awards" : "Wins & Awards"}</Link></Button>}
         secondaryActions={<Button asChild variant="outline"><Link to="/dashboard/hall-of-fame">Hall of Fame</Link></Button>}
         viewControls={<WindowSwitch value={window} onChange={pickWindow} />}
       />
@@ -635,8 +630,6 @@ export default function Leaderboard() {
       {window === "custom" ? (
         <CustomRangePicker start={customStart ?? ""} end={customEnd ?? ""} max={todayKey} error={customError} onChange={setCustomDate} />
       ) : null}
-
-      <ReferralPrompt />
 
       {window === "custom" && !customOk ? null : leads ? (
         <Tabs value={board} onValueChange={(value) => update("board", value, "sales")}>
@@ -654,6 +647,7 @@ export default function Leaderboard() {
       ) : (
         <SalesBoard window={window} customRange={customRange} when={when} />
       )}
+      <ReferralPrompt />
     </div>
   );
 }

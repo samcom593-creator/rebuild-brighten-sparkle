@@ -19,49 +19,12 @@
     "",
     "MP-476 (2026-09-08): daily-brief PAID DOWN \u2014 supabase/functions/daily-brief/ now exists, so the guard sees repo source for it. Removed here per the rule above: this file shrinks by recovering source. Separately, ACTIVE count fell 259 -> 232 and the novel orphan mp457-service-branch-probe was DELETED from prod rather than baselined \u2014 it was MP-457's own throwaway probe, whose source said 'inert; delete when a working Supabase PAT exists'. Backup of its body: ~/business-ops/website-integrity-bot/retired-function-backups/.",
     "MP-478 (2026-09-08): SOURCE RECOVERED for all 5, via scripts/recover-edge-function-source.py using the scoped Management credential MP-476 put on the machine. The mirrors are at supabase/_recovered-orphans/<slug>/index.ts and every slug STAYS LISTED HERE -- recovery is not payment. What the runtime returns is the TRANSPILED module (comments and logic intact, TypeScript types erased, formatting normalised), measured against check-stale-onboarding whose real source is in the repo. A mirror is paid down only when a human restores the types and moves it to supabase/functions/<slug>/. The mirrors are deliberately OUTSIDE supabase/functions/ because deploy-supabase.yml deploys every directory under it on BOTH the deploy-all and deploy-changed paths -- committing them there would push a machine-recovered transpilation over live prod the moment a working Management PAT exists. MP-479 closed the consequence: the guards were pointed AT the mirrors instead of the mirrors being moved into the deploy path.",
-    "MP-479 (2026-09-08): the five guards now READ these mirrors \u2014 check-ilike-user-input, check-phone-gateway-source, check-empty-catch, check-enum-filter-literals (enum + CHECK halves) and check-relation-exists all scan supabase/_recovered-orphans/, with roots derived from THIS FILE so the scanned set and the manifest cannot drift. All five orphans come back CLEAN on those classes, mutation-proven non-vacuous (an injected dead relation and an invalid enum literal both go red naming the mirror path). REFUSED the handoff's design of moving the mirrors into supabase/functions/ behind a deploy skip-list: all three deploy paths are structurally confined to supabase/functions/ (deploy-all cd's into it, deploy-changed's awk requires $1==supabase && $2==functions, only_function resolves under it), so a mirror outside it is un-deployable BY CONSTRUCTION -- a skip-list would trade that for a maintained set plus a drift guard, which MP-356/MP-357 showed is fungible. check:orphan-mirror-containment now enforces that placement as a contract rather than an accident, and verifies each recovered body against its sha so a mirror cannot be edited to silence a guard: a finding in a mirror is a fact about PRODUCTION and the remedy is a deploy, never a repo edit. Added banner_bytes/body_sentinel/body_split because the sha256 describes the bytes BELOW the banner and that rule existed only in prose -- the obvious whole-file checker disagrees with the manifest on all five and reads as total drift on an intact set, which is exactly what MP-479's first measurement did."
+    "MP-479 (2026-09-08): the five guards now READ these mirrors \u2014 check-ilike-user-input, check-phone-gateway-source, check-empty-catch, check-enum-filter-literals (enum + CHECK halves) and check-relation-exists all scan supabase/_recovered-orphans/, with roots derived from THIS FILE so the scanned set and the manifest cannot drift. All five orphans come back CLEAN on those classes, mutation-proven non-vacuous (an injected dead relation and an invalid enum literal both go red naming the mirror path). REFUSED the handoff's design of moving the mirrors into supabase/functions/ behind a deploy skip-list: all three deploy paths are structurally confined to supabase/functions/ (deploy-all cd's into it, deploy-changed's awk requires $1==supabase && $2==functions, only_function resolves under it), so a mirror outside it is un-deployable BY CONSTRUCTION -- a skip-list would trade that for a maintained set plus a drift guard, which MP-356/MP-357 showed is fungible. check:orphan-mirror-containment now enforces that placement as a contract rather than an accident, and verifies each recovered body against its sha so a mirror cannot be edited to silence a guard: a finding in a mirror is a fact about PRODUCTION and the remedy is a deploy, never a repo edit. Added banner_bytes/body_sentinel/body_split because the sha256 describes the bytes BELOW the banner and that rule existed only in prose -- the obvious whole-file checker disagrees with the manifest on all five and reads as total drift on an intact set, which is exactly what MP-479's first measurement did.",
+    "2026-12-03: create-va-account and set-va-account are now authoritative in supabase/functions; their v385 deployed bodies matched the recovered mirrors before workspace access checks were added."
   ],
   "recorded_at": "2026-09-04",
   "project_ref": "xrzweoneiieddzxogewk",
   "orphans": [
-    {
-      "slug": "create-va-account",
-      "verify_jwt": true,
-      "version": 135,
-      "why": "Live caller: src/pages/VaManagerPortal.tsx:78. The repo's own changelog admits the gap \u2014 src/data/shipped-data.ts:904 says 'local edge-fn source for create-va-account/set-va-account is deployed via MCP; repo copies to be backfilled'. The backfill never happened.",
-      "prod_version_at_recovery": 137,
-      "recovered_mirror": {
-        "path": "supabase/_recovered-orphans/create-va-account/index.ts",
-        "recovered_at": "2026-09-08",
-        "sha256": "7211b75c0db91d5e9234b0a96b06748d59692d2a70f551983aef3fbe9f865270",
-        "source_bytes": 3164,
-        "runtime_entrypoint": "source/index.ts",
-        "lossy": "transpiled: comments+logic preserved, TypeScript types erased, formatting normalised",
-        "graded_by_repo_guards": false,
-        "banner_bytes": 1647,
-        "body_sentinel": "// ============================================================================",
-        "body_split": "body = everything after the LAST line equal to body_sentinel, with leading blank lines trimmed; sha256/source_bytes describe THAT body, not the whole file"
-      }
-    },
-    {
-      "slug": "set-va-account",
-      "verify_jwt": true,
-      "version": 135,
-      "why": "Live caller: src/pages/VaManagerPortal.tsx:114. Same unkept backfill promise as create-va-account. Performs a real auth-level ban/unban, so it is the destructive half of the VA portal.",
-      "prod_version_at_recovery": 137,
-      "recovered_mirror": {
-        "path": "supabase/_recovered-orphans/set-va-account/index.ts",
-        "recovered_at": "2026-09-08",
-        "sha256": "4b8ad1ad7746409695dfdc89c89a41915aba9a232f9cd22281192a5218996cfb",
-        "source_bytes": 2291,
-        "runtime_entrypoint": "source/index.ts",
-        "lossy": "transpiled: comments+logic preserved, TypeScript types erased, formatting normalised",
-        "graded_by_repo_guards": false,
-        "banner_bytes": 1644,
-        "body_sentinel": "// ============================================================================",
-        "body_split": "body = everything after the LAST line equal to body_sentinel, with leading blank lines trimmed; sha256/source_bytes describe THAT body, not the whole file"
-      }
-    },
     {
       "slug": "apex-ai-nudge",
       "verify_jwt": false,

@@ -16,6 +16,7 @@
 // grade the deals log's semantics and must not see foreign rows (MP-279/283).
 //
 // supabase-js pinned 2.90.1 — 2.45/2.50 died at boot via esm.sh transitive deps.
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 
 const corsHeaders = {
@@ -45,6 +46,8 @@ async function authorize(req: Request, sb: ReturnType<typeof createClient>) {
   if (!presented) return { ok: false as const, status: 401, error: "Unauthorized" };
   const validTokens = await resolveBotTokens(sb);
   if (validTokens.includes(presented)) return { ok: true as const };
+  const denied = await workspaceDenial(req);
+  if (denied) return { ok: false as const, status: denied.status, error: "Workspace access is required." };
   const { data: userData } = await sb.auth.getUser(presented);
   const userId = userData?.user?.id;
   if (!userId) return { ok: false as const, status: 401, error: "Unauthorized" };

@@ -47,7 +47,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
 
 const TIER_META: Record<ChallengeRow["tier"], { label: string; tint: string; ring: string }> = {
   bronze: { label: "Bronze", tint: "border-amber-700/40 bg-amber-700/10 text-amber-700 dark:text-amber-400", ring: "ring-amber-700/30" },
-  silver: { label: "Silver", tint: "border-slate-400/50 bg-slate-400/10 text-slate-700 dark:text-slate-300", ring: "ring-slate-400/30" },
+  silver: { label: "Silver", tint: "border-border bg-muted/60 text-slate-700 dark:text-slate-300", ring: "ring-border" },
   gold: { label: "Gold", tint: "border-amber-400/50 bg-amber-400/10 text-amber-700 dark:text-amber-300", ring: "ring-amber-400/30" },
   platinum: { label: "Platinum", tint: "border-violet-500/50 bg-violet-500/10 text-violet-700 dark:text-violet-300", ring: "ring-violet-500/30" },
 };

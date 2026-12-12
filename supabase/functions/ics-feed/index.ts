@@ -34,17 +34,9 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    const { data: feedAuth } = await supabase
-      .from("ics_feed_tokens")
-      .select("user_id")
-      .eq("token", token)
-      .maybeSingle();
-
-    if (!feedAuth) {
-      return new Response("Invalid token", { status: 403, headers: corsHeaders });
-    }
-
-    const userId = feedAuth.user_id;
+    const { data: userId, error } = await supabase.rpc("galaxy_calendar_feed_owner", { p_token: token });
+    if (error) return new Response("Calendar access is temporarily unavailable", { status: 503, headers: corsHeaders });
+    if (!userId) return new Response("Calendar access is required", { status: 403, headers: corsHeaders });
 
     // Touch last_accessed_at (best effort)
     supabase

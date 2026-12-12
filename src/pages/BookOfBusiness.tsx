@@ -23,6 +23,7 @@ import {
   Download,
   X,
   CheckCircle2,
+  Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/shared/lib/logger";
@@ -57,9 +58,12 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Slider } from "@/components/ui/slider";
+import { BookPolicyReviewTracker } from "@/components/deals/BookPolicyReviewTracker";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/hooks/useAuth";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AddPostedDealPartner } from "@/components/deals/PostedDealPartners";
 import { cn } from "@/lib/utils";
 import { AgentNameLink } from "@/components/dashboard/AgentNameLink";
 import { Link } from "react-router-dom";
@@ -389,6 +393,20 @@ export default function BookOfBusiness() {
   };
   const [loading, setLoading] = useState(true);
   const [agentScopeIds, setAgentScopeIds] = useState<string[] | null>(null);
+  // PL-BOB-ADD-SHARE-001: the writer's own agent rows. Only the writing agent
+  // may add a share partner (attach_posted_deal_partner enforces it again).
+  const [myAgentIds, setMyAgentIds] = useState<ReadonlySet<string>>(new Set());
+  const [shareDeal, setShareDeal] = useState<DealRow | null>(null);
+  useEffect(() => {
+    if (!user?.id) { setMyAgentIds(new Set()); return; }
+    let live = true;
+    void supabase.from("agents").select("id").eq("user_id", user.id).limit(5).then(({ data, error }) => {
+      if (live && !error && data) setMyAgentIds(new Set(data.map((row) => row.id)));
+    });
+    return () => { live = false; };
+  }, [user?.id]);
+  const canAddShare = (d: DealRow) =>
+    d.source === "apex_native" && !!d.posted_at && !!d.agent_id && myAgentIds.has(d.agent_id);
   const [agentLinkScopeUserIds, setAgentLinkScopeUserIds] = useState<
     number[] | null
   >(null);
@@ -1315,6 +1333,7 @@ export default function BookOfBusiness() {
         subtitle="Every policy record across the agency: deals posted in-app, Ethos policies, and historical AgentLink imports."
         actions={
           <>
+            <Button asChild variant="outline" size="sm"><Link to="/client-service?intent=policy&source=book">Review invitation form</Link></Button>
             <Button
               variant="outline"
               size="sm"
@@ -1358,6 +1377,7 @@ export default function BookOfBusiness() {
 
 
       {/* Sam 2026-09-24: the book audit bot — tallies at the top, flagged policies below. */}
+      {isAdmin && <BookPolicyReviewTracker />}
       <BookAuditPanel />
 
       <div className="flex justify-end">
@@ -1993,6 +2013,19 @@ export default function BookOfBusiness() {
                               {d.client_first_name} {d.client_last_name}
                             </span>
                           </button>
+                          {canAddShare(d) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"
+                              aria-label={`Add share deal for ${d.client_first_name ?? ""} ${d.client_last_name ?? ""}`.trim()}
+                              title="Add share deal"
+                              onClick={() => setShareDeal(d)}
+                            >
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          )}
                           {inCbWindow && (
                             <Badge
                               variant="outline"
@@ -2101,6 +2134,12 @@ export default function BookOfBusiness() {
                               <Eye className="mr-2 h-4 w-4" />
                               View policy
                             </DropdownMenuItem>
+                            {canAddShare(d) && (
+                              <DropdownMenuItem onClick={() => setShareDeal(d)}>
+                                <Plus className="mr-2 h-4 w-4" />
+                                Add share deal
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               onClick={() => markReviewed(d.id)}
@@ -2143,6 +2182,18 @@ export default function BookOfBusiness() {
           </div>
         )}
       </GlassCard>
+
+      <Dialog open={!!shareDeal} onOpenChange={(open) => { if (!open) setShareDeal(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add share deal</DialogTitle>
+            <DialogDescription>
+              {shareDeal ? `${shareDeal.client_first_name ?? ""} ${shareDeal.client_last_name ?? ""}`.trim() : ""} · pick the agent who helped and the split.
+            </DialogDescription>
+          </DialogHeader>
+          {shareDeal?.agent_id && <AddPostedDealPartner key={shareDeal.id} dealId={shareDeal.id} writerId={shareDeal.agent_id} defaultOpen />}
+        </DialogContent>
+      </Dialog>
 
       {/* Right-side PolicyDetailDrawer */}
       <PolicyDetailDrawer

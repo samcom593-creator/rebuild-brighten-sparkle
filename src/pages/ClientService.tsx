@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, CalendarDays, FileCheck, Phone, ShieldCheck } from "lucide-react";
+import { CalendlyEmbed } from "@/components/landing/CalendlyEmbed";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,7 +24,8 @@ export default function ClientService() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("intent");
   const intent: Intent = requested === "application" || requested === "coverage" ? requested : "policy";
-  const [callbackOpen, setCallbackOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [callbackOpen, setCallbackOpen] = useState(requested === "policy" && params.get("source") === "book");
   const [state, setState] = useState("");
   const [config, setConfig] = useState<{ state: string; result: ServiceConfig | null }>();
   const [submitting, setSubmitting] = useState(false);
@@ -49,9 +51,9 @@ export default function ClientService() {
     try {
       const result = await supabase.functions.invoke<{ ok: boolean }>("client-service", {
         body: {
-          action: "callback", intent, state, request_key: requestKey,
+          action: "callback", intent, state, request_key: requestKey, book_invitation: intent === "policy" && params.get("source") === "book",
           first_name: data.get("first_name"), email: data.get("email"), phone: data.get("phone"),
-          reason: data.get("reason"), permission: data.has("permission"), company_website: data.get("company_website"),
+          preferred_callback: data.get("preferred_callback"), reason: data.get("reason"), permission: data.has("permission"), company_website: data.get("company_website"),
         },
       });
       if (result.error || !result.data?.ok) {
@@ -68,7 +70,11 @@ export default function ClientService() {
 
   const currentConfig = config?.state === state ? config.result : undefined;
   const calendarLink = intent === "policy" ? config?.result?.links.policy : currentConfig?.links[intent];
-  const bookingUrl = calendarLink ? new URL(calendarLink) : null;
+  // A positive config result permits booking for this intent. Each widget visit
+  // requests a fresh neutral link, including when an older server supplied a legacy URL.
+  const bookingUrl = calendarLink ? new URL("https://galaxyfinancial.org/client-service") : null;
+  bookingUrl?.searchParams.set("intent", intent);
+  if (state) bookingUrl?.searchParams.set("state", state);
   bookingUrl?.searchParams.set("utm_source", "client_service");
   bookingUrl?.searchParams.set("utm_medium", "website");
   bookingUrl?.searchParams.set("utm_campaign", intent);
@@ -86,6 +92,7 @@ export default function ClientService() {
     }, { replace: true });
     setSent(false);
     setCallbackOpen(false);
+    setCalendarOpen(false);
     setMessage("");
     setRequestKey(crypto.randomUUID());
   }
@@ -95,7 +102,7 @@ export default function ClientService() {
       <label className="grid max-w-sm gap-1.5 text-sm font-medium">
         State of residence
         <select form="client-service-callback" required value={state} disabled={submitting || sent}
-          onChange={(event) => setState(event.target.value)}
+          onChange={(event) => { setCalendarOpen(false); setState(event.target.value); }}
           className="min-h-11 rounded-md border border-input bg-background px-3 text-foreground">
           <option value="">Choose your state</option>
           {states.map((code) => <option key={code} value={code}>{code}</option>)}
@@ -107,7 +114,7 @@ export default function ClientService() {
   return (
     <main className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-4xl space-y-6 px-5 pb-12 pt-5 sm:px-8 sm:pt-8">
-        <Link to="/" className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground">Galaxy Financial home</Link>
+        <Link to="/" className="inline-flex min-h-10 items-center text-sm text-muted-foreground hover:text-foreground">Home</Link>
         <header>
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Life insurance client service</h1>
         </header>
@@ -131,15 +138,16 @@ export default function ClientService() {
           {intent !== "policy" && statePicker()}
           {(book || quote || !showCallback) && (
             <div className="flex flex-wrap items-center gap-2">
-              {book && <Button asChild className="min-h-11"><a href={book}>
-                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 15-minute policy review" : "Choose a time with Sam"}
-              </a></Button>}
+              {book && <Button type="button" className="min-h-11" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(!calendarOpen)}>
+                <CalendarDays className="size-4" aria-hidden />{intent === "policy" ? "Book my 10-minute policy review" : "Choose a time with Sam"}
+              </Button>}
               {quote && <Button asChild variant="outline" className="min-h-11"><a href={quote}>Get a quote through Ethos</a></Button>}
               {!showCallback && <Button type="button" variant="outline" className="min-h-11" onClick={() => setCallbackOpen(true)}>
                 <Phone className="size-4" aria-hidden /> Request a callback
               </Button>}
             </div>
           )}
+          {book && calendarOpen && <CalendlyEmbed key={book} url={book} />}
           {intent !== "policy" && !!state && currentConfig === undefined && <p role="status" className="text-sm text-muted-foreground">Checking online booking in your state…</p>}
           {intent !== "policy" && !!state && currentConfig !== undefined && !book && <p className="text-sm text-muted-foreground">Request a callback and we’ll review your request.</p>}
           {intent === "policy" && (
@@ -154,7 +162,7 @@ export default function ClientService() {
 
         {showCallback && (
           <form id="client-service-callback" onSubmit={requestCallback} onFocus={() => setCallbackOpen(true)} className="grid gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground sm:grid-cols-2 sm:p-7">
-            <h2 className="text-xl font-semibold sm:col-span-2">Request a callback</h2>
+            <h2 className="text-xl font-semibold sm:col-span-2">{intent === "policy" ? "Request a policy review" : "Request a callback"}</h2>
             {sent ? <div role="status" className="space-y-1 sm:col-span-2">
               <p className="font-medium">Your callback request was received.</p>
               <p className="text-sm text-muted-foreground">{book ? "You can also choose a time above." : "We’ll use the contact details you provided to follow up."}</p>
@@ -169,6 +177,14 @@ export default function ClientService() {
                   {Object.entries(reasons[intent]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
+              {intent === "policy" && <label className="grid gap-1 text-sm font-medium">Preferred callback time (your local time)
+                <select name="preferred_callback" className="min-h-10 rounded-md border border-input bg-background px-3">
+                  <option value="">Any time during business hours</option>
+                  <option>Morning (9 AM–noon)</option>
+                  <option>Afternoon (noon–3 PM)</option>
+                  <option>Late afternoon (3–5 PM)</option>
+                </select>
+              </label>}
               <label className="hidden" aria-hidden>Company website<Input name="company_website" tabIndex={-1} autoComplete="off" /></label>
               <label className="flex items-start gap-2 text-sm sm:col-span-2"><input name="permission" required type="checkbox" className="mt-1" /> You may call or email me about this request.</label>
               <div className="flex flex-wrap items-center gap-4 sm:col-span-2">

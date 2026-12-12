@@ -1,3 +1,5 @@
+import { AgentTrainingVideo } from "@/components/onboarding/AgentTrainingVideo";
+import { LICENSED_BOOKING } from "@/lib/onboardingMedia";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -284,6 +286,8 @@ function LicensedBody({
         <Step current label="Book your hire call" detail="The fastest path to your first check." />
         <Step label="Activate portal → submit contracting → complete training" />
       </div>
+
+      <AgentTrainingVideo film={LICENSED_BOOKING} />
 
       {/* Host disclosure — applicant should know whose calendar this is */}
       <p className="text-center text-sm">

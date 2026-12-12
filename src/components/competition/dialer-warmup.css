@@ -1,0 +1,14 @@
+.dialer-warmup { padding: clamp(.9rem,3vw,1.5rem); border: 1px solid hsl(var(--primary)/.33); border-radius: 1rem; text-align: left; color: hsl(var(--foreground)); background: linear-gradient(125deg,hsl(var(--primary)/.09),transparent 70%),hsl(var(--card)); }
+.dialer-warmup header,.dialer-warmup__start,.dialer-warmup__choices { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; }
+.dialer-warmup header svg { color:hsl(var(--primary)); }
+.dialer-warmup h2,.dialer-warmup h3 { font-weight:750; }
+.dialer-warmup h2 { font-size:1.1rem; }
+.dialer-warmup__start { justify-content:space-between; margin-top:.5rem; }
+.dialer-warmup p { font-size:.9rem; }
+.dialer-warmup p svg { display:inline; }
+.dialer-warmup button { min-height:44px; border-radius:.55rem; padding:.45rem .8rem; font-weight:650; border:1px solid hsl(var(--border)); background:hsl(var(--background)); }
+.dialer-warmup__start button,.dialer-warmup button[data-correct] { display:inline-flex; align-items:center; gap:.5rem; background:hsl(var(--primary)); color:hsl(var(--primary-foreground)); }
+.dialer-warmup__round { display:grid; gap:.6rem; margin-top:.7rem; }
+.dialer-warmup__count { color:hsl(var(--muted-foreground)); }
+.dialer-warmup button:focus-visible { outline:2px solid hsl(var(--primary)); outline-offset:2px; }
+@media (prefers-reduced-motion:no-preference) { .dialer-warmup__round { animation:warmup-in .26s ease-out; } @keyframes warmup-in { from { transform:translateY(.3rem); opacity:.6; } to { transform:translateY(0); opacity:1; } } }

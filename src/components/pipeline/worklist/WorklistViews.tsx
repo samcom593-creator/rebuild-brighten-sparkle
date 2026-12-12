@@ -1,3 +1,4 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { Fragment, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, Columns3, User } from "lucide-react";
 
@@ -6,10 +7,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { RevealList } from "@/components/ui/delight/Reveal";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { formatPhoneDisplay } from "@/lib/phone";
 import { TONE_CLASS } from "@/lib/tones";
 import {
   blockersOf,
+  channelAvailability,
   fullName,
   isOpen,
   outcomeLabel,
@@ -235,12 +236,13 @@ export function WorklistTable({
                     <div className="min-w-0">
                       {/* One line: the auto-layout column grows for a long name rather than folding it beside the bubble. */}
                       <div className="whitespace-nowrap text-base font-semibold leading-6 text-foreground">{fullName(row)}</div>
+                      {!show.has("phone") && <PhoneNumberLink phone={row.phone} name={fullName(row)} disabled={!channelAvailability(row).call.allowed} />}
                       {needsPlan && <div className="text-sm text-muted-foreground">No next step</div>}
                     </div>
                   </div>
                 </td>
                 {show.has("phone") && (
-                  <td className="whitespace-nowrap px-2 py-3 tabular-nums text-foreground">{row.phone ? formatPhoneDisplay(row.phone) : "—"}</td>
+                  <td className="whitespace-nowrap px-2 py-3 tabular-nums text-foreground"><PhoneNumberLink phone={row.phone} name={fullName(row)} disabled={!channelAvailability(row).call.allowed} /></td>
                 )}
                 {show.has("state") && <td className="px-2 py-3 text-foreground">{row.state ?? "—"}</td>}
                 {show.has("license") && <td className="px-2 py-3 text-foreground">{humanizeKey(row.license_status)}</td>}
@@ -389,6 +391,7 @@ export function WorklistQueueList({ rows, selectedId, onSelect, now }: ViewProps
                   )}
                 </span>
               </button>
+              <PhoneNumberLink phone={row.phone} name={fullName(row)} disabled={!channelAvailability(row).call.allowed} className="mx-4" />
             </li>
           );
         })}
@@ -504,6 +507,7 @@ export function WorklistBoard({ rows, selectedId, onSelect, staff, staffAvailabl
                         </span>
                         <StatusPill status={rowStatus(row, now)} />
                       </button>
+                      <PhoneNumberLink phone={row.phone} name={fullName(row)} disabled={!channelAvailability(row).call.allowed} className="mx-3" />
                     </li>
                   );
                 })}

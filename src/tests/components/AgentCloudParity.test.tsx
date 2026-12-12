@@ -140,9 +140,10 @@ describe("AgentCloud parity surfaces", () => {
     // through phoneHref / smsHref, never a bare tel: or sms: string.
     expect(list).toContain("phoneHref(row.phone)");
     expect(list).toContain("smsHref(row.phone");
-    expect(list).toMatch(/contactLinkProps\((tel|call)\)/);
+    expect(list).toContain("<PhoneNumberLink");
+    expect(source("components/shared/PhoneNumberLink.tsx")).toContain("contactLinkProps(href)");
     expect(card).toContain("mailto:${email}");
-    expect(card).toContain("phoneHref(phone)");
+    expect(card).toContain("<PhoneNumberLink phone={phone}");
     expect(app).toContain('<Route path="/dashboard/team" element={<ProtectedRoute><DashboardCRM /></ProtectedRoute>} />');
     expect(migration).toContain("child.invited_by_manager_id = parent.id");
     expect(migration).toContain("public.apex_can_read_agent(p_agent_id)");

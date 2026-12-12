@@ -1,0 +1,209 @@
+/* Local palettes keep state colours readable against either workspace theme. */
+:is(.competition-screen, .training-screen, .team-screen, .home-screen, .standing-list) {
+  --aqua: 173 83% 27%;
+  --blue: 213 75% 43%;
+  --violet: 260 61% 52%;
+  --amber: 34 89% 33%;
+  --rose: 345 70% 44%;
+  --silver: 214 23% 42%;
+  --bronze: 20 64% 37%;
+}
+.dark :is(.competition-screen, .training-screen, .team-screen, .home-screen, .standing-list) {
+  --aqua: 170 72% 59%;
+  --blue: 210 94% 72%;
+  --violet: 263 88% 78%;
+  --amber: 42 95% 67%;
+  --rose: 344 93% 73%;
+  --silver: 214 30% 77%;
+  --bronze: 23 80% 69%;
+}
+.competition-screen { --accent: var(--amber); --companion: var(--rose); }
+.training-screen { --accent: var(--violet); --companion: var(--blue); }
+.team-screen { --accent: var(--aqua); --companion: var(--blue); }
+.home-screen { --accent: var(--rose); --companion: var(--violet); }
+
+.galaxy-workspace :is(.training-screen, .team-screen, .competition-screen) .apex-page-header.galaxy-page-header,
+.training-screen [aria-labelledby="training-next-step"],
+.team-screen [aria-label="Team actions"] {
+  border-inline-start: 4px solid hsl(var(--accent));
+  background:
+    radial-gradient(ellipse at 100% 0%, hsl(var(--companion) / .15), transparent 60%),
+    linear-gradient(110deg, hsl(var(--accent) / .12), transparent 58%), hsl(var(--card));
+}
+.galaxy-workspace :is(.training-screen, .team-screen, .competition-screen) .galaxy-page-header h1 {
+  text-wrap: balance;
+}
+.galaxy-workspace :is(.training-screen, .team-screen, .competition-screen) .galaxy-page-header .galaxy-tone-bubble {
+  color: hsl(var(--accent));
+  background: hsl(var(--accent) / .14);
+}
+
+.standing-heading { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .25em; }
+.standing-chevrons { display: inline-flex; align-items: center; color: hsl(var(--accent)); }
+.standing-chevrons svg { width: .43em; height: .65em; stroke-width: 3.4; }
+.standing-chevrons svg:nth-child(2) { opacity: .65; }
+.standing-chevrons svg:nth-child(3) { opacity: .35; }
+.competition-screen .growth-board-row[data-place="1"] { --medal: var(--amber); }
+.competition-screen .growth-board-row[data-place="2"] { --medal: var(--silver); }
+.competition-screen .growth-board-row[data-place="3"] { --medal: var(--bronze); }
+.competition-screen .growth-board-row[data-podium] {
+  background: linear-gradient(105deg, hsl(var(--medal) / .13), transparent 65%);
+  box-shadow: inset 3px 0 hsl(var(--medal));
+}
+.standing-list { display: grid; gap: .65rem; }
+.standing-list > .standing-row {
+  --ink: var(--blue);
+  background: linear-gradient(108deg, hsl(var(--ink) / .07), transparent 58%), hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-inline-start: 3px solid hsl(var(--ink) / .54);
+  border-radius: .95rem;
+}
+.standing-row[data-place="1"] { --ink: var(--amber); }
+.standing-row[data-place="2"] { --ink: var(--silver); }
+.standing-row[data-place="3"] { --ink: var(--bronze); }
+.standing-list > .standing-row:is([data-place="1"], [data-place="2"], [data-place="3"]) {
+  background: linear-gradient(110deg, hsl(var(--ink) / .16), transparent 73%), hsl(var(--card));
+  border-color: hsl(var(--ink) / .36);
+  border-inline-start-color: hsl(var(--ink));
+}
+.standing-list > .standing-row[data-place="1"] { box-shadow: inset 0 1px hsl(var(--ink) / .24), 0 4px 14px hsl(var(--ink) / .09); }
+.standing-row .standing-rank {
+  color: hsl(var(--ink));
+  background: linear-gradient(145deg, hsl(var(--ink) / .22), hsl(var(--ink) / .06)), hsl(var(--card));
+  border: 1px solid hsl(var(--ink) / .44);
+  border-radius: .7rem;
+  box-shadow: inset 0 1px hsl(var(--background) / .6);
+}
+.standing-list .standing-row[data-viewer] { outline: 1px solid hsl(var(--primary) / .56); outline-offset: -1px; }
+.standing-track {
+  grid-column: 1 / -1;
+  margin-top: .85rem;
+  margin-inline-end: .35rem;
+  height: 4px;
+  border-radius: 1rem;
+  background: hsl(356 75% 62% / .075);
+}
+.standing-track > span {
+  display: block;
+  position: relative;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, hsl(var(--ink) / .4), hsl(var(--ink)));
+  transform-origin: left;
+}
+.standing-track-tip {
+  position: absolute;
+  inset-inline-end: -.42rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: hsl(var(--ink));
+  fill: hsl(var(--card));
+}
+:is(.competition-screen, .standing-list) .growth-board-move {
+  display: inline-flex; align-items: center; gap: .15rem;
+  padding: .12rem .42rem; border-radius: .45rem;
+  border: 1px solid currentColor;
+  font-size: .76rem; font-weight: 750; font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+:is(.competition-screen, .standing-list) [data-direction="up"] { color: hsl(var(--aqua)); background: hsl(var(--aqua) / .1); }
+:is(.competition-screen, .standing-list) [data-direction="down"] { color: hsl(var(--rose)); background: hsl(var(--rose) / .1); }
+
+.training-screen [aria-labelledby="training-next-step"] { border-radius: 1rem; }
+.training-screen [aria-labelledby="training-next-step"][data-complete="true"] { --accent: var(--aqua); }
+.training-screen [aria-labelledby="training-next-step"] > p:first-child { color: hsl(var(--accent)); }
+.training-screen [aria-label="Training sequence"] [aria-current="step"] {
+  background: linear-gradient(105deg, hsl(var(--violet) / .15), hsl(var(--blue) / .035));
+}
+.training-screen [aria-current="step"] .training-step-number,
+.training-screen [aria-current="step"] p > svg { color: hsl(var(--violet)); }
+.training-screen [aria-current="step"] .training-step-number { background-color: hsl(var(--violet) / .14); }
+.training-screen [data-complete="true"] .training-step-number { background-color: hsl(var(--aqua) / .14); color: hsl(var(--aqua)); }
+.training-screen [aria-label="Training steps complete"] > div {
+  background: linear-gradient(90deg, hsl(var(--blue)), hsl(var(--aqua)));
+}
+.training-screen [role="tablist"] [role="tab"][data-state="active"] {
+  color: hsl(var(--accent));
+  background: hsl(var(--accent) / .12);
+  box-shadow: inset 0 -2px hsl(var(--accent));
+}
+.team-screen [data-team-stage] {
+  --stage: var(--silver);
+  border-inline-start: 3px solid hsl(var(--stage));
+  background-image: linear-gradient(106deg, hsl(var(--stage) / .08), transparent 52%);
+}
+.team-screen [data-team-stage="selling"] { --stage: var(--aqua); }
+.team-screen [data-team-stage="licensing"] { --stage: var(--violet); }
+.team-screen [data-team-stage="no_sale"] { --stage: var(--amber); }
+.team-screen [data-team-stage="quiet"] { --stage: var(--blue); }
+.team-screen [aria-label="Team numbers"] > button {
+  background-image: linear-gradient(150deg, hsl(var(--tile) / .13), transparent 76%);
+  box-shadow: inset 0 3px hsl(var(--tile) / .65);
+}
+.team-screen [aria-label="Team numbers"] > button:nth-of-type(1) { --tile: var(--rose); }
+.team-screen [aria-label="Team numbers"] > button:nth-of-type(2) { --tile: var(--amber); }
+.team-screen [aria-label="Team numbers"] > button:nth-of-type(3) { --tile: var(--blue); }
+.team-screen [aria-label="Team numbers"] > button:nth-of-type(4) { --tile: var(--aqua); }
+.team-screen [aria-label="Team numbers"] > button[aria-pressed="true"] { border-bottom-color: hsl(var(--tile)); }
+
+.home-screen .galaxy-target-results .galaxy-result,
+.home-screen .dashboard-production__totals > :is(button, div) {
+  --metric: var(--aqua);
+  background-image: linear-gradient(145deg, hsl(var(--metric) / .14), transparent 75%);
+  box-shadow: inset 0 3px hsl(var(--metric) / .7);
+}
+.home-screen .galaxy-result:nth-child(2), .home-screen .dashboard-production__totals > :nth-child(2) { --metric: var(--blue); }
+.home-screen .galaxy-result:nth-child(3), .home-screen .dashboard-production__totals > :nth-child(3) { --metric: var(--violet); }
+.home-screen .galaxy-result .galaxy-result-count { color: hsl(var(--metric)); }
+.home-screen .galaxy-result .galaxy-goal-bubble[data-earned="true"] {
+  color: hsl(0 0% 100%);
+  background: hsl(var(--metric));
+  border-color: hsl(var(--metric));
+  box-shadow: none;
+}
+.dark .home-screen .galaxy-result .galaxy-goal-bubble[data-earned="true"] { color: hsl(220 35% 10%); }
+.home-screen .dashboard-production__header {
+  background: linear-gradient(105deg, hsl(var(--rose) / .13), transparent 63%), hsl(var(--card));
+}
+
+@keyframes workspace-arrive {
+  from { opacity: .72; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes standing-fill { from { scale: 0 1; } to { scale: 1 1; } }
+@keyframes step-halo {
+  0%, 100% { box-shadow: 0 0 0 0 hsl(var(--violet) / 0); }
+  35% { box-shadow: 0 0 0 4px hsl(var(--violet) / .25); }
+}
+@keyframes standing-chevron { 40% { translate: .12em 0; opacity: 1; } }
+@keyframes workspace-arrow { 45% { translate: 3px -1px; } }
+@keyframes standing-climb { 45% { translate: 0 -3px; } }
+@keyframes standing-fall { 45% { translate: 0 3px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .standing-chevrons svg { animation: standing-chevron .8s ease-out 3; }
+  .standing-chevrons svg:nth-child(2) { animation-delay: 95ms; }
+  .standing-chevrons svg:nth-child(3) { animation-delay: 190ms; }
+  .standing-track > span {
+    animation: standing-fill .75s cubic-bezier(.2,.76,.25,1) both;
+    transition: width .55s ease-out;
+  }
+  .standing-row:nth-child(2) .standing-track > span { animation-delay: 60ms; }
+  .standing-row:nth-child(3) .standing-track > span { animation-delay: 120ms; }
+  :is(.competition-screen, .standing-list) [data-direction="up"] svg { animation: standing-climb .55s ease-out 2; }
+  :is(.competition-screen, .standing-list) [data-direction="down"] svg { animation: standing-fall .55s ease-out 2; }
+  .home-screen :is(.galaxy-production-hero h1, .dashboard-production__header, .galaxy-result),
+  .training-screen [aria-label="Training sequence"] > li,
+  .training-screen [role="tabpanel"][data-state="active"],
+  .team-screen [aria-label="Team actions"] { animation: workspace-arrive .42s ease-out backwards; }
+  .training-screen [aria-current="step"] .training-step-number { animation: step-halo 1.1s .45s ease-out 2; }
+  .training-screen [aria-label="Training sequence"] > li:nth-child(2), .home-screen .galaxy-result:nth-child(2) { animation-delay: 65ms; }
+  .training-screen [aria-label="Training sequence"] > li:nth-child(3), .home-screen .galaxy-result:nth-child(3) { animation-delay: 130ms; }
+  .training-screen [aria-label="Training sequence"] > li:nth-child(4) { animation-delay: 195ms; }
+  .home-screen .galaxy-goal-bubble[data-earned="true"] { animation: workspace-arrive .32s ease-out backwards; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.training-screen, .team-screen, .home-screen) :is(a, button):hover > svg:is(.lucide-arrow-right, .lucide-arrow-up-right) {
+    animation: workspace-arrow .55s ease-out;
+  }
+}

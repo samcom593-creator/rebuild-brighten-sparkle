@@ -90,6 +90,9 @@ export function ExtendedStatsStrip({ agentId, title = "More numbers" }: Props) {
           .maybeSingle(),
       ]);
 
+      const productionError = todayRes.error ?? weekRes.error ?? priorWeekRes.error ?? monthRes.error;
+      if (productionError) throw productionError;
+
       const todayRows = (todayRes.data ?? []) as Array<{ annual_premium?: number | null; agent_id?: string | null; posted_at?: string | null }>;
       const weekRows = (weekRes.data ?? []) as Array<{ annual_premium?: number | null; posted_at?: string | null }>;
       const priorWeekRows = (priorWeekRes.data ?? []) as Array<{ annual_premium?: number | null }>;

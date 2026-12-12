@@ -13,6 +13,7 @@
  *   { limit?: number, force?: boolean, agent_id?: string }
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -158,6 +159,8 @@ ${hasPhoto ? `<g clip-path="url(#photoClip)">
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const sb = createClient(

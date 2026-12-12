@@ -49,7 +49,7 @@ describe("agent onboarding roadmap", () => {
       "Confirm your account and profile",
       "Finish licensing and confirm your NPN",
       "Contracting profile",
-      "Book your onboarding call",
+      "Watch your onboarding video",
       "Carrier contracting",
       "Complete every onboarding module",
       "Get ReadyMode field-ready",
@@ -79,11 +79,13 @@ describe("agent onboarding roadmap", () => {
     expect(homeForRoles(["agent"])).toBe("agent-portal");
   });
 
-  it("makes Slack and the onboarding call the first post-hire contacts, with no staff name", () => {
+  it("makes Slack and the onboarding video the first post-hire contacts, with no staff name and no booking link", () => {
     expect(welcome).toContain("Join the Galaxy Slack");
-    expect(welcome).toContain("Book Your Onboarding Call");
+    expect(welcome).toContain("Watch Your Onboarding Video");
+    expect(welcome).not.toContain("Book Your Onboarding Call");
     expect(welcome).not.toContain("Milver");
-    expect(welcome).toContain("apex-onboarding-call");
+    expect(welcome).toContain("ONBOARDING_VIDEO_URL");
+    expect(welcome).not.toContain("SCHEDULING_LINKS.onboarding");
     expect(welcome).not.toContain("Join Our Team Discord");
   });
 

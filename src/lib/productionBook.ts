@@ -11,16 +11,8 @@
  * policy stands is src/lib/bookStanding.ts, counted by the database.
  */
 
-/**
- * Rows requested per server page from the book. The page writes the literal
- * `.limit(3000)` because scripts/check-native-deals.mjs pins it as the "full
- * book" contract; a test pins the two numbers to each other.
- *
- * The request is not what comes back: PostgREST on this project answers at most
- * 1,000 rows per request whatever .limit() asks for. So the size of a page says
- * nothing about whether more rows exist; see dealsPageMayContinue.
- */
-export const DEALS_PAGE_SIZE = 3000;
+/** Display 60 policies and request one extra to detect the next page below the server's 1,000-row cap. */
+export const DEALS_PAGE_SIZE = 60;
 
 /** The order every page of the book is read in. posted_date has ties (about 220 dates on 2026-10-15), so row_key breaks them. */
 export type DealsCursor = { posted_date: string | null; row_key: string };
@@ -50,22 +42,15 @@ export function dealsPageCursorFilter(cursor: DealsCursor): string {
   return `posted_date.lt.${day},and(posted_date.eq.${day},row_key.gt.${key}),posted_date.is.null`;
 }
 
-/**
- * True when rows remain after this page (F09).
- *
- * `matching` is the server's exact count of rows that satisfied this page's
- * filters, cursor included, returned with the page through count: "exact". It
- * ignores the row cap, so a page that holds fewer rows than matched was cut
- * short and the next range exists. The rule this replaces compared the page
- * length to the 3,000 rows requested; the server caps a response at 1,000, so
- * no page ever reached 3,000 and the list stopped at 1,000 of 1,373 deals.
- *
- * With no count (the server sent none), a non-empty page may continue and an
- * empty page ends the list: the list can ask once too often but never stops
- * early.
- */
-export function dealsPageMayContinue(pageLength: number, matching: number | null): boolean {
-  if (pageLength <= 0) return false;
-  if (matching === null) return true;
-  return pageLength < matching;
+/** Resume after the last displayed row so the lookahead becomes the first row of the next page. */
+export function bookPageFromRows<Row extends DealsCursor>(response: Row[]) {
+  const rows = response.slice(0, DEALS_PAGE_SIZE);
+  const next = response.length > DEALS_PAGE_SIZE ? dealsCursorAfter(rows[DEALS_PAGE_SIZE - 1]) : null;
+  return { rows, next };
+}
+
+/** Only native and shared production rows point back to a posted deal. */
+export function postedDealId(rowKey: string) {
+  const id = rowKey.replace(/^shared-deal:/, "");
+  return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) ? id : null;
 }

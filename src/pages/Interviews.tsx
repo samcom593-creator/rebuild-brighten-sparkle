@@ -212,6 +212,7 @@ export default function Interviews() {
   const [sortMode, setSortMode] = useState<SortMode>("priority");
   const [hireFilter, setHireFilter] = useState<HireFilter>("all");
   const [focusIndex, setFocusIndex] = useState(0);
+  const [savingMeeting, setSavingMeeting] = useState<string | null>(null);
   const [sendingGap, setSendingGap] = useState<string | null>(null);
   const [pending, setPending] = useState<{ row: Applicant; action: PendingAction } | null>(null);
   const [appointmentAt, setAppointmentAt] = useState("");
@@ -281,6 +282,26 @@ export default function Interviews() {
   // a KPI tile saying 26 hires have no onboarding call.
   const onboardingUpcoming = onboarding.data?.calls.filter((call) => call.bucket === "upcoming").length ?? 0;
   const onboardingWork = onboardingUpcoming + (onboarding.data?.gaps.length ?? 0);
+
+  const recordMeeting = async (id: string, outcome: "attended" | "no_show" | "rescheduled") => {
+    setSavingMeeting(id);
+    try {
+      const { data, error } = await supabase.rpc("record_onboarding_call_outcome" as never, {
+        p_event_id: id, p_outcome: outcome, p_note: null,
+      } as never);
+      if (error) throw new Error(error.message);
+      const receipt = data as { ok?: boolean; event_id?: string; outcome?: string } | null;
+      if (!receipt?.ok || receipt.event_id !== id || receipt.outcome !== (outcome === "attended" ? "completed" : outcome)) {
+        throw new Error("Meeting outcome could not be confirmed. Refresh before retrying.");
+      }
+      toast.success("Meeting outcome saved.");
+      await onboarding.refetch();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the meeting outcome.");
+    } finally {
+      setSavingMeeting(null);
+    }
+  };
 
   const sendBookingLink = async (gap: OnboardingGap) => {
     setSendingGap(gap.agent_id);
@@ -470,7 +491,7 @@ export default function Interviews() {
                 return (
                   <div key={row.id} className={`grid grid-cols-1 gap-3 p-4 md:grid-cols-[175px_minmax(0,1fr)_auto] md:items-center ${index ? "border-t border-border" : ""}`}>
                     <div className="text-xs">
-                      <p className={`inline-flex items-center gap-1.5 font-semibold ${meta.tone}`}><span className={`h-2 w-2 rounded-full ${meta.dot}`} />{meta.label}</p>
+                      <p className={`inline-flex items-center gap-1.5 font-semibold ${meta.tone}`}><span className={`h-2 w-2 rounded-full ${meta.dot}`} />{row.bucket === "completed" && row.outcome ? (row.outcome === "completed" ? "Attended" : row.outcome.replace(/_/g, " ")) : meta.label}</p>
                       <p className="mt-1 text-muted-foreground">{formatPhoenix(row.scheduled_at)} Phoenix</p>
                     </div>
                     <div className="min-w-0">
@@ -487,6 +508,12 @@ export default function Interviews() {
                       {callHref && <Button asChild size="icon" aria-label={`Call ${name}`} className="h-11 w-11 sm:h-9 sm:w-9"><a href={callHref} {...contactLinkProps(callHref)}><Phone className="h-4 w-4" /></a></Button>}
                       {textHref && <Button asChild size="icon" variant="outline" aria-label={`Text ${name}`} className="h-11 w-11 sm:h-9 sm:w-9"><a href={textHref} {...contactLinkProps(textHref)}><MessageSquare className="h-4 w-4" /></a></Button>}
                       {row.invitee_email && <Button asChild size="icon" variant="outline" aria-label={`Email ${name}`} className="h-11 w-11 sm:h-9 sm:w-9"><a href={`mailto:${row.invitee_email}`}><Mail className="h-4 w-4" /></a></Button>}
+                      {row.bucket === "overdue" && <DropdownMenu>
+                        <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-11" disabled={savingMeeting !== null} aria-label={`Record meeting outcome for ${name}`}>{savingMeeting === row.id ? "Saving…" : "Record outcome"}</Button></DropdownMenuTrigger>
+                        <DropdownMenuContent>{(["attended", "no_show", "rescheduled"] as const).map(outcome =>
+                          <DropdownMenuItem key={outcome} onSelect={() => void recordMeeting(row.id, outcome)}>{outcome === "attended" ? "Attended" : outcome === "no_show" ? "No-show" : "Rescheduled"}</DropdownMenuItem>
+                        )}</DropdownMenuContent>
+                      </DropdownMenu>}
                       {row.bucket === "upcoming" && row.reschedule_url && <Button asChild size="sm" variant="outline" className="h-11 sm:h-9"><a href={row.reschedule_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" /> Reschedule</a></Button>}
                     </div>
                   </div>
@@ -647,24 +674,24 @@ export default function Interviews() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
       <aside aria-label="Interview tools" className="order-1 space-y-4 xl:order-2 xl:sticky xl:top-4">
       {priorityCandidate && tab !== "hired" && tab !== "onboarding" && (
-        <section aria-labelledby="priority-candidate" className="overflow-hidden rounded-2xl border border-[#C9A961]/35 bg-card text-foreground dark:bg-[#0A0A0A] dark:text-white shadow-[0_20px_55px_rgba(0,0,0,0.2)]">
+        <section aria-labelledby="priority-candidate" className="overflow-hidden rounded-2xl border border-primary/35 bg-card text-foreground dark:bg-[#0A0A0A] dark:text-white shadow-[0_20px_55px_rgba(0,0,0,0.2)]">
           <div className="p-5">
             <div className="flex items-center justify-between gap-3">
-              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#C9A961]"><Zap className="h-3.5 w-3.5 fill-[#C9A961]" /> Work next</p>
+              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary"><Zap className="h-3.5 w-3.5 fill-primary" /> Work next</p>
               {priorityPool.length > 1 && <div className="flex items-center gap-1"><span className="mr-1 text-[11px] text-white/35">{safeFocusIndex + 1}/{priorityPool.length}</span><Button size="icon" variant="ghost" className="h-8 w-8 text-foreground hover:bg-white/10 hover:text-white" aria-label="Previous priority candidate" onClick={() => setFocusIndex((safeFocusIndex - 1 + priorityPool.length) % priorityPool.length)}><ArrowLeft className="h-4 w-4" /></Button><Button size="icon" variant="ghost" className="h-8 w-8 text-foreground hover:bg-white/10 hover:text-white" aria-label="Next priority candidate" onClick={() => setFocusIndex((safeFocusIndex + 1) % priorityPool.length)}><ArrowRight className="h-4 w-4" /></Button></div>}
             </div>
             <div className="mt-4 flex min-w-0 items-center gap-3">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#C9A961]/30 bg-[#C9A961]/10 text-base font-black text-[#C9A961]">{initials(priorityCandidate.name)}</span>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-base font-black text-primary">{initials(priorityCandidate.name)}</span>
               <div className="min-w-0"><h2 id="priority-candidate" className="truncate text-lg font-black">{priorityCandidate.name || "Unnamed candidate"}</h2><p className="mt-0.5 truncate text-xs text-white/45">{priorityCandidate.phone || priorityCandidate.email || "Contact details missing"}</p></div>
             </div>
             <div className="mt-4 rounded-xl border border-border bg-white/[0.04] p-3">
               <p className="text-xs font-bold">{statusOf(priorityCandidate, now).label}</p><p className="mt-0.5 text-[12px] text-white/45">{statusOf(priorityCandidate, now).timing}</p>
               <div className="mt-3 grid grid-cols-4 gap-1" aria-label={`Interview progress: ${INTERVIEW_RAIL[interviewRailStep(priorityCandidate)]}`}>
-                {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1 rounded-full ${index <= interviewRailStep(priorityCandidate) ? "bg-[#C9A961]" : "bg-foreground/10"}`} /><p className={`mt-1 truncate text-[8px] font-bold uppercase ${index <= interviewRailStep(priorityCandidate) ? "text-foreground/65" : "text-foreground/20"}`}>{label}</p></div>)}
+                {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1 rounded-full ${index <= interviewRailStep(priorityCandidate) ? "bg-primary" : "bg-foreground/10"}`} /><p className={`mt-1 truncate text-[8px] font-bold uppercase ${index <= interviewRailStep(priorityCandidate) ? "text-foreground/65" : "text-foreground/20"}`}>{label}</p></div>)}
               </div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              {phoneHref(priorityCandidate.phone) && <Button asChild className="h-11 bg-[#C9A961] font-bold text-black hover:bg-[#C9A961]/90"><a href={phoneHref(priorityCandidate.phone)!} {...contactLinkProps(phoneHref(priorityCandidate.phone))}><Phone className="h-4 w-4" /> Call</a></Button>}
+              {phoneHref(priorityCandidate.phone) && <Button asChild className="h-11 bg-primary font-bold text-primary-foreground hover:bg-primary/90"><a href={phoneHref(priorityCandidate.phone)!} {...contactLinkProps(phoneHref(priorityCandidate.phone))}><Phone className="h-4 w-4" /> Call</a></Button>}
               {smsHref(priorityCandidate.phone) && <Button asChild variant="outline" className="h-11 border-border bg-foreground/5 text-foreground hover:bg-white/10 hover:text-white"><a href={smsHref(priorityCandidate.phone)!} {...contactLinkProps(smsHref(priorityCandidate.phone))}><MessageSquare className="h-4 w-4" /> Text</a></Button>}
               {availableActions(priorityCandidate, pipeline.data?.role).length > 0 && <Button className="col-span-2 h-11 bg-card font-bold text-foreground hover:bg-white/90" onClick={() => chooseAction(priorityCandidate, availableActions(priorityCandidate, pipeline.data?.role)[0])}>{ACTION_LABEL[availableActions(priorityCandidate, pipeline.data?.role)[0]]} <ArrowRight className="h-4 w-4" /></Button>}
             </div>
@@ -779,8 +806,8 @@ export default function Interviews() {
                     && (LEGAL_BY_STAGE[row.stage] ?? []).includes("hire");
                   const railStep = interviewRailStep(row);
                   return (
-                    <article key={row.id} className={`group overflow-hidden rounded-2xl border bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-xl ${group.danger ? "border-destructive/25 hover:border-destructive/45" : "border-border/80 hover:border-[#C9A961]/35"}`}>
-                      <div className={`h-1 ${group.danger ? "bg-gradient-to-r from-destructive via-destructive/60 to-transparent" : "bg-gradient-to-r from-[#C9A961] via-[#C9A961]/70 to-transparent"}`} />
+                    <article key={row.id} className={`group overflow-hidden rounded-2xl border bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-xl ${group.danger ? "border-destructive/25 hover:border-destructive/45" : "border-border/80 hover:border-primary/35"}`}>
+                      <div className={`h-1 ${group.danger ? "bg-gradient-to-r from-destructive via-destructive/60 to-transparent" : "bg-gradient-to-r from-primary via-primary/70 to-transparent"}`} />
                       <div className="p-4 sm:p-5">
                       <div className="flex min-w-0 items-start gap-3">
                         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-sm font-black ${group.danger ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/10 text-primary"}`}>{initials(row.name)}</span>
@@ -803,7 +830,7 @@ export default function Interviews() {
                       <div className="mt-4 rounded-xl border border-border/70 bg-muted/20 p-3">
                         <div className="flex items-center justify-between gap-3"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Current mission</p><p className={`text-xs font-bold ${status.tone}`}>{status.timing}</p></div>
                         <div className="mt-3 grid grid-cols-4 gap-1.5" aria-label={`Interview progress: ${INTERVIEW_RAIL[railStep]}`}>
-                          {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1.5 rounded-full ${index <= railStep ? group.danger ? "bg-destructive" : "bg-[#C9A961]" : "bg-muted"}`} /><p className={`mt-1.5 truncate text-[10px] font-bold uppercase tracking-wide ${index <= railStep ? "text-foreground" : "text-muted-foreground/55"}`}>{label}</p></div>)}
+                          {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1.5 rounded-full ${index <= railStep ? group.danger ? "bg-destructive" : "bg-primary" : "bg-muted"}`} /><p className={`mt-1.5 truncate text-[10px] font-bold uppercase tracking-wide ${index <= railStep ? "text-foreground" : "text-muted-foreground/55"}`}>{label}</p></div>)}
                         </div>
                       </div>
 

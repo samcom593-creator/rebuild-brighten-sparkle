@@ -6,8 +6,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
+import { AddPostedDealPartner, PendingSharedDeals, SharedDealDetails } from "@/components/deals/PostedDealPartners";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
+import { postedDealId } from "@/lib/productionBook";
+import { EthosPolicyReview } from "@/components/deals/EthosPolicyReview";
 import { NativePaymentReconcile } from "@/components/deals/NativePaymentReconcile";
+import { PendingPolicyNumbers } from "@/components/deals/PendingPolicyNumbers";
 import { DealCoverageReviewQueue } from "@/components/deals/DealCoverageReviewQueue";
 import { SoldCallPanel } from "@/components/clients/SoldCallPanel";
 import { ClientContactLine } from "@/components/clients/ClientContactLine";
@@ -42,9 +46,9 @@ import {
   type StandingCountRow,
 } from "@/lib/bookStanding";
 import {
-  dealsCursorAfter,
+  bookPageFromRows,
+  DEALS_PAGE_SIZE,
   dealsPageCursorFilter,
-  dealsPageMayContinue,
   type DealsCursor,
 } from "@/lib/productionBook";
 import {
@@ -80,7 +84,7 @@ type DealRow = {
 };
 
 /** One server page of the book, with the server's exact count of rows matching from its cursor on. */
-type DealsPage = { rows: DealRow[]; matching: number | null };
+type DealsPage = { rows: DealRow[]; next: DealsCursor | null };
 
 /** What the dialer knows about one book row (v_book_row_call_summary, MP-310). Sam + Aisha only. */
 type CallSummary = {
@@ -137,7 +141,27 @@ const policiesWord = (n: number) => (n === 1 ? "policy" : "policies");
 // list windows the DOM and grows on demand so a 1,700-row book never has to
 // render all at once, and never gets silently truncated to a fixed number the
 // way the old .limit(100) did.
-const PAGE = 60;
+const PAGE = DEALS_PAGE_SIZE;
+
+function isPostedEthos(row: DealRow) {
+  return row.carrier?.trim().toLowerCase() === "ethos" && (row.origin === "apex_native" || row.origin === "shared_deal");
+}
+
+// Each matched row has a separate packet query. Mount the panel as its row
+// approaches the viewport, including rows reached by a deep link or keyboard.
+function BookCallPacket({ children }: { children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
+  useEffect(() => {
+    if (visible || !row.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setVisible(true);
+    }, { rootMargin: "240px 0px" });
+    observer.observe(row.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  return <div ref={row} className="min-h-px px-3 pb-3 md:pl-11">{visible && children}</div>;
+}
 
 function DealRowItem({
   d,
@@ -151,6 +175,7 @@ function DealRowItem({
   clientFailed = false,
   hasSoldCall,
   canWork = false,
+  selfAgentId,
   calls = null,
 }: {
   d: DealRow;
@@ -165,6 +190,7 @@ function DealRowItem({
   hasSoldCall?: (phone?: string | null, first?: string | null, last?: string | null) => boolean;
   /** Admin or manager: may log call outcomes (book_flip_set enforces the same rule). */
   canWork?: boolean;
+  selfAgentId?: string | null;
   /** MP-310: what the dialer knows about this client; null without sold-call access or without a match. */
   calls?: CallSummary | null;
 }) {
@@ -190,7 +216,7 @@ function DealRowItem({
         <div className="min-w-0">
           <p className="font-medium text-sm [overflow-wrap:anywhere]">{d.client_name || "Client not on file"}</p>
           <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            {d.carrier || "—"} · {d.product || "Product not on file"} · #{d.policy_number || "no policy #"}
+            {d.carrier || "—"} · {d.product || "Product not on file"} · {d.policy_number ? `#${d.policy_number}` : "No policy number yet"}
           </p>
           {teamView && (
             <p className="text-xs text-muted-foreground">
@@ -209,7 +235,7 @@ function DealRowItem({
           <span className="block text-xs opacity-70">posted</span>
         </div>
         <div className="text-right">
-          <p className="font-semibold text-sm tabular-nums">{d.origin === "carrier_book" && d.annual_premium == null ? "Premium unavailable" : fmtMoney(d.annual_premium)}</p>
+          <p className="font-semibold text-sm tabular-nums">{d.origin === "shared_deal" && d.annual_premium == null ? "Split pending" : d.origin === "carrier_book" && d.annual_premium == null ? "Premium unavailable" : fmtMoney(d.annual_premium)}</p>
           <p className="text-xs text-muted-foreground">annual premium</p>
         </div>
       </button>
@@ -260,9 +286,9 @@ function DealRowItem({
           on the row itself, never behind the expand. Only admins and Aisha get keys, and
           the panel renders only for a client with a sold call on file. */}
       {soldCall && (
-        <div className="px-3 pb-3 md:pl-11">
+        <BookCallPacket>
           <SoldCallPanel phone={client?.phone} firstName={firstName} lastName={lastName} doNotCall={Boolean(client?.do_not_call || client?.flip_status === "do_not_call")} />
-        </div>
+        </BookCallPacket>
       )}
       {isOpen && (
         <>
@@ -296,6 +322,17 @@ function DealRowItem({
               <p className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{d.row_key}</p>
             </div>
           </div>
+          {selfAgentId && d.agent_id === selfAgentId && d.origin === "apex_native" && (
+            <div className="px-4 pb-4"><AddPostedDealPartner key={d.row_key} dealId={d.row_key} writerId={selfAgentId} /></div>
+          )}
+          {selfAgentId && d.agent_id === selfAgentId && d.origin === "shared_deal" && d.row_key.startsWith("shared-deal:") && (
+            <div className="px-4 pb-4"><SharedDealDetails key={d.row_key} dealId={d.row_key.slice("shared-deal:".length)} viewerId={selfAgentId} status={statusKeyLabel(d.status_key)} /></div>
+          )}
+          {!isFocus && isPostedEthos(d) && (
+            <div className="px-4 pb-4">
+              <EthosPolicyReview dealId={d.origin === "shared_deal" ? d.row_key.slice("shared-deal:".length) : d.row_key} />
+            </div>
+          )}
           {/* MP-PROJ-INP-TRUTH: a native deal still in a pending/issued state has no payment
               outcome on file. Admins and managers record it here (reconcile_native_deal_payment,
               which writes only the policy status + history, never Discord/InsuraCloud/ledger). */}
@@ -328,6 +365,7 @@ export default function MyDeals() {
   const downline = useResolvedDownline(me.identity, isTeamManager);
   const [searchParams, setSearchParams] = useSearchParams();
   const focusDealId = searchParams.get("deal");
+  const focusedPostedId = focusDealId ? postedDealId(focusDealId) : null;
   // OVERHAUL-book: which part of the book the list shows lives in the URL, so a tile selection
   // survives a reload and can be shared. ?standing= is one of the four tiles (or "unknown"),
   // ?status= one status inside it; the page's older ?group= and ?status= links still read.
@@ -366,13 +404,8 @@ export default function MyDeals() {
   // the exact count and the four tiles all read it with the same filters, so a
   // number cannot be live in one place and stale in another.
   //
-  // F09: the book is read in server pages, ordered by (posted_date desc, row_key
-  // asc) so ties on a posted date cannot skip or repeat a row between pages.
-  // "Load more" fetches the next range after the last row loaded, in that same
-  // order; the literal page size is pinned by scripts/check-native-deals.mjs.
-  // The server answers at most 1,000 rows per request whatever the limit asks,
-  // so each page also carries the server's exact count of the rows matching
-  // from its cursor on, and the list continues while a page holds fewer.
+  // One extra row proves there is another page. Exact totals come from the scoped counts below.
+  // Dated ties and undated policies continue after the last displayed (posted_date, row_key).
   const dealsQuery = useInfiniteQuery({
     queryKey: ["deals", scopeKey, filterKey],
     enabled,
@@ -380,10 +413,10 @@ export default function MyDeals() {
     queryFn: async ({ pageParam }): Promise<DealsPage> => {
       let query = supabase
         .from("v_book_of_business")
-        .select("*", { count: "exact" })
+        .select("*")
         .order("posted_date", { ascending: false, nullsFirst: false })
         .order("row_key", { ascending: true })
-        .limit(3000);
+        .limit(DEALS_PAGE_SIZE + 1);
       if (!fullBook) query = query.in("agent_id", scopedAgentIds);
       if (standing === "unknown") query = query.not("standing", "in", KNOWN_STANDINGS_IN_LIST);
       else if (standing) query = query.eq("standing", standing);
@@ -391,27 +424,41 @@ export default function MyDeals() {
       if (stateFilter === STATE_NOT_KNOWN) query = query.is("client_state", null);
       else if (stateFilter) query = query.eq("client_state", stateFilter);
       if (pageParam) query = query.or(dealsPageCursorFilter(pageParam));
-      const { data, error, count } = await query;
+      const { data, error } = await query;
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("The book read returned no result set.");
-      return { rows: data as unknown as DealRow[], matching: typeof count === "number" ? count : null };
+      return bookPageFromRows(data as unknown as DealRow[]);
     },
-    getNextPageParam: (lastPage) => {
-      const last = lastPage.rows[lastPage.rows.length - 1];
-      return last && dealsPageMayContinue(lastPage.rows.length, lastPage.matching) ? dealsCursorAfter(last) : null;
-    },
+    getNextPageParam: (lastPage) => lastPage.next,
   });
   const deals = useMemo(() => dealsQuery.data?.pages.flatMap((page) => page.rows) ?? [], [dealsQuery.data]);
   // The first page has loaded at least once. A later refresh or Load more may
   // have failed since; the rows on hand still answer "is that deal loaded?".
   const dealsLoaded = dealsQuery.data !== undefined;
 
-  // Exact total for the list heading, independent of how many rows the list holds.
-  // head:true fetches no rows, only the Content-Range count. Same scope and the
-  // same filters as the list, so "loaded N of M" compares like with like.
-  const countQuery = useQuery({
+  // OVERHAUL-book (Sam, 2026-10-28: "it should be breakdown of people who are here and not people
+  // who aren't here"): the four tiles. book_of_business_counts() counts v_book_of_business by
+  // standing and status inside the caller's scope, and a manager or agent passes the same agent
+  // list the rows are filtered by, so each tile equals the list it opens.
+  const standingQuery = useQuery({
+    queryKey: ["book-standing", productionScopeKey],
+    enabled: enabled && dealsQuery.isFetched,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("book_of_business_counts", fullBook ? {} : { p_agent_ids: scopedAgentIds });
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("The book counts returned no result set.");
+      return summarizeStanding(data as StandingCountRow[]);
+    },
+  });
+  const standingSummary = standingQuery.data ?? null;
+
+  // The standing totals already count every policy in this viewer's scope.
+  // Only request a separate count for other filters or if the totals fail.
+  const useStandingCount = !stateFilter && !statusKey;
+  const fallbackCountQuery = useQuery({
     queryKey: ["deals-count", scopeKey, filterKey],
-    enabled,
+    enabled: enabled && dealsQuery.isFetched && (!useStandingCount || standingQuery.isError),
     queryFn: async () => {
       let query = supabase.from("v_book_of_business").select("row_key", { count: "exact", head: true });
       if (!fullBook) query = query.in("agent_id", scopedAgentIds);
@@ -427,30 +474,23 @@ export default function MyDeals() {
     },
   });
 
-  // OVERHAUL-book (Sam, 2026-10-28: "it should be breakdown of people who are here and not people
-  // who aren't here"): the four tiles. book_of_business_counts() counts v_book_of_business by
-  // standing and status inside the caller's scope, and a manager or agent passes the same agent
-  // list the rows are filtered by, so each tile equals the list it opens.
-  const standingQuery = useQuery({
-    queryKey: ["book-standing", productionScopeKey],
-    enabled,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("book_of_business_counts", fullBook ? {} : { p_agent_ids: scopedAgentIds });
-      if (error) throw error;
-      if (!Array.isArray(data)) throw new Error("The book counts returned no result set.");
-      return summarizeStanding(data as StandingCountRow[]);
-    },
-  });
-  const standingSummary = standingQuery.data ?? null;
+  const standingCount = useStandingCount && standingSummary
+    ? (standing ? standingSummary.byStanding[standing] : standingSummary.total)
+    : undefined;
+  const countQuery = standingCount === undefined || (standingQuery.isError && fallbackCountQuery.data !== undefined)
+    ? fallbackCountQuery
+    : { data: standingCount, isError: standingQuery.isError, error: standingQuery.error, refetch: standingQuery.refetch };
 
   // OVERHAUL-states (Sam, 2026-10-30: "show what states I should get, in order"): the book by client state,
   // for the full-book readers, who buy the leads. book_state_summary() counts v_book_of_business by
   // client_state inside the caller's scope, so a state's number is the list ?state= opens and the states add
   // up to the tiles. The lead lists (lead_state_yield) are slower and admin data: read after, cached longer.
+  // Give the policy list and its totals the database first. An unsuccessful
+  // read also settles, so each independent panel can still recover.
+  const bookSettled = enabled && dealsQuery.isFetched && standingQuery.isFetched;
   const stateSummaryQuery = useQuery({
     queryKey: ["book-state-summary"],
-    enabled: enabled && fullBook,
+    enabled: bookSettled && fullBook,
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("book_state_summary", {});
@@ -460,7 +500,8 @@ export default function MyDeals() {
   });
   const leadYieldQuery = useQuery({
     queryKey: ["lead-state-yield"],
-    enabled: enabled && fullBook,
+    // Independent reports can share the same start after the policy list and totals.
+    enabled: bookSettled && fullBook,
     staleTime: 10 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("lead_state_yield");
@@ -488,6 +529,8 @@ export default function MyDeals() {
     () => (focusDealId ? deals.findIndex((d) => d.row_key === focusDealId) : -1),
     [deals, focusDealId],
   );
+
+  const focusHasPolicyReview = Boolean(focusedPostedId && focusIndex >= 0 && isPostedEthos(deals[focusIndex]));
 
   const focusLookup = useQuery({
     queryKey: ["deal-by-key", scopeKey, focusDealId],
@@ -542,9 +585,9 @@ export default function MyDeals() {
   }, [focusDealId, focusIndex]);
 
   useEffect(() => {
-    if (!focusDealId || focusIndex < 0 || focusIndex + 1 > visible) return;
+    if (!focusDealId || focusHasPolicyReview || focusIndex < 0 || focusIndex + 1 > visible) return;
     focusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focusDealId, focusIndex, visible]);
+  }, [focusDealId, focusHasPolicyReview, focusIndex, visible]);
 
   const clearFocus = () => {
     const next = new URLSearchParams(searchParams);
@@ -640,18 +683,18 @@ export default function MyDeals() {
     if (focusRow && !rows.some((r) => r.row_key === focusRow.row_key)) rows.push(focusRow);
     return rows.map((r) => ({ row_key: r.row_key, origin: r.origin, policy_number: r.policy_number, carrier: r.carrier, client_name: r.client_name }));
   }, [deals, visible, focusRow]);
-  const clientDetails = useBookClientDetails(shownRefs, enabled);
-  const soldKeys = useSoldCallKeys();
+  const clientDetails = useBookClientDetails(shownRefs, bookSettled && (!fullBook || stateSummaryQuery.isFetched));
+  const soldKeys = useSoldCallKeys(bookSettled);
   const canWorkBook = Boolean(isAdmin || isManager);
 
   // MP-310 (Sam, 2026-10-28): what the dialer knows about every book row, so each sale is matched to its
   // transcript and the list can be filtered by it. v_book_row_call_summary is security_invoker over tables
   // gated by can_view_sold_calls(), so only Sam's admin logins and Aisha read rows; nobody else sends the query.
-  // Admins at once; Aisha once her sold-call keys answered (the same can_view_sold_calls() the view enforces).
+  // Load the dialer summary after the lead report finishes to avoid two full-book scans at once.
   const canViewCalls = !!isAdmin || soldKeys.ready;
   const callSummaryQuery = useQuery({
     queryKey: ["book-row-call-summary"],
-    enabled: canViewCalls && enabled,
+    enabled: canViewCalls && bookSettled && (!fullBook || leadYieldQuery.isFetched),
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await (looseSupabase
@@ -780,6 +823,10 @@ export default function MyDeals() {
         }
       />
 
+      {/* The per-deal lookup checks access itself and can answer while the full book is loading. */}
+      {focusedPostedId && <EthosPolicyReview key={focusedPostedId} dealId={focusedPostedId} />}
+      {user?.id && selfAgentId && <PendingSharedDeals userId={user.id} />}
+      <PendingPolicyNumbers />
       <DealCoverageReviewQueue />
 
       {/* OVERHAUL-book: the money flow Sam asked to remove (the premium totals, the "not counted"
@@ -830,7 +877,7 @@ export default function MyDeals() {
                 compact
                 onRetry={() => void focusLookup.refetch()}
                 title="That deal is not in this view."
-                body="It is outside your scope or no longer in the book."
+                body="There is no visible production row for this deal."
               >
                 {focusRow && (
                   <div>
@@ -846,6 +893,7 @@ export default function MyDeals() {
                         clientLoading={clientDetails.loading.has(focusRow.row_key)}
                         clientFailed={clientDetails.failedKeys.has(focusRow.row_key)}
                         hasSoldCall={soldKeys.has}
+                        selfAgentId={selfAgentId}
                         canWork={canWorkBook}
                         calls={callsFor(callSummaries, focusRow, clientDetails.byKey.get(focusRow.row_key))}
                       />
@@ -855,7 +903,7 @@ export default function MyDeals() {
               </QueryState>
             </div>
           ) : dealsQuery.isError ? (
-            <span>That deal cannot be looked up until the list loads.</span>
+            <span>{focusedPostedId ? "The full deal details could not load." : "That deal cannot be looked up until the list loads."}</span>
           ) : (
             <span>Looking for the deal you opened.</span>
           )}
@@ -1015,6 +1063,7 @@ export default function MyDeals() {
                       clientLoading={clientDetails.loading.has(d.row_key)}
                       clientFailed={clientDetails.failedKeys.has(d.row_key)}
                       hasSoldCall={soldKeys.has}
+                      selfAgentId={selfAgentId}
                       canWork={canWorkBook}
                       calls={callsFor(callSummaries, d, clientDetails.byKey.get(d.row_key))}
                     />
@@ -1037,7 +1086,7 @@ export default function MyDeals() {
                         disabled={dealsQuery.isFetchingNextPage}
                         onClick={() => {
                           setVisible((v) => v + PAGE * 4);
-                          void dealsQuery.fetchNextPage();
+                          void dealsQuery.fetchNextPage({ cancelRefetch: false });
                         }}
                       >
                         {dealsQuery.isFetchingNextPage ? "Loading more" : "Load more"}

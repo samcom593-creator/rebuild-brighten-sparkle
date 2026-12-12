@@ -270,7 +270,7 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
   const s = summary.data;
   const growth = Number(s?.growth_pct_mom ?? 0);
   const growthPositive = growth >= 0;
-  const totalPremium = Number(s?.total_premium_mtd ?? 0);
+  const totalPremium = s?.total_premium_mtd == null ? null : Number(s.total_premium_mtd);
   // Rolling-30d total, summed from the carrier rows themselves so the Share column
   // cannot disagree with the table it labels. Do NOT swap this for an MTD figure.
   const carrierTotalPremium = (carriers.data ?? []).reduce(
@@ -323,7 +323,6 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
         subtitle="This team's production, carriers and coaching signals, recomputed from the book every five minutes."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="min-h-11"><Link to="/dashboard/admin/performance-bot">Performance goals</Link></Button>
             <Badge variant="outline" className="uppercase tracking-wide">Last 30 days</Badge>
             {/* WAVE FINAL · AI Insights jump-to-section button · mirrors AgentLink's
                 top-right "AI Insights" header button. Scrolls to the AI section. */}
@@ -366,9 +365,9 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
         ) : (
           <>
             <div className="rounded-md border border-border bg-card p-4">
-              <p className="text-2xl font-bold tabular-nums text-success">{fmtUsd(totalPremium, true)}</p>
+              <p className="text-2xl font-bold tabular-nums text-success">{totalPremium == null ? "—" : fmtUsd(totalPremium, true)}</p>
               <p className="mt-1 text-xs text-muted-foreground">Production · MTD premium</p>
-              <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">{fmtUsd(totalPremium)}</p>
+              <p className="mt-1 text-[12px] tabular-nums text-muted-foreground">{totalPremium == null ? "Premium unavailable" : fmtUsd(totalPremium)}</p>
             </div>
             <div className="rounded-md border border-border bg-card p-4">
               <p className="text-2xl font-bold tabular-nums text-foreground">{fmtNum(s?.total_deals_mtd)}</p>
@@ -706,10 +705,10 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
               <Skeleton className="mt-2 h-8 w-32" />
             ) : (() => {
               const apc = Number(s?.active_producers_30d ?? 0);
-              const per = apc > 0 ? totalPremium / apc : 0;
+              const per = totalPremium == null ? null : apc > 0 ? totalPremium / apc : 0;
               return (
                 <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                  <span className="text-2xl font-bold leading-none tabular-nums text-foreground">{fmtUsd(per, true)}</span>
+                  <span className="text-2xl font-bold leading-none tabular-nums text-foreground">{per == null ? "—" : fmtUsd(per, true)}</span>
                   <span className="text-[12px] text-muted-foreground">/ producer · 30d</span>
                 </div>
               );
@@ -827,7 +826,7 @@ function ChallengeTile({ challenge: c }: { challenge: Challenge }) {
   const hoursLeft = Math.max(0, Math.floor(msLeft / (60 * 60 * 1000)));
   const timeLabel = c.period === "daily" ? `${hoursLeft}h left` : `${daysLeft}d left`;
   const periodLabel = c.period.charAt(0).toUpperCase() + c.period.slice(1);
-  const barColor = onTrack ? "bg-emerald-500" : close ? "bg-amber-500" : "bg-slate-500";
+  const barColor = onTrack ? "bg-emerald-500" : close ? "bg-amber-500" : "bg-muted-foreground/50";
   const { goal, copy } = motivation(c.period, pct);
   // Quarterly is recruit-based: show "agents" not "deals"; current_premium IS the agent count
   const unit = isQuarterly ? "agents" : "deals";

@@ -1,0 +1,57 @@
+/* Galaxy Dialer analytics (owner). Black field, red brand, green money, white for a normal day. No grey, no gold. */
+.gda { --gx-red: 0 78% 46%; --gx-green: 148 90% 45%; min-height: 100%; background: #060606; color: #fff; padding: 1rem 1rem 3rem; }
+.gda__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid hsl(var(--gx-red) / 0.5); }
+.gda__title { margin: 0; font-size: 1.6rem; font-weight: 900; letter-spacing: -0.02em; }
+.gda__title span { color: hsl(var(--gx-red)); }
+.gda__back { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.45); padding: 0.35rem 0.8rem; font-size: 0.8rem; font-weight: 800; color: #fff; text-decoration: none; }
+.gda__back:hover { border-color: #fff; }
+.gda__range { margin-left: auto; display: inline-flex; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.4); overflow: hidden; }
+.gda__range button { padding: 0.35rem 0.8rem; font-size: 0.8rem; font-weight: 800; color: rgb(255 255 255 / 0.75); }
+.gda__range button.is-on { background: hsl(var(--gx-red)); color: #fff; }
+.gda__asof { font-size: 0.75rem; color: rgb(255 255 255 / 0.6); }
+.gda__grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.gda__card { border: 1px solid hsl(356 75% 72% / 0.22); border-radius: 0.9rem; background: hsl(350 42% 5%); padding: 0.9rem 1rem; }
+.gda__card--wide { grid-column: 1 / -1; }
+.gda__card h2 { margin: 0 0 0.6rem; font-size: 0.75rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(255 255 255 / 0.7); }
+.gda__tiles { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
+.gda__tile { border: 1px solid hsl(356 75% 72% / 0.22); border-radius: 0.8rem; background: hsl(350 42% 5%); padding: 0.75rem 0.85rem; }
+.gda__tile dt { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: rgb(255 255 255 / 0.65); }
+.gda__tile dd { margin: 0.15rem 0 0; font-size: 1.7rem; font-weight: 900; line-height: 1; }
+.gda__tile dd small { display: block; margin-top: 0.3rem; font-size: 0.75rem; font-weight: 700; color: rgb(255 255 255 / 0.7); }
+.gda__tile--money dd { color: #39f58f; }
+.gda__delta { display: inline-block; margin-left: 0.4rem; font-size: 0.8rem; font-weight: 900; vertical-align: middle; }
+.gda__delta--up { color: #39f58f; }
+.gda__delta--down { color: #ff6b6b; }
+.gda__read { border-left: 4px solid hsl(var(--gx-red)); }
+.gda__read--ahead, .gda__read--on\ pace { border-left-color: #39f58f; }
+.gda__verdict { margin: 0 0 0.6rem; font-size: 1.25rem; font-weight: 900; line-height: 1.25; }
+.gda__list { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; font-size: 0.95rem; }
+.gda__list li::marker { color: hsl(var(--gx-red)); }
+.gda__list--fix li::marker { color: #39f58f; }
+.gda__sub { margin: 0.8rem 0 0.35rem; font-size: 0.72rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em; color: rgb(255 255 255 / 0.7); }
+.gda__chart { height: 15rem; }
+.gda__legend { display: flex; gap: 1rem; margin: 0.4rem 0 0; font-size: 0.75rem; font-weight: 700; color: rgb(255 255 255 / 0.75); }
+.gda__legend i { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.3rem; border-radius: 2px; vertical-align: -1px; }
+.gda__table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.gda__table th, .gda__table td { padding: 0.45rem 0.5rem; text-align: right; white-space: nowrap; border-bottom: 1px solid hsl(356 75% 72% / 0.14); }
+.gda__table th:first-child, .gda__table td:first-child { text-align: left; }
+.gda__table th { font-size: 0.68rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(255 255 255 / 0.65); cursor: pointer; user-select: none; }
+.gda__table th.is-on { color: #fff; border-bottom-color: hsl(var(--gx-red)); }
+.gda__table td.is-money { color: #39f58f; font-weight: 800; }
+.gda__table tr.is-off td { color: rgb(255 255 255 / 0.55); }
+.gda__table tr.is-off td:first-child::after { content: " · not dialing today"; font-size: 0.7rem; color: #ff6b6b; }
+.gda__scroll { overflow-x: auto; }
+.gda__names { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+.gda__names li { border-radius: 999px; border: 1px solid hsl(var(--gx-red) / 0.8); padding: 0.25rem 0.65rem; font-size: 0.8rem; font-weight: 800; }
+.gda__names--money li { border-color: #39f58f; color: #39f58f; }
+.gda__note { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.7); }
+.gda__tip { border: 1px solid hsl(356 75% 72% / 0.4) !important; border-radius: 0.5rem; background: hsl(350 42% 5%) !important; color: #fff; font-size: 0.8rem; padding: 0.4rem 0.6rem; }
+.gda__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: -0.2rem 0 0.7rem; }
+.gda__filters .gda__range { margin-left: 0; flex-wrap: wrap; }
+.gda__who { min-width: 11rem; border-radius: 999px; border: 1px solid hsl(356 75% 72% / 0.4); background: #0a0305; padding: 0.35rem 0.8rem; font-size: 0.85rem; font-weight: 700; color: #fff; }
+.gda__who:focus { outline: 0; border-color: hsl(var(--gx-red)); }
+/* Sold on the dialer (Sam 12-10): not posted reads red, posted reads green money, slips and "not a sale" step back. */
+.gda__sale--open td { font-weight: 700; }
+.gda__sale--open td:last-child { color: #ff5a5a; font-weight: 800; }
+.gda__sale--slip td, .gda__sale--closed td { color: rgb(255 255 255 / 0.7); }
+.gda__sales td:last-child { white-space: normal; min-width: 18rem; }

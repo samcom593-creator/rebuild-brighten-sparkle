@@ -194,6 +194,16 @@ export function renameRetiredBrand<T extends string | undefined>(text: T): T {
     .replace(/\bApex Website\b/gi, "Galaxy Website") as T;
 }
 
+// The public licensing catalog names these agency resources for Galaxy. Apply
+// that catalog branding to library labels while retaining original lesson text.
+export function catalogBrand<T extends string | undefined>(text: T): T {
+  if (!text) return text;
+  return renameRetiredBrand(text).replace(
+    /\bapex (?=agent playbook\b|playbook\b|onboarding course\b|script(?: 3\.0)? *—|recruits sheet\b)/gi,
+    "Galaxy ",
+  ) as T;
+}
+
 export function rewriteRetiredHost<T extends string | undefined>(url: T): T {
   if (!url) return url;
   return url.replace(/apex-financial\.org/gi, "galaxyfinancial.org") as T;
@@ -226,8 +236,8 @@ async function fetchHubData(): Promise<HubData> {
   const resources: HubResource[] = (Array.isArray(raw?.resources) ? raw.resources : []).map(
     (r: HubResource) => ({
       ...r,
-      title: renameRetiredBrand(r.title),
-      desc: renameRetiredBrand(r.desc),
+      title: catalogBrand(r.title),
+      desc: catalogBrand(r.desc),
       long: renameRetiredBrand(r.long),
       url: absolutizeHubUrl(rewriteRetiredHost(r.url)) ?? undefined,
       course: r.course ? normalizeCourseBrand(r.course) : r.course,
@@ -236,7 +246,7 @@ async function fetchHubData(): Promise<HubData> {
   const quickLinks: HubQuickLink[] = (Array.isArray(raw?.quickLinks) ? raw.quickLinks : [])
     .map((l: HubQuickLink) => ({
       ...l,
-      label: renameRetiredBrand(l.label),
+      label: catalogBrand(l.label),
       sub: renameRetiredBrand(l.sub),
       href: rewriteRetiredHost(l.href),
     }))

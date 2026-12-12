@@ -12,6 +12,7 @@
 // - READYMODE_USERNAME + READYMODE_PASSWORD Edge secrets for browser-login mode
 // - optional readymode_api_key / READYMODE_API_KEY for future REST mode
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -86,6 +87,8 @@ const CALL_TYPES = [
 ];
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const sb = createClient(

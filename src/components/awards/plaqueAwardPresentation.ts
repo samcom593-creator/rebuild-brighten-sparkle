@@ -27,7 +27,7 @@ const LEGACY_PREMIUM = new Set([
 ]);
 // check-daily-awards, generate-monthly-awards and 20260423200000 explicitly
 // write ALP/annual premium. A pasted title alone is not evidence of its unit.
-const ALP = new Set(["first_deal_of_day", "first_deal_ever", "monthly_20k", "monthly_top6", "lifetime_100k"]);
+const ALP = new Set(["daily_top_producer", "first_deal_of_day", "first_deal_ever", "monthly_20k", "monthly_top6", "lifetime_100k"]);
 
 export function presentPlaqueMetric(row: Pick<PlaqueMetricRecord, "milestone_type" | "amount">) {
   const period = hirePeriod(row.milestone_type);

@@ -12,6 +12,7 @@
 //
 // Callers: contracting staff from /dashboard/contracting/ethos (admin, va_manager, va).
 // verify_jwt stays on; the role check below is the authorization.
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { corsHeaders, jsonResponse, errorResponse } from "../_shared/cors.ts";
 import {
@@ -47,6 +48,8 @@ async function fetchTab(gid: number): Promise<string> {
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return errorResponse("POST only", 405, "METHOD_NOT_ALLOWED");
   if (!SUPABASE_URL || !SERVICE_KEY) return errorResponse("Server configuration missing", 503, "NOT_CONFIGURED");

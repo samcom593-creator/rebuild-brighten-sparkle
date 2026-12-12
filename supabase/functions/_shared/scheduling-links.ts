@@ -15,28 +15,30 @@
 // No remote imports: this file must stay importable from vitest (Node) and every function.
 
 export const SCHEDULING_LINKS = {
+  manager: "https://galaxyfinancial.org/booking/manager-call",
+  oneOnOne: "https://galaxyfinancial.org/booking/one-on-one",
   /** Unlicensed: the licensing call, booked after the course receipt is uploaded. */
-  licensing: "https://calendly.com/apexfinancialempire/licensing-call",
+  licensing: "https://galaxyfinancial.org/booking/licensing-call",
   /** Legacy alias of `licensing` (older importers read `.unlicensed`). */
-  unlicensed: "https://calendly.com/apexfinancialempire/licensing-call",
+  unlicensed: "https://galaxyfinancial.org/booking/licensing-call",
   /** Applied + licensed: the licensed-prospect call with Sam (Sam's 2026-11-10 choice; N2 may change it). */
-  licensed: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone",
+  licensed: "https://galaxyfinancial.org/booking/licensed-call",
   /** Post-hire contracting/onboarding call. */
-  onboarding: "https://calendly.com/apexfinancialempire/apex-onboarding-call",
+  onboarding: "https://galaxyfinancial.org/booking/onboarding-call",
   /**
    * "Not ready to buy? Ask us first" — a 10-minute questions call any unlicensed applicant can
    * book BEFORE buying the course (live 2026-11-11: 72 unlicensed applicants in 90 days, 4 bought
    * the course while the only call was locked behind a receipt). null hides the link and
    * every surface falls back to the owner's direct contact.
    */
-  questions: "https://calendly.com/apexfinancialempire/licensing-questions" as string | null,
+  questions: "https://galaxyfinancial.org/booking/licensing-questions" as string | null,
 } as const;
 
 // Consumer links are returned by the state-scoped client-service endpoint.
 export const CLIENT_SERVICE_SCHEDULING_LINKS = {
-  policy: "https://calendly.com/apexfinancialempire/current-policy-review-with-sam",
-  application: "https://calendly.com/apexfinancialempire/finish-your-life-insurance-application",
-  coverage: "https://calendly.com/apexfinancialempire/life-insurance-coverage-review",
+  policy: "https://galaxyfinancial.org/client-service?intent=policy",
+  application: "https://galaxyfinancial.org/client-service?intent=application",
+  coverage: "https://galaxyfinancial.org/client-service?intent=coverage",
 } as const;
 
 export const APP_ORIGIN = "https://galaxyfinancial.org";
@@ -76,3 +78,10 @@ export function buildBookingUrl(base: string, prefill: BookingPrefill = {}): str
   }
   return url.toString();
 }
+
+/**
+ * Sam, 2026-12-09: new hires no longer book an onboarding call ("too much workload for me"). Every
+ * post-hire email points at the 5-minute onboarding video instead. The old booking address
+ * (SCHEDULING_LINKS.onboarding) still resolves: the site redirects it to this page.
+ */
+export const ONBOARDING_VIDEO_URL = "https://galaxyfinancial.org/welcome";

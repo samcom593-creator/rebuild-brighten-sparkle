@@ -27,7 +27,8 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
 import { LICENSING_COST, SCHEDULING_LINKS } from "@/lib/apexConfig";
 import { LICENSING_VIDEO } from "@/lib/licensingMedia";
-import { ONBOARDING_VIDEO } from "@/lib/onboardingMedia";
+import { LICENSED_FIRST_TAPS, ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import { TapWalkthroughVideo } from "@/components/onboarding/TapWalkthroughVideo";
 import { supabase } from "@/integrations/supabase/client";
 import { StateLicensingCosts } from "@/components/landing/StateLicensingCosts";
 import { VideoPlaybackError } from "@/components/media/VideoPlaybackError";
@@ -69,11 +70,12 @@ function LicensingVideoPlayer({ onEnded }: { onEnded: () => void }) {
           poster={LICENSING_VIDEO.poster}
           aria-label={LICENSING_VIDEO.title}
           onEnded={onEnded}
-          onError={playback.onError}
+          onError={event => { if (event.target === event.currentTarget) playback.onError(); }}
           onCanPlay={playback.onCanPlay}
           className="absolute inset-0 h-full w-full bg-black object-contain"
         >
-          <source src={LICENSING_VIDEO.src} type="video/mp4" onError={playback.onError} />
+          <source src={LICENSING_VIDEO.src} type="video/mp4" />
+          <source src={LICENSING_VIDEO.backupSrc} type="video/mp4" onError={playback.onError} />
           <track kind="captions" src={LICENSING_VIDEO.captions} srcLang="en" label="English" />
           Your browser cannot play this video. Open the licensing roadmap in a
           current browser to continue.
@@ -243,7 +245,7 @@ export default function GetLicensed() {
 
   const startOnboardingVideo = () => {
     const video = onboardingVideoRef.current;
-    document.getElementById("apex-onboarding")?.scrollIntoView({
+    document.getElementById("galaxy-onboarding")?.scrollIntoView({
       behavior: "smooth",
       block: "center",
     });
@@ -292,6 +294,8 @@ export default function GetLicensed() {
           ) : null}
         </header>
 
+        <TapWalkthroughVideo film={isLicensed ? LICENSED_FIRST_TAPS : UNLICENSED_FIRST_TAPS} className="mx-auto mb-4 max-w-xl" />
+
         {/* Step 1 — canonical licensing video */}
         <GlassCard
           id="licensing-video"
@@ -323,8 +327,7 @@ export default function GetLicensed() {
               <div className="mt-5 rounded-lg border border-border/40 bg-muted/15 p-3">
                 <p className="text-xs font-semibold text-foreground">Your order after watching</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Review the checklist, start XCEL, schedule the exam, submit fingerprints,
-                  apply with your state, then confirm the license is issued.
+                  Check your state’s requirements for education, the exam, fingerprints and the application. Follow its order, then verify your active license.
                 </p>
               </div>
             </div>
@@ -334,9 +337,10 @@ export default function GetLicensed() {
 
         {/* Step 2 — this follows the licensing walkthrough automatically. */}
         <GlassCard
-          id="apex-onboarding"
+          id="galaxy-onboarding"
           className="mb-4 scroll-mt-4 overflow-hidden border border-primary/25 p-4 sm:p-6"
         >
+          <span id="apex-onboarding" aria-hidden="true" />
           <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.45fr)] lg:gap-7">
             <div>
               <div className="mb-4 flex items-center gap-3">
@@ -361,10 +365,9 @@ export default function GetLicensed() {
                 {ONBOARDING_VIDEO.description}
               </p>
               <div className="mt-5 rounded-lg border border-border/40 bg-muted/15 p-3">
-                <p className="text-xs font-semibold text-foreground">What this locks in</p>
+                <p className="text-xs font-semibold text-foreground">What this covers</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Your communication hub, licensing handoff, onboarding call,
-                  team meetings, and the exact next destination for your path.
+                  Where to sign in, when to show up, your first week and where the training lives.
                 </p>
               </div>
             </div>
@@ -377,11 +380,13 @@ export default function GetLicensed() {
                   preload="metadata"
                   poster={ONBOARDING_VIDEO.poster}
                   aria-label={ONBOARDING_VIDEO.title}
-                  onError={onboardingPlayback.onError}
+                  onError={event => { if (event.target === event.currentTarget) onboardingPlayback.onError(); }}
                   onCanPlay={onboardingPlayback.onCanPlay}
                   className="absolute inset-0 h-full w-full bg-black object-contain"
                 >
-                  <source src={ONBOARDING_VIDEO.src} type="video/mp4" onError={onboardingPlayback.onError} />
+                  <source src={ONBOARDING_VIDEO.src} type="video/mp4" />
+                  <source src={ONBOARDING_VIDEO.backupSrc} type="video/mp4" onError={onboardingPlayback.onError} />
+                  <track kind="captions" src={ONBOARDING_VIDEO.captions} srcLang="en" label="English" />
                   Your browser cannot play this video. Use a current browser to continue.
                 </video>
               </div>
@@ -506,8 +511,7 @@ export default function GetLicensed() {
               Complete Pre-Licensing Course
             </h2>
             <p className="text-sm text-muted-foreground mb-4">
-              The state requires a pre-licensing course before you can take the
-              exam. {LICENSING_COST.short}
+              Check whether your state requires an approved course before the exam. {LICENSING_COST.short}
             </p>
             <p className="mb-4 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm text-foreground" role="note">
               XCEL emails your course login within minutes of enrolling. Not there? Check Spam, Junk and Promotions and search
@@ -607,7 +611,7 @@ export default function GetLicensed() {
               </div>
               <p className="text-sm text-muted-foreground">
                 {isLicensed
-                  ? "You're cleared. Book your onboarding call — contracting starts the same day."
+                  ? "You're cleared. Watch your onboarding video, then start contracting the same day."
                   : "Preview of the activation path once your license is issued."}
               </p>
             </div>
@@ -649,9 +653,9 @@ export default function GetLicensed() {
                 5
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Book Onboarding Call</p>
+                <p className="text-sm font-semibold">Watch Onboarding Video</p>
                 <p className="text-xs text-muted-foreground">
-                  Get contracted
+                  Five minutes
                 </p>
               </div>
             </li>
@@ -660,7 +664,7 @@ export default function GetLicensed() {
           <GradientButton asChild className="w-full h-12 sm:h-14 text-sm sm:text-base" size="lg">
             <a href={onboardingCallUrl} target="_blank" rel="noopener noreferrer">
               <Calendar className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
-              Book Your Onboarding Call
+              Watch Your Onboarding Video
               <ArrowRight className="h-4 w-4 ml-auto" />
             </a>
           </GradientButton>

@@ -47,6 +47,54 @@ name: Verify core checks
 # scripts/check-typecheck-authority.mjs asserts this chain (push+PR triggers →
 # verify:core → check:tsc-error-count → --force) and runs in pre-commit
 # whenever this file, package.json, or either script is touched.
+#
+# PARALLEL JOBS (2026-12-02). Everything above describes ONE job that ran every
+# command in sequence. Measured on its last three green runs (47009306735,
+# 47008967324, 47009390435) that job took 774 s, 900 s and 969 s: unit tests
+# 217-281 s, then Chromium and the visual checks 71-82 s, then verify:core
+# 445-574 s, of which check:deno-typecheck alone was 223-285 s and
+# check:tsc-error-count 100-135 s. Four agent threads working this repo that
+# day spent 43-46% of their time waiting on it.
+#
+# The same commands now run in four jobs side by side, and the job named
+# "verify" is a fifth that only reads their results:
+#
+#   unit-tests   npm test
+#   visual-sql   the SQL behavior fixtures, Chromium, the visual checks
+#   guards       verify:core, every link except the edge-function type-check.
+#                This is the job that runs check:tsc-error-count, so "THIS JOB
+#                IS NOW THE ONLY TYPE-CHECK" above now means this one.
+#   edge-types   verify:core's check:deno-typecheck link, alone
+#   verify       needs all four; passes only if every one ended "success"
+#
+# NOT ONE CHECK WAS REMOVED OR NARROWED. The verify:core roster is still
+# package.json's chain. Which links leave the main shard is declared in
+# scripts/lib/verify-core-shards.mjs, and every link nobody takes stays in
+# `guards`, so a check added to the chain cannot fall between two jobs.
+#
+# WHY "verify" IS STILL THE NAME THAT MATTERS. Branch protection on main
+# requires the status context "verify", and scripts/galaxy-release.mjs requires
+# a successful check named "verify" from the workflow named "Verify core
+# checks". Neither changed. Do not rename the workflow or that job.
+#
+# READ THIS BEFORE EDITING THE verify JOB. Its `if: always()` is load-bearing:
+# without it GitHub SKIPS the job when a dependency fails, and a skipped
+# required check counts as passing, so a red run would be mergeable. Its one
+# step runs scripts/verify-gate.mjs, which fails on any result other than
+# "success" ("skipped" and "cancelled" included) and on any job of this file
+# that is missing from `needs:`. A new job MUST be added to that `needs:` list.
+# check:typecheck-authority fails the commit if any of this is undone; run
+# `npm run check:typecheck-authority-selftest` to see each case go red.
+#
+# A cost of always(): when a newer push cancels a run, the cancelled run's
+# verify job still executes and reports FAILED on the superseded commit. That
+# is the truthful result (that commit was never verified) and it does not touch
+# the newer commit's checks.
+#
+# No type-check output is cached between runs, on purpose (see above: an
+# incremental cache can report a phantom count). Only npm downloads are cached,
+# as before. Each parallel job repeats the same setup so that every command
+# sees the environment it had in the single job: Node 20, Deno 2, `npm ci`.
 
 on:
   push:
@@ -60,7 +108,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  unit-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,11 +118,61 @@ jobs:
           node-version: "20"
           cache: "npm"
 
-      # MP-421: verify:core now runs the edge-function Deno tests
-      # (check:deno-tests). That check FAILS rather than skips when deno is
-      # absent -- a test runner that no-ops when its runtime is missing is the
-      # guard-run-by-nothing it was written to end -- so this step is
-      # load-bearing, not convenience.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+
+      # MP-437: the 999-test vitest suite ran in NO workflow until 2026-09-05.
+      # `npm test` existed and nothing invoked it — not this file, not the
+      # 75-guard verify:core chain (vitest is unreachable by expanding every
+      # `npm run` edge from it). MP-436 had shipped four new tests into that
+      # suite the day before; nothing would ever have run them.
+      #
+      # NOT added to the verify:core npm chain on purpose: that chain is what
+      # .husky/pre-commit runs, and loading the suite onto every local commit
+      # is how a gate trains operators to reach for --no-verify. Same
+      # reasoning that moved check:tsc-error-count to CI-only on 2026-08-11.
+      #
+      # Its own job since 2026-12-02 (it was its own step before that, for the
+      # same reason): a broken test reports as soon as the suite finishes
+      # instead of behind the type-checker, and is attributable on sight.
+      - name: Run unit tests (vitest, 999 tests / 100 files)
+        # Tee'd so a failing test is named in an annotation by the failure
+        # step (2026-10-28). The explicit bash shell runs with pipefail, so
+        # the step's verdict is the suite's, not tee's.
+        shell: bash
+        run: npm test 2>&1 | tee vitest.log
+
+      - name: Post failure summary
+        if: failure()
+        shell: bash
+        run: |
+          node scripts/annotate-verify-failures.mjs vitest.log || true
+          echo "::error::The unit tests FAILED on ${{ github.sha }}. Each failing test is named in an annotation on this job. Reproduce with 'npm test' on Node 20, the version this job pins."
+
+  visual-sql:
+    runs-on: ubuntu-latest
+    env:
+      # This fixture models the old course-gated workspace policy. A moving PR
+      # base would eventually load the new policy and invalidate that comparison.
+      GALAXY_STARTUP_BASE: f5de63ce7117d1a9c40e12a161e8d603c35889fc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch historical startup comparison source
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "$GALAXY_STARTUP_BASE"
+          git cat-file -e "${GALAXY_STARTUP_BASE}^{commit}"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -88,36 +186,33 @@ jobs:
         shell: bash
         run: |
           referral_sql_runtime="$(mktemp -d "$RUNNER_TEMP/referral-sql.XXXXXX")"
-          npm install --prefix "$referral_sql_runtime" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+          npm install --prefix "$referral_sql_runtime" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.3
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-recruiting-license-filter.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-workday-policy-reads.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-galaxy-referral-link-origin.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-personal-task-canonical.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-team-contact-lookup.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-pool-context.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-manager-held-phones.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-pool-hold-cache.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-waste-rule.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-agent-ip-production.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-deal-lead-origin.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-deal-proof.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-access-no-training-wall.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-put-back-fresh-count.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-readymode-lock-unlicensed.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-versioned-social-review.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-training-canonical-access.mjs
+          node scripts/tests/free-sales-course.mjs "$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js"
+          node scripts/tests/galaxy-orientation.mjs "$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js"
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-inactive-recovery-history.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-deal-coverage-review.mjs
-
-      # MP-437: the 999-test vitest suite ran in NO workflow until 2026-09-05.
-      # `npm test` existed and nothing invoked it — not this file, not the
-      # 75-guard verify:core chain (vitest is unreachable by expanding every
-      # `npm run` edge from it). MP-436 had shipped four new tests into that
-      # suite the day before; nothing would ever have run them.
-      #
-      # Deliberately its OWN step, ahead of verify:core: it costs ~45s against
-      # verify:core's multi-minute chain (check:tsc-error-count alone measures
-      # 881s locally), so a broken test reports in under a minute instead of
-      # behind the type-checker, and a failure here is attributable on sight
-      # rather than buried in a 75-check log.
-      #
-      # NOT added to the verify:core npm chain on purpose: that chain is what
-      # .husky/pre-commit runs, and loading another ~45s onto every local
-      # commit is how a gate trains operators to reach for --no-verify. Same
-      # reasoning that moved check:tsc-error-count to CI-only on 2026-08-11.
-      - name: Run unit tests (vitest, 999 tests / 100 files)
-        # Tee'd for the same reason as verify:core below: a failing test is
-        # named in an annotation by the failure step (2026-10-28).
-        shell: bash
-        run: npm test 2>&1 | tee vitest.log
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-dashboard-assisted-policies.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-drop-agent-memory.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-mirrored-split-ap.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-posted-ethos-policy-review.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-slack-not-taken-privacy.mjs
 
       - name: Install Chromium for synthetic visual checks
         run: npx playwright install --with-deps chromium
@@ -134,7 +229,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Run verify:core (full roster, every failure reported)
+      - name: Post failure summary
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error::The SQL behavior fixtures or the synthetic visual checks FAILED on ${{ github.sha }}. The step that failed is marked in this job. The SQL fixtures are the seven scripts/test-*.mjs files this job runs against an isolated PostgreSQL; the visual checks are 'node scripts/visual-qa/run.mjs', and their screenshots are in this run's galaxy-visual-qa artifact."
+
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      # MP-421: verify:core runs the edge-function Deno tests
+      # (check:deno-tests). That check FAILS rather than skips when deno is
+      # absent -- a test runner that no-ops when its runtime is missing is the
+      # guard-run-by-nothing it was written to end -- so this step is
+      # load-bearing, not convenience.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Run verify:core (guards shard, every failure reported)
         # Mirrors the local pre-commit hook chain so a --no-verify or
         # fresh-clone-without-prepare push still gets caught on origin.
         # MP-456: the non-masking entry. `verify:core` is an && chain, so it
@@ -145,6 +268,10 @@ jobs:
         # Graded by check:verify-core-nonmasking; do not revert this to the
         # raw chain, that guard will fail the build if you do.
         #
+        # `--shard guards` is every link of that roster except the ones
+        # another shard takes (today: check:deno-typecheck, in the edge-types
+        # job). This is the shard that runs check:tsc-error-count.
+        #
         # The output is tee'd to verify-core.log so the failure step below can
         # turn every red link into its own annotation (2026-10-28: PR #46 went
         # red for hours and the only annotation said "read the log", while the
@@ -153,11 +280,69 @@ jobs:
         # verify:core's, not tee's. check:verify-core-nonmasking and
         # check-typecheck-authority both read this one line.
         shell: bash
-        run: npm run verify:core:all 2>&1 | tee verify-core.log
+        run: npm run verify:core:all -- --shard guards 2>&1 | tee verify-core.log
 
       - name: Post failure summary
         if: failure()
         shell: bash
         run: |
-          node scripts/annotate-verify-failures.mjs verify-core.log vitest.log || true
+          node scripts/annotate-verify-failures.mjs verify-core.log || true
           echo "::error::verify:core FAILED on ${{ github.sha }}. Read WHICH check failed in the log above before assuming a bypass. If it was check:tsc-error-count, pre-commit could NOT have caught it: since 2026-08-11 the type-check runs ONLY here, because locally it costs 881s (measured) and a 15-minute hook was training operators to abandon commits mid-gate. Reproduce it with 'npm run check:tsc-error-count' and budget ~15 minutes. For any OTHER check in the chain, .husky/pre-commit would have caught it before push if active — confirm core.hooksPath is set to .husky (run 'npm install' once after clone to auto-activate via the prepare script), then re-run that check locally."
+
+  edge-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      # check:deno-typecheck FAILS rather than skips when deno is absent, for
+      # the same reason check:deno-tests does (see the guards job).
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Run verify:core (edge-types shard, the edge-function type-check)
+        # The one link of verify:core that leaves the guards shard:
+        # check:deno-typecheck compiles every edge function and was 223-285 s
+        # of the old single job. It has no ordering dependency on the rest of
+        # the chain, so it runs beside it. Same runner, same tee, same
+        # pipefail shell as the guards job.
+        shell: bash
+        run: npm run verify:core:all -- --shard edge-types 2>&1 | tee verify-core.log
+
+      - name: Post failure summary
+        if: failure()
+        shell: bash
+        run: |
+          node scripts/annotate-verify-failures.mjs verify-core.log || true
+          echo "::error::The edge-function type-check (check:deno-typecheck) FAILED on ${{ github.sha }}. It runs only in CI, so pre-commit could not have caught it; its own output is in the annotation on this job. Reproduce with 'npm run check:deno-typecheck' (it compiles every edge function and takes minutes). If it reports COULD NOT TYPE-CHECK, a remote import could not be fetched: re-run this job."
+
+  # The one required check. It runs no test itself: it reads the result of
+  # every job above and passes only when each is exactly "success". See READ
+  # THIS BEFORE EDITING THE verify JOB at the top of this file.
+  verify:
+    if: always()
+    needs:
+      - unit-tests
+      - visual-sql
+      - guards
+      - edge-types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Require every job above to have succeeded
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: node scripts/verify-gate.mjs

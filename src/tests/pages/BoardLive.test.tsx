@@ -2,7 +2,7 @@
  * The postable board (/board, src/pages/BoardLive.tsx), OVERHAUL-leaderboards 2026-10-29.
  *
  * Pinned: it reads the same team board as the Leaderboard; the $5,000 rule is printed under the
- * title so it is in every screenshot; Team sales and Policies are the sum of exactly the rows on
+ * title so it is in every screenshot; The team award adds the $10,000 bonus to the ranked sales. Policies count the rows on
  * it; the income estimate is shown only to a viewer the server sent it to for every row (Sam),
  * never to an agent; no lead spend; ?m=-1 is last month; the board is closed to logins that are
  * not active agents.
@@ -21,6 +21,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args: Record<string, unknown> = {}) => {
       db.calls.push({ fn, args });
+      if (fn === "galaxy_recognition_total") return Promise.resolve({ data: {amount:89609, deals:47}, error:null });
       if (fn === "leaderboard_team_board") return Promise.resolve({ data: db.board, error: null });
       return Promise.resolve({ data: null, error: null });
     },
@@ -34,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     removeChannel: () => {},
   },
 }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "viewer" } }) }));
 vi.mock("@/lib/celebrate", () => ({ celebrate: vi.fn(() => Promise.resolve()), prefersReducedMotion: () => true }));
 
 import BoardLive from "@/pages/BoardLive";
@@ -77,14 +78,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("BoardLive", () => {
-  it("prints the $5,000 rule under the title and adds up exactly the rows shown", async () => {
+  it("opens on today and shows real team production", async () => {
     renderBoard();
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
-    expect(screen.getByText("Ranked: agents with $5,000 or more in October.")).toBeInTheDocument();
-    const totals = screen.getByText("Team sales").closest("dl") as HTMLElement;
-    expect(within(totals).getByText("$79,609")).toBeInTheDocument();
-    expect(within(totals).getByText("47")).toBeInTheDocument();
-    expect(within(totals).getByText("$47,766")).toBeInTheDocument();
+    expect(screen.getByText("Ranked by today’s posted annual premium.")).toBeInTheDocument();
+    expect(db.calls.find((c) => c.fn === "leaderboard_team_board")?.args).toEqual({ p_start: "2026-10-29", p_end: "2026-10-30" });
+    const totals = await screen.findByRole("region", {name:"Team production"});
+    expect(await within(totals).findByText("$89,609.00")).toBeInTheDocument();
+    expect(screen.queryByText(/team bonus|includes.*10,000/i)).toBeNull();
+    expect(document.body).not.toHaveTextContent(/\bpoints?\b/i);
+    expect(within(totals).queryByText(/Team deals|Recognition total/)).toBeNull();
+    expect(screen.queryByText("$47,766")).not.toBeInTheDocument();
     expect(screen.getByText("3 cheers")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/lead spend/i);
     expect(screen.getByText(/Jontay Taylor leads · next milestone \$45,000/)).toBeInTheDocument();
@@ -94,7 +98,7 @@ describe("BoardLive", () => {
     db.board = payload(false);
     renderBoard();
     await screen.findByText("Jontay Taylor");
-    expect(screen.getByText("Est. earnings")).toBeInTheDocument();
+    expect(screen.queryByText("Est. earnings")).not.toBeInTheDocument();
     expect(screen.getAllByText("Est. income")).toHaveLength(2);
     expect(screen.getByText(/Estimated income uses 80%/)).toBeInTheDocument();
     expect(screen.getByText("$33,046")).toBeInTheDocument();

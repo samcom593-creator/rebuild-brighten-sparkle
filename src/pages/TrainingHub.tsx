@@ -24,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonalTrainingBreakdown } from "@/components/training/PersonalTrainingBreakdown";
 import { TrainingWorkspaceNav } from "@/components/training/TrainingWorkspaceNav";
+import { VideoLibraryTab } from "@/components/training/VideoLibraryTab";
 import { TrainingLeaderPanel } from "@/components/training/TrainingLeaderPanel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +61,7 @@ import { MyCallRecordings } from "@/components/calltraining/MyCallRecordings";
  * hub_course_progress instead of the legacy site's localStorage-by-typed-email.
  */
 
-type HubTab = "personal" | "path" | "calls" | "objections" | "recordings" | "library" | "audit" | "team";
+type HubTab = "personal" | "path" | "videos" | "calls" | "objections" | "recordings" | "library" | "audit" | "team";
 
 const LIBRARY_FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "All" },
@@ -169,9 +170,9 @@ export default function TrainingHub() {
   // "courses" was its own tab; courses now sit under My training, so old links land there.
   const rawTab = searchParams.get("tab") || "";
   const requestedTab = rawTab === "courses" ? "path" : rawTab;
-  const legalTabs = ["personal", "path", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
+  const legalTabs = ["personal", "path", "videos", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
   const tab = (legalTabs.includes(requestedTab) ? requestedTab : "path") as HubTab;
-  const { data, isLoading, isError, refetch, isRefetching } = useHubData(tab !== "personal");
+  const { data, isLoading, isError, refetch, isRefetching } = useHubData(tab !== "personal" && tab !== "videos");
   const setTab = (next: string) => {
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -245,13 +246,14 @@ export default function TrainingHub() {
   const quickLinks = useMemo(
     () =>
       (data?.quickLinks ?? []).filter(
-        (l) => !/\/admin\/?$/.test(l.href) || isAdmin || isManager,
+        // Sam 2026-12-09: no dialer links or how-to here while the dialer is being replaced.
+        (l) => (!/\/admin\/?$/.test(l.href) || isAdmin || isManager) && !/readymode|dialer/i.test(`${l.label} ${l.href}`),
       ),
     [data, isAdmin, isManager],
   );
 
   return (
-    <div className="page-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 sm:px-6">
+    <div className="training-screen page-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 sm:px-6">
       {/* Staff run six training views; an agent has one center, so the second strip of links is noise for them. */}
       {(isLeader || isVa) && <TrainingWorkspaceNav />}
       <PageHeader
@@ -281,6 +283,10 @@ export default function TrainingHub() {
           <TabsTrigger value="path" className="gap-1.5">
             <ListChecks className="h-4 w-4" />
             Start here
+          </TabsTrigger>
+          <TabsTrigger value="videos" className="gap-1.5">
+            <Video className="h-4 w-4" />
+            Videos
           </TabsTrigger>
           <TabsTrigger value="personal">My progress</TabsTrigger>
           <TabsTrigger value="audit">My call audit</TabsTrigger>
@@ -312,6 +318,10 @@ export default function TrainingHub() {
           <TrainingJourney onOpenTab={setTab} callsAvailable={callsAvailable} />
         </TabsContent>
 
+        <TabsContent value="videos">
+          {tab === "videos" && <VideoLibraryTab onOpenTab={setTab} />}
+        </TabsContent>
+
         <TabsContent value="personal">
           {tab === "personal" && <PersonalTrainingBreakdown progress={progressRows} />}
         </TabsContent>
@@ -337,7 +347,7 @@ export default function TrainingHub() {
             <HubUnreachable refetch={refetch} isRefetching={isRefetching} />
           ) : (
             <div className="space-y-8">
-              <LibraryTab items={libraryItems} />
+              <LibraryTab key={searchParams.get("q")} items={libraryItems} initialQuery={searchParams.get("q") ?? ""} />
               {courses.length > 0 && (
                 <section className="space-y-3">
                   <h2 className="text-sm font-bold uppercase tracking-wide text-muted-foreground">Courses</h2>
@@ -480,9 +490,9 @@ function CoursesTab({
 
 /* ── Library ────────────────────────────────────────────────────────────── */
 
-function LibraryTab({ items }: { items: HubResource[] }) {
+function LibraryTab({ items, initialQuery }: { items: HubResource[]; initialQuery: string }) {
   const [filter, setFilter] = useState("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
 
   const filterCounts = useMemo(() => {
     const c: Record<string, number> = { all: items.length };

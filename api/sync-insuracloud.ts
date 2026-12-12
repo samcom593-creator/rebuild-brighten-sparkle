@@ -96,6 +96,28 @@ export default async function handler(req: any, res: any) {
 
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (process.env.VERCEL_ENV === "preview") {
+    return res.status(403).json({ ok: false, code: "PREVIEW_ISOLATED", error: "InsuraCloud sync is unavailable in previews." });
+  }
+
+  const authorization = req.headers?.authorization;
+  if (typeof authorization !== "string" || !/^Bearer\s+\S+$/i.test(authorization)) {
+    return res.status(401).json({ ok: false, error: "Sign in to Galaxy." });
+  }
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const apiKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !apiKey) return res.status(503).json({ ok: false, error: "Workspace access is temporarily unavailable." });
+  try {
+    const access = await fetch(new URL("/rest/v1/rpc/galaxy_workspace_admitted", url), {
+      method: "POST", headers: { apikey: apiKey, authorization, "Content-Type": "application/json" },
+      body: "{}", signal: AbortSignal.timeout(5000),
+    });
+    if (access.status === 401 || access.status === 403) return res.status(access.status).json({ ok: false, error: "Workspace access is required." });
+    if (!access.ok) throw new Error("Access check unavailable");
+    if (await access.json() !== true) return res.status(403).json({ ok: false, error: "Workspace access is required." });
+  } catch {
+    return res.status(503).json({ ok: false, error: "Workspace access is temporarily unavailable." });
+  }
 
   const {
     deal_id,

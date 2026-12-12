@@ -1,0 +1,79 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.918
+Sign in with the ReadyMode login assigned to you.
+
+00:00:02.033 --> 00:00:02.950
+Start on Break.
+
+00:00:03.065 --> 00:00:06.306
+Select the headset you intend to use in your browser and allow microphone access.
+
+00:00:06.420 --> 00:00:07.528
+Look at Phone Status.
+
+00:00:07.643 --> 00:00:08.810
+It needs to say Connected.
+
+00:00:08.924 --> 00:00:11.762
+Make a microphone test so you know the correct device is picking up sound.
+
+00:00:11.877 --> 00:00:15.141
+Plugging the headphones in tells you very little about which microphone the browser selected.
+
+00:00:15.500 --> 00:00:16.972
+Check that you are assigned to the right queue.
+
+00:00:17.087 --> 00:00:20.052
+Click the dialer status at the top if you need to review your queue availability.
+
+00:00:20.167 --> 00:00:22.365
+Move from Break to Ready when you can take a live conversation.
+
+00:00:22.480 --> 00:00:23.482
+Watch the countdown.
+
+00:00:23.597 --> 00:00:25.368
+Background Dialing means the dialer is working.
+
+00:00:25.483 --> 00:00:27.019
+Keep your headset on and the script open.
+
+00:00:27.134 --> 00:00:29.928
+When a call connects, read the lead details and listen before moving forward.
+
+00:00:30.300 --> 00:00:33.306
+If Phone Status drops or you get a phone connection error, go back to Break first.
+
+00:00:33.421 --> 00:00:36.173
+Open the wrench beside Phone Status and run the phone network test.
+
+00:00:36.288 --> 00:00:40.490
+Check the microphone permission, refresh once, and watch the status go from Initialized to Connecting to Connected.
+
+00:00:40.605 --> 00:00:41.629
+Then return to Ready.
+
+00:00:41.744 --> 00:00:44.467
+If it still fails, give your manager the error message and the time it occurred.
+
+00:00:44.833 --> 00:00:46.497
+Record the outcome before taking the next call.
+
+00:00:46.612 --> 00:00:49.087
+A requested callback gets the agreed date, time and time zone.
+
+00:00:49.202 --> 00:00:51.527
+A missed connection gets the matching unsuccessful-call result.
+
+00:00:51.642 --> 00:00:53.774
+An explicit request to stop contact gets Do Not Call.
+
+00:00:53.889 --> 00:00:56.385
+Confirm the result so the system can return to background dialing.
+
+00:00:56.500 --> 00:00:57.780
+When you step away, select Break.
+
+00:00:57.895 --> 00:00:59.723
+At the end of the shift, sign out to release your seat.

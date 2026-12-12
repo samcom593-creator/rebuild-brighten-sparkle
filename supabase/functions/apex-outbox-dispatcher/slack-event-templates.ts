@@ -15,6 +15,7 @@
 //     (policyholder) names, phones, emails and dates of birth are never read,
 //     so even a payload that smuggles them cannot reach a channel.
 
+import { leaderboardAward } from "./leaderboard-score.ts";
 import { type DealBoard, slackDealBoard } from "./daily-deal-board.ts";
 
 export const SLACK_TEMPLATED_EVENT_TYPES = [
@@ -25,6 +26,8 @@ export const SLACK_TEMPLATED_EVENT_TYPES = [
   "deal.posted",
   "policy.status_changed",
   "policy.chargeback",
+  "deal.commission_paid",
+  "deal.policy_issued",
   "free_leads.weekly_summary",
   "production.personal_record",
   "recruiting.bounty_qualified",
@@ -154,6 +157,8 @@ export function renderSlackEventText(
     return `Contracting intake received: *${agent}*${npnSuffix}\n<${url}|Open contracting operations>`;
   }
 
+  if (eventType === "deal.commission_paid") return "A commission payment was recorded for your submitted deal. <https://galaxyfinancial.org/dashboard/finances|Open your finances>";
+  if (eventType === "deal.policy_issued") return "The carrier marked your submitted policy active. <https://galaxyfinancial.org/dashboard/finances|Open your policy book>";
   if (eventType === "policy.status_changed" || eventType === "policy.chargeback") {
     // Allowlist only: never render policyholder names, raw status or reasons.
     const agent = text(p.agentName, "Unmapped agent");
@@ -276,17 +281,24 @@ export function renderSlackEventText(
   }
 
   if (eventType === "leaderboard.weekly") {
-    // reads: weekLabel, entries[{ firstName, alp }] (top 5), openUrl.
+    // New weekly snapshots carry the whole ranked team total and count before the top-five cut.
     const week = slackText(p.weekLabel, 40);
-    const entries = Array.isArray(p.entries) ? p.entries.slice(0, 5) : [];
-    const lines = entries.map((raw, i) => {
+    const entries = Array.isArray(p.entries) ? p.entries : [];
+    const lines = entries.slice(0, 5).map((raw, i) => {
       const e = (raw ?? {}) as Record<string, unknown>;
       const medal = LEADERBOARD_MEDALS[i] ?? `${i + 1}.`;
-      return `${medal} ${firstNameOnly(e.firstName, "Galaxy producer")} — ${usd(e.alp)}`;
+      return `${medal} ${firstNameOnly(e.firstName, "Galaxy producer")}${typeof e.alp === "number" ? " · " + e.alp.toLocaleString("en-US", { style: "currency", currency: "USD" }) + " AP" : ""}`;
     });
     const body = lines.length ? lines.join("\n") : "No posted production this week.";
+    // An older queued event only contains the displayed producers, rounded per rep.
+    // Label that subtotal explicitly when the original snapshot hit its five-row cap.
+    const complete = typeof p.teamAP === "number" && typeof p.agentCount === "number";
+    const score = complete
+      ? leaderboardAward(Number(p.teamAP), Number(p.agentCount), "week").summary
+      : leaderboardAward(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length, "week").summary
+          .replace("Team production", entries.length === 5 ? "Top 5 production" : "Team production");
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.productionDashboard);
-    return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n<${url}|Open production dashboard>`;
+    return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n${score}\n<${url}|Open production dashboard>`;
   }
 
   if (eventType === "free_leads.weekly_summary") {

@@ -21,6 +21,8 @@
 //
 // supabase-js is pinned to 2.90.1 like submit-contracting-intake: that is the dependency graph proven alive in
 // production; 2.50.0 is dead at boot on this project (esm.sh resolves transitive deps at request time).
+import { workspaceDenial } from "../_shared/workspace-access.ts";
+import { validReleaseAnswer } from "../_shared/carrier-releases.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
 import { honeypotResponseBody, isHoneypotTripped, rateLimitVerdict } from "../_shared/intake-guard.ts";
@@ -32,7 +34,7 @@ const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const MAX_ROWS = 200;
 const MGN_HOST = /^https:\/\/(www\.)?mgnagenthub\.com(\/|$)/;
 const PUBLIC_ACTIONS = new Set(["resolve", "join"]);
-const USER_ACTIONS = new Set(["actor", "verdict", "submit", "update", "mgn_link", "downlines", "refresh_sheet"]);
+const USER_ACTIONS = new Set(["actor", "verdict", "submit", "update", "mgn_link", "downlines", "refresh_sheet", "confirm_hub"]);
 
 type Row = Record<string, unknown>;
 type Verdict = Record<string, unknown> & { ok?: boolean; verdict?: string };
@@ -125,6 +127,13 @@ Deno.serve(async (req) => {
   if (!body || typeof body !== "object") return errorResponse("A JSON body is required", 400, "VALIDATION_ERROR");
   const action = String(body.action ?? "").trim();
   if (!PUBLIC_ACTIONS.has(action) && !USER_ACTIONS.has(action)) return errorResponse("Unknown action", 400, "VALIDATION_ERROR");
+  // The hiring link (/contract/:slug) is opened by recruits who have no Galaxy login. The workspace gate (#228,
+  // 2026-12-04) ran before this line and refused every one of them with "Sign in to Galaxy" until 2026-12-09.
+  // Only the two public actions skip it; every signed-in action is still gated.
+  if (!PUBLIC_ACTIONS.has(action)) {
+    const denied = await workspaceDenial(req);
+    if (denied) return denied;
+  }
 
   // deno-lint-ignore no-explicit-any
   const sb: any = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
@@ -180,9 +189,10 @@ Deno.serve(async (req) => {
       return jsonResponse({ ok: true, intake_id: intakeId, agent_id: agentId, parked: true, next: "licensing", manager_name: t.manager_name });
     }
 
-    const { data: v, error: vError } = await sb.rpc("submit_downline_contracting", {
-      p: { ...row, actor_agent_id: managerId, license_attested: true, eo_attested: false, source: "one_link", request_type: row.request_type ?? "contracting" },
-      p_dry_run: false,
+    if (!validReleaseAnswer(body)) return errorResponse("Answer the release question and list each carrier.", 400, "VALIDATION_ERROR");
+    const { data: v, error: vError } = await sb.rpc("submit_contract_join", {
+      p: { ...fields, actor_agent_id: managerId, license_attested: true, eo_attested: false, source: "one_link",
+        request_type: body.needs_release === true ? "transfer" : "contracting", needs_release: body.needs_release, release_carriers: body.release_carriers },
     });
     if (vError) return errorResponse("Not saved. Try again.", 503, "SAVE_FAILED");
     const verdict = (v ?? {}) as Verdict;
@@ -255,8 +265,13 @@ Deno.serve(async (req) => {
     return jsonResponse(v, v.ok ? 200 : 400);
   }
 
+  if (action === "confirm_hub") {
+    const { error } = await user.rpc("confirm_contract_hub_profile", { p_agent: body.agent_id, p_hub: body.hub_id, p_status: body.status });
+    if (error) return errorResponse(error.code === "23505" ? "This MGN profile is already linked to another agent." : "Profile verification could not be saved.", 400, "CHECK_FAILED");
+    return jsonResponse({ ok: true });
+  }
   if (action === "downlines") {
-    const { data, error } = await user.rpc("my_contracting_downlines");
+    const { data, error } = await user.rpc("contracts_workspace");
     if (error) return errorResponse(redact(error.message), 503, "BOARD_UNAVAILABLE");
     return jsonResponse({ ok: true, rows: data ?? [] });
   }

@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { Resend } from "https://esm.sh/resend@2.0.0";
@@ -25,7 +26,7 @@ const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
 const resend = resendApiKey ? gateResend(new Resend(resendApiKey)) : null;
 
 const APPLY_URL = "https://galaxyfinancial.org/apply";
-const CALENDLY_URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const CALENDLY_URL = SCHEDULING_LINKS.licensed;
 const ADMIN_EMAIL = "info@kingofsales.net";
 
 function sanitizeHtml(str: string | null | undefined): string {

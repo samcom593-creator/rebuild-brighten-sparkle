@@ -11,6 +11,7 @@
 // all succeeded, and partial_success=true when some succeeded and some
 // failed. Caller (the cron workflow + dashboards) can distinguish a hard
 // outage from a single misconfigured agent.
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -140,6 +141,8 @@ Deno.serve(async (req) => {
   if (presented && validTokens.includes(presented)) {
     authedAs = "bot";
   } else if (presented) {
+    const denied = await workspaceDenial(req);
+    if (denied) return denied;
     const { data: userData } = await supabase.auth.getUser(presented);
     if (userData?.user) authedAs = "user";
   }

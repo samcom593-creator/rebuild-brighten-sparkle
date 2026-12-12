@@ -17,3 +17,14 @@ export const CONTRACTING_LINK_URL = MGN_CONTRACTING_URL;
 export const CONTRACTING_PROFILE_PATH = "/dashboard/contracting-profile";
 export const CONTRACTING_PROFILE_URL = `https://galaxyfinancial.org${CONTRACTING_PROFILE_PATH}`;
 export const RETIRED_CONTRACTING_INTAKE_PATH = "/start-contracting";
+
+/** A manager referral or the default hub. Never send a Galaxy credential to the external site. */
+export function safeMgnUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && !url.username && !url.password && /^(www\.)?mgnagenthub\.com$/.test(url.host) ? url.href : null;
+  } catch { // empty-catch-allow:url-parse-guard
+    return null;
+  }
+}

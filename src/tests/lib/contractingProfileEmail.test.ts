@@ -26,15 +26,15 @@ describe("the contracting profile email", () => {
     expect(CONTRACTING_PROFILE_SUBJECT).toBe("Complete your contracting profile");
   });
 
-  it("has the exact body: the MGN hub first, the five fields, the links, the not-contracted-yet sentence and the team sign-off", () => {
+  it("has the exact body: the Galaxy form first, the release question, the links, the not-contracted-yet sentence and the team sign-off", () => {
     expect(contractingProfileEmailText("Ana")).toBe([
       "Hi Ana,",
       "",
-      `Carrier contracting runs through the MGN Agent Hub. Start here: ${EDGE_MGN_URL}`,
-      "",
-      "Then complete your contracting profile with your NPN number, first name, last name, email address, and resident state.",
-      "",
       `Complete contracting profile: ${EDGE_URL}`,
+    "",
+    "Enter your NPN number, first name, last name, email address, and resident state. List any carriers you need releases from.",
+    "",
+    `After you save, you will continue to the MGN Agent Hub. Return to MGN: ${EDGE_MGN_URL}`,
       "",
       "Our team will use this information to coordinate your contracting through the MGN Agent Hub and record verified contract receipts on your profile.",
       "",
@@ -57,7 +57,7 @@ describe("the contracting profile email", () => {
     const html = contractingProfileEmailHtml('<b>Ana</b> & "Co"');
     expect(html).toContain("Hi &lt;b&gt;Ana&lt;/b&gt; &amp; &quot;Co&quot;,");
     expect(html.match(/<a /g)).toHaveLength(2);
-    expect(html).toContain(`<a href="${EDGE_MGN_URL}">Start contracting in the MGN Agent Hub</a>`);
+    expect(html).toContain(`<a href="${EDGE_MGN_URL}">Return to the MGN Agent Hub</a>`);
     expect(html).toContain(`<a href="${EDGE_URL}">Complete contracting profile</a>`);
     expect(html).toContain(NOT_CONTRACTED_YET);
     expect(html).toContain(CONTRACTING_TEAM_NAME);

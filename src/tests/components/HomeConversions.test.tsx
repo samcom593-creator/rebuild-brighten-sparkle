@@ -81,7 +81,7 @@ describe("HomeConversions", () => {
     expect(rpc).toHaveBeenCalledWith("home_conversion_people_range", { p_start: range.start, p_end: range.end });
     expect(rpc).toHaveBeenCalledTimes(1);
     const activity = screen.getByRole("region", { name: "Recruiting activity" });
-    expect(activity).toHaveTextContent("Daily counts · Phoenix time");
+    expect(activity).toHaveTextContent("By day · Oct 28");
     expect(activity.querySelector('[data-kind="applied"]')).not.toBeNull();
     fireEvent.click(within(activity).getByText("View counts by date"));
     const rows = within(within(activity).getByRole("table")).getAllByRole("row");

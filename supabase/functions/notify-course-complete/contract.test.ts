@@ -23,6 +23,7 @@ function stageClient(reply: { data: unknown; error: unknown }, calls: unknown[])
   const chain = {
     update(value: unknown) { calls.push(["update", value]); return chain; },
     eq(key: string, value: string) { calls.push(["eq", key, value]); return chain; },
+    is(key: string, value: unknown) { calls.push(["is", key, value]); return chain; },
     select(value: string) { calls.push(["select", value]); return chain; },
     single() { return Promise.resolve(reply); },
   };
@@ -31,8 +32,8 @@ function stageClient(reply: { data: unknown; error: unknown }, calls: unknown[])
 
 Deno.test("field training stage requires a matching saved row before continuation", async () => {
   const calls: unknown[] = [];
-  await confirmFieldTrainingStage(stageClient({ data: { id: "canonical", onboarding_stage: "in_field_training" }, error: null }, calls), "canonical");
-  equal(calls, [["from", "agents"], ["update", { onboarding_stage: "in_field_training" }], ["eq", "id", "canonical"], ["select", "id, onboarding_stage"]]);
+  await confirmFieldTrainingStage(stageClient({ data: { id: "canonical", onboarding_stage: "in_field_training" }, error: null }, calls), "canonical", "training_online");
+  equal(calls, [["from", "agents"], ["update", { onboarding_stage: "in_field_training" }], ["eq", "id", "canonical"], ["eq", "onboarding_stage", "training_online"], ["is", "first_deal_at", null], ["select", "id, onboarding_stage"]]);
 });
 
 Deno.test("write error, zero rows, wrong row or unconfirmed stage cannot produce success", async () => {
@@ -44,7 +45,7 @@ Deno.test("write error, zero rows, wrong row or unconfirmed stage cannot produce
   ]) {
     let continued = false;
     let refusal: unknown;
-    try { await confirmFieldTrainingStage(stageClient(reply, []), "canonical"); continued = true; } catch (error) { refusal = error; }
+    try { await confirmFieldTrainingStage(stageClient(reply, []), "canonical", "training_online"); continued = true; } catch (error) { refusal = error; }
     equal(refusal instanceof Error, true);
     equal(continued, false);
   }

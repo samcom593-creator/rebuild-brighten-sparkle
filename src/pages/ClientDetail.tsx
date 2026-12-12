@@ -10,7 +10,10 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ClientCallWorkspace } from "@/components/clients/ClientCallWorkspace";
+import { usePipelineLive } from "@/hooks/usePipelineLive";
+import { SharedWith } from "@/components/clients/PipelineSharing";
+import { looseSupabase } from "@/lib/looseSupabase";
+import { ClientCallWorkspace, SharedCallSheet } from "@/components/clients/ClientCallWorkspace";
 import { ClientCallHistory } from "@/components/clients/ClientCallHistory";
 import { SoldCallPanel } from "@/components/clients/SoldCallPanel";
 import { SubmitDealDialog, type PostedDealReceipt } from "@/components/deals/SubmitDealDialog";
@@ -20,6 +23,9 @@ import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
 import { pipelineBackTo } from "@/lib/clientPipelineView";
 
 interface ClientRow {
+  can_manage: boolean;
+  jv_active: boolean;
+  writer_name: string | null;
   id: string;
   agent_id: string | null;
   insuracloud_pipeline_client_id: string | null;
@@ -161,22 +167,23 @@ export default function ClientDetail() {
   // Back returns to the My Pipeline list (and search) this client was opened from.
   const backTo = pipelineBackTo(useLocation().state);
   usePageTitle("Client Workspace · Galaxy");
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
+  usePipelineLive(user?.id, clientId);
   const queryClient = useQueryClient();
   const [prepOpen, setPrepOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const client = useQuery<ClientRow | null>({
-    queryKey: ["client-detail", clientId], enabled: !!clientId,
+    queryKey: ["client-detail", clientId, user?.id], enabled: !!clientId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("agentlink_clients").select("*").eq("id", clientId!).maybeSingle();
+      const { data, error } = await looseSupabase.from<ClientRow>("pipeline_visible_clients").select("*").eq("id", clientId!).maybeSingle();
       if (error) throw error;
       return data as unknown as ClientRow | null;
     },
   });
 
   const override = useQuery<ClientOverride | null>({
-    queryKey: ["client-detail-override", clientId], enabled: !!clientId,
+    queryKey: ["client-detail-override", clientId, user?.id], enabled: !!clientId,
     queryFn: async () => {
       const { data, error } = await supabase.from("client_pipeline_overrides" as never).select("stage_override, stage_changed_at, last_contact_date, next_action_date, callback_date, callback_time, schedule_overridden, communication_notes, reminder_notes").eq("client_id", clientId!).maybeSingle();
       if (error) throw error;
@@ -193,7 +200,7 @@ export default function ClientDetail() {
   const hasPolicyIdentity = Boolean(writerId && firstName?.trim() && lastName?.trim() && policyNumber?.trim());
   const hasContactIdentity = Boolean(clientFullName && birthDate && clientPhone && clientPhone.replace(/\D/g, "").length >= 10);
   const beneficiaries = useQuery<Beneficiary[]>({
-    queryKey: ["client-beneficiaries", clientId, writerId, pipelineId, clientFullName, birthDate, clientPhone],
+    queryKey: ["client-beneficiaries", clientId, user?.id, writerId, pipelineId, clientFullName, birthDate, clientPhone],
     enabled: historyOpen && Boolean(writerId && (pipelineId || hasContactIdentity)),
     queryFn: async () => {
       const writerBeneficiaries = () => supabase.from("agentlink_beneficiaries")
@@ -220,7 +227,7 @@ export default function ClientDetail() {
   // agentlink_contracts holds agents' carrier contracts (writing numbers), not client policies, so the
   // old read here returned 400 on every load. The client row carries its own policy number.
   const contracts = useQuery<Contract[]>({
-    queryKey: ["client-policies", clientId, writerId, clientFullName, policyNumber], enabled: historyOpen && hasPolicyIdentity,
+    queryKey: ["client-policies", clientId, user?.id, writerId, clientFullName, policyNumber], enabled: historyOpen && hasPolicyIdentity,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("v_production_unified")
@@ -242,7 +249,7 @@ export default function ClientDetail() {
   });
 
   const activity = useQuery<Activity[]>({
-    queryKey: ["client-pipeline-activity", clientId], enabled: historyOpen && !!clientId,
+    queryKey: ["client-pipeline-activity", clientId, user?.id], enabled: historyOpen && !!clientId,
     queryFn: async () => {
       const { data, error } = await supabase.from("client_pipeline_activity" as never).select("id, activity_type, body, metadata, created_at").eq("client_id", clientId!).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
@@ -272,8 +279,8 @@ export default function ClientDetail() {
     },
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["client-detail-override", clientId] }),
-        queryClient.invalidateQueries({ queryKey: ["client-pipeline-activity", clientId] }),
+        queryClient.invalidateQueries({ queryKey: ["client-detail-override", clientId, user?.id] }),
+        queryClient.invalidateQueries({ queryKey: ["client-pipeline-activity", clientId, user?.id] }),
         queryClient.invalidateQueries({ queryKey: ["client-pipeline-overrides"] }),
       ]);
     },
@@ -337,10 +344,10 @@ export default function ClientDetail() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {dncFlags.length > 0 && <Badge variant="destructive">{dncFlags.join(" · ")}</Badge>}
-            {c.phone && !c.do_not_call && <Button asChild size="sm" variant="outline"><a href={phoneHref(c.phone) ?? `tel:${c.phone}`} {...contactLinkProps(phoneHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "call_opened", p_activity_body: "Call opened from client workspace" })}><PhoneCall className="mr-1.5 h-4 w-4" /> Call</a></Button>}
-            {c.phone && !c.do_not_text && <Button asChild size="sm" variant="outline"><a href={smsHref(c.phone) ?? `sms:${c.phone}`} {...contactLinkProps(smsHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "sms_opened", p_activity_body: "SMS opened from client workspace" })}><MessageSquare className="mr-1.5 h-4 w-4" /> SMS</a></Button>}
+            {c.can_manage && c.phone && !c.do_not_call && <Button asChild size="sm" variant="outline"><a href={phoneHref(c.phone) ?? `tel:${c.phone}`} {...contactLinkProps(phoneHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "call_opened", p_activity_body: "Call opened from client workspace" })}><PhoneCall className="mr-1.5 h-4 w-4" /> Call</a></Button>}
+            {c.can_manage && c.phone && !c.do_not_text && <Button asChild size="sm" variant="outline"><a href={smsHref(c.phone) ?? `sms:${c.phone}`} {...contactLinkProps(smsHref(c.phone))} onClick={() => action.mutate({ p_activity_type: "sms_opened", p_activity_body: "SMS opened from client workspace" })}><MessageSquare className="mr-1.5 h-4 w-4" /> SMS</a></Button>}
             <Button asChild size="sm" variant="outline"><Link to="/dashboard/help?tab=desk&topic=case-design"><ReceiptText className="mr-1.5 h-4 w-4" /> Get case design help</Link></Button>
-            <SubmitDealDialog
+            {c.can_manage && <SubmitDealDialog
               title="Mark sold — post the deal"
               description="Posting the policy is what marks this client sold: it lands on production and sends the win to Discord and Slack."
               initialClient={{ id: c.id, firstName: c.first_name ?? "", lastName: c.last_name ?? "", phone: c.phone ?? "", dob: dateInput(c.date_of_birth) }}
@@ -348,23 +355,26 @@ export default function ClientDetail() {
               onPosted={markSoldFromDeal}
               secondaryAction={{ label: "Policy already posted elsewhere? Mark sold without posting", onClick: () => saveStage("SOLD") }}
               trigger={<Button size="sm" disabled={action.isPending}><CheckCircle2 className="mr-1.5 h-4 w-4" /> Mark Sold</Button>}
-            />
+            />}
           </div>
         </header>
 
         <div className="grid grid-cols-4 gap-1 border-b border-border px-4 py-3">
           {STAGES.map((item, index) => (
-            <button key={item.value} type="button" onClick={() => saveStage(item.value)} disabled={action.isPending} className={cn("min-h-10 rounded-full border px-2 py-1 text-[12px] font-semibold leading-tight transition-colors sm:text-xs", index === activeStage ? "border-primary bg-primary text-primary-foreground" : index < activeStage ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")}>{item.label}</button>
+            <button key={item.value} type="button" onClick={() => saveStage(item.value)} disabled={!c.can_manage || action.isPending} className={cn("min-h-10 rounded-full border px-2 py-1 text-[12px] font-semibold leading-tight transition-colors sm:text-xs", index === activeStage ? "border-primary bg-primary text-primary-foreground" : index < activeStage ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")}>{item.label}</button>
           ))}
         </div>
 
         <div className="grid min-h-[520px] gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_300px]">
           <main className="min-w-0 space-y-3">
-            <ClientCallWorkspace clientId={clientId!} values={c as unknown as Record<string, unknown>} />
+            {c.can_manage ? <>
+              <SharedWith clientId={c.id} userId={user?.id ?? ""} />
+              <ClientCallWorkspace key={`${user?.id}:${c.id}`} clientId={clientId!} values={c as unknown as Record<string, unknown>} />
+            </> : <SharedCallSheet writer={c.writer_name} values={c as unknown as Record<string, unknown>} />}
 
-            <ClientCallHistory key={clientId} clientId={clientId!} />
+            <ClientCallHistory key={clientId} clientId={clientId!} readOnly={!c.can_manage} />
 
-            <SoldCallPanel phone={c.phone} firstName={c.first_name} lastName={c.last_name} />
+            {c.can_manage && <SoldCallPanel phone={c.phone} firstName={c.first_name} lastName={c.last_name} />}
 
             <details className="rounded-md border border-border bg-card p-4" onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
               <summary className="cursor-pointer text-sm font-semibold">History and imported records</summary>

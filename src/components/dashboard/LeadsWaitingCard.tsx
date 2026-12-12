@@ -11,11 +11,23 @@ import { ArrowRight, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadsWaitingSummary, assignedPosSource } from "@/lib/myLeads";
+import { useLeadAccess } from "@/hooks/useLeadAccess";
 
 const leads = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
 
 export function LeadsWaitingCard() {
-  const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: () => fetchMyLeads(), staleTime: 30_000 });
+  const access = useLeadAccess();
+  const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: () => fetchMyLeads(), staleTime: 30_000,
+    enabled: access.data?.allowed === true });
+  if (access.isPending) return null;
+  if (access.isError) return <p role="status" className="rounded-lg border border-border/60 px-4 py-3 text-sm text-muted-foreground">
+    Lead access couldn’t be checked. <Link to="/dashboard/my-leads" className="font-medium text-primary hover:underline">Check Leads access</Link>.
+  </p>;
+  if (!access.data?.allowed) return <GlassCard className="space-y-2 border-primary/40 p-4">
+    <h2 className="text-base font-semibold">Get ready for Leads</h2>
+    <p className="text-sm text-muted-foreground">Complete your outstanding license verification and sales-course steps before opening Leads. You can keep using your workspace.</p>
+    <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/my-leads">Review Leads requirements</Link></Button>
+  </GlassCard>;
   if (q.isError) {
     return (
       <p role="status" className="rounded-lg border border-border/60 px-4 py-3 text-sm text-muted-foreground" data-testid="leads-waiting-error">

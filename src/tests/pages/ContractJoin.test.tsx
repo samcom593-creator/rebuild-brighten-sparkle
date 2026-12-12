@@ -22,6 +22,7 @@ function fill(licensed: boolean) {
   fireEvent.change(screen.getByLabelText("Legal last name (as on your licence)"), { target: { value: "Producer" } });
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "pat@example.com" } });
   fireEvent.change(screen.getByLabelText("Mobile"), { target: { value: "4145550100" } });
+  if (licensed) fireEvent.click(screen.getByLabelText("No releases needed"));
   if (licensed) fireEvent.change(screen.getByLabelText("NPN"), { target: { value: "1234567" } });
 }
 describe("public contracting join receipts", () => {
@@ -67,6 +68,15 @@ describe("public contracting join receipts", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
     expect(screen.getByLabelText("Email")).toHaveValue("pat@example.com");
   });
+  it("requires named carriers when a release is needed", async () => {
+    await mount(); fill(true); fireEvent.click(screen.getByLabelText("Yes, I need a release"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(join).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Which carriers/), { target: { value: "Ethos, AIG" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByText("Request receipt: receipt-1");
+    expect(join).toHaveBeenCalledWith("fixture-manager", expect.objectContaining({ needs_release: true, release_carriers: ["Ethos", "AIG"] }));
+  });
   it("requires an explicit license choice before making a request", async () => {
     await mount();
     expect(screen.getByLabelText("I hold a current life insurance license and the NPN above is mine.")).not.toBeChecked();
@@ -81,7 +91,8 @@ describe("public contracting join receipts", () => {
     expect(screen.getByText(/account setup needs attention/)).toBeInTheDocument();
     expect(screen.getByText(/Ethos submission is held for review/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue to MGN" })).toBeInTheDocument();
-    expect(screen.queryByText(/Taking you there in/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Your next step in MGN Agent Hub")).toHaveAttribute("autoplay");
+    expect(screen.getByText(/21 assigned courses/)).toBeInTheDocument();
     expect(join).toHaveBeenCalledWith("fixture-manager", expect.objectContaining({ license_status: "licensed", npn: "1234567" }));
   });
   it("directs an explicitly unlicensed person to licensing without claiming an Ethos submission", async () => {

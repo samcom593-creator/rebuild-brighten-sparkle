@@ -5,6 +5,7 @@
 // Skool posting an explicit manual action instead of reporting false success.
 
 // deno-lint-ignore-file no-explicit-any
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import {
   FAILURE_OVERWRITABLE_STATES,
@@ -19,10 +20,11 @@ import { renderSlackEventText } from "./slack-event-templates.ts";
 import { firstDealEmail } from "./daily-deal-board.ts";
 import { renderHireEmail } from "./hire-email-template.ts";
 import { policySlackTarget } from "./slack-policy-routing.ts";
+import { checkDiscordNotificationReceipt, DiscordReceiptMissingError } from "../_shared/discord-message-receipt.ts";
 import { nanpRefusalReason, nanpTenDigits } from "../_shared/nanp-phone.ts";
 import { DEPARTED_AGENT_COLUMNS, isDepartedAgent } from "../_shared/departed.ts";
 import { dropOwnerMuted, loadOwnerMute } from "../_shared/owner-mute.ts";
-import { RECRUIT_REPLY_TO } from "../_shared/reply-to.ts";
+import { OWNER_INBOX, RECRUIT_REPLY_TO } from "../_shared/reply-to.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -422,6 +424,7 @@ async function callDiscordNotify(body: Record<string, unknown>, label: string): 
       `Discord webhook is dead (HTTP ${String(response.http_status ?? "?")}, code ${String(response.discord_code ?? "?")}); ${label} skipped`,
     );
   }
+  checkDiscordNotificationReceipt(response);
   if (response.ok === false || response.error) {
     throw new Error(`discord-webhook-notify: ${String(response.error ?? "reported failure")}`);
   }
@@ -753,7 +756,7 @@ async function deliverSlack(sb: any, event: any): Promise<DispatchResult> {
     if (!token) continue;
 
     const targetChannelId = await policySlackTarget(
-      sb, event.event_type, event.payload ?? {}, workspace.id, channel.purpose, channel.channel_id,
+      sb, event.event_type, event.payload ?? {}, workspace.id, channel.purpose, channel.channel_id, event.aggregate_id,
     );
     if (!targetChannelId) continue;
 
@@ -954,6 +957,11 @@ async function deliverContractingIntake(sb: any, event: any): Promise<DispatchRe
         .eq("id", id)
         .single();
       if (error || !data) throw new Error(error?.message ?? "Contracting intake no longer exists");
+      if (destination === "ethos_sheet") {
+        const gate = await sb.rpc("contract_ethos_profile_hold", { p_intake: id });
+        if (gate.error) throw gate.error;
+        return { ...data, profile_hold: gate.data };
+      }
       return data;
     },
     sendEmail: (payload, idempotencyKey) =>
@@ -992,6 +1000,7 @@ async function deliverContractingIntake(sb: any, event: any): Promise<DispatchRe
         state: outcome.state,
         last_error_redacted: outcome.note,
       };
+      if (outcome.state === "manual_review") patch.receipt = outcome.receipt;
       if (outcome.state === "accepted") {
         patch.receipt = outcome.receipt;
         patch.accepted_at = new Date().toISOString();
@@ -1031,8 +1040,8 @@ async function deliverContractingIntake(sb: any, event: any): Promise<DispatchRe
 // uses). email_unsubscribes and the owner mute policy are honoured; a hire that
 // is no longer active by the time the row is claimed is NOT mailed.
 const HIRE_ALERT_OWNER_SETTING_KEYS = ["hire_alert_email_to", "owner_overview_to"] as const;
-// The only live inbox (reply-to.ts); the same owner address 10 other senders use.
-const HIRE_ALERT_OWNER_FALLBACK = RECRUIT_REPLY_TO;
+// Sam's working inbox (reply-to.ts); the same owner address 10 other senders use.
+const HIRE_ALERT_OWNER_FALLBACK = OWNER_INBOX;
 
 async function isEmailOptedOut(sb: any, email: string): Promise<boolean> {
   // Escaped pattern match, like deliverContact: an address containing "_" must
@@ -1169,8 +1178,15 @@ async function dispatch(sb: any, event: any): Promise<DispatchResult> {
   }
   if (event.destination === "review") return { state: "delivered" };
   if (event.destination === "discord" || event.destination === "discord_subagency") {
-    const providerMessageId = await deliverDiscord(sb, event);
-    return { state: "delivered", providerMessageId, deliveryConfirmed: true };
+    try {
+      const providerMessageId = await deliverDiscord(sb, event);
+      return { state: "delivered", providerMessageId, deliveryConfirmed: true };
+    } catch (error) {
+      if (error instanceof DiscordReceiptMissingError) {
+        return { state: "manual_action_required", manualReason: error.message };
+      }
+      throw error;
+    }
   }
   // MP-HIRE-CELEBRATION: the hire email leg. Only agent.hired has an email
   // template; any other event_type on 'email' falls through to Unsupported
@@ -1226,6 +1242,8 @@ async function dispatch(sb: any, event: any): Promise<DispatchResult> {
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
   if (!SUPABASE_URL || !SERVICE_KEY) return json({ ok: false, error: "Server configuration missing" }, 503);

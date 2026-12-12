@@ -14,17 +14,17 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
  * normal build fails if the page stops pointing at it. These assertions are
  * the only thing standing between a re-cut and a silently dead player.
  */
-describe("public APEX VSL placement", () => {
-  it("points at the published Supabase object, not a local or placeholder path", () => {
+describe("public Galaxy producer video", () => {
+  it("points at the published Galaxy recording, not a local or placeholder path", () => {
     expect(VSL_VIDEO.src).toBe(
-      "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/vsl/2026-09-02/apex-vsl.mp4",
+      "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/galaxy-orientation/2026-12-02/producer-overview.mp4",
     );
     expect(VSL_VIDEO.poster).toMatch(/\/galaxy-vsl-poster\.jpg$/);
   });
 
   it("derives the label from the measured duration so the two cannot drift", () => {
-    expect(VSL_VIDEO.durationSeconds).toBe(346);
-    expect(VSL_VIDEO.durationLabel).toBe("5:46");
+    expect(VSL_VIDEO.durationSeconds).toBe(52);
+    expect(VSL_VIDEO.durationLabel).toBe("0:52");
   });
 
   it("renders a real player on /vsl that reads from the canonical module", () => {
@@ -62,11 +62,11 @@ describe("public APEX VSL placement", () => {
   it("derives the video schema from the actual media and renders it only on /vsl", () => {
     expect(VSL_VIDEO_SCHEMA).toMatchObject({
       "@type": "VideoObject", contentUrl: VSL_VIDEO.src, thumbnailUrl: VSL_VIDEO.poster,
-      embedUrl: VSL_VIDEO.pageUrl, duration: "PT5M46S", uploadDate: "2026-09-02",
+      embedUrl: VSL_VIDEO.pageUrl, duration: "PT0M52S", uploadDate: "2026-12-02",
     });
     expect(LICENSING_VSL_SCHEMA).toMatchObject({
       "@type": "VideoObject", contentUrl: LICENSING_VIDEO.src, thumbnailUrl: LICENSING_VIDEO.poster,
-      embedUrl: `${VSL_VIDEO.pageUrl}?track=licensing-roadmap`, duration: "PT5M18S", uploadDate: "2026-09-15",
+      embedUrl: `${VSL_VIDEO.pageUrl}?track=licensing-roadmap`, duration: "PT1M54S", uploadDate: "2026-12-03",
     });
     expect(read("src/pages/Vsl.tsx")).toContain("JSON.stringify(schema)");
     expect(read("index.html")).not.toContain('"@type":"VideoObject"');
@@ -74,12 +74,12 @@ describe("public APEX VSL placement", () => {
   });
 
   it("maps each explicit audience to its existing canonical media without replacing onboarding", () => {
-    expect(recruitingVslForTrack("licensed-producer")).toMatchObject({ video: VSL_VIDEO, schema: VSL_VIDEO_SCHEMA, analyticsId: "vsl-2026-09-02" });
-    expect(recruitingVslForTrack("licensing-roadmap")).toMatchObject({ video: LICENSING_VIDEO, schema: LICENSING_VSL_SCHEMA, analyticsId: "licensing-2026-09-15" });
+    expect(recruitingVslForTrack("licensed-producer")).toMatchObject({ video: VSL_VIDEO, schema: VSL_VIDEO_SCHEMA, analyticsId: "vsl-2026-12-02" });
+    expect(recruitingVslForTrack("licensing-roadmap")).toMatchObject({ video: LICENSING_VIDEO, schema: LICENSING_VSL_SCHEMA, analyticsId: "licensing-2026-12-03" });
     expect(recruitingVslForTrack("agency-builder").video).toBe(VSL_VIDEO);
     expect(recruitingVslForTrack(null).video).toBe(VSL_VIDEO);
     expect(read("src/pages/GetLicensed.tsx")).toContain("LICENSING_VIDEO.src");
-    expect(read("src/lib/onboardingMedia.ts")).toContain("apex-new-agent-onboarding.mp4");
+    expect(read("src/lib/onboardingMedia.ts")).toContain("new-agent-welcome.mp4");
   });
 
   it("keeps the build/commit VSL guard sensitive to actual player, schema and route drift", () => {
@@ -94,7 +94,7 @@ describe("public APEX VSL placement", () => {
       ["wrong poster", "vsl", "poster={video.poster}", "poster={VSL_VIDEO.poster}"],
       ["missing player reset", "vsl", "key={video.src}", ""],
       ["wrong duration", "vsl", "{video.durationLabel}", "{VSL_VIDEO.durationLabel}"],
-      ["wrong play event", "vsl", "video: analyticsId", 'video: "vsl-2026-09-02"'],
+      ["wrong play event", "vsl", "video: analyticsId", 'video: "vsl-2026-12-02"'],
       ["wrong rendered schema", "vsl", "JSON.stringify(schema)", "JSON.stringify(VSL_VIDEO_SCHEMA)"],
       ["wrong unlicensed selection", "media", "video: LICENSING_VIDEO", "video: VSL_VIDEO"],
       ["wrong licensed selection", "media", "video: VSL_VIDEO", "video: LICENSING_VIDEO"],
@@ -103,7 +103,7 @@ describe("public APEX VSL placement", () => {
       ["wrong unlicensed preload branch", "index", "track === 'licensing-roadmap'", "false"],
       ["global poster preload", "index", "if (p !== '/vsl') return;", "if (p !== '/' && p !== '/vsl') return;"],
       ["cors poster preload", "index", "l.as = 'image';", "l.as = 'image'; l.crossOrigin = 'anonymous';"],
-      ["missing licensing cache marker", "index", "2026-11-25-audience-vsl-2026-09-02-2026-09-15", "2026-11-25-audience-vsl-2026-09-02"],
+      ["missing licensing cache marker", "index", "2026-11-25-audience-vsl-2026-12-02-2026-12-03", "2026-11-25-audience-vsl-2026-12-02"],
     ];
     for (const [label, key, before, after] of mutations) {
       const changed = sources[key].replace(before, after);

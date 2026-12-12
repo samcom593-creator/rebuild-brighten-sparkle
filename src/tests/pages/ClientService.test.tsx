@@ -17,7 +17,7 @@ function open(entry = "/client-service") {
 beforeEach(() => {
   invoke.mockReset();
   invoke.mockImplementation(async (_function: string, { body }: { body: { action: string; state?: string } }) => ({
-    data: body.action === "callback" ? { ok: true } : {
+    data: body.action === "booking" ? { ok: true, url: "https://calendly.com/d/fixture-slot" } : body.action === "callback" ? { ok: true } : {
       ok: true,
       links: body.state === "AZ" ? { policy, coverage } : { policy },
       quote: body.state === "AZ" ? quote : null,
@@ -29,7 +29,8 @@ beforeEach(() => {
 describe("Client Service", () => {
   it("offers direct policy booking before asking for contact information", async () => {
     open();
-    expect(await screen.findByRole("link", { name: "Book my 15-minute policy review" })).toHaveAttribute("href", `${policy}?utm_source=client_service&utm_medium=website&utm_campaign=policy`);
+    fireEvent.click(await screen.findByRole("button", { name: "Book my 10-minute policy review" }));
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("client-service", expect.objectContaining({ body: { action: "booking", event: "policy", state: null } })));
     expect(screen.queryByLabelText("State of residence")).toBeNull();
     expect(screen.queryByLabelText("Email")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Request a callback" }));
@@ -42,10 +43,11 @@ describe("Client Service", () => {
     const state = screen.getByLabelText("State of residence");
     expect(screen.queryByRole("link", { name: "Get a quote through Ethos" })).toBeNull();
     fireEvent.change(state, { target: { value: "AZ" } });
-    expect(await screen.findByRole("link", { name: "Choose a time with Sam" })).toHaveAttribute("href", `${coverage}?utm_source=client_service&utm_medium=website&utm_campaign=coverage`);
+    fireEvent.click(await screen.findByRole("button", { name: "Choose a time with Sam" }));
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("client-service", expect.objectContaining({ body: { action: "booking", event: "coverage", state: "AZ" } })));
     expect(screen.getByRole("link", { name: "Get a quote through Ethos" })).toHaveAttribute("href", quote);
     fireEvent.change(state, { target: { value: "CA" } });
-    expect(screen.queryByRole("link", { name: "Choose a time with Sam" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose a time with Sam" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Get a quote through Ethos" })).toBeNull();
     expect(await screen.findByText("Request a callback and we’ll review your request.")).toBeVisible();
   });

@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
@@ -14,6 +15,8 @@ interface CallSummary {
 }
 
 serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

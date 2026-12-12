@@ -273,7 +273,7 @@ async function selftest() {
   ok(objs.filter((o) => o.expectFamily === "video").length === MEDIA_LIBS.length, `${MEDIA_LIBS.length} video objects (one per lib)`);
   ok(objs.filter((o) => o.expectFamily === "image").length === MEDIA_LIBS.length, `${MEDIA_LIBS.length} poster objects (one per lib)`);
   ok(objs.every((o) => /^https:\/\/.+\.(mp4|jpg|jpeg|png|webp)$/.test(o.url)), "every derived url is an absolute https media url");
-  ok(["/vsl/", "/licensing/", "/onboarding/"].every((seg) => objs.some((o) => o.url.includes(seg))), "all three storage prefixes (vsl, licensing, onboarding) present");
+  ok(["producer-overview.mp4", "how-to-get-your-life-insurance-license.mp4", "galaxy-onboarding.mp4"].every((file) => objs.some((o) => o.url.endsWith("/" + file))), "each distinct recruiting, licensing and onboarding film is probed");
 
   console.log(`\nselftest: ${pass}/${total}`);
   if (pass !== total) { console.error("SELFTEST FAILED — the VSL-media alive/dead detector is wrong."); process.exit(1); }

@@ -36,11 +36,11 @@ export function PosterAmountEditor({ day, userId, original, saved }: {
   });
   return <div className="daily-awards__editor">
     {open ? <form onSubmit={e => { e.preventDefault(); if (parsed !== null && !save.isPending) save.mutate(parsed); }}>
-      <label>Production amount ($)
+      <label>Recognition total ($)
         <Input type="text" inputMode="decimal" required autoFocus value={draft} disabled={save.isPending}
           onChange={e => setDraft(e.target.value)} aria-invalid={parsed === null} />
       </label>
-      <p>{parsed === null ? "Enter a dollar amount with up to two decimal places." : "Updates this edition’s poster, download and share image."}</p>
+      {parsed === null && <p>Enter a dollar amount with up to two decimal places.</p>}
       <div className="daily-awards__actions">
         <Button size="sm" type="submit" disabled={parsed === null || save.isPending}>{save.isPending ? "Saving…" : "Save amount"}</Button>
         <Button size="sm" type="button" variant="outline" disabled={save.isPending} onClick={() => { setOpen(false); setMessage(""); }}>Cancel</Button>

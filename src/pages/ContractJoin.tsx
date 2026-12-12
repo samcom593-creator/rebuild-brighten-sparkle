@@ -1,6 +1,8 @@
+import { LicensedHandoff } from "@/components/onboarding/AgentTrainingVideo";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
+import ReleaseQuestion, { emptyRelease, releasePayload } from "@/components/contracting/ReleaseQuestion";
 import { checkPublicLink } from "@/lib/publicLinkDeadline";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,7 @@ function ContractJoinForm({ slug }: { slug: string }) {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [values, setValues] = useState<Record<Field, string>>({ first_name: "", last_name: "", email: "", phone: "", npn: "" });
+  const [release, setRelease] = useState(emptyRelease);
   const [licensed, setLicensed] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<{ field: Field | "form"; text: string; suggestion?: string | null } | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -67,30 +70,6 @@ function ContractJoinForm({ slug }: { slug: string }) {
     }
   }, [done?.redirect_url]);
 
-  // MP-ONE-LINK-MGN (2026-11-26). Sam: "make sure it redirects them to the MGN." A licensed person who just
-  // saved is taken to MGN Agent Hub on a short countdown; the button stays for anyone who wants to go now,
-  // and the receipt is on screen long enough to read. Only the allow-listed MGN host is ever assigned.
-  // The countdown runs only when nothing needs the person's attention: a held delivery or an account that
-  // did not provision keeps the receipt on screen until they choose to continue.
-  const REDIRECT_SECONDS = 6;
-  const blocked = !!done && (done.provisioned === false || done.delivery === "manual_review" || done.delivery === "failed" || done.delivery === "not_configured");
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
-  useEffect(() => {
-    if (!done || done.parked || !redirectAllowed || blocked) { setSecondsLeft(null); return; }
-    setSecondsLeft(REDIRECT_SECONDS);
-    const started = Date.now();
-    const tick = window.setInterval(() => {
-      const left = REDIRECT_SECONDS - Math.floor((Date.now() - started) / 1000);
-      if (left <= 0) {
-        window.clearInterval(tick);
-        window.location.assign(done.redirect_url as string);
-        return;
-      }
-      setSecondsLeft(left);
-    }, 250);
-    return () => window.clearInterval(tick);
-  }, [done, redirectAllowed, blocked]);
-
   const set = (k: Field, v: string) => { setValues((s) => ({ ...s, [k]: k === "phone" ? maskUsPhoneInput(v) : v })); if (problem?.field === k) setProblem(null); };
 
   const submit = async (e: React.FormEvent) => {
@@ -100,12 +79,13 @@ function ContractJoinForm({ slug }: { slug: string }) {
     const required: Field[] = licensed ? ["first_name", "last_name", "email", "phone", "npn"] : ["first_name", "last_name", "email", "phone"];
     const empty = required.find((k) => !values[k].trim());
     if (empty) { setProblem({ field: empty, text: `${LABEL[empty]} is needed.` }); return; }
+    if (licensed && !releasePayload(release)) { setProblem({ field: "form", text: "Answer the release question and list any carriers." }); return; }
     setSubmitting(true);
     try {
       const r = await contractingDownlines.join(slug, {
         first_name: values.first_name.trim(), last_name: values.last_name.trim(), email: values.email.trim().toLowerCase(),
         phone: values.phone, npn: values.npn.replace(/\D/g, ""), license_status: licensed ? "licensed" : "unlicensed",
-        company_website: "",
+        ...(licensed ? releasePayload(release) : {}), company_website: "",
       });
       const d = r.data as (Verdict & { redirect_url?: string; parked?: boolean; manager_name?: string }) | null;
       if (!d?.ok) {
@@ -157,9 +137,8 @@ function ContractJoinForm({ slug }: { slug: string }) {
               <>
                 <p className="text-sm">Continue to <span className="font-medium">MGN Agent Hub</span> to complete the carrier&apos;s steps. Your manager tracks the submission receipt and carrier confirmation separately.</p>
                 {done.delivery === "manual_review" || done.delivery === "failed" || done.delivery === "not_configured" ? <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">The Ethos submission is held for review. Your manager must resolve the delivery blocker.</p> : <p className="text-sm text-muted-foreground">{done.delivery === "queued" ? "The Ethos request is queued; sheet delivery is not yet confirmed." : "Check the submission receipt with your manager."} Saving this form does not mean the carrier has approved your appointment.</p>}
-                {done.comp_pct != null ? <p className="text-xs text-muted-foreground">Requested at {done.comp_pct}% · 6 Month Advance. Your manager can review this level in Galaxy.</p> : null}
-                {secondsLeft !== null ? <p className="text-sm font-medium" aria-live="polite">Taking you there in {secondsLeft}…</p> : null}
-                <Button className="h-11" onClick={() => window.location.assign(done.redirect_url as string)}>Continue to MGN <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Button>
+                {done.comp_pct != null ? <p className="text-xs text-muted-foreground">Requested at {done.comp_pct}%. Your manager can review this level in Galaxy.</p> : null}
+                <LicensedHandoff agentEmail={values.email} onContinue={() => window.location.assign(done.redirect_url as string)} />
               </>
             ) : (
               <p className="text-sm">Saved. The MGN link for this team is not set up yet — your manager will send it.</p>
@@ -194,6 +173,7 @@ function ContractJoinForm({ slug }: { slug: string }) {
                 <label className="flex items-start gap-2 text-sm"><input type="radio" name="license-status" className="mt-1 h-4 w-4" checked={licensed === false} onChange={() => { setLicensed(false); setProblem(null); }} /><span>I am not licensed yet.</span></label>
               </fieldset>
               {problem?.field === "form" ? <p role="alert" className="text-sm text-destructive">{problem.text}</p> : null}
+              {licensed && <ReleaseQuestion value={release} onChange={setRelease} />}
               <Button type="submit" className="h-11 w-full" disabled={submitting}>{submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Saving…</> : <>Continue <ArrowRight className="ml-1 h-4 w-4" aria-hidden /></>}</Button>
               <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> We never ask for your SSN, bank details or documents here. Carrier paperwork happens inside MGN Agent Hub.</p>
             </form>

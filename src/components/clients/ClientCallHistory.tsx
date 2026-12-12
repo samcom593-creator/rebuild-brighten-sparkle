@@ -19,8 +19,8 @@ function callDate(value: string) {
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Phoenix" }).format(new Date(value));
 }
 
-function CallRecord({ call, rawAccess, onCategory, pending }: {
-  call: ClientCall; rawAccess: boolean; onCategory: (call: ClientCall, category: ClientCallCategory) => void; pending: boolean;
+function CallRecord({ call, rawAccess, onCategory, pending, readOnly }: {
+  call: ClientCall; rawAccess: boolean; onCategory: (call: ClientCall, category: ClientCallCategory) => void; pending: boolean; readOnly: boolean;
 }) {
   const [category, setCategory] = useState(call.category);
   const categoryId = useId();
@@ -37,10 +37,10 @@ function CallRecord({ call, rawAccess, onCategory, pending }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor={categoryId} className="sr-only">Category for {call.outcome || "recorded call"}</Label>
-          <select id={categoryId} className={selectClass} value={category} onChange={(e) => setCategory(e.target.value as ClientCallCategory)} disabled={pending}>
+          <select id={categoryId} className={selectClass} value={category} onChange={(e) => setCategory(e.target.value as ClientCallCategory)} disabled={pending || readOnly}>
             {CALL_CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
-          {category !== call.category && <Button type="button" variant="outline" disabled={pending} onClick={() => onCategory(call, category)}>{pending ? "Saving…" : "Save category"}</Button>}
+          {!readOnly && category !== call.category && <Button type="button" variant="outline" disabled={pending || readOnly} onClick={() => onCategory(call, category)}>{pending ? "Saving…" : "Save category"}</Button>}
         </div>
       </div>
       {restricted ? (
@@ -54,12 +54,12 @@ function CallRecord({ call, rawAccess, onCategory, pending }: {
   );
 }
 
-export function ClientCallHistory({ clientId }: { clientId: string }) {
+export function ClientCallHistory({ clientId, readOnly = false }: { clientId: string; readOnly?: boolean }) {
   const { user } = useAuth();
-  return <ClientHistoryWorkspace key={`${user?.id ?? "signed-out"}:${clientId}`} clientId={clientId} />;
+  return <ClientHistoryWorkspace key={`${user?.id ?? "signed-out"}:${clientId}`} clientId={clientId} readOnly={readOnly} />;
 }
 
-function ClientHistoryWorkspace({ clientId }: { clientId: string }) {
+function ClientHistoryWorkspace({ clientId, readOnly = false }: { clientId: string; readOnly?: boolean }) {
   const { user } = useAuth();
   const active = useRef(true);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
@@ -140,10 +140,10 @@ function ClientHistoryWorkspace({ clientId }: { clientId: string }) {
         <p className="text-xs text-muted-foreground">Calls are matched within this producer’s own clients. Dates use Phoenix time.</p>
         {pages.some((page) => page.ambiguous_phone) && <p role="status" className="rounded-md bg-muted p-3 text-sm">This number is shared by multiple clients. Automatic call matching is paused to keep their histories separate; saved transcripts remain attached to this client.</p>}
         {calls.length === 0 ? <p className="text-sm text-muted-foreground">{filter === "all" ? "No calls or saved transcripts have been matched to this client." : "No calls are in this category."}</p> : (
-          <ol className="space-y-3">{pages.flatMap((page) => page.calls.map((call) => <CallRecord key={call.key} call={call} rawAccess={page.raw_provider_access} onCategory={(item, value) => tag.mutate({ call: item, value })} pending={tag.isPending && tag.variables?.call.key === call.key} />))}</ol>
+          <ol className="space-y-3">{pages.flatMap((page) => page.calls.map((call) => <CallRecord key={call.key} call={call} readOnly={readOnly} rawAccess={page.raw_provider_access} onCategory={(item, value) => tag.mutate({ call: item, value })} pending={tag.isPending && tag.variables?.call.key === call.key} />))}</ol>
         )}
         {history.hasNextPage && <Button variant="outline" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? "Loading…" : "Load earlier calls"}</Button>}
-        <details className="rounded-lg border border-border p-3">
+        {!readOnly && <details className="rounded-lg border border-border p-3">
           <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium"><FileText className="mr-2 inline h-4 w-4" aria-hidden="true" />Save a client transcript</summary>
           <form className="space-y-3 pt-2" onSubmit={(e) => { e.preventDefault(); if (!save.isPending && transcript.trim().length >= 10) save.mutate(); }}>
             <p className="text-xs text-muted-foreground">Paste an existing transcript. Saving does not transcribe audio or generate an AI analysis. Omit bank account and Social Security numbers.</p>
@@ -154,7 +154,7 @@ function ClientHistoryWorkspace({ clientId }: { clientId: string }) {
             <div className="space-y-1.5"><Label htmlFor={`${formId}-transcript`}>Transcript</Label><Textarea id={`${formId}-transcript`} className="min-h-36" value={transcript} minLength={10} maxLength={100000} required onChange={(e) => setTranscript(e.target.value)} disabled={save.isPending} /></div>
             <Button type="submit" disabled={save.isPending || transcript.trim().length < 10}>{save.isPending ? "Saving…" : "Save transcript"}</Button>
           </form>
-        </details>
+        </details>}
       </>}
     </section>
   );

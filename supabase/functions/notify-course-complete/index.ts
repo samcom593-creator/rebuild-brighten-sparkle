@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 // 2026-08-17: bumped off supabase-js@2.50.0 — esm.sh resolves transitive deps at
 // request time, so that pin pinned nothing underneath it and now fails to resolve
@@ -9,6 +10,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import { gateResend } from "../_shared/resend-gate.ts";
 import { DEPARTED_AGENT_COLUMNS, isDepartedAgent } from "../_shared/departed.ts";
+import { idempotentSendOptions } from "../next-step-dispatch/idempotency.ts";
 import { completionOwner, confirmFieldTrainingStage } from "./contract.ts";
 
 const resend = gateResend(new Resend(Deno.env.get("RESEND_API_KEY")));
@@ -23,6 +25,8 @@ const corsHeaders = {
 const portalLink = "https://galaxyfinancial.org/agent-portal";
 
 const handler = async (req: Request): Promise<Response> => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -32,7 +36,7 @@ const handler = async (req: Request): Promise<Response> => {
       auth: { persistSession: false },
     });
 
-    const { agentId, agentName, agentEmail } = await req.json();
+    const { agentId } = await req.json();
 
     if (!agentId) {
       throw new Error("Missing agentId");
@@ -73,7 +77,7 @@ const handler = async (req: Request): Promise<Response> => {
     // send-agent-onboarding-email guard).
     const { data: agent, error: agentError } = await supabase
       .from("agents")
-      .select("invited_by_manager_id, manager_id, profile_id, license_status, status, is_inactive, is_deactivated")
+      .select("invited_by_manager_id, manager_id, profile_id, license_status, status, is_inactive, is_deactivated, onboarding_stage, has_training_course, first_deal_at, production_unlocked_at, has_production_access")
       .eq("id", agentId)
       .single();
     if (agentError || !agent) return json({ error: "The training account could not be loaded" }, 503);
@@ -81,14 +85,20 @@ const handler = async (req: Request): Promise<Response> => {
       return json({ error: "An active training account is required" }, 409);
     }
     // Confirm progression before any existing completion notification is attempted.
-    await confirmFieldTrainingStage(supabase, agentId);
+    if (!agent.has_training_course || agent.first_deal_at || agent.production_unlocked_at || agent.has_production_access ||
+        !["onboarding", "training_online", "in_field_training"].includes(agent.onboarding_stage)) {
+      return json({ success: true, skipped: "outside_online_training" }, 200);
+    }
+    if (agent.onboarding_stage !== "in_field_training") {
+      await confirmFieldTrainingStage(supabase, agentId, agent.onboarding_stage);
+    }
 
     const licenseStatus = (agent?.license_status ?? "").toString().toLowerCase();
     const isLicensed = licenseStatus === "licensed";
 
     // Get agent profile (try profile_id first, fallback to user_id)
-    let finalAgentName = agentName || "Agent";
-    let finalAgentEmail = agentEmail;
+    let finalAgentName = "Agent";
+    let finalAgentEmail: string | null = null;
     let profileFound = false;
 
     if (agent?.profile_id) {
@@ -98,8 +108,8 @@ const handler = async (req: Request): Promise<Response> => {
         .eq("id", agent.profile_id)
         .single();
       if (profile) {
-        finalAgentName = agentName || profile.full_name || "Agent";
-        finalAgentEmail = agentEmail || profile.email;
+        finalAgentName = profile.full_name || "Agent";
+        finalAgentEmail = profile.email;
         profileFound = true;
       }
     }
@@ -119,8 +129,8 @@ const handler = async (req: Request): Promise<Response> => {
           .eq("user_id", agentRecord.user_id)
           .single();
         if (profile) {
-          finalAgentName = agentName || profile.full_name || "Agent";
-          finalAgentEmail = agentEmail || profile.email;
+          finalAgentName = profile.full_name || "Agent";
+          finalAgentEmail = profile.email;
           console.log(`Resolved agent via user_id fallback: ${finalAgentName}`);
         }
       }
@@ -288,35 +298,40 @@ const handler = async (req: Request): Promise<Response> => {
 </html>
     `;
 
+    // Each audience has a durable receipt and a stable provider key for concurrent retries.
+    const notifyOnce = async (audience: "staff" | "learner", payload: Parameters<typeof resend.emails.send>[0]) => {
+      const key = `free-sales-v1:${agentId}:${audience}`;
+      const { data: sent, error: readError } = await supabase.rpc("galaxy_course_delivery_receipt", { p_key: key });
+      if (readError) throw readError;
+      if (sent) return;
+      const options = idempotentSendOptions((resend as unknown as { headers?: Headers }).headers, key);
+      if (!options) throw new Error("The training delivery key could not be attached.");
+      const send = resend.emails.send.bind(resend.emails) as (
+        message: typeof payload, options: { headers: Headers }
+      ) => ReturnType<typeof resend.emails.send>;
+      const { data, error } = await send(payload, options);
+      if (error || !data?.id) throw new Error("The training email delivery was not confirmed.");
+      const receipt = await supabase.rpc("galaxy_course_delivery_receipt", { p_key: key, p_provider_id: data.id });
+      if (receipt.error || receipt.data !== true) throw new Error("The training delivery receipt could not be saved.");
+    };
+
     // Send admin/manager notification
-    const { error: adminEmailError } = await resend.emails.send({
+    await notifyOnce("staff", {
       from: "Galaxy Financial <notifications@galaxyfinancial.org>",
       to: adminRecipients,
       subject: `🎓 ${finalAgentName} Completed Onboarding Course!`,
       html: adminEmailHtml,
     });
 
-    if (adminEmailError) {
-      console.error("Error sending admin notification:", adminEmailError);
-    } else {
-      console.log(`Admin notification sent to: ${adminRecipients.join(", ")}`);
-    }
-
     // Send congratulations to the agent
     if (finalAgentEmail) {
-      const { error: agentEmailError } = await resend.emails.send({
+      await notifyOnce("learner", {
         from: "Galaxy Financial <notifications@galaxyfinancial.org>",
         to: [finalAgentEmail],
         cc: adminRecipients,
         subject: `🎉 Congratulations! You've Completed Your Training!`,
         html: agentCongratulationsHtml,
       });
-
-      if (agentEmailError) {
-        console.error("Error sending agent congratulations:", agentEmailError);
-      } else {
-        console.log(`Congratulations email sent to: ${finalAgentEmail}`);
-      }
     }
 
     // NOTE (MP-345): the progression event is deliberately NOT logged here.

@@ -9,7 +9,7 @@ export function DealCelebration({ batch, agentNames, onDismiss }: { batch: DealC
   const namedAgents = Object.entries(batch.agentCounts).filter(([agentId]) => agentNames[agentId]);
   const showNames = namedAgents.length > 1 || (namedAgents.length === 1 && namedAgents[0][1] !== batch.count);
   return (
-    <CelebrationSpotlight kind="deal" title={dealHeadline(batch, agentNames)} onDismiss={onDismiss}>
+    <CelebrationSpotlight kind="deal" people={namedAgents.map(([id]) => ({ id, name: agentNames[id] }))} title={dealHeadline(batch, agentNames)} onDismiss={onDismiss}>
       {batch.annualPremium !== null && (
         <p className="deal-celebration-amount">
           <strong>{money.format(batch.annualPremium)}</strong> <span>annual premium</span>

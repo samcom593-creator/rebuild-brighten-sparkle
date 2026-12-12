@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-11-27T04:40:39.222Z
-Repository: `/workspace/scratch/46ab0b024b5a/galaxy-completion`
+Generated: 2026-12-11T19:24:49.893Z
+Repository: `/Users/samjames/projects/galaxy-call-screen-clip`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **264**
-- Configured in `config.toml`: **265**
-- Invoked Edge Functions in Source: **106**
-- Invoked RPC Calls in Source: **356**
-- SQL Functions in Migrations: **1166**
+- Total Local Edge Functions: **272**
+- Configured in `config.toml`: **273**
+- Invoked Edge Functions in Source: **105**
+- Invoked RPC Calls in Source: **469**
+- SQL Functions in Migrations: **1432**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -35,6 +35,7 @@ Repository: `/workspace/scratch/46ab0b024b5a/galaxy-completion`
 | `apex-morning-brief` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `apex-outbox-dispatcher` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `apex-weekly-report` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `applicant-ask` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `applicant-checkin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `applicant-magic-link` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `applicant-self-report` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
@@ -69,6 +70,7 @@ Repository: `/workspace/scratch/46ab0b024b5a/galaxy-completion`
 | `check-team-milestones` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `check-weekly-milestones` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `claim-account` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
+| `client-service` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `confirm-agent-removal` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `consume-invite-token` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `content-library` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
@@ -81,6 +83,7 @@ Repository: `/workspace/scratch/46ab0b024b5a/galaxy-completion`
 | `create-agent-from-leaderboard` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `create-lead-checkout` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `create-new-agent-account` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
+| `create-va-account` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `cron-inbound-brain-health` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `cron-newhire-portal-login` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `daily-brief` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
@@ -90,6 +93,8 @@ Repository: `/workspace/scratch/46ab0b024b5a/galaxy-completion`
 | `detect-ghosted-applicants` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `detect-inactive-agents` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `detect-production-gaps` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `dialer-hook` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `dialer-supervise` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `discord-webhook-notify` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `ethos-consumer-campaign` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `ethos-sheet-sync` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -171,6 +176,7 @@ Repository: `/workspace/scratch/46ab0b024b5a/galaxy-completion`
 | `outreach-sender` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `overseer-bot` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `owner-daily-overview` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `owner-priority-sms` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `parse-schedule-image` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `personal-task-create` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `poke-pusher` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
@@ -243,10 +249,12 @@ Repository: `/workspace/scratch/46ab0b024b5a/galaxy-completion`
 | `send-unlicensed-process-update` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `send-weekly-analytics` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `send-whatsapp-onboarding-blast` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
+| `set-va-account` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `setup-agent-password` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `simple-login` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `siri-command` | Yes | Yes | `false` | Authenticated JWT | DEBT: public but not allowlisted |
 | `site-shell-watch` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
+| `slack-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-announce` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-identity-admin` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `slack-integration-health` | Yes | Yes | `true` | Authenticated JWT | PASS |
@@ -288,6 +296,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **356**
-- Also declared in this commit's migrations: **348**
+- Invoked RPCs: **469**
+- Also declared in this commit's migrations: **461**
 - Declared only in the database: **8**

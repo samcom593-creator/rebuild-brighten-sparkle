@@ -17,10 +17,10 @@ const hire: ProductionHire = {
   follow_up_on: null, follow_up_note: null,
 };
 
-function setup(hires: ProductionHire[], withFallback = false) {
+function setup(hires: ProductionHire[], withFallback = false, report: Partial<Worklist> = {}) {
   const data: Worklist = {
     today: "2026-11-29", deals_goal: 1, licensed_hires_today: 0, producers_at_goal_today: 0,
-    production_degraded: true, has_verified_payouts: false, hires, producers: [],
+    production_degraded: true, has_verified_payouts: false, hires, producers: [], ...report,
   };
   if (!withFallback) rpc.mockReturnValue({ abortSignal: vi.fn().mockResolvedValue({ data, error: null }) });
   function View() {
@@ -113,6 +113,23 @@ describe("Owner production worklist", () => {
     expect(screen.getByLabelText("Carrier statement reference")).toBeVisible();
     expect(screen.getByRole("button", { name: "Save commission" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /0 first commission/i }));
-    expect(screen.getByText(/payout feed is unavailable/i)).toBeVisible();
+    expect(screen.getByText(/commission ledger has no confirmed payments/i)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Review first deals" }));
+    expect(screen.getByRole("button", { name: /1 first deal/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Record verified commission" })).toBeVisible();
+  });
+
+  it("explains quiet deal sources and shows the evidence for the earliest payment", async () => {
+    setup([
+      { ...hire, first_deal: "2026-11-25", paid_day: "2026-11-27", recorded_paid_day: "2026-11-27" },
+      { ...hire, agent_id: "two", name: "Another hire", first_deal: "2026-11-25",
+        paid_day: "2026-11-26", recorded_paid_day: "2026-11-28" },
+    ], false, { has_verified_payouts: true, stale_production_sources: [{ origin: "agentcloud_producer", last_posted: "2026-09-28" }] });
+    fireEvent.click(await screen.findByText("See affected sources"));
+    expect(screen.getByText(/AgentCloud · Last deal Sep 28/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /2 first commission/i }));
+    expect(screen.getByText(/First commission Nov 27 · Carrier statement/)).toBeVisible();
+    expect(screen.getByText(/First commission Nov 26 · Commission ledger/)).toBeVisible();
+    expect(screen.queryByText(/no confirmed payments|no recent deal posts/i)).not.toBeInTheDocument();
   });
 });

@@ -1,0 +1,21 @@
+import { lazy, Suspense, useState } from "react";
+import { Award, Flag, Network, Trophy } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+
+const PersonalPace = lazy(() => import("./PersonalPace"));
+
+export function CompetitionNav() {
+  const [expanded, setExpanded] = useState(false);
+  const { pathname, search } = useLocation();
+  const map = pathname === "/dashboard/team" && new URLSearchParams(search).get("view") === "map";
+  return <div className="galaxy-circuit">
+    <nav aria-label="Galaxy competition" className="galaxy-circuit__bar">
+      <button type="button" aria-expanded={expanded} aria-controls="galaxy-personal-pace" onClick={() => setExpanded(!expanded)}><Flag />My pace</button>
+      <Link to="/dashboard/leaderboard?window=week" aria-current={pathname === "/dashboard/leaderboard" ? "page" : undefined}><Trophy />Standings</Link>
+      <Link to="/dashboard/team?view=map" aria-current={map ? "page" : undefined}><Network />Team map</Link>
+      <Link to="/dashboard/awards?period=weekly" aria-current={pathname === "/dashboard/awards" ? "page" : undefined}><Award />Awards</Link>
+    </nav>
+    <div id="galaxy-personal-pace" hidden={!expanded}>{expanded &&
+      <Suspense fallback={<p role="status">Loading your pace…</p>}><PersonalPace /></Suspense>}</div>
+  </div>;
+}

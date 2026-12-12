@@ -37263,6 +37263,75 @@ export type Database = {
           },
         ]
       }
+      applicant_faq: {
+        Row: {
+          active: boolean
+          answer: string
+          escalate: boolean
+          id: string
+          keywords: string[]
+          question: string
+          sort: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          answer: string
+          escalate?: boolean
+          id?: string
+          keywords?: string[]
+          question: string
+          sort?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          answer?: string
+          escalate?: boolean
+          id?: string
+          keywords?: string[]
+          question?: string
+          sort?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      applicant_questions: {
+        Row: {
+          answer: string | null
+          application_id: string
+          created_at: string
+          escalated_at: string | null
+          id: string
+          model: string | null
+          needs_human: boolean
+          question: string
+          stage_key: string | null
+        }
+        Insert: {
+          answer?: string | null
+          application_id: string
+          created_at?: string
+          escalated_at?: string | null
+          id?: string
+          model?: string | null
+          needs_human?: boolean
+          question: string
+          stage_key?: string | null
+        }
+        Update: {
+          answer?: string | null
+          application_id?: string
+          created_at?: string
+          escalated_at?: string | null
+          id?: string
+          model?: string | null
+          needs_human?: boolean
+          question?: string
+          stage_key?: string | null
+        }
+        Relationships: []
+      }
       applicant_checkins: {
         Row: {
           application_id: string
@@ -75314,6 +75383,57 @@ export type Database = {
           },
         ]
       }
+      dialer_listen_phones: {
+        Row: {
+          created_at: string
+          ext: string
+          secret: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          ext: string
+          secret: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          ext?: string
+          secret?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      dialer_supervise_log: {
+        Row: {
+          action: string
+          at: string
+          detail: string | null
+          dialer_user: string | null
+          id: number
+          ok: boolean
+          user_id: string
+        }
+        Insert: {
+          action: string
+          at?: string
+          detail?: string | null
+          dialer_user?: string | null
+          id?: number
+          ok: boolean
+          user_id: string
+        }
+        Update: {
+          action?: string
+          at?: string
+          detail?: string | null
+          dialer_user?: string | null
+          id?: number
+          ok?: boolean
+          user_id?: string
+        }
+        Relationships: []
+      }
       dialer_weekly_payments: {
         Row: {
           agent_id: string | null
@@ -81639,6 +81759,36 @@ export type Database = {
           request_id?: string | null
           request_payload?: Json | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      galaxy_recruit_testimonials: {
+        Row: {
+          active: boolean
+          attribution: string
+          created_at: string
+          id: string
+          quote: string
+          sort: number
+          source_clip_id: string | null
+        }
+        Insert: {
+          active?: boolean
+          attribution: string
+          created_at?: string
+          id?: string
+          quote: string
+          sort?: number
+          source_clip_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          attribution?: string
+          created_at?: string
+          id?: string
+          quote?: string
+          sort?: number
+          source_clip_id?: string | null
         }
         Relationships: []
       }
@@ -114465,6 +114615,105 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      owner_priority_items: {
+        Row: {
+          callback_source: string | null
+          callback_url: string | null
+          callback_verified: boolean
+          callback_appointment_at: string | null
+          callback_application_id: string | null
+          agent_id: string | null
+          carrier: string | null
+          deal_id: string | null
+          detail: string | null
+          evidence_checked_at: string | null
+          happened_at: string
+          id: string
+          kind: string
+          note: string | null
+          outcome: string | null
+          phone: string | null
+          policy_number: string | null
+          resolved_at: string | null
+          source_key: string
+          subject: string
+          transcript_count: number
+          updated_at: string
+        }
+        Insert: {
+          callback_source?: string | null
+          callback_url?: string | null
+          callback_verified?: boolean
+          callback_appointment_at?: string | null
+          callback_application_id?: string | null
+          agent_id?: string | null
+          carrier?: string | null
+          deal_id?: string | null
+          detail?: string | null
+          evidence_checked_at?: string | null
+          happened_at: string
+          id?: string
+          kind: string
+          note?: string | null
+          outcome?: string | null
+          phone?: string | null
+          policy_number?: string | null
+          resolved_at?: string | null
+          source_key: string
+          subject: string
+          transcript_count?: number
+          updated_at?: string
+        }
+        Update: {
+          callback_source?: string | null
+          callback_url?: string | null
+          callback_verified?: boolean
+          callback_appointment_at?: string | null
+          callback_application_id?: string | null
+          agent_id?: string | null
+          carrier?: string | null
+          deal_id?: string | null
+          detail?: string | null
+          evidence_checked_at?: string | null
+          happened_at?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          outcome?: string | null
+          phone?: string | null
+          policy_number?: string | null
+          resolved_at?: string | null
+          source_key?: string
+          subject?: string
+          transcript_count?: number
+          updated_at?: string
+        }
+        Relationships: [{ foreignKeyName: "owner_priority_items_callback_application_id_fkey"; columns: ["callback_application_id"]; isOneToOne: false; referencedRelation: "applications"; referencedColumns: ["id"] }]
+      }
+      owner_sms_outbox: {
+        Row: {
+          attempt: string | null
+          available_at: string
+          item_id: string
+          last_error: string | null
+          provider_id: string | null
+        }
+        Insert: {
+          attempt?: string | null
+          available_at?: string
+          item_id: string
+          last_error?: string | null
+          provider_id?: string | null
+        }
+        Update: {
+          attempt?: string | null
+          available_at?: string
+          item_id?: string
+          last_error?: string | null
+          provider_id?: string | null
+        }
+        Relationships: [{ foreignKeyName: "owner_sms_outbox_item_id_fkey"; columns: ["item_id"]; isOneToOne: true; referencedRelation: "owner_priority_items"; referencedColumns: ["id"] }]
       }
       outreach_queue: {
         Row: {
@@ -207629,6 +207878,16 @@ export type Database = {
       }
     }
     Functions: {
+      galaxy_workspace_admitted: { Args: never; Returns: boolean }
+      galaxy_require_workspace: { Args: never; Returns: undefined }
+      record_owner_recruit_call: { Args: { p_id: string }; Returns: string }
+      sync_owner_recruit_callbacks: { Args: { p_checked_at: string; p_rows: Json }; Returns: boolean }
+      owner_priority_resolve: { Args: { p_id: string; p_note: string; p_outcome: string }; Returns: boolean }
+      owner_carrier_debt: { Args: never; Returns: Json }
+      owner_pos_transcripts: { Args: { p_id: string }; Returns: { source: string; call_at: string; transcript: string }[] }
+      recent_team_deal_meteors: { Args: never; Returns: { id: string; name: string }[] }
+      claim_owner_sms: { Args: never; Returns: { item_id: string; attempt: string; kind: string; phone: string }[] }
+      my_workspace_application: { Args: never; Returns: { id: string; first_name: string; status: string; license_progress: string; license_status: string; created_at: string }[] }
       acknowledge_strike: {
         Args: { p_strike_id: string }
         Returns: {
@@ -208771,6 +209030,10 @@ export type Database = {
           user_id: string
         }[]
       }
+      confirm_contract_hub_profile: {
+        Args: { p_agent: string; p_hub: string; p_status: string }
+        Returns: undefined
+      }
       consumer_import_history: { Args: { p_limit?: number }; Returns: Json }
       consumer_import_review: { Args: { p_limit?: number }; Returns: Json }
       consumer_lead_import: {
@@ -208784,6 +209047,10 @@ export type Database = {
       }
       content_can_access: { Args: never; Returns: boolean }
       content_publish_url_ok: { Args: { p_url: string }; Returns: boolean }
+      contract_ethos_profile_hold: {
+        Args: { p_intake: string }
+        Returns: string
+      }
       contract_review_history: {
         Args: { p_agent_id: string; p_limit?: number }
         Returns: Json
@@ -208792,6 +209059,10 @@ export type Database = {
       contracting_call_list: { Args: never; Returns: Json }
       contracting_exception_digest: { Args: never; Returns: Json }
       contracting_request_rows: { Args: never; Returns: Json }
+      contracts_workspace: {
+        Args: never
+        Returns: Json
+      }
       count_unscheduled_agents: {
         Args: never
         Returns: {
@@ -208815,6 +209086,14 @@ export type Database = {
           p_target_role?: string
         }
         Returns: Json
+      }
+      crm_agent_activity: {
+        Args: never
+        Returns: {
+          activity_state: string
+          agent_id: string
+          last_active_at: string
+        }[]
       }
       crm_agent_contacts: {
         Args: never
@@ -209378,6 +209657,10 @@ export type Database = {
       get_daily_production_targets: { Args: { p_scope: string }; Returns: Json }
       get_owner_advance_forecast: { Args: never; Returns: Json }
       get_my_agent_momentum: { Args: never; Returns: Json }
+      record_hire_release: {
+        Args: { p_agent: string; p: Json }
+        Returns: undefined
+      }
       save_my_agent_momentum_targets: { Args: { p_deal_goal: number; p_review_goal: number; p_focus: string }; Returns: Json }
       record_my_agent_call_review: { Args: { p_call_id: string; p_takeaway: string }; Returns: Json }
       fn_my_daily_standard: { Args: never; Returns: Json }
@@ -209823,6 +210106,10 @@ export type Database = {
       is_placeholder_agent: {
         Args: { p_agent_code: string; p_user_id: string }
         Returns: boolean
+      }
+      galaxy_recognition_total: {
+        Args: { p_start: string; p_end: string; p_true?: boolean }
+        Returns: Json
       }
       is_sam: { Args: never; Returns: boolean }
       is_vantage_agent: { Args: { p_agent_id: string }; Returns: boolean }
@@ -210288,6 +210575,7 @@ export type Database = {
       }
       my_lead_detail: { Args: { p_item: string }; Returns: Json }
       my_dialer_activity_today: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_readymode_login: { Args: Record<PropertyKey, never>; Returns: Json }
       my_lead_dial_tap: { Args: { p_item_id: string }; Returns: Json }
       my_lead_source_history: { Args: { p_item: string }; Returns: Json }
       my_lead_to_pipeline: { Args: { p_item: string }; Returns: Json }
@@ -210401,6 +210689,10 @@ export type Database = {
         Returns: Json
       }
       owner_overview_settings: { Args: never; Returns: Json }
+      owner_agent_call_contacts: {
+        Args: { p_agent_ids: string[] }
+        Returns: { agent_id: string; phone: string | null; state: string | null; source: string | null; has_login: boolean | null }[]
+      }
       owner_log_onboarding_contact: {
         Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }
         Returns: undefined
@@ -210587,6 +210879,11 @@ export type Database = {
           p_reason: string
         }
         Returns: Json
+      }
+      posted_ethos_policy_review: { Args: { p_deal_id: string }; Returns: Json }
+      record_ethos_deal_review: {
+        Args: { p_deal_id: string; p_request_id: string; p_policy_revision: string; p_source: string; p_status: string; p_note: string }
+        Returns: string
       }
       record_apex_licensed_disposition: {
         Args: {
@@ -210875,6 +211172,10 @@ export type Database = {
           p_show_recruiting: boolean
           p_subdomain: string
         }
+        Returns: Json
+      }
+      save_my_contract_handoff: {
+        Args: { p: Json }
         Returns: Json
       }
       save_my_contracting_details: {
@@ -211213,6 +211514,10 @@ export type Database = {
         }
         Returns: Json
       }
+      submit_contract_join: {
+        Args: { p: Json }
+        Returns: Json
+      }
       submit_contracting_intake: {
         Args: {
           p_email: string
@@ -211260,6 +211565,13 @@ export type Database = {
       }
       sync_health_summary: { Args: never; Returns: Json }
       team_attendance_day: { Args: { p_date?: string }; Returns: Json }
+      log_team_dashboard_call: { Args: { p_id: string; p_agent_id: string; p_outcome: string; p_note: string }; Returns: Json }
+      team_dashboard_call_history: { Args: { p_agent_id: string }; Returns: Json }
+      team_dashboard_contacts: {
+        Args: { p_agent_ids: string[] }
+        Returns: { agent_id: string; name: string | null; talked_at: string | null; instagram: string | null }[]
+      }
+      set_team_dashboard_contact: { Args: { p_agent_id: string; p_action: string }; Returns: Json }
       team_checkin_workspace: {
         Args: { p_agent_id?: string | null }
         Returns: Json

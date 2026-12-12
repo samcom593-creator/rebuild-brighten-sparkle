@@ -68,23 +68,29 @@ function useFieldCourse() {
   };
 }
 
-function usePracticeCount() {
+function usePassedPracticeCount() {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ["training-center-practice", user?.id],
+    queryKey: ["training-center-passed-practice", user?.id],
     enabled: !!user?.id,
     staleTime: 60_000,
     queryFn: async () => {
-      const { count, error } = await supabase.from("call_lab_sessions").select("id", { count: "exact", head: true }).eq("user_id", user!.id).eq("status", "complete");
+      const { count, error } = await supabase.from("call_lab_sessions")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user!.id)
+        .eq("provider", "composed")
+        .eq("status", "complete")
+        .eq("scorecard->>passState", "pass");
       if (error) throw error;
-      return count ?? 0;
+      if (count === null) throw new Error("Practice result count unavailable.");
+      return count;
     },
   });
 }
 
 export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab: string) => void; callsAvailable: number | null }) {
   const course = useFieldCourse();
-  const practice = usePracticeCount();
+  const practice = usePassedPracticeCount();
   const { heardCalls, heardObjections } = useTrainingProgress();
   const [showModules, setShowModules] = useState(false);
   const brand = resolveBrand().shortName;
@@ -92,7 +98,7 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
   const callGoal = callsAvailable == null ? START_CALL_COUNT : Math.min(START_CALL_COUNT, callsAvailable);
   const callsHeard = Math.min(heardCalls.size, callGoal);
   const objectionsHeard = Math.min(heardObjections.size, OBJECTION_TYPES_GOAL);
-  const practiced = practice.data ?? 0;
+  const passed = practice.data ?? 0;
 
   const steps: Step[] = [
     {
@@ -134,8 +140,8 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
       title: "Practice a call",
       blurb: "Run the script out loud against a live roleplay before you dial.",
       icon: Mic,
-      done: practice.isSuccess && practiced > 0,
-      status: practice.isPending ? "Checking practice…" : practice.isError ? "Practice history unavailable" : practiced > 0 ? `${practiced} practice call${practiced === 1 ? "" : "s"} done` : "No practice calls yet",
+      done: practice.isSuccess && passed > 0,
+      status: practice.isPending ? "Checking practice…" : practice.isError ? "Practice history unavailable" : passed > 0 ? `${passed} practice call${passed === 1 ? "" : "s"} passed` : "Pass a scored Call Lab run to complete this step.",
       cta: "Practice",
       go: () => undefined,
       href: "/dashboard/call-lab",
@@ -148,7 +154,7 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
   return (
     <div className="space-y-8">
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8">
-        <section aria-labelledby="training-next-step" className="rounded-xl border border-warning/30 bg-warning/5 p-5 sm:p-6 lg:sticky lg:top-3">
+        <section aria-labelledby="training-next-step" data-complete={!next} className="rounded-xl border border-warning/30 bg-warning/5 p-5 sm:p-6 lg:sticky lg:top-3">
           <p className={cn("text-sm font-semibold", next ? "text-warning" : "text-success")}>{next ? "Next up" : "All four steps done"}</p>
           <h2 id="training-next-step" className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
             {next ? next.title : "Training sequence complete"}
@@ -166,11 +172,11 @@ export function TrainingJourney({ onOpenTab, callsAvailable }: { onOpenTab: (tab
             const isNext = next?.key === step.key;
             const Icon = step.icon;
             return (
-              <li key={step.key} aria-current={isNext ? "step" : undefined}
+              <li key={step.key} data-complete={step.done} aria-current={isNext ? "step" : undefined}
                 className={cn("relative grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-3 rounded-lg px-2 py-3 sm:px-3", isNext && "bg-warning/5")}>
                 {index < steps.length - 1 && <span aria-hidden className="absolute bottom-0 left-[26px] top-12 w-px bg-border sm:left-[30px]" />}
                 <span className={cn(
-                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                  "training-step-number flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
                   step.done ? "bg-success/15 text-success" : isNext ? "bg-warning/20 text-warning" : "bg-muted text-muted-foreground",
                 )}>
                   {step.done ? <Check className="h-4 w-4" aria-hidden /> : index + 1}

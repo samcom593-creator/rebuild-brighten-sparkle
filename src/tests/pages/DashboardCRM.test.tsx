@@ -51,13 +51,16 @@ const db = vi.hoisted(() => ({
   updates: [] as Array<{ table: string; values: Record<string, unknown>; id: unknown }>,
   rosterError: null as string | null,
   rosterGate: null as Promise<void> | null,
+  contactGate: null as Promise<void> | null,
   team: null as null | { rpc: (n: string, a?: Record<string, unknown>) => Promise<unknown> },
   calls: [] as string[],
 }));
 vi.mock("@/integrations/supabase/client", () => {
   const from = (table: string) => {
+    if (table === "v_agent_canonical_map") db.calls.push(table);
     let rows: Array<Record<string, unknown>> = table === "v_agent_canonical_map" ? db.canonical : table === "agents" ? db.agents : [];
     let values: Record<string, unknown> | null = null;
+    if (table === "applications") rows = [{ id: "app-ann" }];
     const chain = {
       select: () => chain,
       update: (v: Record<string, unknown>) => { values = v; return chain; },
@@ -82,9 +85,12 @@ vi.mock("@/integrations/supabase/client", () => {
       case "crm_agent_sales_pulse":
         return { data: roster.map((r) => ({ agent_id: r.agent_id, today_alp: r.today_alp ?? 0, today_deals: r.today_deals ?? 0, selling_streak_days: r.selling_streak_days ?? 0 })), error: null };
       case "crm_agent_contacts":
+        if (db.contactGate) await db.contactGate;
         return { data: roster.map((r) => ({ agent_id: r.agent_id, full_name: r.full_name, email: r.email, phone: r.phone })), error: null };
       case "crm_agent_free_leads_status":
         return { data: roster.map((r) => ({ agent_id: r.agent_id, qualifies: r.free_leads_qualified ?? false, reason: "", needed_for_qual: r.free_leads_needed_for_qual ?? null })), error: null };
+      case "set_team_dashboard_contact":
+        return { data: { agent_id: args?.p_agent_id, name: "Ann Lee", talked_at: new Date().toISOString() }, error: null };
       case "team_checkin_workspace":
         return { data: { today: "2026-10-31", deadlines: [], history: [], recent_checkins: [], due_count: 0, open_count: 0 }, error: null };
       case "crm_agent_profile_facts":
@@ -184,6 +190,7 @@ beforeEach(() => {
   db.updates = [];
   db.rosterError = null;
   db.rosterGate = null;
+  db.contactGate = null;
   db.calls = [];
   fb = fakeTeamBackend(FACTS, []);
   db.team = fb;
@@ -191,6 +198,17 @@ beforeEach(() => {
 });
 
 describe("My Team: four numbers, one list", () => {
+  it("starts resolving merged people while contacts load and only shows the complete list", async () => {
+    let finishContacts!: () => void;
+    db.contactGate = new Promise<void>((resolve) => { finishContacts = resolve; });
+    renderPage();
+    await waitFor(() => expect(db.calls).toContain("v_agent_canonical_map"));
+    expect(screen.queryByText("Ann Lee")).not.toBeInTheDocument();
+    await act(async () => finishContacts());
+    await screen.findByText("Ann Lee");
+    expect(shownNames()).toHaveLength(7);
+  });
+
   it("shows four numbers that each equal the list they open, and they add up to Everyone", async () => {
     renderPage();
     await screen.findByText("Ann Lee");
@@ -243,7 +261,9 @@ describe("My Team: four numbers, one list", () => {
       const actions = within(li).queryAllByRole("link").length + within(li).getAllByRole("button").length - 1; // minus the row itself
       // Your own row only opens your card; everyone else with a phone gets Call, Text, Talked, Meet and Links.
       const isMe = within(li).queryByText("(you)") !== null;
-      expect(actions).toBe(isMe ? 1 : 5);
+      // Someone with no login, never in, or 3+ days away also gets Text login (2026-12-08).
+      const nudged = within(li).queryByRole("link", { name: /their login link/ }) !== null;
+      expect(actions).toBe(isMe ? 2 : nudged ? 6 : 5);
     }
     // No contracting status, overdue wording or follow-up plan on any row.
     expect(within(screen.getByRole("list", { name: "Everyone" })).queryByText(/overdue|behind|follow-up|first contract|agentlink/i)).toBeNull();
@@ -261,7 +281,7 @@ describe("My Team: four numbers, one list", () => {
   it("Call dials and opens the person's card; dialing records nothing", async () => {
     renderPage();
     await screen.findByText("Ann Lee");
-    const call = rowOf("Ann Lee").getByRole("link", { name: "Call Ann Lee: help them get a first sale" });
+    const call = rowOf("Ann Lee").getByRole("link", { name: /^Call Ann Lee at/ });
     expect(call.getAttribute("href")).toMatch(/voice\.google\.com|^tel:/);
     fireEvent.click(call);
     await waitFor(() => expect(screen.getByTestId("location").textContent).toContain("person=ann"));
@@ -515,6 +535,15 @@ describe("My Team: the person card manages the training stage and work days", ()
     expect(card().queryByRole("combobox", { name: /Stage for/ })).toBeNull();
     expect(card().queryByRole("checkbox")).toBeNull();
     expect(card().queryByRole("button", { name: "Mark checked in" })).toBeNull();
+  });
+
+  it("lets a direct hire without an application be marked talked", async () => {
+    db.agents = [{ id: "ann", source_application_id: null }];
+    renderPage("/dashboard/team?person=ann");
+    fireEvent.click(await (await openCard()).findByRole("button", { name: "Mark checked in" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Ann Lee marked checked in"));
+    expect(db.calls).toContain("set_team_dashboard_contact");
+    expect(db.updates).toEqual([]);
   });
 
   it("Mark checked in writes the time to the person's application and says so", async () => {

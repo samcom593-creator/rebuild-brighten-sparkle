@@ -14,6 +14,7 @@ export type LeadsReason =
   | "has_leads"
   | "license_state_unknown"
   | "not_interviewed_yet"
+  | "not_contracted_yet"
   | "no_login"
   | "suspended"
   | "login_banned";
@@ -102,6 +103,8 @@ export function leadsReplyLine(reply: LeadsReply | null | undefined): string {
       return " No leads until they are marked interviewed.";
     case "license_state_unknown":
       return " No leads until a license state is on file.";
+    case "not_contracted_yet":
+      return " No leads until their contract date is recorded or they post a first deal.";
     case "no_login":
       return " No leads: they have no portal login.";
     default:
@@ -110,7 +113,7 @@ export function leadsReplyLine(reply: LeadsReply | null | undefined): string {
 }
 
 /** Reasons only a person can clear. Everything else is either covered or deliberately off. */
-const WAITING: readonly string[] = ["license_state_unknown", "not_interviewed_yet", "no_login"];
+const WAITING: readonly string[] = ["license_state_unknown", "not_interviewed_yet", "not_contracted_yet", "no_login"];
 
 export function isWaiting(row: Pick<LicensedLeadsRow, "reason">): boolean {
   return WAITING.includes(row.reason);
@@ -127,6 +130,8 @@ export function waitingLabel(reason: string): string {
       return "No license state on file";
     case "not_interviewed_yet":
       return "Not interviewed yet";
+    case "not_contracted_yet":
+      return "Not contracted yet";
     case "no_login":
       return "No portal login";
     default:

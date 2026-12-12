@@ -27,6 +27,7 @@
  * errors[] and no persistent trace.
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -122,6 +123,8 @@ Deno.serve(async (req) => {
     if (presented && validTokens.includes(presented)) {
       authedAs = "bot";
     } else if (presented) {
+      const denied = await workspaceDenial(req);
+      if (denied) return denied;
       const { data: userData } = await sb.auth.getUser(presented);
       if (userData?.user) authedAs = "user";
     }

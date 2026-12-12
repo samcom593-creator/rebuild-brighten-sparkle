@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@2.0.0";
@@ -10,7 +11,7 @@ const corsHeaders = {
 };
 
 const resend = gateResend(new Resend(Deno.env.get("RESEND_API_KEY")));
-const CALENDLY_LINK = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone-1";
+const CALENDLY_LINK = SCHEDULING_LINKS.manager;
 
 const handler = async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {

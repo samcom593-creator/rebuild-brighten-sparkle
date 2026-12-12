@@ -57,7 +57,7 @@ const FAQ: FaqItem[] = [
   { category: "Commission + Payouts", q: "What's a chargeback and how do I avoid them?",
     a: "If a policy lapses within the first 6-12 months, the carrier claws back the commission. To avoid: solid fact-finding + realistic budgeting + post-sale check-in calls at 30/60/90 days." },
   { category: "Commission + Payouts", q: "Where do I see my real numbers?",
-    a: "Open Finances (/dashboard/finances) for policies, commissions, payment dates, and rate details. Book of Business (/dashboard/production) keeps the production view, Leaderboard (/dashboard/leaderboard) shows your standing, and Home tracks personal and team goals." },
+    a: "Open Finances (/dashboard/finances) for policies, commissions, payment dates, and rate details. Book of Business (/dashboard/production) keeps the production view, Leaderboard (/dashboard/leaderboard) shows your standing, and Home shows production for the dates you select." },
 
   // Carriers
   { category: "Carriers", q: "How do I request a carrier contract?",
@@ -68,8 +68,8 @@ const FAQ: FaqItem[] = [
 
   // Tools
   { category: "Tools", q: "How do I use the dialer?",
-    a: "Select Get a Dialer in My Leads to request ReadyMode access. Track the request in Support Desk and use My Leads for your assigned leads.",
-    links: [{ label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Track my request", to: "/dashboard/help?tab=desk" }] },
+    a: "Your ReadyMode login is on Home in the card \"Your ReadyMode login\". If it says your dialer is switched off, your manager switches it on. No card at all? Tap Get a Dialer in My Leads.",
+    links: [{ label: "Go to Home", to: "/dashboard" }, { label: "Open My Leads", to: "/dashboard/my-leads" }] },
   { category: "Tools", q: "How do I request a lead pack?",
     a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
@@ -93,6 +93,7 @@ export default function HelpCenter() {
   const activeTab = searchParams.get("tab") === "desk" ? "desk" : "faq";
   const isLeadPackRequest = searchParams.get("topic") === "lead-packs";
   const isCaseDesignRequest = searchParams.get("topic") === "case-design";
+  const isBugReport = activeTab === "desk" && searchParams.get("topic") === "bug";
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState("All");
 
@@ -105,22 +106,28 @@ export default function HelpCenter() {
   }, [search, activeCat]);
 
   const showDesk = () => {
-    if (activeTab !== "desk") setSearchParams({ tab: "desk" });
+    if (activeTab !== "desk" || isBugReport) setSearchParams({ tab: "desk" });
   };
 
   return (
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 px-4 pb-24 pt-2 sm:px-6">
-      <PageHeader title={activeTab === "desk" ? "Support Desk" : "Help Center"} tone="cool" accent="cyan"
+      <PageHeader title={isBugReport ? "Report a bug" : activeTab === "desk" ? "Support Desk" : "Help Center"} tone="cool" accent="cyan"
         viewControls={
           <div className="flex flex-wrap gap-2" role="group" aria-label="Help views">
             <Button type="button" variant={activeTab === "faq" ? "default" : "outline"}
               aria-pressed={activeTab === "faq"} onClick={() => setSearchParams({})}>Find an answer</Button>
-            <Button type="button" variant={activeTab === "desk" ? "default" : "outline"}
-              aria-pressed={activeTab === "desk"} onClick={showDesk}>Support Desk</Button>
+            <Button type="button" variant={activeTab === "desk" && !isBugReport ? "default" : "outline"}
+              aria-pressed={activeTab === "desk" && !isBugReport} onClick={showDesk}>Support Desk</Button>
+            <Button type="button" variant={isBugReport ? "default" : "outline"}
+              aria-pressed={isBugReport} onClick={() => setSearchParams({ tab: "desk", topic: "bug" })}>Report a bug</Button>
           </div>
         }
       />
-      {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} /> : (
+      {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} bugReport={isBugReport} /> : (
+        <>
+        <Link to="/dashboard/resources" className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-primary/50 bg-primary/10 px-4 py-3 font-semibold hover:bg-primary/20">
+          Newest answers and the training videos are in Resources. Start there. <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+        </Link>
         <div className="grid gap-5 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] md:gap-8">
           <div className="galaxy-card h-fit space-y-2 border p-3 sm:p-4">
             <label className="block text-sm font-semibold" htmlFor="help-topic">Topic</label>
@@ -163,6 +170,7 @@ export default function HelpCenter() {
             </Button>
           </section>
         </div>
+        </>
       )}
     </div>
   );

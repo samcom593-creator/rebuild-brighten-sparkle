@@ -1,3 +1,4 @@
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -372,6 +373,8 @@ async function handleMostHires(supabase: any, start: string, end: string, label:
 // ─── Main ──────────────────────────────────────────────────────────
 
 serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
     const { time_period = "today", metric_type = "AP", auto_publish = false, custom_start, custom_end, custom_date, award_type = "top_producer", overrides } = await req.json();

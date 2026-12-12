@@ -11,6 +11,7 @@
 // Callable with an admin user session or with the service-role key (so
 // apex-doctor and cron can probe it without minting a user JWT).
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.90.1";
 
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
@@ -120,6 +121,8 @@ function num(value: unknown): number {
 }
 
 Deno.serve(async (request) => {
+  const denied = await workspaceDenial(request);
+  if (denied) return denied;
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "GET" && request.method !== "POST") {
     return jsonResponse({ ok: false, error: "method_not_allowed" }, 405, noStoreHeaders);

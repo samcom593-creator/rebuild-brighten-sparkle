@@ -71,7 +71,7 @@ describe("coverage review queue", () => {
     mount();
     await loaded();
     expect(screen.getByText("Awaiting review")).toBeInTheDocument();
-    expect(screen.getByText(/Deals submitted with possible overlap post immediately/)).toBeInTheDocument();
+    expect(screen.getByText(/Review possible coverage overlaps on posted deals/)).toBeInTheDocument();
     expect(screen.getByText(/Some matching policy details are outside your access/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve coverage review" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Post approved deal" })).not.toBeInTheDocument();

@@ -15,7 +15,7 @@ import { motion } from "framer-motion";
 import {
   Phone, RefreshCw, Settings, CheckCircle2, XCircle,
   AlertCircle, Activity, Clock, Loader2,
-  ShieldAlert, Copy, Users, Webhook,
+  ShieldAlert, Copy, Users, Webhook, ExternalLink, Headphones, Search,
 } from "lucide-react";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -30,13 +30,15 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DialerWarmup } from "@/components/competition/DialerWarmup";
+import { RaceMeter } from "@/components/competition/RaceMeter";
 import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
+import { formatPhoneDisplay } from "@/lib/phone";
 import { toast } from "sonner";
 
 interface Setting { key: string; value: string; updated_at: string; }
 interface CallRow {
   id: string;
-  external_call_id: string | null;
   agent_id: string | null;
   agent_name: string | null;
   campaign_name: string | null;
@@ -45,9 +47,7 @@ interface CallRow {
   lead_last_name: string | null;
   disposition: string | null;
   duration_seconds: number | null;
-  recording_url: string | null;
   call_started_at: string | null;
-  matched_lead_id: string | null;
   matched_application_id: string | null;
 }
 interface AgentRow {
@@ -124,25 +124,38 @@ const FEED_LABEL: Record<Exclude<FeedState, "ready">, string> = {
   unavailable: "Unavailable",
 };
 
-const SETTING_KEYS = [
-  "readymode_api_base_url",
-  "readymode_api_key",
-  "readymode_account_id",
-  "readymode_auth_mode",
-  "readymode_sync_enabled",
-  "readymode_webhook_secret",
+type ConnectionSetting = {
+  key: string;
+  label: string;
+  secret?: boolean;
+  options?: { value: string; label: string }[];
+  defaultValue?: string;
+};
+const CONNECTION_SETTINGS: ConnectionSetting[] = [
+  { key: "readymode_api_base_url", label: "ReadyMode account URL" },
+  { key: "readymode_api_key", label: "API key", secret: true },
+  { key: "readymode_account_id", label: "Account ID" },
+  { key: "readymode_auth_mode", label: "Sign-in method", defaultValue: "browser_login",
+    options: [{ value: "browser_login", label: "Manager login" }, { value: "api", label: "API key" }] },
+  { key: "readymode_sync_enabled", label: "Call sync", defaultValue: "false",
+    options: [{ value: "true", label: "On" }, { value: "false", label: "Off" }] },
+  { key: "readymode_webhook_secret", label: "Webhook secret", secret: true },
 ];
+const SETTING_KEYS = CONNECTION_SETTINGS.map((setting) => setting.key);
 
 export default function ReadyModeIntegration() {
   usePageTitle("ReadyMode · Galaxy");
   const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("calls");
+  const [pendingAction, setPendingAction] = useState<"save" | "sync" | null>(null);
+  const busy = pendingAction !== null;
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const settingsDirty = Object.keys(editValues).length > 0;
   useEffect(() => blockDeploymentRefreshWhile(() => settingsDirty || busy), [settingsDirty, busy]);
 
   const settings = useQuery({
     queryKey: ["readymode-settings"],
+    enabled: tab === "settings",
     queryFn: async () => {
       const { data, error } = await supabase
         .from("system_settings")
@@ -156,10 +169,11 @@ export default function ReadyModeIntegration() {
 
   const calls = useQuery({
     queryKey: ["readymode-today"],
+    enabled: tab === "calls",
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("v_readymode_today").select("id, agent_id, agent_name, campaign_name, lead_phone, lead_first_name, lead_last_name, disposition, duration_seconds, recording_url, call_started_at, matched_application_id")
+        .from("v_readymode_today").select("id, agent_id, agent_name, campaign_name, lead_phone, lead_first_name, lead_last_name, disposition, duration_seconds, call_started_at, matched_application_id")
         .order("call_started_at", { ascending: false })
         .limit(RECENT_CALL_LIMIT);
       if (error) throw error;
@@ -170,6 +184,7 @@ export default function ReadyModeIntegration() {
 
   const dailyTotal = useQuery({
     queryKey: ["readymode-today-total"],
+    enabled: tab === "calls",
     refetchInterval: 300_000,
     queryFn: async () => {
       const { count, error } = await supabase
@@ -182,6 +197,7 @@ export default function ReadyModeIntegration() {
 
   const agents = useQuery({
     queryKey: ["readymode-agents-today"],
+    enabled: tab === "agents",
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -195,6 +211,7 @@ export default function ReadyModeIntegration() {
 
   const unmappedAgentCalls = useQuery({
     queryKey: ["readymode-unmapped-agent-calls-24h"],
+    enabled: tab === "agents",
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, count, error } = await supabase
@@ -225,6 +242,7 @@ export default function ReadyModeIntegration() {
 
   const ingestHealth = useQuery({
     queryKey: ["readymode-ingest-health"],
+    enabled: tab === "settings" || tab === "seats",
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -237,6 +255,7 @@ export default function ReadyModeIntegration() {
 
   const dormantSeats = useQuery({
     queryKey: ["readymode-dormant-seats"],
+    enabled: tab === "seats",
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -249,6 +268,7 @@ export default function ReadyModeIntegration() {
 
   const strikeStandings = useQuery({
     queryKey: ["readymode-strike-standings"],
+    enabled: tab === "seats" || tab === "agents",
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -275,7 +295,7 @@ export default function ReadyModeIntegration() {
   const webhookSecret = settingsByKey.readymode_webhook_secret?.value ?? "";
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL ?? "https://xrzweoneiieddzxogewk.supabase.co";
   const webhookUrl = webhookSecret
-    ? `${supabaseUrl}/functions/v1/readymode-ingest?secret=${webhookSecret}`
+    ? `${supabaseUrl}/functions/v1/readymode-ingest?secret=${encodeURIComponent(webhookSecret)}`
     : "";
 
   const strikesByAgentId = useMemo(() => {
@@ -288,8 +308,9 @@ export default function ReadyModeIntegration() {
 
   const seats = dormantSeats.isSuccess ? dormantSeats.data : [];
   const terminatedDormants = seats.filter((s) => s.status === "terminated" || s.is_deactivated);
-  const inactiveDormants = seats.filter((s) => !s.is_deactivated && s.is_inactive);
-  const activeDormants = seats.filter((s) => !s.is_inactive && !s.is_deactivated && s.calls_last_30d === 0);
+  const currentSeats = seats.filter((s) => s.status !== "terminated" && !s.is_deactivated);
+  const inactiveDormants = currentSeats.filter((s) => s.is_inactive);
+  const activeDormants = currentSeats.filter((s) => !s.is_inactive && s.calls_last_30d === 0);
   const mapping = unmappedAgentCalls.isSuccess ? unmappedAgentCalls.data : null;
   const unmappedNames = [...new Set(mapping?.rows.flatMap(({ agent_raw }) => agent_raw ? [agent_raw] : []) ?? [])];
   const cancellationText = terminatedDormants.length ? [
@@ -310,7 +331,7 @@ export default function ReadyModeIntegration() {
 
   async function saveSettings() {
     if (!settings.isSuccess) return;
-    setBusy(true);
+    setPendingAction("save");
     try {
       const updates = Object.entries(editValues).map(([key, value]) => ({
         key, value, updated_at: new Date().toISOString(),
@@ -325,16 +346,16 @@ export default function ReadyModeIntegration() {
       qc.invalidateQueries({ queryKey: ["readymode-settings"] });
     } catch (e: unknown) {
       toast.error(`Save failed: ${e instanceof Error ? e.message : String(e)}`);
-    } finally { setBusy(false); }
+    } finally { setPendingAction(null); }
   }
 
   async function syncNow() {
-    setBusy(true);
+    setPendingAction("sync");
     try {
       const { data, error } = await supabase.functions.invoke("readymode-sync");
       if (error) throw error;
       const d = data as { ok?: boolean; pulled?: number; inserted?: number; matched?: number; error?: string; skipped?: boolean; source?: string; pages_fetched?: number | null };
-      if (d?.skipped) toast.info("Sync is disabled — flip readymode_sync_enabled to 'true' first");
+      if (d?.skipped) toast.info("Call sync is off. Turn it on in Settings to import calls.");
       else if (d?.ok) toast.success(`Synced ${d.pulled ?? 0} calls via ${d.source ?? "ReadyMode"} · ${d.inserted ?? 0} upserted · ${d.matched ?? 0} matched`);
       else toast.error(`Sync failed: ${d?.error ?? "unknown"}`);
       qc.invalidateQueries({ queryKey: ["readymode-today"] });
@@ -345,60 +366,48 @@ export default function ReadyModeIntegration() {
       qc.invalidateQueries({ queryKey: ["readymode-sync-log"] });
     } catch (e: unknown) {
       toast.error(`Sync failed: ${e instanceof Error ? e.message : String(e)}`);
-    } finally { setBusy(false); }
+    } finally { setPendingAction(null); }
   }
 
-  const lastSync = syncLogs.isSuccess ? syncLogs.data.find((l) => l.status === "ok") : undefined;
-  const lastError = syncLogs.isSuccess ? syncLogs.data.find((l) => l.status === "error") : undefined;
-  const syncMethod = authMode === "browser_login" ? "manager login" : "API";
+  const lastSync = syncLogs.isSuccess ? syncLogs.data.find((l) => l.status === "ok" && l.error_message !== "sync disabled") : undefined;
+  const latestRun = syncLogs.isSuccess ? syncLogs.data[0] : undefined;
+  const lastError = latestRun?.status === "error" ? latestRun : undefined;
   const syncRecency = lastSync?.finished_at
     ? `Last successful sync ${formatDistanceToNow(parseISO(lastSync.finished_at), { addSuffix: true })}.`
-    : syncLogs.isSuccess ? "No successful sync is recorded in the recent log." : "Sync history is unavailable.";
-  const subtitle = !settings.isSuccess ? "ReadyMode settings are unavailable."
-    : hasCredentials && syncEnabled
-      ? `Sync enabled via ${syncMethod}. ${syncRecency}`
-      : "ReadyMode sync is off or missing connection settings.";
+    : syncLogs.isPending ? "Checking sync history…"
+      : syncLogs.isSuccess ? "No successful sync in the recent history." : "Sync history is unavailable.";
 
   return (
     <div className="page-enter px-4 sm:px-6 pb-24 space-y-5">
       <PageHeader
-        eyebrow="Integration · Dialer"
+        eyebrow="Dialer"
         eyebrowIcon={<Phone className="h-3 w-3" />}
-        title="ReadyMode Sync"
-        subtitle={subtitle}
+        title="ReadyMode calls"
+        subtitle={syncRecency}
         accent="cyan"
-        actions={
-          <Button onClick={syncNow} disabled={busy || !settings.isSuccess} variant="outline" size="sm">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <RefreshCw className="h-4 w-4 mr-1.5" />}
-            Sync now
-          </Button>
+        primaryAction={
+          <div role="group" aria-label="Dialer actions" className="flex flex-wrap gap-2">
+            <Button asChild>
+              <a href="https://apexfinancial.readymode.com/" target="_blank" rel="noopener noreferrer">
+                Open dialer <ExternalLink className="size-4" aria-hidden />
+                <span className="sr-only"> in a new tab</span>
+              </a>
+            </Button>
+            <Button onClick={syncNow} disabled={busy} variant="outline" size="sm">
+              <RefreshCw aria-hidden className={pendingAction === "sync" ? "size-4 animate-spin" : "size-4"} />
+              {pendingAction === "sync" ? "Syncing…" : "Sync now"}
+            </Button>
+          </div>
         }
       />
 
-      {/* Connection status */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <StatusTile label="Credentials" feed={settings} healthy={hasCredentials && syncEnabled}
-          value={hasCredentials && syncEnabled ? authMode === "browser_login" ? "Login" : "API" : syncEnabled ? "Missing" : "Sync off"} />
-        <StatusTile label="Webhook" feed={ingestHealth} healthy={ingestHealth.data?.webhook_enabled === true}
-          value={ingestHealth.data?.webhook_enabled ? "Live" : "Off"} />
-        <StatusTile label="Ingests 24h" feed={ingestHealth} healthy={(ingestHealth.data?.ingest_24h ?? 0) > 0}
-          value={String(ingestHealth.data?.ingest_24h ?? 0)} />
-        <StatusTile label="Calls today" feed={dailyTotal} healthy={(dailyTotal.data ?? 0) > 0}
-          value={String(dailyTotal.data ?? 0)} />
-        <StatusTile label="Agent mapping, 24h" feed={unmappedAgentCalls} healthy={mapping?.count === 0}
-          value={`${mapping?.count ?? 0} unmapped`} />
-        <StatusTile label="Seats to cancel" feed={dormantSeats} healthy={terminatedDormants.length === 0}
-          value={String(terminatedDormants.length)} />
-      </div>
-
-      <FeedNotice label="Agent mapping" feed={unmappedAgentCalls} />
       <FeedNotice label="Sync history" feed={syncLogs} />
       {lastError && (
         <GlassCard className="p-4 border-l-4 border-rose-500">
           <div className="flex items-start gap-3">
             <XCircle className="h-5 w-5 text-rose-500 shrink-0" />
             <div className="text-sm">
-              <p className="font-semibold text-rose-500 dark:text-rose-400">Last sync error</p>
+              <p className="font-semibold text-rose-500 dark:text-rose-400">Latest sync failed</p>
               <p className="text-muted-foreground mt-1">{lastError.error_message ?? "unknown"}</p>
               <p className="text-xs text-muted-foreground mt-1">{format(parseISO(lastError.started_at), "PPp")}</p>
             </div>
@@ -406,25 +415,13 @@ export default function ReadyModeIntegration() {
         </GlassCard>
       )}
 
-      {mapping && mapping.count > 0 && (
-        <GlassCard className="p-4 border-l-4 border-amber-500">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="h-5 w-5 text-amber-500 shrink-0" />
-            <div className="text-sm">
-              <p className="font-semibold text-amber-600 dark:text-amber-400">{mapping.count} calls were not matched to agents</p>
-              <p className="mt-1 text-muted-foreground">{unmappedNames.length ? `Names on recent calls: ${unmappedNames.join(", ")}.` : "Recent unmatched calls have no dialer user name."}</p>
-            </div>
-          </div>
-        </GlassCard>
-      )}
-
-      <Tabs defaultValue="settings">
-        <TabsList>
-          <TabsTrigger value="settings"><Settings className="h-3.5 w-3.5 mr-1.5" /> Settings</TabsTrigger>
-          <TabsTrigger value="seats"><Users className="h-3.5 w-3.5 mr-1.5" /> Seats {terminatedDormants.length > 0 && <Badge variant="outline" className="ml-1 bg-rose-500/10 text-rose-500 border-rose-500/40">{terminatedDormants.length} cancel</Badge>}</TabsTrigger>
-          <TabsTrigger value="calls"><Phone className="h-3.5 w-3.5 mr-1.5" /> Today's calls <Badge variant="outline" className="ml-1">{dailyTotal.isSuccess ? dailyTotal.data : "Unknown"}</Badge></TabsTrigger>
-          <TabsTrigger value="agents"><Activity className="h-3.5 w-3.5 mr-1.5" /> Per-agent <Badge variant="outline" className="ml-1">{agents.isSuccess ? agents.data.length : "Unknown"}</Badge></TabsTrigger>
-          <TabsTrigger value="logs"><Clock className="h-3.5 w-3.5 mr-1.5" /> Sync log</TabsTrigger>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList aria-label="ReadyMode sections" className="flex-wrap overflow-visible sm:flex-nowrap">
+          <TabsTrigger value="calls"><Phone className="mr-1.5 size-4" />Today's calls</TabsTrigger>
+          <TabsTrigger value="agents"><Activity className="mr-1.5 size-4" />Agents</TabsTrigger>
+          <TabsTrigger value="seats"><Users className="mr-1.5 size-4" />Seats</TabsTrigger>
+          <TabsTrigger value="logs"><Clock className="mr-1.5 size-4" />Sync history</TabsTrigger>
+          <TabsTrigger value="settings"><Settings className="mr-1.5 size-4" />Settings</TabsTrigger>
         </TabsList>
 
         {/* SEATS — dormant cancellation roster + active dialer leaderboard */}
@@ -435,10 +432,10 @@ export default function ReadyModeIntegration() {
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="min-w-0">
                 <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">
-                  Cancel immediately ({terminatedDormants.length})
+                  Seats to cancel ({terminatedDormants.length})
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Terminated/deactivated agents who still have <span className="font-mono">has_dialer_login=true</span>. Each one = ~$139/mo wasted at ReadyMode retail. Tap copy → text your account rep.
+                  These agents have left and still have a dialer login. Copy the list to request cancellation from your ReadyMode representative.
                 </p>
               </div>
               <Button onClick={() => void copyText(cancellationText, "Cancellation text copied")} disabled={!cancellationText} size="sm">
@@ -483,7 +480,7 @@ export default function ReadyModeIntegration() {
           {inactiveDormants.length > 0 && (
             <GlassCard className="p-5 border-l-4 border-amber-500/60">
               <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-3">
-                Verify before cancelling ({inactiveDormants.length}) — inactive but not terminated
+                Inactive agents to review ({inactiveDormants.length})
               </p>
               <div className="space-y-2">
                 {inactiveDormants.map((s) => (
@@ -505,10 +502,10 @@ export default function ReadyModeIntegration() {
           {activeDormants.length > 0 && ingestHealth.data?.ingest_total ? (
             <GlassCard className="p-5 border-l-4 border-orange-500/60">
               <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-3">
-                Paying but not dialing ({activeDormants.length}) — active agents, 0 calls / 30d
+                Active agents with no calls in 30 days ({activeDormants.length})
               </p>
               <p className="text-xs text-muted-foreground mb-3">
-                These are active hires paying $250/wk for a dialer they aren't using. Either issue a strike, retrain, or stop charging them.
+                Review seat usage with each agent before changing access.
               </p>
               <div className="space-y-2">
                 {activeDormants.map((s) => {
@@ -543,48 +540,31 @@ export default function ReadyModeIntegration() {
         <TabsContent value="settings" className="mt-4 space-y-3">
           <FeedNotice label="ReadyMode settings" feed={settings} />
           <FeedNotice label="Webhook ingest health" feed={ingestHealth} />
-          {/* Setup steps — exact path for Sam to wire creds */}
-          <GlassCard className="p-5 mb-3">
-            <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-3">
-              How to wire this up (one time)
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatusTile label="Call sync" feed={settings} healthy={hasCredentials && syncEnabled}
+              value={!syncEnabled ? "Off" : hasCredentials ? "Enabled" : "Check setup"} />
+            <StatusTile label="Webhook" feed={ingestHealth} healthy={ingestHealth.data?.webhook_enabled === true}
+              value={ingestHealth.data?.webhook_enabled ? "Enabled" : "Off"} />
+            <StatusTile label="Calls received in 24h" feed={ingestHealth} healthy={(ingestHealth.data?.ingest_24h ?? 0) > 0}
+              value={String(ingestHealth.data?.ingest_24h ?? 0)} />
+          </div>
+          <details className="rounded-lg border border-border bg-card px-4">
+            <summary className="cursor-pointer py-3 font-semibold">Connection setup</summary>
+            <p className="pb-4 text-sm text-muted-foreground">
+              For the Galaxy manager account, enter the ReadyMode account URL, choose Manager login and turn on Call sync.
+              Save your changes, then select Sync now to import recent calls.
             </p>
-            <ol className="space-y-2.5 text-sm">
-              <li className="flex items-start gap-3">
-                <span className="h-6 w-6 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
-                <span>
-                  ReadyMode manager login is stored as Edge secrets. No API-key paste is required for this account.
-                </span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="h-6 w-6 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                <span className="min-w-0 [overflow-wrap:anywhere]">
-                  Keep <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">readymode_auth_mode=browser_login</span>, <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">readymode_api_base_url=https://apexfinancial.readymode.com</span>, and <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">readymode_sync_enabled=true</span>.
-                </span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="h-6 w-6 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
-                <span>
-                  The sync function logs in, pulls <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">/+CCS Reports/call_log/update</span>, normalizes the rows, then upserts calls into Supabase.
-                </span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="h-6 w-6 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
-                <span>
-                  Hit <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-muted">Sync now</span>. Calls land in the "Today's calls" tab immediately and the scheduled job keeps it warm.
-                </span>
-              </li>
-            </ol>
-          </GlassCard>
+          </details>
 
           {/* Webhook URL — preferred ingest path (real-time) */}
           <GlassCard className="p-5 border-l-4 border-info/30">
             <div className="flex items-start justify-between gap-3 flex-wrap">
               <div className="min-w-0">
                 <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold flex items-center gap-1.5">
-                  <Webhook className="h-3 w-3" /> Webhook URL (preferred — real-time)
+                  <Webhook className="h-3 w-3" /> Webhook connection
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Paste once into <span className="font-mono">ReadyMode Admin → Integrations → Webhooks</span>. Trigger: "on disposition." Every call lands in our DB within 60s of being dispositioned.
+                  In ReadyMode Admin, open Integrations, then Webhooks. Paste the URL and choose “on disposition” to send completed calls to Galaxy.
                 </p>
               </div>
               <Button onClick={() => void copyText(webhookUrl, "Webhook URL copied")} disabled={!settings.isSuccess || !webhookUrl} size="sm" variant="outline">
@@ -592,9 +572,13 @@ export default function ReadyModeIntegration() {
                 Copy URL
               </Button>
             </div>
-            <div className="mt-3 p-2.5 rounded bg-background/60 border border-border/40 font-mono text-[12px] break-all">
-              {settings.isSuccess ? webhookUrl || "No webhook secret is on file." : "Webhook URL unavailable."}
-            </div>
+            {settings.isSuccess && webhookUrl && (
+              <details className="mt-2">
+                <summary className="cursor-pointer py-2 text-sm">Show URL for manual copy</summary>
+                <Input aria-label="Private webhook URL" value={webhookUrl} readOnly onFocus={(e) => e.target.select()} />
+              </details>
+            )}
+            {settings.isSuccess && !webhookUrl && <p className="mt-3 text-sm text-muted-foreground">Add a webhook secret to generate the URL.</p>}
             {ingestHealth.isSuccess && ingestHealth.data && (
               <p className="text-xs text-muted-foreground mt-3 pt-3 border-t border-border/40">
                 Bot mode: <span className="font-mono">{ingestHealth.data.current_mode}</span> · status: <span className="font-mono">{ingestHealth.data.status}</span> · ingests 24h: <span className="font-mono">{ingestHealth.data.ingest_24h}</span> · total: <span className="font-mono">{ingestHealth.data.ingest_total}</span>
@@ -604,20 +588,31 @@ export default function ReadyModeIntegration() {
           </GlassCard>
 
           {settings.isSuccess && <GlassCard data-deployment-form="readymode-settings" aria-busy={busy} className="p-5 space-y-3">
-            {SETTING_KEYS.map((k) => {
-              const current = settingsByKey[k]?.value ?? "";
-              const isSecret = k.includes("key") || k.includes("secret");
+            {CONNECTION_SETTINGS.map(({ key: k, label, secret, options, defaultValue }) => {
+              const saved = settingsByKey[k]?.value || defaultValue || "";
+              const value = editValues[k] ?? saved;
+              function edit(nextValue: string) {
+                setEditValues((previous) => {
+                  const next = { ...previous };
+                  if (nextValue === saved) delete next[k];
+                  else next[k] = nextValue;
+                  return next;
+                });
+              }
               return (
                 <div key={k}>
-                  <Label className="text-xs uppercase tracking-wider text-muted-foreground">{k}</Label>
-                  <Input
-                    name={k}
-                    type={isSecret ? "password" : "text"}
-                    value={editValues[k] ?? current}
-                    onChange={(e) => setEditValues((p) => ({ ...p, [k]: e.target.value }))}
-                    placeholder={isSecret ? "••••••••" : k === "readymode_sync_enabled" ? "true / false" : "(value)"}
-                    className="mt-1 font-mono text-sm"
-                  />
+                  <Label htmlFor={k}>{label}</Label>
+                  {options ? (
+                    <select id={k} name={k} disabled={busy} value={value}
+                      className="mt-1 block min-h-11 w-full rounded-md border border-input bg-background px-3 text-base"
+                      onChange={(e) => edit(e.target.value)}>
+                      {saved && !options.some((option) => option.value === saved) && <option value={saved}>{saved}</option>}
+                      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  ) : (
+                    <Input id={k} name={k} type={secret ? "password" : "text"} disabled={busy}
+                      value={value} className="mt-1" onChange={(e) => edit(e.target.value)} />
+                  )}
                   {settingsByKey[k]?.updated_at && (
                     <p className="text-[11px] text-muted-foreground mt-1">
                       updated {formatDistanceToNow(parseISO(settingsByKey[k].updated_at), { addSuffix: true })}
@@ -627,70 +622,48 @@ export default function ReadyModeIntegration() {
               );
             })}
             <div className="pt-3 border-t border-border/40 flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setEditValues({})}>Reset</Button>
+              <Button variant="ghost" disabled={busy || !settingsDirty} onClick={() => setEditValues({})}>Discard changes</Button>
               <Button onClick={saveSettings} disabled={busy || Object.keys(editValues).length === 0}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Save {Object.keys(editValues).length} change(s)
+                {pendingAction === "save" && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                Save changes
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground pt-2 border-t border-border/40">
-              The edge function at <span className="font-mono"> supabase/functions/readymode-sync</span> uses ReadyMode's authenticated call-log JSON endpoint for this account, with API-key mode kept as a future fallback.
-            </p>
           </GlassCard>}
         </TabsContent>
 
         {/* TODAY'S CALLS */}
         <TabsContent value="calls" className="mt-4 space-y-2">
+          {dailyTotal.isSuccess && <RaceMeter title="Today’s dialing milestones" tone="blue" value={dailyTotal.data} target={Math.max(25, Math.ceil(dailyTotal.data / 25) * 25)}
+            detail={dailyTotal.data > 0 && dailyTotal.data % 25 === 0 ? "Call milestone reached · synced calls today" : "Every 25 synced calls earns a milestone"} />}
+          <DialerWarmup />
           <FeedNotice label="Daily call total" feed={dailyTotal} />
           {calls.isPending ? <SkelList /> : !calls.isSuccess ? <FeedNotice label="Recent calls" feed={calls} />
           : calls.data.length === 0 ? (
             <EmptyState
               icon={<Phone className="h-7 w-7" />}
               title="No calls synced today"
-              description="Once credentials are in place and sync_enabled='true', calls land here as they happen."
-              actions={<Button onClick={syncNow} disabled={busy}><RefreshCw className="h-4 w-4 mr-1.5" /> Sync now</Button>}
+              description="Select Sync now to check for new calls, or open Settings to review the connection."
+              actions={<Button variant="outline" onClick={() => setTab("settings")}>Open settings</Button>}
             />
           ) : (
-            <>
-              <p className="text-sm text-muted-foreground">
-                Showing {calls.data.length} recent calls{dailyTotal.isSuccess ? ` of ${dailyTotal.data} today` : ""}
-              </p>
-              {calls.data.map((c, i) => (
-                <motion.div
-                  key={c.id}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(i * 0.01, 0.2) }}
-                >
-                  <GlassCard className="p-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="font-semibold truncate">
-                          {[c.lead_first_name, c.lead_last_name].filter(Boolean).join(" ") || c.lead_phone || "(unknown)"}
-                        </p>
-                        {c.disposition && <Badge variant="outline" className="text-[11px]">{c.disposition}</Badge>}
-                        {c.matched_application_id && <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border-emerald-500/40">App linked</Badge>}
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {c.agent_name ?? "(unassigned)"} · {c.campaign_name ?? "—"} · {c.lead_phone ?? "—"}
-                      </p>
-                      <p className="text-[12px] text-muted-foreground">
-                        {c.call_started_at ? format(parseISO(c.call_started_at), "h:mm a") : "—"}
-                        {c.duration_seconds != null && <> · {Math.floor(c.duration_seconds / 60)}m {c.duration_seconds % 60}s</>}
-                      </p>
-                    </div>
-                    <div className="w-full sm:w-72 sm:shrink-0">
-                      <CallAudioPlayer callId={c.id} compact />
-                    </div>
-                  </GlassCard>
-                </motion.div>
-              ))}
-            </>
+            <RecentCalls calls={calls.data} dailyTotal={dailyTotal.isSuccess ? dailyTotal.data : undefined} />
           )}
         </TabsContent>
 
         {/* PER-AGENT */}
         <TabsContent value="agents" className="mt-4 space-y-2">
+          <FeedNotice label="Agent mapping" feed={unmappedAgentCalls} />
+          {mapping && mapping.count > 0 && (
+            <GlassCard className="p-4 border-l-4 border-amber-500">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="h-5 w-5 text-amber-500 shrink-0" />
+                <div className="text-sm">
+                  <p className="font-semibold text-amber-600 dark:text-amber-400">{mapping.count} calls were not matched to agents</p>
+                  <p className="mt-1 text-muted-foreground">{unmappedNames.length ? `Names on recent calls: ${unmappedNames.join(", ")}.` : "Recent unmatched calls have no dialer user name."}</p>
+                </div>
+              </div>
+            </GlassCard>
+          )}
           <FeedNotice label="Strike standings" feed={strikeStandings} />
           {agents.isPending ? <SkelList /> : !agents.isSuccess ? <FeedNotice label="Per-agent activity" feed={agents} /> :
             agents.data.length === 0 ? (
@@ -711,12 +684,12 @@ export default function ReadyModeIntegration() {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {a.calls_today} calls · {a.connects} connects · {a.voicemails} VM · {a.no_answers} NA
+                        {a.calls_today} calls · {a.connects} connects · {a.voicemails} voicemails · {a.no_answers} unanswered
                       </p>
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-2xl font-bold tabular-nums text-primary">{a.hours_called}</p>
-                      <p className="text-[11px] uppercase text-muted-foreground">pages called</p>
+                      <p className="text-[11px] uppercase text-muted-foreground">hours on calls</p>
                     </div>
                   </GlassCard>
                 </motion.div>
@@ -738,9 +711,9 @@ export default function ReadyModeIntegration() {
                      l.status === "error" ? <XCircle className="h-4 w-4 text-rose-500" /> :
                      <AlertCircle className="h-4 w-4 text-amber-500" />}
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold truncate">
+                      <p className="break-words text-sm font-semibold">
                         {l.status === "ok"
-                          ? `Synced ${l.pulled_count ?? 0} pulled · ${l.inserted_count ?? 0} inserted · ${l.matched_count ?? 0} matched`
+                          ? l.error_message === "sync disabled" ? "Skipped because call sync is off" : `Synced ${l.pulled_count ?? 0} pulled · ${l.inserted_count ?? 0} inserted · ${l.matched_count ?? 0} matched`
                           : l.error_message ?? "running…"}
                       </p>
                       <p className="text-[12px] text-muted-foreground">
@@ -755,6 +728,92 @@ export default function ReadyModeIntegration() {
           }
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+const CALLS_PER_PAGE = 20;
+
+function RecentCalls({ calls, dailyTotal }: { calls: CallRow[]; dailyTotal?: number }) {
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(CALLS_PER_PAGE);
+  const [recordingId, setRecordingId] = useState<string | null>(null);
+  const query = search.trim().toLowerCase();
+  const phoneDigits = /^[+()\d.\s-]+$/.test(query) ? query.replace(/\D/g, "") : "";
+  const matches = calls.filter((call) => {
+    if (!query) return true;
+    const fields = [call.lead_first_name, call.lead_last_name, call.lead_phone, call.agent_name, call.disposition, call.campaign_name];
+    return fields.filter(Boolean).join(" ").toLowerCase().includes(query)
+      || Boolean(phoneDigits && call.lead_phone?.replace(/\D/g, "").includes(phoneDigits));
+  });
+  const visible = matches.slice(0, limit);
+
+  function changeSearch(value: string) {
+    setSearch(value);
+    setLimit(CALLS_PER_PAGE);
+    setRecordingId(null);
+  }
+
+  return (
+    <div className="space-y-3">
+      <GlassCard className="space-y-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-1">
+          <h2 className="text-lg font-semibold">Recent calls</h2>
+          {dailyTotal !== undefined && <span className="text-sm text-muted-foreground">{dailyTotal.toLocaleString()} calls today</span>}
+        </div>
+        <Label htmlFor="readymode-call-search">Search the latest {calls.length.toLocaleString()} {calls.length === 1 ? "call" : "calls"}</Label>
+        <div className="relative">
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input id="readymode-call-search" type="search" value={search} className="min-h-11 pl-9"
+            placeholder="Try a name, phone or outcome" onChange={(e) => changeSearch(e.target.value)} />
+        </div>
+        <p role="status" className="text-sm text-muted-foreground">
+          {query ? `${matches.length} matching ${matches.length === 1 ? "call" : "calls"}` : "Most recent first"}
+          {visible.length < matches.length && ` · Showing ${visible.length} of ${matches.length}`}
+        </p>
+      </GlassCard>
+      {matches.length === 0 && (
+        <EmptyState icon={<Search className="size-6" />} title="No matching calls"
+          description="Try another name, a few phone digits or a different outcome."
+          actions={<Button variant="outline" onClick={() => changeSearch("")}>Clear search</Button>} />
+      )}
+      {visible.map((call) => {
+        const phone = formatPhoneDisplay(call.lead_phone);
+        const name = [call.lead_first_name, call.lead_last_name].filter(Boolean).join(" ");
+        const title = name || phone || "Unknown caller";
+        const expanded = recordingId === call.id;
+        return (
+          <GlassCard key={call.id} className="p-3 sm:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-48 space-y-1">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <h3 className="break-words font-semibold">{title}</h3>
+                  {call.disposition && <Badge variant="outline">{call.disposition}</Badge>}
+                  {call.matched_application_id && <Badge variant="secondary">Application linked</Badge>}
+                </div>
+                <p className="break-words text-sm text-muted-foreground">
+                  {[call.agent_name || "Unassigned agent", call.campaign_name, name && phone].filter(Boolean).join(" · ")}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {call.call_started_at ? format(parseISO(call.call_started_at), "h:mm a") : "Time unavailable"}
+                  {call.duration_seconds != null && <> · {Math.floor(call.duration_seconds / 60)}m {call.duration_seconds % 60}s</>}
+                </p>
+              </div>
+              <Button size="sm" variant="outline" className="min-h-11" aria-expanded={expanded}
+                aria-label={`${expanded ? "Hide" : "Open"} recording for ${title}`}
+                onClick={() => setRecordingId(expanded ? null : call.id)}>
+                <Headphones aria-hidden />{expanded ? "Hide recording" : "Recording"}
+              </Button>
+            </div>
+            {expanded && <div className="mt-3 border-t border-border pt-3"><CallAudioPlayer callId={call.id} compact /></div>}
+          </GlassCard>
+        );
+      })}
+      {visible.length < matches.length && (
+        <Button variant="outline" className="min-h-11 w-full" onClick={() => setLimit(limit + CALLS_PER_PAGE)}>
+          Show {Math.min(CALLS_PER_PAGE, matches.length - visible.length)} more calls
+        </Button>
+      )}
     </div>
   );
 }

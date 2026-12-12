@@ -3,6 +3,7 @@
  * No production data, credentials, notifications or network calls.
  */
 import assert from 'node:assert/strict';
+import { checkPartnerClaims } from './test-partner-claim.mjs';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 if (!process.env.PGLITE_MODULE) throw new Error('Set PGLITE_MODULE to the existing isolated PostgreSQL runtime.');
@@ -310,7 +311,8 @@ try {
     await db.exec('drop role coverage_fixture_owner');
     await db.exec(migration);
   });
-  console.log(`PASS ${checks} coverage-review SQL scenarios`);
+  await checkPartnerClaims({ db, read, definition, A, C, as, reset, query, scalar, call, payload, key, submit, counts, check });
+  console.log(`PASS ${checks} coverage and shared-post SQL scenarios`);
 } catch (error) {
   console.error(error?.message ?? error);
   if (error?.code) console.error(`PostgreSQL code: ${error.code}`);

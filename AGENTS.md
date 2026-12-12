@@ -57,6 +57,10 @@ external actions or bypass failed tests.
 
 Before any large analysis task, Claude pauses and drafts a copy-paste analysis prompt scoped to ONE system, ONE bug, or ONE decision, runs it in a fresh Claude session (or hands it to Sam to run on Claude), saves the written decision under `docs/audits/`, and implements from it.
 
+## Galaxy production timing
+
+Prepare routine changes on isolated branches and queue their tested commits using the [Galaxy release rubric](docs/operations-runbook.md#galaxy-release-rubric). Promote during the Phoenix night window. An owner-authorized active incident can use the verified emergency path.
+
 ## Project Context: APEX-OS Website
 
 ### Repository & Deployment
@@ -78,6 +82,13 @@ Before any large analysis task, Claude pauses and drafts a copy-paste analysis p
 - Production numbers source: `agentlink.insuracloud.ai` — but the dashboards read from the local Supabase mirror.
 - Two Sam auth accounts: `71826bba` (sam.com593@gmail.com, **canonical**) and `811fc5f4` (info@kingofsales.net).
 - KJ Vaughn departed APEX on 2026-08-17. Auth `75b17131-...` is banned; agent `431dff0d-...` is deactivated/terminated and must never receive live routing, manager access, calendar traffic, queues, or alerts. Preserve historical production and recruiting attribution only.
+
+### Galaxy award and leaderboard copy
+Name the recognition card “Team production” across Home, both leaderboards and published awards. Display one recognition total per period. Keep ranked sales, unadjusted agency totals and overlapping downline subtotals off the default Home and standings. Only the verified owner’s private switch reveals actual agency AP. Preserve individual credited AP and genuine financial records. Keep its calculation internal on every award, leaderboard, download, email and channel post. Use “Team deals” for the count. Pair each producer’s deal count with their verified credited AP. The owner's home dashboard provides the private true-production switch, with shared policies counted once.
+
+### Galaxy login, Leads and training
+
+Workspace login depends on an active identity and approved team membership, never on watching videos or completing a course. Personal Leads requires a verified insurance license and the six saved sales-course passes for new agents. Recorded prior sales satisfy the course requirement; existing producers still need license verification. Sam's active, approved owner account retains administrative access. Preserve separate staff Lead Manager permissions. Keep onboarding and performance coaching inside the workspace: prominently recommend training before a first sale or when real production falls behind the agent's recorded goal, without blocking Home or other sections. Never mark unwatched videos complete or reset saved progress.
 
 ### Important Notes
 - **`apex-financial.org`** — this domain points to the SAME Vercel deployment as the OS now; AGENTS.md previously said "separate minimal page" — that's stale. Verify before relying on this.

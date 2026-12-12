@@ -205,8 +205,8 @@ function OverviewPanel() {
       gradient: "from-purple-500/15 via-purple-500/5 to-transparent border-purple-500/30",
       iconColor: "bg-purple-500/15 text-purple-400 ring-purple-500/30" },
     { label: "Last vault capture", value: fmtAge(data.last_vault_capture), icon: RefreshCw,
-      gradient: "from-slate-500/15 via-slate-500/5 to-transparent border-slate-500/30",
-      iconColor: "bg-slate-500/15 text-muted-foreground ring-slate-500/30" },
+      gradient: "from-muted/60 via-muted/60 to-transparent border-border",
+      iconColor: "bg-muted/60 text-muted-foreground ring-border" },
   ];
   return (
     <div className="space-y-4">

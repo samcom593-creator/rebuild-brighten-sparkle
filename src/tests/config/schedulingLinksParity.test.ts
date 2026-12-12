@@ -3,6 +3,7 @@
 // licensed event, the welcome email and seminar-confirmation sent another, and the outreach
 // templates sent unlicensed recruits the licensed call. The two sources cannot import each
 // other (Vite vs Deno), so this test holds them equal.
+import { galaxyBookingKey, privateBookingWidget } from "@/lib/apexConfig";
 import { describe, expect, it } from "vitest";
 import {
   buildBookingUrl as spaBuild,
@@ -21,6 +22,21 @@ const SHARED_KEYS = ["licensing", "unlicensed", "licensed", "onboarding", "quest
 describe("scheduling links parity (src/lib/apexConfig.ts <-> _shared/scheduling-links.ts)", () => {
   it.each(SHARED_KEYS)("%s is identical in both sources", (key) => {
     expect(EDGE[key]).toBe(SPA[key]);
+  });
+
+  it.each(Object.entries(SPA))("keeps %s on Galaxy and resolves its Calendar widget", (_key, link) => {
+    expect(link).toMatch(/^https:\/\/galaxyfinancial\.org\/booking\//);
+    expect(link).not.toMatch(/apex/i);
+    expect(galaxyBookingKey(link)).toBe(new URL(link).pathname.split("/").pop());
+    const provider = new URL(privateBookingWidget(link + "?utm_content=app-123&next=offsite", "https://calendly.com/d/fixture-code"));
+    expect(provider.hostname).toBe("calendly.com");
+    expect(provider.searchParams.get("utm_content")).toBe("app-123");
+    expect(provider.searchParams.has("next")).toBe(false);
+  });
+
+  it("rejects unknown slots and lookalike hosts", () => {
+    expect(galaxyBookingKey("https://galaxyfinancial.org/booking/constructor")).toBeNull();
+    expect(galaxyBookingKey("https://galaxyfinancial.org.example/booking/licensed-call")).toBeNull();
   });
 
   it("the edge copy has no key the SPA lacks", () => {

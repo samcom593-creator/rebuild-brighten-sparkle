@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Phone, Mail, MessageSquare, ExternalLink } from "lucide-react";
+import { Phone, Mail, MessageSquare, RefreshCw } from "lucide-react";
+import { galaxyBookingKey, privateBookingWidget } from "@/lib/apexConfig";
 import { Button } from "@/components/ui/button";
 
 interface CalendlyEmbedProps {
@@ -37,25 +38,37 @@ export const WIDGET_MOUNT_WATCHDOG_MS = 12000;
 
 export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
   const [reachable, setReachable] = useState<boolean | null>(null);
+  const [providerUrl, setProviderUrl] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const widgetRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    // Cheap check: HEAD the URL with no-cors. We can't read the status,
-    // but we can race a 1.5s timeout. If the network call rejects, the
-    // URL is likely dead. We also try a fetch via our own origin proxy
-    // headers; if Calendly returns 404, we fall back.
     const ctrl = new AbortController();
-    const tm = setTimeout(() => ctrl.abort(), 2000);
-    fetch(url, { method: "HEAD", mode: "no-cors", signal: ctrl.signal })
-      .then(() => { if (!cancelled) setReachable(true); })
-      .catch(() => { if (!cancelled) setReachable(false); })
-      .finally(() => clearTimeout(tm));
-    return () => { cancelled = true; ctrl.abort(); };
-  }, [url]);
+    setReachable(null);
+    setProviderUrl(null);
+    async function load() {
+      const event = galaxyBookingKey(url);
+      let address = url;
+      if (event) {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data, error } = await supabase.functions.invoke<{ url: string }>("client-service", {
+          body: { action: "booking", event, state: new URL(url).searchParams.get("state") },
+          signal: ctrl.signal,
+        });
+        if (error || !data?.url) throw new Error("Calendar unavailable");
+        address = privateBookingWidget(url, data.url);
+      }
+      await fetch(address, { method: "HEAD", mode: "no-cors", signal: ctrl.signal });
+      if (!cancelled) { setProviderUrl(address); setReachable(true); }
+    }
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    load().catch(() => { if (!cancelled) setReachable(false); }).finally(() => clearTimeout(timer));
+    return () => { cancelled = true; ctrl.abort(); clearTimeout(timer); };
+  }, [url, attempt]);
 
   useEffect(() => {
-    if (reachable !== true) return;
+    if (reachable !== true || !providerUrl) return;
     let cancelled = false;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
     const script = document.createElement("script");
@@ -80,16 +93,15 @@ export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
     return () => {
       cancelled = true;
       if (watchdog) clearTimeout(watchdog);
-      const existing = document.querySelector('script[src="https://assets.calendly.com/assets/external/widget.js"]');
-      if (existing) existing.remove();
+      script.remove();
     };
-  }, [reachable]);
+  }, [reachable, providerUrl]);
 
   if (reachable === false) {
     return (
-      <div className={`rounded-md border border-primary/30 bg-white dark:bg-card p-6 md:p-8 ${className}`}>
+      <div data-booking-retry={url} className={`rounded-md border border-primary/30 bg-white dark:bg-card p-6 md:p-8 ${className}`}>
         <div className="text-center mb-6">
-          <h3 className="text-2xl font-bold text-white mb-2">Let's Talk</h3>
+          <h3 className="text-2xl font-bold text-foreground mb-2">Let's Talk</h3>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             Booking is offline for the moment. Reach Sam directly using any of these:
           </p>
@@ -112,23 +124,21 @@ export function CalendlyEmbed({ url, className = "" }: CalendlyEmbedProps) {
           </Button>
         </div>
         <p className="text-xs text-center text-slate-600 dark:text-slate-300 mt-6">
-          Once Calendly is restored, this page will auto-show the embed again.{" "}
-          <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-            Try opening in a new tab <ExternalLink className="h-3 w-3" />
-          </a>
+          <button type="button" onClick={() => { setReachable(null); setAttempt((n) => n + 1); }} className="inline-flex min-h-11 items-center gap-1 text-primary hover:underline">
+            Try loading the calendar again <RefreshCw className="h-3 w-3" />
+          </button>
         </p>
       </div>
     );
   }
 
-  // Default / loading: render the Calendly inline widget div the script
-  // populates once it loads.
+  if (!providerUrl) return <p role="status" className={`py-8 text-center text-muted-foreground ${className}`}>Loading available times…</p>;
   return (
     <div
       ref={widgetRef}
       className={`calendly-inline-widget ${className}`}
-      data-url={url}
-      style={{ minWidth: "320px", height: "700px" }}
+      data-url={providerUrl}
+      style={{ width: "100%", height: "min(950px, max(700px, 90vh))" }}
     />
   );
 }

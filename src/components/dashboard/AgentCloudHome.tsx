@@ -1,20 +1,18 @@
 import { Suspense, lazy, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowUpRight, ChevronDown, LineChart as LineChartIcon } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, ClipboardList, FileSearch, LineChart as LineChartIcon, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
-import { ImoByAgency } from "@/components/dashboard/ImoByAgency";
 import { TrainingNextStep } from "@/components/dashboard/TrainingNextStep";
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
-const ManagerGoalBoard = lazy(() =>
-  import("@/components/dashboard/ManagerGoalBoard").then((m) => ({ default: m.ManagerGoalBoard })),
-);
 import { HomeConversions, SellingAgentsTile } from "@/components/dashboard/HomeConversions";
-import { OperationsCommandCenter } from "@/components/dashboard/OperationsCommandCenter";
+const OperationsCommandCenter = lazy(() => import("@/components/dashboard/OperationsCommandCenter").then(m => ({ default: m.OperationsCommandCenter })));
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
@@ -28,6 +26,8 @@ import { OwnerDailyRoster } from "@/components/dashboard/OwnerDailyRoster";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { ApplicantQuestionsCard } from "@/components/dashboard/ApplicantQuestionsCard";
+import { LeadTrainingCheckIn, LeadTrainingOwnerLink } from "@/components/leads/LeadTrainingCheckIn";
 
 const HomeOperationsSummary = lazy(() =>
   import("@/components/dashboard/HomeOperationsSummary").then((m) => ({ default: m.HomeOperationsSummary })),
@@ -37,6 +37,12 @@ const RecordsAndBounties = lazy(() =>
 );
 const MondayRollCall = lazy(() =>
   import("@/components/dashboard/MondayRollCall").then((m) => ({ default: m.MondayRollCall })),
+);
+const CarrierCoverage = lazy(() =>
+  import("@/components/dashboard/CarrierCoverage").then((m) => ({ default: m.CarrierCoverage })),
+);
+const EthosContractCheck = lazy(() =>
+  import("@/components/dashboard/EthosContractCheck").then((m) => ({ default: m.EthosContractCheck })),
 );
 const TeamAttendance = lazy(() =>
   import("@/components/team/TeamAttendance").then((m) => ({ default: m.TeamAttendance })),
@@ -48,6 +54,8 @@ const NeedsAttention = lazy(() =>
 // F24: the only Recharts consumer on the Home route. Lazy, and rendered only
 // after the "Trend and policy status" disclosure has been opened once, so a
 // cold visit neither requests the vendor-charts chunk nor mounts the chart.
+const OwnerMoneyLeaders = lazy(() => import("@/components/finances/OwnerMoneyLeaders"));
+const ANALYTICS_OPEN_KEY = "galaxy:home:analytics-open";
 const HomeAnalyticsPanel = lazy(() =>
   import("@/components/dashboard/HomeAnalyticsPanel").then((m) => ({ default: m.HomeAnalyticsPanel })),
 );
@@ -113,11 +121,18 @@ export function AgentCloudHome() {
   const win = scoreboardWindow(period, throughDate, customStart);
   // The conversion strip counts inclusive days; the scoreboard window's end is exclusive.
   const range = { start: win.start, end: windowLastDay(win) };
-  const dailyRoster = useOwnerDailyRoster(todayKey, isAdmin ? user?.id : undefined);
-  const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin);
+  const [view, setView] = useState("overview");
+  const dailyRoster = useOwnerDailyRoster(todayKey, isAdmin && view === "overview" ? user?.id : undefined);
+  // Give the daily roster the first read. The longer worklist can run after either outcome.
+  const worklist = useOwnerProductionWorklist(range.start, range.end, user?.id, isAdmin && view === "overview" && dailyRoster.isFetched);
   // F24: the analytics panel mounts on the first expansion and stays mounted
   // afterwards, so re-opening does not refetch the chunk or lose chart state.
-  const [analyticsOpened, setAnalyticsOpened] = useState(false);
+  // Sam 2026-12-08 ("reintroduce the whole graph"): once someone opens the production graph it stays open on
+  // their later visits. It still never loads for anyone who has not opened it (the RPC below costs ~2.2s).
+  const [analyticsStartsOpen] = useState(() => {
+    try { return window.localStorage.getItem(ANALYTICS_OPEN_KEY) === "1"; } catch { return false; } // empty-catch-allow:localstorage-incognito
+  });
+  const [analyticsOpened, setAnalyticsOpened] = useState(analyticsStartsOpen);
   const home = useQuery({
     queryKey: ["apex-home-dashboard", win.start, win.end, user?.id],
     // OVERHAUL-home (2026-10-29): the trend chart and policy status under Reports are the
@@ -166,21 +181,22 @@ export function AgentCloudHome() {
   // the tree; only the blocks that depend on the RPC change state, and a
   // failed refresh keeps the last loaded numbers on screen under an as-of label.
   const homeState = describeQuery(home);
-  const [view, setView] = useState("overview");
   const productionBoard = useRef<HTMLDivElement>(null);
   const hireQueue = useRef<HTMLDivElement>(null);
   const dashboardViews = useRef<HTMLDivElement>(null);
 
-  function openDashboardSection(nextView: "overview" | "operations", anchor: HTMLDivElement | null) {
-    setView(nextView);
-    anchor?.focus({ preventScroll: true });
-    anchor?.scrollIntoView?.({ block: "start", behavior: "instant" });
+  function openDashboardSection(nextView: "overview" | "operations") {
+    flushSync(() => setView(nextView));
+    const target = nextView === "overview" ? hireQueue.current : dashboardViews.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "start", behavior: "instant" });
   }
 
   return (
     <div className="space-y-5">
       {!isAdmin && (
         <>
+          <LeadTrainingCheckIn />
           <JoinYourTeam />
           <TrainingNextStep />
           <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
@@ -192,18 +208,27 @@ export function AgentCloudHome() {
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Production dashboard</h1>
           <nav aria-label="Production actions" className="flex flex-wrap items-center gap-x-5">
-            <button type="button" onClick={() => openDashboardSection("overview", hireQueue.current)} className="min-h-11 text-left text-sm font-semibold hover:underline">
+            <button type="button" onClick={() => openDashboardSection("overview")} className="min-h-11 text-left text-sm font-semibold hover:underline">
               Review new hires
             </button>
             <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
               Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
-            <button type="button" onClick={() => openDashboardSection("operations", dashboardViews.current)} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
+            <LeadTrainingOwnerLink />
+            <button type="button" onClick={() => openDashboardSection("operations")} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
               Meeting attendance and leads
             </button>
           </nav>
         </div>
-        <div className="grid items-start gap-3 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      </header>}
+      <Tabs ref={dashboardViews} tabIndex={-1} value={view} onValueChange={setView} className="space-y-4 scroll-mt-20">
+        <TabsList className="galaxy-home-tabs" aria-label="Dashboard views">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="operations">Operations</TabsTrigger>
+          <TabsTrigger value="reports">Reports</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview" className="space-y-4">
+          {isAdmin && <div className="grid items-start gap-3 2xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <DailyStandardCard compact today={todayKey}
             verifiedProducers={dailyRoster.data?.producersAtGoal} verifiedHires={dailyRoster.data?.licensedHiresToday}
             onDetails={dailyRoster.data ? (metric) => {
@@ -218,104 +243,67 @@ export function AgentCloudHome() {
             }}
           />
           <OwnerDailyRoster query={dailyRoster} />
-        </div>
-      </header>}
-      {isAdmin && (
-        <div ref={hireQueue} tabIndex={-1} aria-label="New hire reporting" role="region" className="space-y-5 scroll-mt-20">
-          <HomeDateBar
-            period={period}
-            label={win.label}
-            todayKey={todayKey}
-            throughDate={throughDate}
-            customStart={customStart}
-            onPeriodChange={setPeriod}
-            onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
-          />
-          {view === "overview" && (
-            <OwnerProductionWorklist query={worklist} label={win.label}
-              fallback={<HireFollowUpRoster start={range.start} end={range.end} viewer={user?.id} />} />
+        </div>}
+          {isAdmin && (
+            <div ref={hireQueue} tabIndex={-1} aria-label="New hire reporting" role="region" className="space-y-5 scroll-mt-20">
+              <HomeDateBar
+                period={period}
+                label={win.label}
+                todayKey={todayKey}
+                throughDate={throughDate}
+                customStart={customStart}
+                onPeriodChange={setPeriod}
+                onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
+              />
+              <OwnerProductionWorklist viewer={user?.id} query={worklist} label={win.label}
+                  fallback={<HireFollowUpRoster withContacts start={range.start} end={range.end} viewer={user?.id} />} />
+            </div>
           )}
-        </div>
-      )}
-      {isAdmin && view === "overview" && <MyDailyStandard />}
-      {isAdmin && view === "overview" && <ProducerFollowUp data={worklist.data} />}
-      {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
-      <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
-        <ScopedProductionScoreboard control={{ period, throughDate, customStart, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
-      </div>
-
-      <Tabs ref={dashboardViews} tabIndex={-1} value={view} onValueChange={setView} className="space-y-4 scroll-mt-20">
-        <TabsList aria-label="Dashboard views">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="operations">Operations</TabsTrigger>
-          <TabsTrigger value="reports">Reports</TabsTrigger>
-        </TabsList>
-        <TabsContent value="overview" className="space-y-4">
-      {/* MP-430: straight from the scoreboard to Total IMO by agency. The three
-          amber panels that used to sit here (just-hired, roll call, unlinked
-          agents) now live on /dashboard/team under "Roster health" — Sam: "what
-          am I gonna do with any of those boxes ... just go to total IMO by
-          agency." The "what needs you today" cards and the month-to-date card
-          restated numbers the scoreboard and the ops tiles already carry, so
-          they are gone rather than moved. */}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <div className="space-y-3">
-          {/* OVERHAUL-home: the roster number, fixed. "Roster 68 · Producing 9 · No sale yet 59"
-              counted every agent row marked active, and its Producing number read only the
-              AgentLink book, which stopped receiving deals. Selling agents is the licensed
-              agents with a posted deal in the last 30 days, and it opens every one of them. */}
-          {isAdmin && <SellingAgentsTile range={range} />}
-          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-1">
-            <h2 className="text-sm font-semibold text-foreground">Total IMO by agency</h2>
-            <p className="text-xs text-muted-foreground">{win.label} · same dates as the scoreboard</p>
+          {isAdmin && <MyDailyStandard />}
+          {isAdmin && <ProducerFollowUp viewer={user?.id} data={worklist.data} />}
+          {isAdmin && view === "overview" && <ApplicantQuestionsCard />}
+          {isAdmin && <HomeConversions range={range} rangeLabel={win.label} />}
+          <div ref={productionBoard} tabIndex={isAdmin ? -1 : undefined} role="region" aria-label="Production scoreboard" className="scroll-mt-20">
+            <ScopedProductionScoreboard control={{ period, throughDate, customStart, homeRecognition: true, hideControls: isAdmin, onPeriodChange: setPeriod, onThroughDateChange: setThroughDate }} />
           </div>
-          <ImoByAgency start={win.start} end={win.end} windowLabel={win.label} hideTitle />
-        </div>
 
-        {/* Operations flow sits beside IMO: recruit → interview → hire → onboard →
-            contract → sell, one truthful queue each. */}
-        <OperationsCommandCenter />
-      </div>
+          {isAdmin && <Suspense fallback={null}><OwnerMoneyLeaders compact /></Suspense>}
+          {isAdmin && <SellingAgentsTile range={range} />}
 
         </TabsContent>
         <TabsContent value="operations" className="space-y-4">
-          <Suspense fallback={<QueryState status="loading" label="operations" />}>
-            {isAdmin && (
-              <section aria-labelledby="owner-meeting-attendance" className="space-y-3 rounded-lg border border-border bg-card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-x-4">
-                  <h2 id="owner-meeting-attendance" className="font-semibold">Meeting attendance</h2>
-                  <Link to="/dashboard/calendar" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-                    Hire onboarding calendar <ArrowUpRight className="size-4" aria-hidden />
-                  </Link>
-                </div>
-                <TeamAttendance defaultKind="agency_meeting" />
-              </section>
-            )}
-            {isAdmin && <MondayRollCall />}
-            {isAdmin && (
-              <div className="flex flex-wrap items-center gap-x-5 rounded-lg border border-border bg-card px-4">
-                <Link to="/dashboard/lead-manager?view=work" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-                  Lead follow-up <ArrowUpRight className="size-4" aria-hidden />
-                </Link>
-                <Link to="/dashboard/referrals/new" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
-                  Send a client referral <ArrowUpRight className="size-4" aria-hidden />
-                </Link>
-                <Link to="/dashboard/my-leads" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold hover:underline">
-                  Work my leads <ArrowUpRight className="size-4" aria-hidden />
-                </Link>
-              </div>
-            )}
-            {isAdmin && <NeedsAttention />}
-            <HomeOperationsSummary />
-          </Suspense>
+          {isAdmin && <>
+            <nav aria-label="Operations shortcuts" className="galaxy-operations-links flex flex-wrap gap-2">
+              <Link to="/dashboard/calendar">Hire onboarding calendar <ArrowUpRight /></Link>
+              <Link to="/dashboard/lead-manager?view=work">Lead follow-up <ArrowUpRight /></Link>
+              <Link to="/dashboard/referrals/new">Send a client referral <ArrowUpRight /></Link>
+              <Link to="/dashboard/my-leads">Work my leads <ArrowUpRight /></Link>
+            </nav>
+            <Accordion type="single" collapsible className="galaxy-operations-panels">
+              {[
+                { key: "attendance", label: "Meeting attendance", Icon: CalendarDays, content: <TeamAttendance defaultKind="agency_meeting" /> },
+                { key: "roll-call", label: "Monday roll call", Icon: UsersRound, content: <MondayRollCall /> },
+                { key: "ethos-contracts", label: "Ethos contracts", Icon: ShieldCheck, content: <EthosContractCheck /> },
+                { key: "carrier-records", label: "Carrier records", Icon: FileSearch, content: <CarrierCoverage /> },
+                { key: "follow-up", label: "Needs attention", Icon: CircleAlert, content: <NeedsAttention /> },
+                { key: "worklists", label: "Recruiting and contracting", Icon: ClipboardList, content: <><OperationsCommandCenter /><HomeOperationsSummary /></> },
+              ].map(({ key, label, Icon, content }) => (
+                <AccordionItem key={key} value={key} data-panel={key}>
+                  <AccordionTrigger className="gap-3 px-4 text-left">
+                    <span className="flex items-center gap-3"><span className="galaxy-operation-icon"><Icon className="size-5" aria-hidden /></span>{label}</span>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 px-4">
+                    <Suspense fallback={<QueryState status="loading" label={label} />}>{content}</Suspense>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </>}
+          {!isAdmin && <Suspense fallback={<QueryState status="loading" label="operations" />}><HomeOperationsSummary /></Suspense>}
         </TabsContent>
         <TabsContent value="reports" className="space-y-4">
-          {isAdmin && <DailyStandardCard today={todayKey} verifiedProducers={dailyRoster.data?.producersAtGoal} verifiedHires={dailyRoster.data?.licensedHiresToday} />}
-          {isAdmin && (
-            <Suspense fallback={null}>
-              <ManagerGoalBoard />
-            </Suspense>
-          )}
+          <HomeDateBar period={period} label={win.label} todayKey={todayKey} throughDate={throughDate} customStart={customStart}
+            onPeriodChange={setPeriod} onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })} />
           <Suspense fallback={<QueryState status="loading" label="records" />}>
             <RecordsAndBounties />
           </Suspense>
@@ -332,10 +320,15 @@ export function AgentCloudHome() {
           opened (onToggle), and its module is imported lazily at that moment. */}
       <details
         className="group [&[open]_.chev]:rotate-180"
-        onToggle={(event) => { if (event.currentTarget.open) setAnalyticsOpened(true); }}
+        open={analyticsStartsOpen}
+        onToggle={(event) => {
+          const open = event.currentTarget.open;
+          if (open) setAnalyticsOpened(true);
+          try { window.localStorage.setItem(ANALYTICS_OPEN_KEY, open ? "1" : "0"); } catch { /* private mode */ } // empty-catch-allow:localstorage-incognito
+        }}
       >
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-[12px] font-semibold uppercase tracking-[0.15em] text-muted-foreground hover:text-foreground">
-          <LineChartIcon className="h-3.5 w-3.5" />
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-[13px] font-extrabold uppercase tracking-[0.15em] text-primary hover:bg-primary/15">
+          <LineChartIcon className="h-4 w-4" />
           Trend and policy status
           <ChevronDown className="chev ml-auto h-4 w-4 transition-transform" />
         </summary>
@@ -351,7 +344,7 @@ export function AgentCloudHome() {
                 title="No trend or policy status for this window"
                 body="The secured source returned nothing to show."
               >
-                {data ? <HomeAnalyticsPanel trend={data.trend} lifetime={data.lifetime} policyStatus={data.policy_status} /> : null}
+                {data ? <HomeAnalyticsPanel trend={data.trend} lifetime={data.lifetime} policyStatus={data.policy_status} todayKey={todayKey} /> : null}
               </QueryState>
             </Suspense>
           ) : null}
@@ -359,7 +352,7 @@ export function AgentCloudHome() {
       </details>
         </TabsContent>
       </Tabs>
-      {isAdmin && <JoinYourTeam />}
+      {isAdmin && view === "overview" && <JoinYourTeam />}
     </div>
   );
 }

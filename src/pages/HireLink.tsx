@@ -1,3 +1,4 @@
+import { LicensedHandoff } from "@/components/onboarding/AgentTrainingVideo";
 /**
  * /hire/:token — MP-233 magic hire link.
  *
@@ -41,6 +42,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { US_STATES } from "@/lib/constants";
+import ReleaseQuestion, { emptyRelease, releasePayload } from "@/components/contracting/ReleaseQuestion";
+import { MGN_CONTRACTING_URL, safeMgnUrl } from "@/lib/contractingLinks";
+import { readOrientation } from "@/lib/orientationProgress";
 import { loginTokenFromRedirect, signInWithLoginToken } from "@/lib/magicLoginSession";
 import {
   PostSubmitOnboardingVideo,
@@ -101,9 +105,11 @@ export default function HireLink() {
   // MP-MONDAY-ROLLCALL (2026-11-22): the link never asked a licensed hire which state they are licensed in, so the
   // starter-pack grant had no state to pick leads from and skipped every hire-link hire (3 of 3 that week).
   const [licenseState, setLicenseState] = useState("");
+  const [release, setRelease] = useState(emptyRelease);
   const [licensedHire, setLicensedHire] = useState<boolean | null>(null);
   const [lockedLicenseStatus, setLockedLicenseStatus] = useState<"licensed" | "unlicensed" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [licensedDestination, setLicensedDestination] = useState<string | null>(null);
   const onboardingPlayerRef = useRef<PostSubmitOnboardingVideoHandle>(null);
 
   useEffect(() => {
@@ -168,14 +174,20 @@ export default function HireLink() {
       // contracting intake. One validation contract prevents a hire from
       // activating successfully and then failing silently downstream.
       (licensedHire !== true || /^\d{5,10}$/.test(nipr.replace(/\D+/g, "")) || npnMissingReason.trim().length >= 3) &&
-      (licensedHire !== true || licenseState.length === 2)
+      (licensedHire !== true || (licenseState.length === 2 && releasePayload(release) !== null))
     );
-  }, [fullName, phone, email, licensedHire, nipr, npnMissingReason, licenseState]);
+  }, [fullName, phone, email, licensedHire, nipr, npnMissingReason, licenseState, release]);
+
+  function finishHire(destination: string) {
+    const hub = safeMgnUrl(destination);
+    if (hub) window.location.assign(hub);
+    else nav(destination);
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!token || !canSubmit || submitting) return;
-    const onboardingPrepared = onboardingPlayerRef.current?.prepare() ?? false;
+    const onboardingPrepared = licensedHire !== true && (onboardingPlayerRef.current?.prepare() ?? false);
     setSubmitting(true);
     try {
       const { data, error } = await supabase.functions.invoke(
@@ -186,6 +198,7 @@ export default function HireLink() {
             full_name: fullName.trim(),
             phone: phone.replace(/\D+/g, ""),
             email: email.trim().toLowerCase(),
+            ...(licensedHire ? releasePayload(release) : {}),
             nipr_number: nipr.trim() || undefined,
             npn_missing_reason: npnMissingReason.trim() || undefined,
             licensed: licensedHire === true,
@@ -212,6 +225,10 @@ export default function HireLink() {
         if (DEAD_LINK_CODES.has(code)) {
           setInvalid(code);
         } else {
+          if (code === "carrier_release_answer_required") {
+            setLicensedHire(true);
+            setLockedLicenseStatus("licensed");
+          }
           toast.error(acceptanceRefusalMessage(code, parsed?.email_hint));
         }
         if (onboardingPrepared) await onboardingPlayerRef.current?.cancel();
@@ -235,13 +252,30 @@ export default function HireLink() {
       // it for good (Danon Turner, 2026-11-10). If this fails, nextUrl stays
       // /magic-login?token=… and that page retries.
       const loginToken = loginTokenFromRedirect(redirect);
-      if (loginToken && (await signInWithLoginToken(loginToken))) {
+      const signedIn = !!loginToken && await signInWithLoginToken(loginToken);
+      if (signedIn) {
         nextUrl = "/agent-portal?welcome=1";
+      }
+      if (data.license_path === "licensed") {
+        const hub = safeMgnUrl(data.mgn_url) ?? MGN_CONTRACTING_URL;
+        nextUrl = loginToken && nextUrl === redirect ? `${nextUrl}&mgn=${encodeURIComponent(hub)}` : hub;
+        if (onboardingPrepared) await onboardingPlayerRef.current?.cancel();
+        setLicensedDestination(nextUrl);
+        return;
+      }
+      if (signedIn && onboardingPrepared) {
+        // A signed-in hire can start the saved licensing pair immediately.
+        const orientation = await readOrientation().catch(() => null); // empty-catch-allow:public-welcome-fallback; workspace still checks saved progress
+        if (orientation?.track === "unlicensed" && orientation.film) {
+          await onboardingPlayerRef.current?.cancel();
+          finishHire(nextUrl);
+          return;
+        }
       }
       if (onboardingPrepared) {
         await onboardingPlayerRef.current?.start(nextUrl);
       } else {
-        nav(nextUrl);
+        finishHire(nextUrl);
       }
     } catch (err) {
       console.error("consume-invite-token failed", err);
@@ -259,6 +293,9 @@ export default function HireLink() {
   const offerExceptions = offeredTerms?.carrier_exceptions ?? [];
   const showOffer = offerComp != null || offerExceptions.length > 0 || !!offeredTerms?.upline_name;
 
+  if (licensedDestination) {
+    return <main className="mx-auto max-w-2xl px-4 py-10"><LicensedHandoff agentEmail={email} onContinue={() => finishHire(licensedDestination)} /></main>;
+  }
   if (invalid === "invite_already_used" && token) {
     return <ActivatedLinkResume token={token} />;
   }
@@ -271,7 +308,7 @@ export default function HireLink() {
     <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-background">
       <PostSubmitOnboardingVideo
         ref={onboardingPlayerRef}
-        onFinished={(nextUrl) => nav(nextUrl)}
+        onFinished={finishHire}
       />
       <motion.div
         initial={{ opacity: 0, y: 12 }}
@@ -396,7 +433,7 @@ export default function HireLink() {
                   </span>
                   <span className="mt-0.5 block text-[12px] text-muted-foreground">
                     {lockedLicenseStatus === "licensed"
-                      ? "Your manager selected the fast-track contracting path."
+                      ? "Your licensed profile follows the fast-track contracting path."
                       : "Your manager selected the course → exam → fingerprints roadmap."}
                   </span>
                 </div>
@@ -483,6 +520,7 @@ export default function HireLink() {
               </div>
             )}
 
+            {licensedHire === true && <ReleaseQuestion value={release} onChange={setRelease} />}
             <GradientButton
               type="submit"
               disabled={!canSubmit || submitting}

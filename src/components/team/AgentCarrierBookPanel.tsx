@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { carrierStatusWords } from "@/lib/carrierStatusWords";
 import { useQuery } from "@tanstack/react-query";
 import { Search, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -85,7 +86,10 @@ export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: s
           <Tile label="Carrier policies" value={String(summary.policies)} note={premiumNote(summary)} />
           <Tile label="Currently in force" value={String(active.length)} note={`${premiumNote(financePolicySummary(active))} · coverage status`} />
           <Tile label="Paying / paid · carrier reported" value={String(paying.policies)} note={`${paying.policies === 0 ? "No confirmed statuses" : premiumNote({ ...paying, annualPremium: paying.knownAnnualPremium })} · no commission payment implied`} />
-          <Tile label="Recorded chargebacks" value={query.data.chargebacks?.count ? usd(query.data.chargebacks.amount) : "Not recorded"} note={query.data.chargebacks ? `${query.data.chargebacks.count} carrier compensation records · lapses counted separately` : "Carrier compensation records were not supplied."} />
+          <button type="button" className="rounded-xl text-left hover:ring-1 hover:ring-primary" onClick={() => { setFilter("chargeback"); setSearch(""); }} aria-label="Show this producer’s policies with recorded chargebacks">
+            <Tile label="Recorded chargebacks" value={query.data.chargebacks?.count ? usd(query.data.chargebacks.amount) : "Not recorded"} note={query.data.chargebacks ? `${query.data.chargebacks.count} carrier compensation records · lapses counted separately` : "Carrier compensation records were not supplied."} />
+            <span className="block px-3 pb-1 text-xs">{rows.length && query.data.chargebacks ? `${(rows.filter(hasChargeback).length * 100 / rows.length).toFixed(1)}% of carrier-book policies` : "Rate unavailable"}</span>
+          </button>
         </div>
         <p className="text-xs text-muted-foreground">Status coverage: {rows.length - unknownStatus} of {rows.length} carrier records have a recognized state; {unknownStatus} remain unknown. In-force coverage, premium-paying status and recorded commission chargebacks are separate facts.</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter policies by status">
@@ -100,7 +104,7 @@ export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: s
           <ul className={cn("divide-y divide-border overflow-y-auto rounded-xl border border-border", compact ? "max-h-80" : "max-h-[36rem]")}>
             {shown.map(p => <li key={p.key} className="space-y-2 p-3 sm:p-4">
               <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-semibold">{p.client || "Client not supplied"}</p><p className="mt-0.5 break-words text-xs text-muted-foreground">{p.carrier}{p.underwriter ? ` · ${p.underwriter}` : ""} · {p.policyNumber || "Policy number unavailable"}</p></div><div className="text-right"><span className={cn("inline-block rounded-full border px-2.5 py-1 text-xs font-medium", statusTone(p.coverage))}>{p.statusLabel}</span><p className="mt-1 text-sm font-semibold tabular-nums">{usd(p.annualPremium)} <span className="text-xs font-normal text-muted-foreground">AP</span></p></div></div>
-              <div className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2"><p className="text-muted-foreground">Product <span className="text-foreground">{p.product || "Not supplied"}</span></p><p className="text-muted-foreground">Payment <span className="text-foreground">{p.paymentLabel}</span></p><p className="text-muted-foreground">Sold <span className="text-foreground">{day(p.soldOn)}</span> · Effective <span className="text-foreground">{day(p.effectiveOn)}</span></p><p className="break-words text-muted-foreground">Carrier status <span className="text-foreground">{p.rawStatus || p.preStatus || "Not supplied"}</span></p></div>
+              <div className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2"><p className="text-muted-foreground">Product <span className="text-foreground">{p.product || "Not supplied"}</span></p><p className="text-muted-foreground">Payment <span className="text-foreground">{p.paymentLabel}</span></p><p className="text-muted-foreground">Sold <span className="text-foreground">{day(p.soldOn)}</span> · Effective <span className="text-foreground">{day(p.effectiveOn)}</span></p><p className="break-words text-muted-foreground">Carrier status <span className="text-foreground">{carrierStatusWords(p.rawStatus || p.preStatus) || "Not supplied"}</span></p></div>
               {p.lastSeenOn && <p className="text-xs text-muted-foreground">Carrier observed {day(p.lastSeenOn)}</p>}
               {p.closeReason && <p className="text-xs text-muted-foreground">Carrier reason: {p.closeReason}</p>}
               {hasChargeback(p) && <p className="text-xs font-medium text-destructive">Recorded chargeback {usd(p.chargeback)}</p>}

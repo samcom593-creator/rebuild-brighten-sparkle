@@ -4,15 +4,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const db = vi.hoisted(() => ({ reply: { data: [] as unknown, error: null as unknown } }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: () => Promise.resolve(db.reply) } }));
+const db = vi.hoisted(() => ({ reply: { data: [] as unknown, error: null as unknown }, rpc: vi.fn() }));
+const access = vi.hoisted(() => ({ allowed: true, isPending: false, isError: false }));
+vi.mock("@/hooks/useLeadAccess", () => ({ useLeadAccess: () => ({ data: { allowed: access.allowed }, isPending: access.isPending, isError: access.isError }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { db.rpc(...args); return Promise.resolve(db.reply); } } }));
 
 import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
 import { leadsWaitingSummary } from "@/lib/myLeads";
 
 const row = (n: number, status: string, callable_now: boolean | null = true) => ({ item_id: `i-${n}`, status, callable_now });
-function renderCard() {
+function renderCard(cachedLeads?: unknown[]) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (cachedLeads) qc.setQueryData(["my-leads"], cachedLeads);
   return render(<QueryClientProvider client={qc}><MemoryRouter><LeadsWaitingCard /></MemoryRouter></QueryClientProvider>);
 }
 
@@ -30,7 +33,7 @@ describe("leadsWaitingSummary", () => {
 });
 
 describe("LeadsWaitingCard", () => {
-  beforeEach(() => { db.reply = { data: [], error: null }; });
+  beforeEach(() => { db.reply = { data: [], error: null }; db.rpc.mockClear(); access.allowed = true; access.isPending = false; access.isError = false; });
 
   it("renders nothing for someone holding no leads", async () => {
     const { container } = renderCard();
@@ -75,5 +78,30 @@ describe("LeadsWaitingCard", () => {
     expect(card).toHaveTextContent("1 lead scheduled for later");
     expect(card).not.toHaveTextContent("Calling hours are closed");
     expect(card).not.toHaveTextContent("follow-ups due");
+  });
+
+  it("guides an unqualified agent to the Leads requirements without fetching or exposing cached leads", () => {
+    access.allowed = false;
+    renderCard([row(1, "new")]);
+    expect(screen.getByRole("heading", { name: "Get ready for Leads" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Review Leads requirements" })).toHaveAttribute("href", "/dashboard/my-leads");
+    expect(screen.queryByTestId("leads-waiting")).toBeNull();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("does not fetch leads while eligibility is pending", () => {
+    access.isPending = true;
+    access.allowed = false;
+    const { container } = renderCard();
+    expect(container.textContent).toBe("");
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+
+  it("offers an access recheck without treating a failed eligibility read as no leads", () => {
+    access.allowed = false;
+    access.isError = true;
+    renderCard();
+    expect(screen.getByRole("link", { name: "Check Leads access" })).toHaveAttribute("href", "/dashboard/my-leads");
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 });

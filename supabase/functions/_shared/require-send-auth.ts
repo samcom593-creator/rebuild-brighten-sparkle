@@ -1,3 +1,4 @@
+import { workspaceDenial } from "./workspace-access.ts";
 // Credential gate for the send-* wrappers that take a recipient off the
 // REQUEST BODY.
 //
@@ -120,6 +121,9 @@ export async function requireSendAuth(
   if (error || !data?.user?.id) {
     return { ok: false, status: 401, error: "unauthorized" };
   }
+
+  const denied = await workspaceDenial(req);
+  if (denied) return { ok: false, status: denied.status, error: "Workspace access is required." };
 
   // A valid user token has already been proven above. Under "any_authenticated"
   // that IS the floor, and the role read is skipped rather than run and

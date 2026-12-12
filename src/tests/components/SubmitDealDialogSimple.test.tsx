@@ -17,26 +17,27 @@ import path from "node:path";
 // a thenable builder that returns itself for any method and resolves empty: an
 // empty list, or null once .maybeSingle()/.single() has been called, the way
 // PostgREST answers a filter that matches no row.
-function chain(single = false): unknown {
-  const target = () => chain(single);
+const fixture = vi.hoisted(() => ({ rows: {} as Record<string, unknown[]>, rpc: vi.fn() }));
+function chain(single = false, table = ""): unknown {
+  const target = () => chain(single, table);
   return new Proxy(target, {
     get(_t, prop) {
       if (prop === "then") {
-        return (resolve: (value: unknown) => void) => resolve({ data: single ? null : [], error: null, count: 0 });
+        return (resolve: (value: unknown) => void) => resolve({ data: single ? null : fixture.rows[table] ?? [], error: null, count: 0 });
       }
-      if (prop === "maybeSingle" || prop === "single") return () => chain(true);
-      return () => chain(single);
+      if (prop === "maybeSingle" || prop === "single") return () => chain(true, table);
+      return () => chain(single, table);
     },
     apply() {
-      return chain(single);
+      return chain(single, table);
     },
   });
 }
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => chain(),
-    rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+    from: (table: string) => chain(false, table),
+    rpc: fixture.rpc.mockResolvedValue({ data: null, error: null }),
     storage: { from: () => ({ upload: vi.fn().mockResolvedValue({ error: null }), remove: vi.fn().mockResolvedValue({}) }) },
     auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) },
   },
@@ -45,6 +46,8 @@ vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1" }, isAdmi
 vi.mock("@/hooks/useMyDownline", () => ({ useMyDownline: () => ({ data: [], isSuccess: true, isLoading: false }) }));
 vi.mock("@/lib/offlineQueue", () => ({
   enqueue: vi.fn(() => ({ ok: true, entry: { id: "local-1" } })),
+  markInFlight: () => () => {},
+  isInFlight: () => false,
   isOffline: () => false,
   isTransportError: () => false,
 }));
@@ -100,7 +103,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     expect(screen.queryByRole("button", { name: /Review before submit/ })).toBeNull();
 
     // The footer says what blocks Post instead of leaving it to a toast after the click.
-    expect(screen.getByText(/Still needed: first name, last name, phone, date of birth, carrier, product, premium, face amount, lead type\./)).toBeInTheDocument();
+    expect(screen.getByText(/Still needed: first name, last name, phone, date of birth, carrier, product, premium, face amount, policy number, lead type\./)).toBeInTheDocument();
   });
 
   it("the fold opens every optional field, and the required list shrinks as fields are filled", async () => {
@@ -120,7 +123,21 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Marisol" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Tovar" } });
     fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "(602) 555-0142" } });
-    await waitFor(() => expect(screen.getByText(/Still needed: date of birth, carrier, product, premium, face amount, lead type\./)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Still needed: date of birth, carrier, product, premium, face amount, policy number, lead type\./)).toBeInTheDocument());
+  });
+
+  it("requires a number and offers no way to post without one", async () => {
+    renderDialog(<SubmitDealDialog trigger={<button type="button">Open deal form</button>} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open deal form" }));
+    const number = await screen.findByLabelText("Policy number");
+    expect(screen.queryByRole("checkbox", { name: /Pending policy number/ })).toBeNull();
+    expect(screen.getByText("Required. If the policy number is not issued yet, enter the application number.")).toBeInTheDocument();
+    expect(number).toBeEnabled();
+    expect(screen.getByText(/Still needed:.*policy number, lead type/)).toBeInTheDocument();
+    fireEvent.change(number, { target: { value: "ABC845783" } });
+    await waitFor(() => expect(screen.queryByText(/Still needed:.*policy number/)).toBeNull());
+    fireEvent.change(number, { target: { value: "" } });
+    await waitFor(() => expect(screen.getByText(/Still needed:.*policy number, lead type/)).toBeInTheDocument());
   });
 
   it("makes the partner, production share and portal options available only for a comp split", async () => {
@@ -141,6 +158,101 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     fireEvent.click(split);
     expect(screen.getByLabelText("Your agreed production share (%)")).toHaveValue(null);
     expect(screen.getByRole("checkbox", { name: /partner’s carrier portal/ })).not.toBeChecked();
+  });
+
+  it.each([true, false])("submits the same policy through the form when the optional hint is available: %s", async (hintAvailable) => {
+    localStorage.clear();
+    fixture.rows.agents = [{ id: "assist", display_name: "Assist Example" }];
+    fixture.rows.carriers = [{ id: "carrier", name: "Fixture Life" }];
+    let wrongPartner = true;
+    fixture.rpc.mockImplementation(async (fn, args) => {
+      if (fn === "deal_policy_split_hint") return hintAvailable ? { data: true } : { error: { message: "Lookup unavailable" } };
+      if (fn === "deal_split_partner_candidates") return { data: [{ agent_id: "writer", display_name: "Writer Example" }] };
+      if (fn === "save_apex_deal_draft") return { data: { draftId: "draft" } };
+      if (fn !== "submit_apex_deal") return { data: null };
+      if (!args.p_payload.splitPartnerAgentId) return { error: { message: "This client or policy belongs to an active agent." } };
+      if (wrongPartner) return { error: { message: "This policy is already posted by a different agent than the one you selected." } };
+      return { data: { dealId: "original", status: "shared_recorded", partnerInitiated: true, sharePending: true } };
+    });
+    const onPosted = vi.fn();
+    renderDialog(<SubmitDealDialog trigger={<button>Open sale</button>} onPosted={onPosted}
+      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6025550100" }}
+      initialDeal={{ carrierName: "Fixture Life", product: "Term", policyNumber: "AP789123", monthlyPremium: 100, faceAmount: 100000 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open sale" }));
+    await screen.findByText("Fixture Life");
+    fireEvent.click(screen.getByRole("button", { name: "Referral" }));
+    await screen.findByText("Ready to post.");
+    fireEvent.blur(screen.getByLabelText("Policy number"));
+    await waitFor(() => expect(fixture.rpc).toHaveBeenCalledWith("deal_policy_split_hint", {
+      p_agent_id: "assist", p_carrier_id: "carrier", p_policy_number: "AP789123",
+    }));
+    if (!hintAvailable) {
+      await waitFor(() => expect(screen.queryByText(/Checking for a duplicate/)).toBeNull());
+      expect(screen.queryByRole("button", { name: "This was a comp split" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+      expect(await screen.findByText(/already on another active agent’s book/)).toBeInTheDocument();
+    }
+    fireEvent.click(await screen.findByRole("button", { name: "This was a comp split" }));
+    expect(screen.getByRole("checkbox", { name: "Comp split with another agent" })).toBeChecked();
+    const choosePartner = async () => {
+      fireEvent.change(screen.getByLabelText("Find split partner"), { target: { value: "Writer" } });
+      fireEvent.click(await screen.findByRole("button", { name: "Writer Example" }));
+    };
+    await choosePartner();
+    fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+    expect(await screen.findByText(/different agent than the one you selected/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Find split partner")).toHaveValue("");
+    expect(onPosted).not.toHaveBeenCalled();
+    wrongPartner = false;
+    await choosePartner();
+    fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+    expect(await screen.findByText(/linked to your partner’s original deal/)).toBeInTheDocument();
+    expect(screen.getByText(/share is pending until the writing agent confirms/)).toBeInTheDocument();
+    expect(onPosted).toHaveBeenCalledTimes(1);
+    expect(fixture.rpc).toHaveBeenCalledWith("submit_apex_deal", expect.objectContaining({
+      p_agent_id: "assist", p_payload: expect.objectContaining({ policyNumber: "AP789123", splitPartnerAgentId: "writer" }),
+    }));
+    fixture.rows = {};
+    fixture.rpc.mockClear().mockResolvedValue({ data: null, error: null });
+  });
+
+  it("picks the partner on its own when the typed client matches a deal another agent posted", async () => {
+    localStorage.clear();
+    fixture.rows.agents = [{ id: "assist", display_name: "Assist Example" }];
+    fixture.rows.carriers = [{ id: "carrier", name: "Fixture Life" }];
+    fixture.rpc.mockImplementation(async (fn) => {
+      if (fn === "deal_share_lookup") {
+        return { data: [{ writer_agent_id: "writer", writer_name: "Writer Example", strength: "proven", matched_on: "policy number, date of birth" }] };
+      }
+      if (fn === "save_apex_deal_draft") return { data: { draftId: "draft" } };
+      if (fn !== "submit_apex_deal") return { data: null };
+      return { data: { dealId: "original", status: "shared_recorded", partnerInitiated: true, sharePending: false, autoShared: true, sharedWith: "Writer Example", yourSharePercent: 50 } };
+    });
+    const onPosted = vi.fn();
+    renderDialog(<SubmitDealDialog trigger={<button>Open sale</button>} onPosted={onPosted}
+      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6025550100" }}
+      initialDeal={{ carrierName: "Fixture Life", product: "Term", policyNumber: "AP789123", monthlyPremium: 100, faceAmount: 100000 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open sale" }));
+    await screen.findByText("Fixture Life");
+    fireEvent.click(screen.getByRole("button", { name: "Referral" }));
+    await screen.findByText("Ready to post.");
+    expect(await screen.findByText("Shared deal found.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(fixture.rpc).toHaveBeenCalledWith("deal_share_lookup", {
+      p_agent_id: "assist",
+      p_payload: expect.objectContaining({ carrierId: "carrier", clientDob: "1980-02-10", policyNumber: "AP789123", annualizedPaidPremium: "1200.00" }),
+    });
+    expect(screen.getByRole("checkbox", { name: "Comp split with another agent" })).toBeChecked();
+    expect(screen.getByText("Writer Example")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Find split partner")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
+    expect(await screen.findByText(/Shared with Writer Example\. Your production share is 50%/)).toBeInTheDocument();
+    expect(screen.queryByText(/share is pending until the writing agent confirms/)).toBeNull();
+    expect(onPosted).toHaveBeenCalledTimes(1);
+    expect(fixture.rpc).toHaveBeenCalledWith("submit_apex_deal", expect.objectContaining({
+      p_agent_id: "assist", p_payload: expect.objectContaining({ splitPartnerAgentId: "writer" }),
+    }));
+    fixture.rows = {};
+    fixture.rpc.mockClear().mockResolvedValue({ data: null, error: null });
   });
 
   it("source: optional controls live inside the disclosure, the guard's pins survive, and there is one submit", () => {
@@ -164,5 +276,49 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     expect(CODE).toContain("onBlur={() => { void checkPolicyNumber(); }}");
     // The positive pins above prove CODE is the real file, so the negative pin is not vacuous.
     expect(SOURCE.length).toBeGreaterThan(1000);
+  });
+});
+
+// Sold on the Galaxy Dialer (Sam 12-10): the form opens by itself with the person from the call and the lead type.
+describe("Post a Deal opened from Sold on the dialer", () => {
+  it("opens by itself with the call's name, phone, birth date and lead type filled, and reports open and close", async () => {
+    const changes: Array<[boolean, boolean]> = [];
+    renderDialog(
+      <SubmitDealDialog
+        trigger={<button type="button">Post the deal</button>}
+        initialClient={{ firstName: "Daniel", lastName: "Rogers", phone: "(414) 555-0127", dob: "1959-03-04" }}
+        initialDeal={{ leadSource: "Veteran" }}
+        title="Post the deal for Daniel"
+        autoOpen
+        onOpenChange={(open, how) => changes.push([open, how.saved])}
+      />,
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Post the deal for Daniel");
+    expect(screen.getByLabelText("First name")).toHaveValue("Daniel");
+    expect(screen.getByLabelText("Last name")).toHaveValue("Rogers");
+    expect(screen.getByLabelText("Phone number")).toHaveValue("(414) 555-0127");
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1959-03-04");
+    expect(screen.getByRole("button", { name: "Veteran" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(changes).toEqual([[true, false]]));
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(changes).toEqual([[true, false], [false, false]]);
+  });
+
+  it("ignores a lead type the form does not offer", async () => {
+    renderDialog(
+      <SubmitDealDialog
+        trigger={<button type="button">Post the deal</button>}
+        initialClient={{ firstName: "Ann", lastName: "Lee", phone: "", dob: "" }}
+        initialDeal={{ leadSource: "General" }}
+        autoOpen
+      />,
+    );
+    await screen.findByRole("dialog");
+    for (const label of ["POS", "Veteran", "FEX", "Mortgage", "Aged", "Referral", "Other"]) {
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "false");
+    }
   });
 });

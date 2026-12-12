@@ -337,6 +337,9 @@ export function monthName(monthStart: string, todayKey: string = getBusinessDayK
 
 const MONEY = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0, minimumFractionDigits: 0 });
 
+/** Posted AP in whole dollars, "$38,869": cents on a scoreboard read as a typo. */
+export const formatPostedAP = (value: number): string => MONEY.format(Math.round(value));
+
 /** Whole dollars, "$41,307". */
 export function formatMoney(value: number): string {
   return MONEY.format(Math.round(value));
@@ -439,7 +442,7 @@ export interface BoardTile {
   key: "rank" | "sales" | "next" | "team";
   label: string;
   value: number | null;
-  kind: "rank" | "money";
+  kind: "rank" | "money" | "count";
   hint: string;
   tone: Tone;
   emphasis?: boolean;
@@ -469,7 +472,7 @@ export function fullBoardPremium(board: TeamBoard): number | null {
  *   sales what they sold in the window (their own number, even under the bar)
  *   next  the gap to the person above them; their lead over #2 when they are #1; how much more
  *         they need for the month when they are under the bar; else the leader's number
- *   team  the board's total: the sum of exactly the rows shown, so it matches the list
+ *   team  the number of ranked producers and their credited deals
  */
 export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: string = getBusinessDayKey()): BoardTile[] {
   const month = monthName(board.monthStart, todayKey);
@@ -519,10 +522,8 @@ export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: stri
   }
 
   const team: BoardTile = {
-    key: "team", label: window === "today" && board.minimum > 0 ? "Ranked sales" : "Team sales", value: totals.sales, kind: "money", tone: "cool",
-    hint: window === "today" || window === "week"
-      ? `${plural(totals.agents, "agent")} on the board ${sold}`
-      : `${plural(totals.agents, "agent")} on the board`,
+    key: "team", label: "Ranked producers", value: totals.agents, kind: "count", tone: "cool",
+    hint: plural(totals.deals, "credited deal"),
   };
 
   return [rank, sales, next, team];

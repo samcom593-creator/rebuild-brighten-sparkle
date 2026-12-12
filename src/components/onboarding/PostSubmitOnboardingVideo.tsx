@@ -136,7 +136,11 @@ export const PostSubmitOnboardingVideo = forwardRef<
         className="absolute inset-0 h-full w-full bg-black object-contain"
       >
         {ONBOARDING_VIDEO.ready ? (
-          <source src={ONBOARDING_VIDEO.src} type="video/mp4" />
+          <>
+            <source src={ONBOARDING_VIDEO.src} type="video/mp4" onError={event => event.stopPropagation()} />
+            <source src={ONBOARDING_VIDEO.backupSrc} type="video/mp4" />
+            <track kind="captions" src={ONBOARDING_VIDEO.captions} srcLang="en" label="English" />
+          </>
         ) : null}
       </video>
 
@@ -147,6 +151,9 @@ export const PostSubmitOnboardingVideo = forwardRef<
         />
       </div>
 
+      {(stage === "playing" || stage === "tap-to-play") && (
+        <button type="button" className="absolute right-4 top-4 z-10 rounded-lg bg-black/80 px-4 py-2 text-sm text-white" onClick={() => void finish()}>Continue to Galaxy</button>
+      )}
       {stage === "submitting" ? (
         <div className="absolute inset-0 flex items-center justify-center bg-black/90 px-6 text-center">
           <div>

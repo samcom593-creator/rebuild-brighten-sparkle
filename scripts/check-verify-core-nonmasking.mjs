@@ -16,6 +16,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { gradeWorkflow } from "./lib/verify-core-workflow.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const RUNNER = "scripts/run-verify-core.mjs";
@@ -65,6 +66,25 @@ if (!wf) {
   }
 }
 
+// 2b. (2026-12-02) CI runs the chain in SHARDS, one per parallel job. "CI
+//     invokes the runner" is therefore no longer the whole claim: a shard that
+//     no job runs is a block of checks that never execute while the entry
+//     point still reads as wired, and that is masking by another route. Every
+//     shard must be run, unconditionally and in the accepted form, by a job of
+//     the workflow. The shape is read by the library check:typecheck-authority
+//     also uses, so the two guards share ONE derivation of what CI runs
+//     (two derivations of one question is the drift MP-323 removed). Only the
+//     failures that answer this guard's question are reported here; the final
+//     job, its needs and its result check are check:typecheck-authority's.
+let shardFacts = null;
+if (wf) {
+  const graded = gradeWorkflow({ workflowText: wf, scripts });
+  shardFacts = graded.facts;
+  for (const f of graded.failures) {
+    if (f.topic === "shards" || f.topic === "refusal") problems.push(`${f.label}. ${f.detail}`);
+  }
+}
+
 // 3. The runner must derive its list from verify:core, never hardcode one — a
 //    second copy of the list is a place for checks to go missing unnoticed.
 if (runnerSrc) {
@@ -80,9 +100,20 @@ if (runnerSrc) {
   }
   // 4. It must not stop early. A `break` or process.exit inside the run loop
   //    reintroduces exactly the masking this removes.
-  const loop = runnerSrc.slice(runnerSrc.indexOf("for (const link of links)"));
-  const body = loop.slice(0, loop.indexOf("\n}\n") + 1);
-  if (/\bbreak\b|process\.exit\(/.test(body)) {
+  //    If the loop cannot be FOUND, that is a failure too. indexOf returns -1
+  //    for a renamed loop, slice(-1) is one character, and the test below
+  //    would then pass having inspected nothing (2026-12-02: noticed while
+  //    adding shard selection to that loop, before it could happen).
+  const LOOP = "for (const link of links)";
+  const at = runnerSrc.indexOf(LOOP);
+  const loop = at === -1 ? "" : runnerSrc.slice(at);
+  const close = loop.indexOf("\n}\n");
+  if (at === -1 || close === -1) {
+    problems.push(
+      `${RUNNER} no longer contains the run loop this guard inspects (\`${LOOP}\`), so whether it stops early is UNKNOWN. ` +
+        "Keep that loop header, or update this guard in the same change.",
+    );
+  } else if (/\bbreak\b|process\.exit\(/.test(loop.slice(0, close + 1))) {
     problems.push(`${RUNNER} exits or breaks inside its run loop — that is short-circuiting under a new name.`);
   }
 }
@@ -104,6 +135,9 @@ if (problems.length) {
 }
 
 const n = chain.split("&&").filter((s) => s.trim()).length;
+const split = Object.entries(shardFacts?.shardJobs ?? {})
+  .map(([shard, jobs]) => `${shardFacts.shardSizes[shard]} in job ${jobs.join("+")}`)
+  .join(", ");
 console.log(
-  `✓ check:verify-core-nonmasking — CI runs all ${n} link(s) via ${RUNNER}; every failure is reported, none masked.`
+  `✓ check:verify-core-nonmasking — CI runs all ${n} link(s) via ${RUNNER} (${split}); every failure is reported, none masked.`
 );

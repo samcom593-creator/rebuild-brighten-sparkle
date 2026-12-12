@@ -1,3 +1,4 @@
+import { GoalBurst } from "@/components/celebrations/GoalBurst";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -73,7 +74,7 @@ export function ProducerWorkspaceCard({ agentId }: { agentId?: string | null }) 
       {q.isError && <p role="status" className="text-sm text-destructive">The latest refresh failed. Showing the last verified read.</p>}
       <div>
         <p className="text-3xl font-bold tabular-nums">{dollars(d.production_ap)} <span className="text-base font-normal text-muted-foreground">of {dollars(d.target_ap)} posted ALP</span></p>
-        <Progress value={pace.completionPct} className="mt-3 h-3" aria-label="Personal production goal progress" />
+        <GoalBurst value={pace.completionPct} target={100}><Progress value={pace.completionPct} className="mt-3 h-3" aria-label="Personal production goal progress" /></GoalBurst>
         <p className="mt-2 text-sm text-muted-foreground">{dollars(pace.remaining)} remaining · {d.selling_days_remaining} selling days left · {dollars(pace.apPerSellingDay)} per selling day</p>
         <p className="mt-1 text-xs text-muted-foreground">{pace.targetToday !== null ? `Pace target by the end of today: ${dollars(pace.targetToday)}. ` : ""}Posted production includes submissions; carrier status and payment evidence are separate below.</p>
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Production milestones">

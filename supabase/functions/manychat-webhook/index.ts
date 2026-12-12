@@ -1,3 +1,4 @@
+import { SCHEDULING_LINKS } from "../_shared/scheduling-links.ts";
 // manychat-webhook — the INBOUND ROUTING BRAIN for every DM/comment transport.
 //
 // One classifier, one source of truth for tone, shared by every channel that
@@ -19,7 +20,8 @@
 // Auth: shared secret via x-manychat-secret header OR body.secret (MANYCHAT_WEBHOOK_SECRET).
 // Response: { ok, intent, lead_score, auto_reply, apply_url, ... }
 
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { privateHandoffIntent } from "./private-handoff.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { instagramPaused, recordPauseRefusal } from "../_shared/instagram-pause.ts";
 
 const corsHeaders = {
@@ -31,10 +33,10 @@ const corsHeaders = {
 // Funnel destinations — where each intent is driven.
 const APPLY_URL = "https://galaxyfinancial.org/apply";
 // Licensed prospects book straight onto Sam's schedule.
-const LICENSED_CALL_URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const LICENSED_CALL_URL = SCHEDULING_LINKS.licensed;
 // Licensed prospect who is bringing a team / runs an agency. Same link until
 // Sam sends the team-specific one — swap this constant only, nothing else moves.
-const TEAM_CALL_URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const TEAM_CALL_URL = SCHEDULING_LINKS.licensed;
 const FITNESS_URL = "https://kingofsales-brand.vercel.app/fitness";
 // Sam's four other lanes (2026-09-27): every DM gets ONE message + ONE link to
 // the landing page that converts it. Nothing is answered in-thread.
@@ -46,6 +48,7 @@ const PARTNER_URL    = "https://kingofsales-brand.vercel.app/#f-collab";
 import { describeNtfyRefusal } from "../_shared/ntfy-post.ts";
 import { AGENT_SUPPORT_RE, BOT_CHECK_RE, LANE_REPLIES, NEED_HELP_RE, VENDOR_RE, WINBACK_RE } from "../_shared/brain-lanes.ts";
 import { escapeLikePattern } from "../_shared/like-escape.ts";
+const YOUTUBE_ASK_REPLY = "apply here and i\u2019ll get you going 📩 https://apex-financial.org/apply";
 
 const NTFY_TOPIC = "https://ntfy.sh/sams-agent-yrkv9kbqp9e987nb";
 
@@ -144,7 +147,7 @@ async function pushNtfy(title: string, body: string, priority: string, tags: str
     }
   } catch (e) { console.error("[manychat-webhook] ntfy relay threw", e); }
   // Last resort: email lands on Sam's phone through Gmail.
-  await emailSam(`[push failed] ${title}`, body);
+  console.error("[manychat-webhook] phone push unavailable");
   return null;
 }
 
@@ -306,8 +309,8 @@ function replyFor(path: ReplyPath, rawSource: string, _firstName?: string): stri
     agent_support: LANE_REPLIES.agent_support,
     license_q:     `say less 🙏 quick one, you got your life insurance license already or nah?`,
     license_yes:   `perfect, let's talk today. what's your number?`,
-    license_no:    `all good, that's the easy part, i get you licensed. ${L(apply, "tap the apply link in my bio")}. or drop your email and i'll send it to you`,
-    license_explain: `it's just the license you need to sell life insurance. don't have it? no stress, i get you licensed. ${L(apply, "the apply link's in my bio")}, or drop your email and i'll send it`,
+    license_no:    "Here’s the state-by-state licensing guide: https://galaxyfinancial.org/get-licensed#licensing-video",
+    license_explain: "You’ll need a life insurance license in your state. This guide walks through the steps: https://galaxyfinancial.org/get-licensed#licensing-video",
     trust:         `nah it's my own site, no card, nothing to pay. just your info so i can reach you. ${L(apply, "it's the apply link in my bio")}`,
     why_us:        `i train you myself, we run real leads, and you're on a team that's actually writing. easiest way to see it is a quick call. you licensed yet or nah?`,
     llm:           "",
@@ -375,10 +378,11 @@ function normalizeText(t: string): string {
   return t.replace(/[‘’‛′]/g, "'").replace(/[“”″]/g, '"');
 }
 
-async function fetchHistory(externalId: string | null, handle: string | null): Promise<HistoryRow[]> {
+async function fetchHistory(externalId: string | null, handle: string | null, source?: string): Promise<HistoryRow[]> {
   // 24 rows ≈ 8 turns: send-instagram-dm logs its own outbound row next to the
   // brain's, so every reply occupies two rows.
   let q = supabase.from("inbox_messages").select("direction, body, intent, created_at").order("created_at", { ascending: false }).limit(24);
+  if (source) q = q.eq("source", source);
   if (externalId) q = q.eq("external_id", externalId);
   else if (handle) q = q.eq("sender_handle", handle);
   else return [];
@@ -569,19 +573,6 @@ async function bookOnCalendly(name: string, email: string, phone: string, handle
 function tzOf(text: string): string {
   for (const [re, zone] of TZ_HINTS) if (re.test(text)) return zone;
   return "America/Phoenix";
-}
-
-async function emailSam(subject: string, text: string): Promise<void> {
-  const key = Deno.env.get("RESEND_API_KEY");
-  if (!key) { console.error("[manychat-webhook] RESEND_API_KEY unset"); return; }
-  try {
-    const r = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "Galaxy Alerts <alerts@galaxyfinancial.org>", to: ["sam.com593@gmail.com", "info@kingofsales.net"], subject, text }),
-    });
-    if (!r.ok) console.error("[manychat-webhook] emailSam failed", r.status, (await r.text()).slice(0, 200));
-  } catch (e) { console.error("[manychat-webhook] emailSam threw", e); }
 }
 
 async function llmReply(history: HistoryRow[], text: string, st: ReturnType<typeof threadState>, rawSource: string, mode: "reply" | "opener" | "casual" = "reply"): Promise<string | null> {
@@ -848,7 +839,8 @@ async function isKnownAgent(senderName: string | null): Promise<boolean> {
 
 // `paused` (Sam's 2026-11-04 Instagram pause): the classification runs unchanged, but the side
 // effects a reply would have explained (a Calendly booking, an emailed link) are withheld with it.
-async function decide(text: string, rawSource: string, firstName: string | undefined, externalId: string | null, handle: string | null, channel: string, senderName: string | null, paused = false): Promise<Decision> {
+async function decide(text: string, rawSource: string, firstName: string | undefined, externalId: string | null, handle: string | null, channel: string, senderName: string | null, paused = false, recruitingAd = false): Promise<Decision> {
+  text = text.replace(/[’‘]/g, "'");
   const base = classify(text);
   if (base.intent === "spam" || base.intent === "not_interested") return { ...base, auto_reply: null };
   // Insults / trolling get nothing. Arguing with a hater in DMs only feeds them.
@@ -868,6 +860,37 @@ async function decide(text: string, rawSource: string, firstName: string | undef
   const who = [senderName, handle].filter(Boolean).join(" ") || externalId || "someone";
   const silent = (intent: string): Decision => ({ ...base, intent, reply_path: null, auto_reply: null });
 
+  const privateMessage = channel === "dm" || channel === "story";
+  const licensed = base.intent === "licensed" || base.intent === "licensed_team" || st.licenseAnswer === "yes";
+  const recruiting = licensed || recruitingAd || st.threadIntent === "opportunity" || st.threadIntent === "licensed" || base.intent === "opportunity";
+  if (privateMessage && recruiting && (st.booked || history.some(h => h.intent === "sam_manual" || h.intent === "sam_thread"))) {
+    return { ...silent(licensed ? "licensed" : "opportunity"), lead_score: 95 };
+  }
+  const needsLicense = base.reply_path === "license_explain" ||
+    /\b(unlicensed|not (?:yet )?licensed|no (?:life insurance )?licen[cs]e|(?:do not|don't|dont) (?:yet )?have (?:a |my )?(?:life insurance )?licen[cs]e)\b/i.test(text) ||
+    (st.licenseAsked && NO_PATTERNS.some(pattern => pattern.test(text)));
+  if (privateMessage && needsLicense) {
+    const guide = "https://galaxyfinancial.org/get-licensed#licensing-video";
+    const shared = history.some(h => h.direction === "outbound" && h.body?.includes(guide));
+    const message = LINKS_OK ? `Galaxy’s state-by-state licensing guide walks through the steps: ${guide}`
+      : "Start with the life insurance licensing requirements for your state. Sam can help with the next step.";
+    return { intent: "opportunity", lead_score: 60, urgent: false, reply_path: "license_explain", auto_reply: shared ? null : message };
+  }
+  if (privateMessage && recruiting && (PHONE_RE.test(text) || st.phone)) {
+    return { ...base, intent: licensed ? "licensed" : "opportunity", lead_score: 98, urgent: true, reply_path: "llm",
+      auto_reply: st.phone ? null : "Thanks, I’ve got your number. I’ll pass it to Sam." };
+  }
+  if (privateMessage && (licensed || recruitingAd || /^fe mostly[.!]?$/i.test(text.trim()))) {
+    const asked = history.some(h => h.direction === "outbound" && /number|phone/i.test(h.body ?? ""));
+    return { ...base, intent: licensed ? base.intent === "licensed_team" ? "licensed_team" : "licensed" : "opportunity",
+      lead_score: licensed ? 95 : 85, urgent: true, reply_path: "llm",
+      auto_reply: asked ? null : licensed ? "What’s the best number for Sam to call about joining Galaxy?"
+        : "We help agents write final expense and life insurance. What’s the best number for Sam to reach you?" };
+  }
+  if (privateMessage && base.intent === "opportunity" && !st.licenseAsked && base.reply_path !== "license_explain" &&
+    !/\b(send|share|give|where|need)\b.*\b(application|apply link)\b/i.test(text)) {
+    return { ...base, reply_path: "license_q", auto_reply: "Do you already have your life insurance license?" };
+  }
   // Sam 2026-10-28. Two lanes that are his, not the funnel's:
   //  - a former agent wanting back on: one line in his voice, number, and his phone gets a ping (win-back);
   //  - an active agent asking about contracting / carriers / pay / portal: one ack, then page Sam and step
@@ -1065,39 +1088,6 @@ async function decide(text: string, rawSource: string, firstName: string | undef
   return { ...base, intent: "casual", reply_path: null, auto_reply: null };
 }
 
-async function fireUrgentLicensedAlert(
-  sb: SupabaseClient,
-  handle: string | null,
-  name: string | null,
-  text: string,
-  source: string,
-  isTeam: boolean,
-): Promise<void> {
-  const who = [name, handle].filter(Boolean).join(" ") || "unknown sender";
-  const kind = isTeam ? "LICENSED + TEAM" : "LICENSED";
-  const callUrl = isTeam ? TEAM_CALL_URL : LICENSED_CALL_URL;
-  const line = `${kind} lead just DMd (${source}): ${who}. Call to onboard NOW. "${text.slice(0, 140)}"`;
-  // ntfy: Sam's phone. Title header is ASCII-safe (RFC-2047 not needed here).
-  const ntfyId = await pushNtfy(`Galaxy ${kind} lead - call now`, line, "5", "rotating_light");
-  // NO Discord. Lead alerts go to Sam's phone only (ntfy) — never the team
-  // members chat. Sam: "there's nothing to do with my team at all."
-  // Durable audit row (delivered to ntfy above; this is the record, not a pager).
-  // channels is ntfy-only so the alert-flush cron can never route it to Discord.
-  try {
-    await sb.from("bot_alerts").insert({
-      source: "inbound_dm",
-      event_type: "licensed_lead_dm",
-      severity: "celebrate",
-      subject: `${kind} lead - call now`,
-      body: line,
-      sms_body: line.slice(0, 160),
-      action_link: callUrl,
-      channels: ["ntfy"],
-      sent_at: ntfyId ? new Date().toISOString() : null,   // null = not delivered; never stamped on a failed push
-    });
-  } catch (e) { console.error("[manychat-webhook] bot_alerts insert failed", e); }
-}
-
 function firstText(...values: unknown[]) {
   for (const value of values) {
     if (typeof value === "string" && value.trim()) return value.trim();
@@ -1191,6 +1181,23 @@ Deno.serve(async (req) => {
   }
 
   const channel = firstText(body.channel) ?? "dm";
+  if (body.owner_capture_only === true) {
+    if (!subscriberId || channel !== "dm" || !["manychat_instagram", "manychat_tiktok"].includes(source)) {
+      return Response.json({ error: "Expected a private Manychat message with a contact ID" }, { status: 400 });
+    }
+    const history = await fetchHistory(subscriberId, senderHandle, source);
+    const priorRecruiting = history.some(row => ["licensed", "licensed_team", "opportunity"].includes(row.intent ?? ""));
+    const handoff = privateHandoffIntent(text, priorRecruiting);
+    if (!dryRun && handoff) {
+      const { error } = await supabase.from("inbox_messages").insert({
+        source, external_id: subscriberId, sender_handle: senderHandle, sender_name: senderName, body: text,
+        direction: "inbound", intent: handoff, lead_score: handoff === "licensed" ? 95 : 85, auto_replied: false,
+        raw_payload: { owner_handoff: true, owner_capture_only: true },
+      });
+      if (error) return Response.json({ error: "Private handoff could not be saved" }, { status: 503 });
+    }
+    return Response.json({ ok: true, captured: !!handoff, intent: handoff, auto_reply: null });
+  }
   // Hand-off (Sam 2026-09-28: "whenever you see me DM someone directly... don't interact"):
   // any message Sam typed himself in this thread in the last 14 days mutes the bot here.
   if (subscriberId && channel !== "comment" && channel !== "youtube_comment" && channel !== "tiktok_comment") {
@@ -1206,7 +1213,12 @@ Deno.serve(async (req) => {
     const businessAsk = !!bc.reply_path && ["apply", "licensed", "licensed_team", "fitness", "mentorship", "rentals", "partnership", "license_explain"].includes(bc.reply_path) &&
       /\?|\b(how|what|where|when|can i|could i|do i|i want|i need|interested|sign me up|put me on|teach me|licen[cs]\w*)\b/i.test(text);
     if ((manual?.length || claimed?.length) && !businessAsk) {
-      if (!dryRun) try { await supabase.from("inbox_messages").insert({ source, direction: "inbound", external_id: subscriberId, sender_handle: senderHandle, body: text, intent: "sam_thread", auto_replied: false, raw_payload: { muted: "sam_manual" } }); } catch (e) { console.error("[manychat-webhook] muted inbound log failed", e); }
+      const prior = await fetchHistory(subscriberId, senderHandle);
+      const state = threadState(prior);
+      const recruitingThread = ["opportunity", "licensed", "licensed_team"].includes(state.threadIntent ?? "") || state.licenseAnswer === "yes" ||
+        prior.some(h => h.direction === "outbound" && /(?:number|call).{0,45}(?:join|galaxy|contract|part.time)|(?:join|galaxy|contract|part.time).{0,45}(?:number|call)/i.test(h.body ?? ""));
+      const handoff = recruitingThread && (PHONE_RE.test(text) || state.booked || state.licenseAnswer === "yes");
+      if (!dryRun) try { await supabase.from("inbox_messages").insert({ source, direction: "inbound", external_id: subscriberId, sender_handle: senderHandle, sender_name: senderName, body: text, intent: "sam_thread", auto_replied: false, raw_payload: { muted: "sam_manual", owner_handoff: handoff } }); } catch (e) { console.error("[manychat-webhook] muted inbound log failed", e); }
       return new Response(JSON.stringify({ ok: true, intent: "sam_thread", auto_reply: null, reply_path: null, muted: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
   }
@@ -1215,7 +1227,8 @@ Deno.serve(async (req) => {
   // calls and emails prospects their link; while paused those stay off too, since the reply that
   // would explain them is withheld. The reply-withholding gate below reuses this verdict.
   const pause = rawSource === "instagram" ? await instagramPaused(supabase) : null;
-  const decision = await decide(text, rawSource, senderName?.split(" ")[0], subscriberId, senderHandle, channel, senderName, pause?.paused === true);
+  const referral = body.referral as Record<string, unknown> | undefined;
+  const decision = await decide(text, rawSource, senderName?.split(" ")[0], subscriberId, senderHandle, channel, senderName, pause?.paused === true, /recruit|contract|licensed agent|final expense/i.test([body.ad_title, referral?.headline, referral?.ad_title, body.ad_context].filter(v => typeof v === "string").join(" ")));
   // Same words twice in a row reads like a machine. Once: "like i said". Twice: nothing.
   if (decision.auto_reply && decision.reply_path !== "props") {
     const hist = await fetchHistory(subscriberId, senderHandle);
@@ -1261,6 +1274,9 @@ Deno.serve(async (req) => {
   if (channel === "comment" && decision.auto_reply && !decision.public_reply) decision.public_reply = ["sent you a message 🙏", "just messaged you", "check your messages 🙏"][text.length % 3];
   if (channel === "comment" && !decision.public_reply && decision.intent !== "spam") { decision.public_reply = commentFlavor(text) || null; decision.auto_reply = null; }
   if (channel === "story" && !decision.auto_reply && decision.intent !== "spam") { decision.auto_reply = "🔥"; decision.reply_path = "props"; }
+  // 2026-12-09: the pointer used to say "dm me 'apex' on ig @sell4daddy". That account is
+  // disabled (Dec 2026), so every hand-raiser was sent to a dead inbox. YouTube now points
+  // at the apply page, the one door that is open.
   // YouTube has no DM API: anything with intent gets a public pointer to the one
   // place the conversation can continue; props get the 🔥; nothing else is posted.
   if (channel === "youtube_comment" || channel === "tiktok_comment") {
@@ -1271,7 +1287,7 @@ Deno.serve(async (req) => {
     const ask = /\?|\b(how|put me on|link|info|dm|apex|join|team|mentor\w*|coach\w*|sign me up|i want|i need|tryna|let me|plug|tap in|price|cost|how much|curious|what (you|u) (do|did)|what do you do|teach me|show me|where do i|i wanna|help me)\b/i.test(text);
     const hater = /\b(stupid|idiot|dumb|dumbass|clown|loser|broke|fake|cap\b|scam|fraud|lame|trash|bum|corny|nobody cares|shut up|weird|cringe)\b/i.test(text);
     const strongIntent = !hater && ["opportunity", "licensed", "licensed_team", "mentorship", "partnership"].includes(decision.intent);
-    if (decision.auto_reply && !decision.public_reply && (strongIntent || (ask && !hater))) decision.public_reply = channel === "tiktok_comment" ? "dm me 'apex' and i'll get you going 📩" : "dm me 'apex' on ig @sell4daddy and i'll get you going 📩";
+    if (decision.auto_reply && !decision.public_reply && (strongIntent || (ask && !hater))) decision.public_reply = channel === "tiktok_comment" ? "dm me 'apex' and i'll get you going 📩" : YOUTUBE_ASK_REPLY;
     // Sam 2026-09-28: "YouTube is just about engagement. If it's a comment you
     // don't know what to say to, give it a fire emoji." Nothing goes unanswered.
     if (!decision.public_reply && decision.intent !== "spam") decision.public_reply = commentFlavor(text) || null;
@@ -1322,28 +1338,19 @@ Deno.serve(async (req) => {
   // Test traffic never pages or emails anyone (today's tests sent Sam ~55 alerts).
   const isTest = /test|^(m\d|mx-|fu-|q\d?-|v6|tone|nb-|soc|cmt|fl\d?-|cf-|yt-|t\d-|e2e|dup_)/i.test(`${senderName ?? ""} ${senderHandle ?? ""} ${subscriberId ?? ""}`) || /^9999/.test(subscriberId ?? "");
   if (isTest) { decision.urgent = false; decision.email = null; decision.notify = null; }
-  // Two emails per licensed lead at most: "licensed" and "call booked". The rest is phone push only.
-  if (decision.email && !/^(LICENSED lead|CALL BOOKED)/.test(decision.email.subject)) decision.email = null;
+  decision.email = null;
   if (dryRun) {
     return new Response(JSON.stringify({ ok: true, dry_run: true, paused: pause?.paused ?? false, intent: decision.intent, lead_score: decision.lead_score, reply_path: decision.reply_path, urgent: decision.urgent, auto_reply: decision.auto_reply, public_reply: decision.public_reply ?? null, notify: decision.notify ?? null, booking: decision.booking ?? null }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
   const { intent, lead_score, reply_path, urgent, auto_reply, alert_text, notify } = decision;
-  if (decision.email) await emailSam(decision.email.subject, decision.email.body);
+
   const shouldTrackLead = intent !== "spam" && intent !== "not_interested" && intent !== "agent_support" && intent !== "winback" && lead_score >= 20;
   const sessionId = `${source}:${subscriberId ?? senderHandle ?? crypto.randomUUID()}`;
   let partialApplicationId: string | null = null;
 
-  // URGENT licensed path — fire the call-now alert before anything else.
-  if (urgent) {
-    await fireUrgentLicensedAlert(supabase, senderHandle, senderName, alert_text ?? text, source, intent === "licensed_team");
-  }
-  // High-value non-urgent moments (policy buyer, partnership, a phone number) — ping Sam's phone.
-  if (notify) {
-    const nbody = `${[senderName, senderHandle].filter(Boolean).join(" ") || "someone"} (${source}): "${text.slice(0, 140)}"`;
-    const nid = await pushNtfy(notify, nbody, "4", "moneybag");
-    try {
-      await supabase.from("bot_alerts").insert({ source: "inbound_dm", event_type: "dm_lead_notify", severity: "info", subject: notify.slice(0, 200), body: nbody, channels: ["ntfy"], sent_at: nid ? new Date().toISOString() : null });
-    } catch (e) { console.error("[manychat-webhook] notify audit row failed", e); }
+  const ownerHandoff = !isTest && !isComment && (urgent || ["licensed","licensed_team","winback"].includes(intent) || (intent === "opportunity" && (lead_score >= 85 || !!notify)));
+  if (notify && !ownerHandoff) {
+    await pushNtfy("Galaxy inbox update", "An inbound conversation needs review in Galaxy.", "4", "inbox_tray");
   }
 
   if (shouldTrackLead) {
@@ -1391,7 +1398,7 @@ Deno.serve(async (req) => {
     source, external_id: subscriberId, sender_handle: senderHandle, sender_name: senderName,
     sender_avatar: senderAvatar, body: text, direction: "inbound", intent, lead_score,
     auto_replied: !!auto_reply,
-    raw_payload: { ...body, partial_application_id: partialApplicationId, session_id: sessionId, reply_path, public_reply: decision.public_reply ?? null, paused: decision.paused === true },
+    raw_payload: { ...body, secret: undefined, owner_handoff: ownerHandoff, partial_application_id: partialApplicationId, session_id: sessionId, reply_path, public_reply: decision.public_reply ?? null, paused: decision.paused === true },
     replied_at: auto_reply ? new Date().toISOString() : null,
   };
 

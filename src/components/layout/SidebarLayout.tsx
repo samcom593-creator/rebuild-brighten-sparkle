@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect, useRef, memo, lazy, Suspense } from "react";
+import { ReactNode, useState, useEffect, useLayoutEffect, useRef, memo, lazy, Suspense } from "react";
 import { Menu, Search } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { GalaxyLogo } from "./GalaxyLogo";
@@ -6,6 +6,8 @@ import { TopBar } from "./TopBar";
 import { NotificationBell } from "./NotificationBell";
 import { agentCloudBreadcrumb } from "./agentCloudNavigation";
 import { AmbientBubbles } from "./AmbientBubbles";
+import { CompetitionNav } from "@/components/competition/CompetitionNav";
+import "@/styles/galaxy-competition.css";
 import { ScrollProgress } from "./ScrollProgress";
 import { PhonePromptBanner } from "@/components/dashboard/PhonePromptBanner";
 import { Button } from "@/components/ui/button";
@@ -18,10 +20,11 @@ import { useBrand } from "@/hooks/useBrand";
 import { useUIStore } from "@/shared/store/uiStore";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { SoundToggle } from "@/components/ui/delight/SoundToggle";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
 import { DemoNumberEditorButton } from "@/components/demo/ProductionDemoProvider";
 import "@/styles/galaxy-workspace.css";
+import "@/styles/workspace-motion.css";
+import "@/styles/galaxy-money-theme.css";
 
 const GlobalSidebar = lazy(() =>
   import("./GlobalSidebar").then((m) => ({ default: m.GlobalSidebar })),
@@ -52,6 +55,27 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
 
   // Navigation guard: cleans up stuck overlays on route change
   useNavigationGuard();
+
+  // Galaxy black (Sam 2026-12-08): red brand, green money, no grey. On <html> so portaled dialogs, menus and
+  // toasts match; removed on the way out so public pages keep their own look.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("galaxy-money");
+    return () => root.classList.remove("galaxy-money");
+  }, []);
+
+  // Fine print is cut to two lines in the workspace (galaxy-money-theme.css, "fine print cut to two lines");
+  // a tap on a cut paragraph opens it in full.
+  useEffect(() => {
+    const open = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const p = target?.closest?.(".galaxy-workspace p.text-muted-foreground");
+      if (!(p instanceof HTMLElement) || p.dataset.open !== undefined || target?.closest("a, button, input, select, textarea, label")) return;
+      if (p.scrollHeight > p.clientHeight + 1) p.dataset.open = "";
+    };
+    document.addEventListener("click", open);
+    return () => document.removeEventListener("click", open);
+  }, []);
 
   // Mobile sidebar state (separate from desktop collapse)
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -117,7 +141,6 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
               isFullscreen={false}
               onFullscreenToggle={() => {}}
               mobileControls={<>
-                <div className="[&>button]:size-11"><ThemeToggle /></div>
                 <SoundToggle />
                 <DemoNumberEditorButton compact />
               </>}
@@ -152,6 +175,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         {isDesktop && <TopBar />}
         <div className="apex-content-frame px-3 py-3 sm:p-4 lg:p-5">
           <DecemberWorkspaceDate />
+          <CompetitionNav />
           <PageContent showPhoneBanner={showPhoneBanner}>
             {children}
           </PageContent>

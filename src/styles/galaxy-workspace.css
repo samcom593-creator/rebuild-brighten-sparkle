@@ -313,7 +313,7 @@
 .galaxy-goal-bubble {
   border: 1px solid hsl(var(--foreground) / .31);
   background: radial-gradient(ellipse at 32% 15%, hsl(0 0% 100% / .38), transparent 40%),
-    linear-gradient(153deg, hsl(var(--foreground) / .06) 8%, transparent 48%, hsl(var(--foreground) / .14));
+    linear-gradient(153deg, hsl(356 75% 62% / .06) 8%, transparent 48%, hsl(356 75% 62% / .14));
   box-shadow: inset 0 1px hsl(0 0% 100% / .6), inset 0 -1px hsl(var(--foreground) / .27);
 }
 .dark .galaxy-workspace {
@@ -347,11 +347,11 @@
 }
 .galaxy-target-board .galaxy-production-target__amount :is(.text-muted-foreground, button) { color: hsl(0 0% 94%); }
 .galaxy-target-board .galaxy-production-target__number { color: white; font-size: clamp(3rem, 7vw, 5.5rem); }
-.galaxy-target-board .galaxy-production-target__meter { background-color: hsl(0 0% 100% / .22); max-width: 44rem; }
+.galaxy-target-board .galaxy-production-target__meter { background-color: hsl(0 0% 0% / .35); max-width: 44rem; }
 .galaxy-target-results {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: linear-gradient(108deg, hsl(var(--foreground) / .035), transparent 65%), hsl(var(--card));
+  background: linear-gradient(108deg, hsl(356 75% 62% / .035), transparent 65%), hsl(var(--card));
 }
 .galaxy-result { display: grid; align-content: start; gap: .4rem; min-width: 0; padding: .65rem clamp(.8rem, 2vw, 1.5rem) 1rem; }
 .galaxy-result + .galaxy-result { border-inline-start: 1px solid hsl(var(--border)); }
@@ -376,7 +376,7 @@
 .galaxy-personal-targets > div, .galaxy-hire-milestone {
   border: 1px solid hsl(var(--foreground) / .17);
   border-radius: .8rem;
-  background: linear-gradient(145deg, hsl(var(--foreground) / .06), transparent 65%);
+  background: linear-gradient(145deg, hsl(356 75% 62% / .06), transparent 65%);
   box-shadow: inset 0 1px hsl(var(--foreground) / .12);
 }
 .galaxy-personal-targets > div { padding: .85rem; }
@@ -405,9 +405,48 @@
 }
 .galaxy-workspace .galaxy-tabs,
 .galaxy-production-hero nav > :is(a, button) {
-  background-image: linear-gradient(150deg, hsl(var(--foreground) / .07), transparent 65%);
+  background-image: linear-gradient(150deg, hsl(356 75% 62% / .07), transparent 65%);
   box-shadow: inset 0 1px hsl(var(--foreground) / .12);
 }
 
 .galaxy-person-deals .galaxy-goal-bubble { width: .9rem; height: .9rem; }
 .galaxy-person-deals .galaxy-goal-bubble svg { width: .65rem; }
+
+.galaxy-workspace .galaxy-home-tabs {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 30rem);
+  height: auto;
+  padding: .25rem;
+  border: 1px solid hsl(var(--primary) / .27);
+  background: hsl(var(--primary) / .07);
+}
+.galaxy-home-tabs [role="tab"] { min-height: 2.75rem; }
+.galaxy-workspace .galaxy-home-tabs [aria-selected="true"] {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.galaxy-operations-links a {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem;
+  padding: .5rem .85rem; border: 1px solid hsl(var(--primary) / .28); border-radius: .7rem;
+  background: hsl(var(--primary) / .08); color: hsl(var(--foreground)); font-weight: 650; font-size: .875rem;
+}
+.galaxy-operations-links a:hover { background: hsl(var(--primary) / .15); }
+.galaxy-operations-links svg { width: 1rem; height: 1rem; color: hsl(var(--primary)); }
+.galaxy-operations-panels {
+  overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: .85rem;
+  background: linear-gradient(120deg, hsl(var(--primary) / .09), transparent 70%), hsl(var(--card));
+}
+.galaxy-operations-panels > :last-child { border-bottom: none; }
+
+.galaxy-operations-panels [data-panel="attendance"] { --operation-tone: var(--tone-cool); }
+.galaxy-operations-panels [data-panel="roll-call"] { --operation-tone: var(--tone-royal); }
+.galaxy-operations-panels [data-panel="follow-up"] { --operation-tone: var(--tone-warm); }
+.galaxy-operations-panels [data-panel="worklists"] { --operation-tone: var(--tone-good); }
+.galaxy-operations-panels [data-panel] > h3 > button {
+  background: linear-gradient(104deg, hsl(var(--operation-tone) / .11), transparent 77%);
+}
+.galaxy-operation-icon {
+  display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: .6rem;
+  color: hsl(var(--operation-tone)); background: hsl(var(--operation-tone) / .15);
+}

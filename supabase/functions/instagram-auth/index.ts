@@ -14,6 +14,7 @@
  *   META_REDIRECT_URI  (e.g. https://apexfinaincial.vercel.app/instagram/callback)
  */
 
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -67,6 +68,10 @@ Deno.serve(async (req) => {
     if (!code) return html("Missing code — tap the link again.", 400);
     try {
       const SAM_UID = "71826bba-5577-4810-a226-1f6f2ad5288a";
+      const sb = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
+      const access = await sb.rpc("galaxy_worker_workspace_admitted", { p_user: SAM_UID });
+      if (access.error) return html("Galaxy could not check workspace access. Try again.", 503);
+      if (access.data !== true) return html("Finish the free Galaxy courses before connecting Instagram.", 403);
       // Instagram-Login product: exchange with the INSTAGRAM app id/secret (not the
       // Facebook app's). No Facebook Page is involved; the token lives on
       // graph.instagram.com and messaging posts to /{ig_user_id}/messages.
@@ -88,7 +93,6 @@ Deno.serve(async (req) => {
       // Subscribe THIS account to the app's webhook fields right here, so nothing
       // depends on a later job for delivery to start.
       const sub = await fetch(`https://graph.instagram.com/v21.0/${igId}/subscribed_apps?subscribed_fields=messages,comments,messaging_postbacks&access_token=${token}`, { method: "POST" }).then(r => r.json()).catch(() => ({}));
-      const sb = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", { auth: { persistSession: false } });
       await sb.from("instagram_connections").upsert({
         user_id: SAM_UID,
         instagram_user_id: igId || "pending",
@@ -111,6 +115,8 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const code    = String(body.code ?? "");
+    const denied = await workspaceDenial(req);
+    if (denied) return denied;
     const userId  = String(body.user_id ?? "");
     if (!code || !userId) {
       return new Response(JSON.stringify({ error: "code and user_id required" }),

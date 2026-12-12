@@ -1,3 +1,5 @@
+import { CountUp } from "@/components/ui/delight/CountUp";
+import { GoalBurst } from "@/components/celebrations/GoalBurst";
 /** Premium and targets come from the daily report. Completed people match the owner’s drill-downs. */
 import { useQuery } from "@tanstack/react-query";
 import { Banknote, ChevronRight, Flag, Target, UserPlus, Users } from "lucide-react";
@@ -104,19 +106,15 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
             data-goal-hit={atPremiumTarget}
             style={{ "--production-art": 'url("/img/recruiting-reference-background.webp")' } as React.CSSProperties}>
             <h2 id="owner-daily-targets" className="relative flex items-center gap-2 text-sm font-semibold">
-              <Banknote className="size-5 shrink-0" aria-hidden /> Today's posted annual premium
+              <Banknote className="size-5 shrink-0" aria-hidden /> Today's premium target
             </h2>
             <p className="relative mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="galaxy-production-target__number">{money(t.ap)}</span>
-              <span className="text-sm text-muted-foreground">of {money(g.ap_per_day)} target</span>
+              <span className="galaxy-production-target__number"><CountUp value={g.ap_per_day} format={money} /></span>
             </p>
-            {(g.hire_premium_bonus ?? 0) > 0 && <p className="relative mt-1 text-xs text-muted-foreground">
-              {money(g.base_ap_per_day ?? (g.ap_per_day - (g.hire_premium_bonus ?? 0)))} base + {money(g.hire_premium_bonus ?? 0)} from today’s hires
-            </p>}
-            <Progress value={apPct} className="galaxy-production-target__meter mt-4 h-3" aria-label="Progress toward daily posted annual premium target" />
+            <GoalBurst value={apPct} target={100}><Progress value={apPct} className="galaxy-production-target__meter mt-4 h-3" aria-label="Progress toward daily posted annual premium target" /></GoalBurst>
             <div className="relative mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <p className="text-base font-extrabold">
-                {atPremiumTarget ? "Daily premium target reached" : `${money(Math.max(0, g.ap_per_day - t.ap))} remaining today`}
+                {atPremiumTarget ? "Daily premium target reached" : "Progress today"}
               </p>
               <p className="text-sm font-bold tabular-nums text-muted-foreground">{Math.round(apPct)}% of target</p>
             </div>
@@ -189,7 +187,7 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
         </div>
 
         <div>
-          <Progress value={apPct} className="h-2" />
+          <GoalBurst value={apPct} target={100}><Progress value={apPct} className="h-2" /></GoalBurst>
           <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
             <span>Month: {money(m.ap)} of {money(m.ap_should_be)} expected by now{m.ap_pace_pct == null ? "" : ` (${m.ap_pace_pct}% of pace)`}</span>
             <span>{num(m.hires)} of {num(m.hires_should_be)} hires expected by now</span>

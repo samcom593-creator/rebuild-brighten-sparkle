@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { CheckCircle2, Circle, Hash, KeyRound } from "lucide-react";
-import { CONTRACTING_LINK_URL } from "@/lib/contractingLinks";
+import { CONTRACTING_PROFILE_URL } from "@/lib/contractingLinks";
 
-const CONTRACTING_LINK = CONTRACTING_LINK_URL;
+const CONTRACTING_LINK = CONTRACTING_PROFILE_URL;
 
 // Compact agent health for the profile drawer: placement (placing vs falling off),
 // access (Discord / portal login), and pre-licensing progress. The Slack invite line left with the
@@ -108,8 +108,8 @@ export default function AgentHealthPanel({ agentId }: Props) {
   });
 
   const copyLink = () => {
-    // The agent's own MGN link when one is set; the shared hub link for everyone else.
-    const link = agentMgnLink || CONTRACTING_LINK;
+    // The profile collects releases and hands off to this agent’s MGN destination.
+    const link = CONTRACTING_LINK;
     navigator.clipboard?.writeText(link).then(() => toast.success("Contracting link copied"), () => toast.error("Copy failed"));
   };
   // WP7: Slack replaced Discord (retired 2026-10-05). has_discord_access was
@@ -205,12 +205,12 @@ export default function AgentHealthPanel({ agentId }: Props) {
         </div>
       </Card>
 
-      {/* Contracting link. Copies this agent's own MGN link when one is set, else the shared MGN hub link.
+      {/* Contracting link. Copies the intake link that continues to MGN.
           Carrier confirmations and the placement level live on the review (ContractingStanding below);
           comp is never shown here. */}
       <Card className="p-3">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-semibold">Contracting link {agentMgnLink ? <span className="font-normal text-muted-foreground">(agent's own MGN link)</span> : null}</span>
+          <span className="text-sm font-semibold">Contracting link {agentMgnLink ? <span className="font-normal text-muted-foreground">(custom MGN destination)</span> : null}</span>
           <Button size="sm" variant="outline" className="h-8 px-3 text-xs" onClick={copyLink}>Copy contracting link</Button>
         </div>
         <div className="mt-2 flex items-center gap-2">

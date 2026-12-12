@@ -1,52 +1,110 @@
-// PL-PREVIEW-ANON-KEY (2026-10-27). Source contract for the preview-only
-// fallback in vite.config.ts. Three things it pins:
-//   1. the literal is the PUBLIC anon key of THIS project (role=anon, ref
-//      xrzweoneiieddzxogewk), so a service key or another project's key can
-//      never be pasted there and survive CI;
-//   2. the fallback is gated on Vercel saying "preview" AND the key being
-//      unset, so production and local builds are untouched and a key that is
-//      set is never overridden;
-//   3. the key is referenced nowhere else in the config, so it cannot leak
-//      into an unconditional define.
-import fs from "node:fs";
-import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { hostedPreview, isolatedPreviewHtml } from "../../../config/hostedPreview";
+import readiness from "../../../api/readiness";
+import syncInsuraCloud from "../../../api/sync-insuracloud";
 
-const root = path.resolve(__dirname, "../../..");
-const config = fs.readFileSync(path.join(root, "vite.config.ts"), "utf8");
+const productionUrl = "https://xrzweoneiieddzxogewk.supabase.co";
+const stagingProject = "abcdefghijklmnopqrst";
+const stagingUrl = `https://${stagingProject}.supabase.co`;
+const publishableKey = "sb_publishable_fixture";
+const previewEnv = {
+  VERCEL_ENV: "preview",
+  VITE_SUPABASE_URL: productionUrl,
+  VITE_SUPABASE_PUBLISHABLE_KEY: "inherited_ignored",
+};
+const dedicated = {
+  ...previewEnv,
+  GALAXY_PREVIEW_SUPABASE_URL: stagingUrl,
+  GALAXY_PREVIEW_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+};
 
-function decodeJwtPayload(token: string): Record<string, unknown> {
-  const part = token.split(".")[1] ?? "";
-  const padded = part + "=".repeat((4 - (part.length % 4)) % 4);
-  return JSON.parse(Buffer.from(padded, "base64url").toString("utf8"));
+function jwt(role: string, ref: string) {
+  const payload = Buffer.from(JSON.stringify({ iss: "supabase", role, ref })).toString("base64url");
+  return `header.${payload}.signature`;
 }
 
-describe("preview anon-key fallback", () => {
-  const match = config.match(/const PREVIEW_PUBLIC_ANON_KEY =\s*"([^"]+)";/);
+function stubEnv(env: Record<string, string>) {
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+}
 
-  it("declares exactly one key literal, and it is this project's anon role", () => {
-    expect(match).not.toBeNull();
-    const key = match![1];
-    expect(config.split(key).length - 1).toBe(1);
-    const payload = decodeJwtPayload(key);
-    expect(payload.role).toBe("anon");
-    expect(payload.ref).toBe("xrzweoneiieddzxogewk");
-    expect(payload.iss).toBe("supabase");
+function response() {
+  const res = { setHeader: vi.fn(), status: vi.fn(), json: vi.fn(), end: vi.fn() };
+  res.status.mockReturnValue(res);
+  return res;
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("hosted preview isolation", () => {
+  it("uses isolated fixtures when only production environment values are present", () => {
+    const result = hostedPreview(previewEnv);
+    expect(result?.mode).toBe("fixture");
+    expect(result?.url).toMatch(/\.invalid$/);
+    expect(result?.key).not.toBe(previewEnv.VITE_SUPABASE_PUBLISHABLE_KEY);
+    expect(hostedPreview({ ...dedicated, VERCEL_ENV: "production" })).toBeNull();
+    expect(hostedPreview({ ...dedicated, VERCEL_ENV: "" })).toBeNull();
   });
 
-  it("pins the URL to the same project the key was minted for", () => {
-    const url = config.match(/const PREVIEW_PUBLIC_SUPABASE_URL = "([^"]+)";/);
-    expect(url).not.toBeNull();
-    expect(url![1]).toBe("https://xrzweoneiieddzxogewk.supabase.co");
-    const payload = decodeJwtPayload(match![1]);
-    expect(url![1]).toContain(`https://${payload.ref}.supabase.co`);
+  it("requires a dedicated project and a browser-safe key", () => {
+    expect(hostedPreview(dedicated)).toEqual({ mode: "staging", url: stagingUrl, key: publishableKey });
+    expect(hostedPreview({ ...dedicated, GALAXY_PREVIEW_SUPABASE_URL: productionUrl })?.mode).toBe("fixture");
+    expect(hostedPreview({ ...dedicated, GALAXY_PREVIEW_SUPABASE_URL: `${stagingUrl}/api` })?.mode).toBe("fixture");
+    expect(hostedPreview({ ...dedicated, GALAXY_PREVIEW_SUPABASE_PUBLISHABLE_KEY: "sb_secret_fixture" })?.mode).toBe("fixture");
+    expect(hostedPreview({ ...dedicated, GALAXY_PREVIEW_SUPABASE_PUBLISHABLE_KEY: jwt("service_role", stagingProject) })?.mode).toBe("fixture");
+    expect(hostedPreview({ ...dedicated, GALAXY_PREVIEW_SUPABASE_PUBLISHABLE_KEY: jwt("anon", "wrongproject") })?.mode).toBe("fixture");
+    expect(hostedPreview({ ...dedicated, GALAXY_PREVIEW_SUPABASE_PUBLISHABLE_KEY: jwt("anon", stagingProject) })?.mode).toBe("staging");
   });
 
-  it("applies only to Vercel preview builds, fills only what is unset, and never overrides a set value", () => {
-    const gate = /if \(process\.env\.VERCEL_ENV === "preview"\) \{\s*if \(!process\.env\.VITE_SUPABASE_URL\) process\.env\.VITE_SUPABASE_URL = PREVIEW_PUBLIC_SUPABASE_URL;\s*if \(!process\.env\.VITE_SUPABASE_PUBLISHABLE_KEY\) process\.env\.VITE_SUPABASE_PUBLISHABLE_KEY = PREVIEW_PUBLIC_ANON_KEY;\s*\}/;
-    expect(config).toMatch(gate);
-    // Each constant is read in that one assignment and nowhere else (no define, no plugin).
-    expect(config.split("PREVIEW_PUBLIC_ANON_KEY").length - 1).toBe(2);
-    expect(config.split("PREVIEW_PUBLIC_SUPABASE_URL").length - 1).toBe(2);
+  it("installs the policy before source scripts and removes the live preconnects", () => {
+    const input = `<html><head><script>init()</script><link rel="preconnect" href="${productionUrl}"><link rel="dns-prefetch" href="${productionUrl}"></head><body></body></html>`;
+    const result = isolatedPreviewHtml(input, hostedPreview(dedicated)!);
+    expect(result.indexOf("Content-Security-Policy")).toBeLessThan(result.indexOf("<script>"));
+    expect(result).toContain(`connect-src 'self' ${stagingUrl} wss://${stagingProject}.supabase.co`);
+    expect(result).toContain("form-action 'self'");
+    expect(result).toContain("noindex, nofollow");
+    expect(result).not.toContain(productionUrl);
+    const fixture = isolatedPreviewHtml(input, hostedPreview(previewEnv)!);
+    expect(fixture).toContain("connect-src 'self';");
+    expect(fixture).toContain("live sign-in unavailable");
+  });
+
+  it("serves fixture readiness without touching the inherited backend and refuses preview vendor sync", async () => {
+    stubEnv({ ...previewEnv, SUPABASE_URL: productionUrl, SUPABASE_ANON_KEY: "inherited-key", GALAXY_PREVIEW_SUPABASE_URL: "", GALAXY_PREVIEW_SUPABASE_PUBLISHABLE_KEY: "" });
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const ready = response();
+    await readiness({ method: "GET" }, ready);
+    expect(ready.status).toHaveBeenCalledWith(200);
+    expect(ready.json).toHaveBeenCalledWith(expect.objectContaining({ status: "fixture_ready", database: "isolated" }));
+
+    const sync = response();
+    await syncInsuraCloud({ method: "POST" }, sync);
+    expect(sync.status).toHaveBeenCalledWith(403);
+    expect(sync.json).toHaveBeenCalledWith(expect.objectContaining({ code: "PREVIEW_ISOLATED" }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("probes only the staging backend in preview and still uses production env in production", async () => {
+    stubEnv({ ...dedicated, SUPABASE_URL: productionUrl, SUPABASE_ANON_KEY: "production-public-key" });
+    const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response('[{"version":"20260811222000"}]')));
+    vi.stubGlobal("fetch", fetch);
+
+    const staging = response();
+    await readiness({ method: "HEAD" }, staging);
+    expect(staging.status).toHaveBeenCalledWith(200);
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining(stagingUrl), expect.objectContaining({
+      redirect: "error", headers: expect.objectContaining({ apikey: publishableKey }),
+    }));
+
+    vi.stubEnv("VERCEL_ENV", "production");
+    const production = response();
+    await readiness({ method: "GET" }, production);
+    expect(production.status).toHaveBeenCalledWith(200);
+    expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining(productionUrl), expect.objectContaining({
+      headers: expect.objectContaining({ apikey: "production-public-key" }),
+    }));
   });
 });

@@ -33,6 +33,8 @@ import { clientStepTone, type Tone } from "@/lib/tones";
 export interface PipelineClient extends ClientPriorityInput {
   id: string;
   agent_id: string | null;
+  can_manage?: boolean;
+  writer_name?: string | null;
   first_name: string | null;
   last_name: string | null;
   phone: string | null;

@@ -59,7 +59,8 @@ jobs:
       # a transient UNRESOLVED (exit 3) warns without reddening the deploy.
       - name: Probe hosted conversion-media (VSL + licensing + onboarding) liveness
         run: |
-          node scripts/check-vsl-media-live.mjs; code=$?
+          code=0
+          node scripts/check-vsl-media-live.mjs || code=$?
           if [ "$code" = "3" ]; then
             echo "::warning::VSL media UNRESOLVED — an object neither proved alive nor dead (transient storage 5xx/timeout). Not failing; re-run to confirm."
             exit 0

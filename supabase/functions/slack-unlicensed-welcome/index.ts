@@ -42,7 +42,7 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 // older general-unlicensed C0BSUGBR62G is archived).
 const UNLICENSED_CHANNEL_ID = "C0BUTAKNB38";
 // Licensed handoff channels (messaging_destinations, verified 2026-08-26/27).
-const LICENSED_CHANNEL_IDS = ["C0BSRRNVC2V", "C0BTJLBKC2C", "C0BSNBA5NES"]; // #general, #apex-sales-wins, #apex-contracting-support
+const LICENSED_CHANNEL_IDS = ["C0BSRRNVC2V", "C0CR40ZQQ81", "C0BSNBA5NES"]; // #general, #announcements (replaced the archived #apex-sales-wins 2026-12-09), #contracting-support
 const REQUIRED_PLACEMENT_SCOPES = ["users:read", "users:read.email", "channels:manage"];
 const LOOKUPS_PER_TICK = 40;
 const LOG_HEARTBEAT_MS = 60 * 60 * 1000;

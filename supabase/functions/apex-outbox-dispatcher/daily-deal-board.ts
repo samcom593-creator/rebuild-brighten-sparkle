@@ -1,7 +1,10 @@
+import { leaderboardAward } from "./leaderboard-score.ts";
+
 // The same dated snapshot is rendered for both team channels. Only producer
 // names, credited annual premium and counts are read from it.
 interface Sale { name: string; ap: number }
 interface Leader extends Sale { deals: number }
+interface PeriodTotal { totalAP: number; agentCount: number }
 export interface DealBoard {
   day: string;
   sale: Sale;
@@ -9,6 +12,9 @@ export interface DealBoard {
   opener?: Sale;
   totalDeals: number;
   totalAP: number;
+  /** Older snapshots can predate either of these period totals. */
+  week?: PeriodTotal;
+  month?: PeriodTotal;
   leaders: Leader[];
 }
 
@@ -26,20 +32,29 @@ function boardParts(board: DealBoard) {
   const opening = opener ? `🏆 First deal of the day: ${clean(opener.name)} · ${dollars.format(opener.ap)} AP` : "";
   const latest = board.first ? "" : `Just posted: ${clean(board.sale.name)} · ${dollars.format(board.sale.ap)} AP`;
   const title = `Daily leaderboard · ${dateLabel(board.day)}`;
-  const summary = `Team total: ${dollars.format(board.totalAP)} annual premium · ${dealCount(board.totalDeals)}`;
+  const award = leaderboardAward(board.totalAP, board.leaders.length);
+  const summary = `Team deals: ${board.totalDeals} · Team production · ${award.amount} recognition total`;
+  const periods = [];
+  for (const period of ["week", "month"] as const) {
+    const total = board[period];
+    if (total) periods.push({
+      name: period === "week" ? "Week to date" : "Month to date",
+      value: leaderboardAward(total.totalAP, total.agentCount, period).summary,
+    });
+  }
   const ranks = board.leaders.map((row, i) =>
-    `${i + 1}. ${clean(row.name)} · ${dollars.format(row.ap)} AP · ${dealCount(row.deals)}`);
-  return { opening, latest, title, summary, ranks };
+    `${i + 1}. ${clean(row.name)} · ${dealCount(row.deals)} · ${dollars.format(row.ap)} AP`);
+  return { opening, latest, title, summary, periods, ranks };
 }
 
 export function slackDealBoard(board: DealBoard): string {
-  const { opening, latest, title, summary, ranks } = boardParts(board);
-  return [escapeHtml(opening), escapeHtml(latest), `*${title}*`, ...ranks.map(escapeHtml), summary,
+  const { opening, latest, title, summary, periods, ranks } = boardParts(board);
+  return [escapeHtml(opening), escapeHtml(latest), `*${title}*`, ...ranks.map(escapeHtml), summary, ...periods.map(p => p.name + ": " + p.value),
     `<${dashboard}|Open production dashboard>`].filter(Boolean).join("\n");
 }
 
 export function discordDealBoard(board: DealBoard) {
-  const { opening, latest, title, summary, ranks } = boardParts(board);
+  const { opening, latest, title, summary, periods, ranks } = boardParts(board);
   const literal = (s: string) => s.replace(/([\\*_`~|<>\[\]])/g, "\\$1");
   const lines = [opening, latest, "", ...ranks].map(literal);
   const rankedText = lines.join("\n").trim();
@@ -47,10 +62,10 @@ export function discordDealBoard(board: DealBoard) {
   const description = long ? [opening, latest, "Full rankings are attached."].filter(Boolean).map(literal).join("\n") : rankedText;
   const payload = {
     username: "Galaxy Financial", allowed_mentions: { parse: [] },
-    embeds: [{ title, description, color: 0xc92030, url: dashboard, footer: { text: summary } }],
+    embeds: [{ title, description, color: 0xc92030, url: dashboard, ...(periods.length ? { fields: periods } : {}), footer: { text: summary } }],
   };
   const attachments = long ? [{ name: `galaxy-leaderboard-${board.day}.txt`,
-    blob: new Blob([[title, opening, latest, ...ranks, summary].filter(Boolean).join("\n")], { type: "text/plain" }) }] : undefined;
+    blob: new Blob([[title, opening, latest, ...ranks, summary, ...periods.map(p => p.name + ": " + p.value)].filter(Boolean).join("\n")], { type: "text/plain" }) }] : undefined;
   return { payload, attachments };
 }
 

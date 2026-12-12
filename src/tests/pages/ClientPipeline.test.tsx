@@ -19,6 +19,8 @@ vi.mock("@/hooks/useAgentIdentity", () => ({ useAgentIdentity: () => ({ agentId:
 vi.mock("@/hooks/useSoldCallKeys", () => ({ useSoldCallKeys: () => ({ ready: false, count: 0, has: () => false }) }));
 
 const db = vi.hoisted(() => ({
+  share: vi.fn(),
+  roster: [{agent_id:"agent-jv", name:"Jordan Smith", agent_code:"JS01"}],
   clients: [] as Array<Record<string, unknown>>,
   overrides: [] as Array<Record<string, unknown>>,
   agents: [] as Array<Record<string, unknown>>,
@@ -28,14 +30,14 @@ const db = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => {
   const query = (table: string) => {
     let rows: Array<Record<string, unknown>> =
-      table === "agentlink_clients" ? db.clients : table === "client_pipeline_overrides" ? db.overrides : table === "agents" ? db.agents : [];
+      table === "pipeline_visible_clients" ? db.clients : table === "client_pipeline_overrides" ? db.overrides : table === "agents" ? db.agents : [];
     const chain = {
       select: () => chain,
       order: () => chain,
       in: (col: string, values: unknown[]) => { rows = rows.filter((r) => values.includes(r[col])); return chain; },
       range: (from: number, to: number) => {
         db.ranges.push({ table, from, to });
-        if (table === "agentlink_clients" && db.failClients) return Promise.resolve({ data: null, error: { message: "permission denied for table agentlink_clients" } });
+        if (table === "pipeline_visible_clients" && db.failClients) return Promise.resolve({ data: null, error: { message: "permission denied for table agentlink_clients" } });
         return Promise.resolve({ data: rows.slice(from, to + 1), error: null });
       },
       then: (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(resolve, reject),
@@ -45,7 +47,9 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: query,
-      rpc: (fn: string) => Promise.resolve(fn === "get_leaderboard_profiles" ? { data: [{ user_id: "u-other", full_name: "Kaeden Vaughns", avatar_url: null }], error: null } : { data: null, error: null }),
+      channel: () => ({ on() {return this;}, subscribe() {return this;} }),
+      removeChannel: vi.fn(),
+      rpc: (fn: string, args?: unknown) => fn === "pipeline_share_deal" ? db.share(args) : fn === "pipeline_selling_agents" ? Promise.resolve({data: db.roster, error:null}) : Promise.resolve(fn === "get_leaderboard_profiles" ? { data: [{ user_id: "u-other", full_name: "Kaeden Vaughns", avatar_url: null }], error: null } : { data: null, error: null }),
     },
   };
 });
@@ -57,7 +61,7 @@ let seq = 0;
 function client(o: Record<string, unknown> = {}) {
   seq += 1;
   return {
-    id: `c${String(seq).padStart(4, "0")}`, insuracloud_pipeline_client_id: null, agent_id: "agent-me",
+    id: `c${String(seq).padStart(4, "0")}`, insuracloud_pipeline_client_id: null, agent_id: "agent-me", can_manage:true,
     first_name: "Pat", last_name: `Person ${seq}`, phone: "6025550100", email: null, state: "AZ", city: null,
     pipeline_stage: "NEW_INITIAL", created_at: "2026-10-20T15:00:00Z", updated_at: null, stage_changed_at: null,
     last_contact_date: null, next_action_date: null, callback_date: null, callback_time: null,
@@ -142,6 +146,28 @@ afterEach(() => {
 });
 
 describe("My Pipeline", () => {
+  it("finds a selling agent by a misspelled name and shares the selected existing client", async () => {
+    db.share.mockResolvedValue({data: "shared-client",error: null});
+    renderPage();
+    await screen.findByRole("heading", { name: /^Up next:/ });
+    fireEvent.click(screen.getByRole("button", {name: "Flip deal"}));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Licensed agent who writes it"), {target:{value:"Smiht"}});
+    fireEvent.click(await dialog.findByRole("button", {name:/Jordan Smith/}));
+    fireEvent.click(dialog.getByRole("button", {name:/Lena Late/}));
+    fireEvent.click(dialog.getByRole("button", {name:"Flip deal"}));
+    await waitFor(() => expect(db.share).toHaveBeenCalledWith(expect.objectContaining({
+      p_agent_id:"agent-jv", p_client_id:db.clients.find(c=>c.first_name==="Lena")?.id, p_new_client:null,
+    })));
+    expect(await screen.findByTestId("back-to")).toBeInTheDocument();
+  });
+  it("exposes a shared sold deal directly on the default list", async () => {
+    db.clients.push(client({first_name:"Shared", last_name:"Client", pipeline_stage:"SOLD", can_manage:false, writer_name:"Casey Lee"}));
+    renderPage();
+    const title = await screen.findByRole("heading", {name:"Shared with me"});
+    expect(within(title.closest("section")!).getByRole("link", {name:/Shared Client Casey Lee/})).toBeInTheDocument();
+  });
+
   it("sends the existing admin import action to consumer CSV import", async () => {
     auth.current = { ...auth.current, isAdmin: true, effectiveMode: "admin" };
     renderPage();
@@ -166,7 +192,7 @@ describe("My Pipeline", () => {
     const call = card.getByRole("link", { name: "Call back: call Lena Late" });
     expect(call.getAttribute("href")).toMatch(/^(tel:|https:)/);
     const gold = Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"));
-    expect(gold).toEqual([call]);
+    expect(gold).toEqual([screen.getByRole("button", {name: "Flip deal"}), call]);
   });
 
   it("shows four numbers, each equal to the list it opens, and To do as their sum", async () => {
@@ -213,7 +239,7 @@ describe("My Pipeline", () => {
     expect(screen.queryByRole("heading", { name: /^Up next: / })).toBeNull();
     expect(screen.getByText("Callback Nov 4")).toBeInTheDocument();
     expect(screen.getByText("Follow-up Nov 2")).toBeInTheDocument();
-    expect(Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"))).toEqual([]);
+    expect(Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"))).toEqual([screen.getByRole("button", {name:"Flip deal"})]);
 
     fireEvent.click(chips.getByRole("button", { name: /^Sold/ }));
     await waitFor(() => expect(shownNames()).toEqual(["Sol Sold"]));
@@ -270,7 +296,7 @@ describe("My Pipeline", () => {
     auth.current = { user: { id: "u-me" }, isAdmin: true, isManager: false, effectiveMode: "admin" };
     renderPage();
     await screen.findByRole("heading", { name: /^Up next: / });
-    expect(screen.getByText("All clients, in the order to call them.")).toBeInTheDocument();
+    expect(screen.getByText("Your clients and shared deals.")).toBeInTheDocument();
     const ken = within(screen.getByText("Ken Other").closest("li") as HTMLElement);
     expect(await ken.findByText("Kaeden Vaughns")).toBeInTheDocument();
     const nora = within(screen.getByText("Nora New").closest("li") as HTMLElement);
@@ -283,7 +309,7 @@ describe("My Pipeline", () => {
   it("never names an agent on an agent's own book", async () => {
     renderPage();
     await screen.findByRole("heading", { name: /^Up next: / });
-    expect(screen.getByText("Your clients, in the order to call them.")).toBeInTheDocument();
+    expect(screen.getByText("Your clients and shared deals.")).toBeInTheDocument();
     expect(screen.queryByText("Kaeden Vaughns")).toBeNull();
     expect(db.ranges.some((r) => r.table === "agents")).toBe(false);
   });
@@ -294,7 +320,7 @@ describe("My Pipeline", () => {
     renderPage();
     await screen.findByRole("heading", { name: /^Up next: / });
     expect(tileValue("Never called")).toBe("1,500");
-    expect(db.ranges.filter((r) => r.table === "agentlink_clients").map((r) => r.from)).toEqual([0, 1_000]);
+    expect(db.ranges.filter((r) => r.table === "pipeline_visible_clients").map((r) => r.from)).toEqual([0, 1_000]);
     // Fifty rows at a time after Up next, with the rest one tap away.
     expect(screen.getByRole("button", { name: "Show 50 more (1,449 not shown yet)" })).toBeInTheDocument();
   });
@@ -318,7 +344,7 @@ describe("My Pipeline", () => {
     expect(screen.queryByRole("region", { name: "Pipeline numbers" })).toBeNull();
     expect(screen.queryByRole("searchbox", { name: "Search clients" })).toBeNull();
     const gold = Array.from(document.querySelectorAll("a, button")).filter((el) => el.classList.contains("bg-primary"));
-    expect(gold.map((el) => el.textContent?.trim())).toEqual(["Add client"]);
+    expect(gold.map((el) => el.textContent?.trim())).toEqual(["Flip deal", "Add client"]);
   });
 
   it("says when a list is clear and offers the way back", async () => {

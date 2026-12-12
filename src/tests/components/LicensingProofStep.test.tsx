@@ -46,7 +46,7 @@ describe("LicensingProofStep", () => {
     const link = screen.getByTestId("questions-call-link") as HTMLAnchorElement;
     expect(link.textContent).toMatch(/Book a 10-minute questions call/);
     const url = new URL(link.href);
-    expect(url.pathname).toBe("/apexfinancialempire/licensing-questions");
+    expect(url.pathname).toBe("/booking/licensing-questions");
     // utm_content is what calendly-webhook matches first; without it the booking
     // attaches by fuzzy email/phone and the ladder may not move the person.
     expect(url.searchParams.get("utm_content")).toBe(APP);
@@ -88,7 +88,7 @@ describe("LicensingProofStep", () => {
     expect(fn).toBe("submit-licensing-proof");
     expect(opts.body.content_type).toBe("application/pdf");
     const href = new URL(bookingLink()!.getAttribute("href")!);
-    expect(href.pathname).toBe("/apexfinancialempire/licensing-call");
+    expect(href.pathname).toBe("/booking/licensing-call");
     expect(href.searchParams.get("utm_content")).toBe(APP);
     expect(href.searchParams.get("name")).toBe("Jordan Lee");
     expect(screen.getByTestId("licensing-self-report")).toBeTruthy();

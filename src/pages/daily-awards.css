@@ -18,3 +18,10 @@
 .daily-awards__editor label { display:block; font-size:.9rem; font-weight:650; }
 .daily-awards__editor input[type=text],.daily-awards__editor input:not([type]) { margin-top:.3rem; }
 .daily-awards__editor .daily-awards__future { display:flex; align-items:center; gap:.5rem; min-height:44px; }
+.daily-awards__highlight video { display:block; width:100%; aspect-ratio:9/16; margin:.6rem 0; background:#190307; }
+.daily-awards__card figcaption > button { margin-top:.6rem; }
+
+.daily-awards__actions small { flex-basis: 100%; color: var(--muted-foreground, #c4bbc0); }
+
+.daily-awards__check { display:flex; align-items:center; gap:.55rem; min-height:44px; margin-top:.5rem; font-size:.95rem; cursor:pointer; }
+.daily-awards__check input { width:1.15rem; height:1.15rem; accent-color:hsl(var(--primary)); }

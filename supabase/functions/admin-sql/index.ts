@@ -11,6 +11,7 @@
  * Execution: same shape as bot-sql/apex-exec — service_role client, then
  * direct postgres fallback. Returns { ok, rows, rowCount, error, duration_ms }.
  */
+import { workspaceDenial } from "../_shared/workspace-access.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -37,6 +38,8 @@ async function execViaPostgres(query: string): Promise<{ rows: unknown[]; rowCou
 }
 
 Deno.serve(async (req) => {
+  const denied = await workspaceDenial(req);
+  if (denied) return denied;
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ ok: false, error: "Method not allowed" }), {

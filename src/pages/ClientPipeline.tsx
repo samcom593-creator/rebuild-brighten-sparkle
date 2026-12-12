@@ -28,7 +28,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlarmClock, Ban, BadgeCheck, CalendarClock, ChevronDown, ChevronRight, CircleSlash, Clock, FolderKanban,
-  Mail, Phone, PhoneCall, PhoneForwarded, PhoneOff, Plus, RefreshCw, Search, ShieldAlert, Target, Upload, UserRound,
+  Mail, Phone, PhoneCall, PhoneForwarded, PhoneOff, Plus, RefreshCw, Search, ShieldAlert, Target, Upload, UsersRound, UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -36,6 +36,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useSoldCallKeys } from "@/hooks/useSoldCallKeys";
+import { SellingAgentPicker, type SellingAgent } from "@/components/clients/PipelineSharing";
+import { MyFlips } from "@/components/clients/MyFlips";
+import { usePipelineLive } from "@/hooks/usePipelineLive";
+import { looseSupabase } from "@/lib/looseSupabase";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -80,7 +84,7 @@ import {
 const PAGE = 50;
 
 const CLIENT_COLUMNS =
-  "id, insuracloud_pipeline_client_id, agent_id, first_name, last_name, phone, email, state, city, pipeline_stage, created_at, updated_at, stage_changed_at, last_contact_date, next_action_date, callback_date, callback_time, do_not_call, do_not_email, do_not_text, hostile_language_detected, policy_number";
+  "id, insuracloud_pipeline_client_id, agent_id, first_name, last_name, phone, email, state, city, pipeline_stage, created_at, updated_at, stage_changed_at, last_contact_date, next_action_date, callback_date, callback_time, do_not_call, do_not_email, do_not_text, hostile_language_detected, policy_number, can_manage, writer_name";
 
 function pipelineRpc<T>(name: string, args: Record<string, unknown>) {
   return (supabase.rpc as unknown as (fn: string, values: Record<string, unknown>) => Promise<{ data: T | null; error: { message?: string } | null }>)(name, args);
@@ -152,6 +156,21 @@ export default function ClientPipeline() {
   const [shown, setShown] = useState(PAGE);
   const [explainOpen, setExplainOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  usePipelineLive(user?.id);
+  const [sharing, setSharing] = useState(false);
+  const [partner, setPartner] = useState<SellingAgent | null>(null);
+  const [shareRequest, setShareRequest] = useState("");
+  const [clientChoice, setClientChoice] = useState<string | null>(null);
+  const [clientSearch, setClientSearch] = useState("");
+  const startShare = () => {
+    setSharing(true);
+    setPartner(null);
+    setClientChoice(null);
+    setClientSearch("");
+    setShareRequest(crypto.randomUUID());
+    setCreateOpen(true);
+  };
+  const startClient = () => { setSharing(false); setCreateOpen(true); };
   // MP-348: the dialog offered 4 fields while agentlink_clients already stored
   // street_address, city, state, zip_code and date_of_birth. Sam, mid-call:
   // "not letting me input info like address or anything."
@@ -178,8 +197,8 @@ export default function ClientPipeline() {
       const pageSize = 1_000;
       const loaded: PipelineClient[] = [];
       for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabase
-          .from("agentlink_clients")
+        const { data, error } = await looseSupabase
+          .from<PipelineClient>("pipeline_visible_clients")
           .select(CLIENT_COLUMNS)
           .order("created_at", { ascending: false })
           .order("id", { ascending: false })
@@ -251,6 +270,7 @@ export default function ClientPipeline() {
   });
   const names = namesQ.data;
   const ownerOf = useCallback((client: PipelineClient): string | null => {
+    if (client.can_manage === false && client.writer_name) return client.writer_name;
     if (!showOwner || !client.agent_id || client.agent_id === myAgentId) return null;
     const name = names?.get(client.agent_id);
     return name && name !== "—" ? name : null;
@@ -280,8 +300,22 @@ export default function ClientPipeline() {
   const pickChip = (key: PipelineListKey) => { setParam("list", key === "todo" ? null : key); setShown(PAGE); };
   const reload = () => { void clientsQ.refetch(); void overridesQ.refetch(); };
 
+  const myClients = rows.filter(row => row.can_manage === true);
+  const incoming = rows.filter(row => row.can_manage === false);
+  const chosen = myClients.find(row => row.id === clientChoice);
+  const newFields = !sharing || (partner && clientChoice === "new");
   const createClient = useMutation({
     mutationFn: async () => {
+      if (sharing) {
+        if (!partner || !clientChoice) throw new Error("Choose a selling agent and a client.");
+        const { data, error } = await looseSupabase.rpc<string>("pipeline_share_deal", {
+          p_agent_id: partner.agent_id, p_request_id: shareRequest,
+          p_client_id: clientChoice === "new" ? null : clientChoice,
+          p_new_client: clientChoice === "new" ? newClient : null,
+        });
+        if (error || !data) throw new Error(error?.message || "Deal could not be shared.");
+        return data;
+      }
       const { data, error } = await pipelineRpc<string>("fn_client_pipeline_create", {
         p_first_name: newClient.firstName,
         p_last_name: newClient.lastName,
@@ -301,18 +335,13 @@ export default function ClientPipeline() {
       await queryClient.invalidateQueries({ queryKey: ["client-pipeline"] });
       setCreateOpen(false);
       setNewClient({ firstName: "", lastName: "", phone: "", email: "", street: "", city: "", state: "", zip: "", dob: "", notes: "" });
-      toast.success("Client added to the pipeline");
+      toast.success(sharing ? `Deal flipped to ${partner?.name}` : "Client added to the pipeline");
       navigate(`/dashboard/clients/${clientId}`, { state: backState });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Client could not be created"),
   });
 
-  const subtitle = isAdmin
-    // Short enough for one line on a 390px phone, where the header clamps the subtitle to one line.
-    ? "All clients, in the order to call them."
-    : showOwner
-      ? "Your team's clients, in the order to call."
-      : "Your clients, in the order to call them.";
+  const subtitle = "Your clients and shared deals.";
   const known = loaded ? counts : null;
   const tile = (key: PipelineListKey, look: Pick<ScoreTile, "hint" | "tone" | "icon" | "emphasis">): ScoreTile => ({
     label: PIPELINE_LISTS[key].label,
@@ -343,18 +372,23 @@ export default function ClientPipeline() {
         title="My Pipeline"
         subtitle={subtitle}
         primaryAction={
-          // Outline on purpose: the one gold button is Up next's, the call to make right now.
-          <Button type="button" variant="outline" className="h-11 bg-card" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden /> Add client
-          </Button>
+          <Button type="button" className="h-11 px-5" onClick={startShare}><UsersRound className="h-4 w-4" aria-hidden /> Flip deal</Button>
         }
-        secondaryActions={isAdmin ? (
-          <Button type="button" variant="outline" className="h-11 bg-card" onClick={() => navigate("/dashboard/consumer-import")}>
-            <Upload className="h-4 w-4" aria-hidden /> Import consumers
-          </Button>
-        ) : undefined}
+        secondaryActions={[
+          <Button key="add" type="button" variant="outline" className="h-11 bg-card" onClick={startClient}><Plus className="h-4 w-4" aria-hidden /> Add client</Button>,
+          isAdmin && <Button key="import" type="button" variant="outline" className="h-11 bg-card" onClick={() => navigate("/dashboard/consumer-import")}><Upload className="h-4 w-4" aria-hidden /> Import consumers</Button>,
+        ]}
       />
 
+      {incoming.length > 0 && <section className="order-2 rounded-lg border border-primary/40 bg-card p-4">
+        <h2 className="font-semibold">Shared with me</h2>
+        <ul className="mt-2 max-h-60 overflow-y-auto">{incoming.map(c => <li key={c.id}>
+          <Link className="flex min-h-11 items-center justify-between gap-3 rounded px-2 hover:bg-muted" to={`/dashboard/clients/${c.id}`} state={backState}>
+            <span>{clientName(c)}</span><span className="text-sm text-muted-foreground">{c.writer_name}</span>
+          </Link>
+        </li>)}</ul>
+      </section>}
+      <MyFlips userId={user?.id ?? ""} className="order-2" />
       <div className="order-2"><Button asChild variant="outline"><Link to="/dashboard/client-service">Client service and application recovery</Link></Button></div>
 
       {loaded && upNext && (
@@ -441,7 +475,7 @@ export default function ClientPipeline() {
           icon={<FolderKanban />}
           title="No clients yet"
           description="Add a client when you start talking with a lead. Everyone you add shows up here in the order to call them."
-          actions={<Button type="button" className="h-12 px-6" onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" aria-hidden /> Add client</Button>}
+          actions={<Button type="button" className="h-12 px-6" onClick={startClient}><Plus className="h-4 w-4" aria-hidden /> Add client</Button>}
         />
       ) : (
         <>
@@ -497,13 +531,31 @@ export default function ClientPipeline() {
         </>
       )}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog open={createOpen} onOpenChange={open => { if (!createClient.isPending) setCreateOpen(open); }}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Start a client call</DialogTitle>
-            <DialogDescription>Thirty-second setup. Add the basics, open the call sheet, and capture everything else without leaving the screen.</DialogDescription>
+            <DialogTitle>{sharing ? "Flip deal" : "Start a client call"}</DialogTitle>
+            <DialogDescription>{sharing ? "Pick a licensed agent who holds your client's state. They see the client in their pipeline and write the deal. You get $100 once it's issued and paid." : "Thirty-second setup. Add the basics, open the call sheet, and capture everything else without leaving the screen."}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          {sharing && !partner && <SellingAgentPicker userId={user?.id ?? ""} onSelect={setPartner} />}
+          {sharing && partner && <div className="space-y-3">
+            <div className="flex items-center justify-between rounded-md bg-muted px-3">
+              <p className="text-sm">Flipping to <strong>{partner.name}</strong></p>
+              <Button variant="ghost" disabled={createClient.isPending} onClick={() => setPartner(null)}>Change agent</Button>
+            </div>
+            {!clientChoice && <>
+              <Label htmlFor="jv-client">Client to flip</Label>
+              <Input id="jv-client" placeholder="Find an existing client" value={clientSearch} onChange={e => setClientSearch(e.target.value)} />
+              <div className="max-h-44 overflow-y-auto">{myClients.filter(c => matchesClientSearch(c, clientSearch, c.writer_name)).slice(0,50).map(c =>
+                <button type="button" key={c.id} className="flex min-h-11 w-full items-center justify-between gap-2 px-2 text-left hover:bg-muted" onClick={() => setClientChoice(c.id)}>
+                  <span>{clientName(c)}</span><small>{formatPhoneDisplay(c.phone)}</small></button>)}</div>
+              <Button variant="outline" disabled={!loaded} onClick={() => setClientChoice("new")}><Plus aria-hidden /> Flip a new client</Button>
+              {loadError && <Button variant="outline" onClick={reload}>Retry client list</Button>}
+            </>}
+            {clientChoice && <div className="flex items-center justify-between gap-2"><strong>{chosen ? clientName(chosen) : "New client"}</strong>
+              <Button variant="ghost" disabled={createClient.isPending} onClick={() => setClientChoice(null)}>Change client</Button></div>}
+          </div>}
+          {newFields && <><div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="new-client-first">First name</Label>
               <Input id="new-client-first" value={newClient.firstName} onChange={(event) => setNewClient((value) => ({ ...value, firstName: event.target.value }))} autoComplete="given-name" />
@@ -530,10 +582,10 @@ export default function ClientPipeline() {
               <div className="grid grid-cols-2 gap-3"><div className="space-y-1.5"><Label htmlFor="new-client-state">State</Label><Input id="new-client-state" value={newClient.state} maxLength={2} onChange={(event) => setNewClient((value) => ({ ...value, state: event.target.value.toUpperCase() }))} autoComplete="address-level1" placeholder="TX" /></div><div className="space-y-1.5"><Label htmlFor="new-client-zip">ZIP</Label><Input id="new-client-zip" value={newClient.zip} onChange={(event) => setNewClient((value) => ({ ...value, zip: event.target.value }))} autoComplete="postal-code" inputMode="numeric" /></div></div>
               <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="new-client-notes">Opening notes</Label><Input id="new-client-notes" value={newClient.notes} onChange={(event) => setNewClient((value) => ({ ...value, notes: event.target.value }))} placeholder="Anything worth remembering" /></div>
             </div>
-          </details>
+          </details></>}
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" className="h-11" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="button" className="h-11" onClick={() => createClient.mutate()} disabled={createClient.isPending || !newClient.firstName.trim() || !newClient.lastName.trim() || newClient.phone.replace(/\D/g, "").length < 10}>{createClient.isPending ? "Opening…" : "Create & open call sheet"}</Button>
+            <Button type="button" variant="outline" className="h-11" disabled={createClient.isPending} onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button type="button" className="h-11" onClick={() => createClient.mutate()} disabled={createClient.isPending || (sharing && !(partner && clientChoice)) || (Boolean(newFields) && (!newClient.firstName.trim() || !newClient.lastName.trim() || newClient.phone.replace(/\D/g, "").length < 10))}>{createClient.isPending ? "Saving…" : sharing ? "Flip deal" : "Create & open call sheet"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

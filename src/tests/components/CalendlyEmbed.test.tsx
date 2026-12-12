@@ -2,7 +2,7 @@ import { render, screen, waitFor, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendlyEmbed, WIDGET_MOUNT_WATCHDOG_MS } from "@/components/landing/CalendlyEmbed";
 
-const URL = "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone";
+const URL = "https://calendly.com/d/fixture-code";
 const SCRIPT_SELECTOR = 'script[src="https://assets.calendly.com/assets/external/widget.js"]';
 
 function appendedScript(): HTMLScriptElement | null {

@@ -16,16 +16,17 @@ import {
   BookOpenCheck, CalendarCheck, Crown, FileSearch, GraduationCap,
   Phone, PlayCircle, ShieldCheck, Users,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { looseSupabase } from "@/lib/looseSupabase";
 import { useAuth } from "@/hooks/useAuth";
 import { APEX_BRAND } from "@/config/brand";
-import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 import { LicensingProofStep } from "@/components/landing/LicensingProofStep";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
+import { LICENSED_FIRST_TAPS, ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import { TapWalkthroughVideo } from "./TapWalkthroughVideo";
 
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 interface MyApplication {
@@ -103,9 +104,9 @@ function stepsFor(app: MyApplication, licensed: boolean): Step[] {
       {
         key: "call",
         icon: CalendarCheck,
-        title: "Book your onboarding call",
-        body: "A short call with our onboarding manager to get your systems, dialer, and first week set up.",
-        primary: { label: "Book the call", href: SCHEDULING_LINKS.onboarding, external: true },
+        title: "Watch your onboarding video",
+        body: "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+        primary: { label: "Watch the video", href: ONBOARDING_VIDEO.path },
       },
       {
         key: "training",
@@ -147,21 +148,14 @@ function ActionLink({ href, external, children, variant = "default" }: {
 }
 
 export function ApplicantHome() {
-  const { user } = useAuth();
+  const { user, workspacePending } = useAuth();
   const email = user?.email ?? null;
 
-  const { data: app, isLoading, isError } = useQuery({
+  const { data: app, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["my-application", email],
     enabled: !!email,
     queryFn: async (): Promise<MyApplication | null> => {
-      // RLS policy "Applicants can view own application by email" compares the
-      // row's email to the JWT email exactly; submit-application stores lowercase.
-      const { data, error } = await supabase
-        .from("applications")
-        .select("id, first_name, status, license_progress, license_status, created_at")
-        .eq("email", email!)
-        .order("created_at", { ascending: false })
-        .limit(1);
+      const { data, error } = await looseSupabase.rpc<MyApplication[]>("my_workspace_application");
       if (error) throw error;
       return (data?.[0] as MyApplication | undefined) ?? null;
     },
@@ -177,7 +171,18 @@ export function ApplicantHome() {
     );
   }
 
-  if (!app || isError) {
+  if (isError && !app) {
+    return (
+      <section className="space-y-3 px-4 py-6">
+        <p role="status">Galaxy couldn’t load your application status.</p>
+        <Button type="button" variant="outline" onClick={() => void refetch()} disabled={isFetching}>
+          Retry application status
+        </Button>
+      </section>
+    );
+  }
+
+  if (!app) {
     return (
       <div className="page-enter px-4 sm:px-6 pb-24">
         <PageHeader
@@ -230,8 +235,10 @@ export function ApplicantHome() {
         {licenseLabel && <Badge variant="outline" className="border-border text-muted-foreground">{licenseLabel}</Badge>}
       </div>
 
+      <TapWalkthroughVideo film={licensed ? LICENSED_FIRST_TAPS : UNLICENSED_FIRST_TAPS} className="mb-6" />
+
       <div className="mb-6">
-        <NextStepCard application_id={app.id} />
+        {!workspacePending && <NextStepCard application_id={app.id} />}
       </div>
 
       {!licensed ? (

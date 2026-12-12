@@ -9,7 +9,7 @@ const backend = vi.hoisted(() => ({
   userId: "agent-a",
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (n: string, a?: Record<string, unknown>) => backend.current!.rpc(n, a) } }));
-vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: backend.userId } }) }));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: backend.userId } }), useOptionalAuth: () => null }));
 vi.mock("@/hooks/usePageTitle", () => ({ usePageTitle: vi.fn() }));
 
 import ContractingProfile from "@/pages/ContractingProfile";
@@ -20,7 +20,7 @@ const mount = () => {
   backend.current = fb;
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><MemoryRouter><ContractingProfile /></MemoryRouter></QueryClientProvider>);
 };
-const fill = (npn = "0123456") => fireEvent.change(screen.getByLabelText("NPN number"), { target: { value: npn } });
+const fill = (npn = "0123456") => { fireEvent.change(screen.getByLabelText("NPN number"), { target: { value: npn } }); fireEvent.click(screen.getByLabelText("No releases needed")); };
 
 beforeEach(() => { backend.userId = "agent-a"; vi.clearAllMocks(); });
 
@@ -37,7 +37,7 @@ describe("Complete your contracting profile", () => {
     const labels = Array.from(document.querySelectorAll("label")).map((l) => l.textContent);
     // The five intake fields come first; DOB and the residential address follow in their own form, because carriers
     // ask for them on the contracting request and only the agent can supply them.
-    expect(labels).toEqual(["First name", "Last name", "Email", "NPN number", "Resident state", "Date of birth", "ZIP", "Street address", "Apt / unit (optional)", "City"]);
+    expect(labels).toEqual(["First name", "Last name", "Email", "NPN number", "Resident state", "Yes, I need a release", "No releases needed", "Date of birth", "ZIP", "Street address", "Apt / unit (optional)", "City"]);
   });
 
   it("never asks the person for anything a carrier request does not need (no phone, SSN, bank, upload, password); DOB and address are asked once, in their own form", async () => {
@@ -57,7 +57,7 @@ describe("Complete your contracting profile", () => {
     expect(screen.getByText("Carrier approval is confirmed separately.")).toBeInTheDocument();
     fill();
     fireEvent.click(screen.getByRole("button", { name: "Save my profile" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Profile saved. The team will review your details and continue in the carrier portals.");
+    expect(await screen.findByRole("status")).toHaveTextContent("Profile saved. Continue to MGN Agent Hub to complete contracting.");
   });
 
   it("saves through the caller-only function with the NPN exactly as typed, leading zero intact", async () => {
@@ -65,10 +65,10 @@ describe("Complete your contracting profile", () => {
     await screen.findByLabelText("First name");
     fill("0123456");
     fireEvent.click(screen.getByRole("button", { name: "Save my profile" }));
-    await waitFor(() => expect(fb.calls("save_my_contracting_profile")).toHaveLength(1));
-    expect(fb.calls("save_my_contracting_profile")[0].args).toEqual({ p_npn: "0123456", p_first: "Ava", p_last: "Agent", p_email: "ava@example.test", p_state: "AZ" });
+    await waitFor(() => expect(fb.calls("save_my_contract_handoff")).toHaveLength(1));
+    expect(fb.calls("save_my_contract_handoff")[0].args).toEqual({ p: { npn: "0123456", first_name: "Ava", last_name: "Agent", email: "ava@example.test", resident_state: "AZ", needs_release: false, release_carriers: [] } });
     // The save carries no agent id: it can only write to the signed-in person's own profile.
-    expect(Object.keys(fb.calls("save_my_contracting_profile")[0].args)).not.toContain("p_agent_id");
+    expect(Object.keys(fb.calls("save_my_contract_handoff")[0].args)).not.toContain("p_agent_id");
   });
 
   it("loads the new account's profile when the signed-in user changes", async () => {
@@ -90,7 +90,7 @@ describe("Complete your contracting profile", () => {
     await screen.findByLabelText("First name");
     fireEvent.click(screen.getByRole("button", { name: "Save my profile" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("NPN number is needed.");
-    expect(fb.calls("save_my_contracting_profile")).toHaveLength(0);
+    expect(fb.calls("save_my_contract_handoff")).toHaveLength(0);
   });
 
   it("explains a malformed NPN without a round trip", async () => {
@@ -99,7 +99,7 @@ describe("Complete your contracting profile", () => {
     fill("12-34");
     fireEvent.click(screen.getByRole("button", { name: "Save my profile" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/5 to 10 digits/);
-    expect(fb.calls("save_my_contracting_profile")).toHaveLength(0);
+    expect(fb.calls("save_my_contract_handoff")).toHaveLength(0);
   });
 
   it("shows a server refusal on its field and does not say saved", async () => {
@@ -116,7 +116,7 @@ describe("Complete your contracting profile", () => {
     mount();
     await screen.findByLabelText("First name");
     let release!: () => void;
-    fb.state.gate = { name: "save_my_contracting_profile", promise: new Promise<void>((r) => { release = r; }) };
+    fb.state.gate = { name: "save_my_contract_handoff", promise: new Promise<void>((r) => { release = r; }) };
     fill();
     const btn = screen.getByRole("button", { name: "Save my profile" });
     fireEvent.click(btn);
@@ -124,7 +124,7 @@ describe("Complete your contracting profile", () => {
     fireEvent.submit(screen.getByRole("form", { name: "Contracting profile" }));
     release();
     await screen.findByRole("status");
-    expect(fb.calls("save_my_contracting_profile")).toHaveLength(1);
+    expect(fb.calls("save_my_contract_handoff")).toHaveLength(1);
   });
 
   it("a login that matches no agent profile (or more than one) is told so, with no form to fill", async () => {

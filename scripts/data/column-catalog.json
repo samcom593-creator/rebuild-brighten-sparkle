@@ -15637,6 +15637,37 @@
       "scopes",
       "token_expires_at",
       "updated_at"
+    ],
+    "owner_priority_items": [
+      "callback_application_id",
+      "callback_appointment_at",
+      "callback_source",
+      "callback_url",
+      "callback_verified",
+      "agent_id",
+      "carrier",
+      "deal_id",
+      "detail",
+      "evidence_checked_at",
+      "happened_at",
+      "id",
+      "kind",
+      "note",
+      "outcome",
+      "phone",
+      "policy_number",
+      "resolved_at",
+      "source_key",
+      "subject",
+      "transcript_count",
+      "updated_at"
+    ],
+    "owner_sms_outbox": [
+      "attempt",
+      "available_at",
+      "item_id",
+      "last_error",
+      "provider_id"
     ]
   }
 }

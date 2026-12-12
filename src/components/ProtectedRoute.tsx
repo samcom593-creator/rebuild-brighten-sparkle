@@ -1,10 +1,12 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { AccessDeniedPanel } from "@/components/AccessDeniedPanel";
 import { describeAccessRequirement, safeHomeHref } from "@/lib/accessRequirement";
+
+const ApplicantHome = lazy(() => import("@/components/onboarding/ApplicantHome").then(m => ({ default: m.ApplicantHome })));
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -36,7 +38,7 @@ export function ProtectedRoute({
   allowPresenters = false,
   allowRoles,
 }: ProtectedRouteProps) {
-  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole, rolesUnavailable, retryRoles } = useAuth();
+  const { user, isLoading, isAdmin, isManager, isVaManager, hasRole, rolesUnavailable, retryRoles, workspacePending, signOut } = useAuth();
   const location = useLocation();
   const [isPresenter, setIsPresenter] = useState(false);
   const [presenterLoading, setPresenterLoading] = useState(false);
@@ -131,7 +133,7 @@ export function ProtectedRoute({
     return <Navigate to={loginPath} state={{ from: location }} replace />;
   }
 
-  if (rolesUnavailable && (requireAdmin || location.pathname === "/dashboard" || location.pathname === "/dashboard/")) {
+  if (rolesUnavailable) {
     return (
       <main className="flex min-h-svh items-center justify-center p-6">
         <section className="w-full max-w-md space-y-4 rounded-xl border bg-card p-6 text-card-foreground">
@@ -139,6 +141,7 @@ export function ProtectedRoute({
             <h1 className="text-xl font-semibold">Account access couldn’t be checked</h1>
             <p className="mt-2 text-sm text-muted-foreground">Your session is still signed in. Retry to check your access.</p>
           </div>
+          <Button type="button" variant="ghost" onClick={() => void signOut()}>Sign out</Button>
           <Button type="button" onClick={retryRoles} disabled={isLoading}>
             {isLoading ? "Checking access…" : "Retry access check"}
           </Button>
@@ -146,6 +149,8 @@ export function ProtectedRoute({
       </main>
     );
   }
+
+  if (workspacePending) return <Suspense fallback={<PageSkeleton />}><ApplicantHome key={user.id} /></Suspense>;
 
   // Admin required but user is not admin (or manager/presenter/allowed-role when opted-in).
   // Say so instead of bouncing to another home (the silent redirect went away on

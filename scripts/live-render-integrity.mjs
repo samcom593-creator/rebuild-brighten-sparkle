@@ -168,7 +168,7 @@ const OVERFLOW_TOLERANCE_PX = 2; // sub-pixel rounding is not a defect
 // SITEMAP too — the only indexable paths it still omits are the 8 non-sampled
 // /careers/<state> pages (templated StateCareerLanding, 2 sampled + the
 // careers-state-consistency guard covers all 10).
-const ROUTES = (process.env.ROUTES || "/,/apply,/vsl,/schedule-call,/get-licensed,/storefront,/links,/unlicensed-overview,/leads,/get-leads,/contact,/careers,/careers/florida,/careers/texas,/privacy,/terms,/disclosures,/data-deletion")
+const ROUTES = (process.env.ROUTES || "/,/apply,/vsl,/schedule-call,/get-licensed,/storefront,/links,/unlicensed-overview,/agency,/leads,/get-leads,/contact,/careers,/careers/florida,/careers/texas,/privacy,/terms,/disclosures,/data-deletion")
   .split(",").map((r) => r.trim()).filter(Boolean)
   .map((r) => (r === "/" ? "/" : "/" + r.replace(/^\/+|\/+$/g, "")));
 
@@ -420,18 +420,16 @@ const LEGS = [
 // render path but not the presence of the url. A missing/malformed url means the
 // gate did not advance or the embed did not mount — a real break, not a flake.
 const BOOKING_ROUTE = "/schedule-call";
-// Must be an apexfinancialempire event slug (the only account the funnel books
-// into — check-scheduling-links.mjs enforces the same host single-source). A
-// bare host with an empty slug (data-url="") or a different account fails.
-const BOOKING_URL_RE = /calendly\.com\/apexfinancialempire\/[a-z0-9][a-z0-9-]*/i;
+// The server issues a neutral single-use link for the selected Galaxy event.
+const BOOKING_URL_RE = /^https:\/\/calendly\.com\/d\/[a-z0-9-]+(?:\/[a-z0-9-]+)?(?:\?|$)/i;
 // Pure, zero-network grader — the SAME one --selftest exercises, so the test
 // drives the real detector (a guard that copies the code it guards is not a
 // guard). Returns a (possibly empty) defect list for ONE leg's booking url.
 function gradeBooking(bookingUrl) {
-  if (BOOKING_URL_RE.test(String(bookingUrl ?? ""))) return [];
+  if (BOOKING_URL_RE.test(String(bookingUrl ?? "")) || /^https:\/\/galaxyfinancial\.org\/booking\/licensed-call(?:[?]|$)/i.test(String(bookingUrl ?? ""))) return [];
   return [bookingUrl == null
     ? "booking gate did not reach a Calendly embed (no url in the booking container after clicking through)"
-    : `booking container rendered a non-funnel Calendly url "${String(bookingUrl).slice(0, 80)}" (want calendly.com/apexfinancialempire/<slug>)`];
+    : `booking container rendered a non-funnel Calendly url "${String(bookingUrl).slice(0, 80)}" (expected a Galaxy-issued scheduling link)`];
 }
 
 // Click through the /schedule-call gate and read the booking url. Runs inside
@@ -443,12 +441,12 @@ async function probeBooking(pg) {
   try {
     await pg.locator("button", { hasText: /yes.*licensed/i }).first().click({ timeout: 8000 });
     await pg.locator("button", { hasText: /strategy call|interview/i }).first().click({ timeout: 8000 });
-    const dataUrl = await pg.locator(".calendly-inline-widget").first()
+    const dataUrl = await pg.locator(".calendly-inline-widget[data-url]").first()
       .getAttribute("data-url", { timeout: 8000 }).catch(() => null);
     if (dataUrl) return dataUrl;
     // Offline-fallback render path: the same url lives on the "try in a new tab" link.
-    return await pg.locator('a[href*="calendly.com/apexfinancialempire/"]').first()
-      .getAttribute("href").catch(() => null);
+    return await pg.locator("[data-booking-retry]").first()
+      .getAttribute("data-booking-retry").catch(() => null);
   } catch {
     return null; // gate did not advance on this leg
   }
@@ -692,12 +690,12 @@ if (process.argv.includes("--selftest")) {
   // the offline-fallback href must both pass; a gate that never advanced (null),
   // an empty data-url, or a different Calendly account must fail.
   const bookingCases = [
-    { name: "live funnel embed url (widget data-url)", url: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone", expectDefect: false },
-    { name: "offline-fallback href carries the same funnel url", url: "https://calendly.com/apexfinancialempire/licensing-call", expectDefect: false },
+    { name: "live funnel embed url (widget data-url)", url: "https://calendly.com/d/test-booking", expectDefect: false },
+    { name: "offline fallback can retry the Galaxy booking route", url: "https://galaxyfinancial.org/booking/licensed-call", expectDefect: false },
     { name: "REGRESSION: gate never advanced — no url in booking container", url: null, expectDefect: true },
     { name: "REGRESSION: embed mounted but data-url is empty", url: "https://calendly.com/apexfinancialempire/", expectDefect: true },
     { name: "REGRESSION: booking points at a different Calendly account", url: "https://calendly.com/someone-else/intro", expectDefect: true },
-    { name: "anti-FP: query string after the slug still passes", url: "https://calendly.com/apexfinancialempire/licensed-prospect-call-clone?hide_gdpr_banner=1", expectDefect: false },
+    { name: "anti-FP: query string after the slug still passes", url: "https://calendly.com/d/test-booking?hide_gdpr_banner=1", expectDefect: false },
   ];
   for (const c of bookingCases) {
     const defs = gradeBooking(c.url);

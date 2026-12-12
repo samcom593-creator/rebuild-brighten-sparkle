@@ -1,0 +1,20 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { LicensedCallbackQueue, type Callback } from "@/components/dashboard/LicensedCallbackQueue";
+const db = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/lib/looseSupabase", () => ({ looseSupabase: db }));
+const lead: Callback = { id: "social-fixture", person: "Sample recruit", source: "TikTok", source_url: "https://www.tiktok.com/@example", phone: "+12025550120", reported_at: "2026-12-01T12:00:00Z", registry_verified: false, appointment_at: null };
+it("keeps dialing separate from recording a call and verifies a server receipt", async () => {
+  const client = new QueryClient(); const refresh = vi.spyOn(client, "invalidateQueries");
+  render(<QueryClientProvider client={client}><LicensedCallbackQueue callbacks={[lead]} /></QueryClientProvider>);
+  const action = screen.getByRole("button", { name: "Mark Sample recruit as called" });
+  const dial = screen.getByRole("link", { name: /202/ }); expect(dial.getAttribute("href")).toContain("2025550120");
+  dial.addEventListener("click", e => e.preventDefault()); fireEvent.click(dial); expect(db.rpc).not.toHaveBeenCalled();
+  db.rpc.mockResolvedValueOnce({ data: null, error: new Error("offline") }); fireEvent.click(action);
+  await screen.findByRole("alert"); expect(refresh).not.toHaveBeenCalled();
+  db.rpc.mockResolvedValueOnce({ data: new Date().toISOString(), error: null }); fireEvent.click(action);
+  await screen.findByText("Call recorded for Sample recruit.");
+  expect(db.rpc).toHaveBeenLastCalledWith("record_owner_recruit_call", { p_id: lead.id });
+  expect(refresh).toHaveBeenCalledWith({queryKey:["owner-priority"]});
+});

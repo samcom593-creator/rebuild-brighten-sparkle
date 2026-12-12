@@ -1,7 +1,52 @@
 import type { Database, Json } from "./types";
 
+export interface PendingPolicyNumber {
+  deal_id: string;
+  client_name: string | null;
+  carrier_name: string | null;
+  pending_since: string;
+  release_at: string;
+  released_at: string | null;
+  resolved_at: string | null;
+  lead_id: string | null;
+}
+
+export interface OrientationStatus {
+  track: "licensed" | "unlicensed" | null;
+  film: "licensed-handoff" | "field-guide" | "licensing-roadmap" | "new-agent-welcome" | null;
+  position: number;
+  orientation_complete?: boolean;
+  sales_complete?: boolean;
+  sales_passed_count?: number;
+  workspace_eligible?: boolean;
+  admitted?: boolean;
+  training_required?: boolean;
+}
+
+export interface LeadAccessStatus {
+  /** Cleared onto the team and not paused by the owner. Nothing else decides it. */
+  allowed: boolean;
+  workspace_eligible: boolean;
+  license_verified: boolean;
+  /** Always false since 2026-12-09: a licence is never asked for in front of Leads. */
+  license_required: boolean;
+  course_complete: boolean;
+  /** Always false since 2026-12-09: the sales course is coaching, never a wall. */
+  course_required: boolean;
+  course_passed_count: number;
+  has_recorded_sale: boolean;
+  /** Sam or Aisha hid this person's leads from the Lead Manager board. */
+  paused_by_owner?: boolean;
+}
+
 /** Authored migration contracts kept separate from the generated database snapshot. */
 export interface WorkflowFunctions {
+  galaxy_lead_access: { Args: undefined; Returns: LeadAccessStatus };
+  galaxy_orientation_status: { Args: undefined; Returns: OrientationStatus };
+  galaxy_orientation_checkpoint: {
+    Args: { p_film: NonNullable<OrientationStatus["film"]>; p_position: number };
+    Returns: OrientationStatus;
+  };
   training_canonical_self_id: { Args: undefined; Returns: string };
   training_progress_access: { Args: undefined; Returns: Json };
   save_hub_course_progress: {
@@ -23,6 +68,10 @@ export interface WorkflowFunctions {
   };
   content_queue_review_set_status: {
     Args: { p_content_id: string; p_seen_updated_at: string; p_status: string }; Returns: string;
+  };
+  my_pending_policy_numbers: { Args: undefined; Returns: PendingPolicyNumber[] };
+  complete_pending_policy_number: {
+    Args: { p_deal_id: string; p_policy_number: string }; Returns: { dealId: string; policyNumber: string };
   };
   deal_coverage_review_queue: { Args: undefined; Returns: Json };
   decide_deal_coverage_review: {

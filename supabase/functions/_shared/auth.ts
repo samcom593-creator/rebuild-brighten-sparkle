@@ -1,3 +1,4 @@
+import { workspaceDenial } from "./workspace-access.ts";
 // Shared JWT verification & role checks for edge functions
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
@@ -31,6 +32,9 @@ export async function requireAuth(req: Request): Promise<AuthContext> {
   if (error || !data?.user?.id) {
     throw new AuthError("Invalid token", 401);
   }
+
+  const denied = await workspaceDenial(req);
+  if (denied) throw new AuthError("Workspace access is required.", denied.status);
 
   const serviceClient = createClient(url, serviceKey, {
     auth: { persistSession: false },

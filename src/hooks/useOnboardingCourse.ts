@@ -67,7 +67,9 @@ export interface OnboardingProgress {
   passed: boolean;
 }
 
-export function useOnboardingCourse(agentId: string | null) {
+const NO_EXCLUSIONS: readonly string[] = [];
+
+export function useOnboardingCourse(agentId: string | null, excludedModuleIds: readonly string[] = NO_EXCLUSIONS) {
   const queryClient = useQueryClient();
   const [modules, setModules] = useState<OnboardingModule[]>([]);
   const [questions, setQuestions] = useState<Record<string, OnboardingQuestion[]>>({});
@@ -125,7 +127,7 @@ export function useOnboardingCourse(agentId: string | null) {
       throw error;
     }
 
-    setModules((data || []).map((module) => ({
+    setModules((data || []).filter(module => !excludedModuleIds.includes(module.id)).map((module) => ({
       ...module,
       pass_threshold: module.pass_threshold ?? 80,
       is_active: module.is_active ?? true,
@@ -161,7 +163,7 @@ export function useOnboardingCourse(agentId: string | null) {
         : "lesson-notes",
       media_has_audio: module.media_has_audio ?? true,
     })));
-  }, []);
+  }, [excludedModuleIds]);
 
   const fetchQuestions = useCallback(async (moduleId: string) => {
     if (questions[moduleId]) return;
@@ -338,7 +340,7 @@ export function useOnboardingCourse(agentId: string | null) {
     void queryClient.invalidateQueries({ queryKey: ["training-path-progress", agentId] });
 
     // Check if this completes the entire course (all modules passed)
-    if (passed) {
+    if (passed && !excludedModuleIds.length) {
       const allModulesPassed = modules.every(m => 
         m.id === moduleId ? true : progress[m.id]?.passed === true
       );
@@ -359,7 +361,7 @@ export function useOnboardingCourse(agentId: string | null) {
     }
 
     return true;
-  }, [agentId, progress, modules, queryClient, reviewMode, loading, loadError]);
+  }, [excludedModuleIds, agentId, progress, modules, queryClient, reviewMode, loading, loadError]);
 
   const isModuleUnlocked = useCallback((moduleIndex: number) => {
     if (reviewMode) return true;

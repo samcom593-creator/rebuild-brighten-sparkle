@@ -1,3 +1,5 @@
+import { hostedPreview } from "../config/hostedPreview.js";
+
 // Public readiness endpoint. Checks the required first-party database and the
 // additive migration marker without exposing credentials, data, or vendor
 // availability. Optional integrations remain operator-health concerns.
@@ -17,8 +19,9 @@ export default async function handler(req: any, res: any) {
   }
 
   res.setHeader("Cache-Control", "no-store");
-  const baseUrl = environment("SUPABASE_URL") ?? environment("VITE_SUPABASE_URL");
-  const anonKey = environment("SUPABASE_ANON_KEY") ?? environment("VITE_SUPABASE_PUBLISHABLE_KEY");
+  const preview = hostedPreview(process.env);
+  const baseUrl = preview?.url ?? environment("SUPABASE_URL") ?? environment("VITE_SUPABASE_URL");
+  const anonKey = preview?.key ?? environment("SUPABASE_ANON_KEY") ?? environment("VITE_SUPABASE_PUBLISHABLE_KEY");
   const version = environment("VERCEL_GIT_COMMIT_SHA")?.slice(0, 12) ?? environment("APEX_BUILD_VERSION") ?? "local";
   const deployEnvironment = environment("VERCEL_ENV") ?? environment("NODE_ENV") ?? "local";
 
@@ -26,6 +29,19 @@ export default async function handler(req: any, res: any) {
     if (req.method === "HEAD") return res.status(status).end();
     return res.status(status).json(body);
   };
+
+  if (preview?.mode === "fixture") {
+    return finish(200, {
+      ok: true,
+      service: "apex-web",
+      status: "fixture_ready",
+      database: "isolated",
+      migration: "not_applicable",
+      version,
+      environment: deployEnvironment,
+      checkedAt: new Date().toISOString(),
+    });
+  }
 
   if (!baseUrl || !anonKey) {
     return finish(503, {
@@ -48,6 +64,7 @@ export default async function handler(req: any, res: any) {
       {
         headers: { apikey: anonKey, authorization: `Bearer ${anonKey}` },
         signal: controller.signal,
+        ...(preview && { redirect: "error" as const }),
       },
     );
     const rows = response.ok ? await response.json() as Array<{ version?: string }> : [];

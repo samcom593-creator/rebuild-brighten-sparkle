@@ -106,6 +106,7 @@ export function fakeBackend(initial: ReviewAgent[]) {
       }
       case "get_my_contracting_profile":
         return { data: state.me, error: null };
+      case "save_my_contract_handoff":
       case "save_my_contracting_profile":
         if (state.profileResult) return { data: state.profileResult, error: null };
         return { data: { ok: true }, error: null };

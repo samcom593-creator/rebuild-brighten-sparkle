@@ -211352,7 +211352,9 @@ export type Database = {
         }
         Returns: Json
       }
+      my_team_name_status: { Args: Record<PropertyKey, never>; Returns: Json }
       set_my_mgn_link: { Args: { p_url: string }; Returns: Json }
+      set_my_team_name: { Args: { p_name: string }; Returns: Json }
       set_owner_overview_settings: {
         Args: {
           p_enabled?: boolean

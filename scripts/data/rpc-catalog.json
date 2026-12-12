@@ -11930,6 +11930,14 @@
         "raw": ""
       }
     ],
+    "my_readymode_login": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_downline_agent_ids": [
       {
         "all": [],
@@ -12190,14 +12198,6 @@
         "raw": ""
       }
     ],
-    "my_readymode_login": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "my_readymode_recordings": [
       {
         "all": [
@@ -12424,18 +12424,6 @@
         "raw": ""
       }
     ],
-    "owner_agent_call_contacts": [
-      {
-        "all": [
-          "p_agent_ids"
-        ],
-        "required": [
-          "p_agent_ids"
-        ],
-        "unnamed": false,
-        "raw": "p_agent_ids uuid[]"
-      }
-    ],
     "owner_carrier_coverage": [
       {
         "all": [
@@ -12532,6 +12520,106 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "owner_agent_call_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
+    "agent_login_link_consume": [
+      {
+        "all": [
+          "p_token",
+          "p_user_id"
+        ],
+        "required": [
+          "p_token",
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_token text, p_user_id uuid"
+      }
+    ],
+    "agent_login_link_resolve": [
+      {
+        "all": [
+          "p_token"
+        ],
+        "required": [
+          "p_token"
+        ],
+        "unnamed": false,
+        "raw": "p_token text"
+      }
+    ],
+    "owner_speed_to_lead": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 7"
+      }
+    ],
+    "team_agent_call_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
+    "team_call_floor": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "team_issue_agent_login_link": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
+    "team_log_onboarding_contact": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_channel",
+          "p_event_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_channel",
+          "p_event_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "unnamed": false,
+        "raw": "p_event_id uuid, p_agent_id uuid, p_channel text, p_outcome text, p_note text"
       }
     ],
     "owner_log_onboarding_contact": [
@@ -17241,6 +17329,37 @@
         "required": [],
         "unnamed": false,
         "raw": "p_cashapp_name text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_my_unposted_dialer_sales": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dismiss_dialer_sale": [
+      {
+        "all": [
+          "p_id",
+          "p_reason"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id bigint, p_reason text DEFAULT 'not_a_sale'::text"
+      }
+    ],
+    "galaxy_owner_dialer_sales": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 14"
       }
     ],
     "private_deal_slack_recipient": [

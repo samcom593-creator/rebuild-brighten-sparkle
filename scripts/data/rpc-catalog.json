@@ -17349,6 +17349,26 @@
         "unnamed": false,
         "raw": "p_user uuid, p_pause boolean, p_reason text"
       }
+    ],
+    "galaxy_my_call_first": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_call_first_done": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id bigint"
+      }
     ]
   }
 }

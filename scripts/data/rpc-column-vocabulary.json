@@ -1309,7 +1309,9 @@
   "owner_lead_review": "jsonb",
   "owner_record_lead_economics": "void",
   "owner_review_lead_case": "void",
-  "owner_set_lead_review": "void"
+  "owner_set_lead_review": "void",
+  "galaxy_my_call_first": "jsonb",
+  "galaxy_call_first_done": "boolean"
  },
  "columns": {
   "active_manager_emails.email": {

@@ -31,9 +31,11 @@ import {
   scriptSteps,
   sendDialerCommand,
   insightChips,
+  callFirstLine,
   soldLeadFromCall,
   soldNeedsCheck,
   nameCase,
+  type CallFirstItem,
   type CallOutcome,
   type DialerCommand,
   type LeadCard,
@@ -467,6 +469,49 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
 
   // What we hold on the person on the line. Asked once per call; the database answers only for this agent's live call.
   const onCall = state?.status === "incall" || state?.status === "dead" || state?.status === "dispo";
+  // Call these first: the agent's own call-backs that came due (the dialer never rings those by itself) and warm leads
+  // for the closers (Sam 12-11). Only while waiting for a call.
+  const waiting = view === "paused" || view === "ready";
+  const callFirst = useQuery({
+    queryKey: ["galaxy-dialer", "call-first"],
+    enabled: waiting,
+    refetchInterval: waiting ? 60_000 : false,
+    retry: 1,
+    queryFn: async (): Promise<CallFirstItem[]> => {
+      const { data, error } = await db.rpc("galaxy_my_call_first");
+      if (error) throw error;
+      return Array.isArray(data) ? (data as CallFirstItem[]) : [];
+    },
+  });
+  const callFirstDial = async (item: CallFirstItem) => {
+    const { name } = callFirstLine(item);
+    const sent = await dialNumber(item.phone10, name || formatPhoneDisplay(item.phone10));
+    if (sent) {
+      await db.rpc("galaxy_call_first_done", { p_id: Number(item.id) });
+      void callFirst.refetch();
+    }
+  };
+  const callFirstBlock = callFirst.data?.length && !dialPending ? (
+    <section className="gcs__first" aria-label="Call these first">
+      <b>Call these first</b>
+      <ul>
+        {callFirst.data.map((i) => {
+          const l = callFirstLine(i);
+          return (
+            <li key={i.id}>
+              <span>
+                <strong>{l.name || formatPhoneDisplay(i.phone10)}{i.state ? <small>{i.state}</small> : null}</strong>
+                <em>{l.why}</em>
+              </span>
+              <button type="button" className="gcs__btn gcs__btn--go gcs__first-call" onClick={() => void callFirstDial(i)}>
+                <PhoneCall className="size-5" aria-hidden />Call
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ) : null;
   const card = useQuery({
     queryKey: ["galaxy-dialer", "lead-card", callKey, lead?.phone_number ?? ""],
     enabled: !!callKey && onCall && !!lead,
@@ -681,6 +726,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
         {leadsNote ? <p className={leadsNote.empty ? "gcs__leads gcs__leads--empty" : "gcs__leads"} role="status">{leadsNote.text}</p> : null}
         <button type="button" className="gcs__btn gcs__btn--go" onClick={startCalling}><PhoneCall className="size-6" aria-hidden />Start calling</button>
+        {callFirstBlock}
         {dialPending ? <p className="gcs__chip gcs__chip--ok" role="status"><Loader2 className="mr-1 inline size-4 animate-spin" aria-hidden />Calling {dialingTo?.label}</p> : null}
         {dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">{dialAlert}</p> : null}
         {dialMissed && !dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">That call did not start. It may be outside calling hours in their state, or on the dialer's do-not-call list.</p> : null}
@@ -699,6 +745,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           : <p className="gcs__sub">Stay on your headset. The next person who answers comes straight to you.</p>}
         {leadsNote && !leadsNote.empty ? <p className="gcs__leads" role="status">{leadsNote.text}</p> : null}
         <p className="gcs__clock" aria-label="Time waiting">{formatCallClock(waitedSec)}</p>
+        {callFirstBlock}
         <div className="gcs__row">
           <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
           <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling} title="Pauses the dialer and opens the dial pad"><Phone className="size-5" aria-hidden />Dial a number</button>

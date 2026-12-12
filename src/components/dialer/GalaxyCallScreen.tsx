@@ -212,7 +212,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const rawState = feed.state;
   const state = pool && keepDialing && (rawState?.status === "paused" || rawState?.status === "saved") ? { ...rawState, status: "ready" as const } : rawState;
   // The dial page's quiet-line mover reads this (never moves an agent who is on a call).
-  const rawStatus = rawState?.status ?? null;
+  const rawStatus = !feed.stale && baseline !== undefined && rawState?.updated_at !== baseline ? rawState?.status ?? null : null;
   useEffect(() => { useDialerEngine.getState().setCallStatus(rawStatus); }, [rawStatus]);
   const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
   const lead = state?.lead ?? null;

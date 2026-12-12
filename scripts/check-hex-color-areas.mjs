@@ -49,15 +49,23 @@ import path from "node:path";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-// Brand-Bible palette (ch 6 + 9 + 19). These 6 hexes are always allowed.
+// Galaxy brand palette. Only neutral/semantic hex literals are always
+// allowed; the brand accent is now RED, defined as an HSL token
+// (--primary: 0 74% 42%) and consumed via Tailwind `primary`/`destructive`
+// classes, NOT as a raw hex. Raw brand-red hex in brackets is therefore
+// intentionally NOT whitelisted — devs must use the token.
 // Case-insensitive match.
+//
+// The retired Apex gold (#c9a961 accent / #8a7340 deep) was removed on the
+// Apex->Galaxy rebrand (index.css aliases --gold/--apex-gold -> var(--primary)).
+// Leaving it here blessed residual gold drift as "brand-compliant" (e.g. 15
+// bracketed gold instances across src/pages/Interviews + InterviewRecovery).
+// DO NOT re-add gold: it re-opens that blind spot.
 const PALETTE = new Set([
-  "#0a0a0a", // bg
-  "#c9a961", // accent
-  "#8a7340", // deep
+  "#0a0a0a", // near-black dark-surface neutral (Galaxy dark bg ~240 6% 6%)
   "#ffffff", // text
-  "#9a9a9a", // mid
-  "#b83a2e", // alert
+  "#9a9a9a", // mid / muted
+  "#b83a2e", // alert (semantic error red)
 ]);
 
 // Files exempted because their content is narrative documentation that

@@ -122,8 +122,13 @@ describe("galaxyDialer", () => {
     });
 
     it("sends a call back with its time in the dialer's own format, for this agent only", () => {
-      const when = new Date(2026, 11, 10, 14, 30, 45);
+      // 19:30:45 UTC = 2:30 PM Eastern, the dialer's clock, whatever zone the agent's browser is in.
+      const when = new Date(Date.UTC(2026, 11, 10, 19, 30, 45));
       expect(dialerDateTime(when)).toBe("2026-12-10+14:30:00");
+      // 12-11: an Arizona agent's 1 PM call-back (8 PM UTC) is 3 PM on the dialer, not 1 PM (two hours early).
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 11, 20, 0, 0)))).toBe("2026-12-11+15:00:00");
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 12, 4, 59, 0)))).toBe("2026-12-11+23:59:00");
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 12, 5, 0, 0)))).toBe("2026-12-12+00:00:00");
       expect(dialerCommandFields({ login: "a1", pass: "p" }, { fn: "outcome", code: "CALLBK", callbackAt: when, note: "after lunch" })).toMatchObject({
         function: "external_status", value: "CALLBK", callback_datetime: "2026-12-10+14:30:00", callback_type: "USERONLY", callback_comments: "after lunch",
       });

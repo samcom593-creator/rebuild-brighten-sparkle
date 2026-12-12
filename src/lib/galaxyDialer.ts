@@ -261,8 +261,34 @@ export type DialerCommand =
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The dialer wants local wall-clock time, written YYYY-MM-DD+HH:MM:SS. */
+/**
+ * The dialer reads a call-back time on its own clock, Eastern (server time). This used the browser's zone, so an Arizona
+ * agent's "call back at 3" landed at 1 PM their time, two hours early (12-11: Zach's 12:49 call-back was saved at 14:47).
+ */
+const DIALER_ZONE = "America/New_York";
 export function dialerDateTime(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}+${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: DIALER_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}+${p.hour}:${p.minute}:00`;
+}
+
+/**
+ * One row of "Call these first" (public.galaxy_my_call_first): the agent's own call-back that came due, or a warm lead
+ * (somebody already talked to them; Sam 12-11: leads with client data go to the agents who close the most).
+ */
+export type CallFirstItem = {
+  id: string; kind: "callback" | "warm"; phone10: string;
+  first_name?: string | null; state?: string | null; reason?: string | null; due_at?: string | null;
+};
+
+/** The name to show (empty when unknown; the screen shows the number then) and why this person is first. */
+export function callFirstLine(i: CallFirstItem): { name: string; why: string } {
+  const reason = (i.reason ?? "").trim().slice(0, 90);
+  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || "Talked with us before";
+  return { name: nameCase(i.first_name), why };
 }
 
 /** The form fields for one order to the dialer. The login rides in the body, never in a URL. */

@@ -411,6 +411,19 @@ export type LeadCard = {
   } | null;
   /** Calls on this number in the Galaxy Dialer. */
   galaxy?: { calls?: number | null; last_at?: string | null; last_result?: string | null; dnc_at?: string | null; sold_at?: string | null } | null;
+  /** Every recorded conversation with this number combined (Sam 12-11: the profile builds with each call). */
+  profile?: LeadProfile | null;
+};
+
+/** galaxy_my_dialer_lead_card().profile: each fact is the newest one said, a flag is true if any call said it. */
+export type LeadProfile = {
+  talks?: number | null; last_at?: string | null;
+  approval_status?: "approved" | "declined" | "pending" | null;
+  mortgage_protection?: boolean; spouse_coverage?: boolean; price_objection?: boolean; bank_objection?: boolean; ssn_objection?: boolean;
+  existing_coverage?: string | null; beneficiary?: string | null; address?: string | null; age?: string | null; health?: string | null;
+  budget?: string | null; best_time?: string | null; wants?: string | null;
+  other_opportunities?: string[] | null; pushback?: string[] | null;
+  notes?: { at?: string | null; text?: string | null }[] | null;
 };
 
 /** The zone most of each state keeps. Enough to tell an agent what time it is for the person they are talking to. */
@@ -711,8 +724,8 @@ export function countAge(takenAt: string | null, now: number): string {
 }
 
 
-/** The facts a past conversation gave us, as short plain chips for the call screen. */
-export function insightChips(i: LeadCard["insight"]): string[] {
+/** The facts past conversations gave us, as short plain chips for the call screen (all calls combined, or the newest one). */
+export function insightChips(i: LeadCard["insight"] | LeadProfile | null | undefined): string[] {
   if (!i) return [];
   const out: string[] = [];
   if (i.approval_status === "approved") out.push("Carrier approved them before");
@@ -725,6 +738,37 @@ export function insightChips(i: LeadCard["insight"]): string[] {
   if (i.ssn_objection) out.push("Pushed back on SSN");
   for (const o of i.other_opportunities ?? []) if (o && o.length <= 60) out.push(o);
   return out.slice(0, 8);
+}
+
+const PROFILE_FACTS: [keyof LeadProfile, string][] = [
+  ["existing_coverage", "Has now"], ["wants", "Wants"], ["beneficiary", "Beneficiary"], ["health", "Health"],
+  ["budget", "Budget"], ["best_time", "Best time"], ["age", "Age they said"], ["address", "Address they gave"],
+];
+
+/** The profile's named facts as label/value rows, only the ones somebody heard, plus their pushback in their words. */
+export function profileFacts(p: LeadProfile | null | undefined): { label: string; value: string }[] {
+  if (!p) return [];
+  const out: { label: string; value: string }[] = [];
+  for (const [key, label] of PROFILE_FACTS) {
+    const v = p[key];
+    const s = typeof v === "string" || typeof v === "number" ? String(v).trim() : "";
+    if (s) out.push({ label, value: s.length > 140 ? `${s.slice(0, 139)}…` : s });
+  }
+  const said = (p.pushback ?? []).map((w) => (w ?? "").trim()).filter((w) => w && w.length <= 80).slice(0, 3);
+  if (said.length) out.push({ label: "Their pushback", value: said.map((w) => `"${w}"`).join(" · ") });
+  return out;
+}
+
+/** The newest call summaries (up to three), each with the day it was said. */
+export function profileNotes(p: LeadProfile | null | undefined): { when: string; text: string }[] {
+  return (p?.notes ?? [])
+    .map((n) => ({ at: n?.at ? new Date(n.at) : null, text: (n?.text ?? "").trim() }))
+    .filter((n) => n.text)
+    .slice(0, 3)
+    .map((n) => ({
+      when: n.at && !Number.isNaN(n.at.getTime()) ? n.at.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Phoenix" }) : "",
+      text: n.text,
+    }));
 }
 
 /**

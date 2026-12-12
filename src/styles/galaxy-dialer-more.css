@@ -249,6 +249,11 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gcs__known p { margin: 0; font-size: 0.92rem; line-height: 1.4; }
 .gcs__known ul { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
 .gcs__known li { border-radius: 999px; background: hsl(var(--gx-green) / 0.22); padding: 0.15rem 0.6rem; font-size: 0.8rem; font-weight: 800; }
+.gcs__known p small { margin-right: 0.4rem; font-size: 0.72rem; font-weight: 900; color: hsl(var(--gx-green)); }
+.gcs__known-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.35rem 0.8rem; margin: 0; }
+.gcs__known-facts > div { min-width: 0; }
+.gcs__known-facts dt { font-size: 0.68rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: hsl(var(--gx-green)); }
+.gcs__known-facts dd { margin: 0; font-size: 0.9rem; font-weight: 700; line-height: 1.3; color: #fff; overflow-wrap: anywhere; }
 
 /* Owner menu: each seat's day (calls per hour, time bar, what happened). */
 .gdm__today { display: grid; gap: 0.3rem; justify-items: end; white-space: normal; min-width: 11rem; max-width: 17rem; }

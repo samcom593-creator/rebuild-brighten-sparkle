@@ -53,7 +53,7 @@ export default function GalaxyDialerEngineHost() {
   const slot = useDialerEngine((s) => s.slot);
   const engineShown = useDialerEngine((s) => s.engineShown);
   const { restart, handOver, showEngine, askHeadset } = useDialerEngine.getState();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const me = useAgentIdentity();
   const navigate = useNavigate();
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;

@@ -1,3 +1,4 @@
+import { dialerStateName } from "@/lib/galaxyDialer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PhoneIncoming, PhoneCall, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -123,7 +124,7 @@ export default function GalaxyMergeAskListener({ userId }: { userId: string }) {
 
   if (!shown) return null;
   const who = shown.ask.from_name.split(" ")[0] || "A teammate";
-  const caller = [shown.ask.lead_first, shown.ask.lead_state].filter(Boolean).join(" · ");
+  const caller = [shown.ask.lead_first, dialerStateName(shown.ask.lead_state)].filter(Boolean).join(" · ");
   const secondsLeft = Math.max(0, Math.ceil((Date.parse(shown.ask.created_at) + OPEN_MS - now) / 1000));
   return (
     <div className={`gma gma--${shown.phase}`} role="alertdialog" aria-modal="true" aria-labelledby="gma-title" aria-describedby="gma-sub">

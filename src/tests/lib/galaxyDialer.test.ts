@@ -15,7 +15,7 @@ import {
   talkToday,
 } from "@/lib/galaxyDialer";
 import {
-  birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
+  birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, dialerStateName, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
 } from "@/lib/galaxyDialer";
 
 describe("galaxyDialer", () => {
@@ -254,6 +254,8 @@ describe("galaxyDialer lead card and script steps", () => {
   it("tells the agent what time it is for the lead", () => {
     const at = new Date("2026-12-09T19:00:00Z");
     expect(leadLocalTime("AZ", at)).toBe("12:00 PM");
+    expect(dialerStateName(" hi ")).toBe("Hawaii");
+    expect(leadLocalTime("HI", new Date("2026-12-13T23:00:00Z"))).toBe("1:00 PM");
     expect(leadLocalTime("oh", at)).toBe("2:00 PM");
     expect(leadLocalTime("ZZ", at)).toBeNull();
     expect(leadLocalTime(null, at)).toBeNull();

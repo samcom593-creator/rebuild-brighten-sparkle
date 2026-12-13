@@ -31,6 +31,12 @@ const STATE_NAMES: Record<string, string> = {
   VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
+/** The state name shown to agents, using the dialer's state code. */
+export function dialerStateName(state?: string | null): string {
+  const value = (state ?? "").trim();
+  return STATE_NAMES[value.toUpperCase()] ?? value;
+}
+
 /** Every state the dialer can hold a campaign for, in code order. */
 export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
 

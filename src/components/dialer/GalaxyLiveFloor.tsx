@@ -1,3 +1,4 @@
+import { dialerStateName } from "@/lib/galaxyDialer";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Ear, Headphones, Loader2, Mic, MicOff, PhoneForwarded, PhoneOff, Search, ShieldAlert, UserPlus, X } from "lucide-react";
@@ -114,7 +115,7 @@ export function GalaxyLiveFloor() {
           <span className="glf__bar-who">
             {listen.status === "on" ? <i aria-hidden /> : <Loader2 className="size-4 animate-spin" aria-hidden />}
             {listen.status === "failed" ? "Could not join" : listen.status === "on" ? (listen.mode === "takeover" ? (listen.tookOver ? "You have the call" : "Taking over") : listen.mode === "talk" ? "Talking into" : "Listening to") : "Ringing you in to"}
-            {" "}{listen.target.name}{listen.target.state ? <b className="glf__state glf__state--sm">{listen.target.state}</b> : null}
+            {" "}{listen.target.name}{listen.target.state ? <b className="glf__state glf__state--sm">{dialerStateName(listen.target.state)}</b> : null}
           </span>
           <span className="glf__bar-acts">
             {listen.status === "on" && listen.mode !== "listen" ? (
@@ -139,7 +140,7 @@ export function GalaxyLiveFloor() {
 
       {listen.rep && repCall && listen.status === "off" ? (
         <div className="glf__bar glf__bar--on" role="status">
-          <span className="glf__bar-who"><i aria-hidden />{listen.rep} is ringing into {repCall.name}'s call{repCall.state ? <b className="glf__state glf__state--sm">{repCall.state}</b> : null}</span>
+          <span className="glf__bar-who"><i aria-hidden />{listen.rep} is ringing into {repCall.name}'s call{repCall.state ? <b className="glf__state glf__state--sm">{dialerStateName(repCall.state)}</b> : null}</span>
           <span className="glf__bar-acts">
             <button type="button" className="glf__btn glf__btn--go" onClick={async () => { if (await handOffToRep(repCall)) setRepCall(null); }}><PhoneForwarded className="size-4" aria-hidden />Hand off to {listen.rep.split(" ")[0]}</button>
             <button type="button" className="glf__btn" onClick={async () => { if (await dropRep(repCall)) setRepCall(null); }}><PhoneOff className="size-4" aria-hidden />Drop {listen.rep.split(" ")[0]}</button>
@@ -166,7 +167,7 @@ export function GalaxyLiveFloor() {
                 <small>{statusWord(s.status)}{calling && s.call_started_at ? ` · ${callClock(s.call_started_at, now)}` : ""}</small>
                 {calling && (s.lead_first || s.lead_city) ? <small>With {[s.lead_first, s.lead_city].filter(Boolean).join(" in ")}</small> : null}
               </div>
-              {st ? <b className="glf__state" title="State of the lead on this call">{st}</b> : null}
+              {st ? <b className="glf__state" title="State of the lead on this call">{dialerStateName(st)}</b> : null}
               {calling ? (
                 <div className="glf__acts">
                   <button type="button" className="glf__btn" disabled={busy} onClick={() => start(s, "listen")}><Ear className="size-4" aria-hidden />Listen</button>

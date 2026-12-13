@@ -115,7 +115,7 @@ it("shows the address and learned facts without putting list metadata in the car
   await act(async () => { vi.advanceTimersByTime(600); });
   expect(screen.getByRole("heading", { name: "MARIA LOPEZ" })).toBeVisible();
   expect(screen.getByText("123 Example Lane")).toBeVisible();
-  expect(screen.getByText("Phoenix, AZ 85001")).toBeVisible();
+  expect(screen.getByText("Phoenix, Arizona 85001")).toBeVisible();
   expect(screen.getByText("Coverage for burial costs")).toBeVisible();
   expect(screen.queryByText("Lead type")).not.toBeInTheDocument();
   expect(screen.queryByText("Veterans")).not.toBeInTheDocument();

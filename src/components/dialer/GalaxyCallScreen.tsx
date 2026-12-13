@@ -15,6 +15,7 @@ import {
   PENDING_MS,
   callView,
   dialerContactNotes,
+  dialerStateName,
   fillScript,
   formatCallClock,
   heardObjections,
@@ -500,7 +501,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           return (
             <li key={i.id}>
               <span>
-                <strong>{l.name || formatPhoneDisplay(i.phone10)}{i.state ? <small>{i.state}</small> : null}</strong>
+                <strong>{l.name || formatPhoneDisplay(i.phone10)}{i.state ? <small>{dialerStateName(i.state)}</small> : null}</strong>
                 <em>{l.why}</em>
               </span>
               <button type="button" className="gcs__btn gcs__btn--go gcs__first-call" onClick={() => void callFirstDial(i)}>
@@ -526,7 +527,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const info = card.data?.lead ?? null;
   const city = (lead?.city ?? "").trim() || (info?.city ?? "").trim();
   const stateCode = ((lead?.state ?? "").trim() || (info?.state ?? "").trim()).toUpperCase();
-  const place = [city, stateCode].filter(Boolean).join(", ");
+  const place = [city, dialerStateName(stateCode)].filter(Boolean).join(", ");
   const theirTime = leadLocalTime(stateCode, new Date(now));
   const street = (info?.address ?? "").trim();
   const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();

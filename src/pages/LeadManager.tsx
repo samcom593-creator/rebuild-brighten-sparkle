@@ -1815,7 +1815,7 @@ function WorkFilterControls({ value, onChange }: { value: LeadWorkFilters; onCha
   ];
   const choices: Array<[keyof LeadWorkFilters, string, ReadonlyArray<readonly [string, string]>]> = [
     ["outcome", "Last outcome", OUTCOME_OPTIONS],
-    ["sourceType", "Source type", [["pos", "Purchased POS"], ["mortgage", "Mortgage"], ["readymode", "ReadyMode"]]],
+    ["sourceType", "Source type", [["CHUBB leads", "CHUBB leads"], ["pos", "Purchased POS"], ["mortgage", "Mortgage"], ["readymode", "ReadyMode"]]],
     ["policyStanding", "Policy standing", [["unverified", "Unverified"], ["current_client", "Existing client match"], ["lapsing", "Lapsed in book"], ["gone", "Other out of force"]]],
     ["hold", "Hold reason", [["ready", "Ready to assign"], ["true_dnc", "Do not call"], ["current_client", "Existing client"], ["assigned", "Already assigned"], ["resold", "Previously distributed"], ["review", "Import review"]]],
   ];

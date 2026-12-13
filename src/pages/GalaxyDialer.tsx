@@ -9,7 +9,6 @@ import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
 import { GalaxyLiveFloor, loadCanSupervise } from "@/components/dialer/GalaxyLiveFloor";
-import { GalaxyLeadSupply } from "@/components/dialer/GalaxyLeadSupply";
 import { GalaxyDialPulse } from "@/components/dialer/GalaxyDialPulse";
 import { lineStates, lineTypes, pickLine } from "@/lib/galaxyDialPulse";
 import "@/styles/galaxy-dialer-more.css";
@@ -215,7 +214,6 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {showInventory && data?.ok && linesNow.data?.ok && !linesNow.isError ? <GalaxyLeadSupply lines={linesNow.data.lines ?? []} campaign={chosen} assignments={campaigns} /> : null}
       {live ? <GalaxyDialPulse campaign={chosen} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}

@@ -1680,7 +1680,7 @@ export default function Apply() {
                           </>
                         ) : (
                           <>
-                            Continue Application
+                            Submit Application
                             <CheckCircle2 className="h-4 w-4 ml-2" />
                           </>
                         )}

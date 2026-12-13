@@ -176,6 +176,11 @@ export type DialerLead = {
   phone_number?: string; date_of_birth?: string; comments?: string; vendor_lead_code?: string; campaign?: string;
 };
 
+/** Keep contact notes while hiding the metadata prefix added by the list importer. */
+export function dialerContactNotes(comments?: string): string {
+  return (comments ?? "").replace(/^tier [ABCDF](?:; age \d+)?(?:; lead age days \d+)?(?=\s*(?:[;\r\n]|$))[;\s]*/i, "").trim();
+}
+
 export type DialerState = {
   dialer_user: string;
   status: DialerStatus;

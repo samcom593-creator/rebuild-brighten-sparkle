@@ -8,6 +8,7 @@ import type { DialerState } from "@/lib/galaxyDialer";
 const fx = vi.hoisted(() => ({
   feed: { state: null as unknown, loaded: true, statusSeenAt: 0, callSeenAt: null as number | null, stale: false },
   sent: [] as Array<Record<string, unknown>>,
+  card: null as unknown,
   sold: [] as Array<{ fresh: Array<{ firstName: string; phone: string; leadSource: string }>; autoOpenKey: string | null }>,
 }));
 vi.mock("@/hooks/useDialerState", () => ({ useDialerState: () => fx.feed }));
@@ -15,7 +16,7 @@ vi.mock("@/integrations/supabase/client", () => {
   const chain: Record<string, unknown> = {};
   for (const m of ["select", "eq", "in", "order", "limit"]) chain[m] = () => chain;
   (chain as { then: unknown }).then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
-  return { supabase: { from: () => chain, rpc: vi.fn().mockResolvedValue({ data: null, error: null }) } };
+  return { supabase: { from: () => chain, rpc: vi.fn(async (name: string) => ({ data: name === "galaxy_my_dialer_lead_card" ? fx.card : null, error: null })) } };
 });
 vi.mock("@/lib/galaxyDialer", async (orig) => {
   const real = await orig<typeof import("@/lib/galaxyDialer")>();
@@ -32,7 +33,7 @@ vi.mock("@/components/dialer/GalaxyDialPad", () => ({ GalaxyDialPad: () => null 
 
 import { GalaxyCallScreen } from "@/components/dialer/GalaxyCallScreen";
 
-const LEAD = { lead_id: "77", first_name: "MARIA", last_name: "LOPEZ", phone_number: "6025550100", state: "AZ", campaign: "GXAZVET", date_of_birth: "1961-04-02" };
+const LEAD = { lead_id: "77", first_name: "MARIA", last_name: "LOPEZ", phone_number: "6025550100", state: "AZ", campaign: "GXAZVET", comments: "tier A; age 72; lead age days 155; Asked about burial coverage.", date_of_birth: "1961-04-02" };
 const row = (status: DialerState["status"], at: string): DialerState => ({
   dialer_user: "tester", status, status_at: at, lead_id: status === "paused" ? null : "77", lead: status === "paused" ? null : LEAD,
   call_started_at: status === "paused" ? null : "2026-12-10T20:00:00Z", alert: null, alert_at: null, session_started_at: null, updated_at: at,
@@ -55,6 +56,7 @@ function mount() {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   fx.sent.length = 0;
+  fx.card = null;
   fx.sold.length = 0;
   fx.feed = { state: row("paused", "t0"), loaded: true, statusSeenAt: Date.now() - 5000, callSeenAt: null, stale: false };
 });
@@ -101,4 +103,23 @@ describe("Sold on the call screen", () => {
     expect(fx.sent.filter((c) => c.fn === "outcome").map((c) => c.code)).toEqual(["SALE"]);
     expect(fx.sold[fx.sold.length - 1].autoOpenKey).toBe("6025550100");
   });
+});
+
+it("shows the address and learned facts without putting list metadata in the card or notes", async () => {
+  fx.card = {
+    lead: { address: "123 Example Lane", city: "Phoenix", zip: "85001", lead_type: "Veterans" },
+    profile: { wants: "Coverage for burial costs" },
+  };
+  const m = mount();
+  m.step("incall", "t1", Date.now() - 5_000);
+  await act(async () => { vi.advanceTimersByTime(600); });
+  expect(screen.getByRole("heading", { name: "MARIA LOPEZ" })).toBeVisible();
+  expect(screen.getByText("123 Example Lane")).toBeVisible();
+  expect(screen.getByText("Phoenix, AZ 85001")).toBeVisible();
+  expect(screen.getByText("Coverage for burial costs")).toBeVisible();
+  expect(screen.queryByText("Lead type")).not.toBeInTheDocument();
+  expect(screen.queryByText("Veterans")).not.toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: "Call notes" })).toHaveValue("Asked about burial coverage.");
+  fireEvent.blur(screen.getByRole("textbox", { name: "Call notes" }));
+  expect(fx.sent.filter((command) => command.fn === "notes")).toEqual([]);
 });

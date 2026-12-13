@@ -1,3 +1,4 @@
+import { isSamEmail } from "@/lib/samOnly";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -78,6 +79,7 @@ function useFillHeight(ref: RefObject<HTMLElement>): number | null {
  */
 export default function GalaxyDialer() {
   const { user, isAdmin } = useAuth();
+  const showInventory = isSamEmail(user?.email);
   const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], enabled: !!user, queryFn: loadDialerSession, staleTime: 5 * 60_000, retry: 1 });
   const [campaign, setCampaign] = useState<string>("");
   // The line itself (phone, call screen, notes) lives above every page; this page starts it and shows it.
@@ -168,7 +170,7 @@ export default function GalaxyDialer() {
     .sort((a, b) => LEAD_TYPE_CODES.indexOf(parseCampaign(a).type ?? "") - LEAD_TYPE_CODES.indexOf(parseCampaign(b).type ?? ""));
   const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
   const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
-  const note = leadsNote(leads.data, chosen, isAdmin);
+  const note = leadsNote(leads.data, chosen, showInventory);
 
   const checkReach = () => {
     setReach("checking");
@@ -213,7 +215,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {isAdmin && data?.ok && linesNow.data?.ok && !linesNow.isError ? <GalaxyLeadSupply lines={linesNow.data.lines ?? []} campaign={chosen} assignments={campaigns} /> : null}
+      {showInventory && data?.ok && linesNow.data?.ok && !linesNow.isError ? <GalaxyLeadSupply lines={linesNow.data.lines ?? []} campaign={chosen} assignments={campaigns} /> : null}
       {live ? <GalaxyDialPulse campaign={chosen} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}

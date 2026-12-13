@@ -625,9 +625,8 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
   if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
-  if (row.leads === 1 && showCounts) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  const loaded = showCounts ? `${count(row.leads)} leads loaded in ${where}, ready to go.` : `Leads are loaded in ${where}, ready to go.`;
-  return { empty: true, text: `${loaded} Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.` };
+  const unavailable = `No calls are available right now in ${where}.`;
+  return { empty: true, text: showCounts ? `${unavailable} ${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded.` : unavailable };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };

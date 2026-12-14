@@ -31,6 +31,13 @@ export function pulseSummary(d: DialPulse | null | undefined): string {
   return `Last ${d.window_min ?? 10} min: ${parts.join(" · ")}`;
 }
 
+/** Voicemail activity on the selected line, including shared lines. */
+export function voicemailSummary(pulse: DialPulse | null | undefined): string {
+  if (!pulse?.ok || !pulse.campaign) return "Dialer activity";
+  const count = pulse.vm ?? 0;
+  return `${count} voicemail${count === 1 ? "" : "s"} skipped · last ${pulse.window_min ?? 10} min`;
+}
+
 /** Seconds since the dialer last placed a call on this line, or null when unknown. */
 export function quietFor(d: DialPulse | null | undefined, nowMs: number): number | null {
   return d?.ok && d.last_at ? Math.max(0, Math.round(nowMs / 1000 - d.last_at)) : null;

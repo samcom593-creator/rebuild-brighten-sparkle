@@ -154,7 +154,7 @@ function PolicyList({ userId }: { userId: string }) {
         .select("id,monthly_premium,annual_premium,face_amount,posted_at")
         .in("id", ids).is("duplicate_of_deal_id", null) : { data: [], error: null };
       if (matches.error) throw matches.error;
-      const deals = new Map(matches.data.map(deal => [deal.id, deal]));
+      const deals = new Map(matches.data.map(deal => [deal.id, deal] as const));
       const rows = data.map(row => ({ ...row, deal: row.site_match === "policy_number" && row.site_deal_id ? deals.get(row.site_deal_id) : undefined }));
       return { rows, count: count ?? 0 };
     },

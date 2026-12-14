@@ -191,6 +191,8 @@ export type DialerState = {
   dialer_user: string;
   status: DialerStatus;
   status_at: string;
+  /** Present on the live database feed. The snapshot RPC omits it. */
+  event?: string | null;
   lead_id: string | null;
   lead: DialerLead | null;
   call_started_at: string | null;

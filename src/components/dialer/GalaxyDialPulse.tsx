@@ -25,6 +25,8 @@ export function GalaxyDialPulse({ campaign, showCounts = false }: { campaign: st
   const d = pulse.data;
   const quiet = quietFor(d, now);
   const recent = (d?.ok ? d.recent ?? [] : []).slice(0, 10);
+  const skippedVoicemail = d?.ok && quiet !== null && quiet <= 180 && (d.vm ?? 0) > 0;
+  const agentActivity = skippedVoicemail ? "Voicemail skipped automatically" : "Dialer activity";
   const stuck = !!run && status === "ready" && now - readySinceOf(run.at, statusAt, d?.recent) >= QUIET_MOVE_MS;
   const note = moveNote && now - moveNote.at < MOVE_NOTE_MS
     ? moveNote.text
@@ -35,7 +37,7 @@ export function GalaxyDialPulse({ campaign, showCounts = false }: { campaign: st
         : "The dialer screens for voicemail and routes the next available call to you.";
   return (
     <div className="gpl" role="status" aria-live="polite">
-      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{showCounts ? pulseSummary(d) : "Dialer activity"}</p>
+      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{showCounts ? pulseSummary(d) : agentActivity}</p>
       {showCounts ? <ol className="gpl__row" aria-label="Last calls the dialer made for you, newest first">
         {recent.map((e) => (
           <li key={`${e.at}-${e.k}`} className={`gpl__chip gpl__chip--${e.k}`}>{PULSE_LABEL[e.k] ?? e.k}</li>

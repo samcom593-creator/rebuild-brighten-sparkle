@@ -9,6 +9,8 @@ const fx = vi.hoisted(() => ({
   feed: { state: null as unknown, loaded: true, statusSeenAt: 0, callSeenAt: null as number | null, stale: false },
   sent: [] as Array<Record<string, unknown>>,
   card: null as unknown,
+  callFirst: [] as unknown[],
+  done: [] as unknown[],
   sold: [] as Array<{ fresh: Array<{ firstName: string; phone: string; leadSource: string }>; autoOpenKey: string | null }>,
 }));
 vi.mock("@/hooks/useDialerState", () => ({ useDialerState: () => fx.feed }));
@@ -16,7 +18,10 @@ vi.mock("@/integrations/supabase/client", () => {
   const chain: Record<string, unknown> = {};
   for (const m of ["select", "eq", "in", "order", "limit"]) chain[m] = () => chain;
   (chain as { then: unknown }).then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
-  return { supabase: { from: () => chain, rpc: vi.fn(async (name: string) => ({ data: name === "galaxy_my_dialer_lead_card" ? fx.card : null, error: null })) } };
+  return { supabase: { from: () => chain, rpc: vi.fn(async (name: string, args?: unknown) => {
+    if (name === "galaxy_call_first_done") fx.done.push(args);
+    return { data: name === "galaxy_my_dialer_lead_card" ? fx.card : name === "galaxy_my_call_first" ? fx.callFirst : null, error: null };
+  }) } };
 });
 vi.mock("@/lib/galaxyDialer", async (orig) => {
   const real = await orig<typeof import("@/lib/galaxyDialer")>();
@@ -57,6 +62,8 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   fx.sent.length = 0;
   fx.card = null;
+  fx.callFirst = [];
+  fx.done = [];
   fx.sold.length = 0;
   fx.feed = { state: row("paused", "t0"), loaded: true, statusSeenAt: Date.now() - 5000, callSeenAt: null, stale: false };
 });
@@ -123,3 +130,20 @@ it("shows the address and learned facts without putting list metadata in the car
   fireEvent.blur(screen.getByRole("textbox", { name: "Call notes" }));
   expect(fx.sent.filter((command) => command.fn === "notes")).toEqual([]);
 });
+
+it.each([["6025550100", true], ["6025550199", false]])(
+  "keeps a callback until a matching call is observed (%s)",
+  async (phone10, matching) => {
+    fx.callFirst = [{ id: "53", kind: "callback", phone10, first_name: "Maria" }];
+    const m = mount();
+    m.step("paused", "t1", null);
+    await act(async () => { vi.advanceTimersByTime(600); });
+    fireEvent.click(await screen.findByRole("button", { name: "Call" }));
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(fx.sent).toContainEqual({ fn: "dial_number", phone: phone10 });
+    expect(fx.done).toEqual([]);
+    m.step("incall", "t2", Date.now());
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(fx.done).toEqual(matching ? [{ p_id: 53 }] : []);
+  },
+);

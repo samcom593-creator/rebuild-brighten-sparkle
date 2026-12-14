@@ -43,6 +43,7 @@ import {
   type SoldLead,
   type LeadsNote } from "@/lib/galaxyDialer";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { typedPhone10 } from "@/lib/galaxyDialPad";
 
 type Props = {
   session: { login: string; pass: string };
@@ -203,7 +204,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // Smart pool: the dialer sits "paused" between calls; while the agent wants calls, that is "dialing" to them.
   const [keepDialing, setKeepDialing] = useState(false);
   // A typed number or a call back on its way to the dialer (shown until the call starts, or 20 seconds).
-  const [dialingTo, setDialingTo] = useState<{ label: string; at: number } | null>(null);
+  const [dialingTo, setDialingTo] = useState<{
+    label: string; at: number; phone10: string; previousCall: string | null; callFirstId?: string;
+  } | null>(null);
+  const sendingDial = useRef(false);
   // The customer on hold, for this call only.
   const [heldFor, setHeldFor] = useState<string | null>(null);
   // The bar on other pages can fold to one line so it never sits on a page's own buttons. A new call or an ended call
@@ -326,13 +330,25 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   };
   const pauseCalling = () => { setKeepDialing(false); setPending({ to: "paused", at: Date.now() }); void send({ fn: "pause" }); };
   // The dialer places a typed call only while the agent is paused, and the pool must not press Dial Next over it.
-  const dialNumber = async (phone10: string, label: string) => {
-    setKeepDialing(false);
-    setBreakAfter(false);
-    lastNextAt.current = Date.now();
-    if (rawState?.status === "ready") { await send({ fn: "pause" }); await new Promise((r) => window.setTimeout(r, 900)); }
-    setDialingTo({ label, at: Date.now() });
-    return send({ fn: "dial_number", phone: phone10 });
+  const dialNumber = async (phone10: string, label: string, callFirstId?: string) => {
+    if (sendingDial.current) return false;
+    sendingDial.current = true;
+    try {
+      setKeepDialing(false);
+      setBreakAfter(false);
+      lastNextAt.current = Date.now();
+      if (rawState?.status === "ready") {
+        if (!await send({ fn: "pause" })) return false;
+        await new Promise((r) => window.setTimeout(r, 900));
+      }
+      const request = { label, at: Date.now(), phone10, previousCall: callKey, callFirstId };
+      setDialingTo(request);
+      const sent = await send({ fn: "dial_number", phone: phone10 });
+      if (!sent) setDialingTo((current) => current === request ? null : current);
+      return sent;
+    } finally {
+      sendingDial.current = false;
+    }
   };
   const hangUp = () => {
     if (callKey) hungUpFor.current = callKey;
@@ -413,8 +429,6 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
 
   useEffect(() => { if (view === "incall" || view === "wrap") setFolded(false); }, [view]);
   const notice = plainAlert(state?.alert ?? null);
-  // A typed call has started (or was never placed): stop showing "Calling".
-  useEffect(() => { if (state?.status === "incall") setDialingTo(null); }, [state?.status]);
   const dialPending = !!dialingTo && now - dialingTo.at < 20_000;
   const onHold = !!callKey && heldFor === callKey;
   const dialMissed = !!dialingTo && !dialPending;
@@ -480,13 +494,21 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       return Array.isArray(data) ? (data as CallFirstItem[]) : [];
     },
   });
-  const callFirstDial = async (item: CallFirstItem) => {
-    const { name } = callFirstLine(item);
-    const sent = await dialNumber(item.phone10, name || formatPhoneDisplay(item.phone10));
-    if (sent) {
-      await db.rpc("galaxy_call_first_done", { p_id: Number(item.id) });
-      void callFirst.refetch();
+  const { refetch: refetchCallFirst } = callFirst;
+  const callPhone = typedPhone10(lead?.phone_number ?? "");
+  useEffect(() => {
+    if (!dialingTo || feed.stale || !onCall || !callKey || callKey === dialingTo.previousCall) return;
+    setDialingTo(null);
+    // A command acknowledgment is not a call. Preserve the task if the dialer
+    // declines the attempt or a different call arrives.
+    if (dialingTo.callFirstId && callPhone === dialingTo.phone10 && Date.now() - dialingTo.at <= 60_000) {
+      void db.rpc("galaxy_call_first_done", { p_id: Number(dialingTo.callFirstId) })
+        .then(() => refetchCallFirst());
     }
+  }, [dialingTo, feed.stale, onCall, callKey, callPhone, refetchCallFirst]);
+  const callFirstDial = (item: CallFirstItem) => {
+    const { name } = callFirstLine(item);
+    void dialNumber(item.phone10, name || formatPhoneDisplay(item.phone10), item.id);
   };
   const callFirstBlock = callFirst.data?.length && !dialPending ? (
     <section className="gcs__first" aria-label="Call these first">

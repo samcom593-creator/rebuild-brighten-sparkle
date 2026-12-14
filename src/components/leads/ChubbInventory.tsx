@@ -93,13 +93,13 @@ function OwnerRecord({ userId, contactId, policyKey }: { userId: string; contact
       if (policy.error) throw policy.error;
       const row = policy.data;
       groups.push({ label: "Carrier policy", rows: [row] });
-      const history = await supabase.from("carrier_book_status_events").select("observed_on,from_raw,to_raw,from_bucket,to_bucket,created_at").eq("carrier", "Chubb").eq("policy_key", row.policy_key).order("observed_on", { ascending: false });
+      const history = await supabase.from("carrier_book_status_events").select("id,observed_on,from_raw,to_raw,from_bucket,to_bucket,created_at").eq("carrier", "Chubb").eq("policy_key", row.policy_key).order("observed_on", { ascending: false });
       if (history.error) throw history.error;
       groups.push({ label: "Recorded status history", rows: history.data });
       if (row.policy_number) {
         const [snapshot, adjustments] = await Promise.all([
           supabase.from("chubb_live_policies").select("snapshot_on,pulled_at,status,eff_date,product,writing_agent").eq("policy_number", row.policy_number).order("snapshot_on", { ascending: false }),
-          supabase.from("carrier_book_chargebacks").select("amount,original_amount,chargeback_on,reason,status,source,last_seen_on").eq("carrier", "Chubb").eq("policy_number", row.policy_number),
+          supabase.from("carrier_book_chargebacks").select("ref_id,amount,original_amount,chargeback_on,reason,status,source,last_seen_on").eq("carrier", "Chubb").eq("policy_number", row.policy_number),
         ]);
         if (snapshot.error || adjustments.error) throw snapshot.error || adjustments.error;
         groups.push({ label: "Carrier snapshots", rows: snapshot.data }, { label: "Recorded carrier chargebacks", rows: adjustments.data });
@@ -118,7 +118,7 @@ function OwnerRecord({ userId, contactId, policyKey }: { userId: string; contact
       {query.isError ? <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Retry full record</Button>
         : !query.data ? <span role="status">Loading record…</span>
         : query.data.map(group => <section key={group.label}><strong>{group.label}</strong>
-          {group.rows.length ? group.rows.map((record, index) => <RecordFields key={index} record={record} />) : <p>No entries on record.</p>}
+          {group.rows.length ? group.rows.map(record => <RecordFields key={String(record.id ?? record.policy_key ?? record.ref_id ?? record.snapshot_on)} record={record} />) : <p>No entries on record.</p>}
         </section>)}
     </div>}
   </details>;

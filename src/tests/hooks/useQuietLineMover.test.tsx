@@ -51,3 +51,43 @@ it("stays on the current line with stale inventory or while paused", async () =>
   await act(() => vi.advanceTimersByTimeAsync(32_000));
   expect(mocks.send).not.toHaveBeenCalled();
 });
+
+function startVeterans() {
+  state().start("fixture", "GXOHVET");
+  state().setCallStatus("ready");
+  mocks.pulse = { ...mocks.pulse, campaign: "GXOHVET",
+    lines: mocks.pulse.lines?.map((row, index) => ({ ...row, id: index ? "GXKYVET" : "GXOHVET" })) };
+}
+
+it("resumes a Ready Veterans session once after the destination's default login pause", async () => {
+  startVeterans();
+  mountMover();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  act(() => state().setCallStatus("offline"));
+  expect(state().run?.campaign).toBe("GXKYVET");
+  act(() => state().setCallStatus("paused", true));
+  expect(mocks.send.mock.calls).toEqual([[line, { fn: "logout" }], [line, { fn: "resume" }]]);
+  act(() => state().setCallStatus("paused"));
+  await act(() => vi.advanceTimersByTimeAsync(70_000));
+  expect(mocks.send).toHaveBeenCalledTimes(2);
+});
+
+it.each(["non-login pause", "manual control"] as const)("keeps the destination paused on %s", async (reason) => {
+  startVeterans();
+  mountMover();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  act(() => state().setCallStatus("offline"));
+  if (reason === "manual control") act(() => state().markManualControl(true));
+  act(() => state().setCallStatus("paused", reason === "manual control"));
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith(line, { fn: "logout" });
+});
+
+it("honors a Pause request while the old line is still confirming logout", async () => {
+  startVeterans();
+  mountMover();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  act(() => state().markManualControl(true));
+  act(() => state().setCallStatus("offline"));
+  expect(state().run?.campaign).toBe("GXOHVET");
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith(line, { fn: "logout" });
+});

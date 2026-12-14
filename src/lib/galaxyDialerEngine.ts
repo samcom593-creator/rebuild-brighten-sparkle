@@ -23,7 +23,11 @@ type DialerEngine = {
    *  The dial page moves a quiet agent to another state only on a fresh "ready" (Sam 12-11, never mid-call). */
   callStatus: string | null;
   callStatusAt: number;
-  setCallStatus: (status: string | null) => void;
+  initialLoginPause: boolean;
+  setCallStatus: (status: string | null, initialLoginPause?: boolean) => void;
+  manualControlVersion: number;
+  manualPause: boolean;
+  markManualControl: (pause: boolean) => void;
   /** Said once on the call screen after the dialer moved a quiet agent to another of their states. */
   moveNote: { text: string; at: number } | null;
   setMoveNote: (text: string | null) => void;
@@ -46,11 +50,23 @@ export const useDialerEngine = create<DialerEngine>((set) => ({
   headsetAsk: 0,
   callStatus: null,
   callStatusAt: 0,
+  initialLoginPause: false,
+  manualControlVersion: 0,
+  manualPause: false,
+  markManualControl: (pause) => set((s) => ({ manualControlVersion: s.manualControlVersion + 1, manualPause: pause })),
   moveNote: null,
   setMoveNote: (text) => set({ moveNote: text ? { text, at: Date.now() } : null }),
-  setCallStatus: (status) => set((s) => (s.callStatus === status ? s : { callStatus: status, callStatusAt: Date.now() })),
-  start: (userId, campaign) => set({ run: { userId, campaign, round: ++rounds, at: Date.now() }, engineShown: false, movedAway: false }),
-  restart: () => set({ run: null, engineShown: false, callStatus: null, callStatusAt: Date.now() }),
+  setCallStatus: (status, initialLoginPause = false) => set((s) => {
+    if (s.callStatus === status && s.initialLoginPause === initialLoginPause) return s;
+    return {
+      callStatus: status, initialLoginPause,
+      callStatusAt: s.callStatus === status ? s.callStatusAt : Date.now(),
+      manualPause: status === "ready" && s.callStatus === "paused" ? false : s.manualPause,
+    };
+  }),
+  start: (userId, campaign) => set({ run: { userId, campaign, round: ++rounds, at: Date.now() },
+    engineShown: false, movedAway: false, callStatus: null, initialLoginPause: false, manualPause: false, callStatusAt: Date.now() }),
+  restart: () => set({ run: null, engineShown: false, callStatus: null, initialLoginPause: false, callStatusAt: Date.now() }),
   handOver: () => set({ run: null, engineShown: false, movedAway: true }),
   setSlot: (slot) => set((s) => (s.slot === slot ? s : { slot, engineShown: slot ? s.engineShown : false })),
   showEngine: (engineShown) => set({ engineShown }),

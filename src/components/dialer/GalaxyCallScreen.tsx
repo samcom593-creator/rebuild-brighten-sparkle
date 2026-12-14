@@ -217,8 +217,15 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const rawState = feed.state;
   const state = pool && keepDialing && (rawState?.status === "paused" || rawState?.status === "saved") ? { ...rawState, status: "ready" as const } : rawState;
   // The dial page's quiet-line mover reads this (never moves an agent who is on a call).
-  const rawStatus = !feed.stale && baseline !== undefined && rawState?.updated_at !== baseline ? rawState?.status ?? null : null;
-  useEffect(() => { useDialerEngine.getState().setCallStatus(rawStatus); }, [rawStatus]);
+  const runAt = useDialerEngine((s) => s.run?.at);
+  // The fallback snapshot omits the event name. On the login event its
+  // timestamps match. A later explicit Pause is a different update.
+  const initialLoginPause = !feed.stale && rawState?.status === "paused" && !!rawState.session_started_at &&
+    rawState.status_at === rawState.session_started_at &&
+    (rawState.event === "logged_in" || (!rawState.event && rawState.updated_at === rawState.session_started_at)) &&
+    runAt !== undefined && Date.parse(rawState.session_started_at) >= runAt - 2_000;
+  const rawStatus = !feed.stale && (initialLoginPause || (baseline !== undefined && rawState?.updated_at !== baseline)) ? rawState?.status ?? null : null;
+  useEffect(() => { useDialerEngine.getState().setCallStatus(rawStatus, initialLoginPause); }, [rawStatus, initialLoginPause]);
   const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
   const lead = state?.lead ?? null;
   const contactNotes = dialerContactNotes(lead?.comments);
@@ -230,6 +237,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   useEffect(() => { if (callKey && useGalaxyPhone.getState().muted) setPhoneMuted(false); }, [callKey]);
 
   const send = useCallback(async (cmd: DialerCommand) => {
+    if (cmd.fn === "pause" || cmd.fn === "resume" || cmd.fn === "logout" || cmd.fn === "dial_number") {
+      useDialerEngine.getState().markManualControl(cmd.fn !== "resume");
+    }
     const ok = await sendDialerCommand(session, cmd);
     setSendFailed(!ok);
     return ok;
@@ -364,6 +374,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     // ring in while the agent is posting (Izayah sold on 12-10, kept dialing, and the deal was never posted).
     const isSale = outcome.code === "SALE";
     if (isSale) {
+      useDialerEngine.getState().markManualControl(true);
       const s = soldLeadFromCall(lead, card.data ?? null);
       if (s) {
         setSold((list) => [...list.filter((x) => x.key !== s.key), s]);
@@ -706,7 +717,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
 
   const breakToggle = (
     <label className="gcs__break">
-      <input type="checkbox" checked={breakAfter} onChange={(e) => setBreakAfter(e.target.checked)} />
+      <input type="checkbox" checked={breakAfter} onChange={(e) => {
+        useDialerEngine.getState().markManualControl(e.target.checked);
+        setBreakAfter(e.target.checked);
+      }} />
       <Coffee className="size-4" aria-hidden />Pause after this call
     </label>
   );

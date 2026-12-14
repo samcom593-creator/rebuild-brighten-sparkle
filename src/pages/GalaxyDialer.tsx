@@ -214,7 +214,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {live ? <GalaxyDialPulse campaign={chosen} /> : null}
+      {live ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
       {canSupervise ? (
@@ -289,7 +289,7 @@ export default function GalaxyDialer() {
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
             <GalaxyDialerDues />
-            <GalaxyMyNumbers />
+            {showInventory ? <GalaxyMyNumbers /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
               {isAdmin && stateChoices.length > 1 ? (

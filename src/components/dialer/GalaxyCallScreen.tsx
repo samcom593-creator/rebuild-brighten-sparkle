@@ -173,7 +173,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [callbackOpen, setCallbackOpen] = useState(false);
   const [callbackAt, setCallbackAt] = useState(defaultCallbackValue);
   const [sendFailed, setSendFailed] = useState(false);
-  const [callsTaken, setCallsTaken] = useState(0);
+  const [hasTakenCall, setHasTakenCall] = useState(false);
   // Sold goes straight into Post a Deal (Sam 12-10): the person from the call, kept after the dialer moves on.
   const [sold, setSold] = useState<SoldLead[]>([]);
   const [soldOpen, setSoldOpen] = useState<string | null>(null);
@@ -194,7 +194,6 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const stepsRef = useRef<HTMLDivElement | null>(null);
   const hungUpFor = useRef<string | null>(null);
   const notesFor = useRef<string | null>(null);
-  const countedFor = useRef<string | null>(null);
 
   // The row as it stood when this session began. Until it changes, it describes an earlier session.
   useEffect(() => {
@@ -248,10 +247,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       setShowAll(false);
       setCheckSold(null);
     }
-    if (countedFor.current !== callKey) {
-      countedFor.current = callKey;
-      setCallsTaken((n) => n + 1);
-    }
+    setHasTakenCall(true);
   }, [callKey, state?.status, contactNotes]);
 
   // They hung up first: end our side so the dialer opens the outcome step. Once per call.
@@ -722,7 +718,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     body = (
       <div className="gcs__center">
         {savedOutcome ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
-        <h2 className="gcs__headline">{callsTaken > 0 ? "Paused." : "You're in."}<span>Ready when you are.</span></h2>
+        <h2 className="gcs__headline">{hasTakenCall ? "Paused." : "You're in."}<span>Ready when you are.</span></h2>
         <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
         {leadsNote ? <p className={leadsNote.empty ? "gcs__leads gcs__leads--empty" : "gcs__leads"} role="status">{leadsNote.text}</p> : null}
         <button type="button" className="gcs__btn gcs__btn--go" onClick={startCalling}><PhoneCall className="size-6" aria-hidden />Start calling</button>
@@ -874,7 +870,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     body = (
       <div className="gcs__center">
         <h2 className="gcs__headline">Session ended.</h2>
-        <p className="gcs__sub">{callsTaken > 0 ? `${callsTaken} ${callsTaken === 1 ? "call" : "calls"} taken. Every outcome is saved.` : "You are signed out of the dialer."}</p>
+        <p className="gcs__sub">You are signed out of the dialer.</p>
         <button type="button" className="gcs__btn gcs__btn--go" onClick={onRestart}><PhoneCall className="size-6" aria-hidden />Start again</button>
       </div>
     );
@@ -986,7 +982,6 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           ) : null}
           {showFoot ? (
             <footer className="gcs__foot">
-              <span>{callsTaken} {callsTaken === 1 ? "call" : "calls"} this session</span>
               <span className="gcs__footgap" />
               {onHeadset ? <button type="button" onClick={onHeadset}><Headphones className="size-3.5" aria-hidden />Headset</button> : null}
               <button type="button" onClick={onToggleEngine}><Settings2 className="size-3.5" aria-hidden />More controls</button>

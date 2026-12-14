@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useSamPrivateAccess } from "@/hooks/useSamPrivateAccess";
@@ -85,7 +85,7 @@ function OwnerRecord({ userId, contactId, policyKey }: { userId: string; contact
     queryFn: async () => {
       const groups: { label: string; rows: Record<string, unknown>[] }[] = [];
       if (contactId) {
-        const contact = await supabase.from("client_leads").select("*").eq("lead_type", "CHUBB leads").eq("id", contactId).single();
+        const contact = await supabase.from("client_leads").select("*").eq("id", contactId).single();
         if (contact.error) throw contact.error;
         return [{ label: "Imported contact and worklist activity", rows: [contact.data] }];
       }
@@ -124,16 +124,17 @@ function OwnerRecord({ userId, contactId, policyKey }: { userId: string; contact
   </details>;
 }
 
-function ContactList({ userId, owner }: { userId: string; owner: boolean }) {
+function ContactList({ userId, owner, source }: { userId: string; owner: boolean; source: string }) {
   const [page, setPage] = useState(0);
   const inventory = useQuery({
-    queryKey: ["chubb-import-inventory", userId, page],
+    queryKey: ["lead-manager-inventory", userId, source, page],
     enabled: Boolean(userId),
     queryFn: async () => {
       const start = page * pageSize;
-      const { data, count, error } = await supabase.from("client_leads")
-        .select("id,first_name,last_name,phone_digits,email,city,state", { count: "exact" })
-        .eq("lead_type", "CHUBB leads").order("last_name").order("id")
+      let request = supabase.from("client_leads")
+        .select("id,first_name,last_name,phone_digits,email,city,state,lead_type,status,policy_face_amount,policy_annual_premium", { count: "exact" });
+      if (source) request = request.eq("lead_type", source);
+      const { data, count, error } = await request.order("last_name").order("id")
         .range(start, start + pageSize - 1);
       if (error) throw error;
       return { rows: data, count: count ?? 0 };
@@ -142,18 +143,11 @@ function ContactList({ userId, owner }: { userId: string; owner: boolean }) {
   const data = inventory.data;
 
   return (
-    <details open className="group overflow-hidden rounded-xl border border-border bg-card">
-      <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <span className="font-semibold text-foreground">CHUBB imported contacts</span>
-        <span className="flex items-center gap-3 text-sm text-muted-foreground">
-          {data ? <span className="tabular-nums">{data.count.toLocaleString()} imported</span> : null}
-          <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
-        </span>
-      </summary>
-      <div className="space-y-3 border-t border-border p-4">
+    <div className="space-y-3 p-4">
+      {data && <p className="text-sm tabular-nums text-muted-foreground">{data.count.toLocaleString()} leads</p>}
         {inventory.isError ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">Couldn’t load the Chubb records.</p>
+            <p className="text-sm text-muted-foreground">Couldn’t load the lead inventory.</p>
             <Button type="button" variant="outline" onClick={() => void inventory.refetch()}>Retry</Button>
           </div>
         ) : !data ? (
@@ -162,24 +156,27 @@ function ContactList({ userId, owner }: { userId: string; owner: boolean }) {
           <p className="text-sm text-muted-foreground">No contacts found on this page.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border/60">
-            <table className="w-full text-left text-sm" aria-label="CHUBB imported contacts">
+            <table className="w-full text-left text-sm" aria-label="Lead inventory">
               <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"><tr>
-                {["Name", "Phone", "Email", "Location"].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}
+                {["Name", "Lead type", "Lead status", "Phone", "Email", "Location", "Annual premium", "Face amount"].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}
               </tr></thead>
               <tbody>{data.rows.map(row => (
                 <tr key={row.id} className="border-t border-border/40 hover:bg-muted/30">
                   <td className="px-3 py-2 font-medium">{[row.first_name, row.last_name].filter(Boolean).join(" ") || "Name unavailable"}{owner && <OwnerRecord userId={userId} contactId={row.id} />}</td>
+                  <td className="px-3 py-2">{row.lead_type || "Unspecified"}</td>
+                  <td className="px-3 py-2">{row.status || "—"}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{row.phone_digits ? formatPhoneDisplay(row.phone_digits) : "—"}</td>
                   <td className="px-3 py-2">{row.email || "—"}</td>
                   <td className="px-3 py-2">{[row.city, row.state && stateLabel(row.state.trim().toUpperCase())].filter(Boolean).join(", ") || "—"}</td>
+                  <td className="px-3 py-2">{money(row.policy_annual_premium)}</td>
+                  <td className="px-3 py-2">{money(row.policy_face_amount)}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
         )}
-        {data ? <LeadPagination page={page} pageSize={pageSize} total={data.count} onPageChange={setPage} label="CHUBB imported contacts" /> : null}
-      </div>
-    </details>
+        {data ? <LeadPagination page={page} pageSize={pageSize} total={data.count} onPageChange={setPage} label="Lead inventory" /> : null}
+    </div>
   );
 }
 
@@ -282,39 +279,23 @@ function PolicyList({ userId }: { userId: string }) {
 export function ChubbInventory() {
   const { user, isAdmin } = useAuth();
   const { allowed, isChecking, isError } = useSamPrivateAccess();
-  const [view, setView] = useState<"contacts" | "policies" | null>(null);
+  const [source, setSource] = useState("");
+  const [showPolicies, setShowPolicies] = useState(false);
   if (!user || !isAdmin) return null;
-  const policies = allowed && view !== "contacts";
+  const effectiveSource = allowed ? source : "CHUBB leads";
+  const policies = allowed && showPolicies && effectiveSource === "CHUBB leads";
   return (
-    <section
-      className="overflow-hidden rounded-xl border bg-card shadow-sm"
-      aria-label="CHUBB leads"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b bg-muted/30 px-4 py-4">
-        <div className="flex items-center gap-3">
-          <ShieldCheck className="h-6 w-6 text-primary" aria-hidden />
-          <h2 className="text-lg font-semibold">CHUBB book of business</h2>
+    <section className="overflow-hidden rounded-xl border bg-card" aria-label="Lead inventory">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        <h2 className="flex items-center gap-2 text-lg font-semibold"><ListFilter className="size-5" aria-hidden />Lead inventory</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          {allowed && <label className="flex items-center gap-2 text-sm">Lead type
+            <input list="inventory-lead-types" aria-label="Lead type" placeholder="All lead types" className="rounded-md border bg-background px-3 py-2"
+              value={source} onChange={event => { setSource(event.target.value); setShowPolicies(false); }} />
+            <datalist id="inventory-lead-types">{["CHUBB leads", "Final Expense", "Veteran", "A+ BENEFICIARY", "B/C REMAINING", "Imported policy inventory"].map(type => <option key={type} value={type} />)}</datalist>
+          </label>}
+          {allowed && effectiveSource === "CHUBB leads" && <Button size="sm" variant="outline" onClick={() => setShowPolicies(!policies)}>{policies ? "Show leads" : "Show carrier policies"}</Button>}
         </div>
-        {allowed && (
-          <div className="flex gap-1 rounded-lg border bg-background p-1">
-            <Button
-              size="sm"
-              variant={policies ? "secondary" : "ghost"}
-              aria-pressed={policies}
-              onClick={() => setView("policies")}
-            >
-              Carrier policies
-            </Button>
-            <Button
-              size="sm"
-              variant={!policies ? "secondary" : "ghost"}
-              aria-pressed={!policies}
-              onClick={() => setView("contacts")}
-            >
-              Imported contacts
-            </Button>
-          </div>
-        )}
       </div>
       {isError && (
         <p className="px-4 pt-3 text-sm" role="alert">
@@ -328,7 +309,7 @@ export function ChubbInventory() {
       ) : policies ? (
         <PolicyList key={user.id} userId={user.id} />
       ) : (
-        <ContactList key={user.id} userId={user.id} owner={allowed} />
+        <ContactList key={JSON.stringify([user.id, effectiveSource])} userId={user.id} owner={allowed} source={effectiveSource} />
       )}
     </section>
   );

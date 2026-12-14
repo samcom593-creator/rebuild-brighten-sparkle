@@ -807,10 +807,10 @@ function LeadAssignmentWorkspace() {
       <PageHeader
         eyebrowIcon={<Layers className="h-5 w-5" />}
         title="Lead Manager"
-        subtitle="Choose a lead pool, set any filters, then send a pack to an agent’s My Leads."
+        subtitle="Browse lead inventory, review follow-up, and assign packs to agents."
       />
-      <AccessSummary />
       {isAdmin && <ChubbInventory />}
+      <AccessSummary />
       <div className="flex flex-wrap gap-2">
         <Button asChild className="h-11"><a href="#drop-lead-pack">Go to drop form</a></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>

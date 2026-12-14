@@ -256,14 +256,14 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
 
   // They hung up first: end our side so the dialer opens the outcome step. Once per call.
   useEffect(() => {
-    if (state?.status === "dead" && callKey && hungUpFor.current !== callKey) {
+    if (rawStatus === "dead" && state?.dialer_user === session.login && callKey && hungUpFor.current !== callKey) {
       hungUpFor.current = callKey;
       // The notes box closes with the call: what the agent typed reaches the dialer first.
       const text = notesRef.current.trim();
       if (text && text !== contactNotes) void send({ fn: "notes", text });
       void send({ fn: "hangup" });
     }
-  }, [state?.status, callKey, send, contactNotes]);
+  }, [rawStatus, state?.dialer_user, session.login, callKey, send, contactNotes]);
 
   // The dialer takes an outcome only once its own outcome step is open. A tap before that waits here.
   useEffect(() => {
@@ -748,7 +748,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         {dialPending ? <p className="gcs__chip gcs__chip--ok" role="status"><Loader2 className="mr-1 inline size-4 animate-spin" aria-hidden />Calling {dialingTo?.label}</p> : null}
         {dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">{dialAlert}</p> : null}
         {dialMissed && !dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">That call did not start. It may be outside calling hours in their state, or on the dialer's do-not-call list.</p> : null}
-        <GalaxyDialPad onDial={dialNumber} dialing={dialPending} now={now} />
+        <GalaxyDialPad key={session.login} login={session.login} onDial={dialNumber} dialing={dialPending} now={now} />
       </div>
     );
   } else if (view === "ready") {
@@ -766,7 +766,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         {callFirstBlock}
         <div className="gcs__row">
           <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
-          <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling} title="Pauses the dialer and opens the dial pad"><Phone className="size-5" aria-hidden />Dial a number</button>
+          <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling} title="Pauses the dialer and opens recent calls"><Phone className="size-5" aria-hidden />Recent calls / dial a number</button>
         </div>
       </div>
     );
@@ -884,8 +884,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     body = (
       <div className="gcs__center" role="alert">
         <h2 className="gcs__headline">This session closed.</h2>
-        <p className="gcs__sub">{notice ?? "The dialer ended this session."} Nothing was lost.</p>
+        <p className="gcs__sub">{notice ?? "The dialer ended this session."}</p>
         <button type="button" className="gcs__btn gcs__btn--go" onClick={onRestart}><PhoneCall className="size-6" aria-hidden />Start again</button>
+        <GalaxyDialPad key={session.login} login={session.login} historyOnly onDial={dialNumber} dialing={false} now={now} />
       </div>
     );
   } else {
@@ -894,6 +895,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         <h2 className="gcs__headline">Session ended.</h2>
         <p className="gcs__sub">You are signed out of the dialer.</p>
         <button type="button" className="gcs__btn gcs__btn--go" onClick={onRestart}><PhoneCall className="size-6" aria-hidden />Start again</button>
+        <GalaxyDialPad key={session.login} login={session.login} historyOnly onDial={dialNumber} dialing={false} now={now} />
       </div>
     );
   }

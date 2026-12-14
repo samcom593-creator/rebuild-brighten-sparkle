@@ -147,3 +147,13 @@ it.each([["6025550100", true], ["6025550199", false]])(
     expect(fx.done).toEqual(matching ? [{ p_id: 53 }] : []);
   },
 );
+
+it("ignores a previous session's dead row and ends a newly reported dead call only once", () => {
+  fx.feed.state = row("dead", "previous");
+  const m = mount();
+  expect(fx.sent.filter(c => c.fn === "hangup")).toHaveLength(0);
+  m.step("incall", "current", Date.now());
+  m.step("dead", "ended", Date.now());
+  m.step("dead", "ended-again", Date.now());
+  expect(fx.sent.filter(c => c.fn === "hangup")).toHaveLength(1);
+});

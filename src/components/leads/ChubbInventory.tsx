@@ -18,6 +18,9 @@ const currency = new Intl.NumberFormat("en-US", {
 const money = (value: number | null) =>
   value == null ? "—" : currency.format(value);
 const scopes = {
+  active: "Active",
+  pending: "Pending",
+  declined: "Declined",
   retention: "At risk or lapsed",
   at_risk: "At risk",
   lapsed: "Lapsed",
@@ -128,7 +131,7 @@ function ContactList({ userId }: { userId: string }) {
 }
 
 function PolicyList({ userId }: { userId: string }) {
-  const [scope, setScope] = useState<Scope>("retention");
+  const [scope, setScope] = useState<Scope>("all");
   const [page, setPage] = useState(0);
   const query = useQuery({
     queryKey: ["chubb-owner-policies", userId, scope, page],
@@ -136,7 +139,7 @@ function PolicyList({ userId }: { userId: string }) {
       let request = supabase
         .from("carrier_book_policies")
         .select(
-          "policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,face_amount",
+          "policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,annual_premium,face_amount,site_deal_id,site_match",
           { count: "exact" },
         )
         .eq("carrier", "Chubb");
@@ -149,7 +152,14 @@ function PolicyList({ userId }: { userId: string }) {
         .order("policy_key")
         .range(page * pageSize, (page + 1) * pageSize - 1);
       if (error) throw error;
-      return { rows: data, count: count ?? 0 };
+      const ids = data.flatMap(row => row.site_match === "policy_number" && row.site_deal_id ? [row.site_deal_id] : []);
+      const matches = ids.length ? await supabase.from("deals")
+        .select("id,monthly_premium,annual_premium,face_amount,posted_at")
+        .in("id", ids).is("duplicate_of_deal_id", null) : { data: [], error: null };
+      if (matches.error) throw matches.error;
+      const deals = new Map(matches.data.map(deal => [deal.id, deal]));
+      const rows = data.map(row => ({ ...row, deal: row.site_match === "policy_number" && row.site_deal_id ? deals.get(row.site_deal_id) : undefined }));
+      return { rows, count: count ?? 0 };
     },
   });
   return (
@@ -189,45 +199,25 @@ function PolicyList({ userId }: { userId: string }) {
       ) : !query.data.rows.length ? (
         <p className="p-4 text-sm">No carrier policies match this status.</p>
       ) : (
-        <ul className="divide-y border-t">
-          {query.data.rows.map((row) => (
-            <li key={row.policy_key} className="space-y-3 px-4 py-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <strong>{row.client_name || "Name unavailable"}</strong>
-                  <p className="text-sm text-muted-foreground">
-                    {row.product || "Product unavailable"}
-                    {row.policy_number &&
-                      " · ending " + row.policy_number.slice(-4)}
-                  </p>
-                </div>
-                <span className="rounded-full border bg-muted px-3 py-1 text-xs font-medium">
-                  {row.status_raw || row.status_bucket.replaceAll("_", " ")}
-                </span>
-              </div>
-              {row.close_reason && (
-                <p className="text-sm">
-                  <strong>Carrier reason</strong> · {row.close_reason}
-                </p>
-              )}
-              <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-                {[
-                  ["Writing agent", row.agent_name],
-                  ["Monthly premium", money(row.monthly_premium)],
-                  ["Face amount", money(row.face_amount)],
-                  ["Status changed", row.status_changed_on],
-                  ["Loss recorded", row.lost_on],
-                  ["Last seen by carrier feed", row.last_seen_on],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                    <dd className="tabular-nums">{value || "—"}</dd>
-                  </div>
-                ))}
-              </dl>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="px-4 py-2 text-left text-xs text-muted-foreground">Carrier status as of last observation. Galaxy amounts come from a matching policy number. A dash means unavailable.</caption>
+            <thead className="border-y bg-muted/50 text-xs text-muted-foreground"><tr>
+              {["Client / policy", "Carrier status", "Writing agent", "Monthly premium", "Posted AP", "Face amount", "Carrier last seen"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}
+            </tr></thead>
+            <tbody className="divide-y">{query.data.rows.map(row => (
+              <tr key={row.policy_key} className="align-top hover:bg-muted/30">
+                <td className="px-4 py-3 font-medium">{row.client_name || "Name unavailable"}<div className="text-xs text-muted-foreground">{row.product} {row.policy_number && " · " + row.policy_number.slice(-4)}</div></td>
+                <td className="px-4 py-3"><strong className="capitalize">{row.status_bucket.replaceAll("_", " ")}</strong><div>{row.status_raw}</div><small>{[row.close_reason, row.status_changed_on, row.lost_on && "Loss " + row.lost_on].filter(Boolean).join(" · ")}</small></td>
+                <td className="px-4 py-3">{row.agent_name || "—"}</td>
+                <td className="px-4 py-3 tabular-nums">{money(row.monthly_premium ?? row.deal?.monthly_premium ?? null)}<small className="block">{row.monthly_premium != null ? "Carrier" : row.deal && "Galaxy"}</small></td>
+                <td className="px-4 py-3 tabular-nums">{money(row.deal?.posted_at ? row.deal.annual_premium : null)}<small className="block">{row.deal?.posted_at?.slice(0,10)}</small></td>
+                <td className="px-4 py-3 tabular-nums">{money(row.face_amount ?? row.deal?.face_amount ?? null)}<small className="block">{row.face_amount != null ? "Carrier" : row.deal && "Galaxy"}</small></td>
+                <td className="px-4 py-3">{row.last_seen_on}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
       {query.data && (
         <Pages page={page} count={query.data.count} change={setPage} />

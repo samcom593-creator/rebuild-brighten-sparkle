@@ -83,6 +83,8 @@ type DealRow = {
   client_state_source?: string | null;
 };
 
+type BookPartnerNames = { deal_id: string; writer_name: string; partner_name: string };
+
 /** One server page of the book, with the server's exact count of rows matching from its cursor on. */
 type DealsPage = { rows: DealRow[]; next: DealsCursor | null };
 
@@ -177,6 +179,7 @@ function DealRowItem({
   canWork = false,
   selfAgentId,
   calls = null,
+  splitNames,
 }: {
   d: DealRow;
   isOpen: boolean;
@@ -193,6 +196,7 @@ function DealRowItem({
   selfAgentId?: string | null;
   /** MP-310: what the dialer knows about this client; null without sold-call access or without a match. */
   calls?: CallSummary | null;
+  splitNames?: BookPartnerNames;
 }) {
   const { firstName, lastName } = splitClientName(d.client_name);
   // A client-level row: something a person can be called about and resold. Aggregate rows
@@ -214,13 +218,18 @@ function DealRowItem({
           {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </span>
         <div className="min-w-0">
-          <p className="font-medium text-sm [overflow-wrap:anywhere]">{d.client_name || "Client not on file"}</p>
+          <p className="font-medium text-sm [overflow-wrap:anywhere]">{d.client_name || (d.origin === "shared_deal" ? "Shared deal" : "Client not on file")}</p>
           <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {d.carrier || "—"} · {d.product || "Product not on file"} · {d.policy_number ? `#${d.policy_number}` : "No policy number yet"}
           </p>
           {teamView && (
             <p className="text-xs text-muted-foreground">
-              Writing agent: {d.agent_name || "Unassigned"}
+              {d.origin === "shared_deal" ? "Credited agent" : "Writing agent"}: {d.agent_name || "Unassigned"}
+            </p>
+          )}
+          {splitNames && (
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              Shared with {d.origin === "shared_deal" ? splitNames.writer_name : splitNames.partner_name}
             </p>
           )}
         </div>
@@ -723,6 +732,30 @@ export default function MyDeals() {
     return c.has_great_call;
   };
   const visibleDeals = dialerChip === "all" ? deals : deals.filter(dialerMatch);
+  const splitIds = [...new Set(
+    [...visibleDeals.slice(0, visible), ...(focusRow ? [focusRow] : [])]
+      .filter(row => row.origin === "apex_native" || row.origin === "shared_deal")
+      .map(row => postedDealId(row.row_key))
+      .filter((id): id is string => id !== null),
+  )].sort();
+  const splitNamesQuery = useQuery({
+    queryKey: ["book-deal-partner-names", user?.id, splitIds],
+    enabled: Boolean(user?.id && splitIds.length),
+    queryFn: async () => {
+      const batches: string[][] = [];
+      for (let start = 0; start < splitIds.length; start += 100) {
+        batches.push(splitIds.slice(start, start + 100));
+      }
+      const rows = await Promise.all(batches.map(async ids => {
+        const { data, error } = await looseSupabase.rpc<BookPartnerNames[]>("book_deal_partner_names", { p_deal_ids: ids });
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error("The partner lookup returned no result set.");
+        return data;
+      }));
+      return new Map(rows.flat().map(row => [row.deal_id, row]));
+    },
+  });
+
   // The dialer filter is for the people who can read the calls, once there are rows to filter
   // (or one is already chosen, so it can always be turned back off).
   const showDialerFilter = Boolean(canViewCalls && callSummaries && (deals.length > 0 || dialerChip !== "all"));
@@ -885,6 +918,7 @@ export default function MyDeals() {
                     <div className="rounded-md border border-border bg-card">
                       <DealRowItem
                         d={focusRow}
+                        splitNames={splitNamesQuery.data?.get(postedDealId(focusRow.row_key) ?? "")}
                         isOpen={expandedId === focusRow.row_key}
                         isFocus
                         teamView={teamView}
@@ -911,6 +945,12 @@ export default function MyDeals() {
         </div>
       )}
 
+      {splitNamesQuery.isError && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          Deal partners could not load.{" "}
+          <button type="button" className="underline" onClick={() => void splitNamesQuery.refetch()}>Retry</button>
+        </p>
+      )}
       <Card ref={listRef} className="scroll-mt-20">
         <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1054,6 +1094,7 @@ export default function MyDeals() {
                     <DealRowItem
                       key={d.row_key}
                       d={d}
+                      splitNames={splitNamesQuery.data?.get(postedDealId(d.row_key) ?? "")}
                       isOpen={expandedId === d.row_key}
                       isFocus={focusDealId === d.row_key}
                       teamView={teamView}

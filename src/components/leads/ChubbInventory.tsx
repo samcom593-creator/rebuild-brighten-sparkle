@@ -68,7 +68,63 @@ function Pages({
 
 
 
-function ContactList({ userId }: { userId: string }) {
+function RecordFields({ record }: { record: Record<string, unknown> }) {
+  return <dl className="grid gap-2 p-2 sm:grid-cols-2">
+    {Object.entries(record).filter(([, value]) => value != null && value !== "").map(([key, value]) => (
+      <div key={key}><dt className="text-xs capitalize text-muted-foreground">{key.replaceAll("_", " ")}</dt>
+        <dd className="whitespace-pre-wrap break-words">{typeof value === "object" ? JSON.stringify(value, null, 2) : String(value)}</dd></div>
+    ))}
+  </dl>;
+}
+
+function OwnerRecord({ userId, contactId, policyKey }: { userId: string; contactId?: string; policyKey?: string }) {
+  const [open, setOpen] = useState(false);
+  const query = useQuery({
+    queryKey: ["chubb-owner-record", userId, contactId, policyKey],
+    enabled: open,
+    queryFn: async () => {
+      const groups: { label: string; rows: Record<string, unknown>[] }[] = [];
+      if (contactId) {
+        const contact = await supabase.from("client_leads").select("*").eq("lead_type", "CHUBB leads").eq("id", contactId).single();
+        if (contact.error) throw contact.error;
+        return [{ label: "Imported contact and worklist activity", rows: [contact.data] }];
+      }
+      const policy = await supabase.from("carrier_book_policies").select("*").eq("carrier", "Chubb").eq("policy_key", policyKey!).single();
+      if (policy.error) throw policy.error;
+      const row = policy.data;
+      groups.push({ label: "Carrier policy", rows: [row] });
+      const history = await supabase.from("carrier_book_status_events").select("observed_on,from_raw,to_raw,from_bucket,to_bucket,created_at").eq("carrier", "Chubb").eq("policy_key", row.policy_key).order("observed_on", { ascending: false });
+      if (history.error) throw history.error;
+      groups.push({ label: "Recorded status history", rows: history.data });
+      if (row.policy_number) {
+        const [snapshot, adjustments] = await Promise.all([
+          supabase.from("chubb_live_policies").select("snapshot_on,pulled_at,status,eff_date,product,writing_agent").eq("policy_number", row.policy_number).order("snapshot_on", { ascending: false }),
+          supabase.from("carrier_book_chargebacks").select("amount,original_amount,chargeback_on,reason,status,source,last_seen_on").eq("carrier", "Chubb").eq("policy_number", row.policy_number),
+        ]);
+        if (snapshot.error || adjustments.error) throw snapshot.error || adjustments.error;
+        groups.push({ label: "Carrier snapshots", rows: snapshot.data }, { label: "Recorded carrier chargebacks", rows: adjustments.data });
+      }
+      if (row.site_match === "policy_number" && row.site_deal_id) {
+        const deal = await supabase.from("deals").select("*").eq("id", row.site_deal_id).is("duplicate_of_deal_id", null).maybeSingle();
+        if (deal.error) throw deal.error;
+        if (deal.data) groups.push({ label: "Galaxy deal matched by policy number", rows: [deal.data] });
+      }
+      return groups;
+    },
+  });
+  return <details className="mt-2" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer text-xs font-medium text-primary">Full record</summary>
+    {open && <div className="mt-2 min-w-64 rounded-md border p-2">
+      {query.isError ? <Button size="sm" variant="outline" onClick={() => void query.refetch()}>Retry full record</Button>
+        : !query.data ? <span role="status">Loading record…</span>
+        : query.data.map(group => <section key={group.label}><strong>{group.label}</strong>
+          {group.rows.length ? group.rows.map((record, index) => <RecordFields key={index} record={record} />) : <p>No entries on record.</p>}
+        </section>)}
+    </div>}
+  </details>;
+}
+
+function ContactList({ userId, owner }: { userId: string; owner: boolean }) {
   const [page, setPage] = useState(0);
   const inventory = useQuery({
     queryKey: ["chubb-import-inventory", userId, page],
@@ -112,7 +168,7 @@ function ContactList({ userId }: { userId: string }) {
               </tr></thead>
               <tbody>{data.rows.map(row => (
                 <tr key={row.id} className="border-t border-border/40 hover:bg-muted/30">
-                  <td className="px-3 py-2 font-medium">{[row.first_name, row.last_name].filter(Boolean).join(" ") || "Name unavailable"}</td>
+                  <td className="px-3 py-2 font-medium">{[row.first_name, row.last_name].filter(Boolean).join(" ") || "Name unavailable"}{owner && <OwnerRecord userId={userId} contactId={row.id} />}</td>
                   <td className="whitespace-nowrap px-3 py-2 tabular-nums">{row.phone_digits ? formatPhoneDisplay(row.phone_digits) : "—"}</td>
                   <td className="px-3 py-2">{row.email || "—"}</td>
                   <td className="px-3 py-2">{[row.city, row.state && stateLabel(row.state.trim().toUpperCase())].filter(Boolean).join(", ") || "—"}</td>
@@ -204,7 +260,7 @@ function PolicyList({ userId }: { userId: string }) {
             </tr></thead>
             <tbody className="divide-y">{query.data.rows.map(row => (
               <tr key={row.policy_key} className="align-top hover:bg-muted/30">
-                <td className="px-4 py-3 font-medium">{row.client_name || "Name unavailable"}<div className="text-xs text-muted-foreground">{row.product} {row.policy_number && " · " + row.policy_number.slice(-4)}</div></td>
+                <td className="px-4 py-3 font-medium">{row.client_name || "Name unavailable"}<div className="text-xs text-muted-foreground">{row.product} {row.policy_number && " · " + row.policy_number.slice(-4)}</div><OwnerRecord userId={userId} policyKey={row.policy_key} /></td>
                 <td className="px-4 py-3"><strong className="capitalize">{row.status_bucket.replaceAll("_", " ")}</strong><div>{row.status_raw}</div><small>{[row.close_reason, row.status_changed_on, row.lost_on && "Loss " + row.lost_on].filter(Boolean).join(" · ")}</small></td>
                 <td className="px-4 py-3">{row.agent_name || "—"}</td>
                 <td className="px-4 py-3 tabular-nums">{money(row.monthly_premium ?? row.deal?.monthly_premium ?? null)}<small className="block">{row.monthly_premium != null ? "Carrier" : row.deal && "Galaxy"}</small></td>
@@ -272,7 +328,7 @@ export function ChubbInventory() {
       ) : policies ? (
         <PolicyList key={user.id} userId={user.id} />
       ) : (
-        <ContactList key={user.id} userId={user.id} />
+        <ContactList key={user.id} userId={user.id} owner={allowed} />
       )}
     </section>
   );

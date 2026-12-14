@@ -105,24 +105,21 @@ function ContactList({ userId }: { userId: string }) {
         ) : data.rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">No contacts found on this page.</p>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border" aria-label="CHUBB imported contacts">
-            {data.rows.map((row) => {
-              const name = [row.first_name?.trim(), row.last_name?.trim()].filter(Boolean).join(" ") || "Name unavailable";
-              const location = [row.city?.trim(), row.state?.trim() ? stateLabel(row.state.trim().toUpperCase()) : null].filter(Boolean).join(", ");
-              return (
-                <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 px-4 py-3 hover:bg-muted/30">
-                  <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold text-foreground">{name}</p>
-                    {row.email && <p className="break-all text-sm text-muted-foreground">{row.email}</p>}
-                    {location ? <p className="text-sm text-muted-foreground">{location}</p> : null}
-                  </div>
-                  <span className="whitespace-nowrap text-sm tabular-nums text-foreground">
-                    {row.phone_digits ? formatPhoneDisplay(row.phone_digits) : "Phone unavailable"}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="overflow-x-auto rounded-lg border border-border/60">
+            <table className="w-full text-left text-sm" aria-label="CHUBB imported contacts">
+              <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground"><tr>
+                {["Name", "Phone", "Email", "Location"].map(label => <th key={label} scope="col" className="px-3 py-2">{label}</th>)}
+              </tr></thead>
+              <tbody>{data.rows.map(row => (
+                <tr key={row.id} className="border-t border-border/40 hover:bg-muted/30">
+                  <td className="px-3 py-2 font-medium">{[row.first_name, row.last_name].filter(Boolean).join(" ") || "Name unavailable"}</td>
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums">{row.phone_digits ? formatPhoneDisplay(row.phone_digits) : "—"}</td>
+                  <td className="px-3 py-2">{row.email || "—"}</td>
+                  <td className="px-3 py-2">{[row.city, row.state && stateLabel(row.state.trim().toUpperCase())].filter(Boolean).join(", ") || "—"}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         )}
         {data ? <LeadPagination page={page} pageSize={pageSize} total={data.count} onPageChange={setPage} label="CHUBB imported contacts" /> : null}
       </div>
@@ -139,7 +136,7 @@ function PolicyList({ userId }: { userId: string }) {
       let request = supabase
         .from("carrier_book_policies")
         .select(
-          "policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,annual_premium,face_amount,site_deal_id,site_match",
+          "policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,face_amount,site_deal_id,site_match",
           { count: "exact" },
         )
         .eq("carrier", "Chubb");

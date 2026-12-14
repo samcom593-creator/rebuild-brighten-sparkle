@@ -31,6 +31,12 @@ const STATE_NAMES: Record<string, string> = {
   VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
+/** The state name shown to agents, using the dialer's state code. */
+export function dialerStateName(state?: string | null): string {
+  const value = (state ?? "").trim();
+  return STATE_NAMES[value.toUpperCase()] ?? value;
+}
+
 /** Every state the dialer can hold a campaign for, in code order. */
 export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
 
@@ -175,6 +181,11 @@ export type DialerLead = {
   lead_id?: string; first_name?: string; last_name?: string; city?: string; state?: string; postal_code?: string;
   phone_number?: string; date_of_birth?: string; comments?: string; vendor_lead_code?: string; campaign?: string;
 };
+
+/** Keep contact notes while hiding the metadata prefix added by the list importer. */
+export function dialerContactNotes(comments?: string): string {
+  return (comments ?? "").replace(/^tier [ABCDF](?:; age \d+)?(?:; lead age days \d+)?(?=\s*(?:[;\r\n]|$))[;\s]*/i, "").trim();
+}
 
 export type DialerState = {
   dialer_user: string;
@@ -625,9 +636,8 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
   if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
-  if (row.leads === 1 && showCounts) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  const loaded = showCounts ? `${count(row.leads)} leads loaded in ${where}, ready to go.` : `Leads are loaded in ${where}, ready to go.`;
-  return { empty: true, text: `${loaded} Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.` };
+  const unavailable = `No calls are available right now in ${where}.`;
+  return { empty: true, text: showCounts ? `${unavailable} ${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded.` : unavailable };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };

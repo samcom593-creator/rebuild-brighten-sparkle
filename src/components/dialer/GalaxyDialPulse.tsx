@@ -14,7 +14,7 @@ const MOVE_NOTE_MS = 3 * 60_000;
  * live person), newest first, so a quiet minute reads as "it is working" and not "it is broken". Fixed height, so the
  * line under it never jumps when results arrive. Says so when the dialer moved them to another state (Sam 12-11).
  */
-export function GalaxyDialPulse({ campaign }: { campaign: string }) {
+export function GalaxyDialPulse({ campaign, showCounts = false }: { campaign: string; showCounts?: boolean }) {
   const run = useDialerEngine((s) => s.run);
   const pulse = useQuery({ queryKey: [...pulseKey(campaign), run?.userId], queryFn: () => loadPulse(campaign), refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
   const status = useDialerEngine((s) => s.callStatus);
@@ -32,16 +32,16 @@ export function GalaxyDialPulse({ campaign }: { campaign: string }) {
       ? `You’ve been ready for 30 seconds on ${campaignLabel(campaign)}. You’re still in line for the next call.`
       : quiet !== null && quiet > 180
         ? "Nothing dialed in the last 3 minutes. If you are on Ready, tap Fix my dialer."
-        : "Voicemails are hung up for you, so you only hear real people. Stay on Ready: the next call comes in by itself.";
+        : "The dialer screens for voicemail and routes the next available call to you.";
   return (
     <div className="gpl" role="status" aria-live="polite">
-      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{pulseSummary(d)}</p>
-      <ol className="gpl__row" aria-label="Last calls the dialer made for you, newest first">
+      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{showCounts ? pulseSummary(d) : "Dialer activity"}</p>
+      {showCounts ? <ol className="gpl__row" aria-label="Last calls the dialer made for you, newest first">
         {recent.map((e) => (
           <li key={`${e.at}-${e.k}`} className={`gpl__chip gpl__chip--${e.k}`}>{PULSE_LABEL[e.k] ?? e.k}</li>
         ))}
         {recent.length === 0 ? <li className="gpl__chip gpl__chip--na">Dialing…</li> : null}
-      </ol>
+      </ol> : null}
       <p className={moveNote && now - moveNote.at < MOVE_NOTE_MS ? "gpl__note gpl__note--moved" : "gpl__note"} title={note}>{note}</p>
     </div>
   );

@@ -1,3 +1,4 @@
+import { dialerStateName } from "@/lib/galaxyDialer";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Phone, PhoneCall, RotateCcw } from "lucide-react";
@@ -95,7 +96,7 @@ export function GalaxyDialPad({ onDial, dialing, now }: Props) {
             return (
               <li key={c.phone10}>
                 <button type="button" className={c.callback ? "gdp__person is-callback" : "gdp__person"} disabled={busy} onClick={() => void dial(c.phone10, name)} title={`Call ${name}`}>
-                  <span className="gdp__who"><b>{name}</b><small>{[c.state, formatPhoneDisplay(c.phone10), agoLabel(c.at, now)].filter(Boolean).join(" · ")}</small></span>
+                  <span className="gdp__who"><b>{name}</b><small>{[dialerStateName(c.state), formatPhoneDisplay(c.phone10), agoLabel(c.at, now)].filter(Boolean).join(" · ")}</small></span>
                   {(() => { const r = callResultLabel(c.status, c.talk_seconds); return <i className={`gdp__tag gdp__tag--${r.tone}`}>{r.text}</i>; })()}
                   <span className="gdp__go"><PhoneCall className="size-4" aria-hidden /></span>
                 </button>

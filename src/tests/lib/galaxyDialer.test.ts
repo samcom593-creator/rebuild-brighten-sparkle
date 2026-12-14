@@ -15,7 +15,7 @@ import {
   talkToday,
 } from "@/lib/galaxyDialer";
 import {
-  birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
+  birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, dialerStateName, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
 } from "@/lib/galaxyDialer";
 
 describe("galaxyDialer", () => {
@@ -254,6 +254,8 @@ describe("galaxyDialer lead card and script steps", () => {
   it("tells the agent what time it is for the lead", () => {
     const at = new Date("2026-12-09T19:00:00Z");
     expect(leadLocalTime("AZ", at)).toBe("12:00 PM");
+    expect(dialerStateName(" hi ")).toBe("Hawaii");
+    expect(leadLocalTime("HI", new Date("2026-12-13T23:00:00Z"))).toBe("1:00 PM");
     expect(leadLocalTime("oh", at)).toBe("2:00 PM");
     expect(leadLocalTime("ZZ", at)).toBeNull();
     expect(leadLocalTime(null, at)).toBeNull();
@@ -313,8 +315,8 @@ describe("galaxyDialer leads and seats", () => {
   it("says plainly when a campaign has nothing to dial", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
     expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
-    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST", true)).toEqual({ empty: true, text: "The only lead in Test line has already been called, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH", true)?.text).toBe("1,400 leads loaded in Ohio, ready to go. Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.");
+    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST", true)).toEqual({ empty: true, text: "No calls are available right now in Test line. 1 lead loaded." });
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH", true)?.text).toBe("No calls are available right now in Ohio. 1,400 leads loaded.");
   });
 
   it("never shows agents a lead count (Sam 12-12)", () => {
@@ -324,9 +326,9 @@ describe("galaxyDialer leads and seats", () => {
       { id: "GXTEST", on: true, leads: 1, ready: 0 },
       { id: "GXAZ", on: true, leads: 0, ready: 0 },
     ];
-    for (const c of cases) expect(leadsNote(fresh([c]), c.id)?.text.replace("8 AM to 7 PM", "")).not.toMatch(/\d/);
+    for (const c of cases) expect(leadsNote(fresh([c]), c.id)?.text).not.toMatch(/\d/);
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "Leads are loaded in Arizona and queued to ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")?.empty).toBe(true);
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")).toEqual({ empty: true, text: "No calls are available right now in Ohio." });
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {

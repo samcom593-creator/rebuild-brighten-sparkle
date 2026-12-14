@@ -1,3 +1,4 @@
+import { isSamEmail } from "@/lib/samOnly";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -191,7 +192,7 @@ export default function GalaxyDialerEngineHost() {
         key={`screen-${run.round}`}
         session={line}
         agentName={agentName}
-        leadsNote={leadsNote(leads.data, run.campaign, isAdmin)}
+        leadsNote={leadsNote(leads.data, run.campaign, isSamEmail(user?.email))}
         onRestart={restart}
         engineShown={shown}
         onToggleEngine={() => showEngine(!engineShown)}

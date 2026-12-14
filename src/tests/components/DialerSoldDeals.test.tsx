@@ -46,7 +46,7 @@ describe("Sold on the dialer, deal not posted", () => {
   it("lists an earlier Sold the server holds, prefilled for the deal form, with Not a sale", async () => {
     fx.rpc.mockImplementation(async (fn: string) => (fn === "galaxy_my_unposted_dialer_sales" ? { data: [DANIEL_ROW], error: null } : { data: { ok: true }, error: null }));
     renderPanel();
-    expect(await screen.findByText("Sold: Daniel Rogers · WI")).toBeInTheDocument();
+    expect(await screen.findByText("Sold: Daniel Rogers · Wisconsin")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Post the deal/ })).toBeInTheDocument();
     const d = lastDialogFor("Post the deal for Daniel");
     expect(d.autoOpen).toBe(false);
@@ -55,14 +55,14 @@ describe("Sold on the dialer, deal not posted", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Not a sale" }));
     await waitFor(() => expect(fx.rpc).toHaveBeenCalledWith("galaxy_dismiss_dialer_sale", { p_id: 1055, p_reason: "not_a_sale" }));
-    await waitFor(() => expect(screen.queryByText("Sold: Daniel Rogers · WI")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Sold: Daniel Rogers · Wisconsin")).toBeNull());
   });
 
   it("opens the form for the Sold just tapped, and keeps the row until the deal is saved", async () => {
     fx.rpc.mockImplementation(async (fn: string) => (fn === "galaxy_my_unposted_dialer_sales" ? { data: [], error: null } : { data: { ok: true }, error: null }));
     const fresh: SoldLead = { key: "6025550100", firstName: "Joe", lastName: "Hall", phone: "(602) 555-0100", dob: "1950-01-02", leadSource: "Veteran", state: "AZ", callLogId: null, soldAt: 1 };
     const { onDone, onAutoOpened } = renderPanel({ fresh: [fresh], autoOpenKey: fresh.key });
-    expect(await screen.findByText("Sold: Joe Hall · AZ")).toBeInTheDocument();
+    expect(await screen.findByText("Sold: Joe Hall · Arizona")).toBeInTheDocument();
     const d = lastDialogFor("Post the deal for Joe");
     expect(d.autoOpen).toBe(true);
     expect(d.initialDeal).toEqual({ leadSource: "Veteran" });
@@ -71,19 +71,19 @@ describe("Sold on the dialer, deal not posted", () => {
     expect(onAutoOpened).toHaveBeenCalled();
     // Closed without posting: the row stays.
     act(() => lastDialogFor("Post the deal for Joe").onOpenChange?.(false, { saved: false }));
-    expect(screen.getByText("Sold: Joe Hall · AZ")).toBeInTheDocument();
+    expect(screen.getByText("Sold: Joe Hall · Arizona")).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
     // Posted: the row goes.
     act(() => lastDialogFor("Post the deal for Joe").onOpenChange?.(true, { saved: false }));
     act(() => lastDialogFor("Post the deal for Joe").onOpenChange?.(false, { saved: true }));
     expect(onDone).toHaveBeenCalledWith("6025550100");
-    await waitFor(() => expect(screen.queryByText("Sold: Joe Hall · AZ")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Sold: Joe Hall · Arizona")).toBeNull());
   });
 
   it("tells the server a posted Sold is done, so a changed name or number does not bring it back", async () => {
     fx.rpc.mockImplementation(async (fn: string) => (fn === "galaxy_my_unposted_dialer_sales" ? { data: [DANIEL_ROW], error: null } : { data: { ok: true }, error: null }));
     renderPanel();
-    await screen.findByText("Sold: Daniel Rogers · WI");
+    await screen.findByText("Sold: Daniel Rogers · Wisconsin");
     act(() => lastDialogFor("Post the deal for Daniel").onOpenChange?.(true, { saved: false }));
     act(() => lastDialogFor("Post the deal for Daniel").onOpenChange?.(false, { saved: true }));
     await waitFor(() => expect(fx.rpc).toHaveBeenCalledWith("galaxy_dismiss_dialer_sale", { p_id: 1055, p_reason: "posted" }));

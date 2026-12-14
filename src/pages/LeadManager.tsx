@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
+import { ChubbInventory } from "@/components/leads/ChubbInventory";
 import { AccessSummary, AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { AgentDropBrief } from "@/components/leads/AgentDropBrief";
 import "@/components/leads/lead-manager.css";
@@ -420,6 +421,7 @@ function LeadWorkQueue() {
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
       <AccessSummary />
+      {isAdmin && <ChubbInventory />}
       <LeadUseReview />
       <LeadScoreboard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
@@ -809,6 +811,7 @@ function LeadAssignmentWorkspace() {
         subtitle="Choose a lead pool, set any filters, then send a pack to an agent’s My Leads."
       />
       <AccessSummary />
+      {isAdmin && <ChubbInventory />}
       <div className="flex flex-wrap gap-2">
         <Button asChild className="h-11"><a href="#drop-lead-pack">Go to drop form</a></Button>
         <Button asChild variant="outline" className="h-11"><Link to="/dashboard/lead-manager?view=work">Lead follow-up</Link></Button>

@@ -421,7 +421,6 @@ function LeadWorkQueue() {
       <PageHeader title="Lead follow-up" subtitle="Find assigned leads that still need a disposition and move them to an agent who can work them." />
       <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Manage lead assignments</Link></Button>
       <AccessSummary />
-      {isAdmin && <ChubbInventory />}
       <LeadUseReview />
       <LeadScoreboard onChange={() => {
         void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });

@@ -345,10 +345,10 @@ export function GalaxyDialerOwnerMenu() {
       </p>
       <ul className="gdm__stats" aria-label="The floor today">
         <li className={data.seats.some((s) => s.status === "incall") ? "is-live" : undefined}><b>{data.seats.filter((s) => s.status === "incall").length}</b><span>on a call</span></li>
-        <li title="Outbound attempts since midnight Eastern, including no answers and voicemail">
+        <li title="Outbound attempts since midnight Phoenix time, including no answers and voicemail">
           <b>{data.attempts?.dialed.toLocaleString("en-US") ?? "—"}</b><span>attempts today</span>
         </li>
-        <li title="Veterans outbound attempts since midnight Eastern">
+        <li title="Veterans outbound attempts since midnight Phoenix time">
           <b>{data.attempts?.veterans.toLocaleString("en-US") ?? "—"}</b><span>Veterans attempts</span>
         </li>
         <li><b>{data.seats.reduce((n, s) => n + s.calls_today, 0).toLocaleString("en-US")}</b><span>calls handled by agents</span></li>

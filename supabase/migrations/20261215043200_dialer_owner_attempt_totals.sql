@@ -23,11 +23,9 @@ begin
     group by 1
   )
   select jsonb_build_object(
-    'attempts', case when v_fresh and jsonb_typeof(snap.data->'pulse'->'today') = 'object'
-                  and (snap.taken_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date
-      then (select jsonb_build_object('dialed', coalesce(sum((v->>'dials')::bigint), 0),
-              'veterans', coalesce(sum((v->>'dials')::bigint) filter (where k ~ '^GX[A-Z]{2}VET$'), 0))
-            from jsonb_each(snap.data->'pulse'->'today') t(k, v))
+    'attempts', case when v_fresh
+                  and snap.data->'pulse'->>'owner_day' = ((now() at time zone 'America/Phoenix')::date)::text
+      then snap.data->'pulse'->'owner_attempts'
       else null end,
     'unseated_agents', coalesce((
       select jsonb_agg(jsonb_build_object('agent_id', a.id, 'name', coalesce(nullif(btrim(a.display_name), ''), a.agent_code),

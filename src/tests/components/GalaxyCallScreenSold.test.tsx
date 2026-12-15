@@ -3,6 +3,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import type { DialerState } from "@/lib/galaxyDialer";
 
 const fx = vi.hoisted(() => ({
@@ -47,9 +48,9 @@ const row = (status: DialerState["status"], at: string): DialerState => ({
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const ui = () => (
-    <QueryClientProvider client={client}>
+    <MemoryRouter><QueryClientProvider client={client}>
       <GalaxyCallScreen session={{ login: "tester", pass: "x" }} agentName="Sam" onRestart={() => {}} engineShown={false} onToggleEngine={() => {}} />
-    </QueryClientProvider>
+    </QueryClientProvider></MemoryRouter>
   );
   const r = render(ui());
   return { step: (status: DialerState["status"], at: string, callSeenAt: number | null) => {

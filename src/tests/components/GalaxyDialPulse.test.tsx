@@ -18,7 +18,7 @@ vi.mock("@/lib/galaxyDialerEngine", () => ({
   useDialerEngine: (select: (state: typeof engine) => unknown) => select(engine),
 }));
 
-it("shows voicemail skips to an agent without the owner inventory view", async () => {
+it("shows call attempts and voicemail skips to an agent without the owner inventory view", async () => {
   const at = Math.floor(Date.now() / 1000);
   loadPulse.mockResolvedValue({
     ok: true, campaign: "GXUSVET", vm: 3, dialed: 24,
@@ -32,7 +32,7 @@ it("shows voicemail skips to an agent without the owner inventory view", async (
   );
   const view = render(panel());
 
-  expect(await screen.findByText("3 voicemails skipped · last 10 min")).toBeVisible();
+  expect(await screen.findByText("24 attempts on this queue · 3 voicemails skipped · last 10 min")).toBeVisible();
   expect(screen.getByText("Voicemail skipped · dialing continues")).toBeVisible();
   expect(screen.queryByText(/24 called/)).not.toBeInTheDocument();
 

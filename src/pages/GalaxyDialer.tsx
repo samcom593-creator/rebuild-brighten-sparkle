@@ -219,7 +219,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {live ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} /> : null}
+      {live ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} noCallable={note?.empty} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
       {canSupervise ? (

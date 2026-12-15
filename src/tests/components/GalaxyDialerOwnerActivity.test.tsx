@@ -31,7 +31,7 @@ describe("Team dialer activity", () => {
       seats: [
         seat("Abram", { calls_today: 7, apps_today: 2, talks_today: 1, talks_5m_today: 0, callbacks_today: 1 }),
         seat("Zoey", { calls_today: 44, apps_today: 1, talks_today: 12, talks_5m_today: 5, callbacks_today: 4,
-          status: "ready", status_at: new Date(Date.now() - 90_000).toISOString() }),
+          status: "ready", status_at: new Date(Date.now() - 43 * 60_000).toISOString() }),
       ],
       unseated_agents: [{ agent_id: "agent-riley", name: "Riley", apps_today: 0, has_portal_login: false }],
     };
@@ -42,6 +42,7 @@ describe("Team dialer activity", () => {
     const rows = within(section).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Zoey");
     expect(rows[0]).toHaveTextContent("5 calls 5 min+");
+    expect(rows[0]).toHaveTextContent("Waiting for a call");
     expect(rows[0]).toHaveTextContent("4 callbacks");
     expect(anchor).toHaveAttribute("href", "/dashboard/recordings?view=team&seat=zoey");
     expect(screen.getByText("4,911")).toBeVisible();

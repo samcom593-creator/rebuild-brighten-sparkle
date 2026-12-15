@@ -65,10 +65,10 @@ begin
                         (select array_agg(distinct substr(c, 3, 2) order by substr(c, 3, 2)) from unnest(l.campaigns) c
                           where c ~ '^GX[A-Z]{2}([A-Z]{3})?$' and c <> 'GXTEST'),
                         a.license_states, '{}'::text[]) as states,
-               case when v_fresh and not exists (select 1 from jsonb_array_elements(coalesce(snap.data->'agents', '[]'::jsonb)) g
-                                                  where lower(g->>'user') = lower(l.dialer_user))
-                    then 'offline' else coalesce(st.status, 'offline') end as status,
-               st.status_at,
+               case when v_fresh and native.signed_in is null then 'offline'
+                    else coalesce(native.status, st.status, 'offline') end as status,
+               case when native.status is not null and native.status is distinct from st.status
+                    then null else st.status_at end as status_at,
                k.calls_today, k.talk_today, k.talks_today, k.talks_5m_today, coalesce(pa.apps, 0) as apps_today, k.sales_today, k.callbacks_today, k.cut_today
         from public.dialer_agent_logins l
         -- Today's calls in one pass: a "talk" is a conversation of a minute or more; "cut" is a call that ended with
@@ -87,6 +87,15 @@ begin
         left join public.profiles p on p.id = a.profile_id
         left join posted_apps pa on pa.agent_id = coalesce(a.canonical_agent_id, a.id)
         left join public.dialer_agent_state st on st.dialer_user = l.dialer_user
+        left join lateral (
+          select true as signed_in,
+                 case upper(g->>'status') when 'READY' then 'ready' when 'WAIT' then 'ready'
+                      when 'WAITING' then 'ready' when 'PAUSED' then 'paused'
+                      when 'INCALL' then 'incall' when 'DISPO' then 'dispo' end as status
+          from jsonb_array_elements(coalesce(snap.data->'agents', '[]'::jsonb)) g
+          where v_fresh and lower(g->>'user') = lower(l.dialer_user)
+          limit 1
+        ) native on true
         where l.user_id = uid or not exists (select 1 from public.user_roles r where r.user_id = l.user_id and r.role = 'admin')
       ) s), '[]'::jsonb)));
 end $function$;

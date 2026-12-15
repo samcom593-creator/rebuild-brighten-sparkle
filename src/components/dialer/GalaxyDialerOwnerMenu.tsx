@@ -389,7 +389,7 @@ export function GalaxyDialerOwnerMenu() {
                 <span className="gdm__today">{activityValue(row, "apps_today")} apps posted</span>
               </li>
             );
-            const state = seatNow(seat, now);
+            const state = seatNow(seat, now, data.fresh);
             const busy = move.isPending && move.variables?.user === seat.user_id;
             const owed = seat.can_switch ? dues.data?.seats.find((d) => d.user_id === seat.user_id) : undefined;
             const owedText = owed ? ownerDuesText(owed) : null;

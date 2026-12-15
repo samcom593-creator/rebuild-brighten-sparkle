@@ -713,12 +713,12 @@ export function noRealLeads(floor: DialerFloor | null | undefined): boolean {
 }
 
 /** What one agent is doing right now, in words. */
-export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" | "off"; text: string } {
+export function seatNow(seat: FloorSeat, now: number, freshFloor = false): { tone: "live" | "idle" | "off"; text: string } {
   if (!seat.on) return { tone: "off", text: "Seat off" };
   const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
   const clock = since === null ? "" : ` ${formatCallClock(since)}`;
   // A status the agent page stopped refreshing (closed laptop, lost tab) is not a live seat.
-  const stale = since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
+  const stale = !freshFloor && since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
   if (!stale && seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
   if (!stale && (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved")) return { tone: "live", text: "Wrapping up a call" };
   if (!stale && seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };

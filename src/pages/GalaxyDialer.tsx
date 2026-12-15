@@ -127,10 +127,12 @@ export default function GalaxyDialer() {
   // The dialer's own count of leads in this person's campaigns, refreshed each minute.
   const leads = useQuery({ queryKey: [...MY_DIALER_LEADS_KEY, user?.id], queryFn: loadMyDialerLeads, enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
   const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
-  // Until the agent picks, start on the line with the most leads ready to ring, then the most loaded.
+  // Prefer Veterans when the seat offers it. Use inventory to rank lines within that preference.
   const leadRows = leads.data?.ok ? leads.data.campaigns : [];
-  // The smart pool wins when the seat has it; the test line is never the default pick.
-  const best = campaigns.includes("GXPOOL") ? "GXPOOL" : [...campaigns].sort((a, b) => {
+  // Keep the smart pool available as a fallback and leave the test line last.
+  const veterans = campaigns.filter((id) => parseCampaign(id).type === "VET");
+  const defaults = veterans.length ? veterans : campaigns;
+  const best = defaults.includes("GXPOOL") ? "GXPOOL" : [...defaults].sort((a, b) => {
     if ((a === "GXTEST") !== (b === "GXTEST")) return a === "GXTEST" ? 1 : -1;
     const ra = leadRows.find((c) => c.id === a), rb = leadRows.find((c) => c.id === b);
     return ((rb?.on ? rb.ready : 0) - (ra?.on ? ra.ready : 0)) || ((rb?.on ? rb.leads : 0) - (ra?.on ? ra.leads : 0));
@@ -149,7 +151,7 @@ export default function GalaxyDialer() {
   // the state with the most real conversations per dial today for that type (then the most ready leads), and the
   // dialer host moves them to their next state after 10 quiet minutes.
   const pool = campaigns.includes("GXPOOL");
-  const agentPicks = !isAdmin && !pool;
+  const agentPicks = !isAdmin && (!pool || veterans.length > 0);
   const linesNow = useQuery({ queryKey: [...pulseKey(""), user?.id], queryFn: () => loadPulse(""), enabled: !!data?.ok && !pool, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
   const types = lineTypes(campaigns, LEAD_TYPE_CODES);
   const [leadType, setLeadType] = useState("");
@@ -158,7 +160,9 @@ export default function GalaxyDialer() {
   const ofType = (t: string) => campaigns.filter((id) => parseCampaign(id).type === t);
   const readyOf = (id: string) => { const r = leadRows.find((c) => c.id === id); return r?.on ? r.ready : 0; };
   const typeLeads = (t: string) => ofType(t).reduce((n, id) => { const r = leadRows.find((c) => c.id === id); return n + (r?.on ? r.leads : 0); }, 0);
-  const agentLine = curType ? (pickLine(curType, linesNow.data?.lines ?? []) ?? [...ofType(curType)].sort((a, b) => readyOf(b) - readyOf(a))[0]) : undefined;
+  const eligibleLines = ofType(curType);
+  const agentLine = curType ? (pickLine(curType, (linesNow.data?.lines ?? []).filter((line) => eligibleLines.includes(line.id)))
+    ?? [...eligibleLines].sort((a, b) => readyOf(b) - readyOf(a))[0]) : undefined;
   const myStates = lineStates(campaigns).map((st) => campaignLabel(`GX${st}`));
   const chosen = run?.campaign || (agentPicks ? agentLine : picked || best) || campaigns[0] || "";
   // One pick for the state, one for the lead type (campaigns are GX + state + type, see parseCampaign).

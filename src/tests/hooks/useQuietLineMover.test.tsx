@@ -91,3 +91,23 @@ it("honors a Pause request while the old line is still confirming logout", async
   expect(state().run?.campaign).toBe("GXOHVET");
   expect(mocks.send).toHaveBeenCalledExactlyOnceWith(line, { fn: "logout" });
 });
+
+it("tries a stocked assigned same-state pool after 45 quiet seconds and resumes only the login pause", async () => {
+  startVeterans();
+  const row = mocks.pulse.lines![0];
+  mocks.pulse.lines = [
+    { ...row, ready: 30, dials: 100, live: 1 },
+    { ...row, id: "GXKYFEX", ready: 999 },
+    { ...row, id: "GXOHGEN", ready: 600, drops: 1 },
+    { ...row, id: "GXOHFEX", ready: 100 },
+  ];
+  mountMover();
+  await act(() => vi.advanceTimersByTimeAsync(44_000));
+  expect(mocks.send).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(mocks.send).toHaveBeenCalledExactlyOnceWith(line, { fn: "logout" });
+  act(() => state().setCallStatus("offline"));
+  expect(state().run?.campaign).toBe("GXOHFEX");
+  act(() => state().setCallStatus("paused", true));
+  expect(mocks.send).toHaveBeenLastCalledWith(line, { fn: "resume" });
+});

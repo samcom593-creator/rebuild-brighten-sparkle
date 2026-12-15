@@ -83,3 +83,14 @@ describe("shared lines", () => {
     expect(lineTypes(["GXUSFEX", "GXUSVET", "GXTEST"], ["VET", "FEX"])).toEqual(["VET", "FEX"]);
   });
 });
+
+it("keeps the Veterans fallback inside assigned state lines and skips previously tried queues", () => {
+  const source = L("GXWIVET", { dials: 493, live: 16, dialed10: 46, live10: 1 });
+  const choose = (queues: DialLine[], tried: string[] = []) => moveTarget({
+    campaign: source.id, now: 45_000, readySince: 0, lines: [source, ...queues], tried,
+  });
+  expect(choose([L("GXWIGEN", { ready: 1595 }), L("GXWIFEX", { ready: 635 })])).toBe("GXWIFEX");
+  expect(choose([L("GXWIFEX")], ["GXWIFEX"])).toBeNull();
+  expect(choose([L("GXUSFEX"), L("GXTXGEN"), L("GXWIBEN"), L("GXWIFEX", { ready: 0 })])).toBeNull();
+  expect(choose([L("GXWIGEN", { on: false }), L("GXWIFEX", { dials: 100, live: 0 })])).toBeNull();
+});

@@ -88,7 +88,20 @@ export function moveTarget(args: { campaign: string; readySince: number; now: nu
   // Leave a stocked queue only for an assigned line with stronger recent evidence of reaching people.
   const candidates = !current.on || current.ready === 0 ? lines : lines.filter(l =>
     l.live10 > 0 && l.dialed10 > 0 && l.live10 / l.dialed10 > current.live10 / Math.max(1, current.dialed10));
-  return pickLine(type, candidates, [campaign, ...tried]);
+  const avoid = [campaign, ...tried];
+  const sameType = pickLine(type, candidates, avoid);
+  if (sameType || type !== "VET" || stateOf(campaign) === "US") return sameType;
+  // A one-state seat may have no other Veterans line. Try an assigned same-state
+  // alternative once, without treating an untested pool as a measured winner.
+  const dry = !current.on || current.ready === 0;
+  if (!dry && now - readySince < 45_000) return null;
+  const alternatives = lines.filter(l => stateOf(l.id) === stateOf(campaign) &&
+    ["FEX", "GEN"].includes(typeOf(l.id) ?? "") && l.on && l.ready > 0 &&
+    !avoid.includes(l.id) && l.drops === 0 &&
+    (dry || (l.dials === 0 && l.ready >= 20) || candidates.includes(l)));
+  // Break a cold-start tie in favor of the screened Final Expense queue.
+  return alternatives.sort((a, b) => lineScore(b) - lineScore(a) ||
+    Number(typeOf(b.id) === "FEX") - Number(typeOf(a.id) === "FEX") || b.ready - a.ready)[0]?.id ?? null;
 }
 
 /** The type part of a state line id (GXAZFEX -> FEX); null for the test and pool lines. */

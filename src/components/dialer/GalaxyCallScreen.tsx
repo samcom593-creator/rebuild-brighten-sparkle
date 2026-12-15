@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, CirclePause, CirclePlay, Coffee, PhoneMissed, Voicemail, Headphones, Loader2, LogOut, Mic, MicOff, Pause, Phone, PhoneCall, PhoneIncoming, PhoneOff, Search, Settings2, TriangleAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
@@ -771,16 +772,18 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         {savedOutcome && now - savedOutcome.at < 12_000 ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
         <div className={leadsNote?.empty ? "gcs__ring" : "gcs__ring gcs__ring--pulse"} aria-hidden><Phone className="size-10" /></div>
         {/* Sam, 2026-12-09: "im on 1 min still not 1 call". The campaign was empty and this screen kept saying it was dialing. */}
-        <h2 className="gcs__headline">{leadsNote?.empty ? "Nothing to dial" : "Dialing for you"}</h2>
+        <h2 className="gcs__headline">{leadsNote?.empty ? leadsNote.heading ?? "Nothing to dial" : "Dialing for you"}</h2>
         {leadsNote?.empty
           ? <p className="gcs__leads gcs__leads--empty" role="alert">{leadsNote.text}</p>
-          : <p className="gcs__sub">Stay on your headset. The next person who answers comes straight to you.</p>}
+          : <p className="gcs__sub">Keep your headset on. You can use the portal while the dialer runs.</p>}
         {leadsNote && !leadsNote.empty ? <p className="gcs__leads" role="status">{leadsNote.text}</p> : null}
         <p className="gcs__clock" aria-label="Time waiting">{formatCallClock(waitedSec)}</p>
         {callFirstBlock}
         <div className="gcs__row">
           <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
-          <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling} title="Pauses the dialer and opens recent calls"><Phone className="size-5" aria-hidden />Recent calls / dial a number</button>
+          <Link to="/dashboard/agent-pipeline" className="gcs__btn gcs__btn--ghost">My Pipeline · keep dialing</Link>
+          <Link to="/dashboard/recordings" className="gcs__btn gcs__btn--ghost">My calls</Link>
+          <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Phone className="size-5" aria-hidden />Pause to dial manually</button>
         </div>
       </div>
     );
@@ -951,8 +954,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     } else if (view === "ready") {
       line = (
         <>
-          <p className="gcs__mini-line"><i className="gcs__mini-dot gcs__mini-dot--wait" aria-hidden /><span>Dialing for you</span><span className="gcs__timer">{formatCallClock(waitedSec)}</span></p>
-          <p className="gcs__mini-note">Stay on your headset. The next person who answers comes straight to you.</p>
+          <p className="gcs__mini-line"><i className="gcs__mini-dot gcs__mini-dot--wait" aria-hidden /><span>{leadsNote?.empty ? leadsNote.heading ?? "Nothing to dial" : "Dialer stays on"}</span><span className="gcs__timer" aria-label="Time waiting">{formatCallClock(waitedSec)}</span></p>
+          <p className="gcs__mini-note">{leadsNote?.empty ? leadsNote.text : "Keep working here. The next answered call comes through this bar."}</p>
           <div className="gcs__mini-row">
             <button type="button" className="gcs__mini-btn" onClick={pauseCalling}><Pause className="size-4" aria-hidden />Pause</button>
             {open}

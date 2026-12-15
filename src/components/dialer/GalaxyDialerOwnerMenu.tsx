@@ -1,8 +1,9 @@
 import { useEffect, useState, type SyntheticEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat } from "@/lib/galaxyDialer";
+import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat, type UnseatedDialerAgent } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY } from "@/lib/galaxyDialerQueries";
@@ -117,6 +118,12 @@ function SeatToday({ seat }: { seat: FloorSeat }) {
         {seat.calls_today} {seat.calls_today === 1 ? "call" : "calls"} · {talkToday(seat.talk_today)} talk
         {day.perHour !== null ? <> · <b>{day.perHour}</b>/hr</> : null}
       </span>
+      <span className="gdm__daychips">
+        <em className="gdm__daychip gdm__daychip--plain">{seat.apps_today ?? "—"} apps</em>
+        <em className="gdm__daychip gdm__daychip--plain">{seat.talks_today ?? "—"} calls 1 min+</em>
+        <em className="gdm__daychip gdm__daychip--plain">{seat.talks_5m_today ?? "—"} calls 5 min+</em>
+        <em className="gdm__daychip gdm__daychip--plain">{seat.callbacks_today ?? "—"} callbacks</em>
+      </span>
       {day.split.length > 0 ? (
         <span
           className="gdm__split" role="img"
@@ -126,7 +133,7 @@ function SeatToday({ seat }: { seat: FloorSeat }) {
         </span>
       ) : null}
       {day.chips.length > 0 ? (
-        <span className="gdm__daychips">{day.chips.map((c) => <em key={c.text} className={`gdm__daychip gdm__daychip--${c.tone}`}>{c.text}</em>)}</span>
+        <span className="gdm__daychips">{day.chips.filter((c) => !/ of 1 min\+$|call-back.* set$/.test(c.text)).map((c) => <em key={c.text} className={`gdm__daychip gdm__daychip--${c.tone}`}>{c.text}</em>)}</span>
       ) : null}
     </div>
   );
@@ -173,6 +180,37 @@ function readFold(): Record<string, boolean> {
   try { return JSON.parse(window.localStorage.getItem(FOLD_KEY) ?? "{}") as Record<string, boolean>; } catch { return {}; }
 }
 
+const activitySorts = {
+  calls_today: "Calls handled",
+  apps_today: "Apps posted",
+  talks_today: "Calls 1 min+",
+  talks_5m_today: "Calls 5 min+",
+  callbacks_today: "Callbacks set",
+} as const;
+const activityPresence = {
+  all: "All agents",
+  ready: "Ready",
+  incall: "On a call",
+  paused: "Paused",
+  offline: "Offline",
+  "wait-60": "Waiting 1 min+",
+  "pause-10": "Paused 10 min+",
+  "no-calls": "No calls yet",
+  "no-seat": "Needs a seat",
+} as const;
+type ActivitySort = keyof typeof activitySorts;
+type ActivityPresence = keyof typeof activityPresence;
+type ActivityRow = { key: string; name: string; seat?: FloorSeat; agent?: UnseatedDialerAgent };
+function activityRows(seats: FloorSeat[], unseated: UnseatedDialerAgent[]): ActivityRow[] {
+  return [
+    ...seats.map((seat) => ({ key: seat.user_id, name: seat.name, seat })),
+    ...unseated.map((agent) => ({ key: agent.agent_id, name: agent.name, agent })),
+  ];
+}
+function activityValue(row: ActivityRow, key: ActivitySort): number {
+  return row.seat?.[key] ?? (key === "apps_today" ? row.agent?.apps_today ?? 0 : 0);
+}
+
 export function GalaxyDialerOwnerMenu() {
   const cache = useQueryClient();
   // Sam 12-10: "I switched the leads I want to dial, and it keeps saying I'm dialing Hawaii". A change here (his own seat's
@@ -216,6 +254,8 @@ export function GalaxyDialerOwnerMenu() {
   const [now, setNow] = useState(() => Date.now());
   // Sam 2026-12-10: 48 seats and no way to find one. Name or login, any part of it.
   const [find, setFind] = useState("");
+  const [sort, setSort] = useState<ActivitySort>("calls_today");
+  const [presence, setPresence] = useState<ActivityPresence>("all");
   // The smart pool line feeds every agent; switching it off takes a second tap.
   const [poolOffAsk, setPoolOffAsk] = useState(false);
   // Seats and leads fold away so the Live floor leads the menu; each remembers whether the owner left it open.
@@ -251,7 +291,23 @@ export function GalaxyDialerOwnerMenu() {
   const team = data.seats.filter((s) => s.can_switch);
   const others = data.seats.filter((s) => !s.can_switch);
   const needle = find.trim().toLowerCase();
-  const seatList = [...others, ...team].filter((s) => !needle || `${s.name} ${s.dialer_user} ${s.states.join(" ")}`.toLowerCase().includes(needle));
+  const roster = activityRows([...others, ...team], data.unseated_agents ?? []);
+  const signedIn = liveFloor(data.seats, now, data.fresh);
+  const longWaits = new Set(signedIn.filter((r) => r.group === "wait" && (r.since ?? 0) >= 60).map((r) => r.seat.user_id));
+  const longPauses = new Set(signedIn.filter((r) => r.group === "paused" && liveNeedsLook(r)).map((r) => r.seat.user_id));
+  const seatList = roster.filter((row) => {
+    const { seat, name } = row;
+    if (needle && !`${name} ${seat?.dialer_user ?? ""} ${seat?.states.join(" ") ?? ""}`.toLowerCase().includes(needle)) return false;
+    if (presence === "all") return true;
+    if (presence === "no-seat") return !seat;
+    if (presence === "no-calls") return activityValue(row, "calls_today") === 0;
+    if (presence === "wait-60") return Boolean(data.fresh && seat && longWaits.has(seat.user_id));
+    if (presence === "pause-10") return Boolean(data.fresh && seat && longPauses.has(seat.user_id));
+    return seat?.status === presence;
+  }).sort((a, b) => activityValue(b, sort) - activityValue(a, sort)
+    || activityValue(b, "apps_today") - activityValue(a, "apps_today") || a.name.localeCompare(b.name));
+  const readySeats = data.fresh ? roster.filter((r) => r.seat?.status === "ready").length : null;
+  const pausedSeats = data.fresh ? roster.filter((r) => r.seat?.status === "paused").length : null;
   const waiting = team.filter((s) => s.on && s.campaigns.length === 0 && !(poolLine && s.states.length > 0)).length;
   // One tile per state; inside it one chip per lead type. A state that is not split by type yet shows as one chip.
   const groups = new Map<string, FloorCampaign[]>();
@@ -289,7 +345,13 @@ export function GalaxyDialerOwnerMenu() {
       </p>
       <ul className="gdm__stats" aria-label="The floor today">
         <li className={data.seats.some((s) => s.status === "incall") ? "is-live" : undefined}><b>{data.seats.filter((s) => s.status === "incall").length}</b><span>on a call</span></li>
-        <li><b>{data.seats.reduce((n, s) => n + s.calls_today, 0).toLocaleString("en-US")}</b><span>calls today</span></li>
+        <li title="Outbound attempts since midnight Eastern, including no answers and voicemail">
+          <b>{data.attempts?.dialed.toLocaleString("en-US") ?? "—"}</b><span>attempts today</span>
+        </li>
+        <li title="Veterans outbound attempts since midnight Eastern">
+          <b>{data.attempts?.veterans.toLocaleString("en-US") ?? "—"}</b><span>Veterans attempts</span>
+        </li>
+        <li><b>{data.seats.reduce((n, s) => n + s.calls_today, 0).toLocaleString("en-US")}</b><span>calls handled by agents</span></li>
         <li><b>{data.seats.reduce((n, s) => n + (s.talks_today ?? 0), 0).toLocaleString("en-US")}</b><span>talks of 1 min+</span></li>
         <li className={data.seats.some((s) => (s.sales_today ?? 0) > 0) ? "is-live" : undefined}><b>{data.seats.reduce((n, s) => n + (s.sales_today ?? 0), 0)}</b><span>sales on the dialer</span></li>
       </ul>
@@ -300,19 +362,33 @@ export function GalaxyDialerOwnerMenu() {
         </p>
       ) : null}
 
-      <details className="gdm__fold" open={open.seats === true} onToggle={fold("seats")} aria-labelledby="gdm-team">
-        <summary><h3 id="gdm-team" className="gdm__h">Seats and switches<small>{team.filter((s) => s.on).length} of {team.length} seats on · tap to open, then On/Off per agent</small></h3></summary>
-        <input
-          type="search" className="gdm__find" value={find} onChange={(e) => setFind(e.target.value)}
-          placeholder={`Find an agent (${others.length + team.length})`} aria-label="Find an agent" autoComplete="off"
-        />
-        {seatList.length === 0 ? <p className="gdm__note">No one matches "{find.trim()}".</p> : null}
+      <details className="gdm__fold" open={open.seats !== false} onToggle={fold("seats")} aria-labelledby="gdm-team">
+        <summary><h3 id="gdm-team" className="gdm__h">Team activity<small>{roster.length} agents · {readySeats ?? "—"} Ready · {pausedSeats ?? "—"} paused · {team.filter((s) => s.on).length} switchable seats on</small></h3></summary>
+        <div className="gdm__activity-filters">
+          <input type="search" className="gdm__find" value={find} onChange={(e) => setFind(e.target.value)}
+            placeholder="Find an agent" aria-label="Find an agent" autoComplete="off" />
+          <label>Rank by <select value={sort} onChange={(e) => setSort(e.target.value as ActivitySort)}>
+            {Object.entries(activitySorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+          <label>Show <select value={presence} onChange={(e) => setPresence(e.target.value as ActivityPresence)}>
+            {Object.entries(activityPresence).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
+        </div>
+        {seatList.length === 0 ? <p className="gdm__note">No agents match these filters.</p> : null}
         <p className="gdm__legend" aria-hidden>
           <span><i className="gdm__split--talk" />Talking</span><span><i className="gdm__split--wait" />Waiting for a call</span>
           <span><i className="gdm__split--dispo" />Outcome step</span><span><i className="gdm__split--pause" />Paused</span>
         </p>
         <ul className="gdm__rows">
-          {seatList.map((seat) => {
+          {seatList.map((row) => {
+            const { seat } = row;
+            if (!seat) return (
+              <li key={row.key} className="gdm__row gdm__row--seat">
+                <b className="gdm__name">{row.name}</b>
+                <span className="gdm__fixed">{row.agent?.has_portal_login ? "Needs a dialer seat" : "Needs a portal login"}</span>
+                <span className="gdm__today">{activityValue(row, "apps_today")} apps posted</span>
+              </li>
+            );
             const state = seatNow(seat, now);
             const busy = move.isPending && move.variables?.user === seat.user_id;
             const owed = seat.can_switch ? dues.data?.seats.find((d) => d.user_id === seat.user_id) : undefined;
@@ -323,9 +399,10 @@ export function GalaxyDialerOwnerMenu() {
                   <b className="gdm__name">{seat.mine ? `${seat.name} (you)` : seat.name}</b>
                   {/* The owner sets states on every seat, his own and always-on ones included; only On/Off stays limited to switchable seats. */}
                   <SeatStates seat={seat} counts={pool.data?.counts} saving={pick.isPending && pick.variables?.user === seat.user_id} onSave={(picked, types) => pick.mutateAsync({ user: seat.user_id, states: picked, types })} />
+                  {seat.dialer_user ? <Link className="gdm__review" to={`/dashboard/recordings?view=team&seat=${encodeURIComponent(seat.dialer_user)}`} aria-label={`Review calls for ${seat.name}`}>Review calls</Link> : null}
                   {owedText ? <small className={`gdm__dues gdm__dues--${owedText.tone}`}>{owedText.text}</small> : null}
                 </div>
-                <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}</span>
+                <span className={`gdm__state gdm__state--${state.tone}`}>{state.text}{data.fresh && longPauses.has(seat.user_id) ? " · 10 min+" : ""}</span>
                 <SeatToday seat={seat} />
                 {seat.can_switch ? (
                   <button

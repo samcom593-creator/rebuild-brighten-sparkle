@@ -491,3 +491,10 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .galaxy-dialer__states { max-width: 30rem; margin: 0.35rem 0 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.75); }
 .galaxy-dialer__states b { color: #fff; }
 .gpl__note--moved { opacity: 1; font-weight: 800; color: #39f58f; }
+
+.gdm__activity-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.gdm__activity-filters .gdm__find { flex: 1 1 12rem; }
+.gdm__activity-filters label { display: flex; align-items: center; gap: .35rem; font-size: .8rem; }
+.gdm__activity-filters select { border: 1px solid currentColor; border-radius: .4rem; background: transparent; color: inherit; padding: .35rem; }
+.gdm__activity-filters option { background: hsl(350 40% 5%); color: #fff; }
+.gdm__review { font-size: .8rem; text-decoration: underline; text-underline-offset: .15em; }

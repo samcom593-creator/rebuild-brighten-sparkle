@@ -687,12 +687,15 @@ export function seatDay(seat: FloorSeat): { perHour: number | null; signedIn: nu
   return { perHour, signedIn, split, chips };
 }
 export type UnseatedDialerAgent = { agent_id: string; name: string; apps_today: number; has_portal_login: boolean };
+export type PickupCounts = { attempts?: number; live?: number; vm?: number; na?: number; bad?: number; drop?: number; other?: number };
+export type PickupDay = { day: string; total: PickupCounts; hours: Record<string, PickupCounts>; queues: Record<string, PickupCounts> };
 export type DialerFloor = {
   taken_at: string | null;
   fresh: boolean;
   campaigns: FloorCampaign[];
   seats: FloorSeat[];
   attempts?: { dialed: number; veterans: number } | null;
+  pickup?: Record<string, PickupDay> | null;
   unseated_agents?: UnseatedDialerAgent[];
 };
 

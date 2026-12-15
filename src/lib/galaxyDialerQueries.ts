@@ -1,3 +1,4 @@
+import type { DialerFloor } from "@/lib/galaxyDialer";
 import { supabase } from "@/integrations/supabase/client";
 import type { DialerSession, MyDialerLeads } from "@/lib/galaxyDialer";
 import type { DialPulse } from "@/lib/galaxyDialPulse";
@@ -36,4 +37,12 @@ export async function loadPulse(campaign: string): Promise<DialPulse> {
   const { data, error } = await client.rpc("galaxy_my_dial_pulse", { p_campaign: campaign || null });
   if (error) throw new Error(error.message);
   return (data ?? { ok: false }) as DialPulse;
+}
+
+export const OWNER_DIALER_FLOOR_KEY = ["galaxy-dialer", "floor"] as const;
+
+export async function loadOwnerDialerFloor(): Promise<DialerFloor> {
+  const { data, error } = await client.rpc("galaxy_owner_dialer_floor");
+  if (error) throw new Error(error.message);
+  return data as DialerFloor;
 }

@@ -6,12 +6,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat, type UnseatedDialerAgent } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
-import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY } from "@/lib/galaxyDialerQueries";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, OWNER_DIALER_FLOOR_KEY, loadOwnerDialerFloor } from "@/lib/galaxyDialerQueries";
+import { VeteransPickupReport } from "@/components/dialer/VeteransPickupReport";
 import "@/styles/galaxy-dialer-more.css";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as { rpc: Rpc };
-const KEY = ["galaxy-dialer", "floor"];
+const KEY = OWNER_DIALER_FLOOR_KEY;
 
 async function call(fn: string, args?: Record<string, unknown>): Promise<DialerFloor> {
   const { data, error } = await client.rpc(fn, args);
@@ -219,7 +220,7 @@ export function GalaxyDialerOwnerMenu() {
     void cache.invalidateQueries({ queryKey: DIALER_SESSION_KEY });
     void cache.invalidateQueries({ queryKey: MY_DIALER_LEADS_KEY });
   };
-  const floor = useQuery({ queryKey: KEY, queryFn: () => call("galaxy_owner_dialer_floor"), refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
+  const floor = useQuery({ queryKey: KEY, queryFn: loadOwnerDialerFloor, refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
   const move = useMutation({
     mutationFn: (seat: { user: string; on: boolean }) => call("galaxy_owner_dialer_seat", { p_user_id: seat.user, p_on: seat.on }),
     onMutate: () => cache.cancelQueries({ queryKey: KEY }),
@@ -355,6 +356,7 @@ export function GalaxyDialerOwnerMenu() {
         <li><b>{data.seats.reduce((n, s) => n + (s.talks_today ?? 0), 0).toLocaleString("en-US")}</b><span>talks of 1 min+</span></li>
         <li className={data.seats.some((s) => (s.sales_today ?? 0) > 0) ? "is-live" : undefined}><b>{data.seats.reduce((n, s) => n + (s.sales_today ?? 0), 0)}</b><span>sales on the dialer</span></li>
       </ul>
+      <VeteransPickupReport reports={data.pickup} waitsOverMinute={data.fresh ? longWaits.size : null} />
       <LiveFloor seats={data.seats} now={now} fresh={data.fresh} />
       {noRealLeads(data) ? (
         <p className="gdm__flag" role="status">

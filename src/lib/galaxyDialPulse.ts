@@ -85,11 +85,19 @@ export function moveTarget(args: { campaign: string; readySince: number; now: nu
   const current = lines.find(l => l.id === campaign);
   const type = typeOf(campaign);
   if (!current || !type || now - readySince < QUIET_MOVE_MS) return null;
+  if (isStatePool(campaign) && (!current.on || current.ready === 0)) {
+    const stocked = lines.filter(l => isStatePool(l.id) && l.on && l.ready > 0);
+    const ordinary = stocked.filter(l => typeOf(l.id) !== "BEN");
+    const eligible = (ordinary.length ? ordinary : stocked).filter(l => !tried.includes(l.id));
+    return pickLine(type, eligible) ?? eligible.sort((a, b) =>
+      Number(typeOf(b.id) === "VET") - Number(typeOf(a.id) === "VET") ||
+      lineScore(b) - lineScore(a) || b.ready - a.ready)[0]?.id ?? null;
+  }
   // Leave a stocked queue only for an assigned line with stronger recent evidence of reaching people.
   const candidates = !current.on || current.ready === 0 ? lines : lines.filter(l =>
     l.live10 > 0 && l.dialed10 > 0 && l.live10 / l.dialed10 > current.live10 / Math.max(1, current.dialed10));
   const avoid = [campaign, ...tried];
-  const sameType = pickLine(type, candidates, avoid);
+  const sameType = pickLine(type, isStatePool(campaign) ? candidates.filter(l => isStatePool(l.id)) : candidates, avoid);
   if (sameType || type !== "VET" || stateOf(campaign) === "US") return sameType;
   // A one-state seat may have no other Veterans line. Try an assigned same-state
   // alternative once, without treating an untested pool as a measured winner.
@@ -106,6 +114,7 @@ export function moveTarget(args: { campaign: string; readySince: number; now: nu
 
 /** The type part of a state line id (GXAZFEX -> FEX); null for the test and pool lines. */
 export const lineType = typeOf;
+export const isStatePool = (id: string) => /^GX(?!US)[A-Z]{2}(VET|FEX|GEN|BEN)$/.test(id);
 
 /**
  * When the agent's current quiet stretch began: the later of Start, the moment they last went Ready (after a call or a

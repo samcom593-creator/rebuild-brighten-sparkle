@@ -131,7 +131,11 @@ export default function GalaxyDialer() {
   const leadRows = leads.data?.ok ? leads.data.campaigns : [];
   // Keep the smart pool available as a fallback and leave the test line last.
   const veterans = campaigns.filter((id) => parseCampaign(id).type === "VET");
-  const defaults = veterans.length ? veterans : campaigns;
+  const stocked = campaigns.filter(id => leadRows.some(c => c.id === id && c.on && c.ready > 0));
+  const ordinary = stocked.filter(id => ["VET", "GEN", "FEX"].includes(parseCampaign(id).type ?? ""));
+  const readyVets = veterans.filter(id => stocked.includes(id));
+  const defaults = readyVets.length ? readyVets : ordinary.length ? ordinary :
+    stocked.length ? stocked : veterans.length ? veterans : campaigns;
   const best = defaults.includes("GXPOOL") ? "GXPOOL" : [...defaults].sort((a, b) => {
     if ((a === "GXTEST") !== (b === "GXTEST")) return a === "GXTEST" ? 1 : -1;
     const ra = leadRows.find((c) => c.id === a), rb = leadRows.find((c) => c.id === b);

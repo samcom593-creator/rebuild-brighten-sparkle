@@ -20,21 +20,6 @@
   background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.5) 55%, transparent);
 }
 
-.lm-step {
-  display: inline-flex;
-  height: 1.75rem;
-  width: 1.75rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  font-size: 0.8rem;
-  font-weight: 800;
-  color: hsl(0 0% 100%);
-  background: linear-gradient(160deg, hsl(var(--primary)), hsl(356 80% 42%));
-  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.18), 0 4px 14px hsl(var(--primary) / 0.35);
-}
-
 /* Small coloured counts and states. */
 .lm-pill {
   display: inline-flex;
@@ -53,28 +38,6 @@
 .lm-pill--quiet { color: hsl(var(--muted-foreground)); background: hsl(var(--muted) / 0.5); }
 .lm-dot { height: 0.45rem; width: 0.45rem; border-radius: 9999px; background: currentColor; }
 .lm-pill--on .lm-dot { box-shadow: 0 0 8px currentColor; animation: lm-pulse 2.2s ease-in-out infinite; }
-
-/* Big filter tiles at the top of the switchboard. */
-.lm-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  border-radius: 0.9rem;
-  border: 1px solid hsl(var(--border) / 0.7);
-  padding: 0.75rem 0.9rem;
-  text-align: left;
-  background: hsl(var(--card));
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-.lm-stat:hover { transform: translateY(-2px); }
-.lm-stat strong { font-size: 1.75rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
-.lm-stat span { font-size: 0.78rem; color: hsl(var(--muted-foreground)); }
-.lm-stat--on strong { color: hsl(145 90% 52%); }
-.lm-stat--off strong { color: hsl(356 92% 64%); }
-.lm-stat--warn strong { color: hsl(18 95% 60%); }
-.lm-stat--all strong { color: hsl(var(--foreground)); }
-.lm-stat[aria-pressed="true"] { border-color: hsl(var(--primary)); background: hsl(var(--primary) / 0.1); box-shadow: 0 0 0 1px hsl(var(--primary) / 0.5); }
 
 /* One person on the switchboard. The left edge says their state at a glance. */
 .lm-row {
@@ -132,40 +95,6 @@
 .lm-details[open] > summary { color: hsl(var(--foreground)); }
 
 /* Pool tiles: one big number, a coloured bar for the mix, nothing else. */
-.lm-pool {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  border-radius: 1rem;
-  border: 1px solid hsl(var(--border) / 0.7);
-  padding: 0.9rem;
-  text-align: left;
-  background: radial-gradient(120% 100% at 100% 0%, hsl(var(--lm-pool) / 0.16), transparent 60%), hsl(var(--card));
-  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-.lm-pool:hover { transform: translateY(-2px); }
-.lm-pool[aria-pressed="true"] { border-color: hsl(var(--lm-pool)); box-shadow: 0 0 0 1px hsl(var(--lm-pool) / 0.6), 0 10px 30px hsl(var(--lm-pool) / 0.22); }
-.lm-pool__icon {
-  display: inline-flex; height: 2rem; width: 2rem; align-items: center; justify-content: center; border-radius: 0.6rem;
-  color: hsl(var(--lm-pool)); background: hsl(var(--lm-pool) / 0.15);
-}
-.lm-pool__total { font-size: 1.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.lm-pool[aria-pressed="true"] .lm-pool__total { color: hsl(var(--lm-pool)); }
-
-.lm-tierbar { display: flex; height: 0.45rem; width: 100%; gap: 2px; overflow: hidden; border-radius: 9999px; background: hsl(var(--muted) / 0.4); }
-.lm-tierbar > span { height: 100%; transform-origin: left; animation: lm-grow 0.7s cubic-bezier(.2,.8,.2,1) both; }
-.lm-tier--S { background: hsl(var(--primary)); }
-.lm-tier--pos { background: hsl(280 80% 65%); }
-.lm-tier--A { background: hsl(145 90% 47%); }
-.lm-tier--B { background: hsl(210 90% 60%); }
-.lm-tier--F { background: hsl(188 85% 50%); }
-.lm-tier--C { background: hsl(18 95% 58%); }
-.lm-tier--D { background: hsl(356 70% 50%); }
-.lm-tierkey { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; font-size: 0.7rem; color: hsl(var(--muted-foreground)); }
-.lm-tierkey i { display: inline-block; height: 0.5rem; width: 0.5rem; margin-right: 0.25rem; border-radius: 2px; vertical-align: middle; }
 
 /* "N left" on the agent chips. */
 .lm-left { margin-left: 0.4rem; border-radius: 9999px; padding: 0.05rem 0.45rem; font-size: 0.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -173,12 +102,9 @@
 .lm-left--none { color: hsl(356 92% 70%); background: hsl(var(--primary) / 0.14); }
 
 @keyframes lm-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes lm-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes lm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) {
-  .lm-row, .lm-tierbar > span, .lm-pill--on .lm-dot { animation: none; }
-  .lm-stat, .lm-pool { transition: none; }
-  .lm-stat:hover, .lm-pool:hover { transform: none; }
+  .lm-row, .lm-pill--on .lm-dot { animation: none; }
 }
 
 /* Held agents in the picker and the one-tap "turn back on" panel (Sam 2026-12-10: search and add every agent). */
@@ -188,3 +114,91 @@
 /* Lead-type shortcuts: one tap opens the right pool with that type already picked. */
 .lm-types { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .lm-types small { margin-left: 0.35rem; font-size: 0.72rem; font-weight: 700; opacity: 0.75; font-variant-numeric: tabular-nums; }
+
+.lm-view-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid hsl(var(--border));
+  padding-bottom: 0.375rem;
+}
+
+.lm-view-nav :is(a, button) {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.lm-view-nav :is(a, button):hover {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+}
+
+.lm-view-nav :is([aria-current="page"], [aria-pressed="true"]) {
+  color: hsl(var(--foreground));
+  background: hsl(var(--primary) / 0.16);
+  box-shadow: inset 0 -2px hsl(var(--primary));
+}
+
+.lm-view-nav--secondary { border-bottom: 0; padding-bottom: 0; }
+.lm-view-nav--secondary small { font-variant-numeric: tabular-nums; }
+
+.lm-assignment[hidden] { display: none; }
+.lm-assignment { display: grid; gap: 0.75rem; }
+.lm-drop-panel { align-self: start; }
+.lm-filter-jump { display: inline-flex; }
+.lm-filter-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lm-filter-grid > * { min-width: 0; }
+.lm-pack-sizes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.25rem; width: 100%; }
+.lm-pack-sizes button { min-width: 0; padding-inline: 0.25rem; }
+.lm-disclosure {
+  cursor: pointer;
+  min-height: 2.75rem;
+  padding-block: 0.7rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+}
+
+.lm-pool-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  background: hsl(var(--card));
+  text-align: left;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.lm-pool-choice:hover { background: hsl(var(--accent)); }
+.lm-pool-choice[aria-pressed="true"] {
+  border-color: hsl(var(--primary) / 0.7);
+  background: hsl(var(--primary) / 0.12);
+}
+.lm-pool-choice small { color: hsl(var(--muted-foreground)); }
+
+.lm-workspace { container-type: inline-size; }
+
+@container (min-width: 48rem) {
+  .lm-assignment { grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem); }
+  .lm-drop-panel { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
+  .lm-filter-panel { grid-column: 1; }
+  .lm-filter-jump { display: none; }
+  .lm-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .lm-view-nav :is(a, button) { padding-inline: 0.5rem; font-size: 0.8125rem; }
+  .lm-view-nav--primary { flex-wrap: nowrap; gap: 0.125rem; overflow-x: auto; }
+  .lm-view-nav--primary a { padding-inline: 0.25rem; white-space: nowrap; }
+}

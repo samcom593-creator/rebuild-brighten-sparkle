@@ -174,6 +174,7 @@ export default function GalaxyDialer() {
   const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
   const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
   const note = leadsNote(leads.data, chosen, showInventory);
+  const ownerTestSeat = isAdmin && campaigns.length === 1 && campaigns[0] === "GXTEST";
 
   const checkReach = () => {
     setReach("checking");
@@ -218,7 +219,7 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {live ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} /> : null}
+      {live ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} noCallable={note?.empty} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
       {canSupervise ? (
@@ -291,7 +292,12 @@ export default function GalaxyDialer() {
             <p className="galaxy-dialer__sub">{data.referral_only ? "Referral calls only. Use Flip deal to send the client to a contracted writer." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
             {data.referral_only && <Link className="galaxy-dialer__calls-link" to="/dashboard/agent-pipeline">Open My Pipeline to flip a deal</Link>}
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
-            {note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
+            {ownerTestSeat ? (
+              <div className="galaxy-dialer__leads" role="status">
+                <p>Your personal seat is assigned to the test line. The team's Veterans leads and call activity are under Team and leads.</p>
+                <button type="button" className="galaxy-dialer__calls-link" onClick={() => setMenuOpen(true)}>View team queues</button>
+              </div>
+            ) : note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
             <GalaxyDialerDues />
             {showInventory ? <GalaxyMyNumbers /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>

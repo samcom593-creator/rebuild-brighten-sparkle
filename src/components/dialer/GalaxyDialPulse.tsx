@@ -14,7 +14,9 @@ const MOVE_NOTE_MS = 3 * 60_000;
  * live person), newest first, so a quiet minute reads as "it is working" and not "it is broken". Fixed height, so the
  * line under it never jumps when results arrive. Says so when the dialer moved them to another state (Sam 12-11).
  */
-export function GalaxyDialPulse({ campaign, showCounts = false }: { campaign: string; showCounts?: boolean }) {
+export function GalaxyDialPulse({ campaign, showCounts = false, noCallable = false }: {
+  campaign: string; showCounts?: boolean; noCallable?: boolean;
+}) {
   const run = useDialerEngine((s) => s.run);
   const pulse = useQuery({ queryKey: [...pulseKey(campaign), run?.userId], queryFn: () => loadPulse(campaign), refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
   const status = useDialerEngine((s) => s.callStatus);
@@ -27,7 +29,15 @@ export function GalaxyDialPulse({ campaign, showCounts = false }: { campaign: st
   const recent = (d?.ok ? d.recent ?? [] : []).slice(0, 10);
   const lastVoicemail = recent.find((event) => event.k === "vm");
   const stuck = !!run && status === "ready" && now - readySinceOf(run.at, statusAt, d?.recent) >= QUIET_MOVE_MS;
-  const note = moveNote && now - moveNote.at < MOVE_NOTE_MS
+  const activeMoveNote = moveNote && now - moveNote.at < MOVE_NOTE_MS;
+  const attempts = d?.ok && d.campaign === campaign ? d.dialed ?? 0 : null;
+  const summary = showCounts && attempts
+    ? pulseSummary(d)
+    : attempts !== null ? `${attempts} ${attempts === 1 ? "attempt" : "attempts"} on this queue · ${voicemailSummary(d)}`
+    : pulse.isError ? "Recent dialer activity unavailable" : "Checking this queue's activity";
+  const note = noCallable
+    ? "No leads are callable in this queue right now."
+    : activeMoveNote
     ? moveNote.text
     : stuck
       ? `You’ve been ready for 30 seconds on ${campaignLabel(campaign)}. You’re still in line for the next call.`
@@ -36,12 +46,12 @@ export function GalaxyDialPulse({ campaign, showCounts = false }: { campaign: st
         : "The dialer screens for voicemail and routes the next available call to you.";
   return (
     <div className="gpl" role="status" aria-live="polite">
-      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{showCounts ? pulseSummary(d) : voicemailSummary(d)}</p>
+      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{summary}</p>
       {showCounts ? <ol className="gpl__row" aria-label="Last calls the dialer made for you, newest first">
         {recent.map((e) => (
           <li key={`${e.at}-${e.k}`} className={`gpl__chip gpl__chip--${e.k}`}>{PULSE_LABEL[e.k] ?? e.k}</li>
         ))}
-        {recent.length === 0 ? <li className="gpl__chip gpl__chip--na">Dialing…</li> : null}
+        {recent.length === 0 && attempts === 0 ? <li className="gpl__chip gpl__chip--na">No recent attempts</li> : null}
       </ol> : lastVoicemail ? (
         <div className="gpl__row">
           <span key={lastVoicemail.at} className="gpl__chip gpl__chip--vm">
@@ -49,7 +59,7 @@ export function GalaxyDialPulse({ campaign, showCounts = false }: { campaign: st
           </span>
         </div>
       ) : null}
-      <p className={moveNote && now - moveNote.at < MOVE_NOTE_MS ? "gpl__note gpl__note--moved" : "gpl__note"} title={note}>{note}</p>
+      <p className={!noCallable && activeMoveNote ? "gpl__note gpl__note--moved" : "gpl__note"} title={note}>{note}</p>
     </div>
   );
 }

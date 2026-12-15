@@ -621,7 +621,7 @@ export function heardObjections(notes: string, objections: ObjectionRow[]): Obje
 /** Leads in one of the caller's campaigns. `ready` = the dialer could call them right now. */
 export type CampaignLeads = { id: string; on: boolean; leads: number; ready: number };
 export type MyDialerLeads = { ok: false } | { ok: true; taken_at: string | null; fresh: boolean; campaigns: CampaignLeads[] };
-export type LeadsNote = { empty: boolean; text: string };
+export type LeadsNote = { empty: boolean; text: string; heading?: string };
 
 const count = (n: number) => n.toLocaleString("en-US");
 
@@ -638,8 +638,8 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
   if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
-  const unavailable = `No calls are available right now in ${where}.`;
-  return { empty: true, text: showCounts ? `${unavailable} ${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded.` : unavailable };
+  const loaded = showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead is" : "leads are"} loaded` : "Leads are loaded";
+  return { empty: true, heading: "Leads loaded · none callable yet", text: `${loaded} in ${where}. None can be dialed right now. Check local calling hours or your other assigned queues.` };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
@@ -648,7 +648,7 @@ export type FloorSeat = {
   campaigns: string[]; states: string[]; states_by_owner?: boolean; types?: string[] | null; status: string; status_at: string | null;
   calls_today: number; talk_today: number; access_sent_at: string | null;
   /** Today's call log: talks of a minute or more, sales, call-backs set, calls cut off with no outcome. */
-  talks_today?: number; sales_today?: number; callbacks_today?: number; cut_today?: number;
+  talks_today?: number; talks_5m_today?: number; apps_today?: number; sales_today?: number; callbacks_today?: number; cut_today?: number;
   /** The dialer's own split of today, in seconds (floor-snapshot.py, refreshed each minute). */
   time_today?: SeatTime | null;
 };
@@ -686,7 +686,15 @@ export function seatDay(seat: FloorSeat): { perHour: number | null; signedIn: nu
   }
   return { perHour, signedIn, split, chips };
 }
-export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };
+export type UnseatedDialerAgent = { agent_id: string; name: string; apps_today: number; has_portal_login: boolean };
+export type DialerFloor = {
+  taken_at: string | null;
+  fresh: boolean;
+  campaigns: FloorCampaign[];
+  seats: FloorSeat[];
+  attempts?: { dialed: number; veterans: number } | null;
+  unseated_agents?: UnseatedDialerAgent[];
+};
 
 /** One state's line in the owner's menu. */
 export function campaignStanding(c: FloorCampaign): { tone: "live" | "idle" | "off"; text: string } {
@@ -705,12 +713,12 @@ export function noRealLeads(floor: DialerFloor | null | undefined): boolean {
 }
 
 /** What one agent is doing right now, in words. */
-export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" | "off"; text: string } {
+export function seatNow(seat: FloorSeat, now: number, freshFloor = false): { tone: "live" | "idle" | "off"; text: string } {
   if (!seat.on) return { tone: "off", text: "Seat off" };
   const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
   const clock = since === null ? "" : ` ${formatCallClock(since)}`;
   // A status the agent page stopped refreshing (closed laptop, lost tab) is not a live seat.
-  const stale = since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
+  const stale = !freshFloor && since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
   if (!stale && seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
   if (!stale && (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved")) return { tone: "live", text: "Wrapping up a call" };
   if (!stale && seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };

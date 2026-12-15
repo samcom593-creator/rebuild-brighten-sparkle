@@ -315,8 +315,8 @@ describe("galaxyDialer leads and seats", () => {
   it("says plainly when a campaign has nothing to dial", () => {
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
     expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
-    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST", true)).toEqual({ empty: true, text: "No calls are available right now in Test line. 1 lead loaded." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH", true)?.text).toBe("No calls are available right now in Ohio. 1,400 leads loaded.");
+    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST", true)).toEqual({ empty: true, heading: "Leads loaded · none callable yet", text: "1 lead is loaded in Test line. None can be dialed right now. Check local calling hours or your other assigned queues." });
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH", true)?.text).toBe("1,400 leads are loaded in Ohio. None can be dialed right now. Check local calling hours or your other assigned queues.");
   });
 
   it("never shows agents a lead count (Sam 12-12)", () => {
@@ -328,7 +328,7 @@ describe("galaxyDialer leads and seats", () => {
     ];
     for (const c of cases) expect(leadsNote(fresh([c]), c.id)?.text).not.toMatch(/\d/);
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "Leads are loaded in Arizona and queued to ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")).toEqual({ empty: true, text: "No calls are available right now in Ohio." });
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")).toEqual({ empty: true, heading: "Leads loaded · none callable yet", text: "Leads are loaded in Ohio. None can be dialed right now. Check local calling hours or your other assigned queues." });
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {

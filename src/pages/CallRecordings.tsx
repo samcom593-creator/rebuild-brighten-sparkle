@@ -52,7 +52,7 @@ const clientOf = (r: RecordingRow) => [r.lead_first_name, r.lead_last_name].map(
 
 const PAGE = 60;
 
-async function fetchPage(view: View, before: string | null): Promise<RecordingRow[]> {
+async function fetchPage(view: string, before: string | null): Promise<RecordingRow[]> {
   const { data, error } = await looseSupabase.rpc<RecordingRow[]>("call_recordings_list", { p_view: view, p_limit: PAGE, p_before: before });
   if (error) throw error;
   return data ?? [];
@@ -69,17 +69,20 @@ export default function CallRecordings() {
   // Sam 12-10: only he opens other people's calls; everyone else sees their own.
   const owner = isSamEmail(user?.email);
   const view: View = owner && params.get("view") === "team" ? "team" : "mine";
+  const requestedSeat = (params.get("seat") ?? "").toLowerCase();
+  const seat = view === "team" && /^[a-z0-9_.-]{1,64}$/.test(requestedSeat) ? requestedSeat : null;
+  const recordingScope = seat ? `team:${seat}` : view;
   usePageTitle(view === "team" ? "Team recordings" : "My recordings");
   const [search, setSearch] = useState("");
   const target = params.get("call");
   const targetTime = Date.parse(params.get("at") ?? "");
   const before = target && Number.isFinite(targetTime) ? new Date(targetTime + 1).toISOString() : null;
   const q = useInfiniteQuery({
-    queryKey: ["call-recordings", user?.id, view, before],
+    queryKey: ["call-recordings", user?.id, recordingScope, before],
     enabled: !!user,
     refetchInterval: 30_000,
     initialPageParam: before,
-    queryFn: ({ pageParam }) => fetchPage(view, pageParam),
+    queryFn: ({ pageParam }) => fetchPage(recordingScope, pageParam),
     getNextPageParam: (last) => (last.length < PAGE ? undefined : last[last.length - 1]?.call_started_at ?? undefined),
   });
   const rows = useMemo(() => {
@@ -121,6 +124,13 @@ export default function CallRecordings() {
         </div>
       </div>
 
+      {seat ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span>Recordings for <strong>{seat}</strong></span>
+          <Link to="/dashboard/recordings?view=team" className="font-semibold text-primary">All team recordings</Link>
+        </div>
+      ) : null}
+
       {q.isPending ? (
         <div className="space-y-2">
           {/* stable-key-allow:static skeleton */}
@@ -132,7 +142,7 @@ export default function CallRecordings() {
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-primary/40 bg-black p-6 text-sm">
-          {target ? "This recording is unavailable for this account." : search ? "No recording matches that search." : view === "team"
+          {target ? "This recording is unavailable for this account." : search ? "No recording matches that search." : seat ? "No recordings for this seat yet." : view === "team"
             ? "No team recordings yet. Calls show here a few minutes after they end."
             : <>No recordings yet. Calls on the <Link to="/dashboard/dialer" className="font-semibold text-primary underline-offset-2 hover:underline">Galaxy Dialer</Link> show here a few minutes after they end.</>}
         </div>

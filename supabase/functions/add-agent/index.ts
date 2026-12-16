@@ -402,11 +402,11 @@ const handler = async (req: Request): Promise<Response> => {
       console.log(`Auth user already exists for ${normalizedEmail}, using existing`);
       // A login with no profile row can still own an agents row. Inserting
       // another one keyed on the same user_id was the latent duplicate path.
-      const { data: authAgents, error: authAgentsError } = await supabaseAdmin
-        .from("agents")
-        .select("id")
-        .or(`user_id.eq.${existingAuthUser.id}${existing.row ? `,profile_id.eq.${existing.row.id}` : ""}`)
-        .limit(5);
+      const agentsByIdentity = supabaseAdmin.from("agents").select("id");
+      const authAgentQuery = existing.row
+        ? agentsByIdentity.or(`user_id.eq.${existingAuthUser.id},profile_id.eq.${existing.row.id}`)
+        : agentsByIdentity.eq("user_id", existingAuthUser.id);
+      const { data: authAgents, error: authAgentsError } = await authAgentQuery.limit(5);
       if (authAgentsError) {
         throw new Error("Identity lookup could not be completed. No account was created; please retry.");
       }

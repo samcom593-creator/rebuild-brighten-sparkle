@@ -96,7 +96,7 @@ const STAGE_META: Record<string, { label: string }> = {
 };
 const OPEN = ["appointment_set", "confirmed", "rescheduled", "no_show", "interview_complete"];
 const LEGAL_BY_STAGE: Record<string, InterviewAction[]> = {
-  appointment_set: ["confirm", "no_show", "reschedule", "cancel"],
+  appointment_set: ["confirm", "no_show", "reschedule", "cancel", "hire"],
   confirmed: ["qualified", "follow_up", "hire", "not_hired", "unqualified", "no_show", "reschedule"],
   rescheduled: ["confirm", "qualified", "follow_up", "hire", "not_hired", "unqualified", "no_show", "cancel"],
   interview_complete: ["hire", "not_hired", "follow_up", "unqualified"],
@@ -142,7 +142,9 @@ function availableActions(row: Applicant, role: ActorRole | undefined) {
   // A terminal hire without an application cannot create the canonical agent
   // account. Keep the interview actionable, but never offer a half-hire that
   // strands onboarding. Staff can repair the identity/application link first.
-  const actions = (LEGAL_BY_STAGE[row.stage] ?? []).filter((action) => action !== "hire" || Boolean(row.application_id));
+  const appointmentHeld = row.appointment_at && Date.parse(row.appointment_at) <= Date.now();
+  const canHire = row.application_id && (row.stage !== "appointment_set" || appointmentHeld);
+  const actions = (LEGAL_BY_STAGE[row.stage] ?? []).filter((action) => action !== "hire" || canHire);
   return role === "va" ? actions.filter((action) => VA_ACTIONS.has(action)) : actions;
 }
 

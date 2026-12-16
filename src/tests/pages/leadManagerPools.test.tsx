@@ -119,6 +119,23 @@ describe("Lead Manager pools", () => {
     expect(within(snapshot).getByText(/Nov 23, 2026.*5:20 PM Arizona time/)).toHaveAttribute("datetime", "2026-11-24T00:20:00Z");
   });
 
+  it("keeps the drop draft when visiting History and back", async () => {
+    renderPage();
+    await pickChudi();
+    fireEvent.change(screen.getByLabelText("Pack size"), { target: { value: "150" } });
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: /Drop up to/ })).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Drop leads" }));
+    expect(screen.getByRole("button", { name: /Drop up to 150 into Chudi/ })).toBeEnabled();
+  });
+
+  it("loads only the selected workspace on a History deep link", async () => {
+    renderPage("/dashboard/lead-manager?view=history");
+    expect(await screen.findByText("No recent drops.")).toBeVisible();
+    expect(db.calls.map(({ fn }) => fn)).toEqual(["lead_bundle_recent"]);
+  });
+
   it("removes a picked agent when a refresh returns an empty eligible roster", async () => {
     renderPage();
     await pickChudi();
@@ -134,6 +151,7 @@ describe("Lead Manager pools", () => {
 
   it("opens separate Readymode and policy-info POS queues with the matching server filters", async () => {
     renderPage();
+    fireEvent.click(screen.getByText("Lead type shortcuts"));
     fireEvent.click(screen.getByRole("button", { name: "Readymode POS" }));
     loadPreview();
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
@@ -157,8 +175,9 @@ describe("Lead Manager pools", () => {
     })));
   });
 
-  it("shows what every tier means without a tap, for the pool on screen", async () => {
+  it("shows definitions on demand for the pool on screen", async () => {
     renderPage();
+    fireEvent.click(screen.getByText("What the tiers mean"));
     const legend = await screen.findByTestId("tier-legend");
     expect(within(legend).getByText(/A-list purchased lead/)).toBeTruthy();
     expect(within(legend).getAllByRole("listitem")).toHaveLength(4);
@@ -198,6 +217,7 @@ describe("Lead Manager pools", () => {
 
   it("lists who is sitting on untouched leads, worst first, and takes them back only after a second tap", async () => {
     renderPage("/dashboard/lead-manager?view=work");
+    fireEvent.click(screen.getByRole("link", { name: "Assigned leads" }));
     const board = await screen.findByTestId("holder-board");
     expect(db.calls.some((c) => c.fn === "lead_bundle_recent" || c.fn === "lead_pool_counts")).toBe(false);
     const rows = await within(board).findAllByTestId("holder-row");
@@ -215,6 +235,7 @@ describe("Lead Manager pools", () => {
 
   it("lists calls recorded from lead cards and opens one through a signed link", async () => {
     renderPage();
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
     fireEvent.click(screen.getByRole("button", { name: "Call recordings" }));
     const card = await screen.findByTestId("lead-recordings");
     expect(await within(card).findByText(/Wants a call back Friday/)).toBeTruthy();
@@ -245,6 +266,7 @@ describe("Lead Manager pools", () => {
       p_agent_user_id: "u-chudi", p_source: "marketing", p_limit: 100, p_name: null, p_note: null,
       p_filters: { caller: "Caller One", min_attempts: 2, callback_before: "2026-11-24", exclude_dnc: true, exclude_resold: true, sort: "tier" },
     });
+    fireEvent.click(screen.getByRole("link", { name: "Inventory" }));
     expect(screen.getByRole("link", { name: "Import consumers" })).toHaveAttribute("href", "/dashboard/consumer-import");
     expect(screen.queryByRole("link", { name: "Policy review leads" })).toBeNull();
     expect(screen.queryByText("Hold back Do-Not-Call")).toBeNull();
@@ -299,6 +321,7 @@ describe("Lead Manager pools", () => {
     expect(screen.getByRole("button", { name: "Drop leads" })).toBeDisabled();
     expect(screen.queryByText(/delivered to Chudi/)).toBeNull();
     expect(db.assignment).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("link", { name: "Open recent drops" }));
     await waitFor(() => expect(db.calls.some(call => call.fn === "lead_bundle_recent")).toBe(true));
   });
 
@@ -338,6 +361,7 @@ describe("Lead Manager pools", () => {
   it("gives an admin a contextual route to policy review leads", async () => {
     db.isAdmin = true;
     renderPage();
+    fireEvent.click(screen.getByRole("link", { name: "Inventory" }));
     expect(await screen.findByRole("link", { name: "Policy review leads" })).toHaveAttribute("href", "/admin/policy-leads");
   });
 
@@ -365,7 +389,7 @@ describe("Lead Manager pools", () => {
       live_items: 105, sold: 0, under_9mo: 0, resold: false, worked: 0, dialed: 0, last_worked_at: null, holders: [] }];
     db.packRows = Array.from({ length: 105 }, (_, i) => ({ first_name: `Contact ${i + 1}`, last_name: "Test", phone10: `602555${String(i + 1).padStart(4, "0")}`, state: "AZ" }));
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Recent drops" }));
+    fireEvent.click(screen.getByRole("link", { name: "History" }));
     fireEvent.click(await screen.findByRole("button", { name: "Details" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByRole("heading", { name: "Contact 1 Test" });

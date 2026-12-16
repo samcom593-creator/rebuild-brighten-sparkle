@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Search, ToggleRight } from "lucide-react";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialerLoginPanel } from "@/components/leads/DialerLoginPanel";
@@ -201,7 +201,7 @@ export function AccessSummary() {
 
 type Show = "all" | "on" | "off" | "warn";
 
-export function AccessSwitchboard() {
+export function AccessSwitchboard({ initialFilter = "all" }: { initialFilter?: Show }) {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const q = useAccessBoard();
@@ -210,11 +210,13 @@ export function AccessSwitchboard() {
   const seats = useGalaxySeats();
   const [busy, setBusy] = useState<string | null>(null);
   const [find, setFind] = useState("");
-  const [showOnly, setShowOnly] = useState<Show>("all");
+  const [showOnly, setShowOnly] = useState<Show>(initialFilter);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const rows = withGalaxySeats(q.data ?? [], seats.data ?? []);
   const needle = find.trim().toLowerCase();
   const found = needle ? rows.filter((r) => `${r.name} ${r.login ?? ""}`.toLowerCase().includes(needle)) : rows;
-  const shown = showOnly === "all" ? found : found.filter((r) => rowState(r) === showOnly);
+  const activeFilter = needle ? "all" : showOnly;
+  const shown = activeFilter === "all" ? found : found.filter((r) => rowState(r) === showOnly);
   const count = (s: RowState) => rows.filter((r) => rowState(r) === s).length;
 
   async function flip(r: AccessRow, key: string, patch: Partial<AccessRow>, call: () => RpcResult, said: string) {
@@ -408,41 +410,46 @@ export function AccessSwitchboard() {
     { title: "Galaxy Dialer only", rows: shown.filter((r) => r.uid === null && r.galaxy) },
     { title: "Holding leads, no dialer login", rows: shown.filter((r) => r.uid === null && !r.galaxy) },
   ];
-  const stats: { key: Show; label: string; n: number; tone: string }[] = [
-    { key: "all", label: "Everyone", n: rows.length, tone: "lm-stat--all" },
-    { key: "on", label: "On", n: count("on"), tone: "lm-stat--on" },
-    { key: "off", label: "Off", n: count("off"), tone: "lm-stat--off" },
-    { key: "warn", label: "Needs a look", n: count("warn"), tone: "lm-stat--warn" },
+  const stats: { key: Show; label: string; n: number; }[] = [
+    { key: "all", label: "Everyone", n: rows.length },
+    { key: "on", label: "On", n: count("on") },
+    { key: "off", label: "Off", n: count("off") },
+    { key: "warn", label: "Needs a look", n: count("warn") },
   ];
   return (
     <Card className="lm-card" data-testid="access-switchboard">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base"><ToggleRight className="h-4 w-4 text-primary" /> Who can dial and who can see leads</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 p-3 sm:p-4">
         {q.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Show">
-              {stats.map((s) => (
-                <button key={s.key} type="button" className={cn("lm-stat", s.tone)} aria-pressed={showOnly === s.key}
-                  onClick={() => setShowOnly(s.key)} data-testid={`access-show-${s.key}`}>
-                  <strong>{s.n}</strong><span>{s.label}</span>
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input type="search" value={find} onChange={(e) => { setFind(e.target.value); setExpandedGroups(new Set()); }} placeholder="Find anyone…" aria-label="Find a person" className="h-11 pl-9" />
+              </div>
+              <div className="lm-view-nav lm-view-nav--secondary" role="group" aria-label="Access filter">
+                {[...stats].reverse().map((s) => (
+                  <button key={s.key} type="button" aria-pressed={activeFilter === s.key}
+                    onClick={() => { setFind(""); setShowOnly(s.key); setExpandedGroups(new Set()); }} data-testid={`access-show-${s.key}`}>
+                    {s.label} <small>{s.n}</small>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="relative sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person…" aria-label="Find a person" className="h-11 pl-9" />
-            </div>
-            {shown.length === 0 && <p className="text-sm text-muted-foreground">{needle ? "Nobody by that name." : "Nobody here."}</p>}
+            {shown.length === 0 && <p className="text-sm text-muted-foreground">{needle ? "Nobody by that name." : activeFilter === "warn" ? "No access issues to review." : "Nobody here."}</p>}
             {groups.filter((g) => g.rows.length > 0).map((g) => (
               <section key={g.title} className="space-y-2" aria-label={g.title}>
                 <h3 className="flex items-center gap-2 pt-1 text-sm font-semibold">
                   {g.title}<span className="lm-pill lm-pill--quiet">{g.rows.length}</span>
                 </h3>
-                {g.rows.map(renderRow)}
+                {(expandedGroups.has(g.title) ? g.rows : g.rows.slice(0, 10)).map(renderRow)}
+                {g.rows.length > 10 && !expandedGroups.has(g.title) && (
+                  <Button type="button" variant="outline" className="min-h-11"
+                    onClick={() => setExpandedGroups((prev) => new Set(prev).add(g.title))}>
+                    Show {g.rows.length - 10} more
+                  </Button>
+                )}
               </section>
             ))}
             <FinePrint label="How these switches work">

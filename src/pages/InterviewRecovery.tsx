@@ -66,7 +66,7 @@ type Bucket =
   | "no_show" | "not_interested" | "canceled" | "upcoming";
 
 type Outcome =
-  | "completed" | "hired" | "contracted" | "passed" | "no_show" | "no_answer"
+  | "completed" | "hired" | "hired_starting_monday" | "contracted" | "passed" | "no_show" | "no_answer"
   | "rescheduled" | "bad_number" | "callback" | "not_interested" | "not_a_fit";
 
 interface PipelineRow {
@@ -168,6 +168,7 @@ const BUCKETS: { key: Bucket; label: string; tone: string }[] = [
 const DISPOSITIONS: { key: Outcome; label: string; icon: typeof Check; tone: string; hotkey: string }[] = [
   { key: "completed",      label: "Completed",   icon: CheckCircle2, tone: GOOD,    hotkey: "1" },
   { key: "hired",          label: "Hired",       icon: UserCheck,    tone: GOOD,    hotkey: "2" },
+  { key: "hired_starting_monday", label: "Hired and starting Monday", icon: CalendarClock, tone: GOOD, hotkey: "9" },
   { key: "no_answer",      label: "No Answer",   icon: PhoneOff,     tone: NEUTRAL, hotkey: "3" },
   { key: "no_show",        label: "No Show",     icon: UserX,        tone: NEUTRAL, hotkey: "4" },
   { key: "rescheduled",    label: "Reschedule",  icon: CalendarClock,tone: WARN,    hotkey: "5" },
@@ -413,7 +414,7 @@ export default function InterviewRecovery() {
       try {
         const receipt = await recordInterviewDisposition({ id, outcome, notes, followupDueAt });
         if (receipt.hire?.partial) toast.warning(receipt.hire.message);
-        toast.success(`${label} → ${outcome.replace(/_/g, " ")}`, {
+        toast.success(`${label} → ${receipt.startDate ? `hired · starts ${receipt.startDate}` : outcome.replace(/_/g, " ")}`, {
           action: receipt.can_undo ? {
             label: "Undo",
             onClick: async () => {
@@ -811,13 +812,13 @@ export default function InterviewRecovery() {
                   <Button
                     key={d.key}
                     variant="outline"
-                    disabled={busy || (d.key === "hired" && !current.application_id) || (d.key === "callback" && followupDays === 0)}
+                    disabled={busy || ((d.key === "hired" || d.key === "hired_starting_monday") && !current.application_id) || (d.key === "callback" && followupDays === 0)}
                     className={dispositionClass(d.tone)}
                     onClick={() => void disposeAndAdvance(d.key)}
                     aria-label={`${d.label} — ${current.display_name}`}
                   >
                     <d.icon className="mr-1.5 h-4 w-4 shrink-0" />
-                    <span className="truncate">{d.label}</span>
+                    <span className="whitespace-normal text-left">{d.label}</span>
                     <kbd className="ml-auto hidden shrink-0 text-[11px] font-bold tabular-nums text-muted-foreground sm:inline">
                       {d.hotkey}
                     </kbd>
@@ -1336,7 +1337,7 @@ function InterviewRow({
                 <Input type="datetime-local" className="mt-1 max-w-xs" aria-label={`Callback time for ${row.display_name}`} value={callbackAt} onChange={(e) => setCallbackAt(e.target.value)} />
               </label>
               {DISPOSITIONS.map((d) => (
-                <Button key={d.key} size="sm" variant="outline" disabled={busy || (d.key === "hired" && !row.application_id) || (d.key === "callback" && !callbackAt)}
+                <Button key={d.key} size="sm" variant="outline" disabled={busy || ((d.key === "hired" || d.key === "hired_starting_monday") && !row.application_id) || (d.key === "callback" && !callbackAt)}
                         className={dispositionClass(d.tone)}
                         onClick={() => onDispose(d.key, d.key === "callback" && callbackAt ? new Date(callbackAt).toISOString() : null)}
                         aria-label={`${d.label} — ${row.display_name}`}>
@@ -1627,7 +1628,7 @@ function ProspectRowCard({
                 <Input type="datetime-local" className="mt-1 max-w-xs" aria-label={`Callback time for ${name}`} value={callbackAt} onChange={(e) => setCallbackAt(e.target.value)} />
               </label>
               <p className="w-full text-xs text-muted-foreground">Link this person&apos;s application before hiring so onboarding can start.</p>
-              {DISPOSITIONS.filter((d) => d.key !== "hired").map((d) => (
+              {DISPOSITIONS.filter((d) => d.key !== "hired" && d.key !== "hired_starting_monday").map((d) => (
                 <Button key={d.key} size="sm" variant="outline" disabled={busy || (d.key === "callback" && !callbackAt)}
                         className={dispositionClass(d.tone)}
                         onClick={() => onDispose(d.key, d.key === "callback" && callbackAt ? new Date(callbackAt).toISOString() : null)}

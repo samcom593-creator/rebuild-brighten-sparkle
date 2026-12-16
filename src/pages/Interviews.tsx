@@ -26,7 +26,7 @@ import { RecruitingCommandHero } from "@/components/recruiting/RecruitingCommand
 import { PromoteApplicantButton } from "@/components/applicants/PromoteApplicantButton";
 import { phoneHref, smsHref, contactLinkProps } from "@/lib/phone";
 import { instagramProfileLink } from "@/lib/instagram";
-import { promoteApplicationToAgent } from "@/lib/hireToOnboarding";
+import { confirmHireStart, nextPhoenixMonday, promoteApplicationToAgent } from "@/lib/hireToOnboarding";
 import { resolveBrand } from "@/config/brand";
 import { publicShareUrl } from "@/lib/recruitLinks";
 import { HireLaunchBoard } from "@/components/hires/HireLaunchBoard";
@@ -40,7 +40,7 @@ const BRAND = resolveBrand();
 type InterviewAction =
   | "confirm" | "qualified" | "follow_up" | "hire" | "not_hired"
   | "unqualified" | "no_show" | "reschedule" | "cancel" | "reopen";
-type PendingAction = InterviewAction | "promote";
+type PendingAction = InterviewAction | "promote" | "hire_monday";
 type Applicant = {
   id: string; name: string | null; phone: string | null; email: string | null;
   instagram: string | null; company: string | null; appointment_at: string | null;
@@ -112,6 +112,7 @@ const ACTION_LABEL: Record<InterviewAction, string> = {
 const PENDING_ACTION_LABEL: Record<PendingAction, string> = {
   ...ACTION_LABEL,
   promote: "Start onboarding",
+  hire_monday: "Hired and starting Monday",
 };
 
 function initials(name: string | null) {
@@ -375,7 +376,7 @@ export default function Interviews() {
     window.history.replaceState(null, "", url.toString());
   };
 
-  const chooseAction = (row: Applicant, action: InterviewAction) => {
+  const chooseAction = (row: Applicant, action: Exclude<PendingAction, "promote">) => {
     setPending({ row, action });
     setAppointmentAt("");
     setReason("");
@@ -397,6 +398,19 @@ export default function Interviews() {
         const hire = await promoteApplicationToAgent(selected.row.application_id, { npn: hireNpn });
         if (hire.partial) toast.warning(hire.message);
         else toast.success("Agent account created · onboarding started");
+        setPending(null);
+        await pipeline.refetch();
+        return;
+      }
+      if (selected.action === "hire_monday") {
+        if (!selected.row.application_id) throw new Error("Link the application before hiring.");
+        const startDate = nextPhoenixMonday();
+        const hire = await promoteApplicationToAgent(selected.row.application_id, { npn: hireNpn, startDate });
+        await confirmHireStart(hire.agentId, startDate);
+        const result = await invokeAction(selected.row, "hire", "", "");
+        if (hire.partial) toast.warning(hire.message);
+        if (result.receipt.warning) toast.warning(result.receipt.warning);
+        toast.success(`Hired · starts ${startDate}`);
         setPending(null);
         await pipeline.refetch();
         return;
@@ -851,6 +865,7 @@ export default function Interviews() {
                             <DropdownMenuTrigger asChild><Button className="h-11 min-w-[138px] gap-1.5 font-bold sm:h-9">{actionPrompt(row)} <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {actions.map((action) => <DropdownMenuItem key={action} onSelect={() => chooseAction(row, action)}>{ACTION_LABEL[action]}</DropdownMenuItem>)}
+                              {actions.includes("hire") && <DropdownMenuItem onSelect={() => chooseAction(row, "hire_monday")}>{PENDING_ACTION_LABEL.hire_monday}</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         ) : null}
@@ -885,12 +900,12 @@ export default function Interviews() {
           </DialogHeader>
           {pending?.action === "reschedule" && <div className="space-y-2"><Label htmlFor="interview-reschedule-at">New appointment time</Label><Input id="interview-reschedule-at" type="datetime-local" min={format(new Date(), "yyyy-MM-dd'T'HH:mm")} value={appointmentAt} onChange={(event) => setAppointmentAt(event.target.value)} /></div>}
           {pending?.action === "unqualified" && <div className="space-y-2"><Label htmlFor="interview-unqualified-reason">Reason</Label><Textarea id="interview-unqualified-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why this candidate is not qualified" /></div>}
-          {(pending?.action === "hire" || pending?.action === "promote") && <div className="space-y-3 rounded-lg border border-success/30 bg-success/5 p-3 text-sm"><div><p className="flex items-center gap-2 font-semibold text-success"><UserCheck className="h-4 w-4" /> {pending.action === "hire" ? "Hire and start onboarding" : "Start onboarding"}</p><p className="mt-1 text-muted-foreground">Saving creates the agent account and automatically starts the correct contracting or licensing path.</p></div>{pending.row.application_license_status === "licensed" && <div className="space-y-1.5"><Label htmlFor="interview-hire-npn">NPN *</Label><Input id="interview-hire-npn" inputMode="numeric" maxLength={10} value={hireNpn} onChange={(event) => setHireNpn(event.target.value.replace(/\D+/g, "").slice(0, 10))} placeholder="5–10 digit NPN" /><p className="text-xs text-muted-foreground">Format is checked here; registry verification remains a separate NIPR receipt.</p></div>}</div>}
+          {(pending?.action === "hire" || pending?.action === "promote" || pending?.action === "hire_monday") && <div className="space-y-3 rounded-lg border border-success/30 bg-success/5 p-3 text-sm"><div><p className="flex items-center gap-2 font-semibold text-success"><UserCheck className="h-4 w-4" /> {pending.action === "hire_monday" ? `Confirmed start · ${nextPhoenixMonday()}` : pending.action === "hire" ? "Hire and start onboarding" : "Start onboarding"}</p><p className="mt-1 text-muted-foreground">Saving creates the agent account and automatically starts the correct contracting or licensing path.</p></div>{pending.row.application_license_status === "licensed" && <div className="space-y-1.5"><Label htmlFor="interview-hire-npn">NPN *</Label><Input id="interview-hire-npn" inputMode="numeric" maxLength={10} value={hireNpn} onChange={(event) => setHireNpn(event.target.value.replace(/\D+/g, "").slice(0, 10))} placeholder="5–10 digit NPN" /><p className="text-xs text-muted-foreground">Format is checked here; registry verification remains a separate NIPR receipt.</p></div>}</div>}
           {pending?.action === "not_hired" && <p className="flex items-center gap-2 text-sm text-muted-foreground"><UserX className="h-4 w-4" /> The candidate remains in history and can be reopened.</p>}
           {pending?.action === "reopen" && <p className="flex items-center gap-2 text-sm text-muted-foreground"><RotateCcw className="h-4 w-4" /> This returns the interview to Confirmed with its outcome pending.</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)} disabled={saving}>Cancel</Button>
-            <Button onClick={() => void saveAction()} disabled={saving || (pending?.action === "reschedule" && (!appointmentAt || new Date(appointmentAt).getTime() <= Date.now())) || (pending?.action === "unqualified" && !reason.trim()) || ((pending?.action === "hire" || pending?.action === "promote") && pending.row.application_license_status === "licensed" && !/^\d{5,10}$/.test(hireNpn))}>
+            <Button onClick={() => void saveAction()} disabled={saving || (pending?.action === "reschedule" && (!appointmentAt || new Date(appointmentAt).getTime() <= Date.now())) || (pending?.action === "unqualified" && !reason.trim()) || ((pending?.action === "hire" || pending?.action === "promote" || pending?.action === "hire_monday") && pending.row.application_license_status === "licensed" && !/^\d{5,10}$/.test(hireNpn))}>
               {saving ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />} Save with receipt
             </Button>
           </DialogFooter>

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { campaignLabel, sendDialerCommand } from "@/lib/galaxyDialer";
 import { loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
 import { useDialerEngine, type DialerRun } from "@/lib/galaxyDialerEngine";
-import { lineType, moveTarget, readySinceOf, type DialPulse } from "@/lib/galaxyDialPulse";
+import { isStatePool, lineType, moveTarget, readySinceOf, type DialPulse } from "@/lib/galaxyDialPulse";
 
 /** How often the mover looks. Only reads local state between pulse updates. */
 const TICK_MS = 2_000;
@@ -39,7 +39,8 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
     if (!on || !line || !move || run?.round !== move.round || run.campaign !== move.to || !SIGNED_IN.has(status ?? "")) return;
     pending.current = null;
     const st = useDialerEngine.getState();
-    if (lineType(move.to) !== "VET" || status !== "paused" || !initialLoginPause ||
+    const stateMove = isStatePool(move.from) && isStatePool(move.to);
+    if ((lineType(move.to) !== "VET" && !stateMove) || status !== "paused" || !initialLoginPause ||
         st.manualControlVersion !== move.manualControlVersion) return;
     // This automatic handoff began while the agent was Ready. Only continue
     // through the destination's default login pause, once per sign-in.
@@ -98,7 +99,7 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
       const request = { round: run.round, from: campaign, to: next, manualControlVersion: st.manualControlVersion };
       leaving.current = request;
       tried.current = [...tried.current, campaign];
-      st.setMoveNote(`Checking into ${campaignLabel(next)} after 30 seconds on Ready.`);
+      st.setMoveNote(`Checking into ${campaignLabel(next)} after ${Math.floor((now - readySince) / 1000)} seconds on Ready.`);
       void sendDialerCommand(line, { fn: "logout" }).then(sent => {
         if (!sent && leaving.current === request) {
           leaving.current = null;

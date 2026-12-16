@@ -83,3 +83,22 @@ describe("shared lines", () => {
     expect(lineTypes(["GXUSFEX", "GXUSVET", "GXTEST"], ["VET", "FEX"])).toEqual(["VET", "FEX"]);
   });
 });
+
+it("keeps the Veterans fallback inside assigned state lines and skips previously tried queues", () => {
+  const source = L("GXWIVET", { dials: 493, live: 16, dialed10: 46, live10: 1 });
+  const choose = (queues: DialLine[], tried: string[] = []) => moveTarget({
+    campaign: source.id, now: 45_000, readySince: 0, lines: [source, ...queues], tried,
+  });
+  expect(choose([L("GXWIGEN", { ready: 1595 }), L("GXWIFEX", { ready: 635 })])).toBe("GXWIFEX");
+  expect(choose([L("GXWIFEX")], ["GXWIFEX"])).toBeNull();
+  expect(choose([L("GXUSFEX"), L("GXTXGEN"), L("GXWIBEN"), L("GXWIFEX", { ready: 0 })])).toBeNull();
+  expect(choose([L("GXWIGEN", { on: false }), L("GXWIFEX", { dials: 100, live: 0 })])).toBeNull();
+});
+
+it("exhausts assigned ordinary state pools before beneficiary and excludes nationwide lines", () => {
+  const choose = (...lines: DialLine[]) => moveTarget({ campaign: "GXHIGEN", readySince: 0, now: 30_000,
+    lines: [L("GXHIGEN", { ready: 0 }), L("GXUSGEN"), L("GXILBEN"), ...lines], tried: [] });
+  expect(choose(L("GXKYFEX", { ready: 1 }))).toBe("GXKYFEX");
+  expect(choose(L("GXLAVET"), L("GXOHGEN"))).toBe("GXOHGEN");
+  expect(choose(L("GXOHGEN", { on: false }))).toBe("GXILBEN");
+});

@@ -10,9 +10,9 @@ declare
   hire_id uuid;
   monday constant date := '2026-12-21';
 begin
-  select * into strict interview from public.interview_events
+  select * into interview from public.interview_events
     where id = '62bedadc-abc0-4276-ae80-16b6ddbad6bb' for update;
-  if interview.outcome = 'hired' then return; end if;
+  if not found or interview.outcome = 'hired' then return; end if;
   if interview.outcome is not null or interview.application_id is distinct from
       '47943681-9bf2-4427-babc-e9edb640e31b'::uuid then
     raise exception 'The booked interview changed';

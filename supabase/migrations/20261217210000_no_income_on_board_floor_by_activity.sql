@@ -1,7 +1,9 @@
 -- Sam 2026-12-17: agents must not see estimated income on the leaderboard. The number no longer leaves the
 -- database: leaderboard_team_board drops it for everyone, leaderboard_board keeps it for admins only.
 -- Same day: the dialer live floor lists the most active people today first and returns today's calls and talk time.
--- All three were applied live on 2026-12-17; these are the same definitions.
+-- Analytics and "my numbers" counted every Galaxy call twice since 2026-12-09, because Galaxy calls are also copied
+-- into readymode_dialer_calls for recordings. The calls view at the end now skips those copies.
+-- All of it was applied live on 2026-12-17; these are the same definitions.
 CREATE OR REPLACE FUNCTION public.leaderboard_team_board(p_start date, p_end date)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -340,3 +342,49 @@ begin
     from shaped s
   ), '[]'::jsonb));
 end $function$;
+
+create or replace view galaxy_operations.dialer_calls_v as
+ WITH rm_login AS (
+         SELECT DISTINCT ON ((lower(l.login))) lower(l.login) AS login,
+            l.agent_id
+           FROM ( SELECT pl.login_id AS login,
+                    pl.agent_id
+                   FROM galaxy_operations.readymode_personal_logins pl
+                  WHERE pl.login_id IS NOT NULL) l
+          WHERE l.agent_id IS NOT NULL
+        ), gx_login AS (
+         SELECT l.dialer_user,
+            ( SELECT a.id
+                   FROM agents a
+                  WHERE a.user_id = l.user_id
+                  ORDER BY a.created_at
+                 LIMIT 1) AS agent_id
+           FROM dialer_agent_logins l
+          WHERE l.owner_switch
+        )
+ SELECT 'readymode'::text AS source,
+    r.external_call_id AS call_id,
+    r.agent_raw AS login,
+    COALESCE(m.agent_id, r.agent_id) AS agent_id,
+    r.call_started_at AS started_at,
+    COALESCE(r.duration_seconds, 0) AS seconds,
+    r.duration_seconds IS NOT NULL AS answered,
+    r.disposition,
+    r.lead_phone10 AS phone10
+   FROM readymode_dialer_calls r
+     LEFT JOIN rm_login m ON m.login = lower(r.agent_raw)
+  WHERE r.call_started_at IS NOT NULL
+    -- Galaxy calls are copied into this table for the recordings page; the second half below already counts them.
+    AND r.external_call_id NOT LIKE 'galaxy-dialer:%'
+UNION ALL
+ SELECT 'galaxy'::text AS source,
+    c.call_id,
+    c.dialer_user AS login,
+    g.agent_id,
+    c.created_at AS started_at,
+    COALESCE(c.talk_seconds, 0) AS seconds,
+    COALESCE(c.talk_seconds, 0) > 0 AS answered,
+    c.status AS disposition,
+    "right"(regexp_replace(COALESCE(c.phone, ''::text), '\D'::text, ''::text, 'g'::text), 10) AS phone10
+   FROM dialer_call_log c
+     LEFT JOIN gx_login g ON g.dialer_user = c.dialer_user;

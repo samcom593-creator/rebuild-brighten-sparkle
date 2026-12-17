@@ -15,7 +15,7 @@ import {
   talkToday,
 } from "@/lib/galaxyDialer";
 import {
-  birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, dialerStateName, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
+  approvedScriptSteps, birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, dialerStateName, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
 } from "@/lib/galaxyDialer";
 
 describe("galaxyDialer", () => {
@@ -370,3 +370,11 @@ describe("galaxyDialer leads and seats", () => {
   });
 });
 
+
+it("keeps all approved script characters across steps and preserves literal prompts", () => {
+  const body = "INTRO \nHey [Client Name]??\n(Agent name) (state) Veterans\n\nNeeds Analysis \nA  B\vC\nMEDICAL\n\n";
+  const parts = approvedScriptSteps(body);
+  expect(parts).toHaveLength(3);
+  expect(parts.map(p => p.text).join("")).toBe(body);
+  expect(approvedScriptSteps("text  \n")[0].text).toBe("text  \n");
+});

@@ -15,6 +15,7 @@ import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDiale
 import { type PhoneCreds, startPhone, stopPhone, useGalaxyPhone } from "@/lib/galaxyPhone";
 
 const FRAME_NAME = "galaxy-dialer-frame";
+const OWNER_HI_ORDER = ["GXHIVET", "GXHIBEN", "GXHIFEX"] as const;
 
 type Box = { top: number; left: number; width: number; height: number };
 
@@ -77,8 +78,11 @@ export default function GalaxyDialerEngineHost() {
     if (run && fresh && data?.ok && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass, phone: data.phone ?? null });
   }, [run, fresh, data, line?.round]);
   const on = !!run && user?.id === run.userId && data?.ok && line?.round === run.round;
-  // Keep the sitting across line reconnects; the office chooses its own lines.
-  useQuietLineMover(run, on ? line : null, !isAdmin);
+  // The office normally chooses its own lines. Honor the owner's explicit Hawaii
+  // sequence only while this exact assignment is active and only when a pool empties.
+  const ownerOrder = isAdmin && isSamEmail(user?.email) && data?.ok &&
+    data.campaigns.join(",") === OWNER_HI_ORDER.join(",") ? OWNER_HI_ORDER : undefined;
+  useQuietLineMover(run, on ? line : null, !isAdmin || !!ownerOrder, ownerOrder);
   useEffect(() => {
     if (run && (data?.ok === false || (!line && session.isError && !session.isFetching))) restart();
   }, [run, data, line, session.isError, session.isFetching, restart]);

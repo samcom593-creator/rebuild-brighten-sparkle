@@ -27,7 +27,7 @@ import {
   objectionsForStep,
   pastObjections,
   plainAlert,
-  scriptSteps,
+  approvedScriptSteps,
   sendDialerCommand,
   insightChips,
   callFirstLine,
@@ -456,7 +456,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const slowConnect = view === "connecting" && sessionSec > 25;
 
   const scripts = useQuery({
-    queryKey: ["galaxy-dialer", "scripts"],
+    queryKey: ["galaxy-dialer", "scripts", "verbatim"],
     staleTime: 10 * 60_000,
     queryFn: async (): Promise<ScriptRow[]> => {
       const { data, error } = await supabase.from("sales_scripts").select("id,title,body,category,tags").eq("is_active", true).in("category", ["inbound", "objections"]).order("sort_order").limit(20);
@@ -464,9 +464,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       return (data ?? []) as ScriptRow[];
     },
   });
-  const mainScript = useMemo(() => scripts.data?.find((s) => s.category === "inbound") ?? null, [scripts.data]);
+  const mainScript = useMemo(() => scripts.data?.find((s) => s.category === "inbound" &&
+    s.id === "31e1a74f-a55b-425a-a3e5-562c7a7bda01" && s.tags?.includes("dialer-verbatim")) ?? null, [scripts.data]);
   const objections = useMemo(() => (scripts.data ?? []).filter((s) => s.category === "objections"), [scripts.data]);
-  const steps = useMemo(() => (mainScript ? scriptSteps(mainScript.body) : []), [mainScript]);
+  const steps = useMemo(() => (mainScript ? approvedScriptSteps(mainScript.body) : []), [mainScript]);
   const current = steps[Math.min(step, Math.max(0, steps.length - 1))] ?? null;
   const here = useMemo(() => objectionsForStep(current, objections), [current, objections]);
   const hereIds = useMemo(() => new Set(here.map((o) => o.id)), [here]);
@@ -554,6 +555,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       return (data as LeadCard | null) ?? null;
     },
   });
+  // File information is separate from what someone actually said. The server also
+  // returns the line as a tagged summary for calls on an already-open older client.
+  const context = card.data?.profile?.notes?.find(n => n?.kind === "lead_context")?.text;
   const info = card.data?.lead ?? null;
   const city = (lead?.city ?? "").trim() || (info?.city ?? "").trim();
   const stateCode = ((lead?.state ?? "").trim() || (info?.state ?? "").trim()).toUpperCase();
@@ -602,7 +606,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     cancelAsk(askingRef.current);
     setAsking(null);
   }, [view, callKey]);
-  // The script names their state and city; when the dialer did not send them, the lead file fills them in.
+  // Personalization is limited to separately opened objection cards.
   const scriptLead = useMemo(() => (lead ? { ...lead, city: city || lead.city, state: stateCode || lead.state } : lead), [lead, city, stateCode]);
   const past = useMemo(() => pastObjections(card.data ?? null, objections), [card.data, objections]);
   const heard = useMemo(() => {
@@ -643,7 +647,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       ) : null}
       <div className="gcs__scriptbody" role="tabpanel" ref={scriptBodyRef}>
         {scripts.isLoading ? <p className="gcs__muted">Loading the script.</p> : null}
-        {scripts.isError ? <p className="gcs__muted">The script did not load. Your call is not affected.</p> : null}
+        {scripts.isError || (scripts.isSuccess && !mainScript) ? <p className="gcs__muted">The approved script did not load. Your call is not affected.</p> : null}
         {opened ? (
           <div className="gcs__rebuttal">
             <p className="gcs__rebuttalhead">They said<b>{objectionLabel(opened.title)}</b></p>
@@ -666,8 +670,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           </div>
         ) : current ? (
           <>
-            {steps.length > 1 ? <h3 className="gcs__steptitle">Step {step + 1} of {steps.length}: {current.title}</h3> : null}
-            <p className="gcs__scripttext">{fillScript(current.text, scriptLead, agentName)}</p>
+            {steps.length > 1 ? <h3 className="gcs__steptitle">Step {step + 1} of {steps.length}</h3> : null}
+            <p className="gcs__scripttext">{current.text}</p>
             {steps.length > 1 ? (
               <div className="gcs__stepnav">
                 <button type="button" disabled={step === 0} onClick={() => goStep(step - 1)}><ArrowLeft className="size-4" aria-hidden />Back</button>
@@ -799,6 +803,12 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
                 <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}
               </p>
+            ) : null}
+            {context ? (
+              <section className="gcs__known" aria-label="Lead information">
+                <b>Lead information</b>
+                <p>{context}</p>
+              </section>
             ) : null}
             {street || place || zip ? (
               <dl className="gcs__tiles" aria-label="Contact location">

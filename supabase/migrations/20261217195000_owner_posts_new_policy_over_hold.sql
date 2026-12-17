@@ -1,10 +1,11 @@
--- Sam 2026-12-17 (Darriell Buckingham): the owner wrote a NEW Ethos policy together with the agent who
--- already held the client (that agent's own posted sale from September, a different policy number).
--- Naming that agent as the comp split partner was still refused, because the split-partner pass only
--- covered carrier, feed and lead records, not the partner's own posted sale.
---  * guard_active_book_repost: the owner (apex_is_admin) may post a new policy for a client held by
---    the split partner he named. The same policy number is still refused, and so is every other producer.
--- Applied live 2026-12-17 12:50 Phoenix (function only, not recorded); the deal posted right after.
+-- Sam 2026-12-17 (Darriell Buckingham, Dana Warnke): the owner wrote new Ethos policies for clients
+-- that other active agents had posted earlier under other policy numbers (the Combined book moving
+-- to Ethos). The site refused both posts, and the only way past was to name the other agent as a comp
+-- split partner, which he does not want: he shares no percentage on these.
+--  * guard_active_book_repost: a hold never blocks the owner (apex_is_admin) posting a NEW policy
+--    number, with or without a split partner. The same policy number is still refused for everyone,
+--    and every other producer is still held.
+-- Applied live 2026-12-17 13:10 Phoenix (function only, not recorded).
 
 CREATE OR REPLACE FUNCTION public.guard_active_book_repost()
  RETURNS trigger
@@ -73,11 +74,11 @@ begin
               -- a carrier, feed or lead record held by the split partner the poster named does not block.
               -- The partner's own posted sale still does (that path attaches to it instead).
               and not (split_partner is not null and h.owner_id = split_partner and h.source_name <> 'deals')
-              -- Sam 2026-12-17 (Darriell Buckingham: Edwin's client, a new Ethos policy written together):
-              -- the owner may post a NEW policy for a client held by the split partner he named, even
-              -- when that hold is the partner's own posted sale. The same policy number is still refused.
-              and not (split_partner is not null and h.owner_id = split_partner and public.apex_is_admin()
-                       and (policy is null or h.policy_key is distinct from policy))
+              -- Sam 2026-12-17 (Darriell Buckingham, Dana Warnke: clients on Edwin's and Wendell's books,
+              -- written again by the owner on a new Ethos policy, no share): a hold never blocks the owner
+              -- posting a NEW policy number, and he does not have to name a split partner. The same policy
+              -- number is still refused for everyone, and every other producer is still held.
+              and not (public.apex_is_admin() and (policy is null or h.policy_key is distinct from policy))
               and not (rerun and (public.apex_is_admin() or (h.owner_id = poster and h.policy_key = policy)))
               and (h.owner_id is distinct from poster
                    or (policy is not null and h.policy_key = policy))) then

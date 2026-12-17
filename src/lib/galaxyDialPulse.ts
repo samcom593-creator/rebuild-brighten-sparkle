@@ -80,11 +80,19 @@ export function lineStates(ids: readonly string[]): string[] {
 /** Target for one uninterrupted Ready stretch, measured separately for each agent. */
 export const QUIET_MOVE_MS = 30_000;
 
-export function moveTarget(args: { campaign: string; readySince: number; now: number; lines: readonly DialLine[]; tried: readonly string[] }): string | null {
+export function moveTarget(args: { campaign: string; readySince: number; now: number; lines: readonly DialLine[]; tried: readonly string[]; afterEmpty?: readonly string[] }): string | null {
   const { campaign, readySince, now, lines, tried } = args;
   const current = lines.find(l => l.id === campaign);
   const type = typeOf(campaign);
   if (!current || !type || now - readySince < QUIET_MOVE_MS) return null;
+  // An owner-selected sequence only advances once its current queue is spent.
+  // Never switch a stocked line for a different lead type based on a quiet stretch.
+  if (args.afterEmpty) {
+    const i = args.afterEmpty.indexOf(campaign);
+    if (i < 0 || !current.on || current.ready !== 0 || !isStatePool(campaign)) return null;
+    return args.afterEmpty.slice(i + 1).find(id => isStatePool(id) && stateOf(id) === stateOf(campaign) &&
+      !tried.includes(id) && lines.some(l => l.id === id && l.on && l.ready > 0 && l.drops === 0)) ?? null;
+  }
   if (isStatePool(campaign) && (!current.on || current.ready === 0)) {
     const stocked = lines.filter(l => isStatePool(l.id) && l.on && l.ready > 0);
     const ordinary = stocked.filter(l => typeOf(l.id) !== "BEN");

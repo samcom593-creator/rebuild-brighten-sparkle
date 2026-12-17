@@ -1,17 +1,5 @@
-// CallRecordings — Learn > My recordings / Team recordings (Sam, 2026-12-09).
-//
-// "All calls should be recorded and saved as transcripts. Within the manager's portal, go to learn mode, team
-// recordings, see their team recordings; agents see their own." Every Galaxy Dialer call is recorded; the Mac job
-// ~/business-ops/galaxy-dialer/scripts/recordings-ingest.py copies each one into private storage every 5 minutes and
-// transcribes it. call_recordings_list() decides the rows (own calls or authorized team recordings) and
-// returns the transcript (numbers removed for everyone but the owner). Audio plays through CallAudioPlayer, which
-// signs a short-lived link only after call_audio_for() admits the caller: no recording is ever publicly readable.
-//
-// Sam 12-11 ("Major said one of his recent calls that he sold, the client data is blocked out and he has no way to
-// call it"): each call also carries the client's full name and number (withheld when the number is do-not-call), and a
-// Call back button opens the dialer with that number typed in. Transcript digits stay hidden (SSN, bank).
-import { useMemo, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useInfiniteQuery, type InfiniteData, type QueryKey } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, Mic, PhoneCall, Search, Users } from "lucide-react";
 import { looseSupabase } from "@/lib/looseSupabase";
@@ -20,7 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
+import { RecordingBreakdown } from "@/components/calltraining/RecordingBreakdown";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -29,7 +17,6 @@ import { formatPhoneDisplay } from "@/lib/phone";
 import { callBackHref } from "@/lib/galaxyDialPad";
 
 type View = "mine" | "team";
-interface Segment { t?: string; s?: number; text?: string; sp?: string }
 export interface RecordingRow {
   call_id: string;
   call_started_at: string | null;
@@ -41,8 +28,7 @@ export interface RecordingRow {
   disposition: string | null;
   duration_seconds: number | null;
   lead_first_name: string | null;
-  transcript: Segment[] | null;
-  numbers_hidden: boolean;
+  audio_published: boolean;
   lead_last_name: string | null;
   /** Ten digits, or null when there is no number or it is do-not-call. */
   lead_phone10: string | null;
@@ -52,17 +38,18 @@ const clientOf = (r: RecordingRow) => [r.lead_first_name, r.lead_last_name].map(
 
 const PAGE = 60;
 
-async function fetchPage(view: string, before: string | null): Promise<RecordingRow[]> {
-  const { data, error } = await looseSupabase.rpc<RecordingRow[]>("call_recordings_list", { p_view: view, p_limit: PAGE, p_before: before });
-  if (error) throw error;
-  return data ?? [];
-}
-
+interface Cursor { started: string | null; id: string }
+const lengths = [
+  { label: "Any length", min: null, max: null },
+  { label: "Under 1 minute", min: null, max: 59 },
+  { label: "1 to under 5 minutes", min: 60, max: 299 },
+  { label: "5 to under 15 minutes", min: 300, max: 899 },
+  { label: "15 to under 30 minutes", min: 900, max: 1799 },
+  { label: "30 minutes or longer", min: 1800, max: null },
+];
 const mmss = (s: number | null) => (s == null ? "" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-const segTime = (s: Segment) => s.t ?? (typeof s.s === "number" ? mmss(Math.floor(s.s)) : "");
-
+  iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Phoenix" }) : "";
 export default function CallRecordings() {
   const [params, setParams] = useSearchParams();
   const { user } = useAuth();
@@ -75,25 +62,51 @@ export default function CallRecordings() {
   usePageTitle(view === "team" ? "Team recordings" : "My recordings");
   const [search, setSearch] = useState("");
   const target = params.get("call");
-  const targetTime = Date.parse(params.get("at") ?? "");
-  const before = target && Number.isFinite(targetTime) ? new Date(targetTime + 1).toISOString() : null;
-  const q = useInfiniteQuery({
-    queryKey: ["call-recordings", user?.id, recordingScope, before],
-    enabled: !!user,
-    refetchInterval: 30_000,
-    initialPageParam: before,
-    queryFn: ({ pageParam }) => fetchPage(recordingScope, pageParam),
-    getNextPageParam: (last) => (last.length < PAGE ? undefined : last[last.length - 1]?.call_started_at ?? undefined),
+  const [term, setTerm] = useState("");
+  const [from, setFrom] = useState("");
+  const [through, setThrough] = useState("");
+  const [length, setLength] = useState(0);
+  const [minMinutes, setMinMinutes] = useState("");
+  const [maxMinutes, setMaxMinutes] = useState("");
+  const custom = length === lengths.length;
+  const min = custom ? (minMinutes === "" ? null : Math.ceil(Number(minMinutes) * 60)) : lengths[length].min;
+  const max = custom ? (maxMinutes === "" ? null : Math.floor(Number(maxMinutes) * 60)) : lengths[length].max;
+  const invalidLength = !target && ([min, max].some(n => n != null && (!Number.isSafeInteger(n) || n < 0 || n > 2147483647))
+    || (min != null && max != null && min > max));
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTerm(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const invalidDates = !target && !!from && !!through && from > through;
+  const filters = target ? { p_call_id: target } : {
+    p_from: from || null, p_through: through || null, p_search: term || null,
+    p_min_seconds: min, p_max_seconds: max,
+  };
+  const filtered = Boolean(from || through || search.trim() || length);
+  const clearFilters = () => {
+    setSearch(""); setTerm(""); setFrom(""); setThrough(""); setLength(0); setMinMinutes(""); setMaxMinutes("");
+  };
+  const q = useInfiniteQuery<RecordingRow[], Error, InfiniteData<RecordingRow[]>, QueryKey, Cursor | null>({
+    queryKey: ["call-recordings", user?.id, recordingScope, filters],
+    enabled: !!user && !invalidDates && !invalidLength,
+    gcTime: 0,
+    meta: { silent: true },
+    refetchInterval: query => !target && !through && !term && (query.state.data?.pages.length ?? 0) <= 1 ? 15_000 : false,
+    initialPageParam: null as Cursor | null,
+    queryFn: async ({ pageParam }) => {
+      const { data, error } = await looseSupabase.rpc<RecordingRow[]>("search_call_recordings", {
+        p_view: recordingScope, p_limit: target ? 1 : PAGE, ...filters,
+        p_before: pageParam?.started ?? null, p_before_id: pageParam?.id ?? null,
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+    getNextPageParam: last => {
+      const end = last[last.length - 1];
+      return !target && end && last.length === PAGE ? { started: end.call_started_at, id: end.call_id } : undefined;
+    },
   });
-  const rows = useMemo(() => {
-    const all = q.data?.pages.flat() ?? [];
-    if (target) return all.filter(r => r.call_id === target);
-    const term = search.trim().toLowerCase();
-    if (!term) return all;
-    const digits = term.replace(/\D/g, "");
-    return all.filter((r) => [r.agent_name, r.dialer_login, r.lead_first_name, r.lead_last_name, r.campaign_name, r.disposition]
-      .some((v) => (v ?? "").toLowerCase().includes(term)) || (digits.length >= 4 && (r.lead_phone10 ?? "").includes(digits)));
-  }, [q.data, search, target]);
+  const rows = q.data?.pages.flat() ?? [];
 
   return (
     <div className="space-y-4 call-recordings">
@@ -102,9 +115,7 @@ export default function CallRecordings() {
         icon={view === "team" ? <Users className="h-5 w-5" aria-hidden /> : <Mic className="h-5 w-5" aria-hidden />}
         eyebrow="Learn"
         title={view === "team" ? "Team recordings" : "My recordings"}
-        subtitle={view === "team"
-          ? "Every call on the dialer, recorded and transcribed. Available to authorized reviewers."
-          : "Every call you make is recorded and transcribed. Play it back and read what was said."}
+        subtitle="Find a call by date or length. Open it to listen, jump to a transcript line, or review coaching."
       />
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Recordings" className="flex rounded-lg border border-primary/40 bg-black p-0.5">
@@ -117,12 +128,39 @@ export default function CallRecordings() {
             </button>
           ))}
         </div>
-        <div className="relative min-w-[12rem] flex-1">
+        {!target && <div className="relative min-w-[12rem] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-primary" aria-hidden />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={view === "team" ? "Agent, client, phone, result" : "Client, phone, result"}
             className="border-primary/40 bg-black pl-8" aria-label="Search recordings" />
-        </div>
+        </div>}
       </div>
+
+      {target ? <Button type="button" variant="outline" onClick={() => {
+        const next = new URLSearchParams(params); next.delete("call"); next.delete("at"); setParams(next);
+      }}>Browse recordings</Button> : <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-sm">From (Arizona)
+          <Input type="date" value={from} max={through || undefined} onChange={e => setFrom(e.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm">Through (Arizona)
+          <Input type="date" value={through} min={from || undefined} onChange={e => setThrough(e.target.value)} />
+        </label>
+        <label className="grid gap-1 text-sm">Call length
+          <select value={length} onChange={e => setLength(Number(e.target.value))}
+            className="h-10 rounded-md border border-input bg-background px-3">
+            {lengths.map((option, i) => <option key={option.label} value={i}>{option.label}</option>)}
+            <option value={lengths.length}>Custom length</option>
+          </select>
+        </label>
+        {custom && <>
+          <label className="grid gap-1 text-sm">Minimum minutes
+            <Input type="number" min="0" step="any" className="w-32" value={minMinutes} onChange={e => setMinMinutes(e.target.value)} />
+          </label>
+          <label className="grid gap-1 text-sm">Maximum minutes
+            <Input type="number" min="0" step="any" className="w-32" value={maxMinutes} onChange={e => setMaxMinutes(e.target.value)} />
+          </label>
+        </>}
+        {filtered && <Button type="button" variant="ghost" onClick={clearFilters}>Clear filters</Button>}
+      </div>}
 
       {seat ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -131,7 +169,7 @@ export default function CallRecordings() {
         </div>
       ) : null}
 
-      {q.isPending ? (
+      {invalidDates ? <p role="alert">Choose an end date on or after the start date.</p> : invalidLength ? <p role="alert">Enter a valid call length range, with the minimum at or below the maximum.</p> : q.isPending ? (
         <div className="space-y-2">
           {/* stable-key-allow:static skeleton */}
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
@@ -142,17 +180,17 @@ export default function CallRecordings() {
         </div>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-primary/40 bg-black p-6 text-sm">
-          {target ? "This recording is unavailable for this account." : search ? "No recording matches that search." : seat ? "No recordings for this seat yet." : view === "team"
+          {target ? "This recording is unavailable for this account." : filtered ? "No recordings match these filters." : seat ? "No recordings for this seat yet." : view === "team"
             ? "No team recordings yet. Calls show here a few minutes after they end."
             : <>No recordings yet. Calls on the <Link to="/dashboard/dialer" className="font-semibold text-primary underline-offset-2 hover:underline">Galaxy Dialer</Link> show here a few minutes after they end.</>}
         </div>
       ) : (
         <ul className="space-y-2">
-          {rows.map((r) => <RecordingItem key={r.call_id} row={r} initiallyOpen={r.call_id === target} showAgent={view === "team"} />)}
+          {rows.map((r) => <RecordingItem key={r.call_id} row={r} scope={recordingScope} initiallyOpen={r.call_id === target} showAgent={view === "team"} />)}
         </ul>
       )}
 
-      {q.hasNextPage && !search && !target ? (
+      {q.hasNextPage && !invalidDates && !invalidLength && !target ? (
         <div className="flex justify-center">
           <Button variant="outline" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
             {q.isFetchingNextPage ? "Loading…" : "Older calls"}
@@ -163,14 +201,14 @@ export default function CallRecordings() {
   );
 }
 
-function RecordingItem({ row, showAgent, initiallyOpen }: { row: RecordingRow; showAgent: boolean; initiallyOpen: boolean }) {
-  const [open, setOpen] = useState(initiallyOpen);
-  const segments = (row.transcript ?? []).filter((s) => s && typeof s.text === "string" && s.text.trim());
+function RecordingItem({ row, scope, showAgent, initiallyOpen }: { row: RecordingRow; scope: string; showAgent: boolean; initiallyOpen: boolean }) {
+  const [expanded, setExpanded] = useState<boolean | null>(null);
+  const open = expanded ?? initiallyOpen;
   const sold = /sale|sold/i.test(row.disposition ?? "");
   return (
     <li className="overflow-hidden rounded-xl border border-primary/35 bg-black">
       <div className="flex items-stretch">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+      <button type="button" onClick={() => setExpanded(!open)} aria-expanded={open}
         className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left hover:bg-primary/10">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><Mic className="h-4 w-4" aria-hidden /></span>
         <span className="min-w-0 flex-1">
@@ -178,7 +216,7 @@ function RecordingItem({ row, showAgent, initiallyOpen }: { row: RecordingRow; s
             {showAgent ? `${row.agent_name ?? row.dialer_login ?? "Unknown seat"} · ` : ""}{clientOf(row)}
           </span>
           <span className="block truncate text-xs text-foreground/70">
-            {when(row.call_started_at)} · {mmss(row.duration_seconds)}{row.disposition ? ` · ` : ""}
+            {when(row.call_started_at)}{row.duration_seconds != null && ` · ${mmss(row.duration_seconds)}`}{row.audio_published === false && " · Preparing audio"}{row.disposition ? ` · ` : ""}
             {row.disposition ? <span className={sold ? "font-semibold text-emerald-400" : undefined}>{dispositionLabel(row.disposition)}</span> : null}
             {row.lead_phone10 ? ` · ${formatPhoneDisplay(row.lead_phone10)}` : ""}
             {/* the number comes before the source so a phone-width row still shows it (Sam 12-11) */}
@@ -195,28 +233,7 @@ function RecordingItem({ row, showAgent, initiallyOpen }: { row: RecordingRow; s
         </Link>
       ) : null}
       </div>
-      {open ? (
-        <div className="space-y-3 border-t border-primary/25 px-3 py-3">
-          <CallAudioPlayer callId={row.call_id} />
-          {segments.length ? (
-            <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Transcript</p>
-              <ol className="max-h-80 space-y-1 overflow-y-auto pr-1 text-sm leading-relaxed">
-                {segments.map((s, i) => (
-                  // stable-key-allow:transcript lines are read-only and never re-ordered
-                  <li key={i} className="flex gap-2">
-                    <span className="w-10 shrink-0 tabular-nums text-xs text-primary/80">{segTime(s)}</span>
-                    <span>{s.text}</span>
-                  </li>
-                ))}
-              </ol>
-              {row.numbers_hidden ? <p className="mt-1 text-xs text-foreground/60">Numbers are hidden (#) to protect the client.</p> : null}
-            </div>
-          ) : (
-            <p className="text-sm text-foreground/70">Transcript is being written. It shows here within a few minutes.</p>
-          )}
-        </div>
-      ) : null}
+      {open && <RecordingBreakdown callId={row.call_id} scope={scope} />}
     </li>
   );
 }

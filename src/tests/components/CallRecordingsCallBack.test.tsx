@@ -43,7 +43,7 @@ describe("delegated team recordings", () => {
       error: null,
     }));
     await renderPage("/dashboard/recordings?view=team");
-    expect(await screen.findByRole("tab", { name: /Team recordings/ })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("tab", { name: "Team" })).toHaveAttribute("aria-selected", "true");
     expect(rpc).toHaveBeenCalledWith("call_recordings_list", expect.objectContaining({ p_view: "team" }));
     expect(screen.queryByRole("link", { name: /Call back/ })).toBeNull();
   });

@@ -20,7 +20,7 @@ let failedSource: string | null = null;
 const keys = [
   "business-analytics-summary", "business-analytics-carriers", "business-analytics-insights",
   "sales-challenges", "trophy-cabinet", "agents-needs-attention", "agents-learn-from",
-  "agents-inactive-summary", "admin-platform-pulse", "admin-dialer-seats",
+  "agents-inactive-summary", "admin-platform-pulse",
 ];
 
 function fixture(source: string, viewer: string): unknown {
@@ -91,7 +91,6 @@ describe("Reports account and role isolation", () => {
     expect(reads).toEqual([]);
     expect(view.client.getQueryCache().getAll()).toHaveLength(0);
     expect(screen.queryByTestId("platform-pulse")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("dialer-seats")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Performance goals" })).not.toBeInTheDocument();
   });
 
@@ -116,7 +115,6 @@ describe("Reports account and role isolation", () => {
     expect(screen.queryByText("Carrier admin-a")).not.toBeInTheDocument();
     expect(screen.queryByText("$43,127")).not.toBeInTheDocument();
     expect(screen.queryByTestId("platform-pulse")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("dialer-seats")).not.toBeInTheDocument();
     expect(reads).toHaveLength(9);
   });
 

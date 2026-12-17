@@ -4,8 +4,7 @@
  * Agents share galaxyfinancial.org/r/<code>, which lands straight on the form. Until
  * 2026-12-17 that screen said only "Personal Information", so a visitor from a bio link
  * was asked for a name and phone number before being told what the job was. Over the 28
- * days before this, people who saw a page about the job first finished 12.8% of the
- * time, against 5.2% for people sent straight to the form.
+ * days before this, 5 of 135 agent-link visitors from Instagram and Facebook finished.
  *
  * Every claim here is already published on the careers pages. No income figures. The
  * three minutes is measured: the median finished application took 160 seconds.

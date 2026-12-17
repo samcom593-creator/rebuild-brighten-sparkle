@@ -781,7 +781,7 @@ export default function MyLeads() {
                     {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
                     {cur.attrs?.readymode_number === true && (
                       <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">
-                        Galaxy uses the number Readymode reached for this lead.
+                        Galaxy uses the number that reached this lead before.
                       </p>
                     )}
                     {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
@@ -869,8 +869,8 @@ function LeadCallEvidence({ itemId }: { itemId: string }) {
     },
   });
   const status = evidence.isError ? "Call status unavailable"
-    : evidence.data?.readymode_match_at ? "Readymode call matched"
-    : evidence.data?.dial_opened_at ? "Call app opened · awaiting a Readymode match"
+    : evidence.data?.readymode_match_at ? "Call matched"
+    : evidence.data?.dial_opened_at ? "Call app opened · awaiting a call match"
     : "Number revealed · call status pending";
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

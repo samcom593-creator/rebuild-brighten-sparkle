@@ -125,10 +125,10 @@ export default function PurchaseLeads() {
         : "Unavailable";
 
   const inventoryStatusCopy = inventorySource === "readymode"
-    ? `ReadyMode inventory${inventoryUpdatedAt ? ` · updated ${new Date(inventoryUpdatedAt).toLocaleString()}` : ""}`
+    ? `Dialer inventory${inventoryUpdatedAt ? ` · updated ${new Date(inventoryUpdatedAt).toLocaleString()}` : ""}`
     : inventorySource === "manual"
-      ? "Manual fallback only. ReadyMode live inventory is not configured yet."
-      : "ReadyMode inventory and manual fallback are unavailable.";
+      ? `Entered by the team${inventoryUpdatedAt ? ` · updated ${new Date(inventoryUpdatedAt).toLocaleString()}` : ""}. Not a live count.`
+      : "The lead count is unavailable right now.";
 
   return (
     <div className="min-h-screen p-4 md:p-8">
@@ -151,7 +151,7 @@ export default function PurchaseLeads() {
                 <Users className="h-6 w-6 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">ReadyMode Available Leads</p>
+                <p className="text-sm text-muted-foreground">Available leads</p>
                 {isEditing ? (
                   <div className="flex items-center gap-2 mt-1">
                     <Input

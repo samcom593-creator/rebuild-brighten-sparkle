@@ -30,7 +30,7 @@ interface SupportRequest {
 }
 
 const CATEGORIES = [
-  ["website", "Website / UI"], ["contracting", "Contracting"], ["readymode", "ReadyMode"],
+  ["website", "Website / UI"], ["contracting", "Contracting"], ["readymode", "Dialer"],
   ["recruiting", "Recruiting / interviews"], ["licensing_training", "Licensing / training"],
   ["sales_deals", "Sales / post a deal"], ["account_access", "Account / password"], ["other", "Other"],
 ] as const;

@@ -41,7 +41,6 @@ import { toast } from "sonner";
 import { productionCardFilename, renderProductionCardBlob } from "@/lib/productionCard";
 import { sharePng } from "@/lib/winPostCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
-import { MyDialerLogin } from "@/components/dashboard/MyDialerLogin";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useAgentMomentum } from "@/hooks/useAgentMomentum";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -651,13 +650,11 @@ export default function AgentCommandDashboard() {
           ) : dialerToday.data ? (
             <p className="text-sm text-muted-foreground">
               <strong className="text-foreground">{dialerToday.data.dialer_calls.toLocaleString()} dialer calls</strong>
-              {" · "}{dialerToday.data.calls.toLocaleString()} ReadyMode calls synced
+              {" · "}{dialerToday.data.calls.toLocaleString()} calls synced
             </p>
           ) : <p className="text-sm text-muted-foreground">Loading today’s calls…</p>}
         </GlassCard>
       )}
-
-      {agentId && !isAdmin && <MyDialerLogin />}
 
       {agentId && meAgent?.license_status !== "licensed" ? (
         <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">

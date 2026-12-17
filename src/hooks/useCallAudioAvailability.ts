@@ -4,11 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { recordingRequest } from "@/lib/recordingRequest";
 
 /** A grade or provider URL is not a published, authorized private audio copy. */
-export function useCallAudioAvailability(callId?: string) {
+export function useCallAudioAvailability(callId?: string, watchPending = false) {
   const { user, isLoading } = useAuth();
   return useQuery({
     queryKey: ["call-audio-availability", user?.id, callId],
     enabled: !!user && !isLoading && !!callId,
+    refetchInterval: q => watchPending && q.state.data === false ? 15_000 : false,
     staleTime: Infinity, gcTime: 0, retry: false,
     refetchOnWindowFocus: false, refetchOnReconnect: false, refetchOnMount: false,
     meta: { silent: true },

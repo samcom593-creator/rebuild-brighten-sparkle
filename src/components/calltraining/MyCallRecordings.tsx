@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Headphones } from "lucide-react";
 import { CallAudioPlayer } from "@/components/calls/CallAudioPlayer";
@@ -48,9 +49,12 @@ export function MyCallRecordings() {
           <h2 className="flex items-center gap-2 text-lg font-semibold"><Headphones className="h-4 w-4" aria-hidden /> My call recordings</h2>
           <p className="text-sm text-muted-foreground">Your Readymode calls · Arizona time</p>
         </div>
-        <Button asChild variant="outline" size="sm">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm"><Link to="/dashboard/recordings">Review my recordings</Link></Button>
+          <Button asChild variant="outline" size="sm">
           <a href={readymodeLogs} target="_blank" rel="noopener noreferrer">Open Readymode Call Logs <ExternalLink className="ml-1.5 h-3.5 w-3.5" aria-hidden /></a>
-        </Button>
+          </Button>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant={publishedOnly ? "outline" : "default"} aria-pressed={!publishedOnly} onClick={() => setPublishedOnly(false)}>Recent calls</Button>

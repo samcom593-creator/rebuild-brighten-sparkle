@@ -31,6 +31,9 @@ type DialerEngine = {
   /** Said once on the call screen after the dialer moved a quiet agent to another of their states. */
   moveNote: { text: string; at: number } | null;
   setMoveNote: (text: string | null) => void;
+  /** The lead type the agent picked while on the phones (VET, FEX...). Held until their call and its result are done. */
+  typeAsk: string | null;
+  askType: (type: string | null) => void;
   start: (userId: string, campaign: string) => void;
   /** Back to the Start button; the next Start signs in on a fresh frame. */
   restart: () => void;
@@ -56,6 +59,8 @@ export const useDialerEngine = create<DialerEngine>((set) => ({
   markManualControl: (pause) => set((s) => ({ manualControlVersion: s.manualControlVersion + 1, manualPause: pause })),
   moveNote: null,
   setMoveNote: (text) => set({ moveNote: text ? { text, at: Date.now() } : null }),
+  typeAsk: null,
+  askType: (typeAsk) => set({ typeAsk }),
   setCallStatus: (status, initialLoginPause = false) => set((s) => {
     if (s.callStatus === status && s.initialLoginPause === initialLoginPause) return s;
     return {
@@ -66,8 +71,8 @@ export const useDialerEngine = create<DialerEngine>((set) => ({
   }),
   start: (userId, campaign) => set({ run: { userId, campaign, round: ++rounds, at: Date.now() },
     engineShown: false, movedAway: false, callStatus: null, initialLoginPause: false, manualPause: false, callStatusAt: Date.now() }),
-  restart: () => set({ run: null, engineShown: false, callStatus: null, initialLoginPause: false, callStatusAt: Date.now() }),
-  handOver: () => set({ run: null, engineShown: false, movedAway: true }),
+  restart: () => set({ run: null, typeAsk: null, engineShown: false, callStatus: null, initialLoginPause: false, callStatusAt: Date.now() }),
+  handOver: () => set({ run: null, typeAsk: null, engineShown: false, movedAway: true }),
   setSlot: (slot) => set((s) => (s.slot === slot ? s : { slot, engineShown: slot ? s.engineShown : false })),
   showEngine: (engineShown) => set({ engineShown }),
   askHeadset: () => set((s) => ({ headsetAsk: s.headsetAsk + 1 })),

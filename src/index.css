@@ -2667,7 +2667,10 @@ select:focus {
   .gcs__btn, .gcs__outcome { transition: none; }
 }
 @media (max-width: 1023px) {
+  /* The console grows past the window here, so the rows over the call screen keep their height instead of collapsing. */
+  .galaxy-dialer--live { height: auto; }
   .galaxy-dialer__stage { min-height: 75vh; }
+  .galaxy-dialer--full .galaxy-dialer__stage { min-height: 0; }
   /* One column that scrolls as a whole. Plain blocks, so each part keeps its full height instead of sharing the frame. */
   .gcs__call { display: block; overflow-y: auto; }
   .gcs__person, .gcs__personscroll, .gcs__scriptbody { overflow: visible; }

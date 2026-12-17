@@ -1,0 +1,38 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
+import { GalaxyTypeSwitch } from "@/components/dialer/GalaxyTypeSwitch";
+import { typeTarget, type DialLine } from "@/lib/galaxyDialPulse";
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
+
+const state = useDialerEngine.getState;
+afterEach(() => act(() => state().restart()));
+
+it("offers both lead types while live, waits for the call to finish, and shows no lead counts", () => {
+  state().start("fixture", "GXOHVET");
+  state().setCallStatus("incall");
+  render(<GalaxyTypeSwitch campaign="GXOHVET" types={["VET", "FEX"]} />);
+  expect(screen.getByRole("radio", { name: "Veterans" })).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "Final expense" }));
+  expect(state().typeAsk).toBe("FEX");
+  expect(screen.getByRole("radio", { name: "Final expense · after this call" })).toBeChecked();
+  expect(screen.getByRole("radiogroup")).not.toHaveTextContent(/\d/);
+  fireEvent.click(screen.getByRole("radio", { name: "Veterans" }));
+  expect(state().typeAsk).toBeNull();
+});
+
+it("stays off the screen for a seat with one lead type and for the test line", () => {
+  const { container, rerender } = render(<GalaxyTypeSwitch campaign="GXOHVET" types={["VET"]} />);
+  expect(container).toBeEmptyDOMElement();
+  rerender(<GalaxyTypeSwitch campaign="GXTEST" types={["VET", "FEX"]} />);
+  expect(container).toBeEmptyDOMElement();
+});
+
+it("picks the state they are on first, then their other states, then the shared line", () => {
+  const l = (id: string, ready: number, on = true): DialLine => ({ id, on, ready, dials: 0, live: 0, drops: 0, dialed10: 0, live10: 0 });
+  const lines = [l("GXUSFEX", 9000), l("GXKYFEX", 500), l("GXOHFEX", 5)];
+  expect(typeTarget("GXOHVET", "FEX", lines)).toBe("GXOHFEX");
+  expect(typeTarget("GXOHVET", "FEX", [lines[0], lines[1], l("GXOHFEX", 0)])).toBe("GXKYFEX");
+  expect(typeTarget("GXOHVET", "FEX", [lines[0], l("GXKYFEX", 500, false)])).toBe("GXUSFEX");
+  expect(typeTarget("GXOHVET", "FEX", lines, ["GXOHFEX"])).toBe("GXKYFEX");
+  expect(typeTarget("GXOHVET", "GEN", lines)).toBeNull();
+});

@@ -48,7 +48,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { DialerLoginPanel } from "@/components/leads/DialerLoginPanel";
+import { DialerSeatPanel } from "@/components/leads/DialerSeatPanel";
 
 /**
  * Lead Manager — the one console Sam + Aisha use to package leads and drop them
@@ -419,7 +419,7 @@ export default function LeadManager() {
       </nav>
       {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
-      {view === "access" && <AccessSwitchboard initialFilter="warn" />}
+      {view === "access" && <AccessSwitchboard initialFilter="on" />}
       {view === "inventory" && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -886,8 +886,8 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
             </details>
           )}
           {agent?.held_reason && <HeldAgentPanel key={`held-${agent.user_id}`} agent={agent} onTurnedOn={() => void agentsRoster.refetch()} />}
-          {/* Sam 2026-12-09: pick an agent -> their dialer login, or Create dialer login. Owner only (hidden for anyone else). */}
-          {agent && <DialerLoginPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
+          {/* Sam 2026-12-09: pick an agent -> their dialer seat and its switch. Owner only (hidden for anyone else). */}
+          {agent && <DialerSeatPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
           {agent && (
             <AgentDropBrief
               key={agent.user_id}
@@ -1706,7 +1706,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
               return (
                 <div key={h.user_id} className="space-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="holder-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {/* Sam 2026-12-09: tap the name for their dialer login, or Create dialer login. */}
+                    {/* Sam 2026-12-09: tap the name for their dialer seat and its switch. */}
                     <button type="button" className="min-h-10 text-left text-sm font-medium underline decoration-dotted underline-offset-4 hover:text-primary"
                       aria-expanded={opened === h.user_id} data-testid="holder-name"
                       onClick={() => setOpened(opened === h.user_id ? null : h.user_id)}>{h.name}</button>
@@ -1719,7 +1719,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                     {h.sold > 0 && <span className="text-xs text-green-400">{h.sold} sold</span>}
                     {h.recordings > 0 && <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground"><Mic className="h-3 w-3" />{h.recordings}</span>}
                   </div>
-                  {opened === h.user_id && <DialerLoginPanel userId={h.user_id} className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2" />}
+                  {opened === h.user_id && <DialerSeatPanel userId={h.user_id} className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2" />}
                   <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                     {h.oldest_unworked_at && <span>oldest untouched lead given {formatTimeAgo(h.oldest_unworked_at)}</span>}
                     <span className={cn(never && "text-amber-400")}>{h.last_worked_at ? `last worked a lead ${formatTimeAgo(h.last_worked_at)}` : h.live_leads > 0 ? "has never worked a lead" : "holds no leads"}</span>

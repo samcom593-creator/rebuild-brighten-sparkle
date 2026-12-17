@@ -3,6 +3,9 @@
 -- real iPhone can send (iOS 16.0 ships Safari 16.0). It slipped past the bot filter, so the
 -- conversion view read 3.5% and "degraded" on 2026-12-17. New rows are tagged in track.ts;
 -- this excludes the ones already stored. Columns, grants and every other rule are unchanged.
+-- Two more signatures, found the same day: a Mac web view with no browser name that opens every
+-- public page each six hours (168 /apply visits on 37 days, nothing typed, none finished), and
+-- Lighthouse's test phone (54 visits on two days, same). Neither can be a visitor.
 
 create or replace view public.v_apply_funnel_by_source as
 WITH pv AS (
@@ -31,7 +34,9 @@ WITH pv AS (
             sess.saw_success,
             sess.pv_count,
             (COALESCE(sess.ua, ''::text) ~* 'headless|bot|crawl|spider|playwright|puppeteer|curl|python|lighthouse'::text
-                OR COALESCE(sess.ua, ''::text) ~ 'iPhone OS 16_0 like.*Version/(1[7-9]|[2-9][0-9])[.]'::text) AS synthetic,
+                OR COALESCE(sess.ua, ''::text) ~ 'iPhone OS 16_0 like.*Version/(1[7-9]|[2-9][0-9])[.]'::text
+                OR COALESCE(sess.ua, ''::text) ~ 'Macintosh.*[(]KHTML, like Gecko[)]$'::text
+                OR COALESCE(sess.ua, ''::text) ~ 'Android 11; moto g power [(]2022[)]'::text) AS synthetic,
                 CASE
                     WHEN COALESCE(sess.first_ref, ''::text) ~* 'instagram|facebook|fb\.'::text OR COALESCE(sess.first_qs, ''::text) ~* 'utm_source=ig|fbclid'::text THEN 'meta_social'::text
                     WHEN COALESCE(sess.first_qs, ''::text) ~* 'mcp_token'::text THEN 'readymode_dialer'::text
@@ -81,7 +86,9 @@ WITH sess AS (
          SELECT sess.first_seen,
             sess.saw_success,
             (COALESCE(sess.user_agent, ''::text) ~* 'headless|bot|crawl|spider|playwright|puppeteer|curl|python|lighthouse'::text
-                OR COALESCE(sess.user_agent, ''::text) ~ 'iPhone OS 16_0 like.*Version/(1[7-9]|[2-9][0-9])[.]'::text) AS synthetic
+                OR COALESCE(sess.user_agent, ''::text) ~ 'iPhone OS 16_0 like.*Version/(1[7-9]|[2-9][0-9])[.]'::text
+                OR COALESCE(sess.user_agent, ''::text) ~ 'Macintosh.*[(]KHTML, like Gecko[)]$'::text
+                OR COALESCE(sess.user_agent, ''::text) ~ 'Android 11; moto g power [(]2022[)]'::text) AS synthetic
            FROM sess
           WHERE sess.saw_apply
         ), agg AS (

@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
+import { FixDealAmounts } from "@/components/deals/FixDealAmounts";
 import { AddPostedDealPartner, PendingSharedDeals, SharedDealDetails } from "@/components/deals/PostedDealPartners";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { postedDealId } from "@/lib/productionBook";
@@ -177,6 +178,8 @@ function DealRowItem({
   clientFailed = false,
   hasSoldCall,
   canWork = false,
+  canFixAny = false,
+  startFix = false,
   selfAgentId,
   calls = null,
   splitNames,
@@ -193,6 +196,10 @@ function DealRowItem({
   hasSoldCall?: (phone?: string | null, first?: string | null, last?: string | null) => boolean;
   /** Admin or manager: may log call outcomes (book_flip_set enforces the same rule). */
   canWork?: boolean;
+  /** Admin: may fix the amounts on any deal posted here. An agent may fix their own. */
+  canFixAny?: boolean;
+  /** ?deal=<id>&fix=1 opens the amounts ready to edit. */
+  startFix?: boolean;
   selfAgentId?: string | null;
   /** MP-310: what the dialer knows about this client; null without sold-call access or without a match. */
   calls?: CallSummary | null;
@@ -331,6 +338,9 @@ function DealRowItem({
               <p className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{d.row_key}</p>
             </div>
           </div>
+          {d.origin === "apex_native" && (canFixAny || (selfAgentId && d.agent_id === selfAgentId && d.standing !== "active")) && (
+            <div className="px-4 pb-4"><FixDealAmounts key={`fix-${d.row_key}`} dealId={d.row_key} clientName={d.client_name} startOpen={isFocus && startFix} /></div>
+          )}
           {selfAgentId && d.agent_id === selfAgentId && d.origin === "apex_native" && (
             <div className="px-4 pb-4"><AddPostedDealPartner key={d.row_key} dealId={d.row_key} writerId={selfAgentId} /></div>
           )}
@@ -929,6 +939,8 @@ export default function MyDeals() {
                         hasSoldCall={soldKeys.has}
                         selfAgentId={selfAgentId}
                         canWork={canWorkBook}
+                        canFixAny={isAdmin}
+                        startFix={searchParams.get("fix") === "1"}
                         calls={callsFor(callSummaries, focusRow, clientDetails.byKey.get(focusRow.row_key))}
                       />
                     </div>
@@ -1106,6 +1118,8 @@ export default function MyDeals() {
                       hasSoldCall={soldKeys.has}
                       selfAgentId={selfAgentId}
                       canWork={canWorkBook}
+                      canFixAny={isAdmin}
+                      startFix={searchParams.get("fix") === "1"}
                       calls={callsFor(callSummaries, d, clientDetails.byKey.get(d.row_key))}
                     />
                   ))}

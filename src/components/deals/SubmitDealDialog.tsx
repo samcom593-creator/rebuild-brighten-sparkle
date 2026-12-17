@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { PREMIUM_VS_FACE_ERROR, premiumCoversFace } from "@/lib/dealAmounts";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
@@ -677,6 +678,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       if (calculatedAnnualPaid <= 0) return "Annualized paid premium must be greater than zero.";
       if (calculatedAlp <= 0) return "Annualized commissionable premium must be greater than zero.";
       if (safeNumber(form.faceAmount) <= 0) return "Face amount must be greater than zero.";
+      if (form.premiumMode !== "single_pay" && premiumCoversFace(calculatedAnnualPaid, safeNumber(form.faceAmount))) return PREMIUM_VS_FACE_ERROR;
       if (form.draftDay && (!/^\d{1,2}$/.test(form.draftDay) || Number(form.draftDay) < 1 || Number(form.draftDay) > 28)) return "Draft day must be between 1 and 28.";
       for (const beneficiary of form.beneficiaries) {
         if (!beneficiary.firstName.trim() || !beneficiary.lastName.trim()) return "Every beneficiary needs a first and last name.";

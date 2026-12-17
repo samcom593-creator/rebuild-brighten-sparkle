@@ -65,7 +65,7 @@ const LEADERS: AccountMode[] = ["manager", "agency_owner"];
 const RECRUITING: AccountMode[] = ["agent", "manager", "agency_owner", "recruiter", "va", "va_manager"];
 
 /** A per-person permission the database checks, beyond account mode (see useNavGrants). */
-export type AgentCloudNavGrant = "sold_calls";
+export type AgentCloudNavGrant = "sold_calls" | "team_recordings";
 
 export interface AgentCloudNavItem {
   label: string;
@@ -257,7 +257,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // Every dialer call is recorded and transcribed (Sam, 2026-12-09). The database scopes the rows:
       // own calls; a leader's downline; the owner sees all.
       { label: "My recordings", href: "/dashboard/recordings", icon: Mic, matchParams: ["view"] },
-      { label: "Team recordings", href: "/dashboard/recordings?view=team", icon: Users, adminOnly: true, samOnly: true, matchParams: ["view"] }, // Sam 12-10: only he opens other people's calls
+      { label: "Team recordings", href: "/dashboard/recordings?view=team", icon: Users, grant: "team_recordings", matchParams: ["view"] },
     ],
   },
 
@@ -614,8 +614,10 @@ export function filterAgentCloudNav(entries: AgentCloudNavEntry[], viewer: Agent
   const notDuplicateForOwner = (item: { hideWhenSeesAll?: boolean }) => !(viewer.seesAll && item.hideWhenSeesAll);
   // Every sold_calls destination currently has requireAdmin + allowManagers in App.tsx.
   // A data grant alone cannot admit a plain producer through that route gate.
-  const grantAllows = (item: { grant?: AgentCloudNavGrant }) => !item.grant || viewer.seesAll
-    || (viewer.isManager === true && Boolean(viewer.grants?.has(item.grant)));
+  const grantAllows = (item: { grant?: AgentCloudNavGrant }) => {
+    if (item.grant === "team_recordings") return (viewer.isSam && viewer.seesAll) || viewer.grants?.has(item.grant) === true;
+    return !item.grant || viewer.seesAll || (viewer.isManager === true && Boolean(viewer.grants?.has(item.grant)));
+  };
   return entries
     .filter((entry) => !(!isAgentCloudGroup(entry) && entry.adminOnly && !viewer.seesAll))
     .filter((entry) => isAgentCloudGroup(entry) || (!entry.samOnly || viewer.isSam))

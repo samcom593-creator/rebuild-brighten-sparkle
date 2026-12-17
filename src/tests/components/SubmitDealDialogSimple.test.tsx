@@ -148,7 +148,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
 
     fireEvent.click(split);
     expect(screen.getByLabelText("Find split partner")).toBeInTheDocument();
-    const share = screen.getByLabelText("Your agreed production share (%)");
+    const share = screen.getByLabelText("Your agreed production share (%) (optional)");
     const partnerPortal = screen.getByRole("checkbox", { name: /partner’s carrier portal/ });
     fireEvent.change(share, { target: { value: "40" } });
     fireEvent.click(partnerPortal);
@@ -156,7 +156,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
 
     fireEvent.click(split);
     fireEvent.click(split);
-    expect(screen.getByLabelText("Your agreed production share (%)")).toHaveValue(null);
+    expect(screen.getByLabelText("Your agreed production share (%) (optional)")).toHaveValue(null);
     expect(screen.getByRole("checkbox", { name: /partner’s carrier portal/ })).not.toBeChecked();
   });
 

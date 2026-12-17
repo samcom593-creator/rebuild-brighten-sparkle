@@ -45,6 +45,36 @@
   margin-inline: auto;
 }
 
+.application-intro {
+  margin-bottom: 1.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.application-intro h2 {
+  margin-bottom: 0.4rem;
+  color: hsl(var(--foreground));
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.application-intro-invite {
+  overflow: hidden;
+  margin-bottom: 0.35rem;
+  color: hsl(var(--foreground));
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.application-intro-time {
+  margin-top: 0.35rem;
+  color: hsl(var(--foreground));
+}
+
 .application-progress {
   margin-bottom: 1.5rem;
 }

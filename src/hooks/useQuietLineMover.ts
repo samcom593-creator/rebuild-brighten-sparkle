@@ -13,7 +13,7 @@ const SIGN_IN_MS = 60_000;
 const SIGNED_IN = new Set(["ready", "incall", "paused", "dispo", "saved", "dead"]);
 
 /** Check each Ready stretch while the agent is signed in, including when the dialer is docked. */
-export function useQuietLineMover(run: DialerRun | null, line: { login: string; pass: string } | null, enabled: boolean) {
+export function useQuietLineMover(run: DialerRun | null, line: { login: string; pass: string } | null, enabled: boolean, afterEmpty?: readonly string[]) {
   const campaign = run?.campaign ?? "";
   const on = enabled && !!run && !!line && lineType(campaign) !== null;
   const pulse = useQuery({ queryKey: [...pulseKey(campaign), run?.userId], queryFn: () => loadPulse(campaign), enabled: on, refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
@@ -94,7 +94,7 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
       if (!d?.ok || d.campaign !== campaign || !d.lines?.length ||
           !Number.isFinite(sampleAt) || sampleAt > now || now - sampleAt > 90_000) return;
       const readySince = readySinceOf(run.at, st.callStatusAt, d.recent);
-      const next = moveTarget({ campaign, readySince, now, lines: d.lines, tried: [...tried.current, ...refused.current] });
+      const next = moveTarget({ campaign, readySince, now, lines: d.lines, afterEmpty, tried: [...tried.current, ...refused.current] });
       if (!next) return;
       const request = { round: run.round, from: campaign, to: next, manualControlVersion: st.manualControlVersion };
       leaving.current = request;
@@ -109,5 +109,5 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
       });
     }, TICK_MS);
     return () => window.clearInterval(id);
-  }, [on, run, line, campaign]);
+  }, [on, run, line, campaign, afterEmpty]);
 }

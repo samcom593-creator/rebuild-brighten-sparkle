@@ -462,7 +462,7 @@ export type LeadProfile = {
   existing_coverage?: string | null; beneficiary?: string | null; address?: string | null; age?: string | null; health?: string | null;
   budget?: string | null; best_time?: string | null; wants?: string | null;
   other_opportunities?: string[] | null; pushback?: string[] | null;
-  notes?: { at?: string | null; text?: string | null }[] | null;
+  notes?: { at?: string | null; text?: string | null; kind?: "lead_context" }[] | null;
 };
 
 /** The zone most of each state keeps. Enough to tell an agent what time it is for the person they are talking to. */
@@ -553,6 +553,18 @@ export function leadHistoryLine(card: LeadCard | null): { head: string; detail: 
 export type ScriptStep = { key: string; short: string; title: string; text: string };
 
 const sentenceCase = (s: string) => { const t = s.trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : t; };
+
+/** Navigation only. Every character, including the heading and whitespace, stays in the source slice. */
+export function approvedScriptSteps(body: string): ScriptStep[] {
+  const headings = /^(?:INTRO|Needs Analysis|IF NO \(Still Open\):|\( IF YES prospect Already Has Coverage\)|< 2 YEARS .*|> 2 YEARS .*|FINAL EXPENSE INFLATION PITCH|TERM CONVERSION PITCH|MEDICAL|DEEP DIVE:|SOCIAL \(stay slow and calm\)|BENEFICIARIES|PICKING THE CARRIER|GETTING BANK|Solidification|Referral Generation .*)[ \t]*$/gm;
+  const matches = Array.from(body.matchAll(headings));
+  if (!matches.length) return [{ key: "script", short: "Script", title: "Script", text: body }];
+  return matches.map((m, i) => {
+    const title = m[0].trim();
+    const short = title.replace(/^\(\s*/, "").split(/ \(| – | prospect | \(IF/i)[0].replace(/:$/, "");
+    return { key: String(i), short, title, text: body.slice(i === 0 ? 0 : m.index, matches[i + 1]?.index) };
+  });
+}
 
 /** Cut a published script at its "═══ SECTION ═══" lines. A script with no sections is one step. */
 export function scriptSteps(body: string): ScriptStep[] {
@@ -816,6 +828,7 @@ export function profileFacts(p: LeadProfile | null | undefined): { label: string
 /** The newest call summaries (up to three), each with the day it was said. */
 export function profileNotes(p: LeadProfile | null | undefined): { when: string; text: string }[] {
   return (p?.notes ?? [])
+    .filter(n => n?.kind !== "lead_context")
     .map((n) => ({ at: n?.at ? new Date(n.at) : null, text: (n?.text ?? "").trim() }))
     .filter((n) => n.text)
     .slice(0, 3)

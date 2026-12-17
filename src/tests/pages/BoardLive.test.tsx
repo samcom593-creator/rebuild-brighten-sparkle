@@ -94,14 +94,11 @@ describe("BoardLive", () => {
     expect(screen.getByText(/Jontay Taylor leads · next milestone \$45,000/)).toBeInTheDocument();
   });
 
-  it("shows the flat 80% leaderboard illustration to an agent", async () => {
-    db.board = payload(false);
+  it.each([true, false])("never shows estimated income (full reader: %s)", async (full) => {
+    db.board = payload(full);
     renderBoard();
     await screen.findByText("Jontay Taylor");
-    expect(screen.queryByText("Est. earnings")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Est. income")).toHaveLength(2);
-    expect(screen.getByText(/Estimated income uses 80%/)).toBeInTheDocument();
-    expect(screen.getByText("$33,046")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/est(imated|\.)? (income|earnings)|33,046|24,784/i);
   });
 
   it("shows last month for ?m=-1", async () => {

@@ -309,6 +309,12 @@ const SUPERLATIVE_PATTERNS = [
   /\b(?:[1-9]|1[0-3])\s+days?\s+(?:to|until|before)\s+(?:get\s+|be\s+|become\s+)?licens(?:e|ed|ing)\b/gi,
   /\blicens(?:e|ed|ing)\b[^.\n]{0,40}\b(?:takes?|in|within|about|around|roughly|typically)\s+(?:about\s+|around\s+|roughly\s+)?(?:[1-9]|1[0-3])\s+days?\b/gi,
   /\b(?:takes?|in|within|about|around|roughly|typically)\s+(?:about\s+|around\s+|roughly\s+)?(?:[1-9]|1[0-3])\s+days?\b[^.\n]{0,40}\blicens(?:e|ed|ing)\b/gi,
+  // 2026-12-17: /apply told applicants "Most new agents close their first deal inside two weeks"
+  // and "Most candidates are licensed inside 2–3 weeks". On the record, 64 of 243 agents had ever
+  // posted a deal and 136 of 901 unlicensed applicants had a license date. A promise about what
+  // "most" people do, on a deal or a license, needs a live number behind it.
+  /\b(?:most|half|the\s+average)\b[^.!?<{]{0,60}\b(?:agents?|candidates?|applicants?|recruits?|hires?|people)\b[^.!?<{]{0,60}\b(?:first\s+(?:deal|sale|policy|check)|licensed)\b[^.!?<{]{0,40}\b(?:days?|weeks?|months?)\b/gi,
+  /\bhalf\s+(?:of\s+)?our\s+(?:top\s+)?(?:producers|agents)\b/gi,
 ];
 
 const violations = [];
@@ -389,10 +395,14 @@ for (const rel of SUPERLATIVE_FILES) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (isCommentLine(line)) continue;
+    // JSX wraps long sentences, so also read this line joined to the next one. A match that
+    // sits wholly on the next line is left for that line's own turn.
+    const next = lines[i + 1] ?? "";
+    const joined = isCommentLine(next) ? line : `${line.trimEnd()} ${next.trim()}`;
     for (const pat of SUPERLATIVE_PATTERNS) {
-      pat.lastIndex = 0;
-      const matches = line.match(pat);
-      if (!matches) continue;
+      const matches = [...joined.matchAll(pat)]
+        .filter((m) => m.index < line.trimEnd().length)
+        .map((m) => m[0]);
       for (const m of matches) {
         violations.push(
           `${rel}:${i + 1}: unsourced superlative "${m}" — replace with a bounded claim (e.g. "$25K/mo bonuses", "fresh weekly", "no per-lead cap") or cite data.`,

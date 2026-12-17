@@ -9,9 +9,13 @@ import { canRecoverFromChunkError, isChunkLoadError, isChunkRecoveryReloading, r
 // The error UI fires <1/1000 sessions; styling stays Tailwind-only.
 
 interface Props {
-  children: ReactNode;
+  children?: ReactNode;
   fallback?: ReactNode;
   onReload?: () => void;
+  /** For a background widget: on failure show nothing, so the page (and a live dialer line) carries on. */
+  silent?: boolean;
+  /** When this changes (the page's path), a failed page is cleared and the next one gets a fresh try. */
+  resetKey?: string;
 }
 
 interface State {
@@ -66,6 +70,12 @@ export class ErrorBoundary extends Component<Props, State> {
     }
   }
 
+  public componentDidUpdate(prev: Props) {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null, retryCount: 0, recovering: false });
+    }
+  }
+
   private async logErrorToDb(error: Error, errorInfo: ErrorInfo) {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
@@ -95,13 +105,14 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      if (this.props.silent) return null;
       if (this.state.recovering) {
         return (
           <div className="min-h-[50vh] bg-background flex items-center justify-center p-4">
             <div className="max-w-md w-full text-center space-y-4" role="status" aria-live="polite">
               <RefreshCw className="mx-auto h-8 w-8 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
               <h1 className="text-xl font-semibold text-foreground">Loading the latest version</h1>
-              <p className="text-muted-foreground">The app will reload when any active save finishes.</p>
+              <p className="text-muted-foreground">The app will reload when your dialer session or any active save ends.</p>
               <button
                 type="button"
                 onClick={() => window.location.reload()}

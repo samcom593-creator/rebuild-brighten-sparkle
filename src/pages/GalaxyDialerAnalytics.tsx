@@ -56,7 +56,7 @@ export default function GalaxyDialerAnalytics() {
     retry: 1,
   });
   const [days, setDays] = useState(14);
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "ap", dir: -1 });
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "dials_today", dir: -1 });
   const [who, setWho] = useState("");
   const [only, setOnly] = useState<"all" | "today" | "deals" | "off" | "nodeal">("all");
   const q = useQuery({
@@ -76,7 +76,7 @@ export default function GalaxyDialerAnalytics() {
     rows.sort((x, y) => {
       const vx = x[sort.key], vy = y[sort.key];
       if (typeof vx === "string" && typeof vy === "string") return vx.localeCompare(vy) * sort.dir;
-      return (Number(vx) - Number(vy)) * sort.dir;
+      return (Number(vx) - Number(vy)) * sort.dir || y.dials_today - x.dials_today || y.dials - x.dials;
     });
     return rows;
   }, [a, sort, who, only]);
@@ -162,7 +162,7 @@ export default function GalaxyDialerAnalytics() {
             </section>
 
             <section className="gda__card gda__card--wide">
-              <h2>Agents · last {a.days} days · tap a column to sort</h2>
+              <h2>Agents · most dials today first · tap a column to sort</h2>
               <div className="gda__filters">
                 <input className="gda__who" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Find an agent" aria-label="Find an agent" />
                 <div className="gda__range" role="tablist" aria-label="Show">

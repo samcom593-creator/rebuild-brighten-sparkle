@@ -742,6 +742,11 @@ export function seatNow(seat: FloorSeat, now: number, freshFloor = false): { ton
   return { tone: "idle", text: "Seat on. Not signed in" };
 }
 
+/** Most calls today first, then the most talk time. One order for every list of people on the dialer. */
+export function byActivityToday(x: { calls_today?: number | null; talk_today?: number | null }, y: { calls_today?: number | null; talk_today?: number | null }): number {
+  return (y.calls_today ?? 0) - (x.calls_today ?? 0) || (y.talk_today ?? 0) - (x.talk_today ?? 0);
+}
+
 export type LiveGroup = "call" | "wrap" | "wait" | "paused";
 export type LiveRow = { seat: FloorSeat; group: LiveGroup; since: number | null };
 const LIVE_ORDER: Record<LiveGroup, number> = { call: 0, wrap: 1, wait: 2, paused: 3 };
@@ -749,7 +754,8 @@ export const LIVE_LABEL: Record<LiveGroup, string> = { call: "On a call", wrap: 
 
 /**
  * Who is signed in right now, for the owner's Live floor (Sam 12-10: "very cluttered, make tracking agents easy").
- * Busiest first: on a call, saving an outcome, waiting for a call, paused; inside a group the longest in it first.
+ * Most active today first (Sam 12-17: "in order by activity for that day, so I can see who's actively calling"): calls,
+ * then talk time. Level on both: on a call, saving an outcome, waiting, paused, the longest in it first.
  * When the dialer's count is fresh the floor already marks signed-out seats offline, so a long pause still shows
  * (that is what the owner wants to see). When it is not fresh, the same stale rule as seatNow leaves old rows out.
  */
@@ -765,7 +771,7 @@ export function liveFloor(seats: FloorSeat[], now: number, fresh: boolean): Live
     if (!fresh && since !== null && since > (group === "call" ? 45 : 20) * 60) continue;
     rows.push({ seat, group, since });
   }
-  return rows.sort((x, y) => LIVE_ORDER[x.group] - LIVE_ORDER[y.group] || (y.since ?? -1) - (x.since ?? -1) || x.seat.name.localeCompare(y.seat.name));
+  return rows.sort((x, y) => byActivityToday(x.seat, y.seat) || LIVE_ORDER[x.group] - LIVE_ORDER[y.group] || (y.since ?? -1) - (x.since ?? -1) || x.seat.name.localeCompare(y.seat.name));
 }
 
 /** A row the owner should look at: paused 10+ minutes, or stuck on the outcome step 2+ minutes. */

@@ -102,3 +102,15 @@ it("exhausts assigned ordinary state pools before beneficiary and excludes natio
   expect(choose(L("GXLAVET"), L("GXOHGEN"))).toBe("GXOHGEN");
   expect(choose(L("GXOHGEN", { on: false }))).toBe("GXILBEN");
 });
+
+it("only advances an empty owner queue to a stocked assigned line in the same state, in order", () => {
+  const afterEmpty = ["GXHIVET", "GXHIBEN", "GXHIFEX"];
+  const args = { campaign: "GXHIVET", readySince: 0, now: 90_000, tried: [], afterEmpty,
+    lines: [L("GXHIVET", { ready: 0 }), L("GXHIFEX", { ready: 175 }), L("GXHIBEN", { ready: 35 }), L("GXAZBEN")] };
+  expect(moveTarget(args)).toBe("GXHIBEN");
+  expect(moveTarget({ ...args, lines: [L("GXHIVET"), L("GXHIBEN")] })).toBeNull();
+  expect(moveTarget({ ...args, lines: [L("GXHIVET", { ready: 0 }), L("GXAZBEN")] })).toBeNull();
+  expect(moveTarget({ ...args, lines: [L("GXHIVET", { ready: 0 }), L("GXHIBEN", { on: false }), L("GXHIFEX")] })).toBe("GXHIFEX");
+  expect(moveTarget({ ...args, campaign: "GXHIBEN", lines: [L("GXHIBEN", { ready: 0 }), L("GXHIFEX")] })).toBe("GXHIFEX");
+  expect(moveTarget({ ...args, campaign: "GXHIFEX", lines: [L("GXHIFEX", { ready: 0 }), L("GXHIVET")] })).toBeNull();
+});

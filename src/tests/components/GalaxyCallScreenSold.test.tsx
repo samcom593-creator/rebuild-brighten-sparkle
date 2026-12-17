@@ -132,6 +132,21 @@ it("shows the address and learned facts without putting list metadata in the car
   expect(fx.sent.filter((command) => command.fn === "notes")).toEqual([]);
 });
 
+it.each([1, 2, 3])("shows Galaxy attempt %i and the source separately from what the person said", async (attempt) => {
+  const text = `Final expense · Grade B · Galaxy attempt ${attempt} · File says veteran · unconfirmed`;
+  fx.card = { profile: { notes: [
+    { kind: "lead_context", text }, { text: "Call in the afternoon" }, { text: "Has a question" }, { text: "Wants a quote" },
+  ] } };
+  const m = mount();
+  m.step("incall", "t1", Date.now() - 5000);
+  await act(async () => { vi.advanceTimersByTime(600); });
+  expect(screen.getByRole("region", { name: "Lead information" })).toHaveTextContent(text);
+  expect(screen.getAllByText(text)).toHaveLength(1);
+  expect(screen.getByText("Wants a quote")).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Call notes" })).toHaveValue("Asked about burial coverage.");
+  expect(screen.queryByText(/lead age days/i)).toBeNull();
+});
+
 it.each([["6025550100", true], ["6025550199", false]])(
   "keeps a callback until a matching call is observed (%s)",
   async (phone10, matching) => {

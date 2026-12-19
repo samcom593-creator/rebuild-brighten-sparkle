@@ -220,7 +220,7 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
     `You're on the team. Here is every first step with its link, in order. Do these today:`,
     ``,
     `Step 1 — Watch the training videos: ${trainingUrl}`,
-    `   Sign in with this email address. Go in order: onboarding, scripts, objections, ReadyMode, pipeline, deal posting, underwriting.`,
+    `   Sign in with this email address. Go in order: onboarding, scripts, objections, dialer, pipeline, deal posting, underwriting.`,
     `Step 2 — Join the team Slack: ${linkOrAsk(slackUrl, "Slack")}`,
     `   Questions, contracting help and sales wins live there.`,
     `Step 3 — Join the Discord: ${linkOrAsk(discordUrl, "Discord")}`,
@@ -247,7 +247,7 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   <p>You're on the team. Here is every first step with its link, in order. Do these today:</p>
   <p style="margin-top:20px;"><strong>Step 1. Watch the training videos.</strong><br/>
   ${btn(trainingUrl, "Open the training videos", "#0a0a0a")}<br/>
-  <span style="color:#444;font-size:14px;">Sign in with this email address. Go in order: onboarding, scripts, objections, ReadyMode, pipeline, deal posting, underwriting.</span></p>
+  <span style="color:#444;font-size:14px;">Sign in with this email address. Go in order: onboarding, scripts, objections, dialer, pipeline, deal posting, underwriting.</span></p>
   <p style="margin-top:20px;"><strong>Step 2. Join the team Slack.</strong><br/>
   ${slackUrl ? btn(slackUrl, "Join the Galaxy Slack", "#4A154B") : ask("Slack")}<br/>
   <span style="color:#444;font-size:14px;">Questions, contracting help and sales wins live there.</span></p>

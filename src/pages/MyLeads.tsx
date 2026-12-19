@@ -771,6 +771,11 @@ export default function MyLeads() {
                       <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="lg" className="h-12 w-full sm:w-auto" />
                     </div>
                     {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
+                    {cur.attrs?.readymode_number === true && (
+                      <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">
+                        This number reached them on a past call.
+                      </p>
+                    )}
                     {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
                     <GlassCard className="p-4">
                       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>

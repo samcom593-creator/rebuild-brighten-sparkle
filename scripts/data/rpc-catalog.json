@@ -9662,7 +9662,8 @@
           "p_ap",
           "p_hires",
           "p_referrals",
-          "p_states"
+          "p_states",
+          "p_study"
         ],
         "required": [
           "p_ap",
@@ -9670,7 +9671,7 @@
           "p_referrals"
         ],
         "unnamed": false,
-        "raw": "p_ap integer, p_referrals integer, p_hires integer, p_states text[] DEFAULT NULL::text[]"
+        "raw": "p_ap integer, p_referrals integer, p_hires integer, p_states text[] DEFAULT NULL::text[], p_study integer DEFAULT NULL::integer"
       }
     ],
     "galaxy_submit_sales_quiz": [

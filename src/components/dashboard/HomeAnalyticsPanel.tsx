@@ -1,4 +1,4 @@
-import { Flame, Shield, TrendingDown, TrendingUp } from "lucide-react";
+import { Flame, Shield, TrendingUp } from "lucide-react";
 import { GoldTrendChart, type GoldTrendPoint } from "@/components/charts/GoldTrendChart";
 import { rollingAverage } from "@/lib/rollingAverage";
 import { CountUp } from "@/components/ui/delight/CountUp";
@@ -79,9 +79,12 @@ export function HomeAnalyticsPanel({ trend, lifetime, policyStatus, todayKey }: 
           <p className="money-board__number">
             <span className="money-board__figure"><CountUp value={latest?.ap ?? 0} format={money} /></span>
             {delta !== null && (
-              <span className={cn("money-chip money-board__delta", up ? "money-chip--up" : "money-chip--down")}>
-                {up ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-                {running ? `On pace for ${money(pace)} · ` : ""}{up ? "+" : "-"}{Math.abs(delta).toFixed(0)}% vs {prior ? monthShort(prior.m) : "last month"}
+              <span className={cn("money-chip money-board__delta", delta > 0 ? "money-chip--up" : "money-chip--gold")}>
+                {delta > 0 && <TrendingUp className="size-4" aria-hidden />}
+                {running ? `On pace for ${money(pace)} · ` : ""}
+                {delta === 0 ? "Level with " : Math.abs(delta) < 0.1 ? (delta < 0 ? "Under 0.1% below " : "Under 0.1% above ") :
+                  Math.abs(delta).toFixed(1) + (delta < 0 ? "% below " : "% above ")}
+                {prior ? monthShort(prior.m) : "last month"}
               </span>
             )}
           </p>

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -22,8 +24,13 @@ describe("producer workspace card", () => {
     expect(screen.queryByText("Carrier in force · written this month")).toBeNull();
     expect(screen.queryByText("Active after 90 days")).toBeNull();
     expect(screen.getByText("Personal policies posted")).toBeInTheDocument();
-    expect(screen.getByText(/Recorded sale-disposition rate: 10%/)).toBeInTheDocument();
-    expect(screen.getByText(/Required calls are unavailable because provider sale dispositions are not linked/)).toBeInTheDocument();
+    // Directive 1/4: no dial counters, call-outcome rates or retired dialer names on the agent's card.
+    expect(screen.queryByText(/sale-disposition/)).toBeNull();
+    expect(screen.queryByText(/Required calls/)).toBeNull();
+    expect(screen.queryByText(/ReadyMode/)).toBeNull();
+    expect(screen.queryByText(/completed provider calls/)).toBeNull();
+    expect(screen.queryByText(/No carrier evidence/)).toBeNull();
+    expect(screen.getByText("Based on your last 6 posted policies.")).toBeInTheDocument();
     expect(screen.queryByText("20 completed calls per selling day")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Work my clients" })).toHaveAttribute("href", "/dashboard/agent-pipeline");
   });
@@ -46,6 +53,13 @@ describe("producer workspace card", () => {
     expect(screen.getByText("Goal hit")).toBeInTheDocument();
     expect(screen.getByText(/Your monthly production goal is complete/)).toBeInTheDocument();
     expect(screen.queryByText(/Your calling estimate needs/)).toBeNull();
+  });
+
+  it("keeps dial counters and retired dialer wording out of the card source", () => {
+    const src = readFileSync(resolve(__dirname, "../../components/dashboard/ProducerWorkspaceCard.tsx"), "utf8");
+    for (const banned of ["ReadyMode", "sample_calls", "sample_sold_calls", "completed_today", "saleDispositionRate", "No carrier evidence", "Behind pace"]) {
+      expect(src).not.toContain(banned);
+    }
   });
 
   it("frames an agent under the pace line positively: no behind chip, no pace target, no $0", () => {

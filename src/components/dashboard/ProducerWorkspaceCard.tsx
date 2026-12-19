@@ -94,18 +94,18 @@ export function ProducerWorkspaceCard({ agentId }: { agentId?: string | null }) 
       <div className="rounded-xl border border-border p-4">
         <h3 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-4 w-4" aria-hidden="true" /> {currentSchedule ? "Today’s closing plan" : "Next selling day"}</h3>
         <p className="mt-2 text-sm">{pace.remaining === 0 ? "Your monthly production goal is complete. Keep existing clients moving and protect the book." : pace.dealsRemaining === null ? "Every policy you post moves this bar. Work your clients and book the next appointment." : `${pace.dealsRemaining} more ${pace.dealsRemaining === 1 ? "policy" : "policies"} at your ${dollars(pace.averagePolicy)} average reaches the goal.`}</p>
-        {pace.remaining === 0 ? null : d.selling_days_remaining === 0 ? (
+        {pace.remaining > 0 && d.selling_days_remaining === 0 && (
           <p className="mt-2 text-sm text-muted-foreground">Your scheduled selling days for this month are done. Any policy you post still counts toward this goal.</p>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">Required calls are unavailable because provider sale dispositions are not linked to posted policies. {d.activity.completed_today} completed provider calls are recorded today.</p>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">Last {d.activity.sample_days} completed days: {d.activity.sample_calls} ReadyMode calls, {d.activity.sample_sold_calls} sale dispositions. Recorded sale-disposition rate: {pace.saleDispositionRate === null ? "unavailable" : `${pace.saleDispositionRate}%`}. This measures recorded call outcomes, not policy conversion or placement.</p>
-        <p className="mt-1 text-xs text-muted-foreground">The policy-size estimate uses {d.activity.sample_policies} posted policies from that period. Dial taps, manual notes and sale dispositions do not add production.</p>
+        {/* Sam 2026-12-18: no dial counters, call-outcome rates or retired dialer names on an agent's Home. */}
+        {pace.remaining > 0 && pace.dealsRemaining !== null && pace.dealsRemaining > 0 && d.activity.sample_policies > 0 && (
+          <p className="mt-2 text-xs text-muted-foreground">Based on your last {d.activity.sample_policies} posted {d.activity.sample_policies === 1 ? "policy" : "policies"}.</p>
+        )}
         <Button asChild className="mt-3"><Link to="/dashboard/agent-pipeline">Work my clients</Link></Button>
       </div>
       <StreakFlameCard agentId={agentId} workspace={d} />
       <SellingSchedule key={d.agent_id} data={d} />
-      <p className="text-xs text-muted-foreground">Carrier evidence covers {d.carrier.covered_policies} policies. {d.carrier.oldest_seen_on ? `Oldest carrier observation: ${d.carrier.oldest_seen_on}.` : "No carrier evidence is available for this producer."} ALP is annualized premium, not take-home pay.</p>
+      <p className="text-xs text-muted-foreground">{d.carrier.covered_policies > 0 ? `Carrier records cover ${d.carrier.covered_policies} of your ${d.carrier.covered_policies === 1 ? "policy" : "policies"}. ` : ""}ALP is annualized premium, not take-home pay.</p>
     </section>
   );
 }

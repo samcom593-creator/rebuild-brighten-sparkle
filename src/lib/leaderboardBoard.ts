@@ -457,15 +457,18 @@ export function fullBoardPremium(board: TeamBoard): number | null {
 }
 
 /**
- * The four numbers above the board, for the person looking at it.
+ * The four numbers above the board, for the person looking at it. Positive framing only (Sam, 2026-12-18): no
+ * "short", no "gap" to the person above, no rank below the top 10 as a number, no "$0".
  *
- *   rank  their place on this window's board, or a dash with the reason (under the bar, no
- *         sale in the window, not an agent)
- *   sales what they sold in the window (their own number, even under the bar)
- *   next  the gap to the person above them; their lead over #2 when they are #1; how much more
- *         they need for the month when they are under the bar; else the leader's number
+ *   rank  their place when they are in the top 10; their deal count when they are on the board below it; else a
+ *         dash with the way onto the board
+ *   sales what they sold in the window, or a dash with "your first sale" until they have one
+ *   next  their lead over #2 when they are #1; their next round $5,000 milestone when they are on the board;
+ *         the monthly minimum as the milestone when they are under it; else the leader's number
  *   team  the number of ranked producers and their credited deals
  */
+export const BOARD_RANK_SHOWN = 10;
+
 export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: string = getBusinessDayKey()): BoardTile[] {
   const month = monthName(board.monthStart, todayKey);
   const { when, sold } = windowWords(window, month);
@@ -473,35 +476,31 @@ export function boardTiles(board: TeamBoard, window: BoardWindow, todayKey: stri
   const mine = board.rows.find((r) => r.isViewer) ?? null;
   const me = board.me;
   const underBar = me !== null && me.monthAp < board.minimum;
+  const closed = window === "last_month";
   const leader = board.rows[0] ?? null;
 
   const rank: BoardTile = mine
-    ? { key: "rank", label: "Your rank", value: mine.rank, kind: "rank", hint: `of ${plural(totals.agents, "agent")} on the board`, tone: "gold", emphasis: true }
+    ? mine.rank <= BOARD_RANK_SHOWN
+      ? { key: "rank", label: "Your rank", value: mine.rank, kind: "rank", hint: `of ${plural(totals.agents, "agent")} on the board`, tone: "gold", emphasis: true }
+      : { key: "rank", label: "On the board", value: mine.deals, kind: "count", hint: `${mine.deals === 1 ? "deal" : "deals"} ${sold}`, tone: "gold", emphasis: true }
     : {
         key: "rank", label: "Your rank", value: null, kind: "rank", tone: "gold",
         hint: me === null
           ? "You are not set up as an agent"
-          : underBar
-            ? window === "last_month" ? "Not on the board" : "Not on the board yet"
-            : window === "last_month" ? `No sale ${when}` : `No sale ${when} yet`,
+          : closed ? "Closed month" : `Your next sale ${when} counts`,
       };
 
   const sales: BoardTile = me === null
     ? { key: "sales", label: "Your sales", value: null, kind: "money", hint: "You are not set up as an agent", tone: "good" }
-    : { key: "sales", label: "Your sales", value: me.ap, kind: "money", hint: `${plural(me.deals, "deal")} ${sold}`, tone: "good" };
+    : me.ap > 0
+      ? { key: "sales", label: "Your sales", value: me.ap, kind: "money", hint: `${plural(me.deals, "deal")} ${sold}`, tone: "good" }
+      : { key: "sales", label: "Your sales", value: null, kind: "money", hint: closed ? "Closed month" : `Your next sale ${when} shows here`, tone: "good" };
 
   let next: BoardTile;
-  if (underBar && me) {
-    const short = Math.max(0, board.minimum - me.monthAp);
-    // A closed month cannot be caught up: last month's board says how far short it ended.
-    next = window === "last_month"
-      ? { key: "next", label: "Short of the board", value: short, kind: "money", hint: `in ${month}`, tone: "warm" }
-      : { key: "next", label: "To make the board", value: short, kind: "money", hint: `more in ${month}`, tone: "warm" };
+  if (underBar && me && !closed) {
+    next = { key: "next", label: "Next milestone", value: board.minimum, kind: "money", hint: `ranks you in ${month}`, tone: "gold" };
   } else if (mine && mine.rank > 1) {
-    const above = board.rows.find((r) => r.rank === mine.rank - 1) ?? null;
-    next = above
-      ? { key: "next", label: `Gap to #${above.rank}`, value: Math.max(0, above.ap - mine.ap), kind: "money", hint: above.name ?? "—", tone: "warm" }
-      : { key: "next", label: "Gap to the next spot", value: null, kind: "money", hint: "—", tone: "warm" };
+    next = { key: "next", label: "Next milestone", value: nextMilestone(mine.ap), kind: "money", hint: when, tone: "gold" };
   } else if (mine && mine.rank === 1) {
     const second = board.rows.find((r) => r.rank === 2) ?? null;
     next = second

@@ -194,9 +194,10 @@ describe("Leaderboard", () => {
     expect(within(standing).getByText("Ranked producers")).toBeInTheDocument();
     expect(within(standing).getByText("#3")).toBeInTheDocument();
     expect(within(standing).getByText("of 4 agents on the board")).toBeInTheDocument();
-    // Gap to #2: 38,302 - 10,205.04
-    expect(within(standing).getByText("Gap to #2")).toBeInTheDocument();
-    expect(within(standing).getByText("$28,097")).toBeInTheDocument();
+    // Sam 2026-12-18: the next round $5,000 above the viewer's $10,205.04, never the gap to #2.
+    expect(within(standing).queryByText(/Gap to/)).not.toBeInTheDocument();
+    expect(within(standing).getByText("Next milestone")).toBeInTheDocument();
+    expect(within(standing).getByText("$15,000")).toBeInTheDocument();
   });
 
   it("does not rank a viewer under the bar, and tells them how far they have to go", async () => {
@@ -208,9 +209,9 @@ describe("Leaderboard", () => {
     await screen.findByText("Jontay Taylor");
     expect(screen.queryByText("You")).not.toBeInTheDocument();
     const standing = screen.getByRole("region", { name: /Your standing in October/ });
-    expect(within(standing).getByText("Not on the board yet")).toBeInTheDocument();
-    expect(within(standing).getByText("To make the board")).toBeInTheDocument();
-    expect(within(standing).getByText("$3,589")).toBeInTheDocument();
+    expect(within(standing).getByText("Your next sale in October counts")).toBeInTheDocument();
+    expect(within(standing).getByText("Next milestone")).toBeInTheDocument();
+    expect(within(standing).getByText("$5,000")).toBeInTheDocument();
     expect(within(standing).getByText("$1,411")).toBeInTheDocument();
   });
 

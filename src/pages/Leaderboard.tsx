@@ -47,6 +47,7 @@ import { personInitials } from "@/lib/personInitials";
 import { TONE_CLASS, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import {
+  BOARD_RANK_SHOWN,
   BOARD_WINDOWS,
   DEFAULT_BOARD_WINDOW,
   boardMonthStart,
@@ -167,9 +168,15 @@ function Face({ name, url }: { name: string | null; url: string | null }) {
   );
 }
 
-/** The place on the board, in its podium tone for the first three. The number is the word. */
-function RankMark({ rank }: { rank: number }) {
+/**
+ * The place on the board, in its podium tone for the first three. The number is the word. Sam 2026-12-18: the
+ * agent-visible sales board numbers the top 10 only; below that the row keeps its order with a plain marker.
+ */
+function RankMark({ rank, numbered = true }: { rank: number; numbered?: boolean }) {
   const tone: Tone | null = rankTone(rank);
+  if (!numbered && rank > BOARD_RANK_SHOWN) {
+    return <span aria-hidden="true" className="standing-rank flex h-9 w-9 shrink-0 items-center justify-center"><span className="h-2 w-2 rounded-full bg-muted-foreground/40" /></span>;
+  }
   return (
     <span
       className={cn(
@@ -233,7 +240,7 @@ function SalesRow({
       )}
     >
       <div className="flex items-center gap-3">
-        <RankMark rank={row.rank} />
+        <RankMark rank={row.rank} numbered={false} />
         <span className="hidden sm:flex"><Face name={row.name} url={row.avatarUrl} /></span>
       </div>
       <div className="min-w-0">
@@ -453,7 +460,7 @@ function AgencyGrowthBoardView({ window, when, customInstants }: { window: Board
                   <RankMark rank={row.rank} />
                   <div className="min-w-0 flex-1">
                     <PersonName name={row.agency_name} agentId={row.agency_id} linkable />
-                    <div className="mt-1"><RankMovement rank={row.rank} priorRank={row.recruits || row.hires || row.referrals ? row.prior_rank : undefined} /></div>
+                    <div className="mt-1"><RankMovement showDown rank={row.rank} priorRank={row.recruits || row.hires || row.referrals ? row.prior_rank : undefined} /></div>
                   </div>
                   <div className="text-right">
                     <span className="block text-xl font-extrabold tabular-nums text-foreground">{row.recruits.toLocaleString("en-US")}</span>
@@ -505,7 +512,7 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
                 <div className="min-w-0">
                   <PersonName name={row.name} agentId={row.ownerId} linkable />
                   <FactLine facts={recruitingFacts(row, kind)} className="mt-0.5" />
-                  <RankMovement rank={row.rank} priorRank={row.priorRank} />
+                  <RankMovement showDown rank={row.rank} priorRank={row.priorRank} />
                 </div>
                 <div className="text-right">
                   <span className="block text-lg font-bold leading-6 tabular-nums text-foreground sm:text-xl">{row.applications.toLocaleString("en-US")}</span>

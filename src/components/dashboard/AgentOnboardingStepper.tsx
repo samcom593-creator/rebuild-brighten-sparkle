@@ -214,12 +214,18 @@ function buildCompleteLaunchSteps(
       action_url: training?.status === "complete" || !licensed ? null : TRAINING_ROUTES.fieldCourse,
     },
     {
+      // Starter leads go out once carrier contracting is recorded (leads_require_contract), so before then
+      // this step explains the order instead of pointing at an empty My Leads page.
       key: "dialer",
       label: "Get dialer-ready",
-      detail: dialer?.status === "complete" ? "Dialer access is confirmed." : "Open My Leads on Day 1. Your manager switches on your Galaxy Dialer seat and can help with your first calling block.",
-      status: completeOrAvailable(dialer?.status === "complete"),
-      action_label: dialer?.status === "complete" ? null : "Open My Leads",
-      action_url: dialer?.status === "complete" ? null : "/dashboard/my-leads",
+      detail: dialer?.status === "complete"
+        ? "Dialer access is confirmed."
+        : carriersReady
+          ? `Work your leads from My Leads. Your manager switches on your ${BRAND.shortName} Dialer seat and can help with your first calling block.`
+          : `Your starter leads land in My Leads as soon as your carrier contracting is recorded. Your manager switches on your ${BRAND.shortName} Dialer seat and can help with your first calling block.`,
+      status: dialer?.status === "complete" ? "complete" : carriersReady ? "available" : "locked",
+      action_label: dialer?.status === "complete" || !carriersReady ? null : "Open My Leads",
+      action_url: dialer?.status === "complete" || !carriersReady ? null : "/dashboard/my-leads",
     },
     {
       key: "first_deal",

@@ -569,7 +569,7 @@ export default function MyLeads() {
       ) : q.isError ? (
         <QueryState status="error" label="your leads" error="Your leads did not load. Check your connection and try again." onRetry={() => void q.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState icon={<Inbox className="h-6 w-6" />} title="No leads assigned to you yet." description="When Sam or Aisha gives you a bundle, it shows here." />
+        <EmptyState icon={<Inbox className="h-6 w-6" />} title="No leads assigned to you yet." description="New agents get a starter pack here once carrier contracting is recorded. Packs from your team land here too." />
       ) : (
         <>
           <section aria-label="Filter your leads" className="space-y-4 rounded-2xl border border-border bg-card p-4">

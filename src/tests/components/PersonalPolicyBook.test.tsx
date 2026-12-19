@@ -43,6 +43,16 @@ describe("personal financial policy book", () => {
     expect(screen.getByText("Owed back to a carrier").closest("[data-fact]")).toHaveTextContent("$120.00");
   });
 
+  it("calls at-risk policies policies to save and opens them in one tap (Sam 2026-12-18)", () => {
+    const book = parseFinancePolicyBook(payload("agent-own", [policy(), policy({ key: "Combined:save", policy_number: "SAVE-1", client: "Save Me", bucket: "at_risk", status_raw: null })]), "agent-own");
+    render(<PolicyBookView book={book} />);
+    expect(document.body.textContent).not.toMatch(/not lapsed yet|At risk1/);
+    fireEvent.click(screen.getByRole("button", { name: /Policies to save/ }));
+    expect(screen.getByLabelText("Coverage")).toHaveValue("at_risk");
+    expect(screen.getAllByText("Save Me").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Synthetic Policyholder")).not.toBeInTheDocument();
+  });
+
   it("filters all returned carriers and restores the complete book after no matches", () => {
     const book = parseFinancePolicyBook(payload("agent-own", [policy(), policy({ key: "Ethos:other", carrier: "Ethos", policy_number: "ETHOS-2", status_raw: "DECLINED", bucket: "pending" })]), "agent-own");
     render(<PolicyBookView book={book} />);

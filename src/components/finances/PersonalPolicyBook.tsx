@@ -138,18 +138,25 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
   const metrics = [
     { label: "Policies", value: summary.policies.toLocaleString(), detail: "On file with the carriers", color: "text-cyan-700 dark:text-cyan-300" },
     { label: "In force", value: summary.inForce.toLocaleString(), detail: "Active with the carrier", color: "text-emerald-700 dark:text-emerald-300" },
-    { label: "At risk", value: summary.atRisk.toLocaleString(), detail: "Payment problem, not lapsed yet", color: "text-amber-700 dark:text-amber-300" },
+    // Sam 2026-12-18: the count stays (it is actionable), framed as policies to save, and the tile opens them.
+    { label: "Policies to save", value: summary.atRisk.toLocaleString(), detail: summary.atRisk > 0 ? "A payment to fix keeps them paying you. Tap to see them" : "None need a payment fix right now", color: "text-amber-700 dark:text-amber-300",
+      onClick: summary.atRisk > 0 ? () => { setCoverage("at_risk"); setVisibleCount(INITIAL_ROWS); } : undefined },
     { label: "Annual premium", value: summary.missingPremium === summary.policies && summary.policies > 0 ? "Unavailable" : currency(summary.annualPremium), detail: summary.missingPremium ? `${summary.missingPremium} with no premium on file, so this is a partial total` : "Across the listed policies", color: "text-emerald-700 dark:text-emerald-300" },
   ];
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {metrics.map(metric => <div key={metric.label} className="min-w-0 rounded-xl border-2 border-border bg-card p-3 sm:p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">{metric.label}</p>
-          <p className={`galaxy-stat mt-2 break-words text-2xl font-black italic tabular-nums sm:mt-3 sm:text-4xl ${metric.color}`}>{metric.value}</p>
-          <p className="mt-2 text-xs text-muted-foreground sm:mt-3 sm:text-sm">{metric.detail}</p>
-        </div>)}
+        {metrics.map(metric => {
+          const body = <>
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">{metric.label}</p>
+            <p className={`galaxy-stat mt-2 break-words text-2xl font-black italic tabular-nums sm:mt-3 sm:text-4xl ${metric.color}`}>{metric.value}</p>
+            <p className="mt-2 text-xs text-muted-foreground sm:mt-3 sm:text-sm">{metric.detail}</p>
+          </>;
+          return "onClick" in metric && metric.onClick
+            ? <button key={metric.label} type="button" onClick={metric.onClick} className="min-w-0 rounded-xl border-2 border-border bg-card p-3 text-left transition-colors hover:border-primary/50 sm:p-5">{body}</button>
+            : <div key={metric.label} className="min-w-0 rounded-xl border-2 border-border bg-card p-3 sm:p-5">{body}</div>;
+        })}
       </div>
       <PolicyFinancialEvidence book={book} />
       <div className="flex flex-wrap gap-2" aria-label="Carriers represented in your policy book">

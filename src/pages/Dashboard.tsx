@@ -1009,11 +1009,11 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          <LeadsWaitingCard withPlan />
           <LeadTrainingCheckIn />
           <ResourcesLink />
           <LicensingStepPrompt />
           <LeadStatePrompt />
-          <LeadsWaitingCard />
           <AgentSpotlightCard />
         </div>
         {/* Sam 2026-12-08: the gold production graph leads Home. It used to sit under the

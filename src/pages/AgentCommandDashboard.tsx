@@ -42,6 +42,9 @@ import { productionCardFilename, renderProductionCardBlob } from "@/lib/producti
 import { sharePng } from "@/lib/winPostCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { MyDialerLogin } from "@/components/dashboard/MyDialerLogin";
+import { incomePace, weekChange } from "@/lib/productionCoach";
+import { resolveAgentIdentity } from "@/lib/agentIdentity";
+import { useRolePreview } from "@/hooks/useRolePreview";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useAgentMomentum } from "@/hooks/useAgentMomentum";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -154,7 +157,9 @@ interface Deal {
 // ─── Main ───────────────────────────────────────────────────────────────────
 export default function AgentCommandDashboard() {
   usePageTitle("Command Center · Galaxy");
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin: actualAdmin } = useAuth();
+  const { previewRole } = useRolePreview();
+  const isAdmin = actualAdmin && previewRole !== "agent";
   const queryClient = useQueryClient();
   const momentum = useAgentMomentum(!isAdmin);
 
@@ -168,7 +173,9 @@ export default function AgentCommandDashboard() {
     queryFn: async () => {
       // One identity rule for the whole app (src/lib/agentIdentity): the resolved
       // id, not "newest row for this login", which returned a merged-away row.
-      const resolvedId = await ensureCurrentAgentRecord(user!.id);
+      const preview = actualAdmin ? await resolveAgentIdentity(supabase, user!.id) : null;
+      if (preview?.status === "error") throw new Error(preview.message);
+      const resolvedId = preview ? (preview.status === "resolved" ? preview.agentId : null) : await ensureCurrentAgentRecord(user!.id);
       if (!resolvedId) return null;
       const { data, error } = await (supabase as any)
         .from("agents")
@@ -188,8 +195,9 @@ export default function AgentCommandDashboard() {
   const agentId = meAgent?.id ?? null;
 
   // ── Command center row ──────────────────────────────────────────────────
+  const businessToday = useBusinessToday();
   const cc = useQuery({
-    queryKey: ["cc-self", agentId],
+    queryKey: ["cc-self", agentId, businessToday],
     enabled: !isAdmin && !!agentId,
     refetchInterval: 300_000,
     staleTime: 55_000,
@@ -204,7 +212,7 @@ export default function AgentCommandDashboard() {
   });
 
   const daily = useQuery({
-    queryKey: ["daily-self", agentId],
+    queryKey: ["daily-self", agentId, businessToday],
     enabled: !isAdmin && !!agentId,
     queryFn: async () => {
       const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -239,7 +247,6 @@ export default function AgentCommandDashboard() {
   // projected" tile showed a spinner. Comp % comes from the agent's own goal, as it always did
   // whenever this returned nothing.
 
-  const businessToday = useBusinessToday();
   const monthYear = businessToday.slice(0, 7);
   const goal = useQuery({
     queryKey: ["goal-self", agentId, monthYear],
@@ -307,6 +314,7 @@ export default function AgentCommandDashboard() {
   });
 
   useProductionRealtime(() => {
+    void queryClient.invalidateQueries({ queryKey: ["daily-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["deals-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["cc-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["lifetime-self", agentId] });
@@ -317,10 +325,10 @@ export default function AgentCommandDashboard() {
   const stats = cc.data;
   const apMtd = Number(stats?.ap_mtd ?? 0);
   const apWtd = Number(stats?.ap_wtd ?? 0);
-  const ap30 = Number(stats?.ap_30d ?? 0);
   const commissionLifetimeUsd = (stats?.commission_lifetime_cents ?? 0) / 100;
   const closeRate = stats?.close_rate_mtd_pct ?? null;
-  const trend = stats?.ap_trend_pct ?? null;
+  const ready = !!stats && [stats.ap_mtd, stats.ap_wtd, stats.deals_mtd, stats.deals_wtd]
+    .every(value => value != null && value !== "" && Number.isFinite(Number(value)));
   const hoursMtd = Number(stats?.hours_called_mtd ?? 0);
   const hoursWtd = Number(stats?.hours_called_wtd ?? 0);
 
@@ -358,11 +366,13 @@ export default function AgentCommandDashboard() {
       };
     });
   }, [sparkline, chartMode]);
-  const lastWeek = chartPoints.slice(-7).reduce((sum, pt) => sum + pt.bar, 0);
-  const weekBefore = chartPoints.slice(-14, -7).reduce((sum, pt) => sum + pt.bar, 0);
-  const chartUp = lastWeek >= weekBefore;
+  const change = daily.data ? weekChange(chartPoints.map(p => p.bar)) : null;
+  const trend = chartMode === "ap" ? change?.percent ?? null : weekChange(sparkline.map(p => p.ap))?.percent ?? null;
+  const chartUp = !change || change.delta >= 0;
+  const canShare = ready && !!daily.data && !cc.isError && !daily.isError;
   const [savingCard, setSavingCard] = useState(false);
   const saveProductionCard = async () => {
+    if (!canShare) return;
     setSavingCard(true);
     try {
       const name = cc.data?.full_name || cc.data?.display_name || AGENT_NAME_FALLBACK;
@@ -392,10 +402,9 @@ export default function AgentCommandDashboard() {
   const hasCompSet = rawCompPct !== null && rawCompPct !== undefined && Number.isFinite(Number(rawCompPct)) && Number(rawCompPct) > 0;
   const compPct = hasCompSet ? Number(rawCompPct) / 100 : null;
   const monthApProjected = stats?.ap_mtd != null && Number.isFinite(apMtd) ? (apMtd / dayOfMonth) * daysInMonth : null;
-  const monthCommissionProjected = compPct === null || monthApProjected === null ? null : monthApProjected * compPct;
-  const goalProgressPct = incomeGoal > 0 && monthCommissionProjected !== null
-    ? Math.min(100, (monthCommissionProjected / incomeGoal) * 100)
-    : 0;
+  const monthCommissionProjected = goal.isError || compPct === null || monthApProjected === null ? null : monthApProjected * compPct;
+  const pace = incomePace(monthCommissionProjected, incomeGoal);
+  const goalProgressPct = pace?.pct ?? 0;
 
   // ── Render ──────────────────────────────────────────────────────────────
   // Admin (Sam) sees a totally different page — the agency view.
@@ -422,6 +431,7 @@ export default function AgentCommandDashboard() {
       </div>
     );
   }
+  if (!meAgent && actualAdmin) return <p role="status">Agent preview requires a linked producer profile.</p>;
   if (!meAgent && !cc.isLoading) {
     return <ApplicantHome />;
   }
@@ -441,7 +451,7 @@ export default function AgentCommandDashboard() {
     <div className="page-enter px-4 sm:px-6 pb-6 space-y-5">
       {/* ── HERO ─────────────────────────────────────────────── */}
       <PageHeader
-        eyebrow={[stats?.agent_code?.trim(), stats?.license_status ?? "unlicensed"].filter(Boolean).join(" · ")}
+        eyebrow={[stats?.agent_code?.trim(), stats?.license_status ?? meAgent?.license_status ?? "Status pending"].filter(Boolean).join(" · ")}
         eyebrowIcon={<ShieldCheck className="h-3 w-3" />}
         title={`Welcome back, ${displayName.split(" ")[0]}`}
         subtitle={
@@ -479,16 +489,22 @@ export default function AgentCommandDashboard() {
       {/* Sam 2026-12-08: "the analytics looked kind of cheap... I like graphs way more." The four KPI tiles, the
           30-day area chart and the daily-deals bars are one board now, in the Finances money board's look. */}
       <section className="money-board" aria-label="Your production">
+        {!ready ? (cc.isPending ? <Skeleton className="h-48" /> :
+          <p role="alert">Production totals unavailable. <button type="button" className="underline" onClick={() => void cc.refetch()}>Retry totals</button></p>
+        ) : <>
+        {(cc.isError || daily.isError) && <p role="status" className="mb-3 text-sm">Refresh failed. Last available figures shown.{" "}
+          <button type="button" className="underline" onClick={() => { if (cc.isError) void cc.refetch(); if (daily.isError) void daily.refetch(); }}>Retry refresh</button>
+        </p>}
         <div className="money-board__top">
           <div>
             <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Your production</p>
-            <p className="money-board__who">Last 30 days · <strong>{fmtUsd(ap30)}</strong> premium · <strong>{fmtNum(stats?.deals_30d ?? 0)}</strong> deals</p>
+            <p className="money-board__who">Last 30 days · <strong>{daily.data ? fmtUsd(sparkline.reduce((n, d) => n + d.ap, 0)) : "—"}</strong> premium · <strong>{daily.data ? fmtNum(sparkline.reduce((n, d) => n + d.deals, 0)) : "—"}</strong> deals</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
               {Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd} in the agency this month` : "Not ranked yet this month"}
             </span>
-            <button type="button" className="money-link money-link--solid" disabled={savingCard || cc.isLoading} onClick={() => void saveProductionCard()}>
+            <button type="button" className="money-link money-link--solid" disabled={savingCard || !canShare} onClick={() => void saveProductionCard()}>
               <Share2 className="size-4" aria-hidden />{savingCard ? "Making image…" : "Save for Instagram"}
             </button>
           </div>
@@ -498,12 +514,6 @@ export default function AgentCommandDashboard() {
           <p className="money-board__label">Annual premium · {monthLabel} so far</p>
           <p className="money-board__number">
             <span className="money-board__figure">{cc.isLoading ? "—" : <CountUp value={apMtd} format={(n) => fmtUsd(n)} />}</span>
-            {trend != null && Number.isFinite(trend) && (
-              <span className={cn("money-chip money-board__delta", trend >= 0 ? "money-chip--up" : "money-chip--down")}>
-                {trend >= 0 ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-                {trend >= 0 ? "+" : "-"}{Math.abs(trend).toFixed(0)}% vs last month
-              </span>
-            )}
           </p>
           <p className="money-board__sub">
             This week <b>{fmtUsd(apWtd)}</b> · <b className="is-green">{fmtNum(stats?.deals_wtd ?? 0)} deals this week</b> · Close rate <b>{fmtPct(closeRate, 0)}</b>
@@ -517,7 +527,16 @@ export default function AgentCommandDashboard() {
           </div>
         </div>
 
-        {daily.isLoading ? (
+        {change && <p className="money-board__sub">
+          <span className={cn("money-chip", change.delta > 0 ? "money-chip--up" : "money-chip--gold")}>
+            {change.delta > 0 && <TrendingUp className="size-4" aria-hidden />}
+            {change.delta === 0 ? "Level" : chartMode === "ap" ? fmtUsd(Math.abs(change.delta), true) : fmtNum(Math.abs(change.delta))}
+            {change.delta > 0 ? " ahead" : change.delta < 0 ? " to match" : ""}
+          </span>{" "} {chartMode === "ap" ? "Premium" : "Deals"} · 7 full days vs previous 7
+        </p>}
+        {daily.isError && !daily.data ? (
+          <p className="money-panel__empty">Daily history is unavailable.</p>
+        ) : daily.isLoading ? (
           <div className="money-chart__frame" aria-hidden />
         ) : sparkline.every((d) => d.ap === 0 && d.deals === 0) ? (
           <p className="money-panel__empty">No production logged in the last 30 days. <Link to="/numbers" className="font-bold underline">Log today's numbers</Link> and your chart starts here.</p>
@@ -536,12 +555,13 @@ export default function AgentCommandDashboard() {
           <BoardTile tone="green" label="Deals this month" value={fmtNum(stats?.deals_mtd ?? 0)} hint={`${fmtNum(stats?.deals_wtd ?? 0)} this week`} icon={<Trophy className="size-3.5" aria-hidden />} />
           <BoardTile tone="gold" label="Est. month-end commission" icon={<CircleDollarSign className="size-3.5" aria-hidden />}
             value={monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}
-            hint={!hasCompSet ? "Set your comp rate to see an estimate" : incomeGoal > 0 ? `${fmtPct(goalProgressPct)} of $${fmtNum(incomeGoal)} goal` : "Set a monthly goal"} />
+            hint={goal.isError ? "Goal unavailable" : goal.isPending ? "Checking goal" : !hasCompSet ? "Set your comp rate to see an estimate" : incomeGoal > 0 ? `${fmtPct(goalProgressPct)} of $${fmtNum(incomeGoal)} goal` : "Set a monthly goal"} />
           <BoardTile tone="cyan" label="Best day · 30 days" icon={<Zap className="size-3.5" aria-hidden />}
-            value={bestDay ? fmtUsd(bestDay.ap, true) : "—"} hint={bestDay ? format(new Date(`${bestDay.day}T12:00:00`), "EEE, MMM d") : "No posted day yet"} />
+            value={bestDay ? fmtUsd(bestDay.ap, true) : "—"} hint={bestDay ? format(new Date(`${bestDay.day}T12:00:00`), "EEE, MMM d") : daily.data ? "No posted day yet" : "History unavailable"} />
           <BoardTile tone="plain" label="Team rank · MTD" icon={<Users className="size-3.5" aria-hidden />}
-            value={stats?.rank_team_mtd ? `#${stats.rank_team_mtd}` : "—"} hint={`Agency WTD ${Number(stats?.ap_wtd ?? 0) > 0 && stats?.rank_agency_wtd ? `#${stats.rank_agency_wtd}` : "—"}`} />
+            value={apMtd > 0 && stats?.rank_team_mtd ? `#${stats.rank_team_mtd}` : "—"} hint={`Agency WTD ${Number(stats?.ap_wtd ?? 0) > 0 && stats?.rank_agency_wtd ? `#${stats.rank_agency_wtd}` : "—"}`} />
         </div>
+        </>}
       </section>
 
       {/* ── RECENT DEALS + PIPELINE ───────────────────────────── */}
@@ -701,10 +721,10 @@ export default function AgentCommandDashboard() {
             <Activity className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="space-y-3">
-            <StatRow label="Pages Called · MTD" value={`${hoursMtd.toFixed(0)}`} />
-            <StatRow label="Pages Called · WTD" value={`${hoursWtd.toFixed(0)}`} />
-            <StatRow label="Presentations · MTD" value={fmtNum(stats?.presentations_mtd ?? 0)} />
-            <StatRow label="Presentations · WTD" value={fmtNum(stats?.presentations_wtd ?? 0)} />
+            <StatRow label="Pages Called · MTD" value={stats?.hours_called_mtd != null ? hoursMtd.toFixed(0) : "—"} />
+            <StatRow label="Pages Called · WTD" value={stats?.hours_called_wtd != null ? hoursWtd.toFixed(0) : "—"} />
+            <StatRow label="Presentations · MTD" value={stats?.presentations_mtd != null ? fmtNum(stats.presentations_mtd) : "—"} />
+            <StatRow label="Presentations · WTD" value={stats?.presentations_wtd != null ? fmtNum(stats.presentations_wtd) : "—"} />
             <StatRow label="Last production day" value={
               stats?.last_production_date
                 ? formatDistanceToNow(new Date(stats.last_production_date), { addSuffix: true })
@@ -713,7 +733,7 @@ export default function AgentCommandDashboard() {
           </div>
           {stats?.next_action && (
             <div className="mt-4 pt-3 border-t border-border/40">
-              <p className="text-xs text-muted-foreground mb-1">Next best action</p>
+              <p className="text-xs text-muted-foreground mb-1">Activity assessment</p>
               <p className="text-sm font-semibold flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" /> {stats.next_action}
               </p>
@@ -727,7 +747,9 @@ export default function AgentCommandDashboard() {
             <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Income goal · {monthLabel}</p>
             <Target className="h-5 w-5 text-muted-foreground" />
           </div>
-          {!hasCompSet ? (
+          {goal.isPending || cc.isPending ? <Skeleton className="h-16" /> : goal.isError || cc.isError || !ready ? (
+            <p role="status">Income pace unavailable. <button type="button" className="underline" onClick={() => { if (goal.isError) void goal.refetch(); if (!ready || cc.isError) void cc.refetch(); }}>Retry</button></p>
+          ) : !hasCompSet ? (
             <p className="text-sm text-muted-foreground">Set your personal comp rate in your income goal to see a projection. Posted ALP and paid commission remain separate.</p>
           ) : incomeGoal > 0 ? (
             <>
@@ -735,7 +757,8 @@ export default function AgentCommandDashboard() {
                 <span className="text-3xl font-bold tabular-nums">{monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}</span>
                 <span className="text-sm text-muted-foreground">of {fmtUsd(incomeGoal, true)}</span>
               </div>
-              <Progress value={goalProgressPct} className="h-2.5" />
+              <Progress value={goalProgressPct} aria-label="Projected income as a share of goal" className="h-2.5" />
+              {pace && pace.gap > 0 && compPct && <p className="mt-2 text-sm font-semibold">To hit the goal at your comp rate, average {fmtUsd(Math.ceil(Math.max(0, incomeGoal / compPct - apMtd) / (daysInMonth - dayOfMonth + 1)))} posted AP per calendar day including today. Estimated before chargebacks.</p>}
               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-md border border-border/40 p-2">
                   <p className="text-muted-foreground">Month progress</p>
@@ -743,8 +766,8 @@ export default function AgentCommandDashboard() {
                 </div>
                 <div className="rounded-md border border-border/40 p-2">
                   <p className="text-muted-foreground">Pace status</p>
-                  <p className={`font-bold text-base ${goalProgressPct >= monthProgressPct ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400"}`}>
-                    {goalProgressPct >= monthProgressPct ? "Ahead" : "Behind"}
+                  <p className={`font-bold text-base ${pace && pace.gap <= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400"}`}>
+                    {!pace ? "Unavailable" : pace.gap === 0 ? "On target" : pace.gap < 0 ? fmtUsd(-pace.gap, true) + " above goal" : fmtUsd(pace.gap, true) + " projected gap"}
                   </p>
                 </div>
               </div>
@@ -769,13 +792,13 @@ export default function AgentCommandDashboard() {
           <div className="grid grid-cols-3 gap-2">
             <RankCell label="Agency MTD" rank={Number(stats?.ap_mtd ?? 0) > 0 ? (stats?.rank_agency_mtd ?? null) : null} />
             <RankCell label="Agency WTD" rank={Number(stats?.ap_wtd ?? 0) > 0 ? (stats?.rank_agency_wtd ?? null) : null} />
-            <RankCell label="Team MTD" rank={stats?.rank_team_mtd ?? null} />
+            <RankCell label="Team MTD" rank={apMtd > 0 ? stats?.rank_team_mtd ?? null : null} />
           </div>
           <div className="mt-4 pt-3 border-t border-border/40 space-y-2">
-            <StatRow label="Lifetime AP" value={fmtUsd(Number(lifetime.data?.lifetime_alp ?? 0))} />
-            <StatRow label="Lifetime deals" value={fmtNum(lifetime.data?.lifetime_deals ?? 0)} />
-            <StatRow label="Commission · lifetime" value={fmtUsd(commissionLifetimeUsd, true)} />
-            <StatRow label="Chargebacks · lapses" value={`${stats?.chargebacks ?? 0} · ${stats?.lapses ?? 0}`} muted />
+            <StatRow label="Lifetime AP" value={lifetime.data?.lifetime_alp != null ? fmtUsd(Number(lifetime.data.lifetime_alp)) : "—"} />
+            <StatRow label="Lifetime deals" value={lifetime.data?.lifetime_deals != null ? fmtNum(lifetime.data.lifetime_deals) : "—"} />
+            <StatRow label="Commission · lifetime" value={stats?.commission_lifetime_cents != null ? fmtUsd(commissionLifetimeUsd, true) : "—"} />
+            <StatRow label="Chargebacks · lapses" value={`${stats?.chargebacks ?? "—"} · ${stats?.lapses ?? "—"}`} muted />
           </div>
           <Button asChild variant="ghost" size="sm" className="w-full mt-3">
             <Link to="/dashboard/leaderboard">View leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>

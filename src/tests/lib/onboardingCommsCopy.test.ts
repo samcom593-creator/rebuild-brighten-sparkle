@@ -53,3 +53,25 @@ describe("Hire Launch Board send confirmation", () => {
     expect(board).not.toMatch(/Book your call with Sam/);
   });
 });
+
+describe("recruiting 'Pick a time with Sam' email never reaches a hire (migration 20261219240100)", () => {
+  const sql = read("supabase/migrations/20261219240100_recruit_call_not_for_hires.sql");
+
+  it("the agents trigger branch never offers the recruiting call", () => {
+    expect(sql).toContain("perform public.fn_recruit_license_handoff(null, new.id, false);");
+    expect(sql).not.toContain("perform public.fn_recruit_license_handoff(null, new.id, true);");
+    // The applicant side keeps its behaviour: an UPDATE of license_status may still offer the call.
+    expect(sql).toContain("perform public.fn_recruit_license_handoff(new.id, null, tg_op = 'UPDATE');");
+  });
+
+  it("the call email needs that no active hire holds the application, and the hire-only contracting email drops the link", () => {
+    expect(sql).toMatch(/elsif p_offer_call and not v_booked and app\.id is not null and hire\.id is null/);
+    expect(sql).not.toMatch(/Pick a time with Sam: ' \|\| v_call/);
+    expect(sql).not.toMatch(/'<p><a href="' \|\| v_call \|\| '">Pick a time with Sam<\/a><\/p>'/);
+  });
+
+  it("sends and enqueues nothing itself: only function definitions", () => {
+    const statements = sql.replace(/--[^\n]*\n/g, "").replace(/\$function\$[\s\S]*?\$function\$/g, "").trim();
+    expect(statements).not.toMatch(/\b(insert|update|delete|perform|select)\b/i);
+  });
+});

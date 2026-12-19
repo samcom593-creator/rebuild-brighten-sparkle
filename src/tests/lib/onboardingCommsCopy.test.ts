@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
  * Onboarding comms copy (lane onboarding-comms, 2026-12-19). Source pins in the house pattern: each asserts the
  * banned wording is gone from the place a new hire or a leader reads it, so it cannot drift back.
  */
+const EM_DASH = String.fromCharCode(0x2014);
 const read = (file: string) => fs.readFileSync(path.resolve(__dirname, `../../../${file}`), "utf8");
 
 /** The body of one top-level function, from its declaration to the next top-level declaration or comment block. */
@@ -40,7 +41,7 @@ describe("unlicensed hire welcome email (send-agent-onboarding-email buildGetLic
   it("points at the public licensing guide on the Galaxy domain and carries no em-dash", () => {
     expect(body).toContain('const licenseUrl = "https://galaxyfinancial.org/get-licensed"');
     expect(body).not.toMatch(/apex-financial\.org/);
-    expect(body).not.toContain("—");
+    expect(body).not.toContain(EM_DASH);
   });
 });
 
@@ -73,5 +74,32 @@ describe("recruiting 'Pick a time with Sam' email never reaches a hire (migratio
   it("sends and enqueues nothing itself: only function definitions", () => {
     const statements = sql.replace(/--[^\n]*\n/g, "").replace(/\$function\$[\s\S]*?\$function\$/g, "").trim();
     expect(statements).not.toMatch(/\b(insert|update|delete|perform|select)\b/i);
+  });
+});
+
+describe("Next Step 'hired' first week: distinct day-2 and day-4 copy, no repeated welcome (migration 20261219240200)", () => {
+  const sql = read("supabase/migrations/20261219240200_hired_first_week_step_copy.sql");
+
+  it("drops the hour-6 repeat of the day-1 welcome and keeps day 2 and day 4", () => {
+    expect(sql).toMatch(/set reminder_cadence = 'hour:24,72'[\s\S]*where stage_key = 'hired'\s+and reminder_cadence = 'hour:6,24,72'/);
+    expect(sql).toMatch(/'hired', 'hour24'/);
+    expect(sql).toMatch(/'hired', 'hour72'/);
+    expect(sql).not.toMatch(/'hired', 'hour6'/);
+  });
+
+  it("names the huddle exactly as the calendar series has it and invites the weekend session", () => {
+    expect(sql).toContain("Join the team huddle every weekday at 10:00 AM Central, in Slack, camera on.");
+    expect(sql).toContain("Be on the Monday team huddle at 10:00 AM Central, in Slack, camera on.");
+    expect(sql).toContain("this weekend''s training session");
+  });
+
+  it("links only galaxyfinancial.org, with no dead STOP mailto, no retired call and no em-dash", () => {
+    // Graded on the statements, not the header comment that explains what was wrong.
+    const code = sql.split("\n").filter((line) => !line.trimStart().startsWith("--")).join("\n");
+    expect(code).not.toMatch(/apex-financial\.org|reply STOP|mailto:/i);
+    expect(code).not.toMatch(/Book your call|onboarding-call|calendly/i);
+    expect(code).toContain("https://galaxyfinancial.org/dashboard/training/sales-course");
+    expect(sql).not.toContain(EM_DASH);
+    expect(code).not.toMatch(/\b(delete|perform)\b/i);
   });
 });

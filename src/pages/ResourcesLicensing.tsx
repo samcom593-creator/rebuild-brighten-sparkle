@@ -269,9 +269,9 @@ const PRESENTERS = [
 
 const QUICK_LINKS = [
   {
-    label: "ReadyMode setup",
-    subtitle: "See how to sign in, select a queue, and start dialing.",
-    url: `${TRAINING_ROUTES.fieldCourse}#field-guide`,
+    label: "Galaxy Dialer",
+    subtitle: "Pick your lead type and start dialing. No second login.",
+    url: "/dashboard/dialer",
   },
   {
     label: "Galaxy training",

@@ -13,6 +13,8 @@ const MOVE_NOTE_MS = 3 * 60_000;
  * The strip over the call screen while an agent dials: what the dialer just did for them (voicemail skipped, no answer,
  * live person), newest first, so a quiet minute reads as "it is working" and not "it is broken". Fixed height, so the
  * line under it never jumps when results arrive. Says so when the dialer moved them to another state (Sam 12-11).
+ * Sam 2026-12-18: agents never see a dial counter or lead inventory. The shared queue's attempt count and an empty
+ * line are words for them; the numbers stay on the owner's view (showCounts).
  */
 export function GalaxyDialPulse({ campaign, showCounts = false, noCallable = false }: {
   campaign: string; showCounts?: boolean; noCallable?: boolean;
@@ -33,10 +35,11 @@ export function GalaxyDialPulse({ campaign, showCounts = false, noCallable = fal
   const attempts = d?.ok && d.campaign === campaign ? d.dialed ?? 0 : null;
   const summary = showCounts && attempts
     ? pulseSummary(d)
-    : attempts !== null ? `${attempts} ${attempts === 1 ? "attempt" : "attempts"} on this queue · ${voicemailSummary(d)}`
+    : showCounts && attempts !== null ? `${attempts} ${attempts === 1 ? "attempt" : "attempts"} on this queue · ${voicemailSummary(d)}`
+    : attempts !== null ? (attempts > 0 ? "Dialing for you · voicemails skipped automatically" : "Warming up this line")
     : pulse.isError ? "Recent dialer activity unavailable" : "Checking this queue's activity";
   const note = noCallable
-    ? "No leads are callable in this queue right now."
+    ? showCounts ? "No leads are callable in this queue right now." : "This line is quiet right now. Calls start as soon as leads are ready."
     : activeMoveNote
     ? moveNote.text
     : stuck

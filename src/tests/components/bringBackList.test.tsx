@@ -148,4 +148,13 @@ describe("Bring back", () => {
     expect(screen.queryByRole("button", { name: /back on the roster/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /Invite/ })).toBeNull();
   });
+
+  it("a leader sees former teammates, never a let-go count (builders-11)", async () => {
+    Object.assign(auth, { isAdmin: false, isManager: true });
+    mount();
+    expect(await screen.findByText("Hal Hidden")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Show former teammates/ })).toBeInTheDocument();
+    expect(screen.queryByText(/let go/i)).toBeNull();
+    expect(screen.queryByTestId("bring-back-reconciliation")).toBeNull();
+  });
 });

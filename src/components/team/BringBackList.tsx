@@ -64,6 +64,9 @@ export function BringBackList({ onRestored, rosterCount }: { onRestored?: () => 
   const counts = useMemo(() => bringBackCounts(people, filters), [people, filters]);
   const stateOptions = useMemo(() => bringBackStateOptions(people, filters.includeLetGo), [people, filters.includeLetGo]);
   const letGo = useMemo(() => people.filter((p) => p.fired).length, [people]);
+  // builders-11: the owner keeps the exact words; a leader reads "former teammates" and no
+  // churn count, since a leader is also an agent and agent screens stay positive.
+  const ownerWords = isAdmin;
   const shownTotal = Object.values(counts).reduce((s, n) => s + n, 0);
   const hasFilters = Boolean(filters.state !== null || filters.search.trim() || filters.includeLetGo);
 
@@ -105,9 +108,9 @@ export function BringBackList({ onRestored, rosterCount }: { onRestored?: () => 
         <h2 className="text-base font-semibold text-foreground">Everyone off the roster</h2>
         <p className="text-sm text-muted-foreground">
           Every agent record My Team does not list, plus the people who hold your Ethos contract or signed up for it and have no account here. Nobody is dropped.
-          {letGo > 0 ? ` ${letGo} ${letGo === 1 ? "person you let go stays" : "people you let go stay"} off until you ask for them.` : ""}
+          {ownerWords && letGo > 0 ? ` ${letGo} ${letGo === 1 ? "person you let go stays" : "people you let go stay"} off until you ask for them.` : ""}
         </p>
-        {query.data && rosterCount !== undefined ? (
+        {ownerWords && query.data && rosterCount !== undefined ? (
           <p className="text-[13px] text-muted-foreground" data-testid="bring-back-reconciliation">
             {`My Team lists ${rosterCount} ${rosterCount === 1 ? "row" : "rows"} (merged duplicates folded, placeholder seats under More lists); ${people.length - letGo} more here and ${letGo} let go.`}
           </p>
@@ -145,8 +148,8 @@ export function BringBackList({ onRestored, rosterCount }: { onRestored?: () => 
                   ))}
                 </SelectContent>
               </Select>
-              <button type="button" aria-pressed={filters.includeLetGo} className={chipClass(filters.includeLetGo)} onClick={() => setParam("letgo", filters.includeLetGo ? null : "1")} title="People deactivated, terminated, banned or suspended who still hold a contract or wrote business">
-                Show people I let go <span className="tabular-nums text-muted-foreground">{letGo}</span>
+              <button type="button" aria-pressed={filters.includeLetGo} className={chipClass(filters.includeLetGo)} onClick={() => setParam("letgo", filters.includeLetGo ? null : "1")} title={ownerWords ? "People deactivated, terminated, banned or suspended who still hold a contract or wrote business" : "Teammates who moved on and still hold a contract or wrote business"}>
+                {ownerWords ? <>Show people I let go <span className="tabular-nums text-muted-foreground">{letGo}</span></> : "Show former teammates"}
               </button>
               {hasFilters ? (
                 <Button type="button" variant="ghost" className="h-11 px-3 text-muted-foreground" onClick={clearFilters}><X className="h-4 w-4" aria-hidden /> Clear</Button>
@@ -173,12 +176,12 @@ export function BringBackList({ onRestored, rosterCount }: { onRestored?: () => 
             return (
               <div key={group.key} className="space-y-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <h3 className="text-[15px] font-semibold text-foreground">{group.label} <span className="tabular-nums text-muted-foreground">{rows.length}</span></h3>
-                  <p className="text-[13px] text-muted-foreground">{group.means}</p>
+                  <h3 className="text-[15px] font-semibold text-foreground">{!ownerWords && group.key === "let_go" ? "Former teammates" : group.label} <span className="tabular-nums text-muted-foreground">{rows.length}</span></h3>
+                  <p className="text-[13px] text-muted-foreground">{!ownerWords && group.key === "let_go" ? "Teammates who moved on and still hold a contract or wrote business." : group.means}</p>
                 </div>
                 <ul aria-label={group.label} className="space-y-2">
                   {rows.map((p) => (
-                    <PersonRow key={p.person_key} p={p} todayKey={todayKey} canManage={canManage} restoring={restoringId === p.person_key} onRestore={() => { void restore(p); }} links={firstStepLinks.data} linksFailed={firstStepLinks.isError} />
+                    <PersonRow key={p.person_key} p={p} todayKey={todayKey} canManage={canManage} ownerWords={ownerWords} restoring={restoringId === p.person_key} onRestore={() => { void restore(p); }} links={firstStepLinks.data} linksFailed={firstStepLinks.isError} />
                   ))}
                 </ul>
               </div>
@@ -190,7 +193,8 @@ export function BringBackList({ onRestored, rosterCount }: { onRestored?: () => 
   );
 }
 
-function PersonRow({ p, todayKey, canManage, restoring, onRestore, links, linksFailed }: {
+function PersonRow({ p, todayKey, canManage, ownerWords = true, restoring, onRestore, links, linksFailed }: {
+  ownerWords?: boolean;
   p: BringBackPerson;
   todayKey: string;
   canManage: boolean;
@@ -219,7 +223,7 @@ function PersonRow({ p, todayKey, canManage, restoring, onRestore, links, linksF
         <div className="min-w-0 space-y-1">
           <p className="flex flex-wrap items-center gap-x-2 text-base font-semibold leading-6 text-foreground">
             {p.full_name}
-            <span className={cn("text-[12px] font-semibold uppercase tracking-wide", standingTone)}>{STANDING_WORDS[p.standing]}{p.let_go_reason ? ` (${p.let_go_reason.replace(/_/g, " ")})` : ""}</span>
+            <span className={cn("text-[12px] font-semibold uppercase tracking-wide", standingTone)}>{ownerWords ? <>{STANDING_WORDS[p.standing]}{p.let_go_reason ? ` (${p.let_go_reason.replace(/_/g, " ")})` : ""}</> : p.standing === "let_go" ? "Former teammate" : STANDING_WORDS[p.standing]}</span>
           </p>
           <p className="text-sm leading-5 text-foreground/90">
             {facts.map((f, i) => (

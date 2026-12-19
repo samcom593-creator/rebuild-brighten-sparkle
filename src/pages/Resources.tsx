@@ -17,7 +17,7 @@ const QUICK = [
   { label: "Home", to: "/dashboard" },
   { label: "My Leads", to: "/dashboard/my-leads" },
   { label: "Flip a deal", to: "/dashboard/agent-pipeline" },
-  { label: "Get licensed", to: "/resources/licensing" },
+  { label: "Get licensed", to: "/get-licensed" },
   { label: "Finances", to: "/dashboard/finances" },
 ];
 

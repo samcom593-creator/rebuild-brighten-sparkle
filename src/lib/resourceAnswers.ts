@@ -45,7 +45,7 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
 
   { topic: "Licensing + contracting", q: "How do I get licensed?",
     a: "Follow the licensing steps: sign up for the course, pass the state exam, get your license number. The steps and the video are on the licensing page.",
-    links: [{ label: "Licensing steps", to: "/resources/licensing" }] },
+    links: [{ label: "Licensing steps", to: "/get-licensed" }] },
   { topic: "Licensing + contracting", q: "How do I move my Ethos contract to Galaxy?",
     a: "Email agents@getethos.com from the email you sign in to Ethos with. Subject: Reparenting Request. Say you're requesting to be reparented under MGN IMO, with your name and NPN. Name MGN IMO only, not Galaxy. CC Sam.",
     links: [{ label: "Contracting profile", to: "/dashboard/contracting-profile" }] },

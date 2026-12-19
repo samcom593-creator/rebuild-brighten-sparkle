@@ -26,6 +26,16 @@ describe("Resources answers", () => {
   it("carries no dialer how-to until the new dialer is in", () => {
     expect(JSON.stringify(RESOURCE_ANSWERS)).not.toMatch(/readymode|dialer/i);
   });
+  it("sends licensing questions to the page that has the steps and the video", () => {
+    // /resources/licensing has neither; the steps, the course link and the licensing video live on /get-licensed.
+    for (const a of RESOURCE_ANSWERS) {
+      if (a.topic !== "Licensing + contracting" || !/steps|video/i.test(a.a)) continue;
+      expect(a.links.map((l) => l.to), a.q).toContain("/get-licensed");
+    }
+    const resources = readFileSync("src/pages/Resources.tsx", "utf8");
+    expect(resources).toContain('{ label: "Get licensed", to: "/get-licensed" }');
+    expect(resources).not.toContain('"/resources/licensing"');
+  });
   it("/dashboard/resources is its own page, not a redirect to Training", () => {
     expect(app).toContain('path="/dashboard/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>}');
   });

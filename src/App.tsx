@@ -316,7 +316,7 @@ const PreLicensing = lazy(() => import("./pages/PreLicensing"));
 const BookReconciliation = lazy(() => import("./pages/BookReconciliation"));
 const BookFlips = lazy(() => import("./pages/BookFlips"));
 const SoldCalls = lazy(() => import("./pages/SoldCalls"));
-const EasyResells = lazy(() => import("./pages/EasyResells"));
+const ActivePolicyOwners = lazy(() => import("./pages/ActivePolicyOwners"));
 const CallTraining = lazy(() => import("./pages/CallTraining"));
 const MyLeads = lazy(() => import("./pages/MyLeads"));
 const LeadAccessGate = lazy(() => import("./components/leads/LeadAccessGate").then(m => ({ default: m.LeadAccessGate })));
@@ -961,7 +961,8 @@ const App = () => (
                            <Route path="/dashboard/book-quality" element={<ProtectedRoute requireAdmin allowManagers><BookReconciliation /></ProtectedRoute>} />
                            <Route path="/dashboard/books" element={<ProtectedRoute requireAdmin allowManagers><BookFlips /></ProtectedRoute>} />
                            <Route path="/dashboard/sold-calls" element={<ProtectedRoute requireAdmin allowManagers><SoldCalls /></ProtectedRoute>} />
-                           <Route path="/dashboard/easy-resells" element={<ProtectedRoute requireAdmin allowManagers><EasyResells /></ProtectedRoute>} />
+                           <Route path="/dashboard/active-policy-owners" element={<ProtectedRoute requireAdmin><SamOnlyRoute><ActivePolicyOwners /></SamOnlyRoute></ProtectedRoute>} />
+                           <Route path="/dashboard/easy-resells" element={<ProtectedRoute requireAdmin><SamOnlyRoute><LegacyWorkspaceRedirect to="/dashboard/active-policy-owners" /></SamOnlyRoute></ProtectedRoute>} />
                            <Route path="/dashboard/call-training" element={<ProtectedRoute requireAdmin allowManagers><CallTraining /></ProtectedRoute>} />
                            {/* MP-LEAD-MANAGER: old dialer-only Lead Bundles merged into the unified Lead Manager; URL kept so bookmarks/links still work. */}
                            <Route path="/dashboard/lead-bundles" element={<ProtectedRoute requireAdmin allowManagers><LegacyWorkspaceRedirect to="/dashboard/lead-manager" /></ProtectedRoute>} />

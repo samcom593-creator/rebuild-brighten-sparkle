@@ -1,3 +1,4 @@
+import { PolicyMentor } from "@/components/leads/PolicyMentor";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
 //
 // my_lead_bundles() returns only the caller's live leads in bundles they hold, with the dialer's do-not-call numbers
@@ -743,6 +744,7 @@ export default function MyLeads() {
                             <CallCenterVoiceRecorder key={l.item_id} {...recorderProps(l.item_id)} className="rounded-lg border border-border/60 p-3" />
                           )}
                         </div>
+                        {assignedPosSource(l) && isOpenLead(l.status) && !heldReason(l) && <PolicyMentor key={l.item_id} age={l.age} state={l.state} />}
                         {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} context={l.attrs} />}
                         </div>
                         )}
@@ -795,6 +797,7 @@ export default function MyLeads() {
                       </div>
                     </div>
                     {dialControl(cur, true)}
+                    {assignedPosSource(cur) && isOpenLead(cur.status) && !heldReason(cur) && <PolicyMentor key={cur.item_id} age={cur.age} state={cur.state} />}
                     {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
                     {cur.attrs?.readymode_number === true && (
                       <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">

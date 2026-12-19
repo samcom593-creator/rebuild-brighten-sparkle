@@ -28,7 +28,6 @@ import {
   ScrollText,
   Settings,
   Shield,
-  Sparkles,
   Target,
   Trophy,
   UserPlus,
@@ -226,7 +225,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "Book of Business", href: "/dashboard/production", icon: BookOpen },
       // The day's start (2026-10-16): the easiest resells from every book and call, ranked. Admins and Aisha, like Sold Calls.
-      { label: "Easy Resells", href: "/dashboard/easy-resells", icon: Sparkles, grant: "sold_calls" },
+      { label: "Active Policy Owners", href: "/dashboard/active-policy-owners", icon: ShieldCheck, adminOnly: true, samOnly: true },
       // Book Flips is now a tab inside Book Reconciliation (/dashboard/book-quality); the
       // /dashboard/books route stays for EasyResells deep links. No standalone sidebar item.
       // Admins plus call_access_grants rows (can_view_sold_calls — managed on Sold Calls); grantees

@@ -231,6 +231,14 @@ describe("the live hub library reads Galaxy, never APEX (Sam, 2026-12-18: brand 
     expect(script3.long).toMatch(/the Galaxy phone script/);
   });
 
+  it("the Onboarding Course stops saying it must be completed before live training (training never gates)", () => {
+    const onboarding = normalizeHubResource(liveApexResources[4]);
+    for (const t of [onboarding.desc, onboarding.long ?? ""]) {
+      expect(t).not.toMatch(/must be completed|required/i);
+      expect(t).toMatch(/^Start here before live training\. This helps you get accustomed/);
+    }
+  });
+
   it("keeps the file link working (the url is never rebranded)", () => {
     expect(normalizeHubResource(liveApexResources[1]).url).toBe("https://apex-resources.vercel.app/assets/APEX_Agent_Playbook.pdf");
   });

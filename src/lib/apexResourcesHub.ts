@@ -272,7 +272,9 @@ function clockSeconds(d: string | undefined): number | null {
  *  training never gates login or deal posting (Sam, 2026-12-04). */
 function softenRequiredCopy<T extends string | undefined>(text: T): T {
   if (!text) return text;
-  return text.replace(/\byou are required to complete this course\b/gi, "take this course") as T;
+  return text
+    .replace(/\byou are required to complete this course\b/gi, "take this course")
+    .replace(/\bthis course must be completed before starting our live training\b/gi, "Start here before live training") as T;
 }
 
 function normalizeCourseBrand(course: HubCourseInfo): HubCourseInfo {

@@ -142,3 +142,28 @@ describe("Next Step copy on the Galaxy host, written help before the exam (migra
     expect(hook).toContain('const APPLY_URL = "https://galaxyfinancial.org/apply";');
   });
 });
+
+describe("retired onboarding-call plumbing (migration 20261219240400)", () => {
+  const sql = read("supabase/migrations/20261219240400_retire_onboarding_call_invite_cron.sql");
+  const code = sql.split("\n").filter((line) => !line.trimStart().startsWith("--")).join("\n");
+
+  it("unschedules only the empty invite drain, guarded on the job existing", () => {
+    expect(code).toMatch(/if exists \(select 1 from cron\.job where jobname = 'apex-onboarding-call-invites-5min'\) then\s+perform cron\.unschedule\('apex-onboarding-call-invites-5min'\);/);
+    expect(code.match(/cron\.unschedule/g)).toHaveLength(1);
+    // The gap sweep queues the onboarding VIDEO email (legacy kind name 'onboarding_call'); it stays.
+    expect(code).not.toMatch(/apex-onboarding-call-gap-sweep|fn_enqueue_onboarding_call_booking|fn_enqueue_hired_licensed_onboarding/);
+  });
+
+  it("closes the parked hired_whatsapp rows the way the sender does, never claiming a send or deleting", () => {
+    expect(code).toContain("last_error = 'retired_channel: use Slack onboarding'");
+    expect(code).toMatch(/where email_kind = 'hired_whatsapp'\s+and sent_at is null\s+and attempt_count < 5/);
+    expect(code).not.toMatch(/sent_at\s*=|\bdelete\b|\binsert\b|net\.http/i);
+    const sender = read("supabase/functions/send-agent-onboarding-email/index.ts");
+    expect(sender).toContain('last_error: "retired_channel: use Slack onboarding"');
+  });
+
+  it("the onboarding_call kind still sends the onboarding video, which is why its enqueue stays", () => {
+    const sender = read("supabase/functions/send-agent-onboarding-email/index.ts");
+    expect(sender).toMatch(/row\.email_kind === "onboarding_call"\) \{\s+built = buildOnboardingVideoEmail/);
+  });
+});

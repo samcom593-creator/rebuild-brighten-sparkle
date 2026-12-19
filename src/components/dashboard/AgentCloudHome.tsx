@@ -22,6 +22,7 @@ import { HomeDateBar } from "@/components/dashboard/HomeDateBar";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
 import { useOwnerDailyRoster } from "@/hooks/useOwnerDailyRoster";
+import { ProductionPriorities } from "./ProductionPriorities";
 import { OwnerDailyRoster } from "@/components/dashboard/OwnerDailyRoster";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
@@ -255,6 +256,8 @@ export function AgentCloudHome() {
                 onPeriodChange={setPeriod}
                 onCustomChange={(start, through) => writeRange({ period: "custom", from: start, through })}
               />
+              {view === "overview" && user?.id && worklist.data && !worklist.isError && worklist.data.today === todayKey &&
+                <ProductionPriorities key={[user.id, range.start, range.end, todayKey].join("/")} data={worklist.data} />}
               <OwnerProductionWorklist viewer={user?.id} query={worklist} label={win.label}
                   fallback={<HireFollowUpRoster withContacts start={range.start} end={range.end} viewer={user?.id} />} />
             </div>

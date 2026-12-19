@@ -94,3 +94,23 @@ export function getHireIntervention(hire: ProductionHire, today: string, degrade
   if (hire.hit_days < 3) return result("Coach the next deal", "First commission verified");
   return result("View producer", "First commission and recent pace verified");
 }
+
+export function productionPriorities(data: OwnerProductionWorklist) {
+  const inactive = new Set(data.hires.filter(h => h.inactive_reason).map(h => h.agent_id));
+  const people = new Map([...data.producers, ...data.hires].map(p => [p.agent_id, p]));
+  return Array.from(people.values()).flatMap(person => {
+    if (inactive.has(person.agent_id)) return [];
+    const hire = "field_due" in person ? getHireIntervention(person, data.today, data.production_degraded) : null;
+    const due = person.follow_up_on;
+    const lane: "Needs ownership" | "Act today" | "Scheduled" | null = !person.manager_name ? "Needs ownership"
+      : (due && due <= data.today) || hire?.urgent ? "Act today"
+      : due ? "Scheduled" : null;
+    if (!lane) return [];
+    return [{
+      person, lane, due, checkpoint: hire?.checkpoint,
+      action: !person.manager_name ? "Assign manager" : hire?.action ?? "Review follow-up",
+      detail: hire?.detail ?? "Check the last commitment and record the next step.",
+      href: hire?.href ?? "/dashboard/team?person=" + encodeURIComponent(person.agent_id),
+    }];
+  }).sort((a, b) => (a.due ?? a.checkpoint ?? "").localeCompare(b.due ?? b.checkpoint ?? "") || a.person.name.localeCompare(b.person.name));
+}

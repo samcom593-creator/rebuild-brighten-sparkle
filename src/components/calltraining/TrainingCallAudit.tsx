@@ -161,7 +161,7 @@ export function TrainingCallAudit() {
             </label>
           )}
           {scorecardRows.length > 0 ? (
-            <TrainingScorecard rows={scorecardRows} team={showTeam} benchmark={report.benchmark}
+            <TrainingScorecard delayed={!imported || !Number.isFinite(imported.getTime()) || Date.now() - imported.getTime() > 86400000} rows={scorecardRows} team={showTeam} benchmark={report.benchmark}
               fromDay={report.from_day} throughDay={report.through_day} />
           ) : (
             <p className="text-sm text-muted-foreground">{showTeam ? "No call logs in this date range." : "No calls are linked to your Galaxy account in this date range. If you dialed, ask your manager to check your Readymode login link."}</p>

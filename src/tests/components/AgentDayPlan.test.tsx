@@ -26,7 +26,7 @@ describe("Daily production plan", () => {
   });
   it("falls back to review or pipeline with no callable leads", () => {
     for (const w of [empty, { ...empty, held: 3 }, { ...empty, scheduled: 4 }, { ...empty, closedHours: 1 }]) {
-      expect(nextPlay(w, 1).to).toBe("/dashboard/training/library?tab=audit");
+      expect(nextPlay(w, 1).to).toBe("/dashboard/training/library?tab=calls");
       expect(nextPlay(w, 0).to).toBe("/dashboard/agent-pipeline");
     }
   });

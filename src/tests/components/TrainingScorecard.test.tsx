@@ -59,3 +59,16 @@ describe("Training scorecard", () => {
     expect(screen.queryByLabelText("Chart metric")).not.toBeInTheDocument();
   });
 });
+
+it("checks missing outcomes before suggesting a closing drill", () => {
+  scorecard([{ ...agent, presentation_sales: 0, results: [{ result: "Not Available", presentations: 20, calls: 20 }] }]);
+  expect(screen.getByText("Check presentation results")).toBeVisible();
+  expect(screen.queryByLabelText("Extra presentations per dialing day")).toBeNull();
+});
+
+it("compares complete weeks and excludes the current day", () => {
+  const days = ["2026-11-16", "2026-11-23", "2026-11-30"].map((day, i) =>
+    ({ day, calls: 100, presentations: [5, 15, 50][i], unique_numbers: 80, sales: 0 }));
+  render(<MemoryRouter><TrainingScorecard rows={[{ ...agent, days }]} team={false} benchmark={null} fromDay="2026-11-01" throughDay="2026-11-30" /></MemoryRouter>);
+  expect(screen.getByText(/Up 10 percentage points/)).toBeVisible();
+});

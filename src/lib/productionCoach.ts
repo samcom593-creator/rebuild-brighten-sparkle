@@ -11,7 +11,7 @@ export function nextPlay(w: LeadsWaiting, reviewsLeft: number | null) {
   }
   const reason = w.closedHours ? "No open calling window confirmed." : w.scheduled ? "Your next calls are scheduled for later." :
     w.held ? "The remaining leads are on hold." : "No open leads in your list.";
-  if (reviewsLeft !== null && reviewsLeft > 0) return { title: "Sharpen the close", why: `${reason} Review a call and save one change to practice.`, label: "Review my calls", to: "/dashboard/training/library?tab=audit" };
+  if (reviewsLeft !== null && reviewsLeft > 0) return { title: "Sharpen the close", why: `${reason} Review a call and save one change to practice.`, label: "Review my calls", to: "/dashboard/training/library?tab=calls" };
   return { title: "Protect your pipeline", why: `${reason} Check pending deals for missing steps.`, label: "Open pipeline", to: "/dashboard/agent-pipeline" };
 }
 

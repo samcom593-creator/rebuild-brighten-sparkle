@@ -80,6 +80,7 @@ import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuida
 import { DEAL_TRUTH_STATUS_FILTER, dealTruthWindowOr, getDealTruthTimestamp } from "@/lib/dealTruth";
 import { APPLICATION_RECORD_TYPE } from "@/shared/api/applicationRecordType";
 import { contactLinkProps, phoneHref } from "@/lib/phone";
+import { agencyChipLabel, rankBand, rankCellLabel, teamTileHint, teamTileValue, type RankBand } from "@/lib/agentRankBand";
 
 // ─── Formatters ─────────────────────────────────────────────────────────────
 function fmtUsd(n: number, compact = false): string {
@@ -486,7 +487,7 @@ export default function AgentCommandDashboard() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
-              {Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd} in the agency this month` : "Not ranked yet this month"}
+              {agencyChipLabel(rankBand(stats?.rank_agency_mtd, stats?.ap_mtd), apMtd, fmtUsd)}
             </span>
             <button type="button" className="money-link money-link--solid" disabled={savingCard || cc.isLoading} onClick={() => void saveProductionCard()}>
               <Share2 className="size-4" aria-hidden />{savingCard ? "Making image…" : "Save for Instagram"}
@@ -498,10 +499,12 @@ export default function AgentCommandDashboard() {
           <p className="money-board__label">Annual premium · {monthLabel} so far</p>
           <p className="money-board__number">
             <span className="money-board__figure">{cc.isLoading ? "—" : <CountUp value={apMtd} format={(n) => fmtUsd(n)} />}</span>
-            {trend != null && Number.isFinite(trend) && (
-              <span className={cn("money-chip money-board__delta", trend >= 0 ? "money-chip--up" : "money-chip--down")}>
-                {trend >= 0 ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-                {trend >= 0 ? "+" : "-"}{Math.abs(trend).toFixed(0)}% vs last month
+            {/* Sam 2026-12-18: positive-only for agents. A month-over-month decline is never
+                shown here; the owner surfaces keep the full trend. */}
+            {trend != null && Number.isFinite(trend) && trend > 0 && (
+              <span className="money-chip money-board__delta money-chip--up">
+                <TrendingUp className="size-4" aria-hidden />
+                +{Math.abs(trend).toFixed(0)}% vs last month
               </span>
             )}
           </p>
@@ -540,7 +543,8 @@ export default function AgentCommandDashboard() {
           <BoardTile tone="cyan" label="Best day · 30 days" icon={<Zap className="size-3.5" aria-hidden />}
             value={bestDay ? fmtUsd(bestDay.ap, true) : "—"} hint={bestDay ? format(new Date(`${bestDay.day}T12:00:00`), "EEE, MMM d") : "No posted day yet"} />
           <BoardTile tone="plain" label="Team rank · MTD" icon={<Users className="size-3.5" aria-hidden />}
-            value={stats?.rank_team_mtd ? `#${stats.rank_team_mtd}` : "—"} hint={`Agency WTD ${Number(stats?.ap_wtd ?? 0) > 0 && stats?.rank_agency_wtd ? `#${stats.rank_agency_wtd}` : "—"}`} />
+            value={teamTileValue(rankBand(stats?.rank_team_mtd, stats?.ap_mtd))}
+            hint={teamTileHint(rankBand(stats?.rank_agency_wtd, stats?.ap_wtd))} />
         </div>
       </section>
 
@@ -743,8 +747,8 @@ export default function AgentCommandDashboard() {
                 </div>
                 <div className="rounded-md border border-border/40 p-2">
                   <p className="text-muted-foreground">Pace status</p>
-                  <p className={`font-bold text-base ${goalProgressPct >= monthProgressPct ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400"}`}>
-                    {goalProgressPct >= monthProgressPct ? "Ahead" : "Behind"}
+                  <p className={`font-bold text-base ${goalProgressPct >= monthProgressPct ? "text-emerald-500 dark:text-emerald-400" : ""}`}>
+                    {goalProgressPct >= monthProgressPct ? "Ahead" : "Building"}
                   </p>
                 </div>
               </div>
@@ -767,15 +771,14 @@ export default function AgentCommandDashboard() {
             <Trophy className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <RankCell label="Agency MTD" rank={Number(stats?.ap_mtd ?? 0) > 0 ? (stats?.rank_agency_mtd ?? null) : null} />
-            <RankCell label="Agency WTD" rank={Number(stats?.ap_wtd ?? 0) > 0 ? (stats?.rank_agency_wtd ?? null) : null} />
-            <RankCell label="Team MTD" rank={stats?.rank_team_mtd ?? null} />
+            <RankCell label="Agency MTD" band={rankBand(stats?.rank_agency_mtd, stats?.ap_mtd)} />
+            <RankCell label="Agency WTD" band={rankBand(stats?.rank_agency_wtd, stats?.ap_wtd)} />
+            <RankCell label="Team MTD" band={rankBand(stats?.rank_team_mtd, stats?.ap_mtd)} />
           </div>
           <div className="mt-4 pt-3 border-t border-border/40 space-y-2">
             <StatRow label="Lifetime AP" value={fmtUsd(Number(lifetime.data?.lifetime_alp ?? 0))} />
             <StatRow label="Lifetime deals" value={fmtNum(lifetime.data?.lifetime_deals ?? 0)} />
             <StatRow label="Commission · lifetime" value={fmtUsd(commissionLifetimeUsd, true)} />
-            <StatRow label="Chargebacks · lapses" value={`${stats?.chargebacks ?? 0} · ${stats?.lapses ?? 0}`} muted />
           </div>
           <Button asChild variant="ghost" size="sm" className="w-full mt-3">
             <Link to="/dashboard/leaderboard">View leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
@@ -836,14 +839,14 @@ function FunnelStrip({ steps }: { steps: FunnelStep[] }) {
   );
 }
 
-interface RankCellProps { label: string; rank: number | null; }
-function RankCell({ label, rank }: RankCellProps) {
-  const isTop = rank != null && rank <= 10;
+interface RankCellProps { label: string; band: RankBand; }
+function RankCell({ label, band }: RankCellProps) {
+  const isTop = band.kind === "rank" || band.kind === "top10";
   return (
     <div className="rounded-md border border-border/40 p-2 text-center">
       <p className="text-[11px] uppercase text-muted-foreground">{label}</p>
-      <p className={`text-xl font-bold tabular-nums mt-0.5 ${isTop ? "text-primary" : ""}`}>
-        {rank != null ? `#${rank}` : "—"}
+      <p className={`font-bold tabular-nums mt-0.5 ${band.kind === "rank" ? "text-xl" : "text-base"} ${isTop ? "text-primary" : ""}`}>
+        {rankCellLabel(band)}
       </p>
     </div>
   );

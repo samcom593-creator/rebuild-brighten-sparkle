@@ -151,7 +151,7 @@ describe("Leaderboard", () => {
     expect(document.body.textContent).not.toMatch(/lead spend|after leads/i);
   });
 
-  it("shows sub-threshold producers, both new-seller badges, and the no-sale roster", async () => {
+  it("shows sub-threshold producers and both new-seller badges, and never names a teammate without a sale", async () => {
     db.board = payload({
       minimum: 0,
       rows: [
@@ -165,8 +165,23 @@ describe("Leaderboard", () => {
     expect(screen.queryByText(/Monthly ranking minimum/)).not.toBeInTheDocument();
     expect(screen.getByText("First day")).toBeInTheDocument();
     expect(screen.getByText("First week")).toBeInTheDocument();
-    fireEvent.click(screen.getByText(/Active roster · 1 without sales/));
-    expect(screen.getByText("Morgan Agent")).toBeVisible();
+    // Sam 2026-12-18: an agent viewer never sees who has not sold, by name or by count.
+    expect(screen.queryByText("Morgan Agent")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/without sales|not on this board yet/i);
+  });
+
+  it("gives a full reader the count and My Team, never the names", async () => {
+    db.board = payload({
+      minimum: 0,
+      full_reader: true,
+      rows: [boardRow({ rank: 1, agent_key: JONTAY, name: "Jordan Producer", ap: 300 })],
+      roster_without_sales: [{ agent_id: MEJA, name: "Morgan Agent", readable: true }],
+    });
+    renderPage();
+    expect((await screen.findAllByText("Jordan Producer")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/1 active agent not on this board yet/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open My Team" })).toHaveAttribute("href", "/dashboard/team");
+    expect(screen.queryByText("Morgan Agent")).not.toBeInTheDocument();
   });
 
   it("ranks the producers without showing a second team dollar amount", async () => {

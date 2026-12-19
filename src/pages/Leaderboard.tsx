@@ -388,18 +388,14 @@ function SalesBoardBody({
         </section>
       )}
 
-      {!!board.rosterWithoutSales?.length && (
-        <details className="rounded-xl border border-border bg-card">
-          <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold">
-            Active roster · {board.rosterWithoutSales.length} without sales in these dates
-          </summary>
-          <ul className="grid gap-3 border-t border-border p-4 sm:grid-cols-2 lg:grid-cols-3">
-            {board.rosterWithoutSales.map((r) => (
-              <li key={r.agentId}><PersonName name={r.name} agentId={r.agentId} linkable={r.readable} /></li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {/* Sam 2026-12-18: the board never names a teammate who has not sold. The owner keeps the
+          count and goes to My Team for the people; the server only sends the list to full readers. */}
+      {board.fullReader && board.rosterWithoutSales.length > 0 ? (
+        <p className="px-1 text-sm leading-5 text-muted-foreground">
+          {plural(board.rosterWithoutSales.length, "active agent")} not on this board yet.{" "}
+          <Link to="/dashboard/team" className="font-semibold text-foreground underline-offset-4 hover:underline">Open My Team</Link>
+        </p>
+      ) : null}
       {below !== null || board.agencyGap.length > 0 ? (
         <div className="space-y-1.5 px-1 text-sm leading-5 text-muted-foreground">
           {below !== null ? (

@@ -150,28 +150,24 @@ export default function Numbers() {
         {/* Weekly Summary */}
         <GlassCard className="p-4">
           <div className="text-[11px] text-muted-foreground uppercase tracking-widest mb-3">This Week</div>
-          <div className="grid grid-cols-3 gap-4 text-center">
+          {/* Sam 2026-12-18: no "$0", no rank below the top 10, and no earnings estimate from a made-up rate. */}
+          <div className={weeklyStats.rank > 0 && weeklyStats.rank <= 10 ? "grid grid-cols-3 gap-4 text-center" : "grid grid-cols-2 gap-4 text-center"}>
             <div>
               <div className="text-xl font-bold text-primary">
-                ${(weeklyStats.alp / 1000).toFixed(1)}k
+                {weeklyStats.alp > 0 ? `$${(weeklyStats.alp / 1000).toFixed(1)}k` : "—"}
               </div>
               <div className="text-[11px] text-muted-foreground">ALP</div>
-              {weeklyStats.alp > 0 && (
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  ~${Math.round(weeklyStats.alp * 0.55).toLocaleString()} est.
-                </div>
-              )}
             </div>
             <div>
-              <div className="text-xl font-bold">{weeklyStats.deals}</div>
+              <div className="text-xl font-bold">{weeklyStats.deals > 0 ? weeklyStats.deals : "—"}</div>
               <div className="text-[11px] text-muted-foreground">Deals</div>
             </div>
-            <div>
-              <div className="text-xl font-bold">
-                {weeklyStats.rank > 0 ? `#${weeklyStats.rank}` : "—"}
+            {weeklyStats.rank > 0 && weeklyStats.rank <= 10 ? (
+              <div>
+                <div className="text-xl font-bold">#{weeklyStats.rank}</div>
+                <div className="text-[11px] text-muted-foreground">Rank</div>
               </div>
-              <div className="text-[11px] text-muted-foreground">Rank</div>
-            </div>
+            ) : null}
           </div>
         </GlassCard>
 

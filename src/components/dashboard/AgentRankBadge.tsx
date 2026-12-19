@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { TrendingUp, TrendingDown, Sparkles, Crown, Medal } from "lucide-react";
+import { TrendingUp, Sparkles, Crown, Medal } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import {
@@ -106,7 +106,8 @@ export function AgentRankBadge({
   // Use shared realtime hook for instant updates
   useProductionRealtime(fetchRanks, 300);
 
-  if (loading || currentRank === null) {
+  // Sam 2026-12-18: a rank shows as a number only in the top 10, and only climbs are drawn.
+  if (loading || currentRank === null || currentRank > 10) {
     return null;
   }
 
@@ -161,21 +162,14 @@ export function AgentRankBadge({
             <span>#{currentRank}</span>
             
             {/* Rank change indicator */}
-            {showChange && rankChange !== null && rankChange !== 0 && (
+            {showChange && rankChange !== null && rankChange > 0 && (
               <motion.span
                 initial={{ x: -5, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: 0.2 }}
-                className={cn(
-                  "flex items-center",
-                  rankChange > 0 ? "text-emerald-400" : "text-rose-400"
-                )}
+                className="flex items-center text-emerald-400"
               >
-                {rankChange > 0 ? (
-                  <TrendingUp className={iconSizes[size]} />
-                ) : (
-                  <TrendingDown className={iconSizes[size]} />
-                )}
+                <TrendingUp className={iconSizes[size]} />
               </motion.span>
             )}
             
@@ -198,10 +192,8 @@ export function AgentRankBadge({
           {currentRank > 3 && (
             <>
               You're #{currentRank} today
-              {rankChange !== null && rankChange !== 0 && (
-                <span className={rankChange > 0 ? " text-emerald-400" : " text-rose-400"}>
-                  {rankChange > 0 ? ` (+${rankChange} from yesterday)` : ` (${rankChange} from yesterday)`}
-                </span>
+              {rankChange !== null && rankChange > 0 && (
+                <span className=" text-emerald-400">{` (+${rankChange} from yesterday)`}</span>
               )}
             </>
           )}

@@ -36,6 +36,11 @@ describe("Resources answers", () => {
     expect(resources).toContain('{ label: "Get licensed", to: "/get-licensed" }');
     expect(resources).not.toContain('"/resources/licensing"');
   });
+  it("never prints comp, commission levels or advance rates to agents", () => {
+    // Directive 2 (2026-12-18): no comp, commission or advance-rate mechanics on agent screens.
+    const text = RESOURCE_ANSWERS.map((a) => a.a).join(" ");
+    expect(text).not.toMatch(/\bcomp\b|comp level|advance rate|below you|\d+\s*%/i);
+  });
   it("/dashboard/resources is its own page, not a redirect to Training", () => {
     expect(app).toContain('path="/dashboard/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>}');
   });

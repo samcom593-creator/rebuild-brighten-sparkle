@@ -64,7 +64,7 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
     links: [{ label: "Open Finances", to: "/dashboard/finances" }] },
 
   { topic: "Team", q: "How do I bring someone on?",
-    a: "Send your join link. They sign up under you and get their login the same day. Leaders set the recruit's comp there; anything at or above your own level is set 5 below you.",
+    a: "Send your join link. They sign up under you and get their login the same day.",
     links: [{ label: "Grow my team", to: "/dashboard/grow" }, { label: "Refer a recruit", to: "/dashboard/referrals/new" }] },
   { topic: "Team", q: "Where do I see the board?",
     a: "The Leaderboard shows today's standing. Wins & Awards has the milestones.",

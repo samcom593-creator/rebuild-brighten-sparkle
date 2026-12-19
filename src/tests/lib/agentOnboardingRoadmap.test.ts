@@ -53,7 +53,7 @@ describe("agent onboarding roadmap", () => {
       "Watch your onboarding video",
       "Carrier contracting",
       "Complete every onboarding module",
-      "Get ReadyMode field-ready",
+      "Get dialer-ready",
       "Post your first deal",
     ]) {
       expect(roadmap).toContain(step);

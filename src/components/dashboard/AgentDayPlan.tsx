@@ -33,7 +33,12 @@ export function AgentDayPlan({ waiting, pos, refresh, refreshing }: { waiting: L
             {play.to !== "/dashboard/my-leads" && <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-foreground underline" to="/dashboard/my-leads">Check my leads</Link>}
           </div>
         </div>
-        {gap && d ? <div className="rounded-xl border border-border bg-muted/60 dark:border-white/15 dark:bg-black/30 p-4 tabular-nums">
+        {gap && d && d.ap_today <= 0 && d.deals_today === 0 ? <div className="rounded-xl border border-border bg-muted/60 dark:border-white/15 dark:bg-black/30 p-4 tabular-nums">
+          {/* Nothing posted yet today: state the target as a goal, never "$0 / $X" with an empty bar (Sam 2026-12-18). */}
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground dark:text-zinc-300">Today's target</p>
+          <p className="mt-1 break-words text-2xl font-black">{money.format(d.ap_target)} <span className="text-sm text-muted-foreground dark:text-zinc-300">· {gap.deals} {gap.deals === 1 ? "deal" : "deals"}</span></p>
+          <p className="mt-2 text-sm font-semibold text-red-800 dark:text-amber-200">Your first deal today starts the count.</p>
+        </div> : gap && d ? <div className="rounded-xl border border-border bg-muted/60 dark:border-white/15 dark:bg-black/30 p-4 tabular-nums">
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground dark:text-zinc-300">Today · posted premium</p>
           <p className="mt-1 break-words text-2xl font-black">{money.format(d.ap_today)} <span className="text-sm text-muted-foreground dark:text-zinc-300">/ {money.format(d.ap_target)}</span></p>
           <div className="my-3 h-2 overflow-hidden rounded-full bg-foreground/15" aria-hidden>

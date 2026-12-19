@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
 import { APEX_BRAND } from "@/config/brand";
-import { Outlet, useMatch } from "react-router-dom";
+import { Outlet, useLocation, useMatch } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionClockBanner } from "@/components/SessionClockBanner";
@@ -8,6 +8,7 @@ import { SidebarLayout } from "./SidebarLayout";
 import { PushNotificationPrompt } from "./PushNotificationPrompt";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ComponentErrorBoundary } from "@/components/ComponentErrorBoundary";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { CommandPalette } from "@/components/command/CommandPalette";
 import { CelebrationProvider } from "@/components/celebrations/CelebrationProvider";
@@ -118,6 +119,7 @@ function useRetryReadsAfterSessionRefresh() {
 
 export function AuthenticatedShell() {
   const profile = useMatch("/dashboard/profile");
+  const { pathname } = useLocation();
   useRetryReadsAfterSessionRefresh();
   // Default tab title for every signed-in page. Without it, any /dashboard/*
   // page that doesn't call usePageTitle kept index.html's public recruiting
@@ -140,7 +142,7 @@ export function AuthenticatedShell() {
           <SidebarLayout showPhoneBanner={true}>
             <ComponentErrorBoundary name="hype-bar"><Suspense fallback={null}><HypeBar /></Suspense></ComponentErrorBoundary>
             <SessionClockBanner />
-            <Suspense fallback={null}><PriorityBanner /></Suspense>
+            <ErrorBoundary silent><Suspense fallback={null}><PriorityBanner /></Suspense></ErrorBoundary>
             <OfflineSyncStatus />
             <CelebrationProvider />
             <HireCelebrationProvider />
@@ -149,7 +151,7 @@ export function AuthenticatedShell() {
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}
             <AgentCloudSetupChecklist />
-            <ComponentErrorBoundary name="page-content">
+            <ComponentErrorBoundary name="page-content" resetKey={pathname}>
               <Suspense fallback={<InnerPageLoader />}>
                 <Outlet />
               </Suspense>
@@ -157,9 +159,11 @@ export function AuthenticatedShell() {
             <StartupProductionSpotlight />
             <ComponentErrorBoundary name="morning-checkin"><Suspense fallback={null}><MorningCheckin /></Suspense></ComponentErrorBoundary>
             <ComponentErrorBoundary name="weekly-winner"><Suspense fallback={null}><WeeklyWinnerWelcome /></Suspense></ComponentErrorBoundary>
-            <Suspense fallback={null}>
-              <AskApex />
-            </Suspense>
+            <ErrorBoundary silent>
+              <Suspense fallback={null}>
+                <AskApex />
+              </Suspense>
+            </ErrorBoundary>
           </SidebarLayout>
           </ProductionDemoProvider>
         </ConfirmProvider>

@@ -11,7 +11,7 @@ export default function Contact() {
     <div className="min-h-screen bg-white dark:bg-[#0A0A0A] px-4 py-16 text-foreground">
       <div className="mx-auto max-w-4xl space-y-8">
         <div className="space-y-3 text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-teal-300">Galaxy Financial</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Galaxy Financial</p>
           <h1 className="text-4xl font-bold md:text-5xl">Contact Galaxy</h1>
           <p className="mx-auto max-w-2xl text-base text-slate-600 dark:text-slate-300 md:text-lg">
             Reach the right person fast. For recruiting, licensing, onboarding, or general questions,
@@ -21,20 +21,20 @@ export default function Contact() {
 
         <div className="grid gap-4 md:grid-cols-3">
           <GlassCard className="border-slate-200 dark:border-border/60 bg-white dark:bg-card/70 p-5">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-teal-500/15 text-teal-300">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-primary/15 text-primary">
               <Calendar className="h-5 w-5" />
             </div>
             <h2 className="text-xl font-semibold">Book a Call</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
               Best for recruiting questions, licensing help, or next-step guidance.
             </p>
-            <Button asChild className="mt-5 w-full bg-teal-500 hover:bg-teal-400 text-slate-950">
+            <Button asChild className="mt-5 w-full">
               <Link to="/schedule-call">Schedule a Call</Link>
             </Button>
           </GlassCard>
 
           <GlassCard className="border-slate-200 dark:border-border/60 bg-white dark:bg-card/70 p-5">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-info/15 text-info">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-primary/15 text-primary">
               <Mail className="h-5 w-5" />
             </div>
             <h2 className="text-xl font-semibold">Email</h2>
@@ -43,14 +43,14 @@ export default function Contact() {
             </p>
             <a
               href="mailto:info@kingofsales.net"
-              className="mt-5 inline-flex w-full items-center justify-center rounded-md border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted px-4 py-2.5 text-sm font-medium text-foreground transition hover:border-teal-400 hover:text-teal-300"
+              className="mt-5 inline-flex w-full items-center justify-center rounded-md border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted px-4 py-2.5 text-sm font-medium text-foreground transition hover:border-primary hover:text-primary"
             >
               info@kingofsales.net
             </a>
           </GlassCard>
 
           <GlassCard className="border-slate-200 dark:border-border/60 bg-white dark:bg-card/70 p-5">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-amber-500/15 text-amber-300">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-md bg-primary/15 text-primary">
               <Phone className="h-5 w-5" />
             </div>
             <h2 className="text-xl font-semibold">Call or Text</h2>
@@ -59,7 +59,7 @@ export default function Contact() {
             </p>
             <a
               href="tel:+14697676068"
-              className="mt-5 inline-flex w-full items-center justify-center rounded-md border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted px-4 py-2.5 text-sm font-medium text-foreground transition hover:border-teal-400 hover:text-teal-300"
+              className="mt-5 inline-flex w-full items-center justify-center rounded-md border border-slate-200 dark:border-border bg-slate-50 dark:bg-muted px-4 py-2.5 text-sm font-medium text-foreground transition hover:border-primary hover:text-primary"
             >
               (469) 767-6068
             </a>

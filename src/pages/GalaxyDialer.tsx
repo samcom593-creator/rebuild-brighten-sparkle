@@ -264,8 +264,10 @@ export default function GalaxyDialer() {
   if (!data?.ok || campaigns.length === 0) {
     return shell(
       <div className="galaxy-dialer__hero">
-        <p className="galaxy-dialer__headline">Seats are opening soon.</p>
-        <p className="galaxy-dialer__sub">A few agents are on Galaxy Dialer first. Yours shows up here the moment it is switched on. Keep dialing where you dial today.</p>
+        <p className="galaxy-dialer__headline">{data?.ok ? "No lead line on your seat yet." : "Your dialer seat is not on."}</p>
+        <p className="galaxy-dialer__sub">
+          {data?.ok ? "Ask your manager to add one" : "Ask your manager to switch it on"}, or <Link className="underline" to="/dashboard/help?tab=desk">open a ticket in Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
+        </p>
         <GalaxyDialerDues />
       </div>,
     );

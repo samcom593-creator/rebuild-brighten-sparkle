@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,33 +43,26 @@ describe("Home sales-training guidance", () => {
     expect(screen.queryByRole("link", { name: "Continue sales training" })).toBeNull();
   });
 
-  it("uses the established personal production pace to suggest review for an experienced producer", () => {
+  it("never judges a producer who already sold: no pace trigger, no behind or no-sale copy", () => {
     Object.assign(facts.access.data!, { allowed: true, has_recorded_sale: true, course_required: false });
-    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "assigned_personal_goal" };
-    facts.goal.data = 20000;
-    open();
-    expect(screen.getByRole("heading", { name: "Bring your production back on pace" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Review sales training" })).toBeVisible();
-    expect(screen.queryByText(/of 6 sales lessons passed/)).toBeNull();
-  });
-
-  it("does not call an on-pace producer behind or require more training", () => {
-    Object.assign(facts.access.data!, { allowed: true, has_recorded_sale: true, course_required: false });
-    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "assigned_personal_goal", production_ap: 18000 };
+    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "assigned_personal_goal", production_ap: 100 };
     facts.goal.data = 20000;
     const { container } = open();
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("honors a smaller saved goal and never substitutes the agency default", () => {
-    Object.assign(facts.access.data!, { has_recorded_sale: true, course_required: false });
-    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "assigned_personal_goal", production_ap: 6000 };
-    facts.goal.data = 6000;
-    const { container, rerender } = open();
-    expect(container).toBeEmptyDOMElement();
-    facts.plan.data = { ...producerWorkspaceFixture(), target_source: "agency_standard", production_ap: 0 };
-    rerender(<MemoryRouter><SalesTrainingGuidance agentId="producer-a" /></MemoryRouter>);
-    expect(container).toBeEmptyDOMElement();
+  it("never prints a zero lesson count for a brand-new agent", () => {
+    Object.assign(facts.access.data!, { course_passed_count: 0 });
+    open();
+    expect(screen.getByRole("heading", { name: "Build toward your first sale" })).toBeVisible();
+    expect(screen.queryByText(/0 of 6/)).toBeNull();
+  });
+
+  it("keeps shame copy out of the source for good", () => {
+    const src = readFileSync(resolve(__dirname, "../../components/dashboard/SalesTrainingGuidance.tsx"), "utf8");
+    for (const banned of ["Behind pace", "behind your", "back on pace", "No sale is recorded", "producerPace"]) {
+      expect(src).not.toContain(banned);
+    }
   });
 
   it("never treats unavailable sale or pace data as poor performance", () => {

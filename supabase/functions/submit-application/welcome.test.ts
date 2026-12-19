@@ -2,7 +2,7 @@
 // income claim and no promised call-back.
 // Run: deno test --no-check --allow-read supabase/functions/submit-application/welcome.test.ts
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildApplicantWelcome, QUESTIONS_CALL_LINE, subjectName, welcomeVariant } from "./welcome.ts";
+import { buildApplicantWelcome, subjectName, welcomeVariant } from "./welcome.ts";
 
 const APP = "1afcf998-0eb4-4bb2-9a3a-000000000001";
 const base = { applicationId: APP, firstName: "Jordan", lastName: "Lee", email: "jordan@example.com" };
@@ -88,32 +88,29 @@ Deno.test("licensed: the button is the licensed call, prefilled, utm_content = a
   assertEquals(/\b(15|20|30)[- ]?min/i.test(`${w.subject}\n${w.html}\n${w.text}`), false, "stale call length");
 });
 
-Deno.test("unlicensed: status page is the button; the questions-call line is kept", () => {
+Deno.test("unlicensed: status page is the only link and questions go to written support", () => {
   const w = buildApplicantWelcome({ ...base, licenseStatus: "unlicensed" });
   assertEquals(w.subject, "Jordan, your Galaxy application is in");
-  assertEquals(w.primaryUrl, `https://galaxyfinancial.org/status/${APP}`);
-  assertStringIncludes(w.html, QUESTIONS_CALL_LINE);
-  const q = new URL(w.secondaryUrl ?? "");
-  assertEquals(`${q.origin}${q.pathname}`, "https://galaxyfinancial.org/booking/licensing-questions");
-  assertEquals(q.searchParams.get("utm_content"), APP);
+  assertEquals(links(w.html), [`https://galaxyfinancial.org/status/${APP}`]);
+  assertEquals(w.secondaryUrl, null);
+  assertStringIncludes(w.text, "Reply if you get stuck.");
 });
 
-Deno.test("pending: the page's real first step (receipt or certificate), no NPN-field promise", () => {
+Deno.test("pending: the page offers receipt upload and an exam update", () => {
   const w = buildApplicantWelcome({ ...base, licenseStatus: "pending" });
   assertEquals(w.variant, "pending");
   assertStringIncludes(w.html, "pending");
   assertStringIncludes(w.html, "receipt or certificate");
-  // the NPN field (LicensingSelfReport) renders only after a receipt upload
   assertEquals(/NPN/.test(`${w.subject}\n${w.text}`), false);
   assertEquals(w.primaryUrl, `https://galaxyfinancial.org/status/${APP}`);
 });
 
-Deno.test("the pending copy matches the page: PendingBody asks for the receipt and the NPN waits for it", async () => {
+Deno.test("the pending copy matches the page: receipt upload and milestones are available", async () => {
   const page = await Deno.readTextFile(new URL("../../../src/components/landing/ApplicationConfirmationV2.tsx", import.meta.url));
   const pending = page.slice(page.indexOf("function PendingBody"), page.indexOf("// ---------- Reusable step row"));
   assertStringIncludes(pending, "Upload the receipt or completion certificate");
   const proof = await Deno.readTextFile(new URL("../../../src/components/landing/LicensingProofStep.tsx", import.meta.url));
-  assertStringIncludes(proof, 'state === "submitted" && applicationId ? <LicensingSelfReport');
+  assertStringIncludes(proof, 'applicationId ? <LicensingSelfReport');
 });
 
 Deno.test("names are escaped in HTML and kept plain (single line) in the subject", () => {

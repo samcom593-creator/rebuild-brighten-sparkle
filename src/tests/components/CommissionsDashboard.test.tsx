@@ -60,7 +60,8 @@ describe("CommissionsDashboard", () => {
     expect(await screen.findByText("Your deals and what they pay")).toBeInTheDocument();
     expect(supabase.rpc).toHaveBeenCalledWith("commissions_dashboard", { p_agent_id: null });
     expect(supabase.from).not.toHaveBeenCalled();
-    expect(screen.getByText("You are on a 85% contract. Each figure is the deal's full first year; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.")).toBeInTheDocument();
+    expect(screen.getByText("Each figure is the deal's full first year on your contract; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/85%/);
     // Full first year (premium x 85%) as the headline, the server's estimate (the advance) under it.
     expect(screen.getByText("$1,275")).toBeInTheDocument(); // this month: $1,500 x 85%
     expect(screen.getByText("Advance $1,201")).toBeInTheDocument();
@@ -76,10 +77,10 @@ describe("CommissionsDashboard", () => {
     expect(screen.getByText("Client One")).toBeInTheDocument();
     expect(screen.getByText("Combined portal. Last successful read Nov 27.")).toBeInTheDocument();
     expect(screen.getByText("Ethos portal refresh failed. Last successful read Nov 23.")).toBeInTheDocument();
-    expect(screen.getByText("$100.00 across 2 transactions")).toBeInTheDocument();
-    expect(screen.getByText("Ethos · $20.00")).toBeInTheDocument();
-    expect(screen.getByText(/Current balance unavailable/)).toBeInTheDocument();
-    expect(screen.queryByText("Recovered so far")).not.toBeInTheDocument();
+    // Sam 2026-12-18: an agent reading their own page gets no chargeback ledger or portal debt.
+    expect(screen.queryByText("$100.00 across 2 transactions")).not.toBeInTheDocument();
+    expect(screen.queryByText("Carrier chargebacks")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Outstanding debt/)).not.toBeInTheDocument();
     expect(screen.getByText(/nothing here is money received/)).toBeInTheDocument();
     expect(screen.getByText(/3 rows for this record/)).toBeInTheDocument();
   });
@@ -177,7 +178,23 @@ describe("CommissionsDashboard", () => {
     expect(screen.queryByText("Estimated commission by month")).not.toBeInTheDocument();
     // Nothing lost in the fixture: the empty "lost business" block is not drawn at all.
     expect(screen.queryByText("Lost business by reason")).not.toBeInTheDocument();
-    expect(screen.getByText("$100.00 across 2 transactions")).toBeInTheDocument();
+    expect(screen.queryByText("$100.00 across 2 transactions")).not.toBeInTheDocument();
+  });
+
+  it("gives an agent one Review policies action instead of the chargeback ledger, and keeps the ledger for an admin", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: payload(), error: null } as never);
+    const onViewPolicies = vi.fn();
+    const view = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CommissionsDashboard embedded onViewPolicies={onViewPolicies} /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Review policies" }));
+    expect(onViewPolicies).toHaveBeenCalledTimes(1);
+    view.unmount();
+    state.auth = { user: { id: "admin-user" }, isAdmin: true, isManager: false, isLoading: false };
+    const chain: Record<string, unknown> = {};
+    for (const method of ["select", "neq", "order", "limit"]) chain[method] = () => chain;
+    chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
+    vi.mocked(supabase.from).mockImplementation(() => chain as never);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CommissionsDashboard embedded /></QueryClientProvider>);
+    expect(await screen.findByText("$100.00 across 2 transactions")).toBeInTheDocument();
   });
 
   it("stacks deals on a phone, ten at a time, with what each pays and no sideways table", async () => {

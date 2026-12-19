@@ -401,7 +401,8 @@ export function rateSentence(agent: Pick<CommissionsDashboardData["agent"], "rat
   // An estimate is what the deal pays when it posts (the server applies the advance). Managers read the second
   // line for their team, so neither names the advance or its length.
   // Full-year headline (2026-12-09): the big figure is premium x rate; the smaller Advance line is the estimate.
-  if (own) return `You are on a ${agent.rate_pct}% contract. Each figure is the deal's full first year; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.`;
+  // Sam 2026-12-18: an agent's own page never states their comp percentage.
+  if (own) return "Each figure is the deal's full first year on your contract; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.";
   const source = agent.rate_provenance && agent.rate_provenance !== "unknown" ? ` (${agent.rate_provenance.replace(/_/g, " ")})` : "";
   return `Contract rate ${agent.rate_pct}%${source}. Figures are each deal's full first year; the smaller Advance line is what it pays when it posts, before carrier payment, adjustments or chargebacks.`;
 }

@@ -80,13 +80,25 @@ function dealNote(d: CommissionsDashboardData["deals"][number], feeds: readonly 
  * `own`: the agent is reading their own page. `summary` false: the money card above already shows the month,
  * the year and the monthly chart, so the tiles and the chart here would only repeat it.
  */
-export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refreshing, own = false, summary = true }: {
+/** Every persistency figure the portal gave is 80% or better (and at least one was given). */
+export function strongPersistency(ethos: { persistency_m4: number | null; persistency_m7: number | null; persistency_m13: number | null }): boolean {
+  const given = [ethos.persistency_m4, ethos.persistency_m7, ethos.persistency_m13].filter((p): p is number => p !== null);
+  return given.length > 0 && given.every((p) => p >= 0.8);
+}
+
+export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refreshing, own = false, summary = true, fullView = true }: {
   data: CommissionsDashboardData;
   onViewPolicies?: () => void;
   onRefresh?: () => void;
   refreshing?: boolean;
   own?: boolean;
   summary?: boolean;
+  /**
+   * Admins and managers (the agent pickers) keep the chargeback ledger, portal debt and every persistency figure.
+   * Sam 2026-12-18: an agent reading their own page gets forward copy, persistency only when it is 80% or better,
+   * and one Review policies action in place of the chargeback ledger.
+   */
+  fullView?: boolean;
 }) {
   const [filter, setFilter] = useState<DealFilter>(EMPTY_DEAL_FILTER);
   const [visibleCount, setVisibleCount] = useState(INITIAL_ROWS);
@@ -160,7 +172,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
               </button>
             );
           })}
-          {strip.length === 0 && <p className="text-sm text-muted-foreground">No deals in the last 12 months.</p>}
+          {strip.length === 0 && <p className="text-sm text-muted-foreground">{fullView ? "No deals in the last 12 months." : "Your first posted deal appears here."}</p>}
         </div>
       </section>
 
@@ -228,7 +240,7 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
         </div>
         {filtered.length === 0 ? (
           <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            {data.deals.length === 0 ? "No deals in the last 13 months." : "No deals match these filters."}
+            {data.deals.length === 0 ? (fullView ? "No deals in the last 13 months." : "Your first posted deal appears here.") : "No deals match these filters."}
           </p>
         ) : phone ? (
           <>
@@ -316,7 +328,14 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Carrier chargebacks">
+        {!fullView && (data.chargebacks.length > 0 || data.chargeback_summary.outstanding.length > 0) && onViewPolicies && (
+          <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Keep your policies paying">
+            <h3 className="text-sm font-bold text-foreground">Keep your policies paying</h3>
+            <p className="mt-2 text-sm text-muted-foreground">A quick call to a client with a payment to fix keeps that policy paying you.</p>
+            <Button type="button" variant="outline" className="mt-3" onClick={onViewPolicies}>Review policies</Button>
+          </section>
+        )}
+        {fullView && <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Carrier chargebacks">
           <h3 className="text-sm font-bold text-foreground">Carrier chargebacks</h3>
           <dl className="mt-3 space-y-3 text-sm">
             <div>
@@ -357,15 +376,15 @@ export function CommissionsDashboardView({ data, onViewPolicies, onRefresh, refr
               ))}
             </ul>
           )}
-        </section>
+        </section>}
         <section className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Ethos production snapshot">
           <p className="text-sm font-bold text-muted-foreground">Ethos production, from the Ethos portal</p>
           {data.ethos ? (
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div><dt className="text-muted-foreground">Issued annual premium</dt><dd className="text-xl font-bold tabular-nums">{data.ethos.issued_annual_premium === null ? "Not given" : money(data.ethos.issued_annual_premium)}</dd></div>
               <div><dt className="text-muted-foreground">In force</dt><dd className="text-xl font-bold tabular-nums">{data.ethos.inforce_issued_premium === null ? "Not given" : money(data.ethos.inforce_issued_premium)}</dd></div>
-              <div><dt className="text-muted-foreground">Persistency (4 / 7 / 13 mo)</dt><dd className="font-semibold tabular-nums">{[data.ethos.persistency_m4, data.ethos.persistency_m7, data.ethos.persistency_m13].map((p) => p === null ? "n/a" : `${Math.round(p * 100)}%`).join(" / ")}</dd></div>
-              <div><dt className="text-muted-foreground">Outstanding debt in portal snapshot</dt><dd className="font-semibold tabular-nums">{data.ethos.outstanding_chargeback === null ? "Not given" : money(data.ethos.outstanding_chargeback, 2)}</dd></div>
+              {(fullView || strongPersistency(data.ethos)) && <div><dt className="text-muted-foreground">Persistency (4 / 7 / 13 mo)</dt><dd className="font-semibold tabular-nums">{[data.ethos.persistency_m4, data.ethos.persistency_m7, data.ethos.persistency_m13].map((p) => p === null ? "n/a" : `${Math.round(p * 100)}%`).join(" / ")}</dd></div>}
+              {fullView && <div><dt className="text-muted-foreground">Outstanding debt in portal snapshot</dt><dd className="font-semibold tabular-nums">{data.ethos.outstanding_chargeback === null ? "Not given" : money(data.ethos.outstanding_chargeback, 2)}</dd></div>}
               <div className="col-span-2 text-xs text-muted-foreground">Snapshot {data.ethos.snapshot_on ? shortDate(data.ethos.snapshot_on) : "date not given"}{data.ethos.on_advanced_pay === null ? "" : data.ethos.on_advanced_pay ? " · on advanced pay" : " · as-earned"}. Portal totals can include a downline.</div>
             </dl>
           ) : (
@@ -447,7 +466,7 @@ export function CommissionsDashboard({ embedded, onViewPolicies, summary = true 
         body={agentId ? "The record exists but has no production in the last 13 months, or it is not linked to a producer." : "Ask your manager to link your agent record; until then there is nothing to price."}
       >
         {payload?.ok && <CommissionsDashboardView data={payload} onViewPolicies={onViewPolicies} onRefresh={() => void query.refetch()} refreshing={query.isFetching}
-          own={!agentId} summary={summary || Boolean(agentId)} />}
+          own={!agentId} summary={summary || Boolean(agentId)} fullView={canPick} />}
       </QueryState>
     </div>
   );

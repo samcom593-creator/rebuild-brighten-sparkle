@@ -1,10 +1,11 @@
 /**
  * LeadsWaitingCard, first thing on a producer's Home (MP-BEST-3, 2026-11-19).
  *
- * Shows only when the person holds leads that still need a call, and says how many, with the warm ones named first.
+ * The producer plan stays useful between calls. Compact cards show only leads still waiting.
  * No leads, or every lead worked: nothing renders, never an empty shell. A failed read says so in one line instead of
  * passing for "no leads".
  */
+import { AgentDayPlan } from "./AgentDayPlan";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, PhoneCall } from "lucide-react";
@@ -15,17 +16,17 @@ import { useLeadAccess } from "@/hooks/useLeadAccess";
 
 const leads = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
 
-export function LeadsWaitingCard() {
+export function LeadsWaitingCard({ withPlan = false }: { withPlan?: boolean }) {
   const access = useLeadAccess();
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: () => fetchMyLeads(), staleTime: 30_000,
-    enabled: access.data?.allowed === true });
+    refetchOnWindowFocus: true, enabled: !access.isError && access.data?.allowed === true });
   if (access.isPending) return null;
   if (access.isError) return <p role="status" className="rounded-lg border border-border/60 px-4 py-3 text-sm text-muted-foreground">
     Lead access couldn’t be checked. <Link to="/dashboard/my-leads" className="font-medium text-primary hover:underline">Check Leads access</Link>.
   </p>;
   if (!access.data?.allowed) return <GlassCard className="space-y-2 border-primary/40 p-4">
     <h2 className="text-base font-semibold">Get ready for Leads</h2>
-    <p className="text-sm text-muted-foreground">Complete your outstanding license verification and sales-course steps before opening Leads. You can keep using your workspace.</p>
+    <p className="text-sm text-muted-foreground">{access.data?.license_required && !access.data.license_verified ? "Complete your license verification to continue." : access.data?.course_required && !access.data.course_complete ? "Finish the required course steps to continue." : "Lead access is paused. Check your access status before starting a new call."}</p>
     <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/my-leads">Review Leads requirements</Link></Button>
   </GlassCard>;
   if (q.isError) {
@@ -35,9 +36,16 @@ export function LeadsWaitingCard() {
       </p>
     );
   }
-  const w = leadsWaitingSummary(q.data ?? []);
-  if (w.open === 0) return null;
-  const posWaiting = leadsWaitingSummary((q.data ?? []).filter(row => assignedPosSource(row) !== null)).toCall;
+  // Require an explicit open window before recommending calls on the plan.
+  const rows = withPlan ? (q.data ?? []).map(r => r.callable_now == null ? { ...r, callable_now: false } : r) : q.data ?? [];
+  // Re-evaluate due times on the existing access refresh without adding another timer.
+  const now = Math.max(Date.now(), access.dataUpdatedAt || 0);
+  const w = leadsWaitingSummary(rows, now);
+  if (q.isPending || (!withPlan && w.open === 0)) return null;
+  const posWaiting = leadsWaitingSummary(rows.filter(row => assignedPosSource(row) !== null), now).toCall;
+
+  if (withPlan) return <AgentDayPlan waiting={w} pos={posWaiting} refreshing={q.isFetching}
+    refresh={() => void q.refetch()} />;
 
   const detail = [
     w.callbacks > 0 ? `${w.callbacks} follow-up${w.callbacks === 1 ? "" : "s"} due` : null,

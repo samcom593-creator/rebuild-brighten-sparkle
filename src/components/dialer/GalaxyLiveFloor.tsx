@@ -1,4 +1,4 @@
-import { dialerStateName } from "@/lib/galaxyDialer";
+import { byActivityToday, dialerStateName, talkToday } from "@/lib/galaxyDialer";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Ear, Headphones, Loader2, Mic, MicOff, PhoneForwarded, PhoneOff, Search, ShieldAlert, UserPlus, X } from "lucide-react";
@@ -31,6 +31,8 @@ export type FloorSeat = {
   lead_first: string | null;
   lead_city: string | null;
   campaign: string | null;
+  calls_today?: number;
+  talk_today?: number;
 };
 type Floor = { can_supervise: boolean; owner: boolean; seats: FloorSeat[] };
 
@@ -94,7 +96,8 @@ export function GalaxyLiveFloor() {
   });
   const reps = useMemo(() => matchHelpers((helpers.data ?? []).filter((h) => h.phone), q).slice(0, 10), [helpers.data, q]);
 
-  const seats = floor.data?.seats ?? [];
+  // Most active today first, so the top of the list is whoever is really calling (Sam 12-17).
+  const seats = useMemo(() => [...(floor.data?.seats ?? [])].sort(byActivityToday), [floor.data]);
   const live = seats.filter(onCall);
   const target = (s: FloorSeat): ListenTarget => ({ dialerUser: s.dialer_user, name: s.name, state: callState(s) });
   const busy = listen.status === "starting" || listen.status === "ringing";
@@ -165,6 +168,7 @@ export function GalaxyLiveFloor() {
               <div className="glf__who">
                 <b>{s.name}</b>
                 <small>{statusWord(s.status)}{calling && s.call_started_at ? ` · ${callClock(s.call_started_at, now)}` : ""}</small>
+                {s.calls_today !== undefined ? <small>{s.calls_today} {s.calls_today === 1 ? "call" : "calls"} · {talkToday(s.talk_today ?? 0)} talk today</small> : null}
                 {calling && (s.lead_first || s.lead_city) ? <small>With {[s.lead_first, s.lead_city].filter(Boolean).join(" in ")}</small> : null}
               </div>
               {st ? <b className="glf__state" title="State of the lead on this call">{dialerStateName(st)}</b> : null}

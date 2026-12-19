@@ -21,6 +21,15 @@ describe("liveFloor", () => {
     expect(rows[0].since).toBe(200);
   });
 
+  it("puts the most active person today first, whatever they are doing this second", () => {
+    const rows = liveFloor([
+      { ...seat("Quiet", "incall", 40), calls_today: 2, talk_today: 900 },
+      { ...seat("Busy", "paused", 30), calls_today: 45, talk_today: 100 },
+      { ...seat("Talker", "ready", 30), calls_today: 2, talk_today: 1200 },
+    ], at, true);
+    expect(rows.map((r) => r.seat.name)).toEqual(["Busy", "Talker", "Quiet"]);
+  });
+
   it("keeps a long pause when the dialer count is fresh, drops old rows when it is not", () => {
     const seats = [seat("Long", "paused", 3600), seat("Talk", "incall", 50 * 60), seat("Now", "ready", 5)];
     expect(liveFloor(seats, at, true).map((r) => r.seat.name)).toEqual(["Talk", "Now", "Long"]);

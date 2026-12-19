@@ -184,10 +184,9 @@ const handler = async (req: Request): Promise<Response> => {
     const ccList = [ADMIN_EMAIL, managerEmail].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i) as string[];
 
     const isLicensed = licenseStatus === "licensed";
-    const defaultCalendarLink = isLicensed
-      ? SCHEDULING_LINKS.licensed
-      : SCHEDULING_LINKS.unlicensed;
-    const finalCalendarLink = escapeHtml(calendarLink || defaultCalendarLink);
+    const finalCalendarLink = escapeHtml(isLicensed
+      ? calendarLink || SCHEDULING_LINKS.licensed
+      : "https://galaxyfinancial.org/get-licensed");
 
     const subjectLines: Record<string, string> = {
       contacted: `Great Talking to You, ${firstNameText}! 📞`,
@@ -252,11 +251,10 @@ const handler = async (req: Request): Promise<Response> => {
 
         <div style="background: rgba(16, 185, 129, 0.05); border-radius: 12px; padding: 20px; margin-bottom: 24px;">
           <div style="margin-bottom: 8px;"><span style="color: #10b981;">✅</span> <span style="color: #e5e7eb; font-size: 14px;"><strong>${LICENSING_COST.title}</strong></span></div>
-          <div style="margin-bottom: 8px;"><span style="color: #10b981;">✅</span> <span style="color: #e5e7eb; font-size: 14px;"><strong>Complete in ~7 Days</strong></span></div>
           <div><span style="color: #10b981;">✅</span> <span style="color: #e5e7eb; font-size: 14px;"><strong>Full Training & Support Provided</strong></span></div>
         </div>
 
-        ${ctaButton(finalCalendarLink, "📅 Questions? Book a Call", "linear-gradient(135deg, #10b981 0%, #059669 100%)")}`;
+        ${ctaButton(finalCalendarLink, "Open the licensing guide", "linear-gradient(135deg, #10b981 0%, #059669 100%)")}`;
       }
     }
 
@@ -288,7 +286,7 @@ const handler = async (req: Request): Promise<Response> => {
       <p style="margin: 0 0 24px 0; font-size: 16px; line-height: 1.7; color: #e5e7eb;">
         We'd love to connect with you about the opportunity at <strong style="color: #10b981;">Galaxy Financial</strong>. When you have a moment, feel free to book a time that works best for you:
       </p>
-      ${ctaButton(finalCalendarLink, "📅 Book a Time That Works for You", "linear-gradient(135deg, #f59e0b 0%, #f97316 100%)")}
+      ${ctaButton(finalCalendarLink, isLicensed ? "Book a time that works for you" : "Open the licensing guide", "linear-gradient(135deg, #f59e0b 0%, #f97316 100%)")}
       <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.7; color: #9ca3af;">
         Or simply call us back at your convenience — we're here to help!
       </p>
@@ -388,16 +386,15 @@ const handler = async (req: Request): Promise<Response> => {
 
       <div style="background: rgba(16, 185, 129, 0.05); border-radius: 12px; padding: 20px; margin-bottom: 24px;">
         <div style="margin-bottom: 8px;"><span style="color: #10b981;">✅</span> <span style="color: #e5e7eb; font-size: 14px;"><strong>${LICENSING_COST.title}</strong></span></div>
-        <div style="margin-bottom: 8px;"><span style="color: #10b981;">✅</span> <span style="color: #e5e7eb; font-size: 14px;"><strong>Takes About 7 Days</strong></span></div>
         <div><span style="color: #10b981;">✅</span> <span style="color: #e5e7eb; font-size: 14px;"><strong>Full Training Provided</strong></span></div>
       </div>
 
       <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.7; color: #e5e7eb;">
-        📅 <strong>Have questions?</strong> Book a follow-up call anytime:
+        <strong>Have questions?</strong> Reply with the step you need help with.
       </p>
       `}
 
-      ${ctaButton(finalCalendarLink, "📅 Schedule Follow-Up Call", "linear-gradient(135deg, #10b981 0%, #059669 100%)")}
+      ${ctaButton(finalCalendarLink, isLicensed ? "Schedule a follow-up call" : "Open the licensing guide", "linear-gradient(135deg, #10b981 0%, #059669 100%)")}
 
       <div style="height: 1px; background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.3), transparent); margin: 32px 0;"></div>
 

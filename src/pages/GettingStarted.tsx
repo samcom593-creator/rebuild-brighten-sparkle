@@ -21,6 +21,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
 
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
+import { ONBOARDING_VIDEO } from "@/lib/onboardingMedia";
 type Stage =
   | "signed_up"
   | "onboarding"
@@ -43,7 +44,9 @@ const STAGE_META: Record<Stage, { label: string; color: string; order: number }>
 const TEAM_CONFIRMED_STEPS = new Set(["contracted_ahl_sent", "contracted_ethos_sent", "contracted_chubb_sent"]);
 
 const CHECKLIST_STEPS = [
-  { key: "watched_welcome_video", label: "Watched welcome video", stage: "signed_up", href: "/vsl" },
+  // key kept for stored progress continuity. This is the onboarding briefing Resources and the first-login steps
+  // call the welcome video (/welcome); it used to open the public recruiting film at /vsl.
+  { key: "watched_welcome_video", label: "Watched the welcome briefing", stage: "signed_up", href: ONBOARDING_VIDEO.path },
   { key: "completed_profile", label: "Completed profile", stage: "signed_up", href: "/dashboard/profile" },
   // MP-342: this task named itself and offered no way to do it. New hires
   // reported they could not find the Discord; the invites were live the whole

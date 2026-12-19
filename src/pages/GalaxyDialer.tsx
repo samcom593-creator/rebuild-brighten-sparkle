@@ -345,7 +345,7 @@ export default function GalaxyDialer() {
                       return (
                         <button key={t} type="button" role="radio" aria-checked={curType === t} onClick={() => setLeadType(t)}
                           className={`galaxy-dialer__type${curType === t ? " is-on" : ""}${n === 0 && leadRows.length ? " is-off" : ""}`}>
-                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length && n === 0 ? <small>none right now</small> : null}
+                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length && n === 0 ? <small>quiet right now</small> : null}
                         </button>
                       );
                     })}

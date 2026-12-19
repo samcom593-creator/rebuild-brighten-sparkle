@@ -421,7 +421,7 @@ export function plainAlert(alert: string | null): string | null {
   if (alert === "phone_not_connected") return "Your headset line dropped. Press End session, then Start dialing again.";
   if (alert === "session_disabled") return "This dialer login was opened somewhere else, so this session closed.";
   if (alert === "login_invalid") return "The dialer did not accept the sign-in. Press Start again.";
-  if (/no (more )?leads|hopper/i.test(alert)) return "No leads left to dial on this line right now.";
+  if (/no (more )?leads|hopper/i.test(alert)) return "This line is quiet right now. Pick another state or lead type, or check back soon.";
   if (/CHECK-FOR-CALL/i.test(alert)) return null;
   if (/Call Rejected/i.test(alert)) return "That call did not go through. The next one is on its way.";
   return alert.slice(0, 160);
@@ -640,18 +640,19 @@ const count = (n: number) => n.toLocaleString("en-US");
 /**
  * What to tell someone about the leads in the campaign they picked. Null while the count is unknown or too old to trust.
  * Sam 12-12: "dont show lead counts to agents". Only the owner (`showCounts`) sees numbers; agents get the same
- * meaning in words.
+ * meaning in words. Sam 2026-12-18: an agent's empty or paused line reads as quiet, with what to do next, never as
+ * the agency having no leads.
  */
 export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string, showCounts = false): LeadsNote | null {
   if (!leads || !leads.ok || !leads.fresh) return null;
   const row = leads.campaigns.find((c) => c.id === campaign);
   if (!row) return null;
   const where = campaignLabel(campaign);
-  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
+  if (!row.on) return { empty: true, text: showCounts ? `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` : `${where} is paused right now. Pick another state or lead type.` };
   if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
+  if (!showCounts) return { empty: true, heading: "Quiet right now", text: `${where} is quiet right now. Check local calling hours, or pick another state or lead type.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
-  const loaded = showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead is" : "leads are"} loaded` : "Leads are loaded";
-  return { empty: true, heading: "Leads loaded · none callable yet", text: `${loaded} in ${where}. None can be dialed right now. Check local calling hours or your other assigned queues.` };
+  return { empty: true, heading: "Leads loaded · none callable yet", text: `${count(row.leads)} ${row.leads === 1 ? "lead is" : "leads are"} loaded in ${where}. None can be dialed right now. Check local calling hours or your other assigned queues.` };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };

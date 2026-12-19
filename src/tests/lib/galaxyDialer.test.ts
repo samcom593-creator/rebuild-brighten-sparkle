@@ -209,7 +209,7 @@ describe("galaxyDialer", () => {
     it("turns the dialer's notices into plain words and hides its housekeeping ones", () => {
       expect(plainAlert(null)).toBeNull();
       expect(plainAlert("phone_not_connected")).toMatch(/headset/i);
-      expect(plainAlert("No more leads in the hopper for campaign")).toMatch(/No leads left/);
+      expect(plainAlert("No more leads in the hopper for campaign")).toBe("This line is quiet right now. Pick another state or lead type, or check back soon.");
       expect(plainAlert("CHECK-FOR-CALL RUNNING: 123")).toBeNull();
       expect(plainAlert("Something new")).toBe("Something new");
     });
@@ -313,8 +313,11 @@ describe("galaxyDialer leads and seats", () => {
   const fresh = (campaigns: { id: string; on: boolean; leads: number; ready: number }[]) => ({ ok: true as const, taken_at: "2026-12-09T23:00:00Z", fresh: true, campaigns });
 
   it("says plainly when a campaign has nothing to dial", () => {
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
+    // Sam 2026-12-18: an agent's empty line is quiet, never "no leads loaded"; the owner keeps the inventory words.
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, heading: "Quiet right now", text: "Arizona is quiet right now. Check local calling hours, or pick another state or lead type." });
+    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ", true)).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
+    expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is paused right now. Pick another state or lead type.");
+    expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET", true)?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
     expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST", true)).toEqual({ empty: true, heading: "Leads loaded · none callable yet", text: "1 lead is loaded in Test line. None can be dialed right now. Check local calling hours or your other assigned queues." });
     expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH", true)?.text).toBe("1,400 leads are loaded in Ohio. None can be dialed right now. Check local calling hours or your other assigned queues.");
   });
@@ -328,7 +331,7 @@ describe("galaxyDialer leads and seats", () => {
     ];
     for (const c of cases) expect(leadsNote(fresh([c]), c.id)?.text).not.toMatch(/\d/);
     expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "Leads are loaded in Arizona and queued to ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")).toEqual({ empty: true, heading: "Leads loaded · none callable yet", text: "Leads are loaded in Ohio. None can be dialed right now. Check local calling hours or your other assigned queues." });
+    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")).toEqual({ empty: true, heading: "Quiet right now", text: "Ohio is quiet right now. Check local calling hours, or pick another state or lead type." });
   });
 
   it("counts the leads that are ready and stays quiet when the count is old or missing", () => {

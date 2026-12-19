@@ -48,22 +48,24 @@ const dayLabel = (day: string) => new Date(day + "T12:00:00Z").toLocaleDateStrin
   month: "short", day: "numeric", timeZone: "UTC",
 });
 
-function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
+function Metric({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
     <div className="min-w-0 rounded-xl border bg-background/50 p-3 sm:p-4">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</dd>
-      <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</dd>
+      {detail && <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</dd>}
     </div>
   );
 }
 
-function ConversionFunnel({ calls, presentations, sold }: { calls: number; presentations: number; sold: number }) {
+function ConversionFunnel({ calls, presentations, sold, positiveOnly }: { calls: number; presentations: number; sold: number; positiveOnly: boolean }) {
   const stages = [
     { label: "Logged calls", value: calls, detail: DIALER_LABEL.allCallLogs, color: "bg-primary" },
     { label: "Presentations", value: presentations, detail: `${percent(presentations, calls)} of logged calls`, color: "bg-cyan-500" },
     { label: "Sales on presentations", value: sold, detail: `${percent(sold, presentations)} of presentations`, color: "bg-emerald-500" },
-  ];
+  ].filter((stage) => !positiveOnly || stage.value > 0);
+  // An agent's funnel only shows stages they have reached; one stage alone is not a funnel.
+  if (positiveOnly && stages.length < 2) return null;
   return (
     <section className="rounded-xl border p-4">
       <h3 className="font-semibold">Conversion funnel</h3>
@@ -90,8 +92,11 @@ function ConversionFunnel({ calls, presentations, sold }: { calls: number; prese
 
 const trendOptions = { calls: "Calls", unique_numbers: "Unique numbers", presentations: "Presentations", sales: "Sales" };
 
-function DailyTrend({ days, fromDay, throughDay }: { days: ScorecardDay[]; fromDay: string; throughDay: string }) {
+function DailyTrend({ days, fromDay, throughDay, positiveOnly }: { days: ScorecardDay[]; fromDay: string; throughDay: string; positiveOnly: boolean }) {
   const [metric, setMetric] = useState<keyof typeof trendOptions>("calls");
+  // An agent can chart only what they have logged in this period, so no metric opens on an empty chart.
+  const options = (Object.keys(trendOptions) as (keyof typeof trendOptions)[])
+    .filter((key) => !positiveOnly || key === "calls" || days.some((day) => day[key] > 0));
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const indexed = new Map(days.map((day) => [day.day, day]));
   const begin = Date.parse(fromDay);
@@ -101,7 +106,8 @@ function DailyTrend({ days, fromDay, throughDay }: { days: ScorecardDay[]; fromD
     return { day, value: indexed.get(day)?.[metric] ?? 0 };
   });
   const peak = Math.max(1, ...calendar.map((point) => point.value));
-  const active = calendar.find((point) => point.day === selectedDay) ?? calendar.at(-1);
+  const active = calendar.find((point) => point.day === selectedDay)
+    ?? (positiveOnly ? [...calendar].reverse().find((point) => point.value > 0) : undefined) ?? calendar.at(-1);
   return (
     <section className="min-w-0 rounded-xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,7 +115,7 @@ function DailyTrend({ days, fromDay, throughDay }: { days: ScorecardDay[]; fromD
         <label className="text-xs text-muted-foreground">Chart metric{" "}
           <select className="rounded-md border bg-background px-2 py-1 text-foreground" value={metric}
             onChange={(event) => setMetric(event.target.value as keyof typeof trendOptions)}>
-            {Object.entries(trendOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {options.map((value) => <option key={value} value={value}>{trendOptions[value]}</option>)}
           </select>
         </label>
       </div>
@@ -280,14 +286,26 @@ export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, 
   const calls = sum("calls"), presentations = sum("presentations"), sales = sum("sales"), sold = sum("presentation_sales");
   const personal = team ? null : rows[0];
   const timingGaps = rows.reduce((total, row) => total + row.unknown_duration + row.rounded_five, 0);
+  // Sam 2026-12-18: an agent's own card shows only what they have done. No zero tiles, no 0% bars, no "0 today".
+  // Leaders and the team view keep every number.
+  const positiveOnly = !team && !leader;
+  const parts = (...items: (string | false)[]) => items.filter(Boolean).join(" · ") || undefined;
+  const today = (n: number) => (n > 0 || !positiveOnly) && `${show(n)} today`;
+  const metrics = [
+    { key: "calls", count: calls, label: DIALER_LABEL.calls, value: show(calls),
+      detail: parts(today(sum("calls_today")), personal ? `${show(personal.calls_per_day)}/dialing day` : false) },
+    { key: "presentations", count: presentations, label: "Presentations", value: show(presentations),
+      detail: parts(today(sum("presentations_today")), personal ? `${show(personal.presentations_per_day)}/dialing day` : false) },
+    { key: "close", count: sold, label: "Presentation close rate", value: percent(sold, presentations),
+      detail: `${show(sold)} sales on ${show(presentations)} confirmed presentations` },
+    { key: "sales", count: sales, label: "Completed Sale results", value: show(sales),
+      detail: parts((sales - sold > 0 || !positiveOnly) && `${show(sales - sold)} on other calls`) },
+  ].filter((metric) => !positiveOnly || metric.count > 0);
 
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Metric label={DIALER_LABEL.calls} value={show(calls)} detail={`${show(sum("calls_today"))} today${personal ? ` · ${show(personal.calls_per_day)}/dialing day` : ""}`} />
-        <Metric label="Presentations" value={show(presentations)} detail={`${show(sum("presentations_today"))} today${personal ? ` · ${show(personal.presentations_per_day)}/dialing day` : ""}`} />
-        <Metric label="Presentation close rate" value={percent(sold, presentations)} detail={`${show(sold)} sales on ${show(presentations)} confirmed presentations`} />
-        <Metric label="Completed Sale results" value={show(sales)} detail={`${show(sales - sold)} on other calls`} />
+        {metrics.map((metric) => <Metric key={metric.key} label={metric.label} value={metric.value} detail={metric.detail} />)}
       </dl>
       {team && benchmark && (
         <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
@@ -296,12 +314,13 @@ export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, 
       )}
       {personal && (
         <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground">
-          {show(personal.active_days)} dialing days · {show(personal.unique_numbers_per_day)} unique numbers per dialing day · {percent(presentations, calls)} of logged calls became presentations
+          {show(personal.active_days)} dialing days · {show(personal.unique_numbers_per_day)} unique numbers per dialing day
+          {(presentations > 0 || !positiveOnly) && ` · ${percent(presentations, calls)} of logged calls became presentations`}
         </p>
       )}
       <div className="grid gap-3 lg:grid-cols-2">
-        <ConversionFunnel calls={calls} presentations={presentations} sold={sold} />
-        {team ? <TeamComparison rows={rows} /> : <DailyTrend days={personal?.days ?? []} fromDay={fromDay} throughDay={throughDay} />}
+        <ConversionFunnel calls={calls} presentations={presentations} sold={sold} positiveOnly={positiveOnly} />
+        {team ? <TeamComparison rows={rows} /> : <DailyTrend days={personal?.days ?? []} fromDay={fromDay} throughDay={throughDay} positiveOnly={positiveOnly} />}
       </div>
       {personal && leader && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
       {personal && <Coaching row={personal} benchmark={benchmark} leader={leader} />}

@@ -75,6 +75,30 @@ describe("Training scorecard", () => {
     expect(container.textContent).not.toMatch(/You closed 0|0 additional sales/);
   });
 
+  it("a new agent's card shows only what they have done: no zero tiles, 0% bars or 0 today", () => {
+    const fresh: ScorecardRow = {
+      ...agent, calls: 35, calls_per_day: 35, presentations: 0, presentations_per_day: 0, presentation_sales: 0, sales: 0, close_pct: null,
+      days: [{ day: "2026-11-29", calls: 35, unique_numbers: 30, presentations: 0, sales: 0 }], results: [{ result: "Callback", calls: 35, presentations: 0 }],
+    };
+    const { container } = scorecard([fresh]);
+    const text = container.textContent ?? "";
+    expect(screen.getByText("Dialer calls")).toBeVisible();
+    expect(screen.queryByText("Presentation close rate")).not.toBeInTheDocument();
+    expect(screen.queryByText("Completed Sale results")).not.toBeInTheDocument();
+    expect(screen.queryByText("Conversion funnel")).not.toBeInTheDocument();
+    expect(text).not.toMatch(/\b0 today|\b0%|0 on other calls|became presentations/);
+    expect(screen.getByText("Nov 29 · 35 calls")).toBeVisible();
+    const options = Array.from((screen.getByLabelText("Chart metric") as HTMLSelectElement).options).map((o) => o.value);
+    expect(options).toEqual(["calls", "unique_numbers"]);
+    expect(screen.getByRole("heading", { name: "Turn more calls into presentations" })).toBeVisible();
+  });
+
+  it("leaders keep the zero tiles and full funnel", () => {
+    scorecard([{ ...agent, presentation_sales: 0, sales: 0, close_pct: 0 }], false, { leader: true });
+    expect(screen.getByText("Presentation close rate")).toBeVisible();
+    expect(screen.getByText("Sales on presentations")).toBeVisible();
+  });
+
   it("source never carries the agency-delta or stalled coaching copy", () => {
     const source = readFileSync("src/components/calltraining/TrainingScorecard.tsx", "utf8");
     expect(source).not.toMatch(/fewer calls per dialing day than the agency/);

@@ -26,7 +26,7 @@ export function AgentDayPlan({ waiting, pos, refresh, refreshing }: { waiting: L
           <h2 className="text-2xl font-black uppercase leading-tight tracking-tight">{play.title}</h2>
           <p className="mt-1 text-sm text-foreground/90">{play.why}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Link className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 focus-visible:outline focus-visible:outline-2" to={play.to}>
+            <Link className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-red-700 px-4 text-sm font-bold !text-white hover:bg-red-800 focus-visible:outline focus-visible:outline-2" to={play.to}>
               {play.label}<ArrowRight className="size-4" aria-hidden />
             </Link>
             {pos > 0 && play.to === "/dashboard/my-leads" && <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-foreground underline underline-offset-4" to="/dashboard/my-leads?category=pos">{pos} POS ready</Link>}

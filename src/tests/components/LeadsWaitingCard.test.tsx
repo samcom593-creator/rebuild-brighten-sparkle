@@ -6,6 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ reply: { data: [] as unknown, error: null as unknown }, rpc: vi.fn() }));
 const access = vi.hoisted(() => ({ allowed: true, isPending: false, isError: false }));
+vi.mock("@/hooks/useAgentMomentum", () => ({ useAgentMomentum: () => ({
+  data: { has_agent: true, deals_today: 1, goal: 2, personal_deal_goal: 2, ap_today: 700, ap_target: 1000, review_goal: 1, reviews_today: 0 },
+  refetch: vi.fn(),
+}) }));
 vi.mock("@/hooks/useLeadAccess", () => ({ useLeadAccess: () => ({ data: { allowed: access.allowed }, isPending: access.isPending, isError: access.isError }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { db.rpc(...args); return Promise.resolve(db.reply); } } }));
 
@@ -13,10 +17,10 @@ import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
 import { leadsWaitingSummary } from "@/lib/myLeads";
 
 const row = (n: number, status: string, callable_now: boolean | null = true) => ({ item_id: `i-${n}`, status, callable_now });
-function renderCard(cachedLeads?: unknown[]) {
+function renderCard(cachedLeads?: unknown[], withPlan = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (cachedLeads) qc.setQueryData(["my-leads"], cachedLeads);
-  return render(<QueryClientProvider client={qc}><MemoryRouter><LeadsWaitingCard /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={qc}><MemoryRouter><LeadsWaitingCard withPlan={withPlan} /></MemoryRouter></QueryClientProvider>);
 }
 
 describe("leadsWaitingSummary", () => {
@@ -34,6 +38,25 @@ describe("leadsWaitingSummary", () => {
 
 describe("LeadsWaitingCard", () => {
   beforeEach(() => { db.reply = { data: [], error: null }; db.rpc.mockClear(); access.allowed = true; access.isPending = false; access.isError = false; });
+
+  it("never recommends a held, scheduled or unconfirmed call in the producer plan", async () => {
+    db.reply = { data: [
+      { ...row(1, "new"), attrs: { blocked: true } },
+      row(2, "new", null), row(3, "new", false),
+      { ...row(4, "callback"), attrs: { callback_at: "2099-12-18T12:00:00Z" } },
+    ], error: null };
+    renderCard(undefined, true);
+    expect(await screen.findByText("Sharpen the close")).toBeInTheDocument();
+    expect(screen.queryByText("Work my leads")).toBeNull();
+    expect(screen.getByText(/0 ready/)).toBeInTheDocument();
+  });
+
+  it("keeps a cached plan hidden if the access check fails", () => {
+    access.isError = true;
+    renderCard([row(1, "new")], true);
+    expect(screen.queryByLabelText("Today's production plan")).toBeNull();
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
 
   it("renders nothing for someone holding no leads", async () => {
     const { container } = renderCard();

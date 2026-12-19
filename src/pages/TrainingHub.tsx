@@ -46,6 +46,7 @@ import {
   hubCourseCounts,
   hubCourseItems,
   useHubData,
+  visibleHubQuickLinks,
 } from "@/lib/apexResourcesHub";
 import { TrainingCallAudit } from "@/components/calltraining/TrainingCallAudit";
 import { TopCallsTab } from "@/components/training/TopCallsTab";
@@ -243,12 +244,9 @@ export default function TrainingHub() {
     [courseCompletion],
   );
 
+  // Retired tools and the self-link go for everyone; recruiting sheets and admin portals are staff-only.
   const quickLinks = useMemo(
-    () =>
-      (data?.quickLinks ?? []).filter(
-        // Sam 2026-12-09: no dialer links or how-to here while the dialer is being replaced.
-        (l) => (!/\/admin\/?$/.test(l.href) || isAdmin || isManager) && !/readymode|dialer/i.test(`${l.label} ${l.href}`),
-      ),
+    () => visibleHubQuickLinks(data?.quickLinks ?? [], { isStaff: isAdmin || isManager }),
     [data, isAdmin, isManager],
   );
 

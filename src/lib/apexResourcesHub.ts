@@ -176,6 +176,33 @@ export function isDeadEndLink(href: string): boolean {
 }
 
 /**
+ * Which content-library quick links a viewer gets. Everyone loses retired tools
+ * (ReadyMode, AgentLink, Quoter) and the link back to galaxyfinancial.org, the
+ * site they are already on. Recruiting sheets, any Google Sheet and admin
+ * portals are staff-only: the "Recruits Sheet" is open to anyone holding the
+ * link and holds the live applicant intake (name, phone, email), which is not
+ * agent training material.
+ */
+export function visibleHubQuickLinks(links: HubQuickLink[], opts: { isStaff: boolean }): HubQuickLink[] {
+  return links.filter((l) => {
+    if (!l?.href) return false;
+    if (mentionsRetiredTool(l.label, l.sub, l.href)) return false;
+    let url: URL;
+    try {
+      url = new URL(l.href, HUB_ORIGIN);
+    } catch {
+      return false;
+    }
+    if (/(^|\.)galaxyfinancial\.org$/i.test(url.hostname)) return false;
+    const staffOnly =
+      (/(^|\.)docs\.google\.com$/i.test(url.hostname) && url.pathname.startsWith("/spreadsheets")) ||
+      /\/admin\/?$/i.test(url.pathname) ||
+      /recruit|applicant/i.test(`${l.label} ${l.sub}`);
+    return !staffOnly || opts.isStaff;
+  });
+}
+
+/**
  * The agency rebranded Apex Financial → Galaxy Financial at the 2026-11-25 host
  * cutover, but the Training Hub's content API (apex-resources, edited behind a
  * content-team password nobody on the team now holds — Sam, 2026-11-23) still

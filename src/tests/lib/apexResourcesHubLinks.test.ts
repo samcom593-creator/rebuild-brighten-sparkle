@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+
+const read = (p: string) => readFileSync(resolve(__dirname, "../../..", p), "utf8");
 import { isDeadEndLink } from "@/lib/apexResourcesHub";
 
 describe("isDeadEndLink: the Training Hub never sends an agent to a page they cannot open", () => {
@@ -138,5 +142,40 @@ describe("normalizeHubResource: hub courses never teach a retired tool (Sam, 202
     expect(r.desc).toBe("Once you have been released from training, take this course to start.");
     expect(r.long).not.toMatch(/required/i);
     expect(r.title).toBe("Galaxy Financial Release Course");
+  });
+});
+
+import { visibleHubQuickLinks, type HubQuickLink } from "@/lib/apexResourcesHub";
+
+// The five quick links the live content API serves, after fetchHubData's rebrand + host rewrite.
+const liveQuickLinks: HubQuickLink[] = [
+  { id: "ql-ready", label: "Readymode", sub: "Power dialer", href: "https://apexfinancial.readymode.com" },
+  { id: "ql-agent", label: "AgentLink", sub: "Agent CRM", href: "https://agentlink.insuracloud.ai" },
+  { id: "ql-web", label: "Galaxy Website", sub: "Recruiting & Team Management", href: "https://galaxyfinancial.org" },
+  { id: "ql-mqpgdfbo", label: "Galaxy Recruits Sheet", sub: "See all of your applicants", href: "https://docs.google.com/spreadsheets/d/1bRk9DAsg0xUvAxWlo9DsGC1WxdDaCwlSQ13JYIN1cO4/edit?usp=sharing" },
+  { id: "ql-insura", label: "Admin", sub: "Admin Portal", href: "https://example.org/admin/" },
+];
+
+describe("visibleHubQuickLinks: agents never get the recruits sheet, retired tools or a self-link", () => {
+  it("gives an agent none of the live links", () => {
+    expect(visibleHubQuickLinks(liveQuickLinks, { isStaff: false })).toEqual([]);
+  });
+
+  it("keeps the recruits sheet and admin portal for admins and managers only", () => {
+    expect(visibleHubQuickLinks(liveQuickLinks, { isStaff: true }).map((l) => l.id)).toEqual(["ql-mqpgdfbo", "ql-insura"]);
+  });
+
+  it("hides any Google Sheet or recruiting link from agents, and keeps ordinary training links", () => {
+    const links: HubQuickLink[] = [
+      { label: "Pipeline", sub: "", href: "https://docs.google.com/spreadsheets/d/xyz/edit" },
+      { label: "Recruiting tracker", sub: "", href: "https://example.org/tracker" },
+      { label: "Carrier guide", sub: "Underwriting", href: "https://docs.google.com/document/d/abc" },
+    ];
+    expect(visibleHubQuickLinks(links, { isStaff: false }).map((l) => l.label)).toEqual(["Carrier guide"]);
+  });
+
+  it("is what the Training Hub renders", () => {
+    const hub = read("src/pages/TrainingHub.tsx");
+    expect(hub).toContain("visibleHubQuickLinks(data?.quickLinks ?? [], { isStaff: isAdmin || isManager })");
   });
 });

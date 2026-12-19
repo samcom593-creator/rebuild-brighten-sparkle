@@ -83,6 +83,7 @@ import { AgentCloudHome } from "@/components/dashboard/AgentCloudHome";
 import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProductionScoreboard";
 import { DealCarrierStatusCard } from "@/components/dashboard/DealCarrierStatusCard";
 import { AgentSpotlightCard } from "@/components/dashboard/AgentSpotlightCard";
+import { AgentTodayCard } from "@/components/dashboard/AgentTodayCard";
 import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
 // MP-MORNING-LEADS: a licensed agent with no state on file answers once and gets their leads.
 import { LeadStatePrompt } from "@/components/dashboard/LeadStatePrompt";
@@ -1009,6 +1010,8 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 px-4 pt-4 sm:px-6">
+          {/* Sam 2026-12-18: the morning rhythm leads agent Home (huddle, check-in, first-week plan). */}
+          <AgentTodayCard />
           <LeadsWaitingCard withPlan />
           <LeadTrainingCheckIn />
           <ResourcesLink />

@@ -12,7 +12,7 @@
 
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { useScriptsUnlocked } from "@/hooks/useScriptsUnlocked";
+import { scriptsLibraryOpen, useScriptsUnlocked } from "@/hooks/useScriptsUnlocked";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -91,7 +91,7 @@ export default function Scripts() {
       toast.success("Script copied to clipboard");
       setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      toast.error("Could not copy — clipboard blocked");
+      toast.error("Could not copy. Your browser blocked the clipboard.");
     }
   };
 
@@ -100,21 +100,17 @@ export default function Scripts() {
     return (scripts.data ?? []).filter((s) => s.category === k).length;
   };
 
-  // The packet is delivered after hire + required training (see useScriptsUnlocked).
+  // Open to everyone on the team; training never gates it (see useScriptsUnlocked).
   if (access.state === "loading") return <PageSkeleton />;
-  if (access.state === "locked" || access.state === "unknown") {
+  if (!scriptsLibraryOpen(access.state)) {
     return (
       <div className="page-enter px-4 sm:px-6 pb-24">
         <div className="mx-auto max-w-xl rounded-lg border border-border p-6 text-center">
-          <p className="text-base font-semibold">Your scripts unlock when your required training is complete</p>
+          <p className="text-base font-semibold">Scripts open the day you join the team</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {access.state === "unknown"
-              ? "We could not read your training progress. Try again in a minute, and ask your manager if this keeps showing."
-              : `${access.passed ?? 0} of ${access.total ?? 0} required modules passed. Finish them and the scripts open here. You'll also get them by email.`}
+            Until then, your licensing steps have everything you need for the next move.
           </p>
-          {/* The unlock counts required Field Course modules (onboarding_progress), not
-              the Training Home library, so send the agent straight to the course. */}
-          <Link to="/dashboard/training/sales-course" className="mt-4 inline-block text-sm font-semibold text-primary underline-offset-2 hover:underline">Finish required modules →</Link>
+          <Link to="/get-licensed" className="mt-4 inline-block text-sm font-semibold text-primary underline-offset-2 hover:underline">Open the licensing steps</Link>
         </div>
       </div>
     );
@@ -126,7 +122,7 @@ export default function Scripts() {
         eyebrow="Library"
         eyebrowIcon={<ScrollText className="h-3 w-3" />}
         title="Scripts"
-        subtitle="Every Galaxy sales script — inbound, objections, recruiting, brand voice. Click to copy."
+        subtitle="Every Galaxy sales script: inbound, objections, recruiting, brand voice. Tap to copy."
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-11">{scripts.data?.length ?? 0} scripts</Badge>
@@ -215,7 +211,7 @@ export default function Scripts() {
       ) : filtered.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-13 text-muted-foreground">
           <Filter className="h-6 w-6 mx-auto mb-2 opacity-50" />
-          Nothing matches that filter yet. Clear the search or switch categories — every closer keeps a script within reach.
+          Nothing matches that search. Clear it or switch categories.
         </CardContent></Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

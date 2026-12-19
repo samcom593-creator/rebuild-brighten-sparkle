@@ -44,9 +44,11 @@ const FAQ: FaqItem[] = [
   { category: "Selling", q: "What products do we sell most?",
     a: "Final Expense (FE) is our top volume. Then Whole Life, IUL, Term, Annuity, Mortgage Protection, and supplemental health. Your Book of Business (/dashboard/production) lists every policy with its carrier." },
   { category: "Selling", q: "What's the right script for an inbound call?",
-    a: "Use the Inbound script. Your scripts unlock once your required training is complete (start at Training Home, /dashboard/training/library), and then they live under Scripts → Inbound. Open → Fact Find → Close. Run it every time. The scripts work; agents who freelance underperform." },
+    a: "Use the Inbound script. It's on your Scripts page under Inbound: open, fact find, close. Run it every time. The scripts work.",
+    links: [{ label: "Open Scripts", to: "/dashboard/scripts" }] },
   { category: "Selling", q: "How do I handle 'I need to talk to my spouse'?",
-    a: "Don't lose them. The exact rebuttal is in your scripts under Objections → spouse (they unlock once your required training is complete). Frame: locking in today's health rate + 30-day free look. If they cancel, they cancel — but they won't." },
+    a: "Don't lose them. The exact rebuttal is on your Scripts page under Objections. Frame it as locking in today's health rate, with a 30-day free look if they change their mind.",
+    links: [{ label: "Open Scripts", to: "/dashboard/scripts" }] },
   { category: "Selling", q: "What if the carrier rejects my client?",
     a: "Most carriers we partner with have a 'Plan B' tier. Re-quote in the field using the carrier's underwriting matrix. If it's truly uninsurable, we have guaranteed-issue carriers." },
 
@@ -80,7 +82,8 @@ const FAQ: FaqItem[] = [
 
   // Brand + Culture
   { category: "Brand + Culture", q: "What's the Galaxy Standard?",
-    a: "Hold the Standard. Average is the disease. Read the full brand voice script under Scripts → Brand once your required training is complete. We don't chase low-rated carriers, we don't compromise client coverage for commission, and we don't work with agents who do." },
+    a: "Hold the Standard. Average is the disease. The full brand voice script is on your Scripts page under Brand. We put the client's coverage first, every time.",
+    links: [{ label: "Open Scripts", to: "/dashboard/scripts" }] },
   { category: "Brand + Culture", q: "I want to post content but I'm new — what's safe to say?",
     a: "Talk about what you're learning, who you're protecting, and what you're discovering about the industry. Avoid: client names, claim amounts, anything that could be construed as advice without a license, and lying about ratings. When in doubt: ask your manager." },
 ];

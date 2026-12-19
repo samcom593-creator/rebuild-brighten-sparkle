@@ -373,16 +373,15 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
           </p>
         </div>
 
-        {activeMode === "net" && view !== "hour" && (
-          <section aria-label="What changed after chargebacks" className="mt-4 rounded-xl border border-current/15 bg-black/5 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold uppercase tracking-wide">Net change vs {comparisonLabel}</h3>
-              <strong className="tabular-nums">{signed(movement.net)}</strong>
-            </div>
-            <p className="mt-1 text-sm tabular-nums">Earnings {signed(movement.earnings)} · Chargeback impact {signed(movement.retention)}</p>
-            <p className="mt-2 text-sm">{movement.retention < 0 ? "Higher chargebacks reduced net earnings. Review the affected policies and payment history." :
-              movement.retention > 0 ? "Lower chargebacks helped protect earnings." : "Chargebacks were unchanged."}</p>
-            {onViewPolicies && m.totals.chargebacks > 0 && <button type="button" className="money-link money-link--solid mt-3" onClick={onViewPolicies}>Review policies</button>}
+        {/* Sam 2026-12-18: no signed "earnings down / chargebacks up" deltas on the agent's board.
+            When earnings grew, say so; when a policy needs attention, give the one action that fixes it. */}
+        {activeMode === "net" && view !== "hour" && (movement.net > 0 || (onViewPolicies && m.totals.chargebacks > 0)) && (
+          <section aria-label="Your money this period" className="mt-4 rounded-xl border border-current/15 bg-black/5 p-4">
+            {movement.net > 0 && <p className="text-sm font-bold tabular-nums">Net earnings up {signed(movement.net)} vs {comparisonLabel}</p>}
+            {onViewPolicies && m.totals.chargebacks > 0 && <>
+              <p className="mt-1 text-sm">Some policies need a payment check. Saving them protects your earnings.</p>
+              <button type="button" className="money-link money-link--solid mt-3" onClick={onViewPolicies}>Review policies</button>
+            </>}
           </section>
         )}
 

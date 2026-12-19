@@ -2,7 +2,8 @@ import { TrendingUp } from "lucide-react";
 import { changeText, usdCents } from "@/lib/moneyBoard";
 import { cn } from "@/lib/utils";
 
-/** A tie never earns an arrow. Negative baselines and tiny changes stay in dollars. */
+/** Positive-only (Sam 2026-12-18): renders only when the period is ahead. A tie or a drop renders nothing.
+ *  Negative baselines and tiny changes stay in dollars. */
 export function MoneyComparison({ current, previous, label, hourly, hero }: {
   current: number; previous: number; label: string; hourly?: boolean; hero?: boolean;
 }) {
@@ -11,8 +12,9 @@ export function MoneyComparison({ current, previous, label, hourly, hero }: {
   const unit = hourly ? "/hr" : "";
   const delta = changeText(current, previous, unit);
   const rise = delta && !/^\+?0(\.0+)?%$/.test(delta) && diff >= 100 ? delta : "+" + usdCents(diff / 100) + unit;
-  return <span className={cn("money-chip max-w-full !whitespace-normal", hero && "money-board__delta", diff > 0 ? "money-chip--up" : "money-chip--gold")}>
-    {diff > 0 && <TrendingUp className="size-4 shrink-0" aria-hidden />}
-    {diff > 0 ? rise + " vs " + label : diff < 0 ? usdCents(-diff / 100) + unit + " below " + label : "Level with " + label}
+  if (diff <= 0) return null;
+  return <span className={cn("money-chip max-w-full !whitespace-normal money-chip--up", hero && "money-board__delta")}>
+    <TrendingUp className="size-4 shrink-0" aria-hidden />
+    {rise + " vs " + label}
   </span>;
 }

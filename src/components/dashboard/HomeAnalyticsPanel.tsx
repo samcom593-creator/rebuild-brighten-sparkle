@@ -69,7 +69,7 @@ export function HomeAnalyticsPanel({ trend, lifetime, policyStatus, todayKey }: 
   return (
     <div className="space-y-5">
       {/* PRODUCTION TREND */}
-      <section className={cn("money-board", !up && "money-board--down")} aria-label="Production trend, 12 months">
+      <section className="money-board" aria-label="Production trend, 12 months">
         <div className="money-board__top">
           <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Production trend · 12 months</p>
           <span className="money-chip money-chip--gold">{money(total)} in 12 months</span>
@@ -78,13 +78,12 @@ export function HomeAnalyticsPanel({ trend, lifetime, policyStatus, todayKey }: 
           <p className="money-board__label">{latest ? `${monthShort(latest.m)} so far` : "This month"}</p>
           <p className="money-board__number">
             <span className="money-board__figure"><CountUp value={latest?.ap ?? 0} format={money} /></span>
-            {delta !== null && (
-              <span className={cn("money-chip money-board__delta", delta > 0 ? "money-chip--up" : "money-chip--gold")}>
-                {delta > 0 && <TrendingUp className="size-4" aria-hidden />}
+            {/* Positive-only (Sam 2026-12-18): the comparison shows only when this month is ahead. */}
+            {delta !== null && delta >= 0.1 && (
+              <span className="money-chip money-board__delta money-chip--up">
+                <TrendingUp className="size-4" aria-hidden />
                 {running ? `On pace for ${money(pace)} · ` : ""}
-                {delta === 0 ? "Level with " : Math.abs(delta) < 0.1 ? (delta < 0 ? "Under 0.1% below " : "Under 0.1% above ") :
-                  Math.abs(delta).toFixed(1) + (delta < 0 ? "% below " : "% above ")}
-                {prior ? monthShort(prior.m) : "last month"}
+                {delta.toFixed(1)}% above {prior ? monthShort(prior.m) : "last month"}
               </span>
             )}
           </p>

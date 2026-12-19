@@ -40,7 +40,11 @@ describe("Call sources and coverage on an agent's own audit", () => {
     const { container } = wrap(<TrainingAssignmentCoverage days={30} team={false} userId="agent" />);
     expect(await screen.findByText("Leads worked this period")).toBeVisible();
     expect(screen.getByText("20")).toBeVisible();
-    expect(screen.getByText("Ready to call now")).toBeVisible();
+    // ready_without_activity excludes ready leads already worked this period, so the label must say so.
+    expect(screen.getByText("Fresh leads ready to call")).toBeVisible();
+    expect(screen.getByText("8")).toBeVisible();
+    expect(screen.queryByText("Ready to call now")).not.toBeInTheDocument();
+    expect(container.textContent).toContain("you have not worked them yet this period");
     expect(screen.getByRole("link", { name: "Work ready leads in My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
     expect(container.textContent).not.toMatch(NEGATIVE);
   });

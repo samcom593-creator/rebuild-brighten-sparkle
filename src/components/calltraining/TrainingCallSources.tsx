@@ -233,11 +233,14 @@ function CoverageChart({ rows }: { rows: AssignmentCoverageRow[] }) {
   );
 }
 
-/** An agent's own view shows leads worked and leads ready to call, never unworked counts or 0% bars (Sam 2026-12-18). */
+/**
+ * An agent's own view shows leads worked and leads ready to call, never unworked counts or 0% bars (Sam 2026-12-18).
+ * The ready tile is ready_without_activity: ready leads with nothing logged this period, so its label says "fresh".
+ */
 function AgentCoverage({ rows }: { rows: AssignmentCoverageRow[] }) {
   const worked = rows.reduce((total, row) => total + row.eligible - row.no_activity_in_period, 0);
   const ready = rows.reduce((total, row) => total + row.ready_without_activity, 0);
-  const tiles = ([["Leads worked this period", worked], ["Ready to call now", ready]] as const).filter(([, value]) => value > 0);
+  const tiles = ([["Leads worked this period", worked], ["Fresh leads ready to call", ready]] as const).filter(([, value]) => value > 0);
   return (
     <>
       {tiles.length > 0 && (
@@ -251,7 +254,7 @@ function AgentCoverage({ rows }: { rows: AssignmentCoverageRow[] }) {
         </dl>
       )}
       <Link className="inline-block text-sm font-medium text-primary underline" to="/dashboard/my-leads">{ready > 0 ? "Work ready leads in My Leads" : "Open My Leads"}</Link>
-      <p className="text-xs text-muted-foreground">A lead counts as worked when Galaxy sees a call app launch, an outbound {DIALER} call or a logged result in this period. Ready leads are in their calling hours, still need a call and have no future callback.</p>
+      <p className="text-xs text-muted-foreground">A lead counts as worked when Galaxy sees a call app launch, an outbound {DIALER} call or a logged result in this period. Fresh leads ready to call are in their calling hours, still need a call, have no future callback and you have not worked them yet this period.</p>
     </>
   );
 }

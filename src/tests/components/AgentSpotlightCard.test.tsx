@@ -54,4 +54,8 @@ it("stays off Home until there is a spotlight", async () => {
 it("writes the stat line for a quiet week", () => {
   expect(spotlightStatsLine({ deals_7: 0, deals_30: 1 })).toBe("1 deal in the last 30 days.");
   expect(spotlightStatsLine({ deals_7: 1, deals_30: 3 })).toBe("1 deal in the last 7 days. 3 in the last 30.");
+  // Never a public zero (Sam 2026-12-18); the pick pool is built from posted deals, this is the backstop.
+  expect(spotlightStatsLine({ deals_7: 0, deals_30: 0 })).toBe("");
+  expect(spotlightStatsLine(null)).toBe("");
+  expect(spotlightStatsLine({ deals_7: 2 })).toBe("2 deals in the last 7 days. 2 in the last 30.");
 });

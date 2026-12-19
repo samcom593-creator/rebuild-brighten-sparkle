@@ -28,9 +28,11 @@ export const PROFILE_PHOTO_PATH = "/dashboard/settings";
 
 const deals = (count: number) => `${count} deal${count === 1 ? "" : "s"}`;
 
+/** Sam 2026-12-18: never a public zero. An empty string means the card shows no stats line. */
 export function spotlightStatsLine(stats: AgentSpotlight["stats"]): string {
   const week = stats?.deals_7 ?? 0;
-  const month = stats?.deals_30 ?? 0;
+  const month = Math.max(stats?.deals_30 ?? 0, week);
+  if (month <= 0) return "";
   return week > 0 ? `${deals(week)} in the last 7 days. ${month} in the last 30.` : `${deals(month)} in the last 30 days.`;
 }
 
@@ -77,7 +79,7 @@ export function AgentSpotlightCard() {
             <Star className="h-3.5 w-3.5" aria-hidden="true" /> Agent Spotlight
           </p>
           <h2 className="text-xl font-bold leading-tight">{spotlight.name}</h2>
-          <p className="text-sm font-semibold">{spotlightStatsLine(spotlight.stats)}</p>
+          {spotlightStatsLine(spotlight.stats) && <p className="text-sm font-semibold">{spotlightStatsLine(spotlight.stats)}</p>}
           {advice?.quote && (
             <figure className="mt-2 border-l-2 border-primary pl-3">
               <blockquote className="text-sm italic leading-relaxed">“{advice.quote}”</blockquote>

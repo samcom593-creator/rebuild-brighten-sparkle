@@ -1,31 +1,23 @@
-/**
- * queryClient.test.ts
- *
- * Gaps covered:
- *   ✅ smartRetry — never retries on 4xx
- *   ✅ smartRetry — retries on 5xx (up to count < 2)
- *   ✅ smartRetry — stops at failureCount >= 2
- *   ✅ smartRetry — retries on network error (no status field)
- *   ✅ logClientError — fire-and-forget, supabase insert called with correct args
- *   ✅ logClientError — swallows DB insert failure (never throws)
- *
- * Note: smartRetry and logClientError are private module functions.
- * They are tested indirectly through the QueryClient's behavior OR
- * by extracting them. If they are refactored to named exports, update
- * this file to import them directly.
- */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { supabase } from "@/integrations/supabase/client";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { queryClient, serializeQueryKey } from "@/shared/api/queryClient";
 
-// ── Pull the private functions out for direct testing ────────────────────────
-// Since they're unexported, we re-implement them here as authoritative specs.
-// If the implementation diverges from these, a test will fail.
+const mocks = vi.hoisted(() => ({
+  toast: vi.fn(),
+  session: vi.fn(),
+  from: vi.fn(),
+  insert: vi.fn(),
+}));
 
-function smartRetry(failureCount: number, error: unknown): boolean {
-  if (failureCount >= 2) return false;
-  const status = (error as any)?.status ?? (error as any)?.statusCode;
-  if (typeof status === "number" && status >= 400 && status < 500) return false;
-  return true;
+vi.mock("@/shared/ui/lazyToast", () => ({ toast: { error: mocks.toast } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { auth: { getSession: mocks.session }, from: mocks.from },
+}));
+
+// Exercise the installed retry policy, including the exception for rate limits.
+function smartRetry(count: number, error: unknown) {
+  const retry = queryClient.getDefaultOptions().queries?.retry;
+  if (typeof retry !== "function") throw new Error("Missing retry policy");
+  return retry(count, error as Error);
 }
 
 describe("smartRetry", () => {
@@ -75,41 +67,87 @@ describe("smartRetry", () => {
     expect(smartRetry(0, { statusCode: 400 })).toBe(false);
     expect(smartRetry(0, { statusCode: 500 })).toBe(true);
   });
-});
 
-describe("QueryClient — mutation global toast", () => {
-  /**
-   * Integration-level: verify that the MutationCache onError fires a toast
-   * when meta.silent is falsy. This is hard to test without the full React tree;
-   * it is covered in the component integration tests for forms. Placeholder here.
-   */
-  it.todo("fires destructive toast on mutation error (non-silent)");
-  it.todo("suppresses toast when mutation.meta.silent = true");
-});
-
-describe("QueryClient — logClientError", () => {
-  const mockFrom = vi.mocked(supabase.from);
-
-  beforeEach(() => {
-    mockFrom.mockReset();
+  it("limits retries on 429 to two", () => {
+    expect(smartRetry(0, { status: 429 })).toBe(true);
+    expect(smartRetry(2, { status: 429 })).toBe(false);
   });
+});
 
-  it.todo(
-    "inserts an error row to function_errors with correct function_name format (client:query:key)"
+describe("QueryClient error handling", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.session.mockResolvedValue({ data: { session: { user: { id: "fixture" } } } });
+    mocks.from.mockReturnValue({ insert: mocks.insert });
+    mocks.insert.mockResolvedValue({ error: null });
+  });
+  afterEach(() => queryClient.clear());
+
+  async function failQuery(error: unknown) {
+    await expect(queryClient.fetchQuery({
+      queryKey: ["fixture", "summary"], retry: false,
+      queryFn: async () => { throw error; },
+    })).rejects.toBe(error);
+    await vi.waitFor(() => expect(mocks.session).toHaveBeenCalledOnce());
+  }
+
+  async function failMutation(silent: boolean, status = 500) {
+    const error = Object.assign(new Error("internal database details"), { status });
+    const mutation = queryClient.getMutationCache().build(queryClient, {
+      mutationKey: ["fixture", "save"], meta: { silent },
+      mutationFn: async () => { throw error; },
+    });
+    await expect(mutation.execute(undefined)).rejects.toBe(error);
+    await vi.waitFor(() => expect(mocks.insert).toHaveBeenCalledOnce());
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ function_name: "client:mutation:fixture:save" }));
+  }
+
+  it.each([[401, "Sign in"], [403, "access"], [409, "Refresh"], [429, "Wait"], [500, "confirm"]] as const)(
+    "shows safe guidance for %i without exposing diagnostics", async (status, hint) => {
+      await failMutation(false, status);
+      expect(mocks.toast).toHaveBeenCalledOnce();
+      expect(mocks.toast).toHaveBeenCalledWith("Action failed", { description: expect.stringContaining(hint) });
+      expect(JSON.stringify(mocks.toast.mock.calls)).not.toContain("internal database details");
+    },
   );
 
-  it.todo("swallows Supabase insert failure — logClientError must never throw");
+  it("logs a silent mutation without a duplicate toast", async () => {
+    await failMutation(true);
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
 
-  it.todo("error.stack is passed as error_stack when available");
+  it("logs the actual query key and stack", async () => {
+    const error = new Error("synthetic");
+    await failQuery(error);
+    expect(mocks.from).toHaveBeenCalledWith("function_errors");
+    expect(mocks.insert).toHaveBeenCalledWith({
+      function_name: "client:query:fixture:summary", error_message: "synthetic", error_stack: error.stack,
+    });
+  });
 
-  it.todo("error_stack is null when error has no stack");
+  it("uses a null stack for plain server errors", async () => {
+    await failQuery({ message: "synthetic" });
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ error_stack: null }));
+  });
+
+  it("does not replace the original failure if logging rejects", async () => {
+    mocks.insert.mockRejectedValueOnce(new Error("log unavailable"));
+    await failQuery(new Error("original"));
+    expect(mocks.insert).toHaveBeenCalledOnce();
+  });
+
+  it("skips anonymous telemetry writes", async () => {
+    mocks.session.mockResolvedValue({ data: { session: null } });
+    await failQuery(new Error("anonymous"));
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
 });
 
 // ── serializeQueryKey (MP-LEAD-MANAGER-15) ─────────────────────────────────────
 // function_errors.function_name is `client:query:<key>`. Array.join wrote
 // "[object Object]" for object key parts, so every lead-pool error row on
 // 2026-11-09 lost the filters that reproduced the statement timeout.
-import { serializeQueryKey } from "@/shared/api/queryClient";
+
 
 describe("serializeQueryKey (what the error sink can read back)", () => {
   it("joins scalar parts with ':' exactly as before", () => {

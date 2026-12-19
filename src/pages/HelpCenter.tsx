@@ -77,7 +77,8 @@ const FAQ: FaqItem[] = [
     a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
   { category: "Tools", q: "How do I share a Galaxy win on social?",
-    a: "Tap 'Add a Deal' in the sidebar or mobile Actions, enter the deal details, and save. The deal celebration appears after the saved record is confirmed." },
+    a: "Open Wins & Awards. Every award poster has Save to Photos (or Download), ready to post. Your own plaques are in Award history, each with a share link.",
+    links: [{ label: "Wins & Awards", to: "/dashboard/awards" }, { label: "Award history", to: "/dashboard/my-plaques" }] },
 
   // Brand + Culture
   { category: "Brand + Culture", q: "What's the Galaxy Standard?",

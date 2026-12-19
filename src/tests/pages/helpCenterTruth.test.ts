@@ -13,4 +13,17 @@ describe("Help Center answers are true", () => {
   it("carries no FAQ whose whole answer is that a feature does not exist", () => {
     expect(help).not.toMatch(/AI assistant|no in-app AI chat/i);
   });
+
+  it("answers the social-sharing question with the screens that really share a win", () => {
+    const entry = help.slice(help.indexOf("How do I share a Galaxy win on social?"));
+    const answer = entry.slice(0, entry.indexOf("}] },") + 5);
+    expect(answer).toContain('to: "/dashboard/awards"');
+    expect(answer).toContain('to: "/dashboard/my-plaques"');
+    expect(answer).not.toMatch(/Add a Deal/);
+    expect(readFileSync("src/components/awards/SaveAwardMedia.tsx", "utf8")).toContain("Save to Photos");
+    expect(readFileSync("src/pages/MyPlaques.tsx", "utf8")).toContain("/plaque/");
+    const app = readFileSync("src/App.tsx", "utf8");
+    expect(app).toContain('path="/dashboard/awards"');
+    expect(app).toContain('path="/dashboard/my-plaques"');
+  });
 });

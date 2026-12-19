@@ -165,7 +165,7 @@ export default function GettingStarted() {
     },
   });
 
-  const { data: myAgentId } = useQuery({
+  const { data: myAgentId, isLoading: myAgentIdLoading } = useQuery({
     queryKey: ["my-agent-id-gs", user?.id],
     queryFn: async () => {
       if (!user?.id) return null;
@@ -319,7 +319,9 @@ export default function GettingStarted() {
     queryClient.invalidateQueries({ queryKey: ["getting-started-progress"] });
   };
 
-  if (isLoading) return <PageLoadingSkeleton variant="list" />;
+  // An agent's own row is read only after their agent id resolves; until then the progress query is
+  // disabled (not loading), which used to flash the staff tracker board at the agent.
+  if (isLoading || (!canViewAll && myAgentIdLoading)) return <PageLoadingSkeleton variant="list" />;
 
   // A dead feed is NOT an empty onboarding pipeline — show the failure, not a
   // false "nobody pending / all caught up", which is the one lie that would make
@@ -338,9 +340,39 @@ export default function GettingStarted() {
     );
   }
 
-  // Agent self-view
-  if (!canViewAll && progressRows.length === 1) {
+  // Agent with no checklist row yet (a brand-new hire, or an account not linked to an agent row):
+  // never the staff tracker board. Give them the first real step instead.
+  if (!canViewAll && progressRows.length === 0) {
+    return (
+      <div className="max-w-3xl mx-auto p-4 md:p-6 space-y-4 page-enter">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-md bg-white dark:bg-card border border-primary/30">
+            <Rocket className="h-6 w-6 text-primary" />
+          </div>
+          <h1 className="text-2xl font-bold">Getting Started</h1>
+        </div>
+        <Card>
+          <CardContent className="space-y-3 p-5">
+            <p className="font-semibold">Your checklist is being set up.</p>
+            <p className="text-sm text-muted-foreground">
+              Start with the welcome briefing: where to sign in, when to show up, and your first week.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild><Link to={ONBOARDING_VIDEO.path}>Watch the welcome briefing</Link></Button>
+              <Button asChild variant="outline"><Link to="/dashboard">Go to Home</Link></Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Agent self-view. Rows come newest activity first, so a duplicate row never hides the checklist.
+  if (!canViewAll) {
     const p = progressRows[0];
+    // The self-view never labels the agent "Inactive" (directive 2); every other stage reads as progress.
+    const myStage = STAGE_META[p.current_stage as Stage];
+    const stageLine = myStage && p.current_stage !== "inactive" ? myStage.label : null;
     const mySteps = CHECKLIST_STEPS.filter((s) => !("ahlExemptible" in s && s.ahlExemptible) || !ahlExempt);
     const factDone = (key: string) => Boolean(facts && FACT_FOR_STEP[key]?.(facts));
     const isDone = (key: string) => factDone(key) || Boolean(p[key]);
@@ -358,7 +390,9 @@ export default function GettingStarted() {
           <div>
             <h1 className="text-2xl font-bold">Getting Started</h1>
             <p className="text-sm text-muted-foreground">
-              You're in <strong className="text-foreground">{STAGE_META[p.current_stage as Stage].label}</strong>
+              {stageLine
+                ? <>You're in <strong className="text-foreground">{stageLine}</strong></>
+                : "Here is your checklist."}
             </p>
           </div>
         </div>

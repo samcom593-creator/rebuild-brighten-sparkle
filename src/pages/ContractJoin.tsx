@@ -43,7 +43,7 @@ function ContractJoinForm({ slug }: { slug: string }) {
   const [licensed, setLicensed] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<{ field: Field | "form"; text: string; suggestion?: string | null } | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState<{ redirect_url?: string; parked?: boolean; manager_name?: string; comp_pct?: number | null; provisioned?: boolean; delivery?: string; intake_id?: string } | null>(null);
+  const [done, setDone] = useState<{ redirect_url?: string; parked?: boolean; manager_name?: string; provisioned?: boolean; delivery?: string; intake_id?: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +93,7 @@ function ContractJoinForm({ slug }: { slug: string }) {
         setProblem({ field: (["first_name", "last_name", "email", "phone", "npn"] as string[]).includes(field) ? (field as Field) : "form", text: String(d?.message ?? r.error ?? "Not saved. Try again."), suggestion: d?.suggestion ?? null });
         return;
       }
-      setDone({ redirect_url: d.redirect_url, parked: d.parked, manager_name: d.manager_name, comp_pct: d.comp_pct ?? null, provisioned: d.parked && !d.agent_id ? false : d.provisioned, delivery: d.delivery, intake_id: d.intake_id });
+      setDone({ redirect_url: d.redirect_url, parked: d.parked, manager_name: d.manager_name, provisioned: d.parked && !d.agent_id ? false : d.provisioned, delivery: d.delivery, intake_id: d.intake_id });
     } catch (e) {
       setProblem({ field: "form", text: e instanceof Error ? e.message : "The request could not be confirmed. Check with your manager before trying again." });
     } finally { setSubmitting(false); }
@@ -137,7 +137,6 @@ function ContractJoinForm({ slug }: { slug: string }) {
               <>
                 <p className="text-sm">Continue to <span className="font-medium">MGN Agent Hub</span> to complete the carrier&apos;s steps. Your manager tracks the submission receipt and carrier confirmation separately.</p>
                 {done.delivery === "manual_review" || done.delivery === "failed" || done.delivery === "not_configured" ? <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">The Ethos submission is held for review. Your manager must resolve the delivery blocker.</p> : <p className="text-sm text-muted-foreground">{done.delivery === "queued" ? "The Ethos request is queued; sheet delivery is not yet confirmed." : "Check the submission receipt with your manager."} Saving this form does not mean the carrier has approved your appointment.</p>}
-                {done.comp_pct != null ? <p className="text-xs text-muted-foreground">Requested at {done.comp_pct}%. Your manager can review this level in Galaxy.</p> : null}
                 <LicensedHandoff agentEmail={values.email} onContinue={() => window.location.assign(done.redirect_url as string)} />
               </>
             ) : (

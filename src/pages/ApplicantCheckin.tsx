@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Loader2, CheckCircle2, Crown, CalendarDays } from "lucide-react";
+import { Loader2, CheckCircle2, Crown, MessageSquare } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 
@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 
 type CheckinFormState = {
   licenseProgress: string;
@@ -128,7 +127,7 @@ export default function ApplicantCheckin() {
   }, [applicationId]);
 
   const greetingName = useMemo(() => application?.firstName || "there", [application?.firstName]);
-  const helpLink = form.licenseProgress === "licensed" ? SCHEDULING_LINKS.licensed : SCHEDULING_LINKS.unlicensed;
+  const helpLink = applicationId ? `/status/${applicationId}#ask` : "/get-licensed";
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -183,7 +182,7 @@ export default function ApplicantCheckin() {
                 <Link to="/get-licensed">Open Licensing Steps</Link>
               </GradientButton>
               <GradientButton asChild variant="outline">
-                <a href={helpLink} target="_blank" rel="noopener noreferrer">Book a Help Call</a>
+                <a href={helpLink} target="_blank" rel="noopener noreferrer">Get Licensing Help</a>
               </GradientButton>
             </div>
           </GlassCard>
@@ -240,7 +239,7 @@ export default function ApplicantCheckin() {
                 <a href={helpLink} target="_blank" rel="noopener noreferrer" className="block">
                   <GlassCard className="p-4 h-full text-center">
                     <h3 className="font-semibold mb-1">Need Help?</h3>
-                    <p className="text-sm text-muted-foreground">Book a licensing help call if you feel stuck.</p>
+                    <p className="text-sm text-muted-foreground">Ask a question about your next licensing step.</p>
                   </GlassCard>
                 </a>
               </div>
@@ -342,8 +341,8 @@ export default function ApplicantCheckin() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <GradientButton asChild variant="outline" className="w-full">
                   <a href={helpLink} target="_blank" rel="noopener noreferrer" className="block">
-                    <CalendarDays className="h-4 w-4 mr-2" />
-                    Book Help Call
+                    <MessageSquare className="h-4 w-4 mr-2" />
+                    Get Licensing Help
                   </a>
                 </GradientButton>
                 <GradientButton type="submit" className="w-full" disabled={submitting}>

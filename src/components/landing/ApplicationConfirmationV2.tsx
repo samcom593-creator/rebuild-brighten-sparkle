@@ -9,8 +9,8 @@ import { GradientButton } from "@/components/ui/gradient-button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { CalendlyEmbed } from "@/components/landing/CalendlyEmbed";
 import { SCHEDULING_LINKS, buildBookingUrl, getCalendlyHostName } from "@/lib/apexConfig";
-import { useApplicationStatus, type ApplicationManager } from "@/hooks/useApplicationStatus";
-import { LicensingProofStep, type OwnerContact } from "@/components/landing/LicensingProofStep";
+import { useApplicationStatus } from "@/hooks/useApplicationStatus";
+import { LicensingProofStep } from "@/components/landing/LicensingProofStep";
 import { supabase } from "@/integrations/supabase/client";
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 import { resolveBrand } from "@/config/brand";
@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
  * different per license_status. No seminar, no manager card, no support
  * assistant, no spam-folder warning, no support backup link.
  *
- * UNLICENSED: Start prelicensing course (primary) → book the licensing call.
+ * UNLICENSED: Start prelicensing and report exam progress.
  * LICENSED:   Book hire call via Calendly (primary) → activate the portal.
  *
  * 2026-08-31: every branch used to end in "Open APEX bot on Telegram". Telegram
@@ -177,8 +177,8 @@ export function ApplicationConfirmationV2({
             <>
               {statusUnavailable && <div className="space-y-2 text-center"><p role="status" className="text-sm text-muted-foreground">Your saved application status is unavailable. You can continue with the next step below or check again.</p><Button type="button" variant="outline" disabled={isFetching} onClick={() => void refetch()}>Check application status</Button></div>}
               {license === "licensed" ? <LicensedBody applicationId={applicationId} applicationConfirmed={Boolean(snap)} showCalendly={showCalendly} autoLoginUrl={autoLoginUrl} activationPhase={activationPhase} onRetryActivation={() => setActivationAttempt(attempt => attempt + 1)} firstName={snap?.first_name} lastName={snap?.last_name} /> : null}
-              {license === "unlicensed" ? <UnlicensedBody applicationId={applicationId} autoLoginUrl={autoLoginUrl} firstName={snap?.first_name} lastName={snap?.last_name} manager={snap?.manager ?? null} /> : null}
-              {license === "pending" ? <PendingBody applicationId={applicationId} firstName={snap?.first_name} lastName={snap?.last_name} manager={snap?.manager ?? null} /> : null}
+              {license === "unlicensed" ? <UnlicensedBody applicationId={applicationId} autoLoginUrl={autoLoginUrl} /> : null}
+              {license === "pending" ? <PendingBody applicationId={applicationId} /> : null}
             </>
           )}
 
@@ -195,28 +195,19 @@ export function ApplicationConfirmationV2({
 // ---------- Unlicensed ----------
 
 /** The recruiter the snapshot already exposes to this applicant (same data as the welcome email). */
-function ownerFrom(manager: ApplicationManager | null | undefined): OwnerContact | null {
-  if (!manager || (!manager.phone && !manager.email)) return null;
-  return { name: (manager.display_name || "your recruiter").split(" ")[0], phone: manager.phone, email: manager.email };
-}
+
 
 // Slack policy (Sam 2026-09-07, MP-357): unlicensed applicants belong in #unlicensed for
 // questions and the daily meeting link. The invite stays OFF this public page and arrives by
 // email; receipts never go to Slack.
-const SLACK_LINE = "Your Slack invite is in your welcome email. Join #unlicensed for questions and the daily meeting link.";
+const SLACK_LINE = "If you received a Slack invite, use #unlicensed for written licensing support.";
 
 function UnlicensedBody({
   applicationId,
   autoLoginUrl,
-  firstName,
-  lastName,
-  manager,
 }: {
   applicationId: string | null;
   autoLoginUrl: string | null;
-  firstName?: string | null;
-  lastName?: string | null;
-  manager: ApplicationManager | null;
 }) {
   // Identify the applicant on /get-licensed by application id, the param
   // GetLicensed reads (and the one JoinLink already passes). The status
@@ -232,19 +223,14 @@ function UnlicensedBody({
 
   return (
     <div className="space-y-5">
-      {/* WP2: ONE ordered list (video, course, receipt, licensing call) plus an always-visible
-          human path. Sam 2026-11-10: the receipt is what unlocks the licensing call. */}
       <LicensingProofStep
         applicationId={applicationId}
-        firstName={firstName}
-        lastName={lastName}
         videoHref={videoHref}
-        owner={ownerFrom(manager)}
       />
 
       <p className="text-xs text-center text-muted-foreground">{SLACK_LINE}</p>
       <p className="text-xs text-center text-muted-foreground">
-        We also sent these steps to your email. Check inbox + spam.
+        Check your inbox and spam folder for your Galaxy email.
       </p>
     </div>
   );
@@ -340,14 +326,8 @@ function LicensedBody({
 
 function PendingBody({
   applicationId,
-  firstName,
-  lastName,
-  manager,
 }: {
   applicationId: string | null;
-  firstName?: string | null;
-  lastName?: string | null;
-  manager: ApplicationManager | null;
 }) {
   // WP2: the same gate as the unlicensed branch, so "pending" is not a side door around the
   // receipt step, and the same always-visible human path for someone mid-way through.
@@ -358,10 +338,7 @@ function PendingBody({
       </p>
       <LicensingProofStep
         applicationId={applicationId}
-        firstName={firstName}
-        lastName={lastName}
-        owner={ownerFrom(manager)}
-        intro="Already bought or finished the course? Upload the receipt or completion certificate to unlock the licensing call. Still deciding? Ask us below."
+        intro="Already bought or finished the course? Upload the receipt or completion certificate. If you passed your exam, report that on this page."
       />
       <p className="text-xs text-center text-muted-foreground">{SLACK_LINE}</p>
     </div>

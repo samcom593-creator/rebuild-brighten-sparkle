@@ -368,8 +368,6 @@ export function AgentOnboardingStepper({ agentId }: { agentId: string }) {
     );
   }
 
-  const completedSteps = steps.filter((step) => step.status === "complete").length;
-  const progressPercent = steps.length ? Math.round((completedSteps / steps.length) * 100) : 0;
   const nextStep = steps.find((step) => step.status === "current") ?? null;
   const nextExternal = Boolean(nextStep?.action_url && /^https?:\/\//.test(nextStep.action_url));
 
@@ -379,18 +377,11 @@ export function AgentOnboardingStepper({ agentId }: { agentId: string }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Your complete {BRAND.platformName} launch roadmap</p>
-            <h2 className="mt-1 text-xl font-bold">Nothing skipped. You always know what happens next.</h2>
+            <h2 className="mt-1 text-xl font-bold">Your next steps</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {query.data.path === "licensed" ? "Licensed fast track" : "Licensing fast track"} · {completedSteps} of {steps.length} verified milestones complete
+              {query.data.path === "licensed" ? "Licensed fast track" : "Licensing fast track"}
             </p>
           </div>
-          <div className="min-w-28 text-left sm:text-right">
-            <p className="text-2xl font-bold tabular-nums text-primary">{progressPercent}%</p>
-            <p className="text-xs text-muted-foreground">launch progress</p>
-          </div>
-        </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" aria-label={`${progressPercent}% complete`}>
-          <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${progressPercent}%` }} />
         </div>
       </div>
 

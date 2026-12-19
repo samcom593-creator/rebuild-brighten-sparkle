@@ -12,7 +12,11 @@ declare
 begin
   select * into draft from public.deal_drafts
    where id = 'ca555a5c-e650-43ed-970c-8bad878c5e0e' for update;
-  if not found or (draft.status = 'submitted' and draft.deal_id is not null) then
+  -- Already posted (the repair ran live on 2026-12-16 as deal 70e99f0d). Reopening the dialog later
+  -- reset the draft to status 'draft' but kept deal_id, so the deal itself is the proof of completion.
+  if not found
+     or (draft.status = 'submitted' and draft.deal_id is not null)
+     or (draft.deal_id is not null and exists (select from public.deals d where d.id = draft.deal_id)) then
     return;
   end if;
   select id into strict writer from public.agents

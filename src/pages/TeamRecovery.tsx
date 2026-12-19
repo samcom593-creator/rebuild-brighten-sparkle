@@ -7,6 +7,8 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/hooks/useAuth";
+import { useRolePreview } from "@/hooks/useRolePreview";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { cn } from "@/lib/utils";
 import { formatPhoneDisplay, startPhoneCall, startSmsThread } from "@/lib/phone";
@@ -43,9 +45,20 @@ import {
  *   - the old routes /dashboard/ethos-call-sheet and /dashboard/inactive-agents redirect here with ?tab=.
  */
 export default function TeamRecovery() {
-  usePageTitle("Team recovery");
+  const { user, isAdmin, isManager, isLoading, rolesUnavailable } = useAuth();
+  const { isPreviewing, effectiveRole } = useRolePreview();
+  const canRecover = !isLoading && !rolesUnavailable && (isAdmin || isManager)
+    && (!isPreviewing || effectiveRole === "manager" || effectiveRole === "admin");
+  // Clear both child snapshots on account or access changes, including the By state list.
+  return <RecoveryWorkspace key={JSON.stringify([user?.id, canRecover, effectiveRole])} canRecover={canRecover} />;
+}
+
+function RecoveryWorkspace({ canRecover }: { canRecover: boolean }) {
+  usePageTitle(canRecover ? "Team recovery" : "Call sheet");
   const [params, setParams] = useSearchParams();
-  const tab = parseTab(params.get("tab"));
+  const requested = parseTab(params.get("tab"));
+  const tab = !canRecover && requested === "recovery" ? "call-sheet" : requested;
+  const tabs = canRecover ? RECOVERY_TABS : RECOVERY_TABS.filter((t) => t.key !== "recovery");
   const [filter, setFilter] = useState<StateFilter>(EMPTY_STATE_FILTER);
   const [sheetCounts, setSheetCounts] = useState<StateCountSummary>(EMPTY_STATE_COUNTS);
   const [queueCounts, setQueueCounts] = useState<StateCountSummary>(EMPTY_STATE_COUNTS);
@@ -72,9 +85,9 @@ export default function TeamRecovery() {
     <div className="page-enter mx-auto w-full max-w-6xl space-y-5 px-4 pb-24 sm:px-6">
       <PageHeader
         eyebrowIcon={<PhoneCall className="h-4 w-4" />}
-        eyebrow="Call sheet and recovery queue, one place"
-        title="Team recovery"
-        subtitle="Everyone under you who needs a call: contract holders who stopped, licensed agents going quiet. Pick a state to work one licensing region at a time."
+        eyebrow={canRecover ? "Call sheet and recovery queue" : "Team calls"}
+        title={canRecover ? "Team recovery" : "Call sheet"}
+        subtitle={canRecover ? "Review contract holders and inactive agents by state." : "Filter your call sheet by state."}
         accent="emerald"
       />
 
@@ -87,14 +100,14 @@ export default function TeamRecovery() {
           <p className="mt-2 text-xs text-muted-foreground">
             Showing people who can write in {[...filter].filter(Boolean).sort().join(", ") || "no state"}
             {filter.has("") && [...filter].some(Boolean) ? ", plus people with no state on file" : ""}.
-            Both lists below and the By-state view follow this filter.
+            The state filter applies to every view.
           </p>
         )}
       </GlassCard>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Team recovery views" className="h-auto flex-wrap">
-          {RECOVERY_TABS.map((t) => (
+          {tabs.map((t) => (
             <TabsTrigger key={t.key} value={t.key} className="h-9 px-3 text-sm">
               {t.label}
               {t.key === "call-sheet" && sheetCounts.total > 0 ? <span className="ml-1.5 tabular-nums opacity-70">{sheetCounts.total}</span> : null}
@@ -103,15 +116,17 @@ export default function TeamRecovery() {
             </TabsTrigger>
           ))}
         </TabsList>
-        <p className="mt-2 text-xs text-muted-foreground">{RECOVERY_TABS.find((t) => t.key === tab)?.hint}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{!canRecover && tab === "by-state" ? "Call sheet grouped by state." : tabs.find((t) => t.key === tab)?.hint}</p>
 
-        {/* Both lists stay mounted so the state bar counts and the By-state view cover both sources. */}
+        {/* Only mount sources available to this viewer. */}
         <TabsContent value="call-sheet" forceMount className={cn("mt-4 focus-visible:outline-none", tab !== "call-sheet" && "hidden")}>
           <EthosCallSheet embedded stateFilter={filter} onStateCounts={onSheetCounts} onPeople={onSheetPeople} />
         </TabsContent>
-        <TabsContent value="recovery" forceMount className={cn("mt-4 focus-visible:outline-none", tab !== "recovery" && "hidden")}>
-          <InactiveAgents embedded stateFilter={filter} onStateCounts={onQueueCounts} onPeople={onQueuePeople} />
-        </TabsContent>
+        {canRecover && (
+          <TabsContent value="recovery" forceMount className={cn("mt-4 focus-visible:outline-none", tab !== "recovery" && "hidden")}>
+            <InactiveAgents embedded stateFilter={filter} onStateCounts={onQueueCounts} onPeople={onQueuePeople} />
+          </TabsContent>
+        )}
         <TabsContent value="by-state" className="mt-4 focus-visible:outline-none">
           <ByStateView groups={groups} filterActive={isStateFilterActive(filter)} />
         </TabsContent>
@@ -128,7 +143,7 @@ function ByStateView({ groups, filterActive }: { groups: ReturnType<typeof group
           icon={<Users className="h-7 w-7" />}
           variant="default"
           title={filterActive ? "Nobody in the picked states" : "Nobody to group yet"}
-          description={filterActive ? "Clear or widen the state filter above." : "People appear here as the call sheet and the recovery queue load."}
+          description={filterActive ? "Clear or widen the state filter above." : "People appear here as your lists load."}
         />
       </GlassCard>
     );

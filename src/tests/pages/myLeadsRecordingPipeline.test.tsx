@@ -11,7 +11,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toast } from "sonner";
+
 const db = vi.hoisted(() => ({
+  attachment: "ok",
   leads: [] as Array<Record<string, unknown>>,
   calls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
 }));
@@ -30,6 +33,11 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
+      if (fn === "lead_item_add_recording") {
+        if (db.attachment === "reject") return Promise.reject(new Error("offline"));
+        if (db.attachment === "error") return Promise.resolve({ error: { message: "internal" } });
+        if (db.attachment === "empty") return Promise.resolve({ data: null, error: null });
+      }
       db.calls.push({ fn, args: args ?? {} });
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
       if (fn === "my_lead_reveal_phone") return Promise.resolve({ data: { phone: "6025550101" }, error: null });
@@ -56,7 +64,17 @@ function renderPage() {
 const saved = () => db.calls.filter((c) => c.fn === "lead_item_add_recording");
 
 describe("My Leads recordings and pipeline", () => {
-  beforeEach(() => { db.calls.length = 0; db.leads = [lead(1), lead(2)]; });
+  beforeEach(() => { vi.clearAllMocks(); db.attachment = "ok"; db.calls.length = 0; db.leads = [lead(1), lead(2)]; });
+
+  it.each(["reject", "error", "empty"])("never confirms an unverified attachment (%s)", async (failure) => {
+    db.attachment = failure;
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    fireEvent.click(screen.getByRole("button", { name: /Record the call/ }));
+    fireEvent.click(screen.getByText("fake upload done"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("couldn’t confirm")));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
 
   it("saves a recording to its lead the moment the upload finishes, with no result tapped", async () => {
     renderPage();
@@ -64,6 +82,7 @@ describe("My Leads recordings and pipeline", () => {
     fireEvent.click(screen.getByRole("button", { name: /Record the call/ }));
     fireEvent.click(screen.getByText("fake upload done"));
     await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("Recording saved"));
     expect(saved()[0].args).toMatchObject({ p_item: "item-1", p_path: "callcenter/2026-11-24/rec-1.webm", p_summary: null });
     expect(db.calls.some((c) => c.fn === "lead_bundle_item_log")).toBe(false);
   });

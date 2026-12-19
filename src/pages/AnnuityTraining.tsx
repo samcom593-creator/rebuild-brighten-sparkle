@@ -110,16 +110,16 @@ DO NOT skip these. Annuity audits are common, and complete paperwork is what kee
   {
     key: "objections", title: "Module 6 · Top Objections", icon: AlertCircle,
     body: `"I'll lose access to my money."
-→ "You'll have a 10% free-withdrawal feature each year. If you stay liquid in your other accounts, the annuity becomes your guaranteed-growth bucket. Most retirees love having that lock-box."
+→ "Most contracts let you take a set amount out each year with no charge, often 10%. I'll show you this one's exact number. If you stay liquid in your other accounts, the annuity becomes your guaranteed-growth bucket. Most retirees love having that lock-box."
 
 "The fees are too high."
-→ "Fixed and Indexed annuities have ZERO upfront fees. The carrier makes money on the spread. Variable annuities DO have fees, but I'm not recommending one."
+→ "Fixed and Indexed annuities have ZERO upfront fees. The carrier makes money on the spread. Optional income riders carry a fee, and I'll show it to you before we add one. Variable annuities DO have fees, but I'm not recommending one."
 
 "What if the carrier goes under?"
-→ "State Guaranty Associations protect annuity holders up to typically $250K+ per carrier per person. We only contract with A-rated carriers. Look at the rating."
+→ "Fair question. Every carrier is rated for financial strength by agencies like AM Best. Let's pull up this carrier's rating together before you decide."
 
 "I can do better in the market."
-→ "You might. But you might lose 30% in a year and never recover. An indexed annuity gives you 70-80% of the upside with ZERO downside. That's the trade-off you choose."
+→ "You might. You might also take a year like 2008 and spend years getting back to even. An indexed annuity credits interest when the index rises, up to a cap, and in a down year you get zero, never a loss. That's the trade-off you choose."
 
 "My financial advisor said don't buy one."
 → "Your advisor gets paid on assets under management. The day you move money to an annuity, they stop earning fees. Of course they say don't buy one. Get a second opinion from someone who isn't paid to keep your money in their book."`,

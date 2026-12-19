@@ -100,6 +100,11 @@ describe("Annuity Training copy", () => {
     expect(SOURCE).not.toMatch(/claw back your commission/i);
     expect(SOURCE).not.toContain("/dashboard/commission-grids");
     expect(SOURCE).not.toMatch(/AgentLink|ReadyMode|Quoter/);
+    // Objection scripts: NAIC guaranty-association model acts bar using the association as a reason
+    // to buy, and no invented upside figure or unverified carrier-rating promise.
+    expect(SOURCE).not.toMatch(/Guaranty Association/i);
+    expect(SOURCE).not.toMatch(/\d+\s*-\s*\d+% of the upside/i);
+    expect(SOURCE).not.toMatch(/only contract with A-rated/i);
     expect(SOURCE).not.toContain("—");
   });
 

@@ -78,6 +78,13 @@ interface AuthContextValue {
   isLoading: boolean;
   isAdmin: boolean;
   isManager: boolean;
+  /**
+   * builders-1: leads a team. True for a manager role holder or anyone with an active
+   * agent under them (manager_id or invited_by_manager_id), read from the same SQL
+   * definition the team RPCs use (fn_is_team_leader). Opens the My Team leader tools
+   * (check-in, deadlines); routes and RPCs that still need the manager role keep isManager.
+   */
+  isTeamLeader: boolean;
   isAgent: boolean;
   isVaManager: boolean;
   isVa: boolean;
@@ -106,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [workspacePending, setWorkspacePending] = useState(false);
   const [accountMode, setAccountMode] = useState<string | null>(null);
   const [hasAgentRecord, setHasAgentRecord] = useState(false);
+  const [leadsTeam, setLeadsTeam] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [rolesLoading, setRolesLoading] = useState(true);
   const [rolesUnavailable, setRolesUnavailable] = useState(false);
@@ -148,14 +156,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (admission.error) throw admission.error;
       setWorkspacePending(admission.data !== true);
       if (admission.data !== true) {
-        setRoles([]); setAccountMode(null); setHasAgentRecord(false); setRolesUnavailable(false);
+        setRoles([]); setAccountMode(null); setHasAgentRecord(false); setLeadsTeam(false); setRolesUnavailable(false);
         return;
       }
-      const [roleRead, modeRead] = await withRequestDeadline(8_000, "Account access check timed out.", signal =>
+      const [roleRead, modeRead, leaderRead] = await withRequestDeadline(8_000, "Account access check timed out.", signal =>
         Promise.all([
           supabase.from("user_roles").select("role").eq("user_id", userId).abortSignal(signal),
           supabase.from("agents").select("account_mode").eq("user_id", userId)
             .order("created_at", { ascending: false }).limit(1).abortSignal(signal).maybeSingle(),
+          // Leading a team is a fact about the roster, not a role row (builders-1). A failed
+          // read only withholds the leader tools; it never blocks sign-in.
+          supabase.rpc("fn_is_team_leader" as never).abortSignal(signal),
         ]),
       );
       if (!isCurrentUserRequest(userId, generation)) return;
@@ -166,6 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRoles(roleRead.data ?? []);
       setAccountMode(modeRead.data?.account_mode ?? null);
       setHasAgentRecord(modeRead.data != null);
+      setLeadsTeam(!leaderRead.error && (leaderRead.data as unknown) === true);
       setRolesUnavailable(false);
     } catch {
       if (isCurrentUserRequest(userId, generation)) setRolesUnavailable(true);
@@ -199,7 +211,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!result.data && !workspacePending) {
           const generation = requestGenerationRef.current;
           setWorkspacePending(true);
-          setRoles([]); setAccountMode(null); setHasAgentRecord(false);
+          setRoles([]); setAccountMode(null); setHasAgentRecord(false); setLeadsTeam(false);
           const { queryClient } = await import("@/shared/api/queryClient");
           if (currentUserIdRef.current === id && requestGenerationRef.current === generation) queryClient.clear();
         } else if (result.data && workspacePending) {
@@ -254,6 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAccountMode(null);
       setWorkspacePending(false);
       setHasAgentRecord(false);
+      setLeadsTeam(false);
       setRolesLoading(Boolean(newUserId));
       setIsLoading(true);
       const generation = requestGenerationRef.current;
@@ -297,6 +310,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAccountMode(null);
       setWorkspacePending(false);
       setHasAgentRecord(false);
+      setLeadsTeam(false);
       setRolesLoading(false);
       setIsLoading(false);
     }
@@ -505,6 +519,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const isAdmin = hasRole("admin");
   const isManager = hasRole("manager");
+  const isTeamLeader = isManager || leadsTeam;
   const isAgent = hasRole("agent");
   const isVaManager = hasRole("va_manager");
   const isVa = hasRole("va");
@@ -536,6 +551,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading: !isFullyLoaded,
     isAdmin,
     isManager,
+    isTeamLeader,
     isAgent,
     isVaManager,
     isVa,
@@ -550,7 +566,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signOut,
     refreshProfile: () => user && fetchProfile(user.id),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [user, session, profile, roles, rolesUnavailable, retryRoles, isFullyLoaded, isAdmin, isManager, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, workspacePending, effectiveMode, signUp, signIn, signOut]);
+  }), [user, session, profile, roles, rolesUnavailable, retryRoles, isFullyLoaded, isAdmin, isManager, isTeamLeader, isAgent, isVaManager, isVa, isRecruiter, accountMode, hasAgentRecord, workspacePending, effectiveMode, signUp, signIn, signOut]);
 
   return React.createElement(
     AuthContext.Provider,

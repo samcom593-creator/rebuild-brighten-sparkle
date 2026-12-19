@@ -45,6 +45,7 @@ function TestConsumer() {
       <span data-testid="training-pending">{auth.workspacePending ? "yes" : "no"}</span>
       <span data-testid="isAdmin">{auth.isAdmin ? "yes" : "no"}</span>
       <span data-testid="isManager">{auth.isManager ? "yes" : "no"}</span>
+      <span data-testid="isTeamLeader">{auth.isTeamLeader ? "yes" : "no"}</span>
       <span data-testid="isAgent">{auth.isAgent ? "yes" : "no"}</span>
       <span data-testid="profile">{auth.profile?.full_name ?? "none"}</span>
       <span data-testid="accountMode">{auth.accountMode ?? "none"}</span>
@@ -211,6 +212,43 @@ describe("useAuth — role flags", () => {
     expect(screen.getByTestId("isAdmin").textContent).toBe("no");
     expect(screen.getByTestId("isManager").textContent).toBe("no");
     expect(screen.getByTestId("isAgent").textContent).toBe("no");
+  });
+});
+
+describe("useAuth — team leader comes from the roster, not a role row (builders-1)", () => {
+  const leaderRpc = (leader: { data: unknown; error: { message: string } | null }) =>
+    vi.mocked(supabase.rpc).mockImplementation(((name: string) => ({
+      abortSignal: () => Promise.resolve(name === "fn_is_team_leader" ? leader : { data: true, error: null }),
+    })) as never);
+
+  it("an agent with a downline and no manager role row leads a team", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: sessionFor("lead") }, error: null } as never);
+    mockIdentityReads(async (table, userId) => identityReply(table, userId));
+    leaderRpc({ data: true, error: null });
+    mountAuth();
+    await waitFor(() => expect(screen.getByTestId("isTeamLeader")).toHaveTextContent("yes"));
+    expect(screen.getByTestId("isManager")).toHaveTextContent("no");
+    expect(vi.mocked(supabase.rpc)).toHaveBeenCalledWith("fn_is_team_leader");
+  });
+
+  it("an agent with nobody under them is not a leader", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: sessionFor("solo") }, error: null } as never);
+    mockIdentityReads(async (table, userId) => identityReply(table, userId));
+    leaderRpc({ data: false, error: null });
+    mountAuth();
+    await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("ready"));
+    await waitFor(() => expect(screen.getByTestId("hasAgentRecord")).toHaveTextContent("yes"));
+    expect(screen.getByTestId("isTeamLeader")).toHaveTextContent("no");
+  });
+
+  it("a failed leader read withholds the leader tools without blocking sign-in", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: sessionFor("lead2") }, error: null } as never);
+    mockIdentityReads(async (table, userId) => identityReply(table, userId));
+    leaderRpc({ data: null, error: { message: "function fn_is_team_leader() does not exist" } });
+    mountAuth();
+    await waitFor(() => expect(screen.getByTestId("hasAgentRecord")).toHaveTextContent("yes"));
+    expect(screen.getByTestId("isTeamLeader")).toHaveTextContent("no");
+    expect(screen.getByTestId("isAgent")).toHaveTextContent("yes");
   });
 });
 

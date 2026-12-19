@@ -94,7 +94,7 @@ async function readCanonicalMap(agentIds: string[]): Promise<Map<string, string>
 
 export default function DashboardCRM() {
   usePageTitle("My Team");
-  const { user, isAdmin, isManager, isVa, isVaManager, isLoading: authLoading } = useAuth();
+  const { user, isAdmin, isManager, isTeamLeader, isVa, isVaManager, isLoading: authLoading } = useAuth();
   const { agentId: myAgentId } = useAgentIdentity();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -106,6 +106,10 @@ export default function DashboardCRM() {
   const [markingTalkedId, setMarkingTalkedId] = useState<string | null>(null);
   const [emailingFirstStepsId, setEmailingFirstStepsId] = useState<string | null>(null);
   const canManage = isAdmin || isManager;
+  // builders-1: anyone with a team gets the check-in tools (team_checkin_workspace / save_team_checkin
+  // admit fn_is_team_leader and scope to the caller's downline). Edits that still need the manager
+  // role (login, hide, talked, email) stay on canManage.
+  const canLead = canManage || isTeamLeader;
 
   // The canonical roster: who is on this team, with their production, contacts and free-lead status.
   const rosterQuery = useQuery({
@@ -163,13 +167,13 @@ export default function DashboardCRM() {
   useRealtimeTable({ table: "production_external_daily_snapshots", channelSuffix: "crm-production", coalesceMs: CRM_COALESCE_MS }, refreshRoster);
   useRealtimeTable({ table: "production_external_deals", channelSuffix: "crm-production", coalesceMs: CRM_COALESCE_MS }, refreshRoster);
 
-  const { data: checkinWorkspace } = useTeamCheckins(null, canManage);
+  const { data: checkinWorkspace } = useTeamCheckins(null, canLead);
   const rows = useMemo(() => rosterQuery.data ?? [], [rosterQuery.data]);
   const checkinByAgent = useMemo(() => new Map(
     checkinWorkspace?.recent_checkins.map((item) => [item.agent_id, item]),
   ), [checkinWorkspace]);
   const team = useTeamWorkspace(rows, !rosterQuery.isLoading);
-  const facts = useTeamFacts(team.contractingEnabled);
+  const facts = useTeamFacts(team.contractingEnabled || isTeamLeader);
   const factsById = useMemo(() => new Map((facts.facts?.people ?? []).map((p) => [p.agent_id, p] as const)), [facts.facts]);
   // MP-TEAM-PROFILE-FACTS (2026-11-27): state, Instagram, Ethos and carrier contracts, sign-in, production by carrier.
   // Authorised like the roster, so everyone who reads the list reads these; read apart so a failure here cannot hide the list.
@@ -210,7 +214,12 @@ export default function DashboardCRM() {
 
   // The roster and its map share permissions. Other views require workspace access.
   const requested = modeFromParam(searchParams.get("view")) ?? "team";
-  const views = VIEWS.filter((v) => (team.contractingEnabled || v.key === "team" || v.key === "map") && (!v.adminOnly || isAdmin) && (!v.adminOrManager || isAdmin || isManager));
+  // A team leader without the manager role sees the views whose reads and writes admit them.
+  const leaderView = (key: Mode) => key === "deadlines";
+  const views = VIEWS.filter((v) => (team.contractingEnabled || v.key === "team" || v.key === "map" || (isTeamLeader && leaderView(v.key)))
+    && (!v.adminOnly || isAdmin)
+    && (!v.adminOrManager || isAdmin || isManager || (isTeamLeader && leaderView(v.key))));
+  const showViewSwitcher = team.contractingEnabled || isTeamLeader;
   const mode: Mode = views.some((v) => v.key === requested) ? requested : "team";
   const showView = (m: Mode) => {
     const next = new URLSearchParams(searchParams);
@@ -422,7 +431,7 @@ export default function DashboardCRM() {
           </Button>
         ) : null}
 
-        {team.contractingEnabled ? (
+        {showViewSwitcher ? (
           // On a phone the views are one menu, so the list starts on the first screen; from 640px they are tabs.
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -447,7 +456,7 @@ export default function DashboardCRM() {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-        {team.contractingEnabled ? (
+        {showViewSwitcher ? (
           <div role="group" aria-label="Team view" className="hidden flex-wrap gap-1 rounded-xl border border-border bg-muted/30 p-1 sm:flex">
             {views.map((v) => {
               const Icon = v.icon;
@@ -501,7 +510,7 @@ export default function DashboardCRM() {
             myAgentId={myAgentId}
             showUpline={seesOthers}
             selectedId={team.selectedId}
-            meetingEnabled={canManage}
+            meetingEnabled={canLead}
             onOpenPerson={team.openPerson}
             emptyAction={emptyAction}
             pageActions={moreMenu}
@@ -512,7 +521,7 @@ export default function DashboardCRM() {
             profileState={profileState}
             onRetryProfiles={() => { void profiles.refetch(); }}
           />
-        ) : mode === "deadlines" && canManage ? (
+        ) : mode === "deadlines" && canLead ? (
           <TeamCheckInDeadlines />
         ) : mode === "bring_back" ? (
           <BringBackList onRestored={refreshAll} rosterCount={rows.length} />
@@ -537,7 +546,7 @@ export default function DashboardCRM() {
         profile={team.selectedId && profiles.data ? profiles.data[team.selectedId] ?? null : null}
         profileState={profileState}
         manage={manage}
-        checkin={canManage && team.row && !team.row.is_sync_only
+        checkin={canLead && team.row && !team.row.is_sync_only
           ? <TeamCheckInPanel key={team.row.agent_id} member={{
             row: team.row, facts: personFacts ?? null, profile: profiles.data?.[team.row.agent_id] ?? null,
           }} members={members} today={todayKey} openPerson={team.openPerson} />

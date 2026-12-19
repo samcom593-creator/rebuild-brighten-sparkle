@@ -20,8 +20,9 @@ async function fetchFacts(): Promise<TeamFacts> {
  * the previous value back and says so.
  */
 export function useTeamFacts(enabled = true) {
-  const { isAdmin, isManager, isVaManager, isVa } = useAuth();
-  const canRead = isAdmin || isManager || isVaManager || isVa;
+  const { isAdmin, isManager, isTeamLeader, isVaManager, isVa } = useAuth();
+  // team_people_facts admits a team leader through fn_team_reader and scopes them to their downline.
+  const canRead = isAdmin || isManager || Boolean(isTeamLeader) || isVaManager || isVa;
   const canEdit = isAdmin || isManager;
   const qc = useQueryClient();
   const query = useQuery({ queryKey: TEAM_FACTS_KEY, queryFn: fetchFacts, enabled: enabled && canRead, staleTime: 30_000, retry: 1 });

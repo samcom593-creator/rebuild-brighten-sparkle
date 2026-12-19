@@ -11930,14 +11930,6 @@
         "raw": ""
       }
     ],
-    "my_readymode_login": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "my_downline_agent_ids": [
       {
         "all": [],
@@ -12198,6 +12190,14 @@
         "raw": ""
       }
     ],
+    "my_readymode_login": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_readymode_recordings": [
       {
         "all": [
@@ -12424,104 +12424,6 @@
         "raw": ""
       }
     ],
-    "owner_carrier_coverage": [
-      {
-        "all": [
-          "p_days"
-        ],
-        "required": [],
-        "unnamed": false,
-        "raw": "p_days integer DEFAULT 60"
-      }
-    ],
-    "owner_carrier_debt": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
-    "owner_daily_overview": [
-      {
-        "all": [
-          "p_day"
-        ],
-        "required": [],
-        "unnamed": false,
-        "raw": "p_day date DEFAULT NULL::date"
-      }
-    ],
-    "owner_daily_roster": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
-    "owner_deal_proof": [
-      {
-        "all": [
-          "p_days"
-        ],
-        "required": [],
-        "unnamed": false,
-        "raw": "p_days integer DEFAULT 30"
-      }
-    ],
-    "owner_ethos_contract_check": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
-    "owner_hire_calendar_window": [
-      {
-        "all": [
-          "p_from",
-          "p_to"
-        ],
-        "required": [
-          "p_from",
-          "p_to"
-        ],
-        "unnamed": false,
-        "raw": "p_from date, p_to date"
-      }
-    ],
-    "owner_hire_followup_roster": [
-      {
-        "all": [
-          "p_end",
-          "p_start"
-        ],
-        "required": [
-          "p_end",
-          "p_start"
-        ],
-        "unnamed": false,
-        "raw": "p_start date, p_end date"
-      }
-    ],
-    "owner_licensed_leads_board": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
-    "owner_licensed_leads_board_uncached": [
-      {
-        "all": [],
-        "required": [],
-        "unnamed": false,
-        "raw": ""
-      }
-    ],
     "owner_agent_call_contacts": [
       {
         "all": [
@@ -12620,6 +12522,104 @@
         ],
         "unnamed": false,
         "raw": "p_event_id uuid, p_agent_id uuid, p_channel text, p_outcome text, p_note text"
+      }
+    ],
+    "owner_carrier_coverage": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 60"
+      }
+    ],
+    "owner_carrier_debt": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_daily_overview": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_day date DEFAULT NULL::date"
+      }
+    ],
+    "owner_daily_roster": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_deal_proof": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 30"
+      }
+    ],
+    "owner_ethos_contract_check": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_hire_calendar_window": [
+      {
+        "all": [
+          "p_from",
+          "p_to"
+        ],
+        "required": [
+          "p_from",
+          "p_to"
+        ],
+        "unnamed": false,
+        "raw": "p_from date, p_to date"
+      }
+    ],
+    "owner_hire_followup_roster": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
+      }
+    ],
+    "owner_licensed_leads_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_licensed_leads_board_uncached": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "owner_log_onboarding_contact": [
@@ -17456,6 +17456,59 @@
         ],
         "unnamed": false,
         "raw": "p_id bigint"
+      }
+    ],
+    "login_guard_begin": [
+      {
+        "all": [
+          "p_code_hash",
+          "p_device_hash",
+          "p_ip",
+          "p_location",
+          "p_location_label",
+          "p_resend",
+          "p_session",
+          "p_user",
+          "p_user_agent"
+        ],
+        "required": [
+          "p_code_hash",
+          "p_device_hash",
+          "p_ip",
+          "p_location",
+          "p_location_label",
+          "p_session",
+          "p_user",
+          "p_user_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_session uuid, p_device_hash text, p_location text, p_location_label text, p_ip text, p_user_agent text, p_code_hash text, p_resend boolean DEFAULT false"
+      }
+    ],
+    "login_guard_verify": [
+      {
+        "all": [
+          "p_challenge",
+          "p_code_hash",
+          "p_session",
+          "p_user"
+        ],
+        "required": [
+          "p_challenge",
+          "p_code_hash",
+          "p_session",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_session uuid, p_challenge uuid, p_code_hash text"
+      }
+    ],
+    "galaxy_session_verified": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ]
   }

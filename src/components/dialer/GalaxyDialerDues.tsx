@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import "@/styles/galaxy-dialer-dues.css";
-import { OWNER_DUES_KEY, cashAppLink, dollars, duesLine, needsPayment, stopText, type MyDialerDues, type OwnerDues } from "@/lib/galaxyDialerDues";
+import { OWNER_DUES_KEY, cashAppLink, dollars, duesLine, needsPayment, pausedText, type MyDialerDues, type OwnerDues } from "@/lib/galaxyDialerDues";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as { rpc: Rpc };
@@ -15,7 +16,10 @@ async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-/** The agent's dues card on the dialer page: where they stand, why a seat is off, and the Cash App "I paid" step. */
+/**
+ * The agent's dues card on the dialer page: where they stand this week, a paused seat and how to get it back, and the
+ * Cash App "I paid" step. Sam 2026-12-18: no days-since-a-sale counter and no no-sale reason on the agent's card.
+ */
 export function GalaxyDialerDues() {
   const cache = useQueryClient();
   const dues = useQuery({ queryKey: MY_KEY, queryFn: () => call<MyDialerDues>("galaxy_my_dialer_billing"), refetchInterval: 60_000, retry: 1 });
@@ -28,16 +32,17 @@ export function GalaxyDialerDues() {
   if (!d?.seat) return null;
   const link = cashAppLink(d.cashapp_tag, d.amount_cents);
   const off = d.on === false && !!d.off_reason;
+  const paused = off ? pausedText(d.off_reason) : null;
 
   return (
     <section className={off ? "gdd gdd--off" : "gdd"} aria-label="Your dialer seat">
-      {off ? <p className="gdd__head">Your seat is off. {stopText(d.off_reason)}</p> : null}
-      <p className="gdd__line">{duesLine(d)}</p>
-      {!d.free_reason || d.free_reason === "new" ? (
+      {paused ? <p className="gdd__head">{paused.head}</p> : null}
+      {paused?.ask ? (
         <p className="gdd__rule">
-          {d.streak ?? 0} of 7 dialing days since your last sale.{(d.day_n ?? 99) <= 7 ? " First week: a sale inside any 3 dialing days in a row." : ""}
+          Ask your manager to switch it back on, or <Link className="underline" to="/dashboard/help?tab=desk">open a ticket in Support Desk</Link>.
         </p>
       ) : null}
+      <p className="gdd__line">{duesLine(d)}</p>
       {needsPayment(d) ? (
         <div className="gdd__pay">
           {link ? (

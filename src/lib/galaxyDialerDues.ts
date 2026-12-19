@@ -2,10 +2,14 @@
  * Galaxy Dialer seat dues (Sam, 2026-12-09): $185 a week on Cash App, agent taps "I paid", owner verifies.
  * Free for an agent's first 30 days, or with IP above $20K and activation above 60% in the last 30 days.
  * The seat switches off by itself after 3 dialing days in a row with no sale in the first week, after 7 dialing days
- * with no sale, or when the week is not verified by its due time. Rules live in migration 20261210020000.
+ * with no sale, or when the week is not verified by its due time. Rules live in migration 20261210020000;
+ * 20261211170000 adds "no_sale_yesterday".
+ *
+ * Positive framing (Sam, 2026-12-18): the agent's card never counts days since a sale and never gives a no-sale
+ * reason. A paused seat says it is paused and how to get it back (pausedText). The owner keeps the reason (stopText).
  */
 export type DuesPaid = "free" | "waived" | "verified" | "claimed" | "rejected" | "none";
-export type DuesStop = "unpaid" | "first_week_no_sale" | "seven_days_no_sale";
+export type DuesStop = "unpaid" | "first_week_no_sale" | "seven_days_no_sale" | "no_sale_yesterday";
 
 export interface MyDialerDues {
   seat: boolean;
@@ -73,13 +77,22 @@ export function plainDate(day: string | null | undefined): string {
   return day ? DATE.format(new Date(`${day}T00:00:00Z`)) : "";
 }
 
+/** Owner wording: why the seat switched off. Never shown to the agent whose seat it is. */
 export function stopText(reason: string | null | undefined): string {
   switch (reason) {
     case "unpaid": return "This week's dues were not verified in time.";
     case "first_week_no_sale": return "3 dialing days in a row with no sale in your first week.";
     case "seven_days_no_sale": return "7 dialing days with no sale.";
+    case "no_sale_yesterday": return "Dialed yesterday with no sale.";
     default: return "Sam switched your seat off.";
   }
+}
+
+/** Agent wording for a paused seat: what it is and the one way back, with no reason that counts sales. */
+export function pausedText(reason: string | null | undefined): { head: string; ask: boolean } {
+  return reason === "unpaid"
+    ? { head: "Your seat is paused until this week's dues are verified.", ask: false }
+    : { head: "Your seat is paused.", ask: true };
 }
 
 /** Cash App link with the amount filled in, or null while no $cashtag is set. */

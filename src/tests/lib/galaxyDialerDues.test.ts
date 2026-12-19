@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { cashAppLink, duesLine, lastPayDay, needsPayment, ownerDuesText, stopText } from "@/lib/galaxyDialerDues";
+import { cashAppLink, duesLine, lastPayDay, needsPayment, ownerDuesText, pausedText, stopText } from "@/lib/galaxyDialerDues";
 
 describe("Galaxy Dialer dues", () => {
   it("builds a Cash App link only from a real tag", () => {
@@ -25,5 +26,18 @@ describe("Galaxy Dialer dues", () => {
     const base = { user_id: "u", name: "A", on: true, off_reason: null, day_n: 40, free_reason: null, free_until: null, ip_30d: 0, activation: 0, last_sale_on: null, streak: 2, week_start: "2026-12-07", due_at: "2026-12-08T07:00:00+00:00", block: null } as const;
     expect(ownerDuesText({ ...base, paid: "verified" })).toEqual({ text: "Paid this week · 2 dialing days since a sale", tone: "live" });
     expect(ownerDuesText({ ...base, on: false, off_reason: "unpaid", paid: "none" }).tone).toBe("flag");
+    // 20261211170000 added this block; the owner reads it instead of "Sam switched their seat off."
+    expect(ownerDuesText({ ...base, on: false, off_reason: "no_sale_yesterday", paid: "none" }).text).toBe("Off: Dialed yesterday with no sale.");
+  });
+  it("tells an agent their seat is paused and how to get it back, never a no-sale reason (Sam 2026-12-18)", () => {
+    for (const reason of ["first_week_no_sale", "seven_days_no_sale", "no_sale_yesterday", "manual"]) {
+      expect(pausedText(reason)).toEqual({ head: "Your seat is paused.", ask: true });
+    }
+    expect(pausedText("unpaid")).toEqual({ head: "Your seat is paused until this week's dues are verified.", ask: false });
+  });
+  it("keeps the days-since-a-sale counter and stop reasons off the agent's card", () => {
+    const src = readFileSync("src/components/dialer/GalaxyDialerDues.tsx", "utf8");
+    const agentCard = src.slice(src.indexOf("export function GalaxyDialerDues"), src.indexOf("export function GalaxyDialerOwnerDues"));
+    expect(agentCard).not.toMatch(/stopText|since your last sale|dialing days|streak|no sale|seat is off/i);
   });
 });

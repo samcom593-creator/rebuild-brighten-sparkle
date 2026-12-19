@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { TrainingScorecard, type ScorecardRow } from "@/components/calltraining/TrainingScorecard";
+import { TrainingScorecard, type ScorecardBenchmark, type ScorecardRow } from "@/components/calltraining/TrainingScorecard";
 
 const agent: ScorecardRow = {
   agent_id: "one",
@@ -23,10 +24,15 @@ const agent: ScorecardRow = {
   results: [{ result: "Callback", calls: 15, presentations: 15 }],
 };
 
-function scorecard(rows: ScorecardRow[], team = false) {
+const agency: ScorecardBenchmark = {
+  agents: 40, calls_per_day: 180, unique_numbers_per_day: 150, presentations_per_day: 12, presentations: 900, presentation_sales: 300, close_pct: 33,
+};
+
+function scorecard(rows: ScorecardRow[], team = false, opts: { leader?: boolean; benchmark?: ScorecardBenchmark | null } = {}) {
   return render(
     <MemoryRouter>
-      <TrainingScorecard rows={rows} team={team} benchmark={null} fromDay="2026-11-28" throughDay="2026-11-30" />
+      <TrainingScorecard rows={rows} team={team} benchmark={opts.benchmark ?? null} leader={opts.leader}
+        fromDay="2026-11-28" throughDay="2026-11-30" />
     </MemoryRouter>,
   );
 }
@@ -43,7 +49,38 @@ describe("Training scorecard", () => {
     expect(screen.getByText("Nov 28 · 20 presentations")).toBeVisible();
     fireEvent.change(screen.getByLabelText("Extra presentations per dialing day"), { target: { value: "3" } });
     expect(screen.getByText("1.5 additional sales")).toBeVisible();
+  });
+
+  it("never measures an agent against the agency, even if a benchmark reaches the card (Sam 2026-12-18)", () => {
+    const { container } = scorecard([agent], false, { benchmark: agency });
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/agency|fewer|behind|without a sale|did not close|stalled/i);
+    expect(screen.queryByText("15 · 100%")).not.toBeInTheDocument();
+    // Below the agency on calls and close rate, the agent still gets one goal-forward action.
+    expect(screen.getByText("Next coaching action")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Sharpen the next-step ask" })).toBeVisible();
+  });
+
+  it("keeps the agency benchmark and the non-closing results for leaders", () => {
+    scorecard([agent], false, { leader: true, benchmark: agency });
+    expect(screen.getByRole("heading", { name: "Your numbers vs. the agency average" })).toBeVisible();
     expect(screen.getByText("15 · 100%")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Practice the close" })).toBeVisible();
+  });
+
+  it("does not project zero additional sales or quote a closed-of count when nothing has closed yet", () => {
+    const { container } = scorecard([{ ...agent, presentation_sales: 0, close_pct: 0, sales: 0 }]);
+    expect(screen.queryByLabelText("Extra presentations per dialing day")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Practice the close" })).toBeVisible();
+    expect(container.textContent).not.toMatch(/You closed 0|0 additional sales/);
+  });
+
+  it("source never carries the agency-delta or stalled coaching copy", () => {
+    const source = readFileSync("src/components/calltraining/TrainingScorecard.tsx", "utf8");
+    expect(source).not.toMatch(/fewer calls per dialing day than the agency/);
+    expect(source).not.toMatch(/presentations without a sale/);
+    expect(source).not.toMatch(/stalled/i);
+    expect(source).toMatch(/personal && leader && benchmark && <Benchmarks/);
   });
 
   it("uses pooled presentation conversion and leaves unlinked calls in group totals only", () => {

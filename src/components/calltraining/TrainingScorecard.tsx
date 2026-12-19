@@ -161,39 +161,41 @@ function Benchmarks({ row, benchmark }: { row: ScorecardRow; benchmark: Scorecar
   );
 }
 
-function Coaching({ row, benchmark }: { row: ScorecardRow; benchmark: ScorecardBenchmark | null }) {
-  const dailyGap = Math.max(0, Math.round((benchmark?.calls_per_day ?? 0) - row.calls_per_day));
-  const presentationGap = Math.max(0, (benchmark?.presentations_per_day ?? 0) - row.presentations_per_day);
+// Sam 2026-12-18: coaching on an agent screen is goal-forward. It never measures the agent against the agency,
+// never counts what did not close, and never labels a call as a failure. Leaders (admin, manager, call-access grant)
+// still see the agency benchmark and the results on presentations that did not close.
+function Coaching({ row, benchmark, leader }: { row: ScorecardRow; benchmark: ScorecardBenchmark | null; leader: boolean }) {
+  const behindOnCalls = leader && benchmark != null && row.calls_per_day < benchmark.calls_per_day;
+  const presentationGap = leader && benchmark != null && row.presentations_per_day < benchmark.presentations_per_day;
   const enoughPresentations = row.presentations >= 10;
   const openPresentations = row.presentations - row.presentation_sales;
-  const lossResults = (row.results ?? []).filter((r) => r.presentations > 0 && r.result.toLowerCase() !== "completed sale")
-    .sort((a, b) => b.presentations - a.presentations).slice(0, 4);
-  const closeGap = enoughPresentations && (row.presentation_sales === 0
-    || (row.close_pct != null && benchmark?.close_pct != null && row.close_pct < benchmark.close_pct));
+  const otherResults = leader ? (row.results ?? []).filter((r) => r.presentations > 0 && r.result.toLowerCase() !== "completed sale")
+    .sort((a, b) => b.presentations - a.presentations).slice(0, 4) : [];
+  const closeFocus = enoughPresentations && (row.presentation_sales === 0
+    || (leader && row.close_pct != null && benchmark?.close_pct != null && row.close_pct < benchmark.close_pct));
   const enoughCalls = row.calls >= 30;
-  const conversionGap = row.presentations === 0 || (presentationGap > 0 && benchmark && benchmark.calls_per_day > 0
+  const presentationFocus = row.presentations === 0 || (presentationGap && benchmark != null && benchmark.calls_per_day > 0
     && row.presentations / row.calls < benchmark.presentations_per_day / benchmark.calls_per_day);
-  const focus = closeGap
-    ? { title: "Improve the close", detail: `You closed ${show(row.presentation_sales)} of ${show(row.presentations)} presentations. Review two calls that reached the offer. Practice the first objection and ask for one clear next step.`, link: "Practice objections", path: "/dashboard/training/library?tab=objections" }
-    : enoughCalls && conversionGap
-      ? { title: "Turn more calls into presentations", detail: `You logged ${show(row.presentations_per_day)} presentations per dialing day. Check reach and lead mix, then listen to one strong opening and practice the move into discovery.`, link: "Watch top calls", path: "/dashboard/training/library?tab=calls" }
-      : dailyGap > 0
-        ? { title: "Work more eligible leads", detail: `You averaged ${show(dailyGap)} fewer calls per dialing day than the agency. Work due callbacks and ready leads first. Use the next dialing day to see whether more attempts produce more conversations.`, link: "Open My Leads", path: "/dashboard/my-leads" }
+  const focus = closeFocus
+    ? { title: "Practice the close", detail: "Review two of your calls that reached the offer. Practice the first objection and ask for one clear next step on your next presentation.", link: "Practice objections", path: "/dashboard/training/library?tab=objections" }
+    : enoughCalls && presentationFocus
+      ? { title: "Turn more calls into presentations", detail: "Aim for one more presentation each dialing day. Listen to one strong opening, then practice the move into discovery.", link: "Watch top calls", path: "/dashboard/training/library?tab=calls" }
+      : behindOnCalls
+        ? { title: "Add one more dialing block", detail: "Work due callbacks and ready leads first, then add one more block of calls. More attempts make more conversations.", link: "Open My Leads", path: "/dashboard/my-leads" }
         : !enoughCalls
-          ? { title: "Build a larger call sample", detail: "Work your next group of eligible leads and record a result after each call. Use the next dialing day to see what changes.", link: "Open My Leads", path: "/dashboard/my-leads" }
-          : { title: "Sharpen the next-step ask", detail: "Review a presentation that stalled and use a top call as a reference. Write down the discovery question, objection response, and next-step ask you want to try on your next call.", link: "Watch top calls", path: "/dashboard/training/library?tab=calls" };
+          ? { title: "Build your call rhythm", detail: "Work your next group of ready leads and record a result after each call. Every call you log sharpens this coaching.", link: "Open My Leads", path: "/dashboard/my-leads" }
+          : { title: "Sharpen the next-step ask", detail: "Play one of your presentations next to a top call. Write down the discovery question, objection response and next-step ask you want to use on your next call.", link: "Watch top calls", path: "/dashboard/training/library?tab=calls" };
   return (
     <section className="rounded-xl border border-primary/30 bg-primary/5 p-4">
       <p className="text-xs font-semibold text-primary">Next coaching action</p>
       <h3 className="mt-1 font-semibold">{focus.title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{focus.detail}</p>
-      {row.presentations > 0 && !enoughPresentations && <p className="mt-2 text-xs text-muted-foreground">You have {row.presentations} presentations in this period. Use the close rate as an early signal.</p>}
       <Link className="mt-2 inline-block text-sm font-medium text-primary underline" to={focus.path}>{focus.link}</Link>
-      {lossResults.length > 0 && (
+      {otherResults.length > 0 && (
         <div className="mt-4 border-t pt-3">
-          <h4 className="text-sm font-semibold">Common results on presentations without a sale</h4>
+          <h4 className="text-sm font-semibold">Results on presentations that did not close</h4>
           <ul className="mt-2 space-y-2">
-            {lossResults.map((result) => (
+            {otherResults.map((result) => (
               <li key={result.result}>
                 <div className="flex justify-between gap-2 text-xs">
                   <span>{dispositionLabel(result.result)}</span><span className="tabular-nums">{show(result.presentations)} · {percent(result.presentations, openPresentations)}</span>
@@ -204,7 +206,7 @@ function Coaching({ row, benchmark }: { row: ScorecardRow; benchmark: ScorecardB
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted-foreground">These are logged outcomes. A call review can show where the conversation stalled.</p>
+          <p className="mt-2 text-xs text-muted-foreground">These are logged outcomes. A call review shows where the conversation turned.</p>
         </div>
       )}
     </section>
@@ -214,7 +216,7 @@ function Coaching({ row, benchmark }: { row: ScorecardRow; benchmark: ScorecardB
 function PresentationScenario({ row }: { row: ScorecardRow }) {
   const [extra, setExtra] = useState("1");
   const extraPresentations = Number(extra) * row.active_days;
-  if (row.presentations < 10) return null;
+  if (row.presentations < 10 || row.presentation_sales === 0) return null;
   return (
     <section className="rounded-xl border p-4">
       <h3 className="font-semibold">Plan your next dialing block</h3>
@@ -265,8 +267,12 @@ function TeamComparison({ rows }: { rows: ScorecardRow[] }) {
   );
 }
 
-export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay }: {
-  rows: ScorecardRow[]; team: boolean; benchmark: ScorecardBenchmark | null; fromDay: string; throughDay: string;
+/**
+ * leader: admin, manager or call-access grant. Only a leader sees the agency benchmark and the results on
+ * presentations that did not close; an agent sees their own numbers and one goal-forward coaching action.
+ */
+export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, leader = false }: {
+  rows: ScorecardRow[]; team: boolean; benchmark: ScorecardBenchmark | null; fromDay: string; throughDay: string; leader?: boolean;
 }) {
   const sum = (key: "calls" | "calls_today" | "presentations" | "presentations_today" | "sales" | "presentation_sales") =>
     rows.reduce((total, row) => total + row[key], 0);
@@ -296,8 +302,8 @@ export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay }
         <ConversionFunnel calls={calls} presentations={presentations} sold={sold} />
         {team ? <TeamComparison rows={rows} /> : <DailyTrend days={personal?.days ?? []} fromDay={fromDay} throughDay={throughDay} />}
       </div>
-      {personal && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
-      {personal && <Coaching row={personal} benchmark={benchmark} />}
+      {personal && leader && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
+      {personal && <Coaching row={personal} benchmark={benchmark} leader={leader} />}
       {personal && <PresentationScenario row={personal} />}
       {timingGaps > 0 && <p className="text-xs text-muted-foreground">{show(timingGaps)} calls have ambiguous or missing duration. Galaxy leaves them out of the presentation count.</p>}
     </div>

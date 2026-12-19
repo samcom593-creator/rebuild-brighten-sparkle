@@ -107,8 +107,10 @@ function TeamAudit({ rows }: { rows: AuditRow[] }) {
 }
 
 export function TrainingCallAudit() {
-  const { user } = useAuth();
+  const { user, isManager } = useAuth();
   const { canView } = useCanViewSoldCalls();
+  // Admin, manager or call-access grant. Only a leader sees the agency benchmark (Sam 2026-12-18).
+  const leader = canView || isManager;
   const [days, setDays] = useState(30);
   const [team, setTeam] = useState(false);
   const [agentId, setAgentId] = useState<string | null>(null);
@@ -161,7 +163,7 @@ export function TrainingCallAudit() {
             </label>
           )}
           {scorecardRows.length > 0 ? (
-            <TrainingScorecard rows={scorecardRows} team={showTeam} benchmark={report.benchmark}
+            <TrainingScorecard rows={scorecardRows} team={showTeam} benchmark={leader ? report.benchmark : null} leader={leader}
               fromDay={report.from_day} throughDay={report.through_day} />
           ) : (
             <p className="text-sm text-muted-foreground">{showTeam ? "No call logs in this date range." : "No calls are linked to your Galaxy account in this date range. If you dialed, ask your manager to check your Readymode login link."}</p>

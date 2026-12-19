@@ -4,14 +4,17 @@
 // Agent copy carries no comp, commission or chargeback rates (Sam, 2026-12-18). Leaders
 // (admin / manager, not while previewing as an agent) see one number-free comp note.
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
-  TrendingUp, CheckCircle2, AlertCircle, DollarSign, Calculator, FileText,
-  ShieldCheck, Clock, Calendar,
+  TrendingUp, CheckCircle2, AlertCircle, DollarSign, Calculator, ShieldCheck, Clock,
 } from "lucide-react";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useAuth } from "@/hooks/useAuth";
 import { useRolePreview } from "@/hooks/useRolePreview";
+import { supabase } from "@/integrations/supabase/client";
+import type { WorkflowRpc } from "@/integrations/supabase/workflow-rpcs";
 import { PageHeader } from "@/components/ui/page-header";
 import { TrainingWorkspaceNav } from "@/components/training/TrainingWorkspaceNav";
 import { Card, CardContent } from "@/components/ui/card";
@@ -127,31 +130,100 @@ const ANNUITY_PRODUCTS = ["Fixed (FA)", "Indexed (FIA)", "Variable (VA)", "Immed
 
 const TOTAL_WORDS = MODULES.reduce((sum, m) => sum + m.body.split(/\s+/).length, 0);
 const READ_TIME_MIN = Math.max(1, Math.round(TOTAL_WORDS / 220));
-const COMPLETION_STORAGE_KEY = "apex-annuity-training-completed";
+const MODULE_KEYS = new Set(MODULES.map((m) => m.key));
+
+/** Course id for these modules in hub_course_progress (Training Hub courses use "r-..." ids, so no collision). */
+const ANNUITY_COURSE_ID = "annuities";
+/** Device-only fallback, read and written ONLY when nobody is signed in. */
+const SIGNED_OUT_STORAGE_KEY = "apex-annuity-training-completed";
+
+function readSignedOutProgress(): Set<string> {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(SIGNED_OUT_STORAGE_KEY) ?? "[]");
+    return new Set(Array.isArray(saved) ? saved.filter((key): key is string => typeof key === "string" && MODULE_KEYS.has(key)) : []);
+  } catch {
+    return new Set();
+  }
+}
 
 export default function AnnuityTraining() {
   usePageTitle("Annuity Training · Galaxy");
-  const { isAdmin, isManager } = useAuth();
+  const { user, isAdmin, isManager } = useAuth();
+  const userId = user?.id ?? null;
   const { isPreviewing, previewRole } = useRolePreview();
   const leaderView = isPreviewing ? previewRole === "admin" || previewRole === "manager" : isAdmin || isManager;
   const [active, setActive] = useState(MODULES[0].key);
-  const [completed, setCompleted] = useState<Set<string>>(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(COMPLETION_STORAGE_KEY) ?? "[]");
-      return new Set(Array.isArray(saved) ? saved.filter((key) => MODULES.some((module) => module.key === key)) : []);
-    } catch {
-      return new Set();
-    }
+  const queryClient = useQueryClient();
+  const progressKey = useMemo(() => ["annuity-training-progress", userId] as const, [userId]);
+
+  // Signed in: Mark-as-Read lives on the account (hub_course_progress), so it follows the agent
+  // to every device and a leader can read it. Signed out: this device only.
+  const progress = useQuery({
+    queryKey: progressKey,
+    enabled: !!userId,
+    staleTime: 60_000,
+    queryFn: async (): Promise<string[]> => {
+      // Scoped to this user explicitly: the admin select policy is OR'ed with select-own on this table.
+      const { data, error } = await supabase
+        .from("hub_course_progress")
+        .select("item_id, kind")
+        .eq("user_id", userId!)
+        .eq("course_id", ANNUITY_COURSE_ID)
+        .limit(50);
+      if (error) throw error;
+      return (data ?? []).filter((row) => row.kind === "lesson").map((row) => row.item_id);
+    },
+  });
+  const [signedOutDone, setSignedOutDone] = useState<Set<string>>(readSignedOutProgress);
+
+  const markRead = useMutation({
+    mutationFn: async (key: string) => {
+      const rpc = supabase.rpc.bind(supabase) as unknown as WorkflowRpc;
+      const { data: saved, error } = await rpc("save_hub_course_progress", {
+        p_course_id: ANNUITY_COURSE_ID,
+        p_item_id: key,
+        p_kind: "lesson",
+      });
+      if (error) throw error;
+      if (saved?.item_id !== key || saved.kind !== "lesson") throw new Error("Missing progress confirmation");
+      return key;
+    },
+    onSuccess: (key) => {
+      // Only extend a list we actually read; otherwise re-read so the count is never short of the truth.
+      if (queryClient.getQueryState(progressKey)?.status === "success") {
+        queryClient.setQueryData<string[]>(progressKey, (prev) => (prev?.includes(key) ? prev : [...(prev ?? []), key]));
+      } else {
+        void queryClient.invalidateQueries({ queryKey: progressKey, exact: true });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["hub-course-progress"] });
+    },
+    onError: () => {
+      toast.error("Progress didn't save", { description: "Check your connection and tap Mark as Read again." });
+    },
   });
 
-  useEffect(() => {
-    window.localStorage.setItem(COMPLETION_STORAGE_KEY, JSON.stringify([...completed]));
-  }, [completed]);
+  const completed = useMemo(
+    () => (userId ? new Set((progress.data ?? []).filter((key) => MODULE_KEYS.has(key))) : signedOutDone),
+    [userId, progress.data, signedOutDone],
+  );
+  const progressKnown = !userId || progress.isSuccess;
+
+  const markDone = (key: string) => {
+    if (completed.has(key)) return;
+    if (!userId) {
+      const next = new Set(signedOutDone).add(key);
+      setSignedOutDone(next);
+      window.localStorage.setItem(SIGNED_OUT_STORAGE_KEY, JSON.stringify([...next]));
+      return;
+    }
+    markRead.mutate(key);
+  };
 
   const sec = MODULES.find((m) => m.key === active)!;
   const Icon = sec.icon;
-  const allDone = MODULES.every((m) => completed.has(m.key));
+  const allDone = progressKnown && MODULES.every((m) => completed.has(m.key));
   const idx = MODULES.findIndex((m) => m.key === active);
+  const savingThis = markRead.isPending && markRead.variables === sec.key;
 
   return (
     <div className="page-enter mx-auto w-full max-w-7xl space-y-5 px-4 pb-24 sm:px-6">
@@ -163,9 +235,11 @@ export default function AnnuityTraining() {
         subtitle="Annuity products, when to recommend, business that stays, suitability, objections. 6 modules. Read once, refresh quarterly."
         actions={
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className={`text-11 ${allDone ? "border-emerald-500 text-emerald-700" : ""}`}>
-              {completed.size}/{MODULES.length} complete
-            </Badge>
+            {progressKnown && completed.size > 0 && !allDone && (
+              <Badge variant="outline" className="text-11">
+                {completed.size} of {MODULES.length} read
+              </Badge>
+            )}
             {allDone && (
               <Badge className="bg-emerald-500/20 text-emerald-700 border-emerald-500/30">
                 <ShieldCheck className="h-3 w-3 mr-1" /> Training Complete
@@ -180,7 +254,7 @@ export default function AnnuityTraining() {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2.5">
               <span className="h-2.5 w-2.5 rounded-full bg-primary" />
-              <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-primary">ANNUITY TRAINING · LIVE</p>
+              <p className="text-[12px] font-bold uppercase tracking-[0.22em] text-primary">ANNUITY TRAINING</p>
             </div>
             <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-muted-foreground">
               <Clock className="h-3 w-3" />
@@ -194,9 +268,34 @@ export default function AnnuityTraining() {
               <p className="text-[11px] tabular-nums text-muted-foreground">curated curriculum</p>
             </div>
             <div>
-              <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">COMPLETED</p>
-              <p className="text-[28px] font-black leading-none tabular-nums">{completed.size}<span className="text-muted-foreground">/{MODULES.length}</span></p>
-              <p className="text-[11px] tabular-nums text-muted-foreground">{allDone ? "training complete" : "keep going"}</p>
+              <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">YOUR PROGRESS</p>
+              {!progressKnown ? (
+                <>
+                  <p className="text-[28px] font-black leading-none text-muted-foreground">...</p>
+                  {progress.isError ? (
+                    <button type="button" className="text-[11px] text-primary underline-offset-2 hover:underline" onClick={() => void progress.refetch()}>
+                      Load your progress
+                    </button>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">loading your progress</p>
+                  )}
+                </>
+              ) : allDone ? (
+                <>
+                  <p className="text-[28px] font-black leading-none">Done</p>
+                  <p className="text-[11px] text-muted-foreground">training complete</p>
+                </>
+              ) : completed.size > 0 ? (
+                <>
+                  <p className="text-[28px] font-black leading-none tabular-nums">{completed.size}<span className="text-muted-foreground">/{MODULES.length}</span></p>
+                  <p className="text-[11px] text-muted-foreground">read so far, keep going</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[28px] font-black leading-none">Start</p>
+                  <p className="text-[11px] text-muted-foreground">Module 1 is up first</p>
+                </>
+              )}
             </div>
             <div>
               <p className="mb-1 text-[11px] uppercase tracking-widest text-muted-foreground">READ TIME</p>
@@ -261,13 +360,15 @@ export default function AnnuityTraining() {
                 >
                   ← Previous
                 </Button>
-                <Button
-                  variant={completed.has(sec.key) ? "outline" : "default"}
-                  size="sm"
-                  onClick={() => setCompleted((s) => new Set(s).add(sec.key))}
-                >
-                  {completed.has(sec.key) ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Marked Read</> : "Mark as Read"}
-                </Button>
+                {progressKnown && completed.has(sec.key) ? (
+                  <span className="inline-flex items-center text-12 font-semibold text-emerald-600" role="status">
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Read
+                  </span>
+                ) : (
+                  <Button size="sm" disabled={savingThis} onClick={() => markDone(sec.key)}>
+                    {savingThis ? "Saving..." : "Mark as Read"}
+                  </Button>
+                )}
                 <Button
                   size="sm" disabled={idx === MODULES.length - 1}
                   onClick={() => setActive(MODULES[Math.min(MODULES.length - 1, idx + 1)].key)}

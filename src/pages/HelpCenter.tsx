@@ -38,7 +38,8 @@ const FAQ: FaqItem[] = [
   { category: "Licensing", q: "What states should I get licensed in first?",
     a: "Your resident state first (required). Then prioritize high-volume FE/IUL states: TX, FL, GA, NC, OH, AZ. We'll guide you on which carriers we're already appointed in." },
   { category: "Licensing", q: "Do I need to take continuing education (CE)?",
-    a: "Yes. Each state has its own CE requirements (typically 24 hrs every 2 years, including ethics). We track it on your Producer Profile so you don't lapse." },
+    a: "Yes. Each state sets its own CE hours, usually including ethics. Check your state's insurance department site before your renewal date. Want help finding it? Ask in Support Desk.",
+    links: [{ label: "Ask in Support Desk", to: "/dashboard/help?tab=desk" }] },
 
   // Selling
   { category: "Selling", q: "What products do we sell most?",

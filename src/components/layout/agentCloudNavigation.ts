@@ -87,6 +87,17 @@ export interface AgentCloudNavItem {
   matchParams?: readonly string[];
   /** Shown only to a viewer holding this grant; an admin sees it regardless. */
   grant?: AgentCloudNavGrant;
+  /**
+   * builders-2: the route and its data need the manager ROLE (ProtectedRoute allowManagers).
+   * account_mode 'manager' alone does not open it, so a manager-mode viewer without the role
+   * is not shown a link that lands on the access-denied screen.
+   */
+  managerRoleRoute?: boolean;
+  /**
+   * builders-7: also shown to anyone who leads a team (useAuth.isTeamLeader), whatever their
+   * account mode. The page scopes its rows to the viewer's own downline.
+   */
+  teamLeaders?: boolean;
 }
 
 export interface AgentCloudNavGroup {
@@ -197,10 +208,10 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // the same thing and sat beside "Recruiting Pipeline" and Sell's "My Pipeline". The call
       // list comes first because calling is the daily job. Routes and role gates are unchanged.
       // Call now (2026-12-09): one recruit on screen, one tap marks the call. Same access as the call list.
-      { label: "Call now", href: "/dashboard/recruiting/call-now", icon: PhoneCall, modes: ["manager", "recruiter", "va", "va_manager"] },
-      { label: "Call list", href: "/dashboard/recruiting", icon: FolderKanban, modes: ["manager", "recruiter", "va", "va_manager"] },
-      { label: "New hires", href: "/dashboard/recruits", icon: Milestone, modes: ["manager", "va", "va_manager"] },
-      { label: "Invite an agent", href: "/admin/invite-links", icon: UserPlus, modes: ["manager"] },
+      { label: "Call now", href: "/dashboard/recruiting/call-now", icon: PhoneCall, modes: ["manager", "recruiter", "va", "va_manager"], managerRoleRoute: true },
+      { label: "Call list", href: "/dashboard/recruiting", icon: FolderKanban, modes: ["manager", "recruiter", "va", "va_manager"], managerRoleRoute: true },
+      { label: "New hires", href: "/dashboard/recruits", icon: Milestone, modes: ["manager", "va", "va_manager"], managerRoleRoute: true },
+      { label: "Invite an agent", href: "/admin/invite-links", icon: UserPlus, modes: ["manager"], managerRoleRoute: true },
       // Instagram command center (MP-305, 2026-10-28): Sam's own DMs. SAM ONLY (2026-11-11): this tab was shown to
       // managers and exposed every DM thread; private surfaces never get a `modes` entry. Guarded by
       // scripts/check-private-surfaces.mjs and the DB audit fn_private_surface_audit().
@@ -271,10 +282,10 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       { label: "My Team", href: "/dashboard/team", icon: Users },
       // MP-TEAM-RECOVERY (2026-11-27): the call sheet and the recovery queue are one page with a shared
       // state filter. Leaders call the people under them; the database scopes the rows (MP-ETHOS-CALLSHEET).
-      { label: "Team recovery", href: "/dashboard/team-recovery", icon: PhoneCall, modes: LEADERS },
+      { label: "Team recovery", href: "/dashboard/team-recovery", icon: PhoneCall, modes: LEADERS, teamLeaders: true },
       // MP-304: a leader's whole process on one page — recruit link, Join link (hire + contract in one), the board.
-      { label: "Contracts", href: "/dashboard/contracts", icon: FileSearch, modes: LEADERS },
-      { label: "Grow my team", href: "/dashboard/grow", icon: UserPlus, modes: LEADERS },
+      { label: "Contracts", href: "/dashboard/contracts", icon: FileSearch, modes: LEADERS, teamLeaders: true },
+      { label: "Grow my team", href: "/dashboard/grow", icon: UserPlus, modes: LEADERS, teamLeaders: true },
     ],
   },
 
@@ -596,6 +607,8 @@ export interface AgentCloudNavViewer {
   isManager?: boolean;
   /** Admin outside role preview: sees every entry. */
   seesAll: boolean;
+  /** Leads a team (useAuth.isTeamLeader, false while previewing): opens `teamLeaders` items in any mode. */
+  leadsTeam?: boolean;
   /** Account mode the entries are filtered for (the previewed mode while previewing). */
   viewMode: AccountMode;
   /** Per-person grants (useNavGrants). Omit = none. */
@@ -618,13 +631,17 @@ export function filterAgentCloudNav(entries: AgentCloudNavEntry[], viewer: Agent
     if (item.grant === "team_recordings") return (viewer.isSam && viewer.seesAll) || viewer.grants?.has(item.grant) === true;
     return !item.grant || viewer.seesAll || (viewer.isManager === true && Boolean(viewer.grants?.has(item.grant)));
   };
+  const itemModeAllows = (item: AgentCloudNavItem) => modeAllows(item.modes) || (item.teamLeaders === true && viewer.leadsTeam === true);
+  // A manager-mode viewer without the manager role cannot open a route gated on that role.
+  const roleRouteAllows = (item: AgentCloudNavItem) =>
+    !item.managerRoleRoute || viewer.seesAll || viewer.viewMode !== "manager" || viewer.isManager === true;
   return entries
     .filter((entry) => !(!isAgentCloudGroup(entry) && entry.adminOnly && !viewer.seesAll))
     .filter((entry) => isAgentCloudGroup(entry) || (!entry.samOnly || viewer.isSam))
     .filter((entry) => isAgentCloudGroup(entry) || grantAllows(entry))
     .filter((entry) => modeAllows(entry.modes))
     .map((entry) => (isAgentCloudGroup(entry)
-      ? { ...entry, items: entry.items.filter((item) => (!item.adminOnly || viewer.seesAll) && (!item.samOnly || viewer.isSam) && modeAllows(item.modes) && notDuplicateForOwner(item) && grantAllows(item)) }
+      ? { ...entry, items: entry.items.filter((item) => (!item.adminOnly || viewer.seesAll) && (!item.samOnly || viewer.isSam) && itemModeAllows(item) && roleRouteAllows(item) && notDuplicateForOwner(item) && grantAllows(item)) }
       : entry))
     .filter((entry) => !isAgentCloudGroup(entry) || entry.items.length > 0);
 }

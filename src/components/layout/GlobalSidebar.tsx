@@ -66,7 +66,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
   const { pathname, search } = useLocation();
   const here = { pathname, search };
   const navigate = useNavigate();
-  const { user, isAdmin, isManager, isAgent, hasAgentRecord, isLoading: authLoading, effectiveMode, signOut } = useAuth();
+  const { user, isAdmin, isManager, isTeamLeader, isAgent, hasAgentRecord, isLoading: authLoading, effectiveMode, signOut } = useAuth();
   // MP-332: when Sam previews a role, the nav follows the preview too —
   // otherwise "Recruiter View" showed the recruiter home under the full admin
   // sidebar and told him nothing about what a recruiter actually sees.
@@ -109,7 +109,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
   // One rule for the sidebar and the palette (agentCloudNavigation.ts): the inline copy that lived here drifted the
   // moment a flag (hideWhenSeesAll) was added to the shared one, so the owner's rail kept the VA fallbacks.
   const navGrants = useNavGrants();
-  const filterEntries = (entries: AgentCloudNavEntry[]) => filterAgentCloudNav(entries, { seesAll, viewMode, grants: navGrants, isSam: isSamEmail(user?.email), isManager: isPreviewing ? viewMode === "manager" : isManager });
+  const filterEntries = (entries: AgentCloudNavEntry[]) => filterAgentCloudNav(entries, { seesAll, viewMode, grants: navGrants, isSam: isSamEmail(user?.email), isManager: isPreviewing ? viewMode === "manager" : isManager, leadsTeam: !isPreviewing && isTeamLeader });
 
   // An applicant is a role-agent login with no agents row (applying mints the
   // login). They get four real next steps, not the producer's Sell/Grow/Book

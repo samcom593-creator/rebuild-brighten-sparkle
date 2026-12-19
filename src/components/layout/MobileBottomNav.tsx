@@ -126,7 +126,7 @@ export function MobileBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { effectiveMode: realMode, isAdmin, isManager, isAgent, hasAgentRecord, isLoading: authLoading } = useAuth();
+  const { effectiveMode: realMode, isAdmin, isManager, isTeamLeader, isAgent, hasAgentRecord, isLoading: authLoading } = useAuth();
   const { isPreviewing, effectiveRole } = useRolePreview();
   // Follows Sam's role preview so the phone nav matches the previewed home.
   const effectiveMode = isPreviewing ? effectiveRole : realMode;
@@ -152,7 +152,7 @@ export function MobileBottomNav() {
   const seesAll = isAdmin && !isPreviewing;
   const toneEntries = isApplicant
     ? APPLICANT_NAV
-    : filterAgentCloudNav([...AGENT_CLOUD_PRIMARY_NAV, ...AGENT_CLOUD_ACCOUNT_NAV], { seesAll, viewMode: effectiveMode, isManager: isPreviewing ? effectiveMode === "manager" : isManager });
+    : filterAgentCloudNav([...AGENT_CLOUD_PRIMARY_NAV, ...AGENT_CLOUD_ACCOUNT_NAV], { seesAll, viewMode: effectiveMode, isManager: isPreviewing ? effectiveMode === "manager" : isManager, leadsTeam: !isPreviewing && isTeamLeader });
 
   if (!isMobile) return null;
 

@@ -29,8 +29,14 @@ export interface ApplySelectProps {
 }
 
 export function ApplySelect({ value, onValueChange, placeholder, options, id, ariaLabel }: ApplySelectProps) {
+  // Inside a form, Radix mirrors the value into a hidden native select, which can fire an
+  // empty change before its options exist and blank a saved answer. Seen in jsdom; Chrome and
+  // WebKit kept the answer on 2026-12-17. No option here is ever "", so "" is never a choice.
+  const keepAnswer = (next: string) => {
+    if (next) onValueChange(next);
+  };
   return (
-    <Select value={value} onValueChange={onValueChange}>
+    <Select value={value} onValueChange={keepAnswer}>
       <SelectTrigger id={id} aria-label={ariaLabel} className="bg-input">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>

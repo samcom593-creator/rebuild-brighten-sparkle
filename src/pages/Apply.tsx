@@ -123,11 +123,32 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getAttribution } from "@/lib/attribution";
 import { isDialablePhone, normalizePhoneForDial } from "@/lib/phone";
 import { defaultLicenseStatusForTrack } from "@/lib/publicRecruitingFlow";
+import {
+  APPLICANT_NAME_PATTERN,
+  APPLY_FIELDS,
+  MOTIVATION_MIN_LENGTH,
+  describeFields,
+  firstInvalidStep,
+  licensedNpnIssue,
+  straightenApostrophes,
+} from "@/lib/applyFormSteps";
+
+const NAME_CHARACTERS = "Use letters, spaces, hyphens and apostrophes only";
 
 const applicationBaseSchema = z.object({
   // Step 1: Personal Info
-  firstName: z.string().min(2, "First name is required").max(50),
-  lastName: z.string().min(2, "Last name is required").max(50),
+  firstName: z
+    .string()
+    .min(2, "First name is required")
+    .max(50)
+    .transform(straightenApostrophes)
+    .refine((name) => APPLICANT_NAME_PATTERN.test(name), NAME_CHARACTERS),
+  lastName: z
+    .string()
+    .min(2, "Last name is required")
+    .max(50)
+    .transform(straightenApostrophes)
+    .refine((name) => APPLICANT_NAME_PATTERN.test(name), NAME_CHARACTERS),
   email: z.string().email("Valid email is required"),
   phone: z
     .string()
@@ -136,7 +157,7 @@ const applicationBaseSchema = z.object({
     .refine(isDialablePhone, "Enter a valid US number or an international number with country code"),
   city: z.string().min(2, "City is required").max(100),
   state: z.string().min(2, "State is required"),
-  instagramHandle: z.string().max(50).optional(),
+  instagramHandle: z.string().max(50, "Enter just your @handle, not the full link").optional(),
   carrier: z.string().max(20).optional(),
 
   // Step 2: Experience
@@ -160,7 +181,7 @@ const applicationBaseSchema = z.object({
   availability: z.string().min(1, "Please select your availability"),
   referralSource: z.string().optional(),
   whyJoin: z.string().optional(),
-  motivation: z.string().min(25, "Please share your motivation (minimum 25 characters)"),
+  motivation: z.string().min(MOTIVATION_MIN_LENGTH, "Please share your motivation (minimum 25 characters)"),
   
   // Communication Consent — both opt-in (was required for SMS until 2026-05-24;
   // hard-required SMS consent killed an estimated 4-6% of submissions for
@@ -175,23 +196,11 @@ const applicationBaseSchema = z.object({
 // no NPN), which made the whole applicant list untrustworthy for calling. The NPN
 // is public and every licensed producer has it, so this is low-friction proof.
 const applicationSchema = applicationBaseSchema.superRefine((data, ctx) => {
-  if (data.licenseStatus !== "licensed") return;
-  // WP2: same rule as submit-application's server refine (5-10 digits), so the applicant
-  // sees it inline instead of a generic server error.
-  const digits = (data.niprNumber ?? "").replace(/\D/g, "");
-  if (!digits) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["niprNumber"],
-      message: "Your NPN (National Producer Number) is required to confirm your license",
-    });
-  } else if (!/^\d{5,10}$/.test(digits)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["niprNumber"],
-      message: "Your NPN is 5 to 10 digits",
-    });
-  }
+  // zod skips this refinement while any base field is still missing, so on step 3
+  // (availability and motivation unanswered) it never runs. validateStep asks
+  // licensedNpnIssue directly for that reason.
+  const issue = licensedNpnIssue(data.licenseStatus, data.niprNumber);
+  if (issue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["niprNumber"], message: issue });
 });
 
 const quickQualifySchema = applicationBaseSchema.pick({
@@ -326,6 +335,7 @@ export default function Apply() {
     trigger,
     getValues,
     getFieldState,
+    setError,
     formState: { errors },
   } = useForm<ApplicationFormData>({
     resolver: zodResolver(applicationSchema),
@@ -648,6 +658,7 @@ export default function Apply() {
 
   const hasExperience = watch("hasInsuranceExperience");
   const licenseStatus = watch("licenseStatus");
+  const motivationLength = (watch("motivation") ?? "").length;
 
   // Public application attribution uses a minimal, rate-limited recruiter
   // directory. The full manager endpoint remains authenticated for admin tools.
@@ -706,12 +717,13 @@ export default function Apply() {
     })();
   }, [refSlug]);
 
-  const validateStep = async (step: number): Promise<boolean> => {
+  /** Field names on this step that are not acceptable yet; empty means it passes. */
+  const validateStep = async (step: number): Promise<string[]> => {
     let fieldsToValidate: (keyof ApplicationFormData)[] = [];
     
     switch (step) {
       case 1:
-        fieldsToValidate = ["firstName", "lastName", "email", "phone", "city", "state"];
+        fieldsToValidate = ["firstName", "lastName", "email", "phone", "city", "state", "instagramHandle"];
         break;
       case 2:
         fieldsToValidate = ["hasInsuranceExperience"];
@@ -728,7 +740,30 @@ export default function Apply() {
         break;
     }
     
-    return await trigger(fieldsToValidate);
+    // shouldFocus scrolls a phone to the field; the message alone sat off screen.
+    const valid = await trigger(fieldsToValidate, { shouldFocus: true });
+    if (step === 3) {
+      const npnIssue = licensedNpnIssue(getValues("licenseStatus"), getValues("niprNumber"));
+      if (npnIssue) {
+        setError("niprNumber", { type: "custom", message: npnIssue }, { shouldFocus: true });
+        return ["niprNumber"];
+      }
+    }
+    if (valid) return [];
+    // getFieldState reads live state; `errors` is this render's snapshot.
+    const invalid = fieldsToValidate.filter((name) => getFieldState(name).invalid);
+    return invalid.length ? invalid : fieldsToValidate;
+  };
+
+  /** Take the applicant to the earliest step that needs a fix and name it plainly. */
+  const showFieldsToFix = (fields: string[]) => {
+    const formStep = firstInvalidStep(fields);
+    if (formStep === null) {
+      toast.error("We could not submit your application. Please check your answers and try again.", { duration: 6000 });
+      return;
+    }
+    setCurrentStep(isQuickQualifyTraffic ? formStep + 1 : formStep);
+    toast.error(`Please fix your ${describeFields(fields)}, then continue.`, { duration: 6000 });
   };
 
   // 2026-08-04 first-touch attribution fix.
@@ -865,17 +900,17 @@ export default function Apply() {
     }
 
     const formStep = isQuickQualifyTraffic ? currentStep - 1 : currentStep;
-    const isValid = await validateStep(formStep);
-    if (!isValid) {
+    const invalidFields = await validateStep(formStep);
+    if (invalidFields.length > 0) {
       // MP-512: field NAMES only, never values — this lands in a table the
       // anon role can insert into. Names localise the block; values would
       // publish the applicant.
       track("apply_step_blocked", {
         step: currentStep,
         form_step: formStep,
-        invalid_fields: Object.keys(errors),
+        invalid_fields: invalidFields,
       });
-      toast.error("Please fill in all required fields before continuing");
+      toast.error(`Please check your ${describeFields(invalidFields)} before continuing.`);
       return;
     }
     
@@ -1034,8 +1069,14 @@ export default function Apply() {
             return;
           }
           if (body?.details && Array.isArray(body.details)) {
-            const fields = body.details.map((d: any) => d.path?.join?.(".") || d.message).filter(Boolean);
-            toast.error(`Please fix these fields: ${fields.join(", ")}`, { duration: 6000 });
+            const fields: string[] = [];
+            for (const detail of body.details as Array<{ path?: unknown[]; message?: string }>) {
+              const field = String(detail.path?.[0] ?? "");
+              if (!APPLY_FIELDS[field]) continue;
+              fields.push(field);
+              setError(field as keyof ApplicationFormData, { type: "server", message: detail.message || "Please check this answer" });
+            }
+            showFieldsToFix(fields);
           } else {
             toast.error(body?.error || "Failed to submit application. Please try again.", { duration: 5000 });
           }
@@ -1282,6 +1323,9 @@ export default function Apply() {
                           placeholder="@yourhandle"
                           className="bg-input"
                         />
+                        {errors.instagramHandle && (
+                          <p className="text-sm text-destructive">{errors.instagramHandle.message}</p>
+                        )}
                         <p className="text-xs text-muted-foreground">
                           Optional. We reach out by text and email first.
                         </p>
@@ -1485,6 +1529,11 @@ export default function Apply() {
                         {errors.motivation && (
                           <p className="text-sm text-destructive">{(errors.motivation as any).message}</p>
                         )}
+                        {motivationLength < MOTIVATION_MIN_LENGTH && (
+                          <p className="text-xs text-muted-foreground">
+                            {motivationLength} of {MOTIVATION_MIN_LENGTH} characters
+                          </p>
+                        )}
                       </div>
 
                       <div className="space-y-2">
@@ -1641,8 +1690,8 @@ export default function Apply() {
                         type="button"
                         disabled={isSubmitting}
                         onClick={async () => {
-                          const step4Valid = await validateStep(4);
-                          if (!step4Valid) {
+                          const invalidFields = await validateStep(4);
+                          if (invalidFields.length > 0) {
                             // PL-WIB-APPLY-SUBMIT-BLOCKED (2026-10-08): both
                             // refusals on this button were a toast and nothing
                             // else, so "pressed Submit and was refused" and
@@ -1650,16 +1699,12 @@ export default function Apply() {
                             // analytics_events. 0 applications landed 10-06..08
                             // and the data could not say which one it was.
                             // Field NAMES only (MP-512: anon-insertable table).
-                            // getFieldState reads the live state; the `errors`
-                            // destructured above is this render's snapshot.
                             track("apply_submit_blocked", {
                               step: currentStep,
                               stage: "final_step",
-                              invalid_fields: (["availability", "motivation"] as const).filter(
-                                (name) => getFieldState(name).invalid,
-                              ),
+                              invalid_fields: invalidFields,
                             });
-                            toast.error("Please complete your availability and motivation to continue.");
+                            toast.error(`Please complete your ${describeFields(invalidFields)} to continue.`);
                             return;
                           }
                           handleSubmit(onSubmit, (validationErrors) => {
@@ -1669,7 +1714,7 @@ export default function Apply() {
                               stage: "full_schema",
                               invalid_fields: fieldNames,
                             });
-                            toast.error(`Please go back and fix: ${fieldNames.join(", ")}`, { duration: 6000 });
+                            showFieldsToFix(fieldNames);
                           })();
                         }}
                       >

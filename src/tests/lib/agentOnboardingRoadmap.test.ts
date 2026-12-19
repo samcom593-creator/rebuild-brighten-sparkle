@@ -30,7 +30,8 @@ describe("agent onboarding roadmap", () => {
   it("puts the live roadmap on the real post-login agent dashboard", () => {
     expect(app).toContain('path="/agent-portal/legacy" element={<LegacyWorkspaceRedirect to="/agent-portal" />}');
     expect(command).toContain("<AgentOnboardingStepper agentId={agentId}");
-    expect(roadmap).toContain("Nothing skipped. You always know what happens next.");
+    expect(roadmap).toContain("Your next steps");
+    expect(roadmap).not.toContain("launch progress");
     expect(roadmap).toContain('table: "messaging_identity_links"');
     expect(roadmap).toContain('table: "interview_events"');
     expect(roadmap).toContain('table: "onboarding_progress"');

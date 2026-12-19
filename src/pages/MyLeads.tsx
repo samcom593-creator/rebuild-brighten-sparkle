@@ -143,7 +143,7 @@ function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
     staleTime: 300_000,
   });
   if (q.isLoading) return <div className="grid gap-1.5 sm:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={`detail-sk-${n}`} className="h-5 w-full" />)}</div>;
-  if (q.isError) return <p className="text-xs text-destructive">Client details did not load: {(q.error as Error).message}</p>;
+  if (q.isError) return <p className="text-xs text-destructive">Client details did not load. Refresh to try again.</p>;
   const entries = Object.entries(q.data?.detail ?? {}).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
   if (entries.length === 0) return <p className="text-xs text-muted-foreground">No extra client data on file for this lead — the card above is everything we have.</p>;
   return (
@@ -220,6 +220,8 @@ export default function MyLeads() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<{ item: string; phone: string; grantAt: string | null } | null>(null);
   const reveal = useMutation({
+    mutationKey: ["my-leads", "reveal"],
+    meta: { silent: true },
     mutationFn: async (item: Pick<MyLead, "item_id" | "granted_at">) => {
       const { data, error } = await looseSupabase.rpc<{ phone: string }>("my_lead_reveal_phone", { p_item: item.item_id });
       if (error) throw error;
@@ -233,7 +235,6 @@ export default function MyLeads() {
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
     },
-    onError: (error: Error) => toast.error(error.message),
   });
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
   const leadElements = useRef(new Map<string, HTMLLIElement>());
@@ -274,17 +275,25 @@ export default function MyLeads() {
   const applicationLanguage = useRef<Record<string, boolean>>({});
   const saveRecording = async (item: string) => {
     const path = recPath.current[item];
-    if (!path) return;
-    const { error } = await supabase.rpc("lead_item_add_recording" as never, {
-      p_item: item, p_path: path, p_summary: applicationLanguage.current[item] ? { ...recSummary.current[item], application_language_observed: true } : recSummary.current[item] ?? null,
-    } as never);
-    if (error) toast.error(`The recording uploaded but was not attached to the lead: ${error.message}`);
+    if (!path) return false;
+    try {
+      const { data, error } = await supabase.rpc("lead_item_add_recording" as never, {
+        p_item: item, p_path: path, p_summary: applicationLanguage.current[item] ? { ...recSummary.current[item], application_language_observed: true } : recSummary.current[item] ?? null,
+      } as never);
+      if (error || (data as { ok?: boolean } | null)?.ok !== true) throw new Error("No recording receipt");
+      return true;
+    } catch {
+      toast.error("The audio uploaded, but we couldn’t confirm the recording update. Check the lead or contact Support Desk.");
+      return false;
+    }
   };
   // One tap puts a lead into the agent's own client pipeline with everything on file carried over
   // (my_lead_to_pipeline). A second tap finds the same client instead of making a twin.
   const navigate = useNavigate();
   const [inPipeline, setInPipeline] = useState<Record<string, boolean>>({});
   const toPipeline = useMutation({
+    mutationKey: ["my-leads", "toPipeline"],
+    meta: { silent: true },
     mutationFn: async (item: string) => {
       const { data, error } = await supabase.rpc("my_lead_to_pipeline" as never, { p_item: item } as never);
       if (error) throw new Error(error.message);
@@ -296,7 +305,7 @@ export default function MyLeads() {
         action: { label: "Open pipeline", onClick: () => navigate("/dashboard/clients") },
       });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: () => toast.error("Check your pipeline before adding this lead again."),
   });
   const pipelineButton = (item: string, status: string, held = false) => status === "do_not_call" || held ? null : (
     <Button type="button" size="sm" variant="outline" disabled={toPipeline.isPending || inPipeline[item] || revealed?.item !== item} onClick={() => toPipeline.mutate(item)} data-testid="lead-to-pipeline">
@@ -319,10 +328,14 @@ export default function MyLeads() {
         && /\b(your application (has been|was|is) submitted|we (have |just )?submitted your application|your (new )?policy number is|your coverage (has been|was) approved)\b/i.test(transcript);
       recPath.current[item] = path;
       setRecordings((r) => ({ ...r, [item]: path }));
-      void saveRecording(item).then(() => toast.success("Recording saved to this lead. Now tap what happened."));
+      void saveRecording(item).then((saved) => {
+        if (saved) toast.success("Recording saved to this lead. Now tap what happened.");
+      });
     },
   });
   const set = useMutation({
+    mutationKey: ["my-leads", "set"],
+    meta: { silent: true },
     mutationFn: async ({ item, status, callbackAt }: { item: string; status: string; callbackAt?: string }) => {
       // lead_bundle_item_log is the superset of item_set: same status + note, plus
       // it stores the voice-note path when the agent recorded the call.
@@ -348,7 +361,7 @@ export default function MyLeads() {
       }
       void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: () => toast.error("Could not confirm this result. Check the lead before saving again."),
   });
   const rows = q.data ?? [];
   const mySold = rows.filter((r) => r.status === "sold").length;
@@ -400,7 +413,8 @@ export default function MyLeads() {
     }
     const unlocking = reveal.isPending && reveal.variables?.item_id === lead.item_id;
     const failure = reveal.isError && reveal.variables?.item_id === lead.item_id ? reveal.error : null;
-    const timedOut = failure && ("code" in failure && failure.code === "57014" || /timeout|timed out/i.test(failure.message));
+    const timedOut = failure && ((typeof failure === "object" && "code" in failure && failure.code === "57014")
+      || /timeout|timed out/i.test(typeof failure === "string" ? failure : failure.message));
     return (
       <span className={cn("inline-flex flex-col items-start", workMode && "w-full")}>
         <Button type="button" size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"}
@@ -412,7 +426,7 @@ export default function MyLeads() {
           <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : failure ? "Retry number reveal" : "Reveal number to call"}
         </Button>
         {failure && <span role="alert" className="text-xs text-destructive">
-          {timedOut ? "The number lookup timed out. Tap to retry." : failure.message || "Could not reveal this number. Tap to retry."}
+          {timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
         </span>}
       </span>
     );
@@ -481,6 +495,8 @@ export default function MyLeads() {
     else groups.push({ id: r.bundle_id, name: r.bundle_name, note: r.bundle_note, format: r.format, leads: [r] });
   }
   const dialerRequest = useMutation({
+    mutationKey: ["my-leads", "dialerRequest"],
+    meta: { silent: true },
     mutationFn: async () => {
       const { data, error } = await supabase.rpc("apex_request_dialer_access");
       if (error) throw error;
@@ -551,7 +567,7 @@ export default function MyLeads() {
       {q.isLoading ? (
         <div className="space-y-2">{[1, 2, 3, 4].map((n) => <Skeleton key={`lead-sk-${n}`} className="h-20 w-full" />)}</div>
       ) : q.isError ? (
-        <QueryState status="error" label="your leads" error={q.error} onRetry={() => void q.refetch()} />
+        <QueryState status="error" label="your leads" error="Your leads did not load. Check your connection and try again." onRetry={() => void q.refetch()} />
       ) : rows.length === 0 ? (
         <EmptyState icon={<Inbox className="h-6 w-6" />} title="No leads assigned to you yet." description="When Sam or Aisha gives you a bundle, it shows here." />
       ) : (
@@ -895,7 +911,7 @@ function LeadDetailGrid({ itemId, context }: { itemId: string; context: Record<s
   });
   return <div className="space-y-4">
     <LeadBaseDetailGrid itemId={itemId} />
-    {source.isError ? <p className="text-xs text-destructive">Source history did not load: {source.error.message}</p>
+    {source.isError ? <p className="text-xs text-destructive">Source history did not load. Refresh to try again.</p>
       : (source.data?.length ?? 0) > 0 && <section className="space-y-2 border-t pt-3">
         <h3 className="text-sm font-medium">Source policy history</h3>
         <p className="text-xs text-muted-foreground">Supplier-reported ownership. Source dates and status do not verify an active policy. Amounts with an unknown cadence are not monthly or annual premium.</p>
@@ -938,6 +954,8 @@ function LeadFollowUp({ itemId, context }: { itemId: string; context: Record<str
   });
   const [action, setAction] = useState(typeof context?.next_action === "string" ? context.next_action : "");
   const save = useMutation({
+    mutationKey: ["my-leads", "save"],
+    meta: { silent: true },
     mutationFn: async () => {
       const { data, error } = await supabase.rpc("lead_bundle_followup_set" as never, {
         p_item: itemId, p_callback_at: callback ? new Date(callback).toISOString() : null,
@@ -947,7 +965,7 @@ function LeadFollowUp({ itemId, context }: { itemId: string; context: Record<str
       if ((data as { ok?: boolean } | null)?.ok !== true) throw new Error("Follow-up could not be confirmed. Refresh before retrying.");
     },
     onSuccess: () => { toast.success("Follow-up saved"); qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY }); },
-    onError: (error: Error) => toast.error(error.message),
+    onError: () => toast.error("Follow-up could not be confirmed. Check your calendar before retrying."),
   });
   return <section className="space-y-2 border-t pt-3">
     <h3 className="text-sm font-medium">Follow-up plan</h3>

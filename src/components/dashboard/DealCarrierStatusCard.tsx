@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { openAgentProfile } from "@/stores/agentProfileDrawer";
 import { cn } from "@/lib/utils";
 import { statusKeyLabel } from "@/lib/bookStanding";
+import { useRolePreview } from "@/hooks/useRolePreview";
 
 // MP-CARRIER-BOOK-TRUTH — Sam, 2026-11-24: "on the dashboard it shows for each deal which
 // carrier it went to, and the status of the deal, whether it's approved." One read:
@@ -54,6 +55,33 @@ const FILTERS: Array<{ key: string; label: string; match: (b: string) => boolean
   { key: "not_placed", label: "Never placed", match: (b) => b === "not_taken" || b === "declined" || b === "abandoned" || b === "withdrawn" },
   { key: "missing", label: "Not in portal", match: (b) => b === "missing" || b === "not_found" },
 ];
+
+// Sam 2026-12-18: an agent's own deal list is a service list, not a loss table. Agents see
+// their placed and pending deals plus one action chip ("Policies to save"); never-placed,
+// not-counted and possible-double-post rows, feed health and strike-through premium stay on
+// the owner and manager view of this card (and on BookOfBusiness / ChargebackWatch).
+const NOT_PLACED = new Set(["not_taken", "declined", "abandoned", "withdrawn"]);
+const AGENT_FILTERS: Array<{ key: string; label: string; match: (b: string) => boolean }> = [
+  { key: "all", label: "All", match: () => true },
+  { key: "approved", label: "Approved", match: (b) => b === "active" || b === "claim" },
+  { key: "submitted", label: "Submitted", match: (b) => b === "pending" },
+  { key: "save", label: "Policies to save", match: (b) => b === "at_risk" || b === "lapsed" },
+];
+const AGENT_LABEL: Record<string, string> = {
+  at_risk: "Save this policy",
+  lapsed: "Save this policy",
+  missing: "Confirm with carrier",
+  not_found: "Waiting on carrier",
+  no_feed: "Posted",
+};
+const AGENT_TONE: Record<string, string> = {
+  at_risk: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  lapsed: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  missing: "bg-muted text-muted-foreground",
+};
+export function agentDealRows<T extends Pick<DealStatusRow, "counted" | "bucket">>(rows: T[]) {
+  return rows.filter((row) => row.counted && !NOT_PLACED.has(row.bucket));
+}
 
 const TONE: Record<string, string> = {
   active: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
@@ -129,6 +157,8 @@ export function possibleDoublePosts(rows: DealStatusRow[]) {
 }
 
 export function DealCarrierStatusCard() {
+  const { effectiveRole } = useRolePreview();
+  const agentView = effectiveRole === "agent";
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [filter, setFilter] = useState("all");
   const win = windowFor(period);
@@ -143,16 +173,22 @@ export function DealCarrierStatusCard() {
     },
   });
 
-  const deals = useMemo(() => statusPolicies(query.data?.deals ?? []), [query.data]);
-  const doublePosts = useMemo(() => possibleDoublePosts(deals), [deals]);
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, deals.filter((d) => f.match(d.bucket)).length])), [deals]);
-  const shown = useMemo(() => deals.filter((d) => filter === "review" ? doublePosts.has(d.key) : (FILTERS.find((f) => f.key === filter) ?? FILTERS[0]).match(d.bucket)), [deals, filter, doublePosts]);
+  const filters = agentView ? AGENT_FILTERS : FILTERS;
+  const deals = useMemo(() => {
+    const all = statusPolicies(query.data?.deals ?? []);
+    return agentView ? agentDealRows(all) : all;
+  }, [query.data, agentView]);
+  const doublePosts = useMemo(() => agentView ? new Set<string>() : possibleDoublePosts(deals), [deals, agentView]);
+  const counts = useMemo(() => Object.fromEntries(filters.map((f) => [f.key, deals.filter((d) => f.match(d.bucket)).length])), [deals, filters]);
+  const shown = useMemo(() => deals.filter((d) => filter === "review" ? doublePosts.has(d.key) : (filters.find((f) => f.key === filter) ?? filters[0]).match(d.bucket)), [deals, filter, doublePosts, filters]);
+  // An agent sees a chip only when it holds at least one deal ("All" always shows).
+  const chips = agentView ? filters.filter((f) => f.key === "all" || (query.data && counts[f.key] > 0)) : filters;
 
   return (
     <section id="deal-carrier-status" className="rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Deals by carrier and status">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Every deal · carrier &amp; status</h2>
+          <h2 className="text-lg font-semibold text-foreground">{agentView ? <>Your deals · carrier &amp; status</> : <>Every deal · carrier &amp; status</>}</h2>
           <p className="text-[13px] text-muted-foreground">
             Includes policies reported by carriers and deals posted in Galaxy.
           </p>
@@ -167,7 +203,7 @@ export function DealCarrierStatusCard() {
         </div>
       </div>
 
-      {!!query.data?.feeds?.length && (
+      {!agentView && !!query.data?.feeds?.length && (
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Carrier feed freshness">
           {query.data.feeds.map((feed) => (
             <li key={feed.carrier}>
@@ -178,7 +214,7 @@ export function DealCarrierStatusCard() {
         </ul>
       )}
       <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter deals by status">
-        {FILTERS.map((f) => (
+        {chips.map((f) => (
           <button key={f.key} type="button" role="tab" aria-selected={filter === f.key} onClick={() => setFilter(f.key)}
             className={cn("h-8 rounded-full border px-3 text-[13px]", filter === f.key ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:bg-muted")}>
             {f.label} <span className="tabular-nums opacity-70">{query.data ? counts[f.key] : "—"}</span>
@@ -194,13 +230,25 @@ export function DealCarrierStatusCard() {
       <div className="mt-3">
         {query.isLoading ? (
           <p className="text-sm text-muted-foreground">Loading deals…</p>
+        ) : query.isError && agentView ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Your deal statuses did not load. <button type="button" aria-label="Retry deal statuses" className="font-semibold underline" onClick={() => void query.refetch()}>Retry</button>
+          </p>
         ) : query.isError ? (
           <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
             Deal statuses unavailable — unknown, not zero. <button type="button" aria-label="Retry deal statuses" className="font-semibold underline" onClick={() => void query.refetch()}>Retry</button>
           </p>
+        ) : shown.length === 0 && agentView ? (
+          <p className="text-sm text-muted-foreground">Your deals for this period show up here as you post them.</p>
         ) : shown.length === 0 ? (
           <p className="text-sm text-muted-foreground">No deals in this period{filter !== "all" ? " with this status" : ""}.</p>
         ) : (
+          <>
+          {agentView && filter === "save" && (
+            <p className="mb-2 text-sm text-muted-foreground">
+              A quick call keeps your client covered and your policy paying. <Link className="font-semibold text-primary underline" to="/dashboard/agent-pipeline">Work my clients</Link>
+            </p>
+          )}
           <ul className="max-h-[32rem] divide-y divide-border overflow-y-auto rounded-lg border border-border">
             {shown.map((d) => (
               <li key={d.key}>
@@ -217,17 +265,17 @@ export function DealCarrierStatusCard() {
                       {d.split_share_pending ? " · share pending" : ""}
                       {doublePosts.has(d.key) ? " · Possible double post" : ""}
                       {d.from_portal ? " · Carrier record" : ""}
-                      {!d.counted ? " · not counted in production" : ""}
+                      {!agentView && !d.counted ? " · not counted in production" : ""}
                     </span>
                   </span>
                   <span className="text-right">
-                    <span className={cn("inline-block rounded-full px-2 py-0.5 text-[12px] font-medium", TONE[d.bucket] ?? "bg-muted text-muted-foreground")} title={d.status_raw ?? d.close_reason ?? undefined}>
-                      {d.label}
+                    <span className={cn("inline-block rounded-full px-2 py-0.5 text-[12px] font-medium", (agentView ? AGENT_TONE[d.bucket] ?? TONE[d.bucket] : TONE[d.bucket]) ?? "bg-muted text-muted-foreground")} title={agentView ? undefined : d.status_raw ?? d.close_reason ?? undefined}>
+                      {agentView ? AGENT_LABEL[d.bucket] ?? d.label : d.label}
                     </span>
                     {d.recorded_status && <span className="block text-xs text-muted-foreground">
                       Recorded · {statusKeyLabel(d.recorded_status.toLowerCase().replaceAll(" ", "_"))}
                     </span>}
-                    <span className={cn("block text-sm font-semibold tabular-nums", d.counted ? "text-foreground" : "text-muted-foreground line-through")}>{d.assist && d.annual_premium != null ? usd(d.annual_premium + (d.assist.annual_premium ?? 0))
+                    <span className={cn("block text-sm font-semibold tabular-nums", d.counted || agentView ? "text-foreground" : "text-muted-foreground line-through")}>{d.assist && d.annual_premium != null ? usd(d.annual_premium + (d.assist.annual_premium ?? 0))
                       : d.split_share_pending && d.annual_premium == null ? "AP pending"
                       : d.from_portal && d.annual_premium == null ? "Premium unavailable" : usd(d.annual_premium)}</span>
                   </span>
@@ -243,6 +291,7 @@ export function DealCarrierStatusCard() {
               </li>
             ))}
           </ul>
+          </>
         )}
       </div>
     </section>

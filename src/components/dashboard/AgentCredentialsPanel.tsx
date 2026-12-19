@@ -24,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { requestPasswordReset } from "@/lib/accountRecovery";
 
 type ServiceKey = "readymode" | "insuracloud" | "agentlink" | "xcel" | "other";
 
@@ -231,13 +232,10 @@ function CredentialRow({ service, agentId, agentName, agentEmail, meta, onSaved 
     }
     setSendingReset(true);
     try {
-      // supabase.auth.resetPasswordForEmail is the user-portal reset for the
-      // platform login. Wire it; the ReadyMode reset is a separate manual flow
-      // until ReadyMode exposes an API.
-      const { error } = await supabase.auth.resetPasswordForEmail(agentEmail, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      if (error) throw error;
+      // Platform-login reset, sent as the Galaxy-branded Resend email via
+      // send-password-reset (Supabase's default reset email lands in Gmail spam).
+      // The ReadyMode reset is a separate manual flow.
+      await requestPasswordReset(agentEmail.trim());
       toast.success(`Reset link sent to ${agentEmail}`);
     } catch (e: any) {
       toast.error(e?.message || "Password reset failed");
@@ -351,7 +349,7 @@ function CredentialRow({ service, agentId, agentName, agentEmail, meta, onSaved 
             className="h-7 gap-1.5 text-[12px]"
             onClick={handleSendResetEmail}
             disabled={sendingReset || !agentEmail}
-            title={agentEmail ? "Send Supabase reset email to the agent" : "No email on file"}
+            title={agentEmail ? "Email the agent a password reset link" : "No email on file"}
           >
             <Mail className="h-3 w-3" />
             {sendingReset ? "Sending…" : "Send portal reset link"}

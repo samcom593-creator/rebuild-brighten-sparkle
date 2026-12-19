@@ -344,7 +344,7 @@ export function AgentQuickEditDialog({
       if (licenseStatus === "licensed" && (cleanedNpn.length < 5 || cleanedNpn.length > 10)) {
         throw new Error("A valid 5–10 digit NPN is required before marking an agent licensed.");
       }
-      if (!Number.isFinite(normalizedComp) || normalizedComp < 50 || normalizedComp > 200) {
+      if (isAdmin && (!Number.isFinite(normalizedComp) || normalizedComp < 50 || normalizedComp > 200)) {
         throw new Error("Comp percentage must be between 50 and 200.");
       }
       // MP-392: the stage moves through advance_hire_stage (gated, audited in
@@ -366,9 +366,13 @@ export function AgentQuickEditDialog({
           license_status: licenseStatus as "licensed" | "unlicensed" | "pending",
           nipr_number: cleanedNpn || null,
           licensed_at: licenseStatus === "licensed" ? new Date().toISOString() : null,
-          comp_percentage: normalizedComp,
-          comp_approval_status: normalizedComp <= 100 || compApproved ? "approved" : "pending_sam",
-          comp_approved_at: normalizedComp <= 100 || compApproved ? new Date().toISOString() : null,
+          // Pay fields are owner-only (trg_guard_agent_pay_columns refuses a leader's
+          // direct write), so a leader's save never carries them.
+          ...(isAdmin ? {
+            comp_percentage: normalizedComp,
+            comp_approval_status: normalizedComp <= 100 || compApproved ? "approved" : "pending_sam",
+            comp_approved_at: normalizedComp <= 100 || compApproved ? new Date().toISOString() : null,
+          } : {}),
           license_states: licenseStates.split(",").map((state) => state.trim().toUpperCase()).filter(Boolean),
           eo_certificate_url: eoCertificateUrl.trim() || null,
           eo_policy_number: eoPolicyNumber.trim() || null,
@@ -849,6 +853,7 @@ export function AgentQuickEditDialog({
                 <Input id="agent-edit-npn" inputMode="numeric" value={npn} onChange={(event) => setNpn(event.target.value)} placeholder="5–10 digit NPN" />
                 <p className="text-[12px] text-muted-foreground">Saving Licensed automatically queues the contracting spreadsheet and Discord workflow.</p>
               </div>
+              {isAdmin ? (
               <div className="space-y-1.5">
                 <Label htmlFor="agent-edit-comp">Comp percentage</Label>
                 <Input
@@ -870,6 +875,7 @@ export function AgentQuickEditDialog({
                   </div>
                 ) : null}
               </div>
+              ) : null}
               <div className="space-y-1.5">
                 <Label htmlFor="agent-edit-states">Licensed states</Label>
                 <Input id="agent-edit-states" value={licenseStates} onChange={(event) => setLicenseStates(event.target.value)} placeholder="FL, OH, TX" />

@@ -96,7 +96,7 @@ export function MyCallsPanel() {
                   {open && (
                     <div className="space-y-3 px-4 pb-3">
                       <CallAudioPlayer callId={c.call_id} moments={[...(c.objection_moments ?? []).map((m) => ({ t: m.t, label: m.objection })), ...momentsFrom(c.key_quotes)]} />
-                      <GradeBreakdown callId={c.call_id} scores={c.scores} reasons={c.score_reasons} scriptScore={c.script_score} scriptFollowed={c.script_followed} steps={c.script_steps} />
+                      <GradeBreakdown callId={c.call_id} scores={c.scores} reasons={c.score_reasons} scriptScore={c.script_score} scriptFollowed={c.script_followed} steps={c.script_steps} neutral />
                       {(c.improvements ?? []).length > 0 && (
                         <div>
                           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Would have made it better</p>

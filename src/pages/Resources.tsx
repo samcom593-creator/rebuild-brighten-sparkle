@@ -75,7 +75,9 @@ export default function Resources() {
                 <div className="flex flex-wrap gap-2">
                   {item.links.map((l, i) => (
                     <Button key={l.to} asChild size="sm" variant={i === 0 ? "default" : "outline"} className={cn("min-h-10")}>
-                      <Link to={l.to}>{l.label} <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden /></Link>
+                      {l.external
+                        ? <a href={l.to}>{l.label} <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden /></a>
+                        : <Link to={l.to}>{l.label} <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden /></Link>}
                     </Button>
                   ))}
                 </div>

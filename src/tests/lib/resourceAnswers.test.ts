@@ -7,6 +7,10 @@ const app = readFileSync("src/App.tsx", "utf8");
 describe("Resources answers", () => {
   it("every link opens a real page", () => {
     for (const a of RESOURCE_ANSWERS) for (const l of a.links) {
+      if (l.external) {
+        expect(l.to, `${a.q} -> ${l.to}`).toMatch(/^(mailto:|https:\/\/)/);
+        continue;
+      }
       const path = l.to.split("?")[0];
       expect(app.includes(`path="${path}"`), `${a.q} -> ${l.to}`).toBe(true);
     }
@@ -35,6 +39,14 @@ describe("Resources answers", () => {
     const resources = readFileSync("src/pages/Resources.tsx", "utf8");
     expect(resources).toContain('{ label: "Get licensed", to: "/get-licensed" }');
     expect(resources).not.toContain('"/resources/licensing"');
+  });
+  it("turns an address the agent must email into a link, not plain text", () => {
+    for (const a of RESOURCE_ANSWERS) {
+      for (const email of a.a.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) {
+        expect(a.links.some((l) => l.external && l.to.startsWith(`mailto:${email}`)), `${a.q} -> ${email}`).toBe(true);
+      }
+    }
+    expect(readFileSync("src/pages/Resources.tsx", "utf8")).toContain("l.external");
   });
   it("never prints comp, commission levels or advance rates to agents", () => {
     // Directive 2 (2026-12-18): no comp, commission or advance-rate mechanics on agent screens.

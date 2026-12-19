@@ -6,7 +6,8 @@ export interface ResourceAnswer {
   topic: string;
   q: string;
   a: string;
-  links: Array<{ label: string; to: string }>;
+  /** external: a mailto: or https: target, rendered as a plain <a>, never as an in-app route. */
+  links: Array<{ label: string; to: string; external?: boolean }>;
 }
 
 export const RESOURCE_TOPICS = ["Start here", "Leads", "Selling", "Licensing + contracting", "Money", "Team"] as const;
@@ -48,7 +49,7 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
     links: [{ label: "Licensing steps", to: "/get-licensed" }] },
   { topic: "Licensing + contracting", q: "How do I move my Ethos contract to Galaxy?",
     a: "Email agents@getethos.com from the email you sign in to Ethos with. Subject: Reparenting Request. Say you're requesting to be reparented under MGN IMO, with your name and NPN. Name MGN IMO only, not Galaxy. CC Sam.",
-    links: [{ label: "Contracting profile", to: "/dashboard/contracting-profile" }] },
+    links: [{ label: "Email Ethos", to: "mailto:agents@getethos.com?subject=Reparenting%20Request", external: true }, { label: "Contracting profile", to: "/dashboard/contracting-profile" }] },
   { topic: "Licensing + contracting", q: "Where do I fill in my contracting details?",
     a: "On your contracting profile. Filling it in starts your contracts. Each carrier is checked off on your profile as it's done.",
     links: [{ label: "Contracting profile", to: "/dashboard/contracting-profile" }] },

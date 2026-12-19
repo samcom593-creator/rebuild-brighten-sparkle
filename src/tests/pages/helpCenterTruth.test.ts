@@ -26,4 +26,8 @@ describe("Help Center answers are true", () => {
     expect(app).toContain('path="/dashboard/awards"');
     expect(app).toContain('path="/dashboard/my-plaques"');
   });
+
+  it("links every destination instead of printing a raw path in the answer", () => {
+    for (const m of help.matchAll(/\ba: "([^"]*)"/g)) expect(m[1], m[1].slice(0, 60)).not.toMatch(/\/dashboard\//);
+  });
 });

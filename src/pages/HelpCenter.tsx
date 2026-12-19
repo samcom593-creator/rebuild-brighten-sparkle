@@ -29,7 +29,8 @@ const FAQ: FaqItem[] = [
     a: "Start with your contracting profile. The team uses your details to coordinate the MGN Agent Hub handoff and record verified carrier receipts.",
     links: [{ label: "Open contracting profile", to: "/dashboard/contracting-profile" }, { label: "Ask about a missing receipt", to: "/dashboard/help?tab=desk" }] },
   { category: "Getting Started", q: "What's the agent code on my profile?",
-    a: "Your agent code is your internal identifier across recruiting, contracting, production, and reporting. You can see it on /dashboard/profile." },
+    a: "Your agent code is your internal identifier across recruiting, contracting, production, and reporting. It's on your profile.",
+    links: [{ label: "Open my profile", to: "/dashboard/profile" }] },
 
   // Licensing
   { category: "Licensing", q: "How long does prelicensing take?",
@@ -43,7 +44,8 @@ const FAQ: FaqItem[] = [
 
   // Selling
   { category: "Selling", q: "What products do we sell most?",
-    a: "Final Expense (FE) is our top volume. Then Whole Life, IUL, Term, Annuity, Mortgage Protection, and supplemental health. Your Book of Business (/dashboard/production) lists every policy with its carrier." },
+    a: "Final Expense (FE) is our top volume. Then Whole Life, IUL, Term, Annuity, Mortgage Protection, and supplemental health. Your Book of Business lists every policy with its carrier.",
+    links: [{ label: "Open Book of Business", to: "/dashboard/production" }] },
   { category: "Selling", q: "What's the right script for an inbound call?",
     a: "Use the Inbound script. It's on your Scripts page under Inbound: open, fact find, close. Run it every time. The scripts work.",
     links: [{ label: "Open Scripts", to: "/dashboard/scripts" }] },
@@ -60,11 +62,13 @@ const FAQ: FaqItem[] = [
   { category: "Commission + Payouts", q: "What's a chargeback and how do I avoid them?",
     a: "If a policy lapses within the first 6-12 months, the carrier claws back the commission. To avoid: solid fact-finding + realistic budgeting + post-sale check-in calls at 30/60/90 days." },
   { category: "Commission + Payouts", q: "Where do I see my real numbers?",
-    a: "Open Finances (/dashboard/finances) for policies, commissions, payment dates, and rate details. Book of Business (/dashboard/production) keeps the production view, Leaderboard (/dashboard/leaderboard) shows your standing, and Home shows production for the dates you select." },
+    a: "Finances has your policies, commissions and payment dates. Book of Business keeps the production view, the Leaderboard shows today's board, and Home shows production for the dates you pick.",
+    links: [{ label: "Open Finances", to: "/dashboard/finances" }, { label: "Open Book of Business", to: "/dashboard/production" }, { label: "Open Leaderboard", to: "/dashboard/leaderboard" }] },
 
   // Carriers
   { category: "Carriers", q: "How do I request a carrier contract?",
-    a: "Complete your contracting profile at /dashboard/contracting-profile. Contracting itself happens in each carrier's own portal, and your team confirms each carrier on your profile as it is done. Submitting your profile does not mean carrier contracting is complete." },
+    a: "Complete your contracting profile. Contracting itself happens in each carrier's own portal, and your team checks off each carrier on your profile as it is done.",
+    links: [{ label: "Open contracting profile", to: "/dashboard/contracting-profile" }] },
   { category: "Carriers", q: "Which carrier is best for diabetic clients?",
     a: "Review the carrier’s current underwriting guide with your manager before quoting. Use Support Desk if you need help locating the guide.",
     links: [{ label: "Open Support Desk", to: "/dashboard/help?tab=desk" }] },

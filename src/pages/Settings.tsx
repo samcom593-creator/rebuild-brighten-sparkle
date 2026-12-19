@@ -142,7 +142,11 @@ function NotificationSettings() {
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Could not save preferences"),
   });
-  const items: Array<[keyof NotificationState, string, string]> = [["morning_huddle", "Morning huddle", "Daily priorities, meetings, recruiting opportunity, and money alert."], ["weekly_summary", "Weekly summary", "Production, recruiting, and retention recap."], ["deal_celebration", "Deal celebrations", "Notify me when business is submitted or issued."], ["achievement_alert", "Achievements", "Notify me when team milestones are reached."]];
+  // Every toggle here has a real reader (directive 3, 2026-12-19). morning_huddle: galaxy_checkin_today()
+  // (automatic check-in pop-up) and galaxy_operations.week_one_rhythm_tick() (new-hire huddle reminders).
+  // deal_celebration: galaxy_operations.first_deal_contacts(). weekly_summary and achievement_alert had no
+  // reader anywhere, so they are no longer shown; their columns are still saved unchanged.
+  const items: Array<[keyof NotificationState, string, string]> = [["morning_huddle", "Morning check-in and huddle reminders", "The morning check-in pop-up, and huddle reminders in your first week."], ["deal_celebration", "Deal celebrations", "Notify me when business is submitted or issued."]];
   const update = (key: keyof NotificationState, value: boolean) => { setPrefs((current) => ({ ...current, [key]: value })); setDirty(true); };
   if (read === "signed-out") return <div className="max-w-3xl"><QueryState status="error" label="notification preferences" error="Not signed in." /></div>;
   return <div className="max-w-3xl space-y-4">

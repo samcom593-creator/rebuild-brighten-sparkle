@@ -156,7 +156,7 @@ describe("DashboardToday", () => {
     expect(await screen.findByText("IG token expired")).toBeInTheDocument();
     expect(screen.getByText("high · $2,500 impact")).toBeInTheDocument();
     expect(await screen.findByText("$15,000 at risk")).toBeInTheDocument();
-    expect(screen.getByText("2 duplicate-charge flags · Unknown paid-and-stuck")).toBeInTheDocument();
+    expect(screen.getByText("2 duplicate-charge flags · Not recorded paid-and-stuck")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -209,7 +209,7 @@ describe("DashboardToday", () => {
 
     results.set("v_production_unified", ok([{ annual_premium: null }]));
     renderPage();
-    expect(await screen.findByText("ALP unknown")).toBeInTheDocument();
+    expect(await screen.findByText("ALP not recorded")).toBeInTheDocument();
     expect(screen.getByText("1 deal posted today, 1 without a premium amount")).toBeInTheDocument();
     expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
   });
@@ -270,6 +270,19 @@ describe("DashboardToday", () => {
 
     expect(await screen.findByText("$900 ALP")).toBeInTheDocument();
     expect(calls).toContainEqual({ table: "v_production_unified", method: "eq", args: ["agent_id", "agent-1"] });
+  });
+
+  it("an agent's Today page has no owner desk: no content queue, blockers, CFO snapshot or $0 (Sam 2026-12-18)", async () => {
+    allEmpty();
+    auth.current = { isAdmin: false, isVa: false, isVaManager: false };
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: false, error: null } as never);
+
+    renderPage();
+
+    expect(await screen.findByText("Your first deal today shows here")).toBeInTheDocument();
+    expect(screen.queryByText(/CONTENT|BLOCKED|FINANCES/)).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\$0|Unknown|at risk|duplicate-charge|paid-and-stuck|finance snapshot/i);
+    expect(calls.some((call) => ["social_bot_drafts", "social_bot_blockers", "v_cfo_snapshot"].includes(call.table))).toBe(false);
   });
 
   it("an agent with no agent record gets the identity message on REVENUE, never an endless loading block", async () => {

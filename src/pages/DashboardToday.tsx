@@ -68,14 +68,14 @@ function money(value: number | string | null | undefined): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(amount);
 }
 
-/** A count a successful read returned. A missing value reads as unknown, never as 0. */
+/** A count a successful read returned. A missing value reads as not recorded, never as 0. */
 function countLabel(value: number | null | undefined): string {
-  return value === null || value === undefined || Number.isNaN(Number(value)) ? "Unknown" : Number(value).toLocaleString();
+  return value === null || value === undefined || Number.isNaN(Number(value)) ? "Not recorded" : Number(value).toLocaleString();
 }
 
 /** The REVENUE headline. When no posted deal carries a premium the total is unknown, not $0. */
 function revenueTitle(summary: PostedPremiumSummary): string {
-  if (summary.deals > 0 && summary.unpriced === summary.deals) return "ALP unknown";
+  if (summary.deals > 0 && summary.unpriced === summary.deals) return "ALP not recorded";
   return `${money(summary.aop)} ALP`;
 }
 
@@ -187,8 +187,12 @@ export default function DashboardToday() {
     },
   });
 
+  // CONTENT, BLOCKED and FINANCES are the owner's desk (Sam's content queue, social bot blockers, the CFO
+  // snapshot). Sam 2026-12-18: an agent's Today page carries none of that vocabulary, so those reads and
+  // sections are for full-book readers only.
   const content = useQuery({
     queryKey: ["apex-today-content"],
+    enabled: seesAgency,
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -206,6 +210,7 @@ export default function DashboardToday() {
 
   const blockers = useQuery({
     queryKey: ["apex-today-blockers"],
+    enabled: seesAgency,
     refetchInterval: 300_000,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -222,6 +227,7 @@ export default function DashboardToday() {
 
   const finances = useQuery({
     queryKey: ["apex-today-finances"],
+    enabled: seesAgency,
     refetchInterval: 300_000,
     queryFn: async () => {
       // v_cfo_snapshot is one row for the owner login and no row for any other
@@ -313,16 +319,21 @@ export default function DashboardToday() {
         {(!seesAgency && identityGate(me, true)) || (
           <QueryState {...describeQuery(revenue)} label="today's production" onRetry={() => void revenue.refetch()} asOf={revenue.dataUpdatedAt}>
             {revenue.data && (
-              <ActionCard
-                href="/dashboard/leaderboard"
-                title={revenueTitle(revenue.data)}
-                detail={revenueDetail(revenue.data)}
-              />
+              !seesAgency && revenue.data.deals === 0 ? (
+                <ActionCard href="/dashboard/leaderboard" title="Your first deal today shows here" detail="Post it and it lands on the leaderboard." />
+              ) : (
+                <ActionCard
+                  href="/dashboard/leaderboard"
+                  title={revenueTitle(revenue.data)}
+                  detail={revenueDetail(revenue.data)}
+                />
+              )
             )}
           </QueryState>
         )}
       </Section>
 
+      {seesAgency ? <>
       <Section title="CONTENT" icon={<PlayCircle className="h-4 w-4 text-violet-500" />}>
         <QueryState
           {...describeQuery(content)}
@@ -376,6 +387,7 @@ export default function DashboardToday() {
           {finances.data && <FinanceCard snapshot={finances.data} />}
         </QueryState>
       </Section>
+      </> : null}
 
       <Section title="DONE" icon={<CheckCircle2 className="h-4 w-4 text-emerald-500" />} badge={tasks.isSuccess ? String(done.length) : undefined}>
         {identityGate(me, true) ?? (

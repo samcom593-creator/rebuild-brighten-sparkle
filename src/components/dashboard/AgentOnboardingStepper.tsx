@@ -208,7 +208,7 @@ function buildCompleteLaunchSteps(
     {
       key: "training",
       label: "Complete every onboarding module",
-      detail: training?.detail ?? `Finish the ${BRAND.shortName}, script, objections, dialer, pipeline, deal-posting, and underwriting modules.`,
+      detail: training?.detail ?? `Six short lessons: the ${BRAND.shortName} closer routine, the script, your first shift, the pipeline and quoting in Ethos.`,
       status: training?.status === "complete" ? "complete" : licensed ? "available" : "locked",
       action_label: training?.status === "complete" || !licensed ? null : "Resume training",
       action_url: training?.status === "complete" || !licensed ? null : TRAINING_ROUTES.fieldCourse,

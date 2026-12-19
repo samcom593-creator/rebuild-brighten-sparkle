@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { speechRecognitionSupported } from "@/lib/callLab/stt";
 import { cn } from "@/lib/utils";
+import { ScriptBody } from "@/components/scripts/ScriptBody";
 import { useCallLabSession, type SessionMeta } from "@/lib/callLab/useCallLabSession";
 import { STATE_COPY, isLiveState, type StampedEvent } from "@/lib/callLab/events";
 import { formatClock, type Snapshot } from "@/lib/callLab/format";
@@ -140,7 +141,7 @@ function ScriptPanel({ open, onToggle }: { open: boolean; onToggle: () => void }
         {q.isLoading && <Skeleton className="h-16" />}
         {q.isError && <p className="text-destructive">Scripts could not load. Close and reopen this panel to retry.</p>}
         {q.data?.length === 0 && <p className="text-muted-foreground">No scripts published yet.</p>}
-        {q.data?.map((s) => <div key={s.id}><p className="font-medium">{s.title}</p><p className="whitespace-pre-wrap text-muted-foreground">{s.body}</p></div>)}
+        {q.data?.map((s) => <div key={s.id}><p className="font-medium">{s.title}</p><ScriptBody body={s.body} compact /></div>)}
       </div>}
     </div>
   );

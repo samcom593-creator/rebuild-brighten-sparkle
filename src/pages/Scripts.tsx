@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { ScriptBody } from "@/components/scripts/ScriptBody";
 
 interface ScriptRow {
   id: string;
@@ -250,16 +251,16 @@ export default function Scripts() {
                       agent sees roughly the first eight lines and has to scroll a
                       tiny window through the whole call. Long scripts get room and
                       an expand control instead. */}
-                  <pre
+                  <div
                     className={cn(
-                      "text-12 text-foreground/85 whitespace-pre-wrap font-sans leading-relaxed bg-muted/30 rounded-md p-3 overflow-auto",
+                      "rounded-md bg-muted/30 p-3 overflow-auto",
                       s.body.length > 1500
-                        ? expandedId === s.id ? "max-h-[70vh]" : "max-h-96"
-                        : "max-h-48",
+                        ? expandedId === s.id ? "max-h-[75vh]" : "max-h-96"
+                        : "max-h-72",
                     )}
                   >
-                    {s.body}
-                  </pre>
+                    <ScriptBody body={s.body} compact={s.body.length <= 1500} />
+                  </div>
                   {s.body.length > 1500 && (
                     <Button
                       variant="ghost"

@@ -226,7 +226,10 @@ export function TeamList({
   );
   const nextCall = phoneHref(needsContact?.row.phone);
   const bookingLink = firstStepLinks.data?.call;
-  const teamBooking = bookingLink && /^https:\/\//i.test(bookingLink) ? bookingLink : null;
+  // builders-9: the team call is for licensed people (calls are booked only after the state
+  // exam), so the booking button follows the viewer's own license; everyone else gets help.
+  const viewerLicensed = Boolean(myAgentId) && members.some((m) => m.row.agent_id === myAgentId && m.row.license_status === "licensed");
+  const teamBooking = viewerLicensed && bookingLink && /^https:\/\//i.test(bookingLink) ? bookingLink : null;
 
   const tiles: ScoreTile[] = TEAM_TILE_LISTS.map((key) => ({
     label: teamListDef(key).label,
@@ -247,9 +250,11 @@ export function TeamList({
             <p className="mt-1 text-sm leading-5 text-muted-foreground">
               {meetingEnabled
                 ? needsContact
-                  ? "The next reachable person at risk is ready for a call."
+                  ? "The next person to reach is ready for a call."
                   : "Start with new hires and anyone waiting on a first sale."
-                : "Book time for training, getting into the field, or your first sale."}
+                : teamBooking
+                  ? "Book time for training, getting into the field, or your first sale."
+                  : "Questions about your next step? Our team is here to help."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -920,7 +925,7 @@ function HowItWorks() {
       <div className="space-y-2">
         <p className="font-semibold text-foreground">Drop-off risk</p>
         <p className="text-muted-foreground">
-          How long since anyone talked to them, weighted by their step. Getting licensed and No sale yet weigh most: a new agent nobody talks to is the one who disappears. Gone quiet weighs high. Selling weighs least, and a seller with a sale in the last 14 days is not at risk. Never talked to is the worst. Each row says why.
+          How long since anyone talked to them, weighted by their step. Getting licensed and No sale yet weigh most: a new agent nobody talks to is the one who disappears. Gone quiet weighs high. Selling weighs least, and a seller with a sale in the last 14 days is on track. People nobody has talked to yet come first. Each row says why.
         </p>
         <ul className="space-y-1 text-muted-foreground">
           <li><span className={cn("font-semibold", TONE_CLASS[dropOffTone("high")].text)}>High</span>: two weeks of silence, or never talked to, while getting licensed or waiting on a first sale. Three weeks when gone quiet.</li>
@@ -1017,7 +1022,7 @@ function EmptyList({ list, search, filters, factsState, profileState, onClearSea
   }
   const copy: Partial<Record<TeamListKey, { title: string; description: string; good: boolean }>> = {
     everyone: { title: "Nobody active on your team", description: "Inactive people and placeholder seats are under More lists.", good: false },
-    drop_off: { title: "Nobody is at risk of dropping off", description: "Everyone on the team has been talked to recently enough for where they are.", good: true },
+    drop_off: { title: "The whole team is in touch", description: "Everyone on the team has been talked to recently enough for where they are.", good: true },
     no_sale: { title: "Everyone licensed has a sale", description: "Nobody licensed is waiting on a first sale.", good: true },
     quiet: { title: "Nobody has gone quiet", description: "Everyone who sold before has a sale in the last 30 days.", good: true },
     licensing: { title: "Everyone is licensed", description: "Nobody on the team is still getting licensed.", good: true },

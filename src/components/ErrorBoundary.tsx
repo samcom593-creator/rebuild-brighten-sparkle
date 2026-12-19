@@ -24,8 +24,10 @@ interface State {
   hasError: boolean;
   error: Error | null;
   retryCount: number;
-  /** A stale-chunk error that this tab is reloading to fix: show "loading", not "went wrong". */
+  /** A stale-chunk error (a site update removed a page this tab still points at): never "went wrong". */
   recovering: boolean;
+  /** This tab is reloading itself to fix it. False inside the 2-minute cooldown, where only a press reloads. */
+  autoReload: boolean;
 }
 
 const MAX_RETRIES = 2;
@@ -36,12 +38,17 @@ export class ErrorBoundary extends Component<Props, State> {
     error: null,
     retryCount: 0,
     recovering: false,
+    autoReload: false,
   };
 
   public static getDerivedStateFromError(error: Error): Partial<State> {
     // Read-only checks: componentDidCatch starts the reload; this only picks which screen shows.
-    const recovering = isChunkLoadError(error) && (canRecoverFromChunkError() || isChunkRecoveryReloading());
-    return { hasError: true, error, recovering };
+    // 2026-12-19: a chunk error inside the cooldown used to fall through to "Something went wrong. We
+    // encountered an unexpected error." (14 rows, 5 people, after a recovery reload). It is still a site
+    // update, so it gets the update screen; only the action changes (a press instead of an automatic reload).
+    const recovering = isChunkLoadError(error);
+    const autoReload = recovering && (canRecoverFromChunkError() || isChunkRecoveryReloading());
+    return { hasError: true, error, recovering, autoReload };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -49,14 +56,16 @@ export class ErrorBoundary extends Component<Props, State> {
 
     // A stale-chunk error is logged either way, but tagged by what the person
     // actually saw: "[chunk-recovering]" means this tab reloaded itself and
-    // showed the loading screen; "[chunk-crash]" means the 2-minute recovery
-    // cooldown refused a second reload and "Something went wrong" was shown.
+    // showed the loading screen; "[chunk-cooldown]" means the 2-minute recovery
+    // cooldown refused a second automatic reload and "A newer version is ready"
+    // with a Load latest version button was shown. Before 2026-12-19 that second
+    // case showed "Something went wrong" and was tagged "[chunk-crash]".
     // Untagged, 406 rows over 2026-12-05..19 read as 406 crashes when 104 were.
     const chunk = isChunkLoadError(error);
-    const recovering = chunk && (canRecoverFromChunkError() || isChunkRecoveryReloading());
+    const autoReload = chunk && (canRecoverFromChunkError() || isChunkRecoveryReloading());
 
     // Fire-and-forget error logging
-    this.logErrorToDb(error, errorInfo, chunk ? (recovering ? "[chunk-recovering] " : "[chunk-crash] ") : "");
+    this.logErrorToDb(error, errorInfo, chunk ? (autoReload ? "[chunk-recovering] " : "[chunk-cooldown] ") : "");
     // Kept for the bug report form, which attaches it so the person never has to describe it.
     rememberError(error.message);
 
@@ -82,7 +91,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidUpdate(prev: Props) {
     if (this.state.hasError && prev.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false, error: null, retryCount: 0, recovering: false });
+      this.setState({ hasError: false, error: null, retryCount: 0, recovering: false, autoReload: false });
     }
   }
 
@@ -118,6 +127,24 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       if (this.props.silent) return null;
+      if (this.state.recovering && !this.state.autoReload) {
+        return (
+          <div className="min-h-[50vh] bg-background flex items-center justify-center p-4">
+            <div className="max-w-md w-full text-center space-y-4" role="status" aria-live="polite">
+              <RefreshCw className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
+              <h1 className="text-xl font-semibold text-foreground">A newer version is ready</h1>
+              <p className="text-muted-foreground">Load it to open this page on the latest version.</p>
+              <button
+                type="button"
+                onClick={this.handleReload}
+                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Load latest version
+              </button>
+            </div>
+          </div>
+        );
+      }
       if (this.state.recovering) {
         return (
           <div className="min-h-[50vh] bg-background flex items-center justify-center p-4">

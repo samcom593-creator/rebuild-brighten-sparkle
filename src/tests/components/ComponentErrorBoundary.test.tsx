@@ -16,8 +16,10 @@
  *   ✅ Accepts optional `name` prop without crashing
  *   ✅ Multiple children render when no error
  *
- *   ✅ A failing section stays contained, retries twice, then offers Retry
- *   ✅ A page removed by a site update asks for a reload, and says why during a call
+ *   ✅ A failing section stays contained, retries twice, then offers Try again
+ *   ✅ A page removed by a site update shows "Loading the latest version", and says why during a call
+ *   ✅ Inside the 2-minute cooldown it offers Load latest version, never an error card (2026-12-19)
+ *   ✅ The buttons do the full recovery reload, not window.location.reload() (2026-12-19)
  *   ✅ Moving to another page clears the failure
  */
 
@@ -25,7 +27,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ComponentErrorBoundary } from "@/components/ComponentErrorBoundary";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { recoverFromChunkError } from "@/lib/chunkRecovery";
+import { recoverFromChunkError, recoveryNavigation } from "@/lib/chunkRecovery";
 import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
 
 vi.mock("@/lib/chunkRecovery", async (original) => ({
@@ -116,16 +118,16 @@ describe("ComponentErrorBoundary — a failing section", () => {
   beforeEach(() => { vi.useFakeTimers(); vi.mocked(recoverFromChunkError).mockClear(); });
   afterEach(() => { vi.useRealTimers(); fail.error = null; });
 
-  it("is contained, then offers Retry after two tries", () => {
+  it("is contained, then offers Try again after two tries", () => {
     fail.error = new Error("bad data");
     render(page("/a"));
     expect(screen.getByText("rest of the app")).toBeInTheDocument();
     expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(500); });
     act(() => { vi.advanceTimersByTime(1000); });
-    expect(screen.getByText("This section encountered an error")).toBeInTheDocument();
+    expect(screen.getByText("This section did not load.")).toBeInTheDocument();
     fail.error = null;
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.getByText("section body")).toBeInTheDocument();
   });
 
@@ -137,20 +139,65 @@ describe("ComponentErrorBoundary — a failing section", () => {
     expect(screen.getByText("section body")).toBeInTheDocument();
   });
 
-  it("asks for the new version when a site update removed the page", () => {
+  it("loads the new version when a site update removed the page", () => {
     fail.error = new TypeError("Failed to fetch dynamically imported module: https://x.test/assets/MyTasks.js");
     render(page("/a"));
     expect(recoverFromChunkError).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("This page was updated. Reload to open it.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading the latest version");
+    expect(screen.getByRole("button", { name: "Reload now" })).toBeInTheDocument();
     expect(screen.getByText("rest of the app")).toBeInTheDocument();
   });
 
-  it("says to finish first while a call or save holds the reload", () => {
+  it("says it opens after the call while a call or save holds the reload", () => {
     const release = blockDeploymentRefreshWhile(() => true);
     fail.error = new Error("Unable to preload CSS for /assets/b.css");
     render(page("/a"));
     release();
-    expect(screen.getByText("This page was updated. Finish your call or save first, then reload.")).toBeInTheDocument();
+    expect(screen.getByText("This page was updated. It opens when your call or save ends.")).toBeInTheDocument();
+  });
+
+  // 2026-12-19: 99 of 389 stale-chunk rows were caught here; the card was red, said "error", and its Reload was a
+  // plain reload the service worker answered from the same stale page.
+  it("never shows an error card or a Retry for a site update", () => {
+    fail.error = new TypeError("Importing a module script failed.");
+    render(page("/a"));
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(screen.queryByText(/encountered an error|did not load|went wrong/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /retry|try again/i })).not.toBeInTheDocument();
+  });
+
+  it("offers Load latest version inside the reload cooldown, and the press does the full recovery", async () => {
+    const go = vi.spyOn(recoveryNavigation, "go").mockImplementation(() => {});
+    sessionStorage.setItem("apex.chunk-recovery.started-at", String(Date.now()));
+    fail.error = new TypeError("Cannot read properties of undefined (reading 'default')");
+    render(page("/a"));
+    expect(screen.getByText("A newer version is ready. Load it to open this page.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load latest version" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(go).toHaveBeenCalledOnce();
+    expect(new URL(go.mock.calls[0][0]).searchParams.get("_apex_refresh")).toBeTruthy();
+    sessionStorage.clear();
+  });
+
+  it("the root boundary shows the update screen, not the crash screen, inside the cooldown", async () => {
+    const go = vi.spyOn(recoveryNavigation, "go").mockImplementation(() => {});
+    sessionStorage.setItem("apex.chunk-recovery.started-at", String(Date.now()));
+    function Shell(): never { throw new TypeError("Failed to fetch dynamically imported module: https://x.test/assets/AuthenticatedShell.js"); }
+    render(<ErrorBoundary><Shell /></ErrorBoundary>);
+    act(() => { vi.advanceTimersByTime(3000); });
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+    expect(screen.getByText("A newer version is ready")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load latest version" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(go).toHaveBeenCalledOnce();
+    sessionStorage.clear();
+  });
+
+  it("the root boundary reloads by itself outside the cooldown", () => {
+    function Shell(): never { throw new TypeError("Importing a module script failed."); }
+    render(<ErrorBoundary><Shell /></ErrorBoundary>);
+    expect(screen.getByText("Loading the latest version")).toBeInTheDocument();
+    expect(recoverFromChunkError).toHaveBeenCalledTimes(1);
   });
 
   it("clears when the person moves to another page", () => {

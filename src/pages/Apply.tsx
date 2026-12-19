@@ -21,6 +21,7 @@ import { LICENSING_COST } from "@/lib/apexConfig";
 import { track } from "@/lib/analytics";
 import { createFieldProgressTracker } from "@/shared/telemetry/applyFieldProgress";
 import { createDebouncedWriter, type DebouncedWriter } from "@/shared/lib/debouncedWriter";
+import { ApplyIntro } from "@/pages/apply/ApplyIntro";
 import { QuickQualifyStep } from "@/pages/apply/QuickQualifyStep";
 import type { ApplySelectProps } from "@/pages/apply/ApplyRadixFields";
 import "./apply/application-funnel.css";
@@ -1086,6 +1087,12 @@ export default function Apply() {
         <h1 className="sr-only">Agent application form</h1>
         <div className="application-content">
           <>
+          {currentStep === 1 && (
+            <ApplyIntro
+              hasRecruiterLink={Boolean(referrerId) || (Boolean(refSlug) && !refLinkNotice)}
+              recruiterName={referrerId ? referrerName : null}
+            />
+          )}
           <div className="application-progress">
             <div className="application-progress-label">
               <span>Step {currentStep} of {activeSteps.length}</span>

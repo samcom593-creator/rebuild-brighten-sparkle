@@ -161,35 +161,37 @@ function escapeHtml(s: string): string {
 // second surface that would drift from it.
 function buildGetLicensedEmail(
   name: string,
-  bookingUrl: string | null,
+  // Kept for the call site's shape and ignored: before the state exam a hire gets written help only, never a
+  // call link or a call promise (Sam, 2026-12-18). Calls are for people who passed the exam or are licensed.
+  _bookingUrl: string | null,
 ): { subject: string; html: string; text: string } {
   const fn = escapeHtml(firstName(name));
   const licenseUrl = "https://galaxyfinancial.org/get-licensed";
-  const subject = "Step 1 — get your insurance licence";
+  const subject = "Step 1: get your insurance license";
 
   const text = [
     `Hey ${fn},`,
     ``,
-    `Welcome to Galaxy. One thing stands between you and writing business: your state licence.`,
+    `Welcome to Galaxy. Your first goal is your state insurance license, and it opens the door to writing business.`,
     ``,
-    `Start here — the walkthrough video and the course link: ${licenseUrl}`,
+    `Start here, with the walkthrough video and the course link: ${licenseUrl}`,
     ``,
     SPAM_NOTE_TEXT,
     ``,
-    `You do NOT need the Galaxy sales training yet. That unlocks the day your licence lands.`,
-    bookingUrl ? `Questions? Book a call any time: ${bookingUrl}` : `Questions? Reply here and your manager will get you on a call.`,
+    `You do not need the Galaxy sales training yet. It unlocks the day your license lands.`,
+    `Questions? Reply to this email and a manager answers you in writing.`,
     ``,
-    `Every step you take gets posted to the team — you'll see the whole floor moving with you.`,
+    `When you pass your exam, reply and tell us so your manager can set up your next step.`,
   ].join("\n");
 
   const html = `
   <p>Hey ${fn},</p>
-  <p>Welcome to Galaxy. One thing stands between you and writing business: <strong>your state licence</strong>.</p>
-  <p><a href="${escapeHtml(licenseUrl)}" style="display:inline-block;padding:12px 20px;background:#EDB81D;color:#0a0f1a;text-decoration:none;border-radius:6px;font-weight:600;">Start here — how to get licensed</a></p>
+  <p>Welcome to Galaxy. Your first goal is <strong>your state insurance license</strong>, and it opens the door to writing business.</p>
+  <p><a href="${escapeHtml(licenseUrl)}" style="display:inline-block;padding:12px 20px;background:#EDB81D;color:#0a0f1a;text-decoration:none;border-radius:6px;font-weight:600;">Start here: how to get licensed</a></p>
   ${SPAM_NOTE_HTML}
-  <p>You do <strong>not</strong> need the Galaxy sales training yet. That unlocks the day your licence lands.</p>
-  ${bookingUrl ? `<p><a href="${escapeHtml(bookingUrl)}">Questions? Book a call any time</a></p>` : `<p>Questions? Reply here and your manager will get you on a call.</p>`}
-  <p style="color:#666;font-size:13px;">Every step you take gets posted to the team — you'll see the whole floor moving with you.</p>`;
+  <p>You do not need the Galaxy sales training yet. It unlocks the day your license lands.</p>
+  <p>Questions? Reply to this email and a manager answers you in writing.</p>
+  <p>When you pass your exam, reply and tell us so your manager can set up your next step.</p>`;
 
   return { subject, html, text };
 }

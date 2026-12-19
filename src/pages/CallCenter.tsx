@@ -1887,10 +1887,6 @@ export default function CallCenter() {
                 const name = `${l.firstName} ${l.lastName ?? ""}`.trim() || "Unnamed";
                 const isLicensed = (l.licenseStatus ?? "").toLowerCase() === "licensed";
                 const hasPhone = !!l.phone;
-                const ageDays = Math.max(
-                  0,
-                  Math.floor((Date.now() - new Date(l.createdAt).getTime()) / (24 * 60 * 60 * 1000)),
-                );
                 return (
                   <button
                     key={l.id}
@@ -1912,9 +1908,6 @@ export default function CallCenter() {
                       </span>
                     </div>
                     <div className="mt-0.5 flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
-                      <span className="shrink-0">
-                        <span className="tabular-nums">{ageDays}d</span> old
-                      </span>
                       {hasPhone ? (
                         <span className="inline-flex shrink-0 items-center gap-1 text-emerald-600 dark:text-emerald-400">
                           <Phone className="h-3 w-3" /> phone
@@ -1928,9 +1921,6 @@ export default function CallCenter() {
                           <Mail className="h-3 w-3" /> email
                         </span>
                       )}
-                      <span className="min-w-0 truncate text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-                        {l.source === "aged_leads" ? "aged" : "applied"}
-                      </span>
                     </div>
                   </button>
                 );

@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ApplicationDetailSheet } from "@/components/dashboard/ApplicationDetailSheet";
 import { cn } from "@/lib/utils";
 import { APPLICATION_STATUS_OPTIONS, AGED_LEAD_STATUS_OPTIONS } from "@/lib/applicationStatus";
-import { formatDistanceToNow, format } from "date-fns";
+import { format } from "date-fns";
 import { CallCenterVoiceRecorder } from "./CallCenterVoiceRecorder";
 import { CallCenterStageSelector, type LicensingStage } from "./CallCenterStageSelector";
 import { LeadReassignButton } from "./LeadReassignButton";
@@ -200,18 +200,6 @@ export function CallCenterLeadCard({
                 whileHover={{ scale: 1.05 }}
                 className={cn(
                   "text-xs px-3 py-1 rounded-full font-medium",
-                  lead.source === "aged_leads"
-                    ? "bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30"
-                    : "bg-info/20 text-info border border-info/30"
-                )}
-              >
-                {lead.source === "aged_leads" ? "Aged Lead" : "New Applicant"}
-              </motion.span>
-              <motion.span
-                variants={badgeVariants}
-                whileHover={{ scale: 1.05 }}
-                className={cn(
-                  "text-xs px-3 py-1 rounded-full font-medium",
                   lead.licenseStatus === "licensed"
                     ? "bg-green-500/20 text-green-700 dark:text-green-400 border border-green-500/30"
                     : "bg-muted/60 text-muted-foreground border border-border"
@@ -291,14 +279,8 @@ export function CallCenterLeadCard({
               <Sparkles className="h-4 w-4 text-primary/60" />
             </motion.div>
 
-            {/* Time info - All three timestamps */}
+            {/* Contact history. When the lead came in is never shown (Sam, 2026-12-18: nobody sees how old a lead is). */}
             <motion.div variants={itemVariants} className="flex flex-col gap-1 text-sm mt-2">
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                <span>Lead Added:</span>
-                <span className="text-foreground">{format(new Date(lead.createdAt), "MMM d, yyyy 'at' h:mm a")}</span>
-                <span className="text-amber-500 text-xs ml-1">({formatDistanceToNow(new Date(lead.createdAt), { addSuffix: true })})</span>
-              </div>
               
               {lead.contactedAt && (
                 <div className="flex items-center gap-1.5 text-muted-foreground">

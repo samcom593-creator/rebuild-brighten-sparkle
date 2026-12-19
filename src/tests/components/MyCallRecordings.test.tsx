@@ -24,4 +24,11 @@ describe("My call recordings", () => {
     expect(screen.getByText("Private player saved")).toBeVisible();
     expect(rpc).toHaveBeenLastCalledWith("my_readymode_recordings", { p_published_only: true });
   });
+
+  it("an unlinked agent gets a working Support Desk link, and the copy says dialer", async () => {
+    rpc.mockImplementation(() => Promise.resolve({ data: { linked: false, calls: [] }, error: null }));
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MyCallRecordings /></MemoryRouter></QueryClientProvider>);
+    expect(await screen.findByText(/No dialer calls are linked to this account yet/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open Support Desk" })).toHaveAttribute("href", "/dashboard/help?tab=desk");
+  });
 });

@@ -8,6 +8,7 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { useAuth } from "@/hooks/useAuth";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
+import { DIALER, SUPPORT_DESK_PATH } from "@/lib/dialerBrand";
 
 const callTime = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Phoenix",
@@ -29,7 +30,7 @@ export function MyCallRecordings() {
   // Sam 12-08: no walls of rows. The newest eight show; the rest are one tap away.
   const [showAll, setShowAll] = useState(false);
   const recordings = useQuery({
-    queryKey: ["my-readymode-recordings", user?.id, publishedOnly],
+    queryKey: ["my-dialer-recordings", user?.id, publishedOnly],
     enabled: !!user && !isLoading,
     staleTime: 30_000,
     gcTime: 0,
@@ -61,8 +62,9 @@ export function MyCallRecordings() {
         <p role="alert">Your recordings could not be checked.</p>
         <Button size="sm" variant="outline" onClick={() => void recordings.refetch()}>Retry</Button>
       </div>}
-      {recordings.data && !recordings.data.linked && <p className="text-sm text-muted-foreground">No dialer calls are linked to this account yet. If you have dialed, open a ticket in Support Desk.</p>}
-      {recordings.data?.linked && recordings.data.calls.length === 0 && <p className="text-sm text-muted-foreground">{publishedOnly ? "No playable recordings are available for this account yet." : "No Call Logs have been imported for this account yet."}</p>}
+      {recordings.data && !recordings.data.linked && <p className="text-sm text-muted-foreground">No {DIALER} calls are linked to this account yet. If you have dialed, open a ticket and we will link them.{" "}
+        <Link className="font-medium text-primary underline" to={SUPPORT_DESK_PATH}>Open Support Desk</Link></p>}
+      {recordings.data?.linked && recordings.data.calls.length === 0 && <p className="text-sm text-muted-foreground">{publishedOnly ? "No playable recordings are available for this account yet." : "No calls have been imported for this account yet."}</p>}
       <ul className="divide-y divide-border" aria-label="Calls from your linked dialer account">
         {(showAll ? recordings.data?.calls : recordings.data?.calls.slice(0, 8))?.map((call) => (
           <li key={call.call_id} className="py-2.5 text-sm">

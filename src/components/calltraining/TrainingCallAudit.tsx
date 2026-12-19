@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { useAuth } from "@/hooks/useAuth";
@@ -8,6 +9,7 @@ import { looseSupabase } from "@/lib/looseSupabase";
 import { TrainingAssignmentCoverage, TrainingCallSources, TrainingLeadCallEvidence } from "@/components/calltraining/TrainingCallSources";
 import { TrainingScorecard, type ScorecardBenchmark, type ScorecardRow } from "@/components/calltraining/TrainingScorecard";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
+import { DIALER, DIALER_LABEL, SUPPORT_DESK_PATH } from "@/lib/dialerBrand";
 
 interface AuditRow extends ScorecardRow {
   unique_numbers: number;
@@ -50,7 +52,7 @@ function PersonalAudit({ row }: { row: AuditRow }) {
         </p>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <caption className="py-2 text-left font-medium">Readymode results</caption>
+            <caption className="py-2 text-left font-medium">{DIALER_LABEL.results}</caption>
             <thead className="text-muted-foreground"><tr><th>Result</th><th className="text-right">Calls</th><th className="text-right">Presentations</th></tr></thead>
             <tbody>
               {row.results?.map((result) => (
@@ -128,11 +130,11 @@ export function TrainingCallAudit() {
   const imported = report?.last_import_at ? new Date(report.last_import_at) : null;
 
   return (
-    <GlassCard className="space-y-5 p-4 sm:p-5" aria-label="Readymode call audit">
+    <GlassCard className="space-y-5 p-4 sm:p-5" aria-label="Call audit">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{showTeam ? "Agency performance" : "My performance"}</h2>
-          <p className="text-sm text-muted-foreground">A presentation is a Readymode call recorded at more than five minutes.</p>
+          <p className="text-sm text-muted-foreground">A presentation is a {DIALER} call recorded at more than five minutes.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {canView && <Button size="sm" variant="outline" onClick={() => setTeam(!team)}>{showTeam ? "My activity" : "All agents"}</Button>}
@@ -151,7 +153,7 @@ export function TrainingCallAudit() {
       {report && (
         <>
           <p className="text-xs text-muted-foreground">
-            {dateLabel(report.from_day)}–{dateLabel(report.through_day)} · Arizona time · Last Readymode import {imported ? imported.toLocaleString("en-US", { timeZone: "America/Phoenix", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unavailable"}
+            {dateLabel(report.from_day)}–{dateLabel(report.through_day)} · Arizona time · Last {DIALER} import {imported ? imported.toLocaleString("en-US", { timeZone: "America/Phoenix", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unavailable"}
           </p>
           {!showTeam && report.rows.length > 1 && (
             <label className="block text-sm font-medium">
@@ -166,7 +168,10 @@ export function TrainingCallAudit() {
             <TrainingScorecard rows={scorecardRows} team={showTeam} benchmark={leader ? report.benchmark : null} leader={leader}
               fromDay={report.from_day} throughDay={report.through_day} />
           ) : (
-            <p className="text-sm text-muted-foreground">{showTeam ? "No call logs in this date range." : "No calls are linked to your Galaxy account in this date range. If you dialed, ask your manager to check your Readymode login link."}</p>
+            <p className="text-sm text-muted-foreground">
+              {showTeam ? "No call logs in this date range." : <>No calls are linked to your Galaxy account in this date range. If you dialed, open a ticket and we will link your {DIALER} calls.{" "}
+                <Link className="font-medium text-primary underline" to={SUPPORT_DESK_PATH}>Open Support Desk</Link></>}
+            </p>
           )}
           <TrainingAssignmentCoverage days={days} team={showTeam} userId={user?.id} />
           {showTeam && scorecardRows.length > 0 && (

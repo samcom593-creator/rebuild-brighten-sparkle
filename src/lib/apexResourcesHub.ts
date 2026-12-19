@@ -152,6 +152,13 @@ export function hubCourseItems(course: HubCourseInfo): HubCourseItem[] {
   return course.modules.flatMap((m) => m.items);
 }
 
+/** The lesson a quiz covers: the nearest lesson before it, else the course's
+ *  first lesson; null (back to the course page) when the course has none. */
+export function hubReviewLessonId(items: HubCourseItem[], quizIndex: number): string | null {
+  const before = items.slice(0, Math.max(0, quizIndex)).reverse().find((it) => it.kind === "lesson");
+  return (before ?? items.find((it) => it.kind === "lesson"))?.id ?? null;
+}
+
 export function hubCourseCounts(course: HubCourseInfo): { lessons: number; quizzes: number } {
   const items = hubCourseItems(course);
   return {

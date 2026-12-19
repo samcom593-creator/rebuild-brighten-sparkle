@@ -30,6 +30,7 @@ import {
   HUB_EMBED_SANDBOX,
   HubCourseItem,
   hubCourseItems,
+  hubReviewLessonId,
   toHubEmbedUrl,
   useHubData,
 } from "@/lib/apexResourcesHub";
@@ -299,6 +300,7 @@ export default function TrainingHubCourse() {
             <HubQuiz
               key={activeItem.id}
               item={activeItem}
+              onReviewLesson={() => setActiveItemId(hubReviewLessonId(items, activeIndex))}
               savedAttempts={
                 progressRows.find((p) => p.item_id === activeItem.id)?.attempts ?? 0
               }
@@ -474,6 +476,29 @@ export default function TrainingHubCourse() {
   );
 }
 
+/* Out of tries is never a dead end (Sam, 2026-12-18): the agent gets the lesson
+   back and a real support desk. No reset is promised, because hub quizzes have
+   no manager reset path. */
+function QuizNextSteps({ onReviewLesson }: { onReviewLesson: () => void }) {
+  return (
+    <GlassCard className="space-y-3 p-6 text-sm">
+      <p>
+        You've taken all {MAX_QUIZ_ATTEMPTS} tries on this quiz. Rewatch the lesson to lock the material in, and
+        message support if you want help with it.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={onReviewLesson} className="gap-2">
+          <Play className="h-4 w-4" />
+          Review the lesson
+        </Button>
+        <Button asChild variant="outline">
+          <Link to="/dashboard/help?tab=desk">Message support</Link>
+        </Button>
+      </div>
+    </GlassCard>
+  );
+}
+
 /* ── Quiz adapter — maps hub quiz shape onto the existing CourseQuiz ── */
 
 function HubQuiz({
@@ -481,15 +506,19 @@ function HubQuiz({
   savedAttempts,
   previouslyPassed,
   onResult,
+  onReviewLesson,
 }: {
   item: HubCourseItem;
   /** Tries already recorded in hub_course_progress for this item. */
   savedAttempts: number;
   previouslyPassed: boolean;
   onResult: (score: number, passed: boolean) => Promise<unknown>;
+  onReviewLesson: () => void;
 }) {
   // Keep the result visible when the final attempt is saved in this session.
   const [exhaustedAtOpen] = useState(() => !previouslyPassed && savedAttempts >= MAX_QUIZ_ATTEMPTS);
+  // Live: true right after the last try is saved, so the next steps show under the result too.
+  const outOfTries = !previouslyPassed && savedAttempts >= MAX_QUIZ_ATTEMPTS;
   const questions: OnboardingQuestion[] = useMemo(
     () =>
       (item.questions ?? []).map((q, idx) => ({
@@ -512,25 +541,28 @@ function HubQuiz({
     );
   }
   if (exhaustedAtOpen) {
-    return <GlassCard className="p-6 text-sm">You've used all {MAX_QUIZ_ATTEMPTS} attempts for this quiz.</GlassCard>;
+    return <QuizNextSteps onReviewLesson={onReviewLesson} />;
   }
 
   return (
-    <CourseQuiz
-      questions={questions}
-      passThreshold={Math.round((item.pass ?? 0.8) * 100)}
-      attempts={savedAttempts}
-      onSubmit={async (_answers, score, passed) => {
-        // CourseQuiz keeps the answers available when the write fails.
-        try {
-          await onResult(score, passed);
-          return true;
-        } catch {
-          return false;
-        }
-      }}
-      onRetry={() => undefined}
-    />
+    <div className="space-y-4">
+      <CourseQuiz
+        questions={questions}
+        passThreshold={Math.round((item.pass ?? 0.8) * 100)}
+        attempts={savedAttempts}
+        onSubmit={async (_answers, score, passed) => {
+          // CourseQuiz keeps the answers available when the write fails.
+          try {
+            await onResult(score, passed);
+            return true;
+          } catch {
+            return false;
+          }
+        }}
+        onRetry={() => undefined}
+      />
+      {outOfTries && <QuizNextSteps onReviewLesson={onReviewLesson} />}
+    </div>
   );
 }
 

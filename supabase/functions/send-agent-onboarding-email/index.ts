@@ -67,7 +67,6 @@ interface QueueRow {
 interface Settings {
   resend_api_key: string | null;
   community_invite_url: string | null;
-  discord_invite_url: string | null;
   from_address: string;
   // Lane 3 (2026-08-26): onboarding-call booking link.
   onboarding_call_event_type_uri: string | null;
@@ -87,7 +86,6 @@ async function loadSettings(sb: any): Promise<Settings> {
     .select("key,value")
     .in("key", [
       "resend_api_key",
-      "discord_invite_url",
       "slack_community_invite_url",
       "onboarding_email_from_address",
       "onboarding_call_event_type_uri",
@@ -106,7 +104,6 @@ async function loadSettings(sb: any): Promise<Settings> {
   // Slack is the primary team app. Keep the legacy Discord setting only as a
   // fallback so an operator cannot strand a hire while settings are migrated.
   const slackRaw = map.get("slack_community_invite_url");
-  const discordRaw = map.get("discord_invite_url");
   // No Discord fallback: a missing Slack invite asks the hire to reply for the link instead of
   // pointing a "Join the APEX Slack" button at a Discord server.
   const communityRaw = slackRaw && slackRaw.trim().length > 0 ? slackRaw : null;
@@ -125,7 +122,6 @@ async function loadSettings(sb: any): Promise<Settings> {
   return {
     resend_api_key: envResend && envResend.length > 8 ? envResend : (map.get("resend_api_key") ?? null),
     community_invite_url: communityUrl,
-    discord_invite_url: discordRaw && discordRaw.trim().length > 0 ? discordRaw.trim() : null,
     from_address: fromAddr,
     onboarding_call_event_type_uri: eventTypeRaw && eventTypeRaw.trim().length > 0 ? eventTypeRaw.trim() : null,
     onboarding_call_scheduling_url: schedulingRaw && schedulingRaw.trim().length > 0 ? schedulingRaw.trim() : null,
@@ -206,8 +202,7 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   const trainingUrl = FIELD_COURSE_URL;
   const roadmapUrl = "https://galaxyfinancial.org/agent-portal";
   const slackUrl = settings.community_invite_url;
-  const discordUrl = settings.discord_invite_url;
-  const subject = "Your first steps at Galaxy: training videos, Slack, Discord, your onboarding video";
+  const subject = "Your first steps at Galaxy: training, Slack and your onboarding video";
 
   const linkOrAsk = (url: string | null, what: string) =>
     url ? url : `(reply to this email and I'll send you the ${what} link)`;
@@ -220,13 +215,12 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
     `You're on the team. Here is every first step with its link, in order. Do these today:`,
     ``,
     `Step 1 — Watch the training videos: ${trainingUrl}`,
-    `   Sign in with this email address. Go in order: onboarding, scripts, objections, ReadyMode, pipeline, deal posting, underwriting.`,
+    `   Sign in with this email address. Go in order: onboarding, scripts, objections, dialing, pipeline, deal posting, underwriting.`,
     `Step 2 — Join the team Slack: ${linkOrAsk(slackUrl, "Slack")}`,
-    `   Questions, contracting help and sales wins live there.`,
-    `Step 3 — Join the Discord: ${linkOrAsk(discordUrl, "Discord")}`,
-    `Step 4 — Watch your onboarding video: ${ONBOARDING_VIDEO_URL}`,
+    `   Ask for your onboarding lead in Slack if you have not met them yet. They can help with contracting and your first calling block.`,
+    `Step 3 — Watch your onboarding video: ${ONBOARDING_VIDEO_URL}`,
     `   Five minutes: where to sign in, when to show up and your first week.`,
-    `Step 5 — Open your roadmap: ${roadmapUrl}`,
+    `Step 4 — Open your roadmap: ${roadmapUrl}`,
     `   It shows your next unlocked action, and your scripts open once training is passed.`,
     ``,
     `Stuck on any step? Reply to this email. We move fast.`,
@@ -247,16 +241,14 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   <p>You're on the team. Here is every first step with its link, in order. Do these today:</p>
   <p style="margin-top:20px;"><strong>Step 1. Watch the training videos.</strong><br/>
   ${btn(trainingUrl, "Open the training videos", "#0a0a0a")}<br/>
-  <span style="color:#444;font-size:14px;">Sign in with this email address. Go in order: onboarding, scripts, objections, ReadyMode, pipeline, deal posting, underwriting.</span></p>
+  <span style="color:#444;font-size:14px;">Sign in with this email address. Go in order: onboarding, scripts, objections, dialing, pipeline, deal posting, underwriting.</span></p>
   <p style="margin-top:20px;"><strong>Step 2. Join the team Slack.</strong><br/>
   ${slackUrl ? btn(slackUrl, "Join the Galaxy Slack", "#4A154B") : ask("Slack")}<br/>
-  <span style="color:#444;font-size:14px;">Questions, contracting help and sales wins live there.</span></p>
-  <p style="margin-top:20px;"><strong>Step 3. Join the Discord.</strong><br/>
-  ${discordUrl ? btn(discordUrl, "Join the Discord", "#5865F2") : ask("Discord")}</p>
-  <p style="margin-top:20px;"><strong>Step 4. Watch your onboarding video.</strong><br/>
+  <span style="color:#444;font-size:14px;">Ask for your onboarding lead in Slack if you have not met them yet. They can help with contracting and your first calling block.</span></p>
+  <p style="margin-top:20px;"><strong>Step 3. Watch your onboarding video.</strong><br/>
   ${btn(ONBOARDING_VIDEO_URL, "Watch the onboarding video", "#0a0a0a")}<br/>
   <span style="color:#444;font-size:14px;">Five minutes: where to sign in, when to show up and your first week.</span></p>
-  <p style="margin-top:20px;"><strong>Step 5. Open your roadmap.</strong><br/>
+  <p style="margin-top:20px;"><strong>Step 4. Open your roadmap.</strong><br/>
   <a href="${escapeHtml(roadmapUrl)}">${escapeHtml(roadmapUrl)}</a><br/>
   <span style="color:#444;font-size:14px;">It shows your next unlocked action, and your scripts open once training is passed.</span></p>
   <p style="margin-top:24px;">Stuck on any step? Reply to this email. We move fast.</p>
@@ -357,8 +349,8 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
     ``,
     `Then do three things today:`,
     `1. Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.`,
-    `2. Join the team Slack and the Discord.`,
-    `3. Be in the Meeting room on Discord Monday at 10:00 AM Central.`,
+    `2. Join the team Slack for onboarding help.`,
+    `3. Join the Monday huddle in Slack #general at 10:00 AM Central.`,
     ``,
     `— Sam`,
     `Galaxy Financial`,
@@ -373,8 +365,8 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
   <p>Then do three things today:</p>
   <ol>
     <li>Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.</li>
-    <li>Join the team Slack and the Discord.</li>
-    <li>Be in the Meeting room on Discord Monday at 10:00 AM Central.</li>
+    <li>Join the team Slack for onboarding help.</li>
+    <li>Join the Monday huddle in Slack #general at 10:00 AM Central.</li>
   </ol>
   <p style="margin-top:24px;">— Sam<br/>Galaxy Financial</p>
 </body></html>`.trim();
@@ -813,7 +805,6 @@ serve(async (req: Request): Promise<Response> => {
         ...result,
         config: {
           community_invite_url_present: Boolean(settings.community_invite_url),
-          discord_invite_url_present: Boolean(settings.discord_invite_url),
           from_address: settings.from_address,
           reminder_cutoff_set: settings.reminder_cutoff_ms !== null,
         },

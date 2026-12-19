@@ -313,10 +313,7 @@ const handler = async (req: Request): Promise<Response> => {
                       💡 Good to know:
                     </p>
                     <ul style="color: #e0e0e0; font-size: 15px; line-height: 1.8; margin: 0; padding-left: 20px;">
-                      <li>✅ <strong>We cover licensing costs</strong> – no upfront payment</li>
-                      <li>✅ Takes about <strong>7 days</strong> to complete</li>
                       <li>✅ <strong>Full support</strong> from our team</li>
-                      <li>✅ Start at <strong>70% commission</strong> (up to 145%)</li>
                     </ul>
                   </td>
                 </tr>
@@ -328,9 +325,9 @@ const handler = async (req: Request): Promise<Response> => {
                     <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
                       <tr>
                         <td align="center" bgcolor="#f093fb" style="background-color: #f093fb; border-radius: 8px;">
-                          <a href="${SCHEDULING_LINKS.unlicensed}" 
+                          <a href="https://galaxyfinancial.org/get-licensed"
                              style="display: inline-block; width: 100%; color: #ffffff; text-decoration: none; padding: 16px 32px; font-size: 18px; font-weight: 600; text-align: center; box-sizing: border-box;" target="_blank">
-                            📞 Need Help? Schedule a Call
+                            Open the licensing guide
                           </a>
                         </td>
                       </tr>

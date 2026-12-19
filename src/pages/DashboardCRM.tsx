@@ -385,9 +385,12 @@ export default function DashboardCRM() {
         <DropdownMenuItem className="min-h-11" onClick={() => { void copyCheckInLink(); }}>
           <Link2 className="mr-2 h-4 w-4" aria-hidden /> Copy check-in link
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11" onClick={() => { void downloadAgentsCsv(); }}>
-          <Download className="mr-2 h-4 w-4" aria-hidden /> Download agents CSV
-        </DropdownMenuItem>
+        {/* crm_agents_export returns rows to the owner only, so only the owner gets the item (builders-8). */}
+        {isAdmin ? (
+          <DropdownMenuItem className="min-h-11" onClick={() => { void downloadAgentsCsv(); }}>
+            <Download className="mr-2 h-4 w-4" aria-hidden /> Download agents CSV
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem className="min-h-11" onClick={refreshAll}>
           <RefreshCw className="mr-2 h-4 w-4" aria-hidden /> Reload
         </DropdownMenuItem>

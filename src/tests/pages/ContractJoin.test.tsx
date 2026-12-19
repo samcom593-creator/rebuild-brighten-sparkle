@@ -72,7 +72,8 @@ describe("public contracting join receipts", () => {
     await mount(); fill(true); fireEvent.click(screen.getByLabelText("Yes, I need a release"));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(join).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText(/Which carriers/), { target: { value: "Ethos, AIG" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ethos" }));
+    fireEvent.change(screen.getByLabelText(/Another carrier/), { target: { value: "AIG" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByText("Request receipt: receipt-1");
     expect(join).toHaveBeenCalledWith("fixture-manager", expect.objectContaining({ needs_release: true, release_carriers: ["Ethos", "AIG"] }));

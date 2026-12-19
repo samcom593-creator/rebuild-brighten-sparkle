@@ -188,9 +188,9 @@ export default function TrainingHubCourse() {
               </Button>
             )}
             <Button asChild variant="outline" className="gap-2">
-              <Link to={`${TRAINING_ROUTES.home}?tab=courses`}>
+              <Link to={`${TRAINING_ROUTES.home}?tab=library`}>
                 <ArrowLeft className="h-4 w-4" />
-                Back to Training Hub
+                Back to Scripts &amp; guides
               </Link>
             </Button>
           </div>
@@ -346,11 +346,11 @@ export default function TrainingHubCourse() {
       <TrainingWorkspaceNav />
       <div className="pt-2">
         <Link
-          to={`${TRAINING_ROUTES.home}?tab=courses`}
+          to={`${TRAINING_ROUTES.home}?tab=library`}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Training Hub
+          Scripts &amp; guides
         </Link>
       </div>
 

@@ -19,6 +19,7 @@ import {
 import { GradientButton } from "@/components/ui/gradient-button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
+import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 
 /**
  * TrainingIndex — landing hub for licensed agents. Surfaces every
@@ -44,7 +45,7 @@ const DESTINATIONS = [
     // hand-harvested /resources/licensing highlight.
     title: "Training Hub (live)",
     subtitle: "Recorded trainings, courses, scripts, and PDFs — live from the Galaxy content library, with progress tracking.",
-    href: "/dashboard/training-hub",
+    href: TRAINING_ROUTES.home,
     icon: BookOpen,
     highlight: false,
     badge: "Courses · Recordings · Library",
@@ -62,7 +63,7 @@ const DESTINATIONS = [
   {
     title: "Annuity Training",
     subtitle: "Cross-sell annuities into your existing book. Full carrier walkthrough.",
-    href: "/dashboard/annuity-training",
+    href: TRAINING_ROUTES.annuities,
     icon: TrendingUp,
     highlight: false,
     badge: "Advanced",
@@ -79,41 +80,44 @@ const DESTINATIONS = [
   },
 ];
 
+// Each pick opens the library already filtered to that item (LibraryTab reads ?q=).
+const librarySearch = (query: string) => `${TRAINING_ROUTES.home}?tab=library&q=${encodeURIComponent(query)}`;
+
 const QUICK_PICKS = [
   {
-    title: "Galaxy Script 3.0 — Senior Benefits",
+    title: "Galaxy Script 3.0: Senior Benefits",
     kind: "Guide",
-    href: "/dashboard/training-hub?tab=library",
+    href: librarySearch("Senior Benefits"),
     icon: FileText,
   },
   {
-    title: "Galaxy Script — Veterans (VA Benefits)",
+    title: "Galaxy Script: Veterans (VA Benefits)",
     kind: "Guide",
-    href: "/dashboard/training-hub?tab=library",
+    href: librarySearch("Veterans"),
     icon: FileText,
   },
   {
     title: "Galaxy Agent Playbook",
     kind: "PDF",
-    href: "/dashboard/training-hub?tab=library",
+    href: librarySearch("Agent Playbook"),
     icon: FileText,
   },
   {
-    title: "Beating the Price Objection — Recorded Training",
+    title: "Beating the Price Objection: Recorded Training",
     kind: "Recording",
-    href: "/dashboard/training-hub?tab=recordings",
+    href: `${TRAINING_ROUTES.home}?tab=recordings`,
     icon: Headphones,
   },
   {
-    title: "The Long Game — Residual Income",
+    title: "The Long Game: Residual Income",
     kind: "PDF",
-    href: "/dashboard/training-hub?tab=library",
+    href: librarySearch("The Long Game"),
     icon: FileText,
   },
   {
     title: "Needs Analysis Quiz",
     kind: "PDF",
-    href: "/dashboard/training-hub?tab=library",
+    href: librarySearch("Needs Analysis Quiz"),
     icon: FileText,
   },
 ];
@@ -214,7 +218,7 @@ export default function TrainingIndex() {
             <div>
               <h2 className="text-xl font-bold">Quick picks</h2>
               <p className="text-sm text-muted-foreground">
-                The 6 resources agents open most.
+                Scripts, guides and trainings to start with.
               </p>
             </div>
           </div>

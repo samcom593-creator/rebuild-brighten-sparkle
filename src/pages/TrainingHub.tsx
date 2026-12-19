@@ -168,9 +168,9 @@ export default function TrainingHub() {
   // "team" is only a legal tab for a leader. A non-leader who lands on
   // ?tab=team falls back to their own path instead of an empty pane — the RPC
   // behind that view fails closed server-side, so this is only the UI half.
-  // "courses" was its own tab; courses now sit under My training, so old links land there.
+  // "courses" was its own tab; courses now render under Scripts & guides, so old links land there.
   const rawTab = searchParams.get("tab") || "";
-  const requestedTab = rawTab === "courses" ? "path" : rawTab;
+  const requestedTab = rawTab === "courses" ? "library" : rawTab;
   const legalTabs = ["personal", "path", "videos", "calls", "objections", "recordings", "library", "audit", ...(isLeader ? ["team"] : [])];
   const tab = (legalTabs.includes(requestedTab) ? requestedTab : "path") as HubTab;
   const { data, isLoading, isError, refetch, isRefetching } = useHubData(tab !== "personal" && tab !== "videos");

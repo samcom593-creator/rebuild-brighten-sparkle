@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Lock, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,37 +36,44 @@ export function FreeLeadsStatusCard({ agentId }: { agentId: string }) {
   if (isLoading) return <div className="h-28 animate-pulse rounded-xl bg-muted/30" />;
   if (!status?.reason) return null;
 
+  // Sam 2026-12-18: progress framing only, with no padlock badge and no zero-dollar headline.
+  // The server's reason text (which can read "not eligible") never reaches the card.
   const threshold = Math.max(1, Number(status.qualifying_threshold ?? 20_000));
   const alp = Math.max(0, Number(status.l30_alp ?? 0));
   const progress = Math.min(100, Math.round((alp / threshold) * 100));
+  const live = status.needed_for_qual !== null && status.needed_for_qual !== undefined;
+  const needed = Math.max(0, Number(status.needed_for_qual ?? 0));
+  const line = status.qualifies
+    ? alp >= threshold ? "Your production keeps free leads on. Keep writing." : "Free leads are on during your first 30 days live."
+    : !live ? "Free leads start once you are live."
+      : alp > 0 ? `Write $${money(needed)} more ALP in 30 days to unlock free leads.`
+        : `Your first posted policy starts your progress. $${money(threshold)} ALP in 30 days unlocks free leads.`;
 
   return (
     <Card className={status.qualifies ? "border-sky-500/50 bg-sky-500/5" : "border-border bg-card"}>
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2.5">
-            <div className={status.qualifies ? "rounded-lg bg-sky-500/20 p-2 text-sky-400" : "rounded-lg bg-muted p-2 text-muted-foreground"}>
-              {status.qualifies ? <Zap className="h-5 w-5 fill-current" /> : <Lock className="h-5 w-5" />}
+            <div className={status.qualifies ? "rounded-lg bg-sky-500/20 p-2 text-sky-400" : "rounded-lg bg-sky-500/10 p-2 text-sky-500"}>
+              <Zap className={status.qualifies ? "h-5 w-5 fill-current" : "h-5 w-5"} aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm font-bold text-foreground">Free Leads</h3>
-                <Badge variant="outline" className={status.qualifies
-                  ? "border-sky-500/50 bg-sky-500/10 text-sky-400"
-                  : "border-amber-500/30 bg-amber-500/10 text-amber-400"}>
-                  {status.qualifies ? "Active" : "Locked"}
-                </Badge>
+                {status.qualifies
+                  ? <Badge variant="outline" className="border-sky-500/50 bg-sky-500/10 text-sky-400">Active</Badge>
+                  : progress > 0 && <Badge variant="outline" className="border-sky-500/40 bg-sky-500/10 text-sky-500">{progress}% there</Badge>}
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{status.reason}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{line}</p>
             </div>
           </div>
-          <div className="shrink-0 text-right">
+          {alp > 0 && <div className="shrink-0 text-right">
             <p className="text-lg font-bold tabular-nums text-foreground">${money(alp)}</p>
-            <p className="text-[11px] text-muted-foreground">Trailing 30d ALP</p>
-          </div>
+            <p className="text-[11px] text-muted-foreground">ALP, last 30 days</p>
+          </div>}
         </div>
 
-        {!status.qualifies && (
+        {!status.qualifies && progress > 0 && (
           <div className="border-t border-border/60 pt-3">
             <div className="mb-1.5 flex justify-between text-xs">
               <span className="text-muted-foreground">Progress to ${money(threshold)}</span>
@@ -75,9 +82,6 @@ export function FreeLeadsStatusCard({ agentId }: { agentId: string }) {
             <div className="h-2 overflow-hidden rounded-full bg-muted">
               <div className="h-full rounded-full bg-sky-500 transition-all" style={{ width: `${progress}%` }} />
             </div>
-            <p className="mt-1.5 text-[12px] text-sky-400">
-              Write ${money(status.needed_for_qual)} more in ALP to unlock weekly lead drops.
-            </p>
           </div>
         )}
       </CardContent>

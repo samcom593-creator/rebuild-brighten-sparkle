@@ -41,34 +41,73 @@ async function getAudit(days: number, team: boolean) {
   return data;
 }
 
-function PersonalAudit({ row }: { row: AuditRow }) {
+/**
+ * The daily records under an agent's own scorecard. A leader keeps the full disposition table and the phone-data
+ * diagnostic. An agent sees only what they did: no results table (that is where Not Available, Do Not Call and Gave
+ * up live), no data-gap clause, zero cells left blank, and a Presentations or Sales column only once it has one
+ * (Sam 2026-12-18).
+ */
+function PersonalAudit({ row, leader }: { row: AuditRow; leader: boolean }) {
+  const days = row.days ?? [];
+  const cell = (n: number) => (leader || n > 0 ? count(n) : "");
+  const showPresentations = leader || days.some((day) => day.presentations > 0);
+  const showSales = leader || days.some((day) => day.sales > 0);
+  const summary = leader
+    ? [
+        `${row.active_days} dialing days`,
+        `${count(row.unique_numbers)} unique numbers`,
+        `Average call length ${length(row.avg_recorded_seconds)} across ${count(row.numeric_durations)} timed calls`,
+        `Average presentation ${length(row.avg_presentation_seconds)}`,
+        ...(row.missing_phone > 0 ? [`Phone data unavailable for ${count(row.missing_phone)} calls`] : []),
+      ]
+    : [
+        ...(row.active_days > 0 ? [`${row.active_days} dialing day${row.active_days === 1 ? "" : "s"}`] : []),
+        ...(row.unique_numbers > 0 ? [`${count(row.unique_numbers)} unique numbers`] : []),
+        ...(row.avg_recorded_seconds !== null && row.numeric_durations > 0
+          ? [`Average call length ${length(row.avg_recorded_seconds)} across ${count(row.numeric_durations)} timed calls`] : []),
+        ...(row.avg_presentation_seconds !== null ? [`Average presentation ${length(row.avg_presentation_seconds)}`] : []),
+      ];
+  if (!leader && days.length === 0 && summary.length === 0) return null;
   return (
     <div className="space-y-4">
       <details className="rounded-lg border p-3">
-        <summary className="cursor-pointer text-sm font-medium">Call results and daily records</summary>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {row.active_days} dialing days · {count(row.unique_numbers)} unique numbers · Average call length {length(row.avg_recorded_seconds)} across {count(row.numeric_durations)} timed calls · Average presentation {length(row.avg_presentation_seconds)}
-          {row.missing_phone > 0 && ` · Phone data unavailable for ${count(row.missing_phone)} calls`}
-        </p>
+        <summary className="cursor-pointer text-sm font-medium">{leader ? "Call results and daily records" : "Your dialing days"}</summary>
+        {summary.length > 0 && <p className="mt-2 text-xs text-muted-foreground">{summary.join(" · ")}</p>}
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <caption className="py-2 text-left font-medium">{DIALER_LABEL.results}</caption>
-            <thead className="text-muted-foreground"><tr><th>Result</th><th className="text-right">Calls</th><th className="text-right">Presentations</th></tr></thead>
-            <tbody>
-              {row.results?.map((result) => (
-                <tr key={result.result} className="border-t"><td className="py-1">{dispositionLabel(result.result)}</td><td className="text-right">{count(result.calls)}</td><td className="text-right">{count(result.presentations)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-          <table className="mt-4 w-full text-left text-sm">
-            <caption className="py-2 text-left font-medium">Dialing days</caption>
-            <thead className="text-muted-foreground"><tr><th>Date</th><th className="text-right">Calls</th><th className="text-right">Unique numbers</th><th className="text-right">Presentations</th><th className="text-right">Sales</th></tr></thead>
-            <tbody>
-              {row.days?.map((day) => (
-                <tr key={day.day} className="border-t"><td className="whitespace-nowrap py-1">{dateLabel(day.day)}</td><td className="text-right">{count(day.calls)}</td><td className="text-right">{count(day.unique_numbers)}</td><td className="text-right">{count(day.presentations)}</td><td className="text-right">{count(day.sales)}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          {leader && (
+            <table className="mb-4 w-full text-left text-sm">
+              <caption className="py-2 text-left font-medium">{DIALER_LABEL.results}</caption>
+              <thead className="text-muted-foreground"><tr><th>Result</th><th className="text-right">Calls</th><th className="text-right">Presentations</th></tr></thead>
+              <tbody>
+                {row.results?.map((result) => (
+                  <tr key={result.result} className="border-t"><td className="py-1">{dispositionLabel(result.result)}</td><td className="text-right">{count(result.calls)}</td><td className="text-right">{count(result.presentations)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {days.length > 0 && (
+            <table className="w-full text-left text-sm">
+              <caption className="py-2 text-left font-medium">Dialing days</caption>
+              <thead className="text-muted-foreground">
+                <tr>
+                  <th>Date</th><th className="text-right">Calls</th><th className="text-right">Unique numbers</th>
+                  {showPresentations && <th className="text-right">Presentations</th>}
+                  {showSales && <th className="text-right">Sales</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {days.map((day) => (
+                  <tr key={day.day} className="border-t">
+                    <td className="whitespace-nowrap py-1">{dateLabel(day.day)}</td>
+                    <td className="text-right">{cell(day.calls)}</td>
+                    <td className="text-right">{cell(day.unique_numbers)}</td>
+                    {showPresentations && <td className="text-right">{cell(day.presentations)}</td>}
+                    {showSales && <td className="text-right">{cell(day.sales)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </details>
     </div>
@@ -180,7 +219,7 @@ export function TrainingCallAudit() {
               <TeamAudit rows={scorecardRows} />
             </details>
           )}
-          {!showTeam && personal && <PersonalAudit row={personal} />}
+          {!showTeam && personal && <PersonalAudit row={personal} leader={leader} />}
           <TrainingCallSources days={days} team={showTeam} userId={user?.id} leader={leader} />
           {leader && (
             <details className="space-y-3 rounded-xl border p-3">

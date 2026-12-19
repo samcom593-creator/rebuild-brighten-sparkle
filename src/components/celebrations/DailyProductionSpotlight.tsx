@@ -5,6 +5,7 @@ import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { ProductionSpotlightSequence, type ProductionSpotlight } from "./ProductionSpotlightSequence";
 import { hasSeenProductionIntro, productionIntroVisit, rememberProductionIntro } from "./productionSpotlightSeen";
+import { loadWeeklySpotlight } from "./weeklyProductionSpotlight";
 
 type Spotlight = ProductionSpotlight & { show_on: string };
 export function DailyProductionSpotlight({ fallback = null }: { fallback?: ReactNode } = {}) {
@@ -21,6 +22,10 @@ export function DailyProductionSpotlight({ fallback = null }: { fallback?: React
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async () => {
+      // Sam, 2026-12-07: Mondays open on last week's board and the Top Producer of the Week, read from the weekly
+      // plaques. Until those plaques are final the daily board shows, as on every other day.
+      const weekly = await loadWeeklySpotlight(today);
+      if (weekly) return { ...weekly, show_on: today };
       const { data, error } = await looseSupabase.rpc<Spotlight>("get_daily_production_spotlight");
       if (error) throw error;
       return data;

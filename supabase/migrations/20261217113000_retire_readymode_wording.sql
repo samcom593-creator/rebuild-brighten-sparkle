@@ -131,7 +131,7 @@ begin
 
   select value into v_slack_url from public.system_settings where key = 'slack_community_invite_url';
   select value into v_call_url from public.system_settings where key = 'onboarding_call_scheduling_url';
-  v_slack_url := coalesce(nullif(trim(v_slack_url), ''), 'https://apex-financial.org/dashboard/community');
+  v_slack_url := coalesce(nullif(trim(v_slack_url), ''), 'https://galaxyfinancial.org/dashboard/community');
   v_call_url := coalesce(nullif(trim(v_call_url), ''), 'https://galaxyfinancial.org/booking/onboarding-call');
 
   v_steps := v_steps || jsonb_build_array(jsonb_build_object(

@@ -6,7 +6,7 @@ import { useRolePreview } from "@/hooks/useRolePreview";
 import { isDemoMode, subscribeDemoMode } from "@/lib/demoMode";
 import {
   HYPE_MESSAGE_MS, HYPE_POLL_MS, HYPE_REPLAY_MS, PHASE_COPY, compactMoney, eventKey, eventLine,
-  hypePhase, progressPct, readHypeBar, type HypeEvent, type HypePhase,
+  hypePhase, myGoalsLine, progressPct, readHypeBar, type HypeEvent, type HypePhase,
 } from "@/lib/hypeBar";
 import "./hype-bar.css";
 
@@ -77,6 +77,7 @@ export default function HypeBar() {
   if (!enabled || !data) return null;
   const pct = progressPct(data);
   const hit = pct >= 100;
+  const goalsLine = myGoalsLine(data.mine);
   return (
     <div className={`hype-bar hype-bar--${phase}${hit ? " hype-bar--hit" : ""}`} role="status" aria-live="polite">
       <span className="hype-bar__live" aria-hidden="true">{phase === "urgent" ? "Last call" : phase === "lunch" ? "Close" : "Live"}</span>
@@ -88,10 +89,8 @@ export default function HypeBar() {
             </span>
           : <span className="hype-bar__copy">{PHASE_COPY[phase]}</span>}
       </div>
-      {data.mine && (
-        <span className="hype-bar__mine" title="Your goals today">
-          Today: {compactMoney(data.mine.ap)} · {data.mine.referrals} ref · {data.mine.hires} hire{data.mine.hires === 1 ? "" : "s"}
-        </span>
+      {goalsLine && (
+        <span className="hype-bar__mine" title="Your goals today">{goalsLine}</span>
       )}
       <div className="hype-bar__goal" aria-label={`Team ${compactMoney(data.progress)} of ${compactMoney(data.goal)} today`}>
         <span className="hype-bar__amount">{compactMoney(data.progress)}<small> / {compactMoney(data.goal)}</small></span>

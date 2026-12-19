@@ -3,14 +3,14 @@
 // selling day in Eastern time, and the team bar moves toward the daily goal.
 // The server returns the bar's numbers already in their shown form.
 
-export type HypePhase = "off" | "morning" | "lunch" | "push" | "urgent";
+export type HypePhase = "off" | "morning" | "lunch" | "push" | "urgent" | "weekend";
 export type HypeEvent = { k: "deal" | "hire" | "lead"; name: string; n: number; at: string | null };
 export type HypeBarData = {
   progress: number;
   goal: number;
   deals: number;
   events: HypeEvent[];
-  mine: { ap: number; referrals: number; hires: number } | null;
+  mine: { ap: number; referrals: number; hires: number; study?: number } | null;
 };
 
 /** How long each name stays on screen (Sam: 3–4 seconds). */
@@ -29,10 +29,21 @@ export function easternHour(now: Date = new Date()): number {
   return (hour % 24) + minute / 60;
 }
 
-/** 8 AM–1 PM momentum, 1–3 PM lunch closing window, 3–7 PM push, 7–11 PM last call. */
+/** Day of week in New York, 0 = Sunday. */
+function easternDow(now: Date): number {
+  const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(now);
+  return Math.max(0, ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(wd));
+}
+
+/**
+ * 8 AM–1 PM momentum, 1–3 PM lunch closing window, 3–7 PM push, 7–11 PM last call.
+ * Saturday and Sunday read as the weekend (2026-12-19: "Monday sets the week" was showing on Saturdays).
+ */
 export function hypePhase(now: Date = new Date()): HypePhase {
   const h = easternHour(now);
   if (h < 8 || h >= 23) return "off";
+  const dow = easternDow(now);
+  if (dow === 0 || dow === 6) return "weekend";
   if (h < 13) return "morning";
   if (h < 15) return "lunch";
   if (h < 19) return "push";
@@ -44,7 +55,22 @@ export const PHASE_COPY: Record<Exclude<HypePhase, "off">, string> = {
   lunch: "Closing window. People are on lunch, start closing",
   push: "Afternoon push. Stack the next deal",
   urgent: "Last call. Who gets the last deal of the day?",
+  weekend: "Weekend power hour, at your own pace: one lesson and a dial block",
 };
+
+/**
+ * The "Today:" goals chip, positive-only (directive 2): a goal of 0 is left out, never shown as $0,
+ * and nothing renders when every goal is 0.
+ */
+export function myGoalsLine(mine: HypeBarData["mine"]): string | null {
+  if (!mine) return null;
+  const parts: string[] = [];
+  if (mine.ap > 0) parts.push(compactMoney(mine.ap));
+  if (mine.referrals > 0) parts.push(`${mine.referrals} ref`);
+  if (mine.hires > 0) parts.push(`${mine.hires} hire${mine.hires === 1 ? "" : "s"}`);
+  if ((mine.study ?? 0) > 0) parts.push(`${mine.study} min study`);
+  return parts.length ? `Today: ${parts.join(" · ")}` : null;
+}
 
 export function eventLine(e: HypeEvent): string {
   const n = Math.max(1, Math.round(e.n || 1));
@@ -84,7 +110,7 @@ export function readHypeBar(raw: unknown): HypeBarData | null {
   }) : [];
   const m = r.mine as Record<string, unknown> | null | undefined;
   const mine = m && typeof m === "object" && Number.isFinite(Number(m.ap))
-    ? { ap: Number(m.ap), referrals: Number(m.referrals) || 0, hires: Number(m.hires) || 0 } : null;
+    ? { ap: Number(m.ap), referrals: Number(m.referrals) || 0, hires: Number(m.hires) || 0, study: Number(m.study) || 0 } : null;
   return { progress, goal, deals: Number.isFinite(deals) ? deals : 0, events, mine };
 }
 

@@ -9,7 +9,7 @@
  * paid up front plus later months. The word "advance" is fine everywhere now; its LENGTH still never reaches an
  * agent or the top board.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { MoneyBoardView } from "@/components/finances/MoneyBoard";
@@ -41,7 +41,7 @@ const OWNER_ROWS = [
 ];
 const OWNER_RECENT = [{ d: "2026-12-01", kind: "direct", seller: "a", via: null, client: "Jordan Miles", carrier: "Ethos", ap: 1200, rate: 125, amount: 1125, state: "paid" }];
 
-const mount = (data: MoneyBoardData) => render(<MemoryRouter><MoneyBoardView data={data} /></MemoryRouter>);
+const mount = (data: MoneyBoardData, full?: boolean) => render(<MemoryRouter><MoneyBoardView data={data} full={full} /></MemoryRouter>);
 const page = () => document.body.textContent ?? "";
 /** Anything that would tell a reader the advance length. (A bare "11/12" is a date on the day chart.) */
 const ADVANCE = /×\s*\d+\s*\/\s*12|of 12 months|\d+-month|\d+-mo\b|months? \d+ to 12/i;
@@ -54,8 +54,8 @@ describe("money board for an agent", () => {
       fireEvent.click(screen.getByRole("button", { name: view }));
       expect(page()).not.toMatch(ADVANCE);
     }
-    fireEvent.click(screen.getByRole("button", { name: "After chargebacks" }));
-    expect(page()).not.toMatch(ADVANCE);
+    // Agents have no "after chargebacks" view (Sam 2026-12-18), so there is no switch to press.
+    expect(screen.queryByRole("button", { name: "After chargebacks" })).not.toBeInTheDocument();
   });
 
   it("headlines the full first year with the advance in small print under it", () => {
@@ -79,7 +79,36 @@ describe("money board for an agent", () => {
     expect(latest.getByText("12/1 · Ethos · $1,200 premium")).toBeInTheDocument();
     expect(latest.getByText("+$960")).toBeInTheDocument();
     expect(latest.getByText("Advance $480")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Overrides" })).getByText("$2,000 premium · 1 deal · you keep 20%")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Overrides" })).getByText("$2,000 premium · 1 deal · your override")).toBeInTheDocument();
+  });
+
+  it("shows an agent gains only: no contract percent, no chargeback or loss tiles, no lost rows, no $0 (Sam 2026-12-18)", () => {
+    const lost = { d: "2026-12-02", kind: "direct", seller: "a", via: null, client: "Casey Lost", carrier: "Ethos", ap: 900, rate: 80, amount: 360, state: "lost" };
+    mount(board({}, [...AGENT_ROWS, ["2026-12-04", "cb_direct", "a", null, 1, 1200, 80, 240]], [...AGENT_RECENT, lost]));
+    const text = page();
+    expect(text).not.toMatch(/\d+% contract|you keep \d+%|your \d+%|at your \d+%/i);
+    expect(text).toMatch(/Ethos Level 16/);
+    expect(screen.queryByText("Chargebacks")).not.toBeInTheDocument();
+    expect(screen.queryByText("Chargeback balance")).not.toBeInTheDocument();
+    expect(text).not.toMatch(/Left on the table|Charged back|at risk|about to lapse|Policies shown lost/i);
+    expect(screen.queryByText("Casey Lost")).not.toBeInTheDocument();
+    expect(document.querySelector(".money-board--down, .money-chart--down, .money-tile--red, .money-panel__total--red")).toBeNull();
+    expect(page()).not.toMatch(/\$0(?![\d,.])/);
+  });
+
+  it("gives an agent with policies to save one action, never the risk breakdown", () => {
+    const onViewPolicies = vi.fn();
+    render(<MemoryRouter><MoneyBoardView data={board({}, AGENT_ROWS, AGENT_RECENT)} onViewPolicies={onViewPolicies}
+      extras={{ ok: true, chargebacks: { outstanding: 500, outstanding_count: 1, covered: 0, covered_count: 0 }, at_risk: { lapse_pending: 1, exposure: 900 }, deals: { pending: 2, at_risk: 1, active: 5, lapsed: 1, pending_ap: 2400 } }} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("button", { name: /Policies to save/ }));
+    expect(onViewPolicies).toHaveBeenCalledTimes(1);
+    expect(page()).not.toMatch(/Chargeback balance|outstanding|about to lapse|\d+ at risk/i);
+  });
+
+  it("shows a brand-new agent a dash, never $0", () => {
+    mount(board({}, []));
+    expect(page()).not.toMatch(/\$0(?![\d,.])/);
+    expect(screen.getByText("Your first posted deal lands here with its first year and its advance.")).toBeInTheDocument();
   });
 
   it("keeps the referral lane free of it too", () => {
@@ -193,8 +222,8 @@ describe("on pace for", () => {
     expect(pace.getByTestId("money-pace-advance")).toHaveTextContent("Advance $4,998");
   });
 
-  it("follows the Earned / After chargebacks switch and reads out any day", () => {
-    mount(board({}, [...AGENT_ROWS, ["2026-12-04", "cb_direct", "a", null, 1, 1200, 80, 240]], AGENT_RECENT));
+  it("follows the Earned / After chargebacks switch for a full reader and reads out any day", () => {
+    mount(board({}, [...AGENT_ROWS, ["2026-12-04", "cb_direct", "a", null, 1, 1200, 80, 240]], AGENT_RECENT), true);
     const pace = within(screen.getByRole("region", { name: "On pace for" }));
     expect(pace.getByText("in December 2026")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "After chargebacks" }));

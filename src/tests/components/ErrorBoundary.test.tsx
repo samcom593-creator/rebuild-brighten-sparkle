@@ -20,6 +20,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, fireEvent } from "@testing-library/react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { supabase } from "@/integrations/supabase/client";
+import { recoveryNavigation } from "@/lib/chunkRecovery";
 
 function BombComponent({ shouldThrow = false }: { shouldThrow?: boolean }) {
   if (shouldThrow) throw new Error("Test render error");
@@ -167,5 +168,21 @@ describe("ErrorBoundary — action buttons", () => {
     const refreshBtn = screen.getByRole("button", { name: /refresh page/i });
     fireEvent.click(refreshBtn);
     expect(reloadMock).toHaveBeenCalled();
+  });
+
+  // 2026-12-19: window.location.reload() was answered by the service worker from the same stale page.
+  it("Refresh Page opens a fresh, marked copy of the page when no handler is given", async () => {
+    const go = vi.spyOn(recoveryNavigation, "go").mockImplementation(() => {});
+    render(
+      <ErrorBoundary>
+        <AlwaysBomb />
+      </ErrorBoundary>
+    );
+    act(() => { vi.advanceTimersByTime(2000); });
+    fireEvent.click(screen.getByRole("button", { name: /refresh page/i }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+    expect(go).toHaveBeenCalledOnce();
+    expect(new URL(go.mock.calls[0][0]).searchParams.get("_apex_refresh")).toBeTruthy();
+    go.mockRestore();
   });
 });

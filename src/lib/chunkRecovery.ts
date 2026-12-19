@@ -1,4 +1,4 @@
-import { deploymentRefreshBlocked, requestDeploymentRefresh } from "./deploymentRefresh";
+import { deploymentRefreshBlocked, requestDeploymentRefresh, settleWithin } from "./deploymentRefresh";
 
 const RECOVERY_KEY = "apex.chunk-recovery.started-at";
 const RECOVERY_QUERY = "_apex_refresh";
@@ -30,6 +30,37 @@ export function isChunkLoadError(error: unknown): boolean {
   return CHUNK_ERROR_PATTERN.test(message);
 }
 
+/** Unregister the stale worker and drop the caches Galaxy owns. Auth and drafts live elsewhere and stay. */
+async function clearStaleShell(): Promise<void> {
+  if ("serviceWorker" in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.allSettled(registrations.map((registration) => registration.unregister()));
+  }
+  if ("caches" in window) {
+    const cacheNames = await window.caches.keys();
+    const ownedCaches = cacheNames.filter((name) => /apex|workbox-precache|supabase-rest/i.test(name));
+    await Promise.allSettled(ownedCaches.map((name) => window.caches.delete(name)));
+  }
+}
+
+/** The page swap itself. An object so tests can watch it (jsdom will not let window.location be stubbed). */
+export const recoveryNavigation = {
+  go(url: string) {
+    window.location.replace(url);
+  },
+};
+
+/**
+ * Open the current route again, marked with _apex_refresh. The service worker
+ * leaves marked page loads to the network (vite.config.ts "navigate" route),
+ * so this reaches the live build even when unregister() has not landed yet.
+ */
+function openFreshCopy(): void {
+  const next = new URL(window.location.href);
+  next.searchParams.set(RECOVERY_QUERY, Date.now().toString(36));
+  recoveryNavigation.go(next.toString());
+}
+
 /**
  * A deployment can remove an old content-hashed route chunk while an installed
  * PWA still has the previous HTML/router graph open. Clear only browser caches
@@ -45,26 +76,28 @@ export async function recoverFromChunkError(error: unknown): Promise<boolean> {
   reloading = true;
   requestDeploymentRefresh({
     priority: 3,
-    prepare: async () => {
-      if ("serviceWorker" in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        await Promise.allSettled(registrations.map((registration) => registration.unregister()));
-      }
-      if ("caches" in window) {
-        const cacheNames = await window.caches.keys();
-        const ownedCaches = cacheNames.filter((name) => /apex|workbox-precache|supabase-rest/i.test(name));
-        await Promise.allSettled(ownedCaches.map((name) => window.caches.delete(name)));
-      }
-    },
+    prepare: clearStaleShell,
     reload: () => {
       window.sessionStorage.setItem(RECOVERY_KEY, String(Date.now()));
-      const next = new URL(window.location.href);
-      next.searchParams.set(RECOVERY_QUERY, Date.now().toString(36));
-      window.location.replace(next.toString());
+      openFreshCopy();
     },
   });
 
   return true;
+}
+
+/**
+ * What a person's "Reload now" / "Load latest version" press does: the same
+ * clean-up and fresh page load as the automatic recovery, right away. A plain
+ * window.location.reload() was answered by the service worker from the same
+ * stale page, so the button could not get anyone out. The clean-up gets
+ * PREPARE_TIMEOUT_MS at most, so a hung WebKit cache call cannot eat the press.
+ * A press is not an automatic reload, so it does not start the cooldown.
+ */
+export async function forceRecoveryReload(): Promise<void> {
+  if (typeof window === "undefined") return;
+  await settleWithin(clearStaleShell);
+  openFreshCopy();
 }
 
 export function installChunkRecovery(): void {

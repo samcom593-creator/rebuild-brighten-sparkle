@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  blockDeploymentRefreshWhile, holdDeploymentSubmission, requestDeploymentRefresh,
+  blockDeploymentRefreshWhile, holdDeploymentSubmission, PREPARE_TIMEOUT_MS, requestDeploymentRefresh,
 } from "@/lib/deploymentRefresh";
 import {
   installDeploymentDrafts, readDeploymentDraft, setDeploymentDraftUser, writeDeploymentDraft,
@@ -75,6 +75,38 @@ describe("deployment refresh", () => {
     unregister();
     await vi.advanceTimersByTimeAsync(1000);
     expect(prepare).toHaveBeenCalledOnce();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  // 2026-12-19: a hung navigator.serviceWorker.getRegistrations() / caches.keys() (WebKit standalone) never settled
+  // prepare(), `applying` stayed true, and every later reload request returned early for the life of the tab.
+  it("reloads even when update preparation never finishes", async () => {
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    requestDeploymentRefresh({ prepare: () => new Promise(() => {}), reload });
+    await vi.advanceTimersByTimeAsync(PREPARE_TIMEOUT_MS - 100);
+    expect(reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("still serves the next request after a preparation that hung", async () => {
+    vi.useFakeTimers();
+    const first = vi.fn();
+    requestDeploymentRefresh({ prepare: () => new Promise(() => {}), reload: first });
+    await vi.advanceTimersByTimeAsync(PREPARE_TIMEOUT_MS + 100);
+    expect(first).toHaveBeenCalledOnce();
+    const second = vi.fn();
+    requestDeploymentRefresh({ prepare: () => new Promise(() => {}), reload: second, priority: 3 });
+    await vi.advanceTimersByTimeAsync(PREPARE_TIMEOUT_MS + 100);
+    expect(second).toHaveBeenCalledOnce();
+  });
+
+  it("reloads when preparation throws", async () => {
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    requestDeploymentRefresh({ prepare: async () => { throw new Error("caches unavailable"); }, reload });
+    await vi.advanceTimersByTimeAsync(10);
     expect(reload).toHaveBeenCalledOnce();
   });
 

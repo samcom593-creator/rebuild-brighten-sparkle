@@ -4,6 +4,24 @@ type RefreshRequest = {
   priority?: number;
 };
 
+/**
+ * How long cache clean-up may hold up a reload. In WebKit standalone apps
+ * navigator.serviceWorker.getRegistrations() and caches.keys() can hang.
+ * Before this cap one hung prepare left `applying` true forever, and every
+ * later reload request (version heal, new worker, chunk recovery) returned
+ * early. error_logs (2026-12-18/19) show one Safari user on a stale build
+ * for about 7 hours with no recovery reload ever reaching the network.
+ */
+export const PREPARE_TIMEOUT_MS = 1500;
+
+/** Resolves once `work` settles or `ms` passes, whichever is first. Never rejects. */
+export function settleWithin(work: () => Promise<unknown>, ms = PREPARE_TIMEOUT_MS): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => { timer = setTimeout(resolve, ms); });
+  const settled = Promise.allSettled([Promise.resolve().then(work)]).then(() => undefined);
+  return Promise.race([settled, timeout]).finally(() => clearTimeout(timer));
+}
+
 let pending: RefreshRequest | null = null;
 let applying = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -48,7 +66,7 @@ async function applyPendingRefresh() {
   pending = null;
   applying = true;
   try {
-    if (request.prepare) await Promise.allSettled([request.prepare()]);
+    if (request.prepare) await settleWithin(request.prepare);
     // A user can edit or submit while caches are being prepared.
     if (deploymentRefreshBlocked()) {
       pending ??= { ...request, prepare: undefined };

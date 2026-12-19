@@ -1,7 +1,9 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { rememberError } from "@/lib/bugReportContext";
-import { canRecoverFromChunkError, isChunkLoadError, isChunkRecoveryReloading, recoverFromChunkError } from "@/lib/chunkRecovery";
+import {
+  canRecoverFromChunkError, forceRecoveryReload, isChunkLoadError, isChunkRecoveryReloading, recoverFromChunkError,
+} from "@/lib/chunkRecovery";
 // wave-18 (2026-06-04): replaced shadcn <Button> with native <button>. Button
 // imports @radix-ui/react-slot for asChild — that single edge dragged the
 // entire vendor-radix slice (TooltipProvider, popper transitive graph, etc.)
@@ -99,12 +101,14 @@ export class ErrorBoundary extends Component<Props, State> {
     }
   }
 
+  // A plain window.location.reload() was answered by the service worker from the same stale page, so the
+  // button looped. forceRecoveryReload clears the worker and opens a marked copy the worker leaves to the network.
   private handleReload = () => {
     if (this.props.onReload) {
       this.props.onReload();
       return;
     }
-    window.location.reload();
+    void forceRecoveryReload();
   };
 
   private handleGoHome = () => {
@@ -123,7 +127,7 @@ export class ErrorBoundary extends Component<Props, State> {
               <p className="text-muted-foreground">The app will reload when your dialer session or any active save ends.</p>
               <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={this.handleReload}
                 className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Reload now

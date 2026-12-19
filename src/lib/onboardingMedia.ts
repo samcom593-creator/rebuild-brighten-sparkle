@@ -31,9 +31,11 @@ function trainingFilm(file: string, title: string, durationLabel: string, revisi
 }
 
 export const LICENSED_HANDOFF = trainingFilm("licensed-handoff", "Your next step in MGN Agent Hub", "0:56");
+// 2026-12-19: re-cut from the 2026-12-02 film with the old dialer's walkthrough removed (122.6 s). The
+// orientation gate pins this length in galaxy_operations.orientation_films (field-guide, 123 seconds).
 export const FIELD_GUIDE = {
-  ...trainingFilm("field-guide", "Your first Galaxy shift", "2:18", "?v=20261203"),
-  description: "Find your assigned lead, start dialing and post a written deal. The film shows our old dialer; you now dial in Galaxy Dialer. If Ethos is your only approved option, sell only through Ethos.",
+  ...trainingFilm("field-guide", "Your first Galaxy shift", "2:02", "?v=20261219", "2026-12-19"),
+  description: "Open your assigned lead, use the approved opening, answer the carrier question and post a written deal. If Ethos is your only approved option, sell only through Ethos.",
   path: "/dashboard/training/sales-course#field-guide",
   featuredAgent: "Samuel James",
 } as const;

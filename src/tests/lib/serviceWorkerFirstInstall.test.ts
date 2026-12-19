@@ -28,7 +28,9 @@ describe("service worker first-install reload guard", () => {
   });
 
   it("controllerchange reloads only when a previous controller was replaced", () => {
-    const handler = SRC.match(/addEventListener\("controllerchange",[\s\S]{0,320}?\}\);/);
+    // 2026-12-19: the handler now checks /version.json first (pages are network-first, so a tab opened after a
+    // deploy already runs the live build), which made it longer than the old 320-character window.
+    const handler = SRC.match(/addEventListener\("controllerchange",[\s\S]{0,700}?\}\);/);
     expect(handler, "controllerchange handler not found").toBeTruthy();
     const body = handler![0];
     expect(body).toMatch(/if \(!hadController/);

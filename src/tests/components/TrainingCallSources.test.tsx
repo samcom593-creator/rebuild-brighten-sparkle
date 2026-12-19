@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -47,6 +48,12 @@ describe("Call sources and coverage on an agent's own audit", () => {
     expect(container.textContent).toContain("you have not worked them yet this period");
     expect(screen.getByRole("link", { name: "Work ready leads in My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
     expect(container.textContent).not.toMatch(NEGATIVE);
+  });
+
+  it("an agent's loading and error copy match the agent title", () => {
+    const source = readFileSync("src/components/calltraining/TrainingCallSources.tsx", "utf8");
+    expect(source).toContain('positiveOnly ? "Loading your calls…"');
+    expect(source).toContain('positiveOnly ? "Your calls by campaign could not be loaded."');
   });
 
   it("leaders keep the full diagnostics", async () => {

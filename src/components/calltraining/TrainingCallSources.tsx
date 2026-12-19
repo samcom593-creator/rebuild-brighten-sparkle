@@ -66,10 +66,10 @@ export function TrainingCallSources({ days, team, userId, leader = false }: { da
   return (
     <section className="space-y-3 rounded-lg border p-3 text-sm" aria-label={title}>
       <h3 className="font-semibold">{title}</h3>
-      {report.isPending && <p role="status" className="text-muted-foreground">Loading lead source evidence…</p>}
+      {report.isPending && <p role="status" className="text-muted-foreground">{positiveOnly ? "Loading your calls…" : "Loading lead source evidence…"}</p>}
       {report.isError && (
         <div className="flex items-center gap-2">
-          <p role="alert">Lead source evidence could not be loaded.</p>
+          <p role="alert">{positiveOnly ? "Your calls by campaign could not be loaded." : "Lead source evidence could not be loaded."}</p>
           <Button size="sm" variant="outline" onClick={() => void report.refetch()}>Retry</Button>
         </div>
       )}

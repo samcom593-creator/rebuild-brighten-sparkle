@@ -9,8 +9,8 @@ import { ONBOARDING_VIDEO, rememberOnboardingVideoWatched } from "@/lib/onboardi
  */
 const TODAY = [
   { title: "Sign in and add your photo", body: "Agents with a photo are in the running for the daily Agent Spotlight. One agent goes in front of the whole team every day." },
-  { title: "Join Slack and Discord", body: "#announcements is the official feed. #general is where the team talks. Meetings and live dials run in the Discord voice rooms. Your invites are in your welcome email." },
-  { title: "Be in the Meeting room Monday", body: "10:00 AM Central (11 Eastern, 9 Phoenix) on Discord. Be early." },
+  { title: "Join Slack and Discord", body: "Slack is home: #announcements is the official feed and #general is where the team talks and huddles. Discord is where the team celebrates deals and hires. Both invites are in your first-steps email." },
+  { title: "Be on the team huddle", body: "Every weekday at 10:00 AM Central (11:00 AM Eastern), live in Slack #general. Camera on, be early. Your first one is the next weekday morning." },
 ] as const;
 
 export default function Welcome() {

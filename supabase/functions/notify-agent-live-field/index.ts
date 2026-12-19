@@ -144,7 +144,7 @@ const handler = async (req: Request): Promise<Response> => {
         <a href="${portalLink}" style="display:inline-block;background:#14b8a6;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;">Open Agent Portal →</a>
       </div>
       
-      ${isLicensed ? `<p style="color:#d1d5db;font-size:14px;margin:16px 0;text-align:center;">Daily huddle: <strong style="color:#ffffff;">10:00 AM CST</strong> in the team Slack. Camera on.</p>` : ''}
+      ${isLicensed ? `<p style="color:#d1d5db;font-size:14px;margin:16px 0;text-align:center;">Daily huddle: <strong style="color:#ffffff;">10:00 AM Central, weekdays</strong> in the team Slack. Camera on.</p>` : ''}
       
       <!-- The Standard -->
       <div style="background:linear-gradient(135deg,rgba(20,184,166,0.2),rgba(14,165,233,0.2));border-radius:8px;padding:20px;margin:24px 0;border:1px solid rgba(20,184,166,0.3);">

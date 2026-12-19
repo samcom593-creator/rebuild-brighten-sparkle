@@ -143,3 +143,26 @@ describe("check-in dialog", () => {
     expect(src).toContain("OPEN_CHECKIN_EVENT");
   });
 });
+
+describe("huddle copy is one fact everywhere (weekdays, 10:00 AM Central, Slack, camera on)", () => {
+  const surfaces = [
+    "src/components/dashboard/JoinYourTeam.tsx",
+    "src/pages/Welcome.tsx",
+    "src/components/onboarding/AgentTrainingVideo.tsx",
+    "supabase/functions/slack-unlicensed-welcome/text.ts",
+    "supabase/functions/send-agent-onboarding-email/index.ts",
+    "supabase/functions/send-licensing-instructions/index.ts",
+    "supabase/functions/notify-agent-live-field/index.ts",
+    "supabase/functions/notify-course-complete/index.ts",
+    "supabase/functions/notify-training-reminder/index.ts",
+  ];
+  it.each(surfaces)("%s never says the huddle is Monday-only, on Discord, or in CST", (path) => {
+    const src = read(path);
+    expect(src).not.toMatch(/Every Monday at 10|Monday huddle|Meeting room|Discord voice rooms|10:00 AM CST|Full training starts Monday/);
+  });
+  it("the welcome page keeps Discord but puts the huddle in Slack", () => {
+    const welcome = read("src/pages/Welcome.tsx");
+    expect(welcome).toContain("Discord is where the team celebrates deals and hires");
+    expect(welcome).toContain("Every weekday at 10:00 AM Central (11:00 AM Eastern), live in Slack #general");
+  });
+});

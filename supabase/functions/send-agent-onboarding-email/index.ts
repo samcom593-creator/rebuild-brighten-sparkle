@@ -359,7 +359,7 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
     `Then do three things today:`,
     `1. Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.`,
     `2. Join the team Slack for onboarding help, and the Galaxy Discord.`,
-    `3. Join the Monday huddle in Slack #general at 10:00 AM Central.`,
+    `3. Join the team huddle in Slack #general, weekdays at 10:00 AM Central. Camera on.`,
     ``,
     `— Sam`,
     `Galaxy Financial`,
@@ -375,7 +375,7 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
   <ol>
     <li>Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.</li>
     <li>Join the team Slack for onboarding help, and the Galaxy Discord.</li>
-    <li>Join the Monday huddle in Slack #general at 10:00 AM Central.</li>
+    <li>Join the team huddle in Slack #general, weekdays at 10:00 AM Central. Camera on.</li>
   </ol>
   <p style="margin-top:24px;">— Sam<br/>Galaxy Financial</p>
 </body></html>`.trim();

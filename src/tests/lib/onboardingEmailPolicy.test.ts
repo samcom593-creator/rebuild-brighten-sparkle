@@ -72,7 +72,9 @@ describe("licensed and unlicensed onboarding email policy", () => {
     expect(queueWorker).toContain("settings.discord_invite_url");
     // Codex #482 kept: no ReadyMode in the course order, and the huddle is in Slack.
     expect(queueWorker).not.toMatch(/objections, ReadyMode/);
-    expect(queueWorker).toContain("Join the Monday huddle in Slack #general at 10:00 AM Central.");
+    // Sam 2026-12-18: the huddle is weekdays (Google Calendar series), not Monday only.
+    expect(queueWorker).toContain("Join the team huddle in Slack #general, weekdays at 10:00 AM Central. Camera on.");
+    expect(queueWorker).not.toContain("Join the Monday huddle");
     expect(queueWorker).not.toMatch(/discord\.gg/);
     expect(course).not.toMatch(/whatsapp/i);
     expect(queueWorker.match(/Slack is your <strong>primary team hub<\/strong>/g)).toHaveLength(1);

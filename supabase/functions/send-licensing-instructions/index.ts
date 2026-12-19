@@ -258,8 +258,8 @@ const handler = async (req: Request): Promise<Response> => {
 
               ${buildStepCard(
                 "2",
-                "Join the Monday Team Meeting",
-                "Every Monday at 10:00 AM Central, the whole team meets live as a huddle in Slack #general. Camera on: wins, numbers and the week's plan. Join every week while you get licensed.",
+                "Join the Team Huddle",
+                "Every weekday at 10:00 AM Central, the whole team meets live as a huddle in Slack #general. Camera on: wins, numbers and the plan for the day. Join as often as you can while you get licensed.",
                 MONDAY_MEETING_LINK,
                 "Open #general in Slack →",
                 "#e11d48",

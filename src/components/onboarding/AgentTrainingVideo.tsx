@@ -49,7 +49,7 @@ export function LicensedHandoff({ onContinue, agentEmail }: { onContinue: () => 
         ? <RequiredOrientationFilm film="licensed-handoff" start={progress.position} autoPlay
             onAdvance={onContinue} />
         : <AgentTrainingVideo film={LICENSED_HANDOFF} autoPlay onEnded={onContinue} />}
-      <p className="text-sm text-muted-foreground">Full training starts Monday at 10 a.m. Central. Top producers recommend joining early. Stay on team calls as long as you like. Agents have lead access Monday through Sunday during permitted calling hours.</p>
+      <p className="text-sm text-muted-foreground">The team huddle is every weekday at 10:00 AM Central in Slack #general, camera on. Join the next one, even midweek. Stay on team calls as long as you like. Agents have lead access Monday through Sunday during permitted calling hours.</p>
       <Button type="button" onClick={onContinue}>Continue to MGN</Button>
       <p className="text-sm">After contracting, return to Galaxy to finish <Link className="underline" to={FIELD_GUIDE.path}>{FIELD_GUIDE.title}</Link>.</p>
     </section>

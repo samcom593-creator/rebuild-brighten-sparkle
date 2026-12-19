@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { HUDDLE_LINE } from "@/lib/agentRhythm";
 
 const ESTABLISHED_STAGES = new Set(["live", "producing", "evaluated"]);
 
@@ -47,7 +48,7 @@ export function JoinYourTeam({ agentId }: { agentId?: string } = {}) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">Training and team access</p>
           <p className="text-xs text-muted-foreground">
-            Every Monday at 10:00 AM Central: team meeting, live as a huddle in Slack #general. Camera on, every week. Use Discord for training sessions and Slack for everything written.
+            {HUDDLE_LINE} Use Discord for training sessions and Slack for everything written.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:ml-auto">

@@ -43,7 +43,9 @@ describe("Training scorecard", () => {
     expect(screen.getByText("25%")).toBeVisible();
     expect(screen.getByText("5 sales on 20 confirmed presentations")).toBeVisible();
     expect(screen.getByText("2 on other calls")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Nov 30, 0 calls" })).toBeVisible();
+    // An agent's empty days are silent bars: no "0 calls" button, title or caption.
+    expect(screen.queryByRole("button", { name: /\b0 calls/ })).not.toBeInTheDocument();
+    expect(screen.queryByTitle(/\b0 calls/)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Chart metric"), { target: { value: "presentations" } });
     fireEvent.click(screen.getByRole("button", { name: "Nov 28, 20 presentations" }));
     expect(screen.getByText("Nov 28 · 20 presentations")).toBeVisible();
@@ -105,6 +107,48 @@ describe("Training scorecard", () => {
     expect(source).not.toMatch(/presentations without a sale/);
     expect(source).not.toMatch(/stalled/i);
     expect(source).toMatch(/personal && leader && benchmark && <Benchmarks/);
+  });
+
+  it("leaders can still inspect an empty day", () => {
+    scorecard([agent], false, { leader: true });
+    fireEvent.click(screen.getByRole("button", { name: "Nov 30, 0 calls" }));
+    expect(screen.getByText("Nov 30 · 0 calls")).toBeVisible();
+  });
+
+  it("an agent never sees the ambiguous-duration data-gap note; a leader does", () => {
+    const gappy = { ...agent, unknown_duration: 3, rounded_five: 1 };
+    const { unmount } = scorecard([gappy]);
+    expect(screen.queryByText(/ambiguous or missing duration/)).not.toBeInTheDocument();
+    unmount();
+    scorecard([gappy], false, { leader: true });
+    expect(screen.getByText(/4 calls have ambiguous or missing duration/)).toBeVisible();
+  });
+
+  it("a metric the new linked row cannot chart falls back to calls instead of reading 0 sales", () => {
+    const quiet: ScorecardRow = { ...agent, agent_id: "two", sales: 0, presentation_sales: 0, close_pct: null,
+      days: [{ day: "2026-11-28", calls: 50, unique_numbers: 40, presentations: 4, sales: 0 }] };
+    const ui = (row: ScorecardRow) => (
+      <MemoryRouter><TrainingScorecard rows={[row]} team={false} benchmark={null} fromDay="2026-11-28" throughDay="2026-11-30" /></MemoryRouter>
+    );
+    const { rerender, container } = render(ui(agent));
+    fireEvent.change(screen.getByLabelText("Chart metric"), { target: { value: "sales" } });
+    expect(screen.getByText("Nov 28 · 7 sales")).toBeVisible();
+    rerender(ui(quiet));
+    expect((screen.getByLabelText("Chart metric") as HTMLSelectElement).value).toBe("calls");
+    expect(screen.getByText("Nov 28 · 50 calls")).toBeVisible();
+    expect(container.textContent).not.toMatch(/\b0 sales/);
+  });
+
+  it("never offers an extra-presentation choice that projects about 0 additional sales", () => {
+    // 2 dialing days, 1 sale on 50 presentations: 1/day projects 0.04, 2/day 0.08, 3/day 0.12.
+    const slow = { ...agent, presentations: 50, presentation_sales: 1, sales: 1 };
+    const { container } = scorecard([slow]);
+    const options = Array.from((screen.getByLabelText("Extra presentations per dialing day") as HTMLSelectElement).options).map((o) => o.value);
+    expect(options).toEqual(["2", "3"]);
+    expect(screen.getByText("0.1 additional sales")).toBeVisible();
+    expect(container.textContent).not.toMatch(/about 0 additional sales/);
+    const { container: none } = scorecard([{ ...slow, presentations: 400 }]);
+    expect(none.textContent).not.toMatch(/additional sales/);
   });
 
   it("uses pooled presentation conversion and leaves unlinked calls in group totals only", () => {

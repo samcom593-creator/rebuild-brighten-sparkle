@@ -97,32 +97,40 @@ function DailyTrend({ days, fromDay, throughDay, positiveOnly }: { days: Scoreca
   // An agent can chart only what they have logged in this period, so no metric opens on an empty chart.
   const options = (Object.keys(trendOptions) as (keyof typeof trendOptions)[])
     .filter((key) => !positiveOnly || key === "calls" || days.some((day) => day[key] > 0));
+  // The linked-agent selector swaps rows without remounting, so a metric the new row cannot chart falls back to calls.
+  const shown = options.includes(metric) ? metric : "calls";
+  const unit = trendOptions[shown].toLowerCase();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const indexed = new Map(days.map((day) => [day.day, day]));
   const begin = Date.parse(fromDay);
   const end = Date.parse(throughDay);
   const calendar = Array.from({ length: Math.min(30, Math.max(0, Math.round((end - begin) / 86400000) + 1)) }, (_, offset) => {
     const day = new Date(begin + offset * 86400000).toISOString().slice(0, 10);
-    return { day, value: indexed.get(day)?.[metric] ?? 0 };
+    return { day, value: indexed.get(day)?.[shown] ?? 0 };
   });
   const peak = Math.max(1, ...calendar.map((point) => point.value));
-  const active = calendar.find((point) => point.day === selectedDay)
-    ?? (positiveOnly ? [...calendar].reverse().find((point) => point.value > 0) : undefined) ?? calendar.at(-1);
+  // An agent's caption only ever names a day with activity; a leader can inspect any day, zeros included.
+  const picked = calendar.find((point) => point.day === selectedDay && (!positiveOnly || point.value > 0));
+  const active = picked ?? (positiveOnly ? [...calendar].reverse().find((point) => point.value > 0) : calendar.at(-1));
   return (
     <section className="min-w-0 rounded-xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Daily activity</h3>
         <label className="text-xs text-muted-foreground">Chart metric{" "}
-          <select className="rounded-md border bg-background px-2 py-1 text-foreground" value={metric}
+          <select className="rounded-md border bg-background px-2 py-1 text-foreground" value={shown}
             onChange={(event) => setMetric(event.target.value as keyof typeof trendOptions)}>
             {options.map((value) => <option key={value} value={value}>{trendOptions[value]}</option>)}
           </select>
         </label>
       </div>
       <div className="mt-3 flex h-28 items-end gap-px rounded-md border-b bg-muted/35 px-1 sm:gap-1">
-        {calendar.map((point) => (
-          <button key={point.day} type="button" title={`${dayLabel(point.day)} · ${show(point.value)} ${trendOptions[metric].toLowerCase()}`}
-            aria-label={`${dayLabel(point.day)}, ${show(point.value)} ${trendOptions[metric].toLowerCase()}`}
+        {calendar.map((point) => positiveOnly && point.value === 0 ? (
+          <span key={point.day} aria-hidden="true" className="flex h-full min-w-0 flex-1 items-end">
+            <span className="w-full rounded-t-sm bg-primary/25" style={{ height: "2px" }} />
+          </span>
+        ) : (
+          <button key={point.day} type="button" title={`${dayLabel(point.day)} · ${show(point.value)} ${unit}`}
+            aria-label={`${dayLabel(point.day)}, ${show(point.value)} ${unit}`}
             aria-pressed={active?.day === point.day} onClick={() => setSelectedDay(point.day)} onFocus={() => setSelectedDay(point.day)}
             className="flex h-full min-w-0 flex-1 items-end rounded-t-sm outline-none hover:bg-primary/10 focus-visible:ring-1 focus-visible:ring-primary">
             <span aria-hidden="true" className={`w-full rounded-t-sm ${active?.day === point.day ? "bg-primary" : "bg-primary/55"}`}
@@ -133,7 +141,7 @@ function DailyTrend({ days, fromDay, throughDay, positiveOnly }: { days: Scoreca
       <div className="mt-1 flex justify-between text-xs text-muted-foreground">
         <span>{dayLabel(fromDay)}</span><span>{dayLabel(throughDay)}</span>
       </div>
-      {active && <p aria-live="polite" className="mt-2 text-sm font-medium tabular-nums">{dayLabel(active.day)} · {show(active.value)} {trendOptions[metric].toLowerCase()}</p>}
+      {active && <p aria-live="polite" className="mt-2 text-sm font-medium tabular-nums">{dayLabel(active.day)} · {show(active.value)} {unit}</p>}
     </section>
   );
 }
@@ -222,20 +230,25 @@ function Coaching({ row, benchmark, leader }: { row: ScorecardRow; benchmark: Sc
 
 function PresentationScenario({ row }: { row: ScorecardRow }) {
   const [extra, setExtra] = useState("1");
-  const extraPresentations = Number(extra) * row.active_days;
   if (row.presentations < 10 || row.presentation_sales === 0) return null;
+  const projection = (perDay: number) => perDay * row.active_days * row.presentation_sales / row.presentations;
+  // show() rounds to one decimal, so a choice whose projection rounds to 0 would read "about 0 additional sales".
+  const choices = [1, 2, 3].filter((perDay) => show(projection(perDay)) !== "0");
+  if (choices.length === 0) return null;
+  const perDay = choices.includes(Number(extra)) ? Number(extra) : choices[0];
+  const extraPresentations = perDay * row.active_days;
   return (
     <section className="rounded-xl border p-4">
       <h3 className="font-semibold">Plan your next dialing block</h3>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <label>Extra presentations per dialing day{" "}
-          <select className="rounded-md border bg-background px-2 py-1" value={extra} onChange={(event) => setExtra(event.target.value)}>
-            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+          <select className="rounded-md border bg-background px-2 py-1" value={String(perDay)} onChange={(event) => setExtra(event.target.value)}>
+            {choices.map((choice) => <option key={choice} value={String(choice)}>{choice}</option>)}
           </select>
         </label>
       </div>
       <p className="mt-2 text-sm" aria-live="polite">
-        At your current close rate, {show(extraPresentations)} extra presentations over {show(row.active_days)} dialing days would translate to about <strong>{show(extraPresentations * row.presentation_sales / row.presentations)} additional sales</strong>.
+        At your current close rate, {show(extraPresentations)} extra presentations over {show(row.active_days)} dialing days would translate to about <strong>{show(projection(perDay))} additional sales</strong>.
       </p>
       <p className="mt-1 text-xs text-muted-foreground">Scenario uses your observed presentation close rate and the same number of dialing days. Results depend on lead mix and call quality.</p>
     </section>
@@ -325,7 +338,7 @@ export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, 
       {personal && leader && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
       {personal && <Coaching row={personal} benchmark={benchmark} leader={leader} />}
       {personal && <PresentationScenario row={personal} />}
-      {timingGaps > 0 && <p className="text-xs text-muted-foreground">{show(timingGaps)} calls have ambiguous or missing duration. Galaxy leaves them out of the presentation count.</p>}
+      {timingGaps > 0 && !positiveOnly && <p className="text-xs text-muted-foreground">{show(timingGaps)} calls have ambiguous or missing duration. Galaxy leaves them out of the presentation count.</p>}
     </div>
   );
 }

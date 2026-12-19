@@ -40,7 +40,11 @@ const labels: Record<SourceRow["evidence"], string> = {
   unknown: "Source unavailable",
 };
 
-export function TrainingCallSources({ days, team, userId }: { days: number; team: boolean; userId: string | undefined }) {
+/**
+ * leader: admin, manager or call-access grant. An agent's own view (not team, not leader) shows only their campaign
+ * results and reviewed calls, with no zero counts and none of the data-plumbing diagnostics (Sam 2026-12-18).
+ */
+export function TrainingCallSources({ days, team, userId, leader = false }: { days: number; team: boolean; userId: string | undefined; leader?: boolean }) {
   const report = useQuery({
     queryKey: ["training-call-sources", userId, days, team],
     enabled: Boolean(userId),
@@ -55,10 +59,13 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
   const stats = report.data;
   const campaigns = stats?.campaigns ?? [];
   const largestCampaign = Math.max(1, ...campaigns.map((campaign) => campaign.calls));
+  const positiveOnly = !team && !leader;
+  const title = positiveOnly ? "Your calls by campaign" : "Lead sources and call data gaps";
+  if (positiveOnly && stats && (stats.calls === 0 || (campaigns.length === 0 && !stats.coaching?.length))) return null;
 
   return (
-    <section className="space-y-3 rounded-lg border p-3 text-sm" aria-label="Lead sources and call data gaps">
-      <h3 className="font-semibold">Lead sources and call data gaps</h3>
+    <section className="space-y-3 rounded-lg border p-3 text-sm" aria-label={title}>
+      <h3 className="font-semibold">{title}</h3>
       {report.isPending && <p role="status" className="text-muted-foreground">Loading lead source evidence…</p>}
       {report.isError && (
         <div className="flex items-center gap-2">
@@ -88,9 +95,9 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
                         <div className="h-full rounded-full bg-cyan-500" style={{ width: `${100 * campaign.calls / largestCampaign}%` }} />
                       </div>
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span>{campaign.presentations} presentations · {presentationRate} of calls</span>
-                        <span>{closeRate} presentation close ({campaign.presentation_sales}/{campaign.presentations})</span>
-                        <span>{campaign.sales} total sale results</span>
+                        {(campaign.presentations > 0 || !positiveOnly) && <span>{campaign.presentations} presentations · {presentationRate} of calls</span>}
+                        {(campaign.presentation_sales > 0 || !positiveOnly) && <span>{closeRate} presentation close ({campaign.presentation_sales}/{campaign.presentations})</span>}
+                        {(campaign.sales > 0 || !positiveOnly) && <span>{campaign.sales} total sale results</span>}
                       </div>
                     </section>
                   );
@@ -99,12 +106,12 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
               <p className="text-xs text-muted-foreground">Campaign and lead file come from the {DIALER}&apos;s call log export. Sale results are the results logged on the {DIALER}.</p>
             </div>
           )}
-          <p className="text-muted-foreground">
+          {!positiveOnly && <p className="text-muted-foreground">
             {(stats.native ?? 0).toLocaleString()} from the {DIALER} export · {stats.assigned.toLocaleString()} with a Galaxy assignment · {stats.inventory.toLocaleString()} matched the imported inventory · {stats.ambiguous.toLocaleString()} conflicting · {stats.unknown.toLocaleString()} with source unavailable
-          </p>
-          <p className="text-muted-foreground">
+          </p>}
+          {!positiveOnly && <p className="text-muted-foreground">
             {stats.unresolved_presentations} presentations labeled Not Available · {stats.presentation_links} with a vendor recording link · {stats.presentation_transcripts} with transcript evidence in Galaxy · {stats.presentation_grades ?? 0} graded
-          </p>
+          </p>}
           {!!stats.coaching?.length && (
             <div className="space-y-2">
               <h4 className="font-semibold">Reviewed presentations</h4>
@@ -121,7 +128,7 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
               ))}
             </div>
           )}
-          <details>
+          {!positiveOnly && <details>
             <summary className="cursor-pointer font-medium">Campaign, batch and lead category</summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -140,7 +147,7 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
               </table>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">Inventory matches use the same phone and full name. Use the vendor call export to verify the historical batch before attributing purchase ROI.</p>
-          </details>
+          </details>}
           {team && stats.identity_review.length > 0 && (
             <details>
               <summary className="cursor-pointer font-medium">{DIALER_LABEL.unlinkedLogins}</summary>
@@ -226,7 +233,30 @@ function CoverageChart({ rows }: { rows: AssignmentCoverageRow[] }) {
   );
 }
 
-export function TrainingAssignmentCoverage({ days, team, userId }: { days: number; team: boolean; userId?: string }) {
+/** An agent's own view shows leads worked and leads ready to call, never unworked counts or 0% bars (Sam 2026-12-18). */
+function AgentCoverage({ rows }: { rows: AssignmentCoverageRow[] }) {
+  const worked = rows.reduce((total, row) => total + row.eligible - row.no_activity_in_period, 0);
+  const ready = rows.reduce((total, row) => total + row.ready_without_activity, 0);
+  const tiles = ([["Leads worked this period", worked], ["Ready to call now", ready]] as const).filter(([, value]) => value > 0);
+  return (
+    <>
+      {tiles.length > 0 && (
+        <dl className="grid grid-cols-2 gap-2">
+          {tiles.map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-muted/45 p-2.5 sm:p-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{value.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <Link className="inline-block text-sm font-medium text-primary underline" to="/dashboard/my-leads">{ready > 0 ? "Work ready leads in My Leads" : "Open My Leads"}</Link>
+      <p className="text-xs text-muted-foreground">A lead counts as worked when Galaxy sees a call app launch, an outbound {DIALER} call or a logged result in this period. Ready leads are in their calling hours, still need a call and have no future callback.</p>
+    </>
+  );
+}
+
+export function TrainingAssignmentCoverage({ days, team, userId, leader = false }: { days: number; team: boolean; userId?: string; leader?: boolean }) {
   const [agentId, setAgentId] = useState("");
   const coverage = useQuery({
     queryKey: ["training-assignment-coverage", userId, days, team],
@@ -242,11 +272,13 @@ export function TrainingAssignmentCoverage({ days, team, userId }: { days: numbe
   const report = coverage.data;
   const agent = team ? report?.agents.find((row) => row.user_id === agentId) : undefined;
   const rows = agent?.categories ?? report?.categories;
+  const positiveOnly = !team && !leader;
+  const title = positiveOnly ? "Your assigned leads" : "Assigned lead coverage";
 
   return (
-    <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label="Assigned lead coverage">
+    <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label={title}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Assigned lead coverage</h3>
+        <h3 className="font-semibold">{title}</h3>
         {team && !!report?.agents.length && (
           <label className="flex items-center gap-2 text-muted-foreground">
             Agent
@@ -266,7 +298,8 @@ export function TrainingAssignmentCoverage({ days, team, userId }: { days: numbe
         </div>
       )}
       {rows?.length === 0 && <p className="text-muted-foreground">No eligible leads are currently assigned.</p>}
-      {!!rows?.length && (
+      {!!rows?.length && positiveOnly && <AgentCoverage rows={rows} />}
+      {!!rows?.length && !positiveOnly && (
         <>
           <CoverageChart rows={rows} />
           {!team && rows.some((row) => row.ready_without_activity > 0) && (

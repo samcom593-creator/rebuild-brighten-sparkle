@@ -173,7 +173,7 @@ export function TrainingCallAudit() {
                 <Link className="font-medium text-primary underline" to={SUPPORT_DESK_PATH}>Open Support Desk</Link></>}
             </p>
           )}
-          <TrainingAssignmentCoverage days={days} team={showTeam} userId={user?.id} />
+          <TrainingAssignmentCoverage days={days} team={showTeam} userId={user?.id} leader={leader} />
           {showTeam && scorecardRows.length > 0 && (
             <details className="rounded-xl border p-3">
               <summary className="cursor-pointer text-sm font-medium">All agent metrics</summary>
@@ -181,11 +181,13 @@ export function TrainingCallAudit() {
             </details>
           )}
           {!showTeam && personal && <PersonalAudit row={personal} />}
-          <TrainingCallSources days={days} team={showTeam} userId={user?.id} />
-          <details className="space-y-3 rounded-xl border p-3">
-            <summary className="cursor-pointer text-sm font-medium">Call evidence and data gaps</summary>
-            <TrainingLeadCallEvidence days={days} team={showTeam} userId={user?.id} />
-          </details>
+          <TrainingCallSources days={days} team={showTeam} userId={user?.id} leader={leader} />
+          {leader && (
+            <details className="space-y-3 rounded-xl border p-3">
+              <summary className="cursor-pointer text-sm font-medium">Call evidence and data gaps</summary>
+              <TrainingLeadCallEvidence days={days} team={showTeam} userId={user?.id} />
+            </details>
+          )}
           <p className="text-xs text-muted-foreground">
             Daily averages use days with logged calls. Close rate uses Completed Sale results on confirmed presentations. Sales on other calls count in total sales. Rounded five-minute calls are excluded from presentations.
           </p>

@@ -37,6 +37,7 @@ describe("My call audit", () => {
     renderAudit([row]);
     expect(await screen.findByText("scorecard")).toBeVisible();
     expect(scorecardProps.at(-1)).toMatchObject({ benchmark: null, leader: false });
+    expect(screen.queryByText("Call evidence and data gaps")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Call audit")).toHaveTextContent("A presentation is a dialer call recorded at more than five minutes.");
   });
 
@@ -45,6 +46,7 @@ describe("My call audit", () => {
     renderAudit([row]);
     expect(await screen.findByText("scorecard")).toBeVisible();
     expect(scorecardProps.at(-1)).toMatchObject({ benchmark, leader: true });
+    expect(screen.getByText("Call evidence and data gaps")).toBeInTheDocument();
   });
 
   it("an agent with no linked calls gets a working Support Desk link, not a ReadyMode login check", async () => {

@@ -516,9 +516,9 @@ export default function AgentPipeline() {
                 {contactLabel}
               </Badge>
               {atRisk && (
-                <Badge className="bg-red-500/15 text-red-400 border-red-500/30 text-[11px]">
+                <Badge className="bg-amber-500/15 text-amber-500 border-amber-500/30 text-[11px]">
                   <Flame className="h-2.5 w-2.5 mr-1" />
-                  At Risk
+                  Reach out today
                 </Badge>
               )}
               {app.lead_score != null && app.lead_score >= 70 && (
@@ -662,8 +662,9 @@ export default function AgentPipeline() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <StatCard label="Total Recruits" value={totalLeads} icon={Users}
           color="text-primary" active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-        <StatCard label="At Risk" value={atRiskCount} icon={Flame}
-          color="text-red-400" active={statusFilter === "at_risk"}
+        {/* Sam 2026-12-18: the same people, framed as the call to make today. */}
+        <StatCard label="Reach out today" value={atRiskCount} icon={Flame}
+          color="text-amber-500" active={statusFilter === "at_risk"}
           onClick={() => setStatusFilter((v) => v === "at_risk" ? "all" : "at_risk")}
           sub="48+ h no contact" />
         <StatCard label="In Progress" value={inProgress} icon={UserCheck}
@@ -700,7 +701,7 @@ export default function AgentPipeline() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Recruits</SelectItem>
-            <SelectItem value="at_risk">🔥 At Risk</SelectItem>
+            <SelectItem value="at_risk">🔥 Reach out today</SelectItem>
             <SelectItem value="needs_contact">Needs Contact</SelectItem>
             <SelectItem value="in_progress">In Progress</SelectItem>
             <SelectItem value="licensed">Licensed</SelectItem>

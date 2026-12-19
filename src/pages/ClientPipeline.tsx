@@ -859,7 +859,7 @@ function EmptyList({ list, search, scheduled, onClearSearch, onPick, className }
     follow_up: { title: "Every conversation has a next step", description: "Everyone you talked to has a callback or next action set.", good: true },
     almost: { title: "Nobody is almost there yet", description: "When you set an appointment to finish a sale, the client shows up here.", good: false },
     scheduled: { title: "No callbacks set for later", description: "When you set a callback for another day, the client waits here until then.", good: false },
-    sold: { title: "No sales yet", description: "When you mark a client sold, they show up here.", good: false },
+    sold: { title: "Your first sale lands here", description: "When you mark a client sold, they show up here.", good: false },
     all: { title: "No clients yet", description: "Add a client to start.", good: false },
   };
   const c = copy[list];

@@ -180,6 +180,13 @@ jobs:
       - name: Install deps
         run: npm ci --no-audit --no-fund
 
+      - name: Verify recruit call queue SQL
+        shell: bash
+        run: |
+          recruit_queue_sql_runtime="$(mktemp -d "$RUNNER_TEMP/recruit-queue-sql.XXXXXX")"
+          npm install --prefix "$recruit_queue_sql_runtime" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.3
+          PGLITE_MODULE="$recruit_queue_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-recruit-queue-existing-agents.mjs
+
       # The operational fixtures execute the actual SQL in isolated PostgreSQL.
       # Keep its pinned optional runtime outside the application dependency graph.
       - name: Verify referral, task, and lead SQL behavior
@@ -209,6 +216,7 @@ jobs:
           node scripts/tests/galaxy-orientation.mjs "$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js"
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-inactive-recovery-history.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-deal-coverage-review.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-no-sale-restore.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-dashboard-assisted-policies.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-drop-agent-memory.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-mirrored-split-ap.mjs

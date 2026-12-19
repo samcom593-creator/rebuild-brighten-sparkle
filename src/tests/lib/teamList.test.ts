@@ -6,6 +6,8 @@
  * first: how long since anyone talked to them, weighted by step), one next action per person, and merged
  * duplicates folded into their canonical person instead of listed twice.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   TEAM_LISTS, TEAM_MORE_LISTS, TEAM_STEPS, TEAM_TILE_LISTS, compareTeamMembers, daysAgoWords, daysBetween, dropOffRisk,
@@ -15,7 +17,7 @@ import {
 } from "@/lib/teamList";
 import type { TeamProfile } from "@/lib/teamProfile";
 import { teamStepTone } from "@/lib/tones";
-import { FIELD_COURSE_URL, buildFirstStepsText, firstNameOf, firstStepLinksFromSettings, firstStepsLinkLines } from "@/lib/firstStepsLinks";
+import { FIELD_COURSE_URL, FIRST_STEP_LINK_KEYS, TEAM_HUDDLE_LINE, buildFirstStepsText, firstNameOf, firstStepLinksFromSettings, firstStepsLinkLines } from "@/lib/firstStepsLinks";
 import { rosterRow } from "../helpers/teamRosterFixtures";
 import { teamProfile } from "../helpers/teamProfileFixtures";
 import { personFacts } from "../helpers/teamStageFixtures";
@@ -336,28 +338,43 @@ describe("search", () => {
 });
 
 describe("first-steps links: the text a manager sends a new hire", () => {
-  const all = { slack: "https://join.slack.com/t/galaxy/shared_invite/abc", discord: "https://discord.gg/galaxy", call: "https://calendly.com/sam/first-call" };
+  const all = { slack: "https://join.slack.com/t/galaxy/shared_invite/abc", discord: "https://discord.gg/galaxy" };
 
-  it("greets by first name and lists the training videos, Slack, Discord and the call, one plain line each", () => {
+  it("greets by first name and lists the training videos, Slack, Discord and the daily huddle, one plain line each", () => {
     expect(buildFirstStepsText("Ann", all)).toBe([
       "Hey Ann, your first steps at Galaxy:",
       `Training videos: ${FIELD_COURSE_URL}`,
       "Slack: https://join.slack.com/t/galaxy/shared_invite/abc",
       "Discord: https://discord.gg/galaxy",
-      "Book your call with Sam: https://calendly.com/sam/first-call",
+      TEAM_HUDDLE_LINE,
       "Reply here if anything is stuck. Sam",
     ].join("\n"));
+    expect(TEAM_HUDDLE_LINE).toBe("Team huddle: 10:00 AM Central, weekdays, in Slack, camera on.");
+  });
+
+  it("never offers the retired onboarding call (Sam ended it 2026-12-09; the booking link opens a video)", () => {
+    // A stale caller that still passes the old key gets no call line: the key is not read at all.
+    const legacy = { ...all, call: "https://galaxyfinancial.org/booking/onboarding-call" } as Parameters<typeof buildFirstStepsText>[1];
+    const text = buildFirstStepsText("Ann", legacy);
+    expect(text).not.toMatch(/Book your call|call with Sam|onboarding-call|calendly/i);
+    expect(firstStepsLinkLines(legacy).map((l) => l.key)).toEqual(["training", "slack", "discord"]);
+    expect(Object.values(FIRST_STEP_LINK_KEYS)).not.toContain("onboarding_call_scheduling_url");
+    const src = fs.readFileSync(path.resolve(__dirname, "../../lib/firstStepsLinks.ts"), "utf8");
+    expect(src).not.toMatch(/label: "Book your call/);
+    const list = fs.readFileSync(path.resolve(__dirname, "../../components/team/TeamList.tsx"), "utf8");
+    expect(list).not.toMatch(/Book time with the team|the call with Sam|firstStepLinks\.data\?\.call/);
   });
 
   it("leaves out any link that is not set, never printing undefined, null or a blank line", () => {
     const text = buildFirstStepsText("Ann", { discord: all.discord });
     expect(text).toContain("Discord: https://discord.gg/galaxy");
     expect(text).toContain(`Training videos: ${FIELD_COURSE_URL}`);
-    expect(text).not.toMatch(/Slack|Book your call|undefined|null/);
+    // No Slack link, so no Slack line and no huddle line that would point nowhere.
+    expect(text).not.toMatch(/Slack|huddle|undefined|null/);
     expect(text.split("\n").every((line) => line.trim().length > 0)).toBe(true);
-    expect(buildFirstStepsText("Ann", { slack: "  ", discord: "", call: undefined })).not.toMatch(/Slack|Discord|Book your call/);
+    expect(buildFirstStepsText("Ann", { slack: "  ", discord: "" })).not.toMatch(/Slack|Discord|huddle/);
     expect(firstStepsLinkLines(null).map((l) => l.key)).toEqual(["training"]);
-    expect(firstStepsLinkLines(all).map((l) => l.key)).toEqual(["training", "slack", "discord", "call"]);
+    expect(firstStepsLinkLines(all).map((l) => l.key)).toEqual(["training", "slack", "discord"]);
   });
 
   it("is plain text: no markdown, no em-dashes, and a greeting that still reads with no name on file", () => {
@@ -371,14 +388,14 @@ describe("first-steps links: the text a manager sends a new hire", () => {
     expect(firstNameOf(null)).toBe("");
   });
 
-  it("reads the three links from their system_settings keys, trimmed, and a key that is not set is blank", () => {
+  it("reads the two links from their system_settings keys, trimmed, and a key that is not set is blank", () => {
     const links = firstStepLinksFromSettings([
       { key: "discord_invite_url", value: " https://discord.gg/galaxy " },
-      { key: "onboarding_call_scheduling_url", value: "https://calendly.com/sam/first-call" },
+      { key: "onboarding_call_scheduling_url", value: "https://galaxyfinancial.org/booking/onboarding-call" },
       { key: "unrelated_setting", value: "nope" },
     ]);
-    expect(links).toEqual({ slack: "", discord: "https://discord.gg/galaxy", call: "https://calendly.com/sam/first-call" });
-    expect(firstStepLinksFromSettings([])).toEqual({ slack: "", discord: "", call: "" });
+    expect(links).toEqual({ slack: "", discord: "https://discord.gg/galaxy" });
+    expect(firstStepLinksFromSettings([])).toEqual({ slack: "", discord: "" });
     expect(firstStepLinksFromSettings([{ key: "slack_community_invite_url", value: null }]).slack).toBe("");
   });
 });

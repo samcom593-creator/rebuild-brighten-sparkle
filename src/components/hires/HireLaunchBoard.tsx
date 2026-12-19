@@ -153,9 +153,11 @@ export function HireLaunchBoard({ searchTerm }: { searchTerm: string }) {
   });
 
   // Every move that can send mail says so before it is made. The trigger
-  // fn_enqueue_hired_licensed_onboarding queues the course and Discord emails
-  // when a licensed hire reaches 'live' or is first marked licensed, and the
-  // hire is a real person who will receive them.
+  // fn_enqueue_hired_licensed_onboarding queues the course email, the Slack invite
+  // (queue kind 'discord' is a legacy name; it sends the Slack email) and the
+  // onboarding video (kind 'onboarding_call'; Sam ended onboarding calls on
+  // 2026-12-09) when a licensed hire reaches 'live' or is first marked licensed,
+  // and the hire is a real person who will receive them.
   const runMove = useCallback(async (
     row: HireRow,
     kind: "stage" | "license",
@@ -173,7 +175,7 @@ export function HireLaunchBoard({ searchTerm }: { searchTerm: string }) {
           ? `Move ${row.display_name} back to ${stageLabel(value)}?`
           : `Move ${row.display_name} to ${stageLabel(value)}?`,
       description: sends
-        ? `This is the point the onboarding emails go out — ${row.display_name} will be sent the course and Discord invites at ${row.email ?? "no email on file"}. Everything is recorded against your name.`
+        ? `This is the point the onboarding emails go out. ${row.display_name} will be sent the course, the Slack invite and the onboarding video at ${row.email ?? "no email on file"}. Everything is recorded against your name.`
         : backward
           ? "Moving somebody backwards is recorded the same as moving them forwards. Nothing is sent."
           : "Recorded against your name. No email is sent at this step.",

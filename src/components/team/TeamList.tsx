@@ -53,7 +53,7 @@ import { OverFiveKBadge } from "@/components/team/OverFiveKBadge";
 import { teamCarrierLine, useTeamCarrierSummary, type TeamCarrierStats } from "@/components/team/AgentCarrierBookPanel";
 import { useFirstStepLinks } from "@/hooks/useFirstStepLinks";
 import { comeBackText } from "@/components/dashboard/DashboardContactActions";
-import { buildFirstStepsText, firstNameOf, firstStepsLinkLines, type FirstStepLinks } from "@/lib/firstStepsLinks";
+import { buildFirstStepsText, firstNameOf, firstStepsLinkLines, type FirstStepLinkKey, type FirstStepLinks } from "@/lib/firstStepsLinks";
 import { contactLinkProps, formatPhoneDisplay, isDialablePhone, phoneHref, smsHref } from "@/lib/phone";
 import { firstGrapheme } from "@/lib/personInitials";
 import { carriersWords, ethosEvidenceDetail, ethosWords, instagramUrl, loginNudge, signInWords, soldWords, stateName, type TeamProfile } from "@/lib/teamProfile";
@@ -225,8 +225,6 @@ export function TeamList({
     [filtered, todayKey, myAgentId],
   );
   const nextCall = phoneHref(needsContact?.row.phone);
-  const bookingLink = firstStepLinks.data?.call;
-  const teamBooking = bookingLink && /^https:\/\//i.test(bookingLink) ? bookingLink : null;
 
   const tiles: ScoreTile[] = TEAM_TILE_LISTS.map((key) => ({
     label: teamListDef(key).label,
@@ -249,7 +247,7 @@ export function TeamList({
                 ? needsContact
                   ? "The next reachable person at risk is ready for a call."
                   : "Start with new hires and anyone waiting on a first sale."
-                : "Book time for training, getting into the field, or your first sale."}
+                : "Get help with training, getting into the field, or your first sale."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -262,12 +260,6 @@ export function TeamList({
                   <UserRound className="h-4 w-4" aria-hidden /> New hires
                 </Button>
               </>
-            ) : teamBooking ? (
-              <Button asChild className="h-11">
-                <a href={teamBooking} target="_blank" rel="noopener noreferrer">
-                  Book time with the team <ArrowUpRight className="h-4 w-4" aria-hidden />
-                </a>
-              </Button>
             ) : (
               <Button asChild className="h-11"><Link to="/dashboard/help">Get team support <ArrowUpRight className="h-4 w-4" aria-hidden /></Link></Button>
             )}
@@ -564,10 +556,10 @@ function Facts({ member, todayKey, showUpline, myAgentId, id, carrier }: { membe
 }
 
 /** The short name of one first-steps link, for a menu item: "Text the Discord link". */
-const LINK_SHORT_NAME: Record<"training" | "slack" | "discord" | "call", string> = { training: "training", slack: "Slack", discord: "Discord", call: "booking" };
+const LINK_SHORT_NAME: Record<FirstStepLinkKey, string> = { training: "training", slack: "Slack", discord: "Discord" };
 
 /**
- * Links and more: text the first-steps links (training, Slack, Discord, the call with Sam) together or any one of
+ * Links and more: text the first-steps links (training, Slack with the daily huddle, Discord) together or any one of
  * them on its own, email the hired first-steps email, copy the text, and reach the person another way: email,
  * their Instagram, or their number copied. Shared by every row and the person card, so the two offer the same
  * things. Each item says why it is off instead of doing nothing: no phone, not licensed, no email, no Instagram
@@ -595,7 +587,7 @@ export function SendLinksMenu({ row, name, links, linksFailed, onEmailFirstSteps
   const textBlock = linksBlock ?? (dialable ? null : "No phone on file");
   const emailBlock = emailing ? "Sending" : row.license_status !== "licensed" ? "Licensed hires only" : !row.email ? "No email on file" : null;
   const lines = links ? firstStepsLinkLines(links) : [];
-  const included = links ? lines.map((l) => l.key === "training" ? "training" : l.key === "call" ? "the call with Sam" : l.label).join(", ") : null;
+  const included = links ? lines.map((l) => l.key === "training" ? "training" : l.label).join(", ") : null;
   const instagram = instagramUrl(profile?.instagram);
   const phoneShown = formatPhoneDisplay(row.phone);
   const copyText = async (text: string, done: string, blocked: string) => {
@@ -938,7 +930,7 @@ function HowItWorks() {
         </ol>
       </div>
       <p className="text-muted-foreground">
-        Call dials and opens their card. Text opens a message. Neither records anything. Talked marks today as the day you spoke, which is what the risk reads, so they move down the list. Links texts, emails or copies the first steps: the training videos, Slack, Discord and the call with Sam, together or one link at a time, and reaches them by email, Instagram or their copied number. Their card holds the training stage, work days, login and every production number. Inactive people, placeholder seats and the other lists are under More lists.
+        Call dials and opens their card. Text opens a message. Neither records anything. Talked marks today as the day you spoke, which is what the risk reads, so they move down the list. Links texts, emails or copies the first steps: the training videos, Slack (where the 10:00 AM Central weekday huddle runs) and Discord, together or one link at a time, and reaches them by email, Instagram or their copied number. Their card holds the training stage, work days, login and every production number. Inactive people, placeholder seats and the other lists are under More lists.
       </p>
       <div className="space-y-2">
         <p className="font-semibold text-foreground">Contracts, state and the filters</p>

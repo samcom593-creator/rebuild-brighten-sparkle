@@ -19,6 +19,9 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
   { topic: "Start here", q: "Where's the welcome briefing?",
     a: "It's the first video on this page. Watch it before your first dial. It replaces the onboarding call.",
     links: [{ label: "Open the briefing", to: "/welcome" }] },
+  { topic: "Start here", q: "Is there a handbook I can read?",
+    a: "Yes. The Agent Handbook covers the Galaxy mission, the code we hold, how we sell, building your team and your growth path.",
+    links: [{ label: "Open the Agent Handbook", to: "/dashboard/handbook" }] },
 
   { topic: "Leads", q: "How do I get leads?",
     a: "Check in on Home with \"I'm in lead training\". Your team gets a list of who checked in and sends each group its pack. The leads show up in My Leads.",

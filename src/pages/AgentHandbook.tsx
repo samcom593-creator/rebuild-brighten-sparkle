@@ -1,11 +1,11 @@
-// AgentHandbook · mirrors AgentLink's "Agent Handbook"
-// Static reference book for every APEX agent. Sectioned, searchable, scannable.
+// AgentHandbook: static reference book for every Galaxy agent. Sectioned, searchable, scannable.
+// Reached from Resources ("Start here") so it is never an orphan route.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BookOpen, Search, ChevronRight, Shield, DollarSign, Phone, Users,
-  GraduationCap, AlertTriangle, Star, Award, Crown, type LucideIcon,
+  GraduationCap, Star, Award, Crown, type LucideIcon,
 } from "lucide-react";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
@@ -21,46 +21,44 @@ interface Section {
   links?: { label: string; to: string }[];
 }
 
+// Copy pass 2026-12-19 (directive 2): no comp or advance mechanics, no strike penalties or termination steps, and
+// no invented income targets. Conduct expectations stay, stated as the standard we hold. My Strikes is still its
+// own page for the rare agent who needs it.
 const SECTIONS: Section[] = [
   {
     key: "mission", title: "The Galaxy Mission", icon: Crown,
-    body: `We build the highest-standard insurance agency in America. Carrier-direct, client-first, agent-owned. Every agent who walks in here gets the same shot at six figures regardless of where they came from — but we hold a standard that filters who stays. "Hold the Standard. Average is the disease." is not a slogan. It's the rule.`,
+    body: `We build the highest-standard insurance agency in America. Carrier-direct, client-first, agent-owned. Every agent who walks in here gets the same shot, wherever they came from. "Hold the Standard. Average is the disease." is not a slogan. It's how we work.`,
   },
   {
     key: "code", title: "Code of Conduct", icon: Shield,
-    body: `1) We never sell a product the client doesn't need.
-2) We never lie about a carrier's rating, premium, or terms.
-3) We never skip the underwriting check to get the app through.
-4) We never trash a competitor — we beat them with better service.
+    body: `1) We only sell a product the client needs.
+2) We tell the truth about every carrier's rating, premium, and terms.
+3) We run the underwriting check on every app.
+4) We beat competitors with better service, never by trashing them.
 5) We treat every client like they are our mother.
 6) We treat every agent on our team like our brother.
-7) When we mess up, we own it before someone catches it.
+7) When we mess up, we own it first.
 
-Violating any of the above = strike. Three strikes = termination.`,
+This is the standard every Galaxy agent holds.`,
   },
   {
-    key: "comp", title: "How You Get Paid", icon: DollarSign,
-    body: `Carrier-direct commission. The carrier writes you the check, not Galaxy. Galaxy takes nothing off your top — we make our money on overrides on agents YOU recruit downstream.
+    key: "paid", title: "How You Get Paid", icon: DollarSign,
+    body: `The carrier pays your commission on its own schedule. Your policies, recorded commissions and payment dates are on Finances.
 
-Commission flows:
-• First-year commission (FY%): paid as advance OR as-earned depending on carrier
-• Renewal (Y2+): paid on policies that stay in force
-• Chargebacks: if a policy lapses in months 1-12, the carrier claws back your commission. Avoid by writing realistic budgets + checking in at 30/60/90.
-
-Open Finances for your policy book, recorded commissions, payment dates, and available contract-rate details. Missing carrier schedules are marked unavailable.`,
+Protect what you earn: fact-find properly, set a premium the client can keep paying, and check in with them at 30, 60 and 90 days.`,
     links: [{ label: "Open Finances", to: "/dashboard/finances" }],
   },
   {
     key: "selling", title: "How We Sell", icon: Phone,
     body: `The Galaxy Sales Method has 4 steps:
 
-1) OPEN — Reset the call. "Hey {first_name}, this is {your_name} returning your call about the protection request. The reason I'm reaching out is to walk you through your options."
+1) OPEN: Reset the call. "Hey {first_name}, this is {your_name} returning your call about the protection request. The reason I'm reaching out is to walk you through your options."
 
-2) FACT-FIND — 5 questions: existing coverage, age/DOB, major health conditions (heart/stroke/cancer/diabetes/COPD), tobacco, height/weight.
+2) FACT-FIND: 5 questions. Existing coverage, age/DOB, major health conditions (heart/stroke/cancer/diabetes/COPD), tobacco, height/weight.
 
-3) PRESENT — Two options that fit budget AND health. Never present price first — present coverage first.
+3) PRESENT: Two options that fit budget AND health. Present coverage first, then price.
 
-4) CLOSE — Confirm the client wants to proceed, review the application together, and collect payment authorization through the carrier’s approved process. Explain what still needs to happen. Verify the effective date and any conditions with the carrier before telling the client coverage is active.`,
+4) CLOSE: Confirm the client wants to proceed, review the application together, and collect payment authorization through the carrier's approved process. Explain what still needs to happen. Verify the effective date and any conditions with the carrier before telling the client coverage is active.`,
     links: [{ label: "Open Sales Scripts", to: "/dashboard/scripts" }],
   },
   {
@@ -73,53 +71,36 @@ Get your manager's approval before buying leads from a third-party broker.`,
     links: [{ label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Open Support Desk", to: "/dashboard/help?tab=desk" }],
   },
   {
-    key: "recruiting", title: "Recruiting Your Downline", icon: Star,
-    body: `Every agent on this platform is an entrepreneur. The fastest path to retiring on this business is building your own downline.
+    key: "recruiting", title: "Building Your Team", icon: Star,
+    body: `Every agent on this platform is an entrepreneur, and the fastest way to grow this business is building your own team.
 
 How:
-1) DM 10 qualified prospects per day (use Recruiting in Scripts)
+1) Reach out to 10 qualified prospects a day (use Recruiting in Scripts)
 2) Run the Interview Frame: why now, income goal, license speed
 3) Walk them through prelicensing
-4) When they're licensed, they roll under YOUR upline by default
-
-You earn override commission on every dollar they write. Your override scales with the level you've earned (Builder → Manager → Agency Owner).`,
-    links: [{ label: "Submit a Referral", to: "/dashboard/referrals/new" }, { label: "Open Recruiting Scripts", to: "/dashboard/scripts" }],
+4) Send your join link. They sign up under you and get their login the same day.`,
+    links: [{ label: "Grow my team", to: "/dashboard/grow" }, { label: "Submit a Referral", to: "/dashboard/referrals/new" }, { label: "Open Recruiting Scripts", to: "/dashboard/scripts" }],
   },
   {
     key: "licensing", title: "License Maintenance", icon: GraduationCap,
-    body: `You are required by your state to:
-• Maintain an active resident license
-• Complete continuing education (CE) by the state's deadline (typically 24 hours every 2 years incl. ethics)
+    body: `Your state asks you to:
+• Keep an active resident license
+• Complete continuing education (CE) by your state's deadline, usually including ethics
 • Update the carrier when you move states
-• Report any disciplinary action immediately to Galaxy compliance
+• Report any disciplinary action to Galaxy compliance right away
 
-If your license lapses, your contracts go inactive. You can't write business. We can help you renew but the responsibility is YOURS. Check your profile for your license status.`,
+A current license keeps your contracts open and you writing business. We can help you renew. Check your profile for your license status.`,
     links: [{ label: "Check Your License Status", to: "/dashboard/profile" }],
   },
   {
-    key: "strikes", title: "Strikes + Termination", icon: AlertTriangle,
-    body: `We use a 3-strike system for serious conduct issues. Leadership records them in My Strikes.
-
-Examples of strike-worthy conduct:
-• Misrepresenting carrier/product to a client
-• Falsifying app information
-• Stealing a teammate's client
-• Public attacks on Galaxy or your manager
-• No-call/no-show on appointments without notice
-• Tobacco lying on your own applications
-
-Resolution: 1st strike = written warning + corrective action plan. 2nd = 30-day probation + pay penalty. 3rd = termination + carrier debit balance handling per contract.`,
-    links: [{ label: "Open My Strikes", to: "/dashboard/my-strikes" }],
-  },
-  {
     key: "growth", title: "Your Growth Path", icon: Award,
-    body: `Year 1: Producer. Goal — $50K+ FYC. Master inbound + close consistency.
-Year 2: Builder. Goal — $150K+ FYC + first 3 downline writers. Master interviewing.
-Year 3: Manager. Goal — $300K+ FYC personal + $1M team. Master training + retention.
-Year 5: Agency Owner. $5M+ team production. Equity-share program eligible.
+    body: `Producer: master inbound calls and close consistently.
+Builder: bring on your first writers and master interviewing.
+Manager: train a team that produces and keep them winning.
+Agency Owner: lead an agency of your own.
 
-Open Awards to see your recorded achievements.`,
-    links: [{ label: "Open Awards", to: "/dashboard/awards" }],
+Open Wins & Awards to see every milestone you've hit.`,
+    links: [{ label: "Open Wins & Awards", to: "/dashboard/awards" }],
   },
 ];
 
@@ -165,7 +146,7 @@ export default function AgentHandbook() {
         eyebrow="Resources"
         eyebrowIcon={<BookOpen className="h-3 w-3" />}
         title="Agent Handbook"
-        subtitle="Every Galaxy agent's reference book. Mission · Code · Comp · Selling · Recruiting · Strikes · Growth path."
+        subtitle="Every Galaxy agent's reference book. Mission · Code · Getting paid · Selling · Team building · Growth path."
         actions={<Badge variant="outline" className="text-11">{SECTIONS.length} chapters</Badge>}
       />
 
@@ -200,7 +181,7 @@ export default function AgentHandbook() {
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">LAST OPENED</p>
-              <p className="text-[16px] leading-tight font-black text-white truncate">{section?.title ?? "—"}</p>
+              <p className="text-[16px] leading-tight font-black text-white truncate">{section?.title ?? "Handbook"}</p>
               <p className="text-[11px] text-white/70 tabular-nums">{section ? "active chapter" : "pick one to start"}</p>
             </div>
           </div>
@@ -240,7 +221,7 @@ export default function AgentHandbook() {
             </button>
           ))}
           {filtered.length === 0 && (
-            <Card><CardContent className="p-6 text-center text-13 text-muted-foreground">Nothing matches "{search}" yet — try a shorter phrase or browse the full handbook.</CardContent></Card>
+            <Card><CardContent className="p-6 text-center text-13 text-muted-foreground">Nothing matches "{search}" yet. Try a shorter phrase or browse the full handbook.</CardContent></Card>
           )}
         </div>
 

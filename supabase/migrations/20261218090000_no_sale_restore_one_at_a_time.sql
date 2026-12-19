@@ -5,7 +5,10 @@
 -- this week because the removal step never ran.
 --
 -- Now each put-back runs on its own. An agent who has left is closed out: their leads stay in the pool and the
--- week's hold ends. Any other failure is written on the row and the run carries on.
+-- week's hold ends. An agent paused for a lead review has not left: the row stays open with a note and is tried
+-- again each night, so the leads go back once the review is released (12-18 one agent on the list went on
+-- review; treating "cannot take leads" as "left" would have closed him out). Any other failure is written on the
+-- row and the run carries on.
 -- A weekday an agent spent off free leads because last week's put-back came late (after noon Central that day)
 -- does not count as a missed day.
 
@@ -31,6 +34,7 @@ declare
   v_restored int := 0;
   v_closed jsonb := '[]'::jsonb;
   v_failed jsonb := '[]'::jsonb;
+  v_waiting jsonb := '[]'::jsonb;
 begin
   -- 1. a new week: put back last week's removals, each on its own
   for r in select * from galaxy_operations.no_sale_removals x
@@ -44,7 +48,13 @@ begin
       update galaxy_operations.no_sale_removals set restored_at = now(), restore_note = null where id = r.id;
       v_restored := v_restored + 1;
     exception when others then
-      if not galaxy_operations.lead_recipient_available(r.user_id) then
+      if galaxy_operations.fresh_lead_allocation_paused(r.user_id) then
+        -- on a lead review, not gone: stays open, tried again each night until the review is released
+        update galaxy_operations.no_sale_removals
+           set restore_note = 'on lead review; leads go back once the review is released'
+         where id = r.id;
+        v_waiting := v_waiting || jsonb_build_object('run', r.run_id);
+      elsif not galaxy_operations.lead_recipient_available(r.user_id) then
         -- left since: the leads stay in the pool, the week's hold still ends
         update public.lead_agent_holds h set lifted_at = now()
          where h.user_id = r.user_id and h.lifted_at is null
@@ -63,7 +73,7 @@ begin
   select coalesce((select lower(btrim(s.value, ' "')) not in ('false', 'off') from public.system_settings s
                     where s.key = 'no_sale_two_weekdays_rule'), true) into v_on;
   if not v_on or extract(isodow from v_today) > 5 then
-    return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed,
+    return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed, 'waiting_on_review', v_waiting,
                               'removed', v_removed, 'skipped', case when v_on then 'weekend' else 'switched off' end);
   end if;
 
@@ -73,7 +83,7 @@ begin
     from generate_series(v_start, v_last, interval '1 day') d
    where extract(isodow from d) <= 5;
   if coalesce(array_length(v_days, 1), 0) < 2 then
-    return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed,
+    return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed, 'waiting_on_review', v_waiting,
                               'removed', v_removed, 'counted_days', to_jsonb(v_days), 'skipped', 'fewer than 2 weekdays counted yet');
   end if;
 
@@ -112,7 +122,7 @@ begin
     v_removed := v_removed || jsonb_build_object('name', r.display_name, 'missed', to_jsonb(r.missed), 'result', v_res);
   end loop;
 
-  return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed,
+  return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed, 'waiting_on_review', v_waiting,
                             'removed', v_removed, 'counted_days', to_jsonb(v_days));
 end $$;
 

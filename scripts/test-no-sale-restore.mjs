@@ -9,6 +9,8 @@
 // closes out the one who left (leads stay in the pool, hold ends), notes an unexpected failure and carries
 // on, still takes off a holder with no deal Mon-Thu, and does not take back off the agents whose put-back
 // came late (those days were spent off free leads by our fault). A mutant without that rule must fail.
+// An agent paused for a lead review cannot take leads either, but has not left: the row stays open with a note
+// (put back on a later night once the review is released). A mutant that closes them out as left must fail.
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +20,7 @@ const files = await readdir(new URL('supabase/migrations/', root));
 const named = (suffix) => readFile(new URL(`supabase/migrations/${files.find(f => f.endsWith(suffix))}`, root), 'utf8');
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
 const SAM = '71826bba-5577-4810-a226-1f6f2ad5288a';
-const [G1, DEP, G2, ODD, H1, H2] = [1, 2, 3, 4, 11, 12].map(uid);
+const [G1, DEP, G2, ODD, REV, H1, H2] = [1, 2, 3, 4, 5, 11, 12].map(uid);
 const NOW = '2026-12-18 05:45:00+00';
 
 const sweepOf = (sql) => {
@@ -32,6 +34,9 @@ const newSweep = sweepOf(migration);
 const fairness = /\n\s*-- a day spent off free leads[\s\S]*?'America\/Chicago'\)\)\n/;
 assert.match(newSweep, fairness, 'fairness clause not found');
 const noFairness = newSweep.replace(fairness, '\n');
+const reviewBranch = /if galaxy_operations\.fresh_lead_allocation_paused\(r\.user_id\) then[\s\S]*?\n\s*elsif not /;
+assert.match(newSweep, reviewBranch, 'lead review branch not found');
+const reviewAsLeft = newSweep.replace(reviewBranch, 'if not ');
 
 async function fresh(sweep, alterCol = true) {
   const db = new PGlite();
@@ -41,7 +46,7 @@ async function fresh(sweep, alterCol = true) {
   create table public.system_settings(key text primary key, value text);
   create table public.agents(id uuid primary key default gen_random_uuid(), user_id uuid, display_name text);
   insert into public.agents(user_id, display_name) values
-    ('${G1}','Gee One'),('${DEP}','Left'),('${G2}','Gee Two'),('${ODD}','Odd'),('${H1}','Holder One'),('${H2}','Holder Two'),('${SAM}','Sam');
+    ('${G1}','Gee One'),('${DEP}','Left'),('${G2}','Gee Two'),('${ODD}','Odd'),('${REV}','On Review'),('${H1}','Holder One'),('${H2}','Holder Two'),('${SAM}','Sam');
   create table public.v_production_canonical(agent_id uuid, posted_date date, origin text);
   create table public.v_agent_canonical_map(agent_id uuid, canonical_agent_id uuid);
   -- Holder Two sold Mon, Tue, Wed; nobody else sold
@@ -53,8 +58,10 @@ async function fresh(sweep, alterCol = true) {
   create table galaxy_operations.no_sale_removals(id bigint generated always as identity primary key, user_id uuid not null,
     week_start date not null, missed_days date[] not null, run_id bigint not null, removed_at timestamptz default now(),
     restored_at timestamptz, unique (user_id, week_start));
+  create function galaxy_operations.fresh_lead_allocation_paused(p uuid) returns boolean language sql stable as
+    $$ select p = '${REV}'::uuid $$;
   create function galaxy_operations.lead_recipient_available(p uuid) returns boolean language sql stable as
-    $$ select p <> '${DEP}'::uuid $$;
+    $$ select p not in ('${DEP}'::uuid, '${REV}'::uuid) $$;
   -- production guard on lead_bundle_grants: no leads to someone who has left
   create function galaxy_operations.guard() returns trigger language plpgsql as $$ begin
     if new.revoked_at is null and not galaxy_operations.lead_recipient_available(new.user_id) then
@@ -75,9 +82,9 @@ async function fresh(sweep, alterCol = true) {
     insert into public.lead_agent_holds(user_id, reason) values (p_user, p_reason);
     insert into galaxy_operations.lead_removal_runs(user_id, reason) values (p_user, p_reason) returning id into v;
     return jsonb_build_object('removal_run', v); end $$;
-  -- last week: G1, the one who left, G2, Odd were taken off; none put back
+  -- last week: G1, the one who left, G2, Odd, the one now on review were taken off; none put back
   do $$ declare u uuid; v bigint; begin
-    foreach u in array array['${G1}','${DEP}','${G2}','${ODD}']::uuid[] loop
+    foreach u in array array['${G1}','${DEP}','${G2}','${ODD}','${REV}']::uuid[] loop
       insert into public.lead_bundle_grants(user_id, revoked_at) values (u, timestamptz '2026-12-11 05:45+00');
       insert into public.lead_agent_holds(user_id, reason) values (u, 'No deal on 2 weekdays this week. Off free leads until Monday.');
       insert into galaxy_operations.lead_removal_runs(user_id, reason) values (u, 'No deal on 2 weekdays this week. Off free leads until Monday.') returning id into v;
@@ -120,6 +127,11 @@ async function checks(sweep) {
   const odd = await row(ODD);
   assert.equal(odd.back, false, 'an unexpected failure is not marked done');
   assert.match(odd.note, /pack is locked/);
+  const rev = await row(REV);
+  assert.equal(rev.back, false, 'an agent on lead review is not closed out as left');
+  assert.match(rev.note ?? '', /lead review/, 'their row says why it is still open');
+  assert.equal(rev.live_grants, 0, 'no leads while the review stands');
+  assert.equal(out.waiting_on_review.length, 1);
   assert.equal(out.restored, 2);
   assert.equal(out.closed_left_agency.length, 1);
   assert.equal(out.restore_failed.length, 1);
@@ -131,4 +143,5 @@ async function checks(sweep) {
 // 2. the fix passes; 3. the mutant without the late-put-back rule fails
 await checks(newSweep);
 await assert.rejects(checks(noFairness), /their leads are back|only the holder with no deal/, 'mutant without the late put-back rule must fail on the removal check');
-console.log('no-sale restore: old crashes, fix passes 14 checks, mutant fails');
+await assert.rejects(checks(reviewAsLeft), /not closed out as left/, 'mutant that treats a lead review as leaving must fail');
+console.log('no-sale restore: old crashes, fix passes 18 checks, both mutants fail');

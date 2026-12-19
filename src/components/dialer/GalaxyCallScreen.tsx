@@ -7,6 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { GalaxyBringIn } from "@/components/dialer/GalaxyBringIn";
 import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
 import { DialerSoldDeals } from "@/components/dialer/DialerSoldDeals";
+import { GalaxyScriptView } from "@/components/dialer/GalaxyScriptView";
+import { GalaxyRunScore } from "@/components/dialer/GalaxyRunScore";
+import { breakStreak, loadRun, recordCall, runFlash, runTotals, saveRun, type DialerRun } from "@/lib/galaxyDialerRun";
 import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
 import "@/styles/galaxy-dialer-more.css";
 import { useDialerState } from "@/hooks/useDialerState";
@@ -14,12 +17,15 @@ import { setPhoneMuted, useGalaxyPhone } from "@/lib/galaxyPhone";
 import {
   CALL_OUTCOMES,
   PENDING_MS,
+  birthDateIso,
+  birthDateLabel,
   callView,
   dialerContactNotes,
   dialerStateName,
   fillScript,
   formatCallClock,
   heardObjections,
+  leadAge,
   leadHistoryLine,
   leadLocalTime,
   leadName,
@@ -192,6 +198,13 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // Bring in help asks on the site first (Sam 12-10): the teammate's whole screen asks them, and their Join rings their
   // phone into this call by itself. Ring now skips the wait.
   const [asking, setAsking] = useState<{ id: string; helper: Helper; at: number; result?: "declined" | "expired" } | null>(null);
+  // The agent's own run today (Sam 12-19: gamify the dialing). Kept per login and day in this browser.
+  const [run, setRun] = useState<DialerRun>(() => loadRun(session.login));
+  const [runFlashText, setRunFlashText] = useState<{ text: string; at: number } | null>(null);
+  const totals = useMemo(() => runTotals(run), [run]);
+  // A sale pauses the dialer so the deal gets posted; that pause is a win, so it never ends the streak.
+  const pauseIsForSale = useRef(false);
+  useEffect(() => { saveRun(session.login, run); }, [session.login, run]);
   const scriptBodyRef = useRef<HTMLDivElement | null>(null);
   const stepsRef = useRef<HTMLDivElement | null>(null);
   const hungUpFor = useRef<string | null>(null);
@@ -294,6 +307,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   useEffect(() => {
     if (!breakAfter) return;
     if (state?.status === "ready" || state?.status === "saved") {
+      if (!pauseIsForSale.current) setRun(breakStreak);
+      pauseIsForSale.current = false;
       setBreakAfter(false);
       setPending({ to: "paused", at: Date.now() });
       void send({ fn: "pause" });
@@ -329,6 +344,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // "Pause after this call" on the pool: stop pressing Dial Next once the outcome is saved.
   useEffect(() => {
     if (pool && breakAfter && (rawState?.status === "paused" || rawState?.status === "saved" || rawState?.status === "ready")) {
+      if (!pauseIsForSale.current) setRun(breakStreak);
+      pauseIsForSale.current = false;
       setKeepDialing(false);
       setBreakAfter(false);
     }
@@ -339,7 +356,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     if (pool) { setKeepDialing(true); lastNextAt.current = Date.now(); void send({ fn: "dial_next" }); return; }
     void send({ fn: "resume" });
   };
-  const pauseCalling = () => { setKeepDialing(false); setPending({ to: "paused", at: Date.now() }); void send({ fn: "pause" }); };
+  const pauseCalling = () => { setRun(breakStreak); setKeepDialing(false); setPending({ to: "paused", at: Date.now() }); void send({ fn: "pause" }); };
   // The dialer places a typed call only while the agent is paused, and the pool must not press Dial Next over it.
   const dialNumber = async (phone10: string, label: string, callFirstId?: string) => {
     if (sendingDial.current) return false;
@@ -381,7 +398,15 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         setSold((list) => [...list.filter((x) => x.key !== s.key), s]);
         setSoldOpen(s.key);
       }
+      pauseIsForSale.current = true;
       setBreakAfter(true);
+    }
+    if (callKey) {
+      // The run counts the call once; a second tap on the same call (a save that did not go through) replaces it.
+      const next = recordCall(run, callKey, outcome.code, talkSec);
+      const flash = runFlash(runTotals(run), runTotals(next));
+      setRun(next);
+      if (flash) setRunFlashText({ text: flash, at: Date.now() });
     }
     setUnsaved(false);
     setSavedOutcome({ label: outcome.label, at: Date.now(), call: callKey });
@@ -484,6 +509,22 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const handOff = () => { setHelper(null); setHelpOpen(false); void send({ fn: "leave_3way" }); };
   const toTop = () => { if (scriptBodyRef.current) scriptBodyRef.current.scrollTop = 0; };
   const goStep = (i: number) => { setStep(i); setOpenObjection(null); setShowAll(false); toTop(); };
+  // Left and right arrows walk the script steps on a live call (never while typing, never off the dialer page).
+  const onStepKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onStepKey.current = (e) => {
+    if (compact || view !== "incall" || steps.length < 2 || e.metaKey || e.ctrlKey || e.altKey || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    const to = Math.min(steps.length - 1, Math.max(0, step + (e.key === "ArrowRight" ? 1 : -1)));
+    e.preventDefault();
+    if (to !== step) goStep(to);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onStepKey.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+  const stepNames = useMemo(() => steps.map((s) => ({ title: s.title, short: s.short })), [steps]);
   const openPushback = (id: string) => { setOpenObjection(id); setShowAll(false); toTop(); };
   // Keep the step in play in view when the row of steps is wider than the panel.
   useEffect(() => {
@@ -565,7 +606,21 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const theirTime = leadLocalTime(stateCode, new Date(now));
   const street = (info?.address ?? "").trim();
   const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
+  // Only the do-not-call and already-a-client flags are used from the call history; the counts never show.
   const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
+  // The person's own age and birth date (lead card data, Sam 12-19). Never how old the lead is.
+  const dobIso = birthDateIso(lead?.date_of_birth) ?? birthDateIso(info?.date_of_birth);
+  const fileAge = typeof info?.age === "number" && info.age >= 18 && info.age <= 115 ? info.age : null;
+  const age = leadAge(dobIso ?? undefined) ?? fileAge;
+  const born = birthDateLabel(dobIso);
+  // Shown beside the script's fill-ins ([Client Name], (Agent name) ...); the script's own words never change.
+  const scriptFills = useMemo(() => ({
+    client: nameCase(lead?.first_name) || undefined,
+    name: [nameCase(lead?.first_name), nameCase(lead?.last_name)].filter(Boolean).join(" ") || undefined,
+    agent: agentName.trim() || undefined,
+    state: dialerStateName(stateCode) || undefined,
+    address: street || undefined,
+  }), [lead?.first_name, lead?.last_name, agentName, stateCode, street]);
   // Every past conversation combined (Sam 12-11); the newest call alone while the server is on the older card.
   const knownChips = useMemo(() => insightChips(card.data?.profile ?? card.data?.insight ?? null), [card.data]);
   const knownFacts = useMemo(() => profileFacts(card.data?.profile ?? null), [card.data]);
@@ -651,7 +706,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         {opened ? (
           <div className="gcs__rebuttal">
             <p className="gcs__rebuttalhead">They said<b>{objectionLabel(opened.title)}</b></p>
-            <p className="gcs__scripttext">{fillScript(opened.body, scriptLead, agentName)}</p>
+            <GalaxyScriptView text={fillScript(opened.body, scriptLead, agentName)} fills={scriptFills} />
             <button type="button" className="gcs__btn gcs__btn--ghost gcs__btn--small" onClick={() => setOpenObjection(null)}>
               <ArrowLeft className="size-4" aria-hidden />Back to {current && steps.length > 1 ? current.short.toLowerCase() : "the script"}
             </button>
@@ -670,11 +725,17 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           </div>
         ) : current ? (
           <>
-            {steps.length > 1 ? <h3 className="gcs__steptitle">Step {step + 1} of {steps.length}</h3> : null}
-            <p className="gcs__scripttext">{current.text}</p>
+            {steps.length > 1 ? (
+              <h3 className="gcs__steptitle">
+                Step {step + 1} of {steps.length}
+                <span className="gcs__stepbar" aria-hidden><i style={{ width: `${((step + 1) / steps.length) * 100}%` }} /></span>
+              </h3>
+            ) : null}
+            <GalaxyScriptView text={current.text} title={current.title} fills={scriptFills} steps={stepNames} current={step} onJump={goStep} />
             {steps.length > 1 ? (
               <div className="gcs__stepnav">
                 <button type="button" disabled={step === 0} onClick={() => goStep(step - 1)}><ArrowLeft className="size-4" aria-hidden />Back</button>
+                <span className="gcs__stepkeys" aria-hidden><kbd>←</kbd><kbd>→</kbd></span>
                 {step < steps.length - 1 ? (
                   <button type="button" className="is-next" onClick={() => goStep(step + 1)}>Next: {steps[step + 1].short}<ArrowRight className="size-4" aria-hidden /></button>
                 ) : null}
@@ -740,6 +801,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     />
   );
 
+  const recentFlash = runFlashText && now - runFlashText.at < 7000 ? runFlashText.text : null;
+  const runScore = <GalaxyRunScore totals={totals} flash={recentFlash} />;
+
   let body: JSX.Element;
   if (view === "connecting") {
     body = (
@@ -761,6 +825,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         {savedOutcome ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
         <h2 className="gcs__headline">{hasTakenCall ? "Paused." : "You're in."}<span>Ready when you are.</span></h2>
         <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
+        {runScore}
         {leadsNote ? <p className={leadsNote.empty ? "gcs__leads gcs__leads--empty" : "gcs__leads"} role="status">{leadsNote.text}</p> : null}
         <button type="button" className="gcs__btn gcs__btn--go" onClick={startCalling}><PhoneCall className="size-6" aria-hidden />Start calling</button>
         {callFirstBlock}
@@ -782,6 +847,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
           : <p className="gcs__sub">Keep your headset on. You can use the portal while the dialer runs.</p>}
         {leadsNote && !leadsNote.empty ? <p className="gcs__leads" role="status">{leadsNote.text}</p> : null}
         <p className="gcs__clock" aria-label="Time waiting">{formatCallClock(waitedSec)}</p>
+        {runScore}
         {callFirstBlock}
         <div className="gcs__row">
           <button type="button" className="gcs__btn gcs__btn--ghost" onClick={pauseCalling}><Pause className="size-5" aria-hidden />Pause</button>
@@ -799,11 +865,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <p className="gcs__live"><i aria-hidden />On the line<span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
             <h2 className="gcs__name">{leadName(lead)}</h2>
             {lead?.phone_number ? <p className="gcs__number" aria-label="Their number">{formatPhoneDisplay(lead.phone_number)}</p> : null}
-            {card.isSuccess && (card.data?.galaxy?.calls != null || card.data?.history?.calls != null) && history ? (
-              <p className="text-sm text-muted-foreground" aria-label="Recorded call history">
-                {history.head}{history.detail ? ` · ${history.detail}` : ""}
-              </p>
-            ) : card.isError ? <p className="text-sm text-muted-foreground">Call history unavailable</p> : null}
+            {/* No call count, last result or lead age on the agent's card (Sam 12-10 and again 12-19: it makes agents write
+                the lead off before they speak). The do-not-call and already-a-client warnings below still show. */}
             {history?.flag ? (
               <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
                 <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}
@@ -815,16 +878,21 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 <p>{context}</p>
               </section>
             ) : null}
-            {street || place || zip ? (
-              <dl className="gcs__tiles" aria-label="Contact location">
-                <div className="gcs__tile gcs__tile--wide">
-                  <dt>{street ? "Address" : "Location"}</dt>
-                  <dd className="gcs__tile-small">
-                    {street || [place, zip].filter(Boolean).join(" ")}
-                    {street && (place || zip) ? <small>{[place, zip].filter(Boolean).join(" ")}</small> : null}
-                    {theirTime ? <small>{theirTime} local time</small> : null}
-                  </dd>
-                </div>
+            {street || place || zip || age !== null ? (
+              <dl className="gcs__tiles" aria-label="About this person">
+                {age !== null ? (
+                  <div className="gcs__tile"><dt>Age</dt><dd>{age}{born ? <small>Born {born}</small> : null}</dd></div>
+                ) : null}
+                {theirTime ? <div className="gcs__tile"><dt>Their time</dt><dd>{theirTime}</dd></div> : null}
+                {street || place || zip ? (
+                  <div className="gcs__tile gcs__tile--wide">
+                    <dt>{street ? "Address" : "Location"}</dt>
+                    <dd className="gcs__tile-small">
+                      {street || [place, zip].filter(Boolean).join(" ")}
+                      {street && (place || zip) ? <small>{[place, zip].filter(Boolean).join(" ")}</small> : null}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             ) : null}
             {knownChips.length || knownFacts.length || knownNotes.length || card.data?.insight?.summary ? (
@@ -909,6 +977,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small" disabled={!callbackAt || Number.isNaN(Date.parse(callbackAt))} onClick={() => chooseOutcome(CALL_OUTCOMES.find((o) => o.needsTime)!, new Date(callbackAt))}>Save call back</button>
           </div>
         ) : null}
+        {runScore}
         <div className="gcs__row">{breakToggle}</div>
       </div>
     );

@@ -74,6 +74,13 @@ try {
   const migration=file('../../supabase/migrations/20261204040000_required_free_sales_course.sql');
   await db.exec(migration);
   await db.exec(migration);
+  // Production has this older trigger on onboarding_progress. The save functions run with an empty
+  // search_path, so its unqualified table name broke every save past 10% of a lesson.
+  await db.exec(`create function public.auto_pass_quizless_module() returns trigger language plpgsql as $t$ begin
+      if new.passed is not true and new.video_watched_percent >= 80 and (select count(*) from onboarding_questions where module_id = new.module_id) = 0
+      then new.passed := true; new.completed_at := coalesce(new.completed_at, now()); new.score := coalesce(new.score, 100); end if; return new; end $t$;
+    create trigger trg_auto_pass_quizless before insert or update on public.onboarding_progress for each row execute function public.auto_pass_quizless_module();`);
+  await db.exec(file('../../supabase/migrations/20261217201000_course_progress_saves.sql'));
   await login(1);
   let view=await course();
   assert.equal(view.modules.length,6);

@@ -18,6 +18,7 @@ import { useNavigationGuard } from "@/hooks/useNavigationGuard";
 import { cn } from "@/lib/utils";
 import { useBrand } from "@/hooks/useBrand";
 import { useUIStore } from "@/shared/store/uiStore";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { SoundToggle } from "@/components/ui/delight/SoundToggle";
 import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
@@ -133,6 +134,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         <SheetContent side="left" aria-describedby={undefined}
           className="h-dvh w-[min(90vw,320px)] overflow-hidden p-0 sm:max-w-[320px] lg:hidden [&>button]:z-20">
           <SheetTitle className="sr-only">Navigation and quick actions</SheetTitle>
+          <ErrorBoundary silent>
           <Suspense fallback={<span role="status" className="p-3">Loading menu…</span>}>
             <GlobalSidebar
               mobile
@@ -146,10 +148,12 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
               </>}
             />
           </Suspense>
+          </ErrorBoundary>
         </SheetContent>
       </Sheet>
 
       {isDesktop && (
+        <ErrorBoundary silent>
         <Suspense fallback={null}>
           <GlobalSidebar
             isOpen={isOpen}
@@ -158,6 +162,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
             onFullscreenToggle={toggleFullscreen}
           />
         </Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Main Content - CSS transitions only, no framer-motion */}

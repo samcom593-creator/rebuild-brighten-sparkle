@@ -63,7 +63,7 @@ describe("scoped production scoreboard", () => {
     expect(component).not.toContain("<TableHead>Last sale</TableHead>");
     // The owner Home leads the block with the team graph; the lone personal tile left two empty boxes.
     expect(component).toContain("board={isAdmin}");
-    expect(component).toContain("{!(isAdmin && control?.homeRecognition) && <KPIStat");
+    expect(component).toContain("{!(isAdmin && control?.homeRecognition) && !(agentView && data.personal.ap <= 0) && <KPIStat");
   });
 
   it("MP-372: an empty window explains itself instead of reading as broken", () => {

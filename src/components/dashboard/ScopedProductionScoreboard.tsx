@@ -33,6 +33,7 @@ import { KPIStat } from "@/components/ui/kpi-stat";
 import { QueryState, describeQuery } from "@/components/ui/query-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { useRolePreview } from "@/hooks/useRolePreview";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useDemoNumberFields } from "@/hooks/useDemoNumberFields";
 import { applyProjectionDemo, applyScoreboardDemo, projectionDemoFields, scoreboardDemoFields, scoreboardPlacementDemo, type ScoreboardPlacementDemo } from "@/lib/productionDemoModels";
@@ -452,6 +453,10 @@ export function groupScoreboardAgents(rows: ScoreboardAgentRow[]) {
 
 export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDateControl } = {}) {
   const { user, isManager } = useAuth();
+  // Sam 2026-12-18: an agent's Home shows gains only. In the agent view this board drops comp
+  // assumptions, Advance sub-lines, the direct/override split, "last sale" days, zero tiles and the
+  // carrier placement/lapse breakdown. Owner, manager and admin views keep every analytic.
+  const agentView = useRolePreview().effectiveRole === "agent";
   // Default to month-to-date, not "day". The board / leaderboard on the same
   // page show MTD, so a "day" default made this card read ~$0 while KJ's team's
   // monthly deals sat right below it on the board — the recurring "my dashboard
@@ -757,7 +762,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 />
               )}
               {/* On the owner Home the personal figure rides inside the team graph; a lone tile left two empty boxes. */}
-              {!(isAdmin && control?.homeRecognition) && <KPIStat
+              {agentView && data.personal.ap <= 0 && data.direct_team.ap <= 0 && !(data.downline_only && data.downline_only.ap > 0) && (
+                <p className="text-sm font-medium text-foreground">Your next deal posts here.</p>
+              )}
+              {!(isAdmin && control?.homeRecognition) && !(agentView && data.personal.ap <= 0) && <KPIStat
                 detail={creditedPolicies(data.personal)}
                 icon={TrendingUp}
                 label="My personal production"
@@ -767,22 +775,22 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 value={money(data.personal.ap)}
               />}
               {!control?.homeRecognition && <>
-              <KPIStat
+              {!(agentView && data.direct_team.ap <= 0) && <KPIStat
                 detail={`${policies(data.direct_team.policies)} · ${plural(data.direct_team.agents_current ?? data.direct_team.agents, "current direct agent")}`}
                 icon={Users}
                 label="My direct team"
                 tone="cool"
                 unit="ALP"
                 value={money(data.direct_team.ap)}
-              />
-              <KPIStat
+              />}
+              {!(agentView && !(data.downline_only && data.downline_only.ap > 0)) && <KPIStat
                 detail={data.downline_only ? `${policies(data.downline_only.policies)} · personal sales excluded` : "Downline scope has not been verified"}
                 icon={Layers}
                 label="My team production"
                 tone="good"
                 unit="ALP"
                 value={data.downline_only ? money(data.downline_only.ap) : "Unavailable"}
-              />
+              />}
               </>}
             </div>
 
@@ -797,7 +805,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
             />}
 
             {issuePaidMetrics.isDemo && <ScoreboardIssuePaidStrip metrics={issuePaidMetrics} hidden={presenting || blur.split} />}
-            <div className="border-t border-border p-4"><CarrierPolicyCohortCard start={window.start} endExclusive={window.end} hidden={presenting || blur.split} /></div>
+            {!agentView && <div className="border-t border-border p-4"><CarrierPolicyCohortCard start={window.start} endExclusive={window.end} hidden={presenting || blur.split} /></div>}
 
             <div className="dashboard-production__pace border-t border-border p-4">
               <QueryState
@@ -897,27 +905,31 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 </div>
                 <div className="money-mini mt-2">
                   <p className="money-board__label">Selected dates · your deals plus overrides</p>
-                  <p className="money-mini__number is-gold"><Reveal on={blur.earnings}>{money(data.earnings.estimated_full ?? data.earnings.estimated)}</Reveal></p>
-                  {data.earnings.estimated_full !== undefined && <p className="money-advance" data-testid="home-earnings-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.estimated)}</Reveal></p>}
+                  {agentView && (data.earnings.estimated_full ?? data.earnings.estimated) <= 0
+                    ? <p className="mt-1 text-sm font-medium text-foreground">Your next deal shows up here.</p>
+                    : <p className="money-mini__number is-gold"><Reveal on={blur.earnings}>{money(data.earnings.estimated_full ?? data.earnings.estimated)}</Reveal></p>}
+                  {!agentView && data.earnings.estimated_full !== undefined && <p className="money-advance" data-testid="home-earnings-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.estimated)}</Reveal></p>}
                   <dl className="money-mini__split">
-                    <div><dt>Direct</dt><dd className="is-gold"><Reveal on={blur.earnings}>{money(data.earnings.direct_full ?? data.earnings.direct)}</Reveal>{data.earnings.direct_full !== undefined && <small className="money-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.direct)}</Reveal></small>}</dd></div>
-                    <div><dt>Overrides</dt><dd className="is-green"><Reveal on={blur.earnings}>{money(data.earnings.override_full ?? data.earnings.override)}</Reveal>{data.earnings.override_full !== undefined && <small className="money-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.override)}</Reveal></small>}</dd></div>
+                    {!(agentView && (data.earnings.direct_full ?? data.earnings.direct) <= 0) && <div><dt>Direct</dt><dd className="is-gold"><Reveal on={blur.earnings}>{money(data.earnings.direct_full ?? data.earnings.direct)}</Reveal>{!agentView && data.earnings.direct_full !== undefined && <small className="money-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.direct)}</Reveal></small>}</dd></div>}
+                    {!(agentView && (data.earnings.override_full ?? data.earnings.override) <= 0) && <div><dt>Overrides</dt><dd className="is-green"><Reveal on={blur.earnings}>{money(data.earnings.override_full ?? data.earnings.override)}</Reveal>{!agentView && data.earnings.override_full !== undefined && <small className="money-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.override)}</Reveal></small>}</dd></div>}
                     {data.earnings.external_gap_override
                       ? <div><dt>External agency</dt><dd><Reveal on={blur.earnings}>{(() => { const g = data.earnings.external_gap_override; const v = g.est_full ?? g.est; return v != null && Number.isFinite(v) ? money(v) : "—"; })()}</Reveal></dd></div>
-                      : <div><dt>Deals / overrides %</dt><dd>{data.earnings.estimated > 0 ? `${Math.round((data.earnings.direct / data.earnings.estimated) * 100)} / ${Math.round((data.earnings.override / data.earnings.estimated) * 100)}` : "—"}</dd></div>}
+                      : agentView ? null : <div><dt>Deals / overrides %</dt><dd>{data.earnings.estimated > 0 ? `${Math.round((data.earnings.direct / data.earnings.estimated) * 100)} / ${Math.round((data.earnings.override / data.earnings.estimated) * 100)}` : "—"}</dd></div>}
                   </dl>
                   <MoneyMiniTrend hidden={blur.earnings} />
                 </div>
                 <FinePrint>
-                  <p>Estimated gross commission, not paid cash. The big figure is the full first year of these deals; the small Advance line is what they pay up front. Direct is your own policies; overrides are layered through your first hop.</p>
+                  <p>{agentView
+                    ? "Estimated gross commission, not paid cash: the full first year of these deals. Direct is your own policies; overrides are layered through your first hop."
+                    : "Estimated gross commission, not paid cash. The big figure is the full first year of these deals; the small Advance line is what they pay up front. Direct is your own policies; overrides are layered through your first hop."}</p>
                   <p>{data.earnings.basis}</p>
                 </FinePrint>
-                {unknownLevels > 0 && (
+                {!agentView && unknownLevels > 0 && (
                   <p className="mt-3 text-xs text-muted-foreground">
                     Partial estimate: {unknownLevels} comp {unknownLevels === 1 ? "level" : "levels"} unknown, assumed {pct(data.comp.fallback_pct)}.
                   </p>
                 )}
-                {(data.reconciliation.unlinked_producers ?? 0) > 0 && (
+                {!agentView && (data.reconciliation.unlinked_producers ?? 0) > 0 && (
                   <p className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-xs text-foreground">
                     {data.reconciliation.unlinked_producers} producing {data.reconciliation.unlinked_producers === 1 ? "agent has" : "agents have"} no manager path to you —{" "}
                     {money(data.reconciliation.unlinked_ap ?? 0)} of production is earning you 0% override. Set their manager in the roster.
@@ -976,8 +988,8 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
               </div>
               {data.by_agent.length === 0 ? (
                 <div className="px-4 pb-4 pt-2">
-                  <p className="text-sm text-muted-foreground">Nothing posted in this window yet</p>
-                  {freshness.data?.last_posted_date ? (
+                  <p className="text-sm text-muted-foreground">{agentView ? "Your next deal posts here." : "Nothing posted in this window yet"}</p>
+                  {agentView ? null : freshness.data?.last_posted_date ? (
                     <p className="mt-1 text-xs text-muted-foreground">
                       Last policy posted {shortDate(freshness.data.last_posted_date)}
                       {" · "}{policies(freshness.data.last_posted_count)}
@@ -1011,7 +1023,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                         </div>
                         <div className="who-sold__figures">
                           {showGroupSubtotals && <p className="who-sold__team-ap">{money(group.ap)}</p>}
-                          <p className="who-sold__meta">Est. override {money(group.estFull)}<span className="money-advance block">{advanceText(group.est)}</span></p>
+                          {!(agentView && group.estFull <= 0) && <p className="who-sold__meta">Est. override {money(group.estFull)}{!agentView && <span className="money-advance block">{advanceText(group.est)}</span>}</p>}
                         </div>
                         <button type="button" className="who-sold__toggle" aria-expanded={!collapsed}
                           aria-label={`${collapsed ? "Show" : "Hide"} producers, group ${groupIndex + 1}`} onClick={toggle}>
@@ -1028,10 +1040,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                                 {row.is_self && <span className="who-sold__you">you</span>}
                                 {/vantage/i.test(row.agency) && <AgencyChip agency={row.agency} />}
                               </p>
-                              <p className="who-sold__meta">{policies(row.policies)}{row.assists ? ` · ${row.assists} assisted` : ""}{row.last_sale_date ? ` · last sale ${saleDay(row.last_sale_date, businessToday)}` : ""}</p>
+                              <p className="who-sold__meta">{policies(row.policies)}{row.assists ? ` · ${row.assists} assisted` : ""}{!agentView && row.last_sale_date ? ` · last sale ${saleDay(row.last_sale_date, businessToday)}` : ""}</p>
                             </div>
                             <span className="who-sold__bar" aria-hidden="true"><span style={{ width: `${row.ap > 0 ? Math.max(row.ap / whoSoldTop * 100, 1.5) : 0}%` }} /></span>
-                            <p className="who-sold__override"><span>Est. override</span>{money(row.est_override_full ?? row.est_override)}<small className="money-advance block">{advanceText(row.est_override)}</small></p>
+                            {agentView && (row.est_override_full ?? row.est_override) <= 0 ? <span className="who-sold__override" aria-hidden="true" /> : <p className="who-sold__override"><span>Est. override</span>{money(row.est_override_full ?? row.est_override)}{!agentView && <small className="money-advance block">{advanceText(row.est_override)}</small>}</p>}
                             <p className="who-sold__ap">{money(row.ap)}</p>
                           </li>
                         ))}
@@ -1045,10 +1057,10 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
           </>
         )}
 
-        {data?.has_producer_profile && (
+        {data?.has_producer_profile && !(agentView && (data.earnings.team_estimated_full ?? data.earnings.team_estimated) <= 0) && (
           <div className="flex flex-col gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Team estimated gross commission: <strong className="font-semibold text-foreground"><Reveal on={blur.earnings}>{money(data.earnings.team_estimated_full ?? data.earnings.team_estimated)}</Reveal></strong>{data.earnings.team_estimated_full !== undefined && <> <Reveal on={blur.earnings}>({advanceText(data.earnings.team_estimated).toLowerCase()})</Reveal></>}
+              Team estimated gross commission: <strong className="font-semibold text-foreground"><Reveal on={blur.earnings}>{money(data.earnings.team_estimated_full ?? data.earnings.team_estimated)}</Reveal></strong>{!agentView && data.earnings.team_estimated_full !== undefined && <> <Reveal on={blur.earnings}>({advanceText(data.earnings.team_estimated).toLowerCase()})</Reveal></>}
             </span>
             <Link className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" to="/dashboard/finances">
               Commission breakdown <ArrowRight className="h-3.5 w-3.5" />

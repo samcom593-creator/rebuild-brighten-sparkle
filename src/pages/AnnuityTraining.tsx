@@ -1,6 +1,8 @@
-// AnnuityTraining · mirrors AgentLink's "Annuity Training" sidebar item
-// Curated annuity-specific training: product types, when to recommend,
-// commission structure, suitability requirements.
+// AnnuityTraining: curated annuity training for every agent. Product types, when to
+// recommend, placing business that stays, suitability, objections.
+//
+// Agent copy carries no comp, commission or chargeback rates (Sam, 2026-12-18). Leaders
+// (admin / manager, not while previewing as an agent) see one number-free comp note.
 
 import { useEffect, useState } from "react";
 import {
@@ -8,6 +10,8 @@ import {
   ShieldCheck, Clock, Calendar,
 } from "lucide-react";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { useAuth } from "@/hooks/useAuth";
+import { useRolePreview } from "@/hooks/useRolePreview";
 import { PageHeader } from "@/components/ui/page-header";
 import { TrainingWorkspaceNav } from "@/components/training/TrainingWorkspaceNav";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,12 +21,12 @@ import { Button } from "@/components/ui/button";
 const MODULES = [
   {
     key: "intro", title: "Module 1 · What is an Annuity?", icon: TrendingUp,
-    body: `An annuity is a contract between a client and a carrier that converts a lump sum (or a series of payments) into a guaranteed income stream — usually for retirement.
+    body: `An annuity is a contract between a client and a carrier that converts a lump sum (or a series of payments) into a guaranteed income stream, usually for retirement.
 
 The 3 phases:
-1. ACCUMULATION — client deposits money; it grows tax-deferred
-2. ANNUITIZATION — they elect to start receiving income
-3. PAYOUT — guaranteed income for life or for a term
+1. ACCUMULATION: client deposits money; it grows tax-deferred
+2. ANNUITIZATION: they elect to start receiving income
+3. PAYOUT: guaranteed income for life or for a term
 
 Annuities are NOT life insurance. They protect against OUTLIVING money (longevity risk).`,
   },
@@ -42,7 +46,7 @@ INDEXED ANNUITY (FIA)
 VARIABLE ANNUITY (VA)
 • Money in subaccounts (essentially mutual funds inside a wrapper)
 • Full market risk
-• Requires series-6 or series-7 license — most Galaxy agents do NOT sell these
+• Requires series-6 or series-7 license; most Galaxy agents do NOT sell these
 • Best for: high-net-worth investors with risk tolerance
 
 IMMEDIATE ANNUITY (SPIA)
@@ -68,20 +72,19 @@ DO NOT recommend an annuity when:
 EVERY annuity sale requires SUITABILITY paperwork. No suitability = no sale.`,
   },
   {
-    key: "commission", title: "Module 4 · Commission Structure", icon: DollarSign,
-    body: `Annuity commission is paid on premium deposited (not annual face like life).
+    // Key stays "commission" so saved progress on this module carries over; the copy is about placing business that stays.
+    key: "commission", title: "Module 4 · Business That Stays", icon: DollarSign,
+    body: `Annuity business is paid on the money the client deposits, not on an annual premium like life insurance. That makes the first conversation the one that counts.
 
-Typical structure:
-• 5-9% commission on the deposit
-• Paid as advance OR as-earned
-• 0% renewal (the carrier holds the money; you got paid up front)
-• 90-day chargeback window if the client surrenders
+Set every case up to stay on the books:
+• Walk the client through the surrender schedule before they sign, in plain words
+• Show them the free-withdrawal amount they can take each year
+• Confirm the money is not their emergency fund
+• Match the term to when they will actually need the money
 
-Example: client deposits $100,000 into a 7-year FIA at 6% commission → you earn $6,000 on day 1.
+A client who understands the contract keeps it, refers friends, and calls you when the next CD matures.
 
-NOTE: annuity chargebacks are HARSH. If the client withdraws beyond the free-withdrawal amount in the first year, you lose part or all of your commission. Set expectations clearly.
-
-See /dashboard/commission-grids → filter by Annuity for current carriers + rates.`,
+Questions about how a specific product pays? Your manager has the carrier's current annuity schedule.`,
   },
   {
     key: "suitability", title: "Module 5 · Suitability + Compliance", icon: ShieldCheck,
@@ -94,12 +97,12 @@ See /dashboard/commission-grids → filter by Annuity for current carriers + rat
    Filled out for EVERY annuity sale. Documents the client's age, financial picture, time horizon, liquidity needs, source of funds, and tax bracket. The carrier WILL reject the app if suitability is incomplete.
 
 3) REPLACEMENT FORM (if applicable)
-   If the client is moving money from another annuity, life insurance policy, or IRA — you must complete the state's replacement disclosure. Failure here is a license violation.
+   If the client is moving money from another annuity, life insurance policy, or IRA, you must complete the state's replacement disclosure. Failure here is a license violation.
 
 4) BEST INTEREST DOCUMENTATION (Reg BI states)
    You must document WHY the annuity you recommended is in the client's best interest vs. all alternatives.
 
-DO NOT skip these. Annuity audits are increasingly common and the carriers WILL claw back your commission and report you to the DOI if you got sloppy.`,
+DO NOT skip these. Annuity audits are common, and complete paperwork is what keeps your license, your client, and your business safe.`,
   },
   {
     key: "objections", title: "Module 6 · Top Objections", icon: AlertCircle,
@@ -107,7 +110,7 @@ DO NOT skip these. Annuity audits are increasingly common and the carriers WILL 
 → "You'll have a 10% free-withdrawal feature each year. If you stay liquid in your other accounts, the annuity becomes your guaranteed-growth bucket. Most retirees love having that lock-box."
 
 "The fees are too high."
-→ "Fixed and Indexed annuities have ZERO upfront fees. The carrier makes money on the spread. Variable annuities DO have fees — but I'm not recommending one."
+→ "Fixed and Indexed annuities have ZERO upfront fees. The carrier makes money on the spread. Variable annuities DO have fees, but I'm not recommending one."
 
 "What if the carrier goes under?"
 → "State Guaranty Associations protect annuity holders up to typically $250K+ per carrier per person. We only contract with A-rated carriers. Look at the rating."
@@ -128,6 +131,9 @@ const COMPLETION_STORAGE_KEY = "apex-annuity-training-completed";
 
 export default function AnnuityTraining() {
   usePageTitle("Annuity Training · Galaxy");
+  const { isAdmin, isManager } = useAuth();
+  const { isPreviewing, previewRole } = useRolePreview();
+  const leaderView = isPreviewing ? previewRole === "admin" || previewRole === "manager" : isAdmin || isManager;
   const [active, setActive] = useState(MODULES[0].key);
   const [completed, setCompleted] = useState<Set<string>>(() => {
     try {
@@ -154,7 +160,7 @@ export default function AnnuityTraining() {
         eyebrow="Training"
         eyebrowIcon={<TrendingUp className="h-3 w-3" />}
         title="Annuity Training"
-        subtitle="Annuity products, when to recommend, suitability, commission, objections. 6 modules. Read once, refresh quarterly."
+        subtitle="Annuity products, when to recommend, business that stays, suitability, objections. 6 modules. Read once, refresh quarterly."
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="outline" className={`text-11 ${allDone ? "border-emerald-500 text-emerald-700" : ""}`}>
@@ -236,6 +242,17 @@ export default function AnnuityTraining() {
               <div className="text-13 text-foreground/85 leading-relaxed whitespace-pre-line mb-5">
                 {sec.body}
               </div>
+
+              {leaderView && sec.key === "commission" && (
+                <div className="mb-5 rounded-md border border-border bg-muted/30 p-3 text-12 text-muted-foreground">
+                  <p className="mb-1 font-semibold text-foreground">Leader note: comp</p>
+                  <p>
+                    Agents see no comp rates on this page. Annuity business pays on the deposit, by the carrier's schedule,
+                    and the carrier can charge it back if the contract is surrendered early. Use the carrier's current
+                    annuity schedule when an agent asks how a product pays.
+                  </p>
+                </div>
+              )}
 
               <div className="flex items-center justify-between pt-4 border-t border-border">
                 <Button

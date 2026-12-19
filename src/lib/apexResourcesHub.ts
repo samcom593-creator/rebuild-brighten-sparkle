@@ -209,20 +209,88 @@ export function rewriteRetiredHost<T extends string | undefined>(url: T): T {
   return url.replace(/apex-financial\.org/gi, "galaxyfinancial.org") as T;
 }
 
+/**
+ * Tools the agency retired (Sam, 2026-12-18): AgentLink and its Quoter are gone,
+ * and the ReadyMode dialer only imports calls now, so how-to lessons for any of
+ * them teach a new hire something they will never use. The content API still
+ * serves "Readymode Dialer Walkthrough" and "Agentlink and Quoter Walkthrough"
+ * inside the Release Course, and its admin password is lost, so the hub drops
+ * them at read time.
+ */
+const RETIRED_TOOL_RE = /ready\s*mode|agent\s*link|quoter|dialer|insuracloud/i;
+
+export function mentionsRetiredTool(...texts: (string | undefined)[]): boolean {
+  return texts.some((t) => !!t && RETIRED_TOOL_RE.test(t));
+}
+
+/** "13:52" or "1:02:10" to seconds; anything else (e.g. "1 hr") is null. */
+function clockSeconds(d: string | undefined): number | null {
+  const m = d?.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/** Copy that says a course is "required" promises a gate that does not exist:
+ *  training never gates login or deal posting (Sam, 2026-12-04). */
+function softenRequiredCopy<T extends string | undefined>(text: T): T {
+  if (!text) return text;
+  return text.replace(/\byou are required to complete this course\b/gi, "take this course") as T;
+}
+
 function normalizeCourseBrand(course: HubCourseInfo): HubCourseInfo {
   return {
     ...course,
-    modules: course.modules.map((m) => ({
-      ...m,
-      title: renameRetiredBrand(m.title),
-      items: m.items.map((it) => ({
-        ...it,
-        title: renameRetiredBrand(it.title),
-        blurb: renameRetiredBrand(it.blurb),
-        link: rewriteRetiredHost(it.link),
-      })),
-    })),
+    learn: (Array.isArray(course.learn) ? course.learn : [])
+      .filter((l) => !mentionsRetiredTool(l))
+      .map((l) => renameRetiredBrand(l)),
+    modules: (Array.isArray(course.modules) ? course.modules : [])
+      .map((m) => ({
+        ...m,
+        title: renameRetiredBrand(m.title),
+        items: (Array.isArray(m.items) ? m.items : [])
+          .filter((it) => !mentionsRetiredTool(it.title, it.blurb))
+          .map((it) => ({
+            ...it,
+            title: renameRetiredBrand(it.title),
+            blurb: renameRetiredBrand(it.blurb),
+            link: rewriteRetiredHost(it.link),
+          })),
+      }))
+      .filter((m) => m.items.length > 0),
   };
+}
+
+/**
+ * Rebrands a hub resource and, for a course, drops retired-tool lessons. When
+ * lessons were dropped the published course length is no longer true, so it is
+ * recomputed from the remaining lessons' clocks, or removed when any of them
+ * has no readable clock.
+ */
+export function normalizeHubResource(r: HubResource): HubResource {
+  const base: HubResource = {
+    ...r,
+    title: catalogBrand(r.title),
+    desc: softenRequiredCopy(catalogBrand(r.desc)),
+    long: softenRequiredCopy(renameRetiredBrand(r.long)),
+    url: absolutizeHubUrl(rewriteRetiredHost(r.url)) ?? undefined,
+  };
+  if (!r.course) return base;
+  const course = normalizeCourseBrand(r.course);
+  const before = (Array.isArray(r.course.modules) ? r.course.modules : []).reduce(
+    (n, m) => n + (Array.isArray(m.items) ? m.items.length : 0),
+    0,
+  );
+  const kept = hubCourseItems(course);
+  let duration = r.duration;
+  if (kept.length !== before) {
+    const lessons = kept.filter((it) => it.kind === "lesson");
+    const secs = lessons.map((it) => clockSeconds(it.duration));
+    duration =
+      lessons.length > 0 && secs.every((s) => s != null)
+        ? `${Math.max(1, Math.round(secs.reduce((a, s) => a + (s ?? 0), 0) / 60))}m`
+        : undefined;
+  }
+  return { ...base, duration, course };
 }
 
 async function fetchHubData(): Promise<HubData> {
@@ -233,16 +301,11 @@ async function fetchHubData(): Promise<HubData> {
     (r: HubRecording) => ({ ...r, title: renameRetiredBrand(r.title), desc: renameRetiredBrand(r.desc) }),
   );
   const presenters: HubPresenter[] = Array.isArray(raw?.presenters) ? raw.presenters : [];
-  const resources: HubResource[] = (Array.isArray(raw?.resources) ? raw.resources : []).map(
-    (r: HubResource) => ({
-      ...r,
-      title: catalogBrand(r.title),
-      desc: catalogBrand(r.desc),
-      long: renameRetiredBrand(r.long),
-      url: absolutizeHubUrl(rewriteRetiredHost(r.url)) ?? undefined,
-      course: r.course ? normalizeCourseBrand(r.course) : r.course,
-    }),
-  );
+  const resources: HubResource[] = (Array.isArray(raw?.resources) ? raw.resources : [])
+    // A whole library item about a retired tool goes too; a course keeps its other lessons.
+    .filter((r: HubResource) => r.type === "course" || !mentionsRetiredTool(r.title, r.desc))
+    .map(normalizeHubResource)
+    .filter((r: HubResource) => !r.course || hubCourseItems(r.course).length > 0);
   const quickLinks: HubQuickLink[] = (Array.isArray(raw?.quickLinks) ? raw.quickLinks : [])
     .map((l: HubQuickLink) => ({
       ...l,

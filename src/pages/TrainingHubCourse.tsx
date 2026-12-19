@@ -396,7 +396,8 @@ export default function TrainingHubCourse() {
         firstIncomplete && (
           <Button onClick={() => setActiveItemId(firstIncomplete.id)} className="gap-2">
             <Play className="h-4 w-4" />
-            {doneIds.size === 0 ? "Start course" : "Continue"}
+            {/* doneCount, not doneIds.size: progress on a lesson the hub no longer shows must not read as a started course. */}
+            {doneCount === 0 ? "Start course" : "Continue"}
           </Button>
         )
       ))}

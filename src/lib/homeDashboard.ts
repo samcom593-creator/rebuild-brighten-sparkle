@@ -115,7 +115,7 @@ export function monthLabel(key: string): string {
 /** "Sep 26" for a "YYYY-MM" trend bucket; same single-zone rule as monthLabel. */
 export function monthShort(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
-  return new Date(Date.UTC(y, (m ?? 1) - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
+  return new Date(Date.UTC(y, (m ?? 1) - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" }).replace(/’(?=\d{2}$)/, "");
 }
 
 export const money = (n: number | null | undefined) => `$${Math.round(Number(n ?? 0)).toLocaleString()}`;

@@ -77,10 +77,10 @@ function RecordFields({ record }: { record: Record<string, unknown> }) {
   </dl>;
 }
 
-function OwnerRecord({ userId, contactId, policyKey }: { userId: string; contactId?: string; policyKey?: string }) {
+function OwnerRecord({ userId, contactId, policyKey, carrier = "Chubb" }: { userId: string; contactId?: string; policyKey?: string; carrier?: "Chubb" | "Ethos" }) {
   const [open, setOpen] = useState(false);
   const query = useQuery({
-    queryKey: ["chubb-owner-record", userId, contactId, policyKey],
+    queryKey: ["chubb-owner-record", userId, carrier, contactId, policyKey],
     enabled: open,
     queryFn: async () => {
       const groups: { label: string; rows: Record<string, unknown>[] }[] = [];
@@ -89,20 +89,21 @@ function OwnerRecord({ userId, contactId, policyKey }: { userId: string; contact
         if (contact.error) throw contact.error;
         return [{ label: "Imported contact and worklist activity", rows: [contact.data] }];
       }
-      const policy = await supabase.from("carrier_book_policies").select("*").eq("carrier", "Chubb").eq("policy_key", policyKey!).single();
+      const policy = await supabase.from("carrier_book_policies").select("*").eq("carrier", carrier).eq("policy_key", policyKey!).single();
       if (policy.error) throw policy.error;
       const row = policy.data;
       groups.push({ label: "Carrier policy", rows: [row] });
-      const history = await supabase.from("carrier_book_status_events").select("id,observed_on,from_raw,to_raw,from_bucket,to_bucket,created_at").eq("carrier", "Chubb").eq("policy_key", row.policy_key).order("observed_on", { ascending: false });
+      const history = await supabase.from("carrier_book_status_events").select("id,observed_on,from_raw,to_raw,from_bucket,to_bucket,created_at").eq("carrier", carrier).eq("policy_key", row.policy_key).order("observed_on", { ascending: false });
       if (history.error) throw history.error;
       groups.push({ label: "Recorded status history", rows: history.data });
       if (row.policy_number) {
         const [snapshot, adjustments] = await Promise.all([
-          supabase.from("chubb_live_policies").select("snapshot_on,pulled_at,status,eff_date,product,writing_agent").eq("policy_number", row.policy_number).order("snapshot_on", { ascending: false }),
-          supabase.from("carrier_book_chargebacks").select("ref_id,amount,original_amount,chargeback_on,reason,status,source,last_seen_on").eq("carrier", "Chubb").eq("policy_number", row.policy_number),
+          carrier === "Ethos" ? Promise.resolve({ data: [], error: null }) : supabase.from("chubb_live_policies").select("snapshot_on,pulled_at,status,eff_date,product,writing_agent").eq("policy_number", row.policy_number).order("snapshot_on", { ascending: false }),
+          supabase.from("carrier_book_chargebacks").select("ref_id,amount,original_amount,chargeback_on,reason,status,source,last_seen_on").eq("carrier", carrier).eq("policy_number", row.policy_number),
         ]);
         if (snapshot.error || adjustments.error) throw snapshot.error || adjustments.error;
-        groups.push({ label: "Carrier snapshots", rows: snapshot.data }, { label: "Recorded carrier chargebacks", rows: adjustments.data });
+        if (snapshot.data.length) groups.push({ label: "Carrier snapshots", rows: snapshot.data });
+        groups.push({ label: "Recorded carrier chargebacks", rows: adjustments.data });
       }
       if (row.site_match === "policy_number" && row.site_deal_id) {
         const deal = await supabase.from("deals").select("*").eq("id", row.site_deal_id).is("duplicate_of_deal_id", null).maybeSingle();
@@ -180,19 +181,19 @@ function ContactList({ userId, owner, source }: { userId: string; owner: boolean
   );
 }
 
-function PolicyList({ userId }: { userId: string }) {
+function PolicyList({ userId, carrier }: { userId: string; carrier: "Chubb" | "Ethos" }) {
   const [scope, setScope] = useState<Scope>("all");
   const [page, setPage] = useState(0);
   const query = useQuery({
-    queryKey: ["chubb-owner-policies", userId, scope, page],
+    queryKey: ["owner-carrier-policies", userId, carrier, scope, page],
     queryFn: async () => {
       let request = supabase
         .from("carrier_book_policies")
         .select(
-          "policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,face_amount,site_deal_id,site_match",
+          "policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,annual_premium,face_amount,site_deal_id,site_match",
           { count: "exact" },
         )
-        .eq("carrier", "Chubb");
+        .eq("carrier", carrier);
       if (scope === "retention")
         request = request.in("status_bucket", ["at_risk", "lapsed"]);
       else if (scope !== "all") request = request.eq("status_bucket", scope);
@@ -253,14 +254,15 @@ function PolicyList({ userId }: { userId: string }) {
           <table className="w-full text-left text-sm">
             <caption className="px-4 py-2 text-left text-xs text-muted-foreground">Carrier status as of last observation. Galaxy amounts come from a matching policy number. A dash means unavailable.</caption>
             <thead className="border-y bg-muted/50 text-xs text-muted-foreground"><tr>
-              {["Client / policy", "Carrier status", "Writing agent", "Monthly premium", "Posted AP", "Face amount", "Carrier last seen"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}
+              {["Client / policy", "Carrier status", "Writing agent", "Monthly premium", "Carrier annual premium", "Posted AP", "Face amount", "Carrier last seen"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}
             </tr></thead>
             <tbody className="divide-y">{query.data.rows.map(row => (
               <tr key={row.policy_key} className="align-top hover:bg-muted/30">
-                <td className="px-4 py-3 font-medium">{row.client_name || "Name unavailable"}<div className="text-xs text-muted-foreground">{row.product} {row.policy_number && " · " + row.policy_number.slice(-4)}</div><OwnerRecord userId={userId} policyKey={row.policy_key} /></td>
+                <td className="px-4 py-3 font-medium">{row.client_name || "Name unavailable"}<div className="text-xs text-muted-foreground">{row.product} {row.policy_number && " · " + row.policy_number.slice(-4)}</div><OwnerRecord userId={userId} policyKey={row.policy_key} carrier={carrier} /></td>
                 <td className="px-4 py-3"><strong className="capitalize">{row.status_bucket.replaceAll("_", " ")}</strong><div>{row.status_raw}</div><small>{[row.close_reason, row.status_changed_on, row.lost_on && "Loss " + row.lost_on].filter(Boolean).join(" · ")}</small></td>
                 <td className="px-4 py-3">{row.agent_name || "—"}</td>
                 <td className="px-4 py-3 tabular-nums">{money(row.monthly_premium ?? row.deal?.monthly_premium ?? null)}<small className="block">{row.monthly_premium != null ? "Carrier" : row.deal && "Galaxy"}</small></td>
+                <td className="px-4 py-3 tabular-nums">{money(row.annual_premium)}</td>
                 <td className="px-4 py-3 tabular-nums">{money(row.deal?.posted_at ? row.deal.annual_premium : null)}<small className="block">{row.deal?.posted_at?.slice(0,10)}</small></td>
                 <td className="px-4 py-3 tabular-nums">{money(row.face_amount ?? row.deal?.face_amount ?? null)}<small className="block">{row.face_amount != null ? "Carrier" : row.deal && "Galaxy"}</small></td>
                 <td className="px-4 py-3">{row.last_seen_on}</td>
@@ -280,21 +282,24 @@ export function ChubbInventory() {
   const { user, isAdmin } = useAuth();
   const { allowed, isChecking, isError } = useSamPrivateAccess();
   const [source, setSource] = useState("");
-  const [showPolicies, setShowPolicies] = useState(false);
+  const [book, setBook] = useState<"Chubb" | "Ethos" | null>(null);
   if (!user || !isAdmin) return null;
   const effectiveSource = allowed ? source : "CHUBB leads";
-  const policies = allowed && showPolicies && effectiveSource === "CHUBB leads";
+  const visibleBook = allowed ? book : null;
   return (
     <section className="overflow-hidden rounded-xl border bg-card" aria-label="Lead inventory">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><ListFilter className="size-5" aria-hidden />Lead inventory</h2>
         <div className="flex flex-wrap items-center gap-3">
-          {allowed && <label className="flex items-center gap-2 text-sm">Lead type
+          {allowed && !visibleBook && <label className="flex items-center gap-2 text-sm">Lead type
             <input list="inventory-lead-types" aria-label="Lead type" placeholder="All lead types" className="rounded-md border bg-background px-3 py-2"
-              value={source} onChange={event => { setSource(event.target.value); setShowPolicies(false); }} />
+              value={source} onChange={event => { setSource(event.target.value); }} />
             <datalist id="inventory-lead-types">{["CHUBB leads", "Final Expense", "Veteran", "A+ BENEFICIARY", "B/C REMAINING", "Imported policy inventory"].map(type => <option key={type} value={type} />)}</datalist>
           </label>}
-          {allowed && effectiveSource === "CHUBB leads" && <Button size="sm" variant="outline" onClick={() => setShowPolicies(!policies)}>{policies ? "Show leads" : "Show carrier policies"}</Button>}
+          {allowed && <div role="group" aria-label="Inventory view" className="flex flex-wrap gap-1">
+            <Button size="sm" variant={visibleBook ? "outline" : "default"} aria-pressed={!visibleBook} onClick={() => setBook(null)}>Contacts</Button>
+            {(["Chubb", "Ethos"] as const).map(name => <Button key={name} size="sm" variant={visibleBook === name ? "default" : "outline"} aria-pressed={visibleBook === name} onClick={() => setBook(name)}>{name} policies</Button>)}
+          </div>}
         </div>
       </div>
       {isError && (
@@ -306,8 +311,8 @@ export function ChubbInventory() {
         <p className="p-4" role="status">
           Checking access…
         </p>
-      ) : policies ? (
-        <PolicyList key={user.id} userId={user.id} />
+      ) : visibleBook ? (
+        <PolicyList key={user.id + visibleBook} userId={user.id} carrier={visibleBook} />
       ) : (
         <ContactList key={JSON.stringify([user.id, effectiveSource])} userId={user.id} owner={allowed} source={effectiveSource} />
       )}

@@ -1472,7 +1472,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                           ))}
                         </div>
                       )}
-                      <Field label="Your agreed production share (%) (optional)" placeholder="Leave blank if you are not sharing" id="deal-split-share" value={form.splitSharePercent}
+                      <Field label="Your agreed production share (%) (optional)" placeholder="Blank means an even split, confirmed by the writing agent" id="deal-split-share" value={form.splitSharePercent}
                         onChange={(value) => update("splitSharePercent", value)} type="number" min="0.01" max="99.99"
                         step="0.01" inputMode="decimal" />
                       <label className="flex min-h-8 items-center gap-2 text-sm">

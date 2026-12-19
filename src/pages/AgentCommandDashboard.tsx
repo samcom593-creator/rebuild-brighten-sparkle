@@ -84,6 +84,10 @@ import { APPLICATION_RECORD_TYPE } from "@/shared/api/applicationRecordType";
 import { contactLinkProps, phoneHref } from "@/lib/phone";
 import { agencyChipLabel, rankBand, rankCellLabel, teamTileHint, teamTileValue, type RankBand } from "@/lib/agentRankBand";
 
+// v_agent_command_center returns numeric columns as string | number; rankBand takes a number.
+const numOrNull = (v: string | number | null | undefined): number | null =>
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+
 // ─── Formatters ─────────────────────────────────────────────────────────────
 function fmtUsd(n: number, compact = false): string {
   if (!Number.isFinite(n)) return "$0";
@@ -504,7 +508,7 @@ export default function AgentCommandDashboard() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
-              {agencyChipLabel(rankBand(stats?.rank_agency_mtd, stats?.ap_mtd), apMtd, fmtUsd)}
+              {agencyChipLabel(rankBand(stats?.rank_agency_mtd, numOrNull(stats?.ap_mtd)), apMtd, fmtUsd)}
             </span>
             <button type="button" className="money-link money-link--solid" disabled={savingCard || !canShare} onClick={() => void saveProductionCard()}>
               <Share2 className="size-4" aria-hidden />{savingCard ? "Making image…" : "Save for Instagram"}
@@ -561,8 +565,8 @@ export default function AgentCommandDashboard() {
           <BoardTile tone="cyan" label="Best day · 30 days" icon={<Zap className="size-3.5" aria-hidden />}
             value={bestDay ? fmtUsd(bestDay.ap, true) : "—"} hint={bestDay ? format(new Date(`${bestDay.day}T12:00:00`), "EEE, MMM d") : daily.data ? "No posted day yet" : "History unavailable"} />
           <BoardTile tone="plain" label="Team rank · MTD" icon={<Users className="size-3.5" aria-hidden />}
-            value={teamTileValue(rankBand(stats?.rank_team_mtd, stats?.ap_mtd))}
-            hint={teamTileHint(rankBand(stats?.rank_agency_wtd, stats?.ap_wtd))} />
+            value={teamTileValue(rankBand(stats?.rank_team_mtd, numOrNull(stats?.ap_mtd)))}
+            hint={teamTileHint(rankBand(stats?.rank_agency_wtd, numOrNull(stats?.ap_wtd)))} />
         </div>
         </>}
       </section>
@@ -786,9 +790,9 @@ export default function AgentCommandDashboard() {
             <Trophy className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <RankCell label="Agency MTD" band={rankBand(stats?.rank_agency_mtd, stats?.ap_mtd)} />
-            <RankCell label="Agency WTD" band={rankBand(stats?.rank_agency_wtd, stats?.ap_wtd)} />
-            <RankCell label="Team MTD" band={rankBand(stats?.rank_team_mtd, stats?.ap_mtd)} />
+            <RankCell label="Agency MTD" band={rankBand(stats?.rank_agency_mtd, numOrNull(stats?.ap_mtd))} />
+            <RankCell label="Agency WTD" band={rankBand(stats?.rank_agency_wtd, numOrNull(stats?.ap_wtd))} />
+            <RankCell label="Team MTD" band={rankBand(stats?.rank_team_mtd, numOrNull(stats?.ap_mtd))} />
           </div>
           <div className="mt-4 pt-3 border-t border-border/40 space-y-2">
             <StatRow label="Lifetime AP" value={lifetime.data?.lifetime_alp != null ? fmtUsd(Number(lifetime.data.lifetime_alp)) : "—"} />

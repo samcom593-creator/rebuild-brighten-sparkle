@@ -799,6 +799,11 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             <p className="gcs__live"><i aria-hidden />On the line<span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
             <h2 className="gcs__name">{leadName(lead)}</h2>
             {lead?.phone_number ? <p className="gcs__number" aria-label="Their number">{formatPhoneDisplay(lead.phone_number)}</p> : null}
+            {card.isSuccess && (card.data?.galaxy?.calls != null || card.data?.history?.calls != null) && history ? (
+              <p className="text-sm text-muted-foreground" aria-label="Recorded call history">
+                {history.head}{history.detail ? ` · ${history.detail}` : ""}
+              </p>
+            ) : card.isError ? <p className="text-sm text-muted-foreground">Call history unavailable</p> : null}
             {history?.flag ? (
               <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
                 <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}

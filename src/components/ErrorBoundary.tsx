@@ -41,15 +41,23 @@ export class ErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("ErrorBoundary caught an error:", error, errorInfo);
 
+    // A stale-chunk error is logged either way, but tagged by what the person
+    // actually saw: "[chunk-recovering]" means this tab reloaded itself and
+    // showed the loading screen; "[chunk-crash]" means the 2-minute recovery
+    // cooldown refused a second reload and "Something went wrong" was shown.
+    // Untagged, 406 rows over 2026-12-05..19 read as 406 crashes when 104 were.
+    const chunk = isChunkLoadError(error);
+    const recovering = chunk && (canRecoverFromChunkError() || isChunkRecoveryReloading());
+
     // Fire-and-forget error logging
-    this.logErrorToDb(error, errorInfo);
+    this.logErrorToDb(error, errorInfo, chunk ? (recovering ? "[chunk-recovering] " : "[chunk-crash] ") : "");
     // Kept for the bug report form, which attaches it so the person never has to describe it.
     rememberError(error.message);
 
     // A normal React retry cannot repair a route chunk whose old content hash
     // disappeared during a deployment. The global recovery clears the stale
     // PWA shell and reloads once, preserving the current route and auth state.
-    if (isChunkLoadError(error)) {
+    if (chunk) {
       void recoverFromChunkError(error);
       return;
     }
@@ -66,13 +74,13 @@ export class ErrorBoundary extends Component<Props, State> {
     }
   }
 
-  private async logErrorToDb(error: Error, errorInfo: ErrorInfo) {
+  private async logErrorToDb(error: Error, errorInfo: ErrorInfo, tag = "") {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: { user } } = await supabase.auth.getUser();
       await supabase.from("error_logs" as any).insert({
         user_id: user?.id || null,
-        error_message: error.message?.slice(0, 2000) || "Unknown error",
+        error_message: `${tag}${error.message || "Unknown error"}`.slice(0, 2000),
         component_stack: errorInfo.componentStack?.slice(0, 4000) || null,
         url: window.location.href,
       });

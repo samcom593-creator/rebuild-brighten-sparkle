@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   revealTimeout: false,
+  revealError: null as unknown,
   leads: [] as Array<Record<string, unknown>>,
   logged: [] as Array<{ item: string; status: string }>,
 }));
@@ -24,6 +25,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (fn: string, args?: Record<string, unknown>) => {
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
       if (fn === "my_lead_reveal_phone") {
+        if (db.revealError) return Promise.reject(db.revealError);
         return Promise.resolve(db.revealTimeout
           ? { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }
           : { data: { phone: "6025550103" }, error: null });
@@ -220,6 +222,21 @@ describe("My Leads work list", () => {
     await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead5"));
     expect(screen.getAllByTestId("lead-reveal-number")).toHaveLength(1);
     expect(db.logged).toEqual([]);
+  });
+
+  it.each(["internal failure", new Error("internal failure")])("keeps failed reveals private and retryable for %s", async (error) => {
+    db.leads = [lead(1, { attrs: { has_phone: true } })];
+    db.revealError = error;
+    try {
+      renderPage();
+      fireEvent.click(await screen.findByTestId("lead-reveal-number"));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not reveal");
+      expect(screen.queryByText(/internal failure/)).toBeNull();
+      expect(screen.queryByTestId("lead-call-link")).toBeNull();
+      expect(screen.getByRole("button", { name: "Retry number reveal" })).toBeEnabled();
+    } finally {
+      db.revealError = null;
+    }
   });
 
   it("shows a failed POS reveal on the row and lets the agent retry", async () => {

@@ -1418,9 +1418,9 @@ export default function Apply() {
                         <div className="p-6 rounded-lg bg-primary/10 border border-primary/20">
                           <h3 className="font-semibold text-primary mb-2">Great news!</h3>
                           <p className="text-sm text-muted-foreground">
-                            Half our top producers walked in with zero insurance experience. We hand you the scripts,
-                            the carriers, the leads, and the coaching. Most new agents close their first deal inside
-                            two weeks of training.
+                            Some of our top producers walked in with zero insurance experience. We hand you the scripts,
+                            the carriers, the leads, and the coaching. How fast you close your first deal comes down to
+                            how much you train and how much you dial.
                           </p>
                         </div>
                       )}
@@ -1492,7 +1492,7 @@ export default function Apply() {
                         <div className="p-6 rounded-lg bg-primary/10 border border-primary/20">
                           <h3 className="font-semibold text-primary mb-2">Not licensed yet? Doesn't matter.</h3>
                           <p className="text-sm text-muted-foreground">
-                            {LICENSING_COST.short} Most candidates are licensed inside 2–3 weeks.
+                            {LICENSING_COST.short} How long it takes depends on your state and your study time.
                           </p>
                         </div>
                       )}

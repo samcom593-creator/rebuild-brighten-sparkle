@@ -255,14 +255,35 @@ describe("My Leads work list", () => {
     }
   });
 
-  it("shows an unknown assignment time and keeps the first outcome pending after a launch tap", async () => {
+  it("never says how long a lead was assigned and keeps the first outcome pending after a launch tap", async () => {
     db.leads = [lead(1, { granted_at: null })];
     renderPage(); await screen.findAllByTestId("lead-row");
-    expect(screen.getByTestId("lead-response-state")).toHaveTextContent("assignment time unknown");
+    expect(screen.getByTestId("lead-response-state")).toHaveTextContent("No outcome recorded");
+    expect(screen.getByTestId("lead-row")).not.toHaveTextContent(/assign|\bago\b|days? old/i);
     fireEvent.click(screen.getByTestId("lead-reveal-number"));
     fireEvent.click(await screen.findByTestId("lead-call-link"));
     expect(screen.getByTestId("first-outcomes-pending")).toHaveTextContent("1 awaiting a first outcome");
     expect(db.logged).toEqual([]);
+  });
+
+  it("shows the client and what happened before, never the grade, pool, pack date or lead age", async () => {
+    db.leads = [
+      lead(1, {
+        bundle_name: "Jontay Taylor - Dec 16 (marketing)", quality_tier: "D",
+        quality_reason: "Talked to an agent, never bought · Veterans-D",
+        attrs: { pool: "dialer", veteran: true, under_9mo: true, readymode_number: true, has_phone: true },
+        attempts: 4, last_dialed_at: "2026-11-20T16:00:00Z", last_disposition: "No answer",
+        granted_at: "2026-10-01T16:00:00Z",
+      }),
+    ];
+    renderPage(); await screen.findAllByTestId("lead-row");
+    const page = document.body;
+    expect(screen.getByTestId("lead-facts")).toHaveTextContent("Veteran");
+    expect(screen.getByTestId("lead-history")).toHaveTextContent("Talked to an agent before and did not buy.");
+    expect(screen.getByTestId("lead-history")).toHaveTextContent("No answer");
+    expect(page).toHaveTextContent("Jontay Taylor");
+    expect(page).not.toHaveTextContent(/Veterans-D|\((?:marketing|dialer)\)|Dec 16|Nov 20|Oct 1\b|Tier|Grade|\bD lead\b|days? old|\bago\b|4 attempts|Called 4/i);
+    expect(screen.getByTestId("open-call-script")).toBeInTheDocument();
   });
 
   it("keeps search available even for a small pack and can clear it in one tap", async () => {

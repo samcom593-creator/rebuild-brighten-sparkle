@@ -5,7 +5,7 @@
 // good, and the number never goes into another bundle.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Inbox, Info, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
+import { ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,11 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
 import { RaceMeter } from "@/components/competition/RaceMeter";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
-import { POS_POLICY_AGE_OPTIONS, LEAD_STATUS_BUTTONS, TIER_STYLE, canDial, flagBadges, formatLabel, isOpenLead, leadStatusLabel, tierLabel, tierLegendFor } from "@/lib/leadBundles";
+import { POS_POLICY_AGE_OPTIONS, LEAD_STATUS_BUTTONS, canDial, isOpenLead, leadStatusLabel } from "@/lib/leadBundles";
+import { HIDDEN_DETAIL_KEYS, HIDDEN_SOURCE_KEYS, cleanPackName, leadFactChips, leadHistoryNote, type LeadFactChip } from "@/lib/leadCardFacts";
+import { CallScriptSheet } from "@/components/scripts/CallScriptSheet";
 import { recordDialTap } from "@/lib/leadDialTap";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { holdLabels } from "@/lib/leadManagerFilters";
@@ -34,7 +35,6 @@ import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { compareLeadResponse, leadResponsePriority } from "@/lib/leadResponsePriority";
-import { formatRelativeFromNow } from "@/lib/dateUtils";
 import "@/styles/lead-phone-reveal.css";
 
 interface MyLead {
@@ -99,7 +99,46 @@ const SHOW: ReadonlyArray<{ key: Show; label: string }> = [
 ];
 // Due work, unscheduled follow-ups, oldest first-outcome leads, then retries.
 // A future callback is planned work, not an overdue response.
-const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
+
+// What the agent sees about a lead (Sam, 2026-12-18): the client, the kind of client and what happened before.
+// Never a letter grade, a pool or list name, or how old the lead is. See src/lib/leadCardFacts.ts.
+const CHIP_TONE: Record<LeadFactChip["tone"], string> = {
+  type: "bg-primary/10 border-primary/40 text-primary",
+  fact: "bg-muted/40 border-border text-foreground",
+  warn: "bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300",
+};
+type CardLead = Pick<MyLead, "attrs" | "quality_reason" | "bundle_name" | "quality_tier" | "format" | "last_disposition" | "last_dialed_at">;
+function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: string }> {
+  const chips = leadFactChips(l).map((c) => ({ key: c.key, label: c.label, cls: CHIP_TONE[c.tone] }));
+  const posSource = assignedPosSource(l);
+  if (posSource) {
+    // The policy they already own is client information; the pack it came from is not.
+    const carrier = ["Readymode reported sale", "POS pack", "Policy info on file"].includes(posSource) ? null : posSource;
+    const age = POS_POLICY_AGE_OPTIONS.find((option) => option.value === (l.attrs?.pos_policy_age ?? "unknown"));
+    chips.unshift({ key: "existing-policy", label: carrier ? `Existing policy · ${carrier}` : "Has a policy with us", cls: CHIP_TONE.type });
+    if (age && age.value !== "unknown") chips.splice(1, 0, { key: "policy-age", label: `Policy ${age.label.toLowerCase()}`, cls: CHIP_TONE.fact });
+  }
+  return chips;
+}
+function LeadFacts({ lead }: { lead: CardLead }) {
+  const chips = leadCardChips(lead);
+  const history = leadHistoryNote(lead.quality_reason);
+  const lastCall = lead.last_disposition ? `Last call: ${dispositionLabel(lead.last_disposition)}` : lead.last_dialed_at ? "Called before" : null;
+  if (chips.length === 0 && !history && !lastCall) return null;
+  return (
+    <div className="space-y-1" data-testid="lead-facts">
+      {chips.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {chips.slice(0, 8).map((b) => <Badge key={b.key} variant="outline" className={cn("text-[11px] font-normal", b.cls)}>{b.label}</Badge>)}
+        </div>
+      )}
+      {(history || lastCall) && (
+        <p className="text-xs text-muted-foreground" data-testid="lead-history">{[history, lastCall].filter(Boolean).join(" ")}</p>
+      )}
+    </div>
+  );
+}
+const isVeteranLead = (l: CardLead) => leadFactChips(l).some((c) => c.label === "Veteran");
 
 // ---- Full client file (Sam, 2026-11-09: "they need to be able to see all
 // client data — it's the whole purpose of said lead"). my_lead_detail joins
@@ -144,7 +183,7 @@ function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
   });
   if (q.isLoading) return <div className="grid gap-1.5 sm:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={`detail-sk-${n}`} className="h-5 w-full" />)}</div>;
   if (q.isError) return <p className="text-xs text-destructive">Client details did not load. Refresh to try again.</p>;
-  const entries = Object.entries(q.data?.detail ?? {}).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
+  const entries = Object.entries(q.data?.detail ?? {}).filter(([k, v]) => !HIDDEN_DETAIL_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
   if (entries.length === 0) return <p className="text-xs text-muted-foreground">No extra client data on file for this lead — the card above is everything we have.</p>;
   return (
     <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
@@ -165,35 +204,6 @@ function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-// Tier badge that explains itself (Sam, 2026-11-09: "explain the differences
-// between A, B, C, D type of leads") — tap it, see the whole ladder for this
-// lead's pool with the current tier highlighted.
-function TierBadge({ tier, pool }: { tier: string | null; pool: string | null | undefined }) {
-  const legend = tierLegendFor(pool);
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" className="inline-flex" aria-label="What this tier means">
-          <Badge variant="outline" className={cn("cursor-pointer font-normal", TIER_STYLE[tier ?? ""] ?? "")}>
-            {tierLabel(tier)}<Info className="ml-1 h-3 w-3 opacity-60" />
-          </Badge>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80 text-sm" align="start">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">What the tiers mean</p>
-        <ul className="space-y-1.5">
-          {legend.map((t) => (
-            <li key={t.tier} className={cn("flex gap-2", t.tier === tier && "font-medium")}>
-              <Badge variant="outline" className={cn("h-5 shrink-0 font-normal", TIER_STYLE[t.tier] ?? "")}>{tierLabel(t.tier)}</Badge>
-              <span className={cn(t.tier !== tier && "text-muted-foreground")}>{t.desc}</span>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -592,7 +602,7 @@ export default function MyLeads() {
                 <option value="">All states</option>{states.map((state) => <option key={state} value={state}>{state}</option>)}
               </LeadFilterSelect>
               <LeadFilterSelect label="Lead pack" value={bundleFilter} onChange={(value) => { setBundleFilter(value); setActiveId(null); }}>
-                <option value="">All packs</option>{bundles.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                <option value="">All packs</option>{bundles.map(([id, name]) => <option key={id} value={id}>{cleanPackName(name)}</option>)}
               </LeadFilterSelect>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -616,7 +626,7 @@ export default function MyLeads() {
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                   <div>
                     <div className="text-sm font-semibold">
-                      {g.name} <Badge variant="outline" className="ml-1 font-normal">{formatLabel(g.format)}</Badge>
+                      {cleanPackName(g.name)}
                       <span className="ml-2 text-xs font-normal text-muted-foreground">{g.leads.length} lead{g.leads.length === 1 ? "" : "s"}</span>
                     </div>
                     {g.note && <p className="mt-1 text-xs italic text-amber-300/90">“{g.note}”</p>}
@@ -656,18 +666,9 @@ export default function MyLeads() {
                               {heldReason(l) || (canDial(l.status) && !hoursOpen ? `Calling hours closed, opens ${opensLabel(l.callable_at)}` : "Phone unavailable")}
                             </span>
                           )}
-                          {/* A closed row carries the tier as a plain label; the tappable badge that explains the tiers is a
-                              44px touch target and doubled the row's height, so it shows once the lead is open. */}
-                          {open ? (
-                            <TierBadge tier={l.quality_tier} pool={(l.attrs as Record<string, unknown> | null)?.pool as string | undefined} />
-                          ) : (
-                            <Badge variant="outline" className={cn("font-normal", TIER_STYLE[l.quality_tier ?? ""] ?? "")}>{tierLabel(l.quality_tier)}</Badge>
-                          )}
-                          <span className="text-xs text-muted-foreground">{l.attempts == null ? "Attempts unknown" : `${l.attempts} recorded attempt${l.attempts === 1 ? "" : "s"}`}</span>
-                          <span className="text-muted-foreground">{leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
+                                                    <span className="text-muted-foreground">{leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
                           {isOpenLead(l.status) && !heldReason(l) && <span className={cn("text-xs", response.kind === "overdue" ? "font-semibold text-destructive" : "text-muted-foreground")} data-testid="lead-response-state">
                             {response.label}{response.dueAt ? ` · ${new Date(response.dueAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
-                            {l.status === "new" ? response.assignedAt ? ` · assigned ${formatRelativeFromNow(response.assignedAt, clock)}` : " · assignment time unknown" : ""}
                           </span>}
                         </div>
                           <Button
@@ -698,31 +699,7 @@ export default function MyLeads() {
                             {clientFile(l)}
                           </div>
                         )}
-                        {(() => {
-                          const posSource = assignedPosSource(l);
-                          const chips = flagBadges(l.attrs ?? {}, !posSource && l.attrs?.under_9mo === true);
-                          if (posSource) {
-                            const age = POS_POLICY_AGE_OPTIONS.find(option => option.value === (l.attrs?.pos_policy_age ?? "unknown"));
-                            if (age) chips.unshift({ key: "pos-policy-age", label: age.label, cls: "" });
-                            if (l.attrs?.pos_departed_producer === true) chips.unshift({ key: "departed-producer", label: "Departed agent", cls: "" });
-                            chips.unshift({ key: "pos-source", label: `POS · ${posSource}`, cls: "bg-primary/10 text-primary" });
-                          }
-                          return chips.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {chips.slice(0, 6).map((b) => (
-                                <Badge key={b.key} variant="outline" className={cn("text-[10px]", b.cls)}>{b.label}</Badge>
-                              ))}
-                            </div>
-                          ) : l.quality_reason ? (
-                            <p className="text-xs text-muted-foreground">{l.quality_reason}</p>
-                          ) : null;
-                        })()}
-                        {(l.last_dialed_at || l.last_disposition) && (
-                          <p className="text-xs text-muted-foreground">
-                            {l.last_dialed_at ? `last dialed ${shortDate(l.last_dialed_at)}` : ""}
-                            {l.last_disposition ? ` (${dispositionLabel(l.last_disposition)})` : ""}
-                          </p>
-                        )}
+                        <LeadFacts lead={l} />
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
                             {LEAD_STATUS_BUTTONS.map((b) => (
@@ -731,6 +708,7 @@ export default function MyLeads() {
                             <Button type="button" size="sm" variant={recordingFor === l.item_id ? "default" : "outline"} onClick={() => setRecordingFor((c) => (c === l.item_id ? null : l.item_id))}>
                               <Mic className="mr-1 h-3.5 w-3.5" />{recordingFor === l.item_id ? "Close recorder" : "Record the call"}
                             </Button>
+                            <CallScriptSheet clientFirstName={l.first_name} veteran={isVeteranLead(l)} />
                             {recordings[l.item_id] && (
                               <Badge variant="outline" className="bg-green-600/15 border-green-600/40 text-green-300"><Check className="mr-1 h-3 w-3" />recorded</Badge>
                             )}
@@ -765,13 +743,12 @@ export default function MyLeads() {
         const cur = queue[0] ?? null;
         const workedN = pack.filter((r) => r.status !== "new").length;
         const soldN = pack.filter((r) => r.status === "sold").length;
-        const pool = (pack[0].attrs as Record<string, unknown> | null)?.pool as string | undefined;
 
         return (
           <div className="fixed inset-0 z-50 flex flex-col bg-background">
             <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{pack[0].bundle_name}</p>
+                <p className="truncate text-sm font-semibold">{cleanPackName(pack[0].bundle_name)}</p>
                 <p className="text-xs text-muted-foreground">{workedN} of {pack.length} worked{soldN > 0 ? ` · ${soldN} sold` : ""}</p>
               </div>
               <Button type="button" size="icon" variant="ghost" onClick={() => setWorkBundle(null)} aria-label="Close work mode"><X className="h-5 w-5" /></Button>
@@ -787,18 +764,16 @@ export default function MyLeads() {
                         {[cur.first_name, cur.last_name].filter(Boolean).join(" ") || "Name not on file"}
                         {(cur.age || cur.state) && <span className="ml-2 text-base font-normal text-muted-foreground">{[cur.age ? `${cur.age}` : null, cur.state].filter(Boolean).join(" · ")}</span>}
                       </h2>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <TierBadge tier={cur.quality_tier} pool={pool} />
-                        {flagBadges((cur.attrs ?? {}) as Record<string, unknown>, cur.attrs?.under_9mo === true).map((b) => (
-                          <Badge key={b.key} variant="outline" className={cn("text-[10px]", b.cls)}>{b.label}</Badge>
-                        ))}
-                      </div>
+                      <LeadFacts lead={cur} />
                     </div>
-                    {dialControl(cur, true)}
+                    <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                      {dialControl(cur, true)}
+                      <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="lg" className="h-12 w-full sm:w-auto" />
+                    </div>
                     {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
                     {cur.attrs?.readymode_number === true && (
                       <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">
-                        Galaxy uses the number that reached this lead before.
+                        This number reached them on a past call.
                       </p>
                     )}
                     {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
@@ -916,7 +891,7 @@ function LeadDetailGrid({ itemId, context }: { itemId: string; context: Record<s
         <h3 className="text-sm font-medium">Source policy history</h3>
         <p className="text-xs text-muted-foreground">Supplier-reported ownership. Source dates and status do not verify an active policy. Amounts with an unknown cadence are not monthly or annual premium.</p>
         {source.data?.map((row) => <dl key={row.observation_id} className="grid gap-x-4 gap-y-1 rounded border p-2 text-xs sm:grid-cols-2">
-          {Object.entries(row).filter(([key, value]) => !["id", "observation_id"].includes(key) && value != null && value !== "").map(([key, value]) => <div key={key}>
+          {Object.entries(row).filter(([key, value]) => !HIDDEN_SOURCE_KEYS.has(key) && value != null && value !== "").map(([key, value]) => <div key={key}>
             <dt className="text-muted-foreground">{prettyKey(key)}</dt><dd className="break-words">{prettyVal(key, value)}</dd>
           </div>)}
         </dl>)}

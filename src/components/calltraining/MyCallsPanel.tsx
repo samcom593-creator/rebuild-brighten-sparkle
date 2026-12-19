@@ -56,8 +56,9 @@ async function fetchMyCoachingName(): Promise<string | null> {
   return data?.[0]?.agent_name ?? null;
 }
 const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "");
-const tone = (n: number | null) =>
-  n == null ? "text-muted-foreground" : n >= 80 ? "text-emerald-700 dark:text-emerald-300" : n >= 60 ? "text-amber-700 dark:text-amber-300" : "text-rose-700 dark:text-rose-300";
+// Sam 2026-12-18: one neutral tone for an agent's own scores. Primary marks a strong call (80+); every other score
+// reads in the normal text colour. No red or amber grading and no running average on the agent's screen.
+const tone = (n: number | null) => (n == null ? "text-muted-foreground" : n >= 80 ? "text-primary" : "text-foreground");
 
 export function MyCallsPanel() {
   const { user, isLoading } = useAuth();
@@ -68,7 +69,6 @@ export function MyCallsPanel() {
   const list = calls.data ?? [];
   // Nothing graded about this agent yet: the team library below still teaches.
   if (list.length === 0 && !coach.data) return null;
-  const avg = list.length ? Math.round(list.reduce((a, c) => a + (c.overall_score ?? 0), 0) / list.length) : null;
   return (
     <div className="space-y-3">
       {coach.data && <AgentCoachingCard agentName={coach.data} title="Your coaching" />}
@@ -77,7 +77,7 @@ export function MyCallsPanel() {
           <div className="px-4 py-3">
             <p className="inline-flex items-center gap-2 text-sm font-semibold"><Mic className="h-4 w-4 text-primary" /> Your graded calls</p>
             <p className="text-xs text-muted-foreground">
-              {list.length} recent call{list.length === 1 ? "" : "s"}{avg != null ? ` · average ${avg}/100` : ""}. Open a call for its grade and available recording.
+              {list.length} recent call{list.length === 1 ? "" : "s"}. Open a call for its grade and available recording.
             </p>
           </div>
           <ul className="divide-y divide-border/60 border-t border-border/60 text-sm">

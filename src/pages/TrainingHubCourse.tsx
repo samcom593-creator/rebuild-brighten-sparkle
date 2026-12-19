@@ -550,6 +550,9 @@ function HubQuiz({
         questions={questions}
         passThreshold={Math.round((item.pass ?? 0.8) * 100)}
         attempts={savedAttempts}
+        // Hub quizzes have no manager reset (reset_quiz_attempts never touches
+        // hub_course_progress), so the next steps below are the whole answer.
+        outOfTriesMessage={null}
         onSubmit={async (_answers, score, passed) => {
           // CourseQuiz keeps the answers available when the write fails.
           try {

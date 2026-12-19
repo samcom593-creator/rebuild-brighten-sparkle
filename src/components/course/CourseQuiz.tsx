@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle, XCircle, ArrowRight, RotateCcw, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,13 @@ interface CourseQuizProps {
    * their own number. public.course_max_attempts() is what enforces it.
    */
   maxAttempts?: number;
+  /**
+   * What someone who is out of tries sees under a failed result. Left out, it
+   * is the manager-reset note, which is true for onboarding modules
+   * (reset_quiz_attempts resets them). Training Hub quizzes have no reset path,
+   * so that page passes null and shows its own next steps instead.
+   */
+  outOfTriesMessage?: ReactNode;
   onSubmit: (answers: number[], score: number, passed: boolean) => Promise<boolean>;
   onRetry: () => void;
 }
@@ -29,6 +36,7 @@ export function CourseQuiz({
   passThreshold,
   attempts,
   maxAttempts = MAX_QUIZ_ATTEMPTS,
+  outOfTriesMessage,
   onSubmit,
   onRetry
 }: CourseQuizProps) {
@@ -168,6 +176,8 @@ export function CourseQuiz({
                     {retakesLeft} {retakesLeft === 1 ? "retake" : "retakes"} left
                   </p>
                 </>
+              ) : outOfTriesMessage !== undefined ? (
+                outOfTriesMessage
               ) : (
                 // No silent dead button: an agent who is out of tries is told
                 // so, and told what unblocks them (reset_quiz_attempts is a

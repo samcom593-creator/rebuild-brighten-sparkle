@@ -36,6 +36,17 @@ describe("the exhausted hub quiz is never a dead end (Sam, 2026-12-18)", () => {
     expect(panel).not.toMatch(/reset|another try|more tries/i);
   });
 
+  it("turns off CourseQuiz's 'Ask your manager to reset' note on the hub path", () => {
+    // reset_quiz_attempts(uuid, uuid) never touches hub_course_progress (checked live 2026-12-19).
+    const hubQuiz = src.slice(src.indexOf("function HubQuiz"), src.indexOf("/* ── Certificate"));
+    expect(hubQuiz).toContain("outOfTriesMessage={null}");
+    expect(src).not.toMatch(/Ask your manager to reset/);
+    // The default stays for onboarding modules, which a manager can reset.
+    const quiz = read("src/components/course/CourseQuiz.tsx");
+    expect(quiz).toContain("outOfTriesMessage !== undefined ? (");
+    expect(quiz).toContain("Ask your manager to reset this module so you can take it again.");
+  });
+
   it("the help desk tab it links to exists", () => {
     expect(read("src/App.tsx")).toContain('<Route path="/dashboard/help" element={<ProtectedRoute><HelpCenter /></ProtectedRoute>} />');
     expect(read("src/pages/HelpCenter.tsx")).toContain('searchParams.get("tab") === "desk"');

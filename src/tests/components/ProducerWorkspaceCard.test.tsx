@@ -17,9 +17,11 @@ describe("producer workspace card", () => {
     mount();
     expect(screen.getByRole("heading", { name: "Your $20,000 month" })).toBeInTheDocument();
     expect(screen.getByText("of $20,000 posted ALP")).toBeInTheDocument();
-    expect(screen.getByText(/Payment confirmation: —/)).toBeInTheDocument();
-    expect(screen.getByText("Carrier in force · written this month")).toBeInTheDocument();
-    expect(screen.getByText("Active after 90 days")).toBeInTheDocument();
+    // No carrier evidence in the fixture: the tiles stay hidden instead of printing a dash or $0.
+    expect(screen.queryByText(/Payment confirm/)).toBeNull();
+    expect(screen.queryByText("Carrier in force · written this month")).toBeNull();
+    expect(screen.queryByText("Active after 90 days")).toBeNull();
+    expect(screen.getByText("Personal policies posted")).toBeInTheDocument();
     expect(screen.getByText(/Recorded sale-disposition rate: 10%/)).toBeInTheDocument();
     expect(screen.getByText(/Required calls are unavailable because provider sale dispositions are not linked/)).toBeInTheDocument();
     expect(screen.queryByText("20 completed calls per selling day")).not.toBeInTheDocument();
@@ -44,6 +46,32 @@ describe("producer workspace card", () => {
     expect(screen.getByText("Goal hit")).toBeInTheDocument();
     expect(screen.getByText(/Your monthly production goal is complete/)).toBeInTheDocument();
     expect(screen.queryByText(/Your calling estimate needs/)).toBeNull();
+  });
+
+  it("frames an agent under the pace line positively: no behind chip, no pace target, no $0", () => {
+    mount();
+    expect(screen.getByText("Keep going")).toBeInTheDocument();
+    expect(screen.queryByText(/Behind pace/)).toBeNull();
+    expect(screen.queryByText(/Pace target/)).toBeNull();
+    expect(screen.queryByText(/remaining/)).toBeNull();
+    expect(screen.getByText(/per selling day reaches your goal · 5 selling days to go/)).toBeInTheDocument();
+  });
+
+  it("opens a brand-new producer on their first policy, never on $0 or empty tiles", () => {
+    facts.data = { ...producerWorkspaceFixture(), production_ap: 0, production_deals: 0 };
+    mount();
+    expect(screen.getByText("Your first posted policy starts this bar.")).toBeInTheDocument();
+    expect(screen.queryByText(/\$0\b/)).toBeNull();
+    expect(screen.queryByLabelText("Personal production goal progress")).toBeNull();
+    expect(screen.queryByText("Personal policies posted")).toBeNull();
+  });
+
+  it("shows carrier tiles once there is real carrier evidence", () => {
+    facts.data = { ...producerWorkspaceFixture(), carrier: { ...producerWorkspaceFixture().carrier, covered_policies: 3, in_force_month_ap: 2400, active_90d_policies: 2, paid_ap: 1200 } };
+    mount();
+    expect(screen.getByText("Carrier in force · written this month")).toBeInTheDocument();
+    expect(screen.getByText(/Payment confirmed: \$1,200/)).toBeInTheDocument();
+    expect(screen.getByText("Active after 90 days")).toBeInTheDocument();
   });
 
   it("keeps unsaved selling days during a production refresh and disables an unchanged save", () => {

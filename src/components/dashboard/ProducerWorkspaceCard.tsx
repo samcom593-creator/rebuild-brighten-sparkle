@@ -73,26 +73,29 @@ export function ProducerWorkspaceCard({ agentId }: { agentId?: string | null }) 
       </header>
       {q.isError && <p role="status" className="text-sm text-destructive">The latest refresh failed. Showing the last verified read.</p>}
       <div>
-        <p className="text-3xl font-bold tabular-nums">{dollars(d.production_ap)} <span className="text-base font-normal text-muted-foreground">of {dollars(d.target_ap)} posted ALP</span></p>
-        <GoalBurst value={pace.completionPct} target={100}><Progress value={pace.completionPct} className="mt-3 h-3" aria-label="Personal production goal progress" /></GoalBurst>
-        <p className="mt-2 text-sm text-muted-foreground">{dollars(pace.remaining)} remaining · {d.selling_days_remaining} selling days left · {dollars(pace.apPerSellingDay)} per selling day</p>
-        <p className="mt-1 text-xs text-muted-foreground">{pace.targetToday !== null ? `Pace target by the end of today: ${dollars(pace.targetToday)}. ` : ""}Posted production includes submissions; carrier status and payment evidence are separate below.</p>
+        {d.production_ap > 0 ? <>
+          <p className="text-3xl font-bold tabular-nums">{dollars(d.production_ap)} <span className="text-base font-normal text-muted-foreground">of {dollars(d.target_ap)} posted ALP</span></p>
+          <GoalBurst value={pace.completionPct} target={100}><Progress value={pace.completionPct} className="mt-3 h-3" aria-label="Personal production goal progress" /></GoalBurst>
+        </> : <p className="text-xl font-semibold">Your first posted policy starts this bar.</p>}
+        {pace.remaining > 0 && pace.apPerSellingDay !== null && <p className="mt-2 text-sm text-muted-foreground">{dollars(pace.apPerSellingDay)} per selling day reaches your goal · {d.selling_days_remaining} selling {d.selling_days_remaining === 1 ? "day" : "days"} to go</p>}
+        <p className="mt-1 text-xs text-muted-foreground">Posted production includes submissions; carrier status and payment evidence are separate below.</p>
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Production milestones">
           {producerMilestones(d.production_ap, d.target_ap).map((m) => <li key={m.amount} className={`flex items-center gap-2 rounded-lg border p-2 text-sm ${m.achieved ? "border-primary/40 bg-primary/10 font-semibold" : "border-border text-muted-foreground"}`}>
-            {m.achieved && <Check className="h-4 w-4" aria-hidden="true" />}{dollars(m.amount)}<span className="sr-only">{m.achieved ? " achieved" : " remaining"}</span>
+            {m.achieved && <Check className="h-4 w-4" aria-hidden="true" />}{dollars(m.amount)}<span className="sr-only">{m.achieved ? " achieved" : " up next"}</span>
           </li>)}
         </ul>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Personal policies posted</p><p className="text-xl font-semibold">{d.production_deals}</p><p className="text-xs text-muted-foreground">Team sales excluded.</p></div>
-        <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Carrier in force · written this month</p><p className="text-xl font-semibold">{dollars(d.carrier.in_force_month_ap)}</p><p className="text-xs text-muted-foreground">Covered carriers only. Payment confirmation: {dollars(d.carrier.paid_ap)}.</p></div>
-        <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Active after 90 days</p><p className="text-xl font-semibold">{d.carrier.active_90d_policies ?? "—"}</p><p className="text-xs text-muted-foreground">Carrier observed active at 90+ days. Separate from this month’s goal; not a retention rate.</p></div>
-      </div>
+      {/* Sam 2026-12-18: a tile appears only when it has something to celebrate. No $0, no 0, no dash. */}
+      {(d.production_deals > 0 || (d.carrier.in_force_month_ap ?? 0) > 0 || (d.carrier.active_90d_policies ?? 0) > 0) && <div className="grid gap-3 sm:grid-cols-3">
+        {d.production_deals > 0 && <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Personal policies posted</p><p className="text-xl font-semibold">{d.production_deals}</p><p className="text-xs text-muted-foreground">Team sales excluded.</p></div>}
+        {(d.carrier.in_force_month_ap ?? 0) > 0 && <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Carrier in force · written this month</p><p className="text-xl font-semibold">{dollars(d.carrier.in_force_month_ap)}</p><p className="text-xs text-muted-foreground">Covered carriers only.{(d.carrier.paid_ap ?? 0) > 0 ? ` Payment confirmed: ${dollars(d.carrier.paid_ap)}.` : ""}</p></div>}
+        {(d.carrier.active_90d_policies ?? 0) > 0 && <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Active after 90 days</p><p className="text-xl font-semibold">{d.carrier.active_90d_policies}</p><p className="text-xs text-muted-foreground">Policies the carrier shows active at 90+ days.</p></div>}
+      </div>}
       <div className="rounded-xl border border-border p-4">
         <h3 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-4 w-4" aria-hidden="true" /> {currentSchedule ? "Today’s closing plan" : "Next selling day"}</h3>
-        <p className="mt-2 text-sm">{pace.remaining === 0 ? "Your monthly production goal is complete. Keep existing clients moving and protect the book." : pace.dealsRemaining === null ? "A policy estimate needs at least three recorded policies in your sample." : `${pace.dealsRemaining} more policies at your ${dollars(pace.averagePolicy)} average to reach the goal.`}</p>
+        <p className="mt-2 text-sm">{pace.remaining === 0 ? "Your monthly production goal is complete. Keep existing clients moving and protect the book." : pace.dealsRemaining === null ? "Every policy you post moves this bar. Work your clients and book the next appointment." : `${pace.dealsRemaining} more ${pace.dealsRemaining === 1 ? "policy" : "policies"} at your ${dollars(pace.averagePolicy)} average reaches the goal.`}</p>
         {pace.remaining === 0 ? null : d.selling_days_remaining === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">There are no scheduled selling days left this month. Your remaining goal is {dollars(pace.remaining)}.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Your scheduled selling days for this month are done. Any policy you post still counts toward this goal.</p>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">Required calls are unavailable because provider sale dispositions are not linked to posted policies. {d.activity.completed_today} completed provider calls are recorded today.</p>
         )}

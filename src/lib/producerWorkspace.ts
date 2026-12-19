@@ -27,6 +27,8 @@ export const producerWorkspaceSchema = z.object({
 });
 export type ProducerWorkspace = z.infer<typeof producerWorkspaceSchema>;
 
+export type ProducerPaceStatus = "Goal hit" | "Ready to start" | "On pace" | "Keep going";
+
 /** Provider sale dispositions and posted policies are separate, unlinked samples. */
 export function producerPace(d: ProducerWorkspace) {
   const remaining = Math.max(0, d.target_ap - d.production_ap);
@@ -45,8 +47,10 @@ export function producerPace(d: ProducerWorkspace) {
     completionPct: Math.min(100, d.production_ap / d.target_ap * 100),
     apPerSellingDay: d.selling_days_remaining > 0 ? remaining / d.selling_days_remaining : null,
     callsPerSellingDay: callsRemaining === null || d.selling_days_remaining === 0 ? null : Math.ceil(callsRemaining / d.selling_days_remaining),
-    status: remaining === 0 ? "Goal hit" : targetToday === null || targetToday === 0 ? "Ready to start"
-      : d.production_ap >= targetToday ? "On pace" : "Behind pace",
+    // Agent-facing label (Sam 2026-12-18): a producer under the pace line reads "Keep going".
+    // Owners read team pace truth on their own surfaces.
+    status: (remaining === 0 ? "Goal hit" : targetToday === null || targetToday === 0 ? "Ready to start"
+      : d.production_ap >= targetToday ? "On pace" : "Keep going") as ProducerPaceStatus,
   };
 }
 

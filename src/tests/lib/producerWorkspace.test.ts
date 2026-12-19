@@ -5,7 +5,7 @@ import { producerWorkspaceFixture } from "@/tests/helpers/producerWorkspaceFixtu
 describe("personal production pace", () => {
   it("uses personal posted AP for the policy estimate but does not convert call dispositions into policies", () => {
     const result = producerPace(producerWorkspaceFixture());
-    expect(result).toMatchObject({ remaining: 15000, completionPct: 25, averagePolicy: 1500, dealsRemaining: 10, callsRemaining: null, callsPerSellingDay: null, saleDispositionRate: 10, apPerSellingDay: 3000, status: "Behind pace" });
+    expect(result).toMatchObject({ remaining: 15000, completionPct: 25, averagePolicy: 1500, dealsRemaining: 10, callsRemaining: null, callsPerSellingDay: null, saleDispositionRate: 10, apPerSellingDay: 3000, status: "Keep going" });
     expect(result.targetToday).toBeCloseTo(20000 * 17 / 21);
   });
 

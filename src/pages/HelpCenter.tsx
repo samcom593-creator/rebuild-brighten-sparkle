@@ -76,8 +76,6 @@ const FAQ: FaqItem[] = [
   { category: "Tools", q: "How do I request a lead pack?",
     a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
-  { category: "Tools", q: "Where's the AI assistant?",
-    a: "There is no in-app AI chat right now. Open the Support Desk tab on this page or message your manager, and we will answer." },
   { category: "Tools", q: "How do I share a Galaxy win on social?",
     a: "Tap 'Add a Deal' in the sidebar or mobile Actions, enter the deal details, and save. The deal celebration appears after the saved record is confirmed." },
 

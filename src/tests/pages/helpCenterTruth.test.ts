@@ -9,4 +9,8 @@ describe("Help Center answers are true", () => {
     expect(help).not.toMatch(/track it on your Producer Profile/i);
     expect(readFileSync("src/pages/ProducerProfile.tsx", "utf8")).not.toMatch(/continuing education/i);
   });
+
+  it("carries no FAQ whose whole answer is that a feature does not exist", () => {
+    expect(help).not.toMatch(/AI assistant|no in-app AI chat/i);
+  });
 });

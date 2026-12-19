@@ -31,11 +31,26 @@ describe("renameRetiredBrand: the retired company name never renders on the live
     expect(renameRetiredBrand("APEX Website")).toBe("Galaxy Website");
   });
 
-  it("leaves bare APEX/Apex doctrine untouched (The Apex Standard is still live)", () => {
-    expect(renameRetiredBrand("APEX Mindset after Release (HOW TO WIN)")).toBe("APEX Mindset after Release (HOW TO WIN)");
-    expect(renameRetiredBrand("APEX Agent Playbook")).toBe("APEX Agent Playbook");
-    expect(renameRetiredBrand("Apex Script 3.0 — Senior Benefits")).toBe("Apex Script 3.0 — Senior Benefits");
-    expect(renameRetiredBrand("APEX Onboarding Course")).toBe("APEX Onboarding Course");
+  it("reads Galaxy for every bare APEX word the live API still serves (brand is Galaxy, Sam 2026-12-18)", () => {
+    // Verbatim from apex-resources /api/data, 2026-12-19.
+    expect(renameRetiredBrand("APEX Mindset after Release (HOW TO WIN)")).toBe("Galaxy Mindset after Release (HOW TO WIN)");
+    expect(renameRetiredBrand("The complete APEX Agent Playbook: how to get licensed")).toBe(
+      "The complete Galaxy Agent Playbook: how to get licensed",
+    );
+    expect(renameRetiredBrand("The latest version of the APEX phone script for senior benefits")).toBe(
+      "The latest version of the Galaxy phone script for senior benefits",
+    );
+    expect(renameRetiredBrand("The official APEX playbook")).toBe("The official Galaxy playbook");
+    expect(renameRetiredBrand("Apex Script 3.0 — Senior Benefits")).toBe("Galaxy Script 3.0 — Senior Benefits");
+    expect(renameRetiredBrand("APEX Onboarding Course")).toBe("Galaxy Onboarding Course");
+  });
+
+  it("never rewrites a host, path, file name or handle that contains the word", () => {
+    expect(renameRetiredBrand("open apex-resources.vercel.app")).toBe("open apex-resources.vercel.app");
+    expect(renameRetiredBrand("see apex-financial.org/apply")).toBe("see apex-financial.org/apply");
+    expect(renameRetiredBrand("files/APEX%20The%20Long%20Game.pdf")).toBe("files/APEX%20The%20Long%20Game.pdf");
+    expect(renameRetiredBrand("APEX_Agent_Playbook.pdf")).toBe("APEX_Agent_Playbook.pdf");
+    expect(renameRetiredBrand("apex.example.com")).toBe("apex.example.com");
   });
 
   it("passes undefined/empty through unchanged", () => {
@@ -57,11 +72,12 @@ describe("rewriteRetiredHost: the retired apex-financial.org host is repointed a
   });
 });
 
-it("uses Galaxy on catalog labels and keeps the name of the teaching standard", () => {
+it("uses Galaxy on catalog labels, the standard included (the app teaches it as the Galaxy Standard)", () => {
   expect(catalogBrand("APEX Onboarding Course")).toBe("Galaxy Onboarding Course");
   expect(catalogBrand("APEX Agent Playbook")).toBe("Galaxy Agent Playbook");
   expect(catalogBrand("Apex Script 3.0 — Senior Benefits")).toBe("Galaxy Script 3.0 — Senior Benefits");
-  expect(catalogBrand("The Apex Standard")).toBe("The Apex Standard");
+  expect(catalogBrand("The Apex Standard")).toBe("The Galaxy Standard");
+  expect(read("src/pages/HelpCenter.tsx")).toContain("What's the Galaxy Standard?");
 });
 
 import { hubCourseItems, mentionsRetiredTool, normalizeHubResource, type HubResource } from "@/lib/apexResourcesHub";
@@ -107,7 +123,7 @@ describe("normalizeHubResource: hub courses never teach a retired tool (Sam, 202
     expect(titles).toEqual([
       "Galaxy Financial Release: Intro",
       "How to Submit and Post Sales",
-      "APEX Mindset after Release (HOW TO WIN)",
+      "Galaxy Mindset after Release (HOW TO WIN)",
     ]);
     for (const line of [...titles, ...r.course!.learn]) expect(mentionsRetiredTool(line)).toBe(false);
     expect(r.course!.learn).toHaveLength(3);
@@ -142,6 +158,81 @@ describe("normalizeHubResource: hub courses never teach a retired tool (Sam, 202
     expect(r.desc).toBe("Once you have been released from training, take this course to start.");
     expect(r.long).not.toMatch(/required/i);
     expect(r.title).toBe("Galaxy Financial Release Course");
+  });
+});
+
+// Verbatim from the live apex-resources /api/data (2026-12-19): every library item that still says APEX.
+const liveApexResources: HubResource[] = [
+  releaseCourse,
+  {
+    id: "playbook",
+    type: "pdf",
+    title: "APEX Agent Playbook",
+    desc: "The official APEX playbook — your start-to-finish guide to onboarding, daily activity, and the systems that drive production.",
+    long: "The complete APEX Agent Playbook: how to get licensed and contracted, set up your tools, run your day, and follow the proven systems that turn new agents into consistent producers. Keep this open in your first 90 days and revisit it often.",
+    date: "",
+    url: "assets/APEX_Agent_Playbook.pdf",
+  },
+  {
+    id: "script-3",
+    type: "guide",
+    title: "Apex Script 3.0 — Senior Benefits",
+    desc: "The current Senior State Benefits / life insurance phone script — intro through the close.",
+    long: "The latest version of the APEX phone script for senior benefits and life insurance prospects. Covers the verification intro, qualifying questions, and the transition to the presentation. Internalize this before you dial.",
+    date: "",
+    url: "https://docs.google.com/document/d/script-3/edit",
+  },
+  {
+    id: "script-vet",
+    type: "guide",
+    title: "Apex Script — Veterans (VA Benefits)",
+    desc: "The veteran burial-coverage opener and full call flow for VA-benefit prospects.",
+    long: "The veteran burial-coverage opener and full call flow for VA-benefit prospects.",
+    date: "",
+    url: "https://docs.google.com/document/d/script-vet/edit",
+  },
+  {
+    id: "r-mpyl24wi",
+    type: "course",
+    title: "APEX Onboarding Course",
+    desc: "This course must be completed before starting our live training. This helps you get accustomed to our script and our sales process before starting.",
+    long: "This course must be completed before starting our live training. This helps you get accustomed to our script and our sales process before starting.",
+    date: "",
+    url: "#",
+    course: {
+      instructor: "Sam", instructorRole: "", level: "", learn: [],
+      modules: [{ title: "Course Content", items: [{ id: "l-1", kind: "lesson", title: "Welcome", duration: "3:00" }] }],
+    },
+  },
+];
+
+function displayText(r: HubResource): string[] {
+  return [
+    r.title,
+    r.desc,
+    r.long ?? "",
+    ...(r.course?.learn ?? []),
+    ...(r.course?.modules ?? []).flatMap((m) => [m.title, ...m.items.flatMap((it) => [it.title, it.blurb ?? ""])]),
+  ];
+}
+
+describe("the live hub library reads Galaxy, never APEX (Sam, 2026-12-18: brand is Galaxy)", () => {
+  it("no APEX word survives normalizeHubResource in any title, description, learn line or lesson", () => {
+    const before = liveApexResources.flatMap(displayText).filter((t) => /\bapex\b/i.test(t));
+    expect(before.length).toBeGreaterThanOrEqual(8);
+    const after = liveApexResources.map(normalizeHubResource).flatMap(displayText).filter((t) => /\bapex\b/i.test(t));
+    expect(after).toEqual([]);
+  });
+
+  it("renders the three strings the review found as Galaxy", () => {
+    const [course, playbook, script3] = liveApexResources.map(normalizeHubResource);
+    expect(hubCourseItems(course.course!).map((it) => it.title)).toContain("Galaxy Mindset after Release (HOW TO WIN)");
+    expect(playbook.long).toMatch(/^The complete Galaxy Agent Playbook:/);
+    expect(script3.long).toMatch(/the Galaxy phone script/);
+  });
+
+  it("keeps the file link working (the url is never rebranded)", () => {
+    expect(normalizeHubResource(liveApexResources[1]).url).toBe("https://apex-resources.vercel.app/assets/APEX_Agent_Playbook.pdf");
   });
 });
 

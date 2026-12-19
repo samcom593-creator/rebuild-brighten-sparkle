@@ -215,27 +215,31 @@ export function visibleHubQuickLinks(links: HubQuickLink[], opts: { isStaff: boo
  * content-team password nobody on the team now holds — Sam, 2026-11-23) still
  * serves the retired company name and the retired apex-financial.org website
  * link. Those render raw inside the authenticated Galaxy app, so an agent or
- * mentee sees a dead brand on a live revenue surface. Normalize the stale
- * *company* tokens at read time — and ONLY those: bare "APEX"/"Apex" is Sam's
- * living doctrine ("The Apex Standard", "APEX Mindset", the Apex phone script)
- * and must survive untouched. Guarded by hub-brand-drift.sh so a new variant
- * the rules miss pages instead of silently shipping.
+ * mentee sees a dead brand on a live revenue surface.
+ *
+ * Brand is Galaxy on every agent-facing surface (Sam, 2026-12-18), and the app
+ * already teaches the doctrine as "the Galaxy Standard" (Help Center). So every
+ * bare APEX/Apex word in hub DISPLAY text reads Galaxy too: the live API still
+ * serves "APEX Mindset after Release", "the APEX Agent Playbook" and "the APEX
+ * phone script". A word that is part of a host, path, file name or handle
+ * (apex-resources.vercel.app, /APEX%20The..., APEX_Agent_Playbook.pdf) is left
+ * alone, and url/link/href fields never pass through here.
  */
 export function renameRetiredBrand<T extends string | undefined>(text: T): T {
   if (!text) return text;
   return text
     .replace(/\bApex Financial\b/gi, "Galaxy Financial")
-    .replace(/\bApex Website\b/gi, "Galaxy Website") as T;
+    .replace(/\bApex Website\b/gi, "Galaxy Website")
+    .replace(/\bapex\b/gi, (word: string, offset: number, whole: string) => {
+      const before = whole.charAt(offset - 1);
+      const after = whole.slice(offset + word.length, offset + word.length + 2);
+      return /[/.@-]/.test(before) || /^[-.]\w/.test(after) ? word : "Galaxy";
+    }) as T;
 }
 
-// The public licensing catalog names these agency resources for Galaxy. Apply
-// that catalog branding to library labels while retaining original lesson text.
+/** Library labels: the same Galaxy branding as every other hub display string. */
 export function catalogBrand<T extends string | undefined>(text: T): T {
-  if (!text) return text;
-  return renameRetiredBrand(text).replace(
-    /\bapex (?=agent playbook\b|playbook\b|onboarding course\b|script(?: 3\.0)? *—|recruits sheet\b)/gi,
-    "Galaxy ",
-  ) as T;
+  return renameRetiredBrand(text);
 }
 
 export function rewriteRetiredHost<T extends string | undefined>(url: T): T {

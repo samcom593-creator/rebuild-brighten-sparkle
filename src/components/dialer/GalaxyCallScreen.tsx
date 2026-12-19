@@ -1,3 +1,4 @@
+import { PolicyMentor } from "@/components/leads/PolicyMentor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { useQuery } from "@tanstack/react-query";
@@ -804,6 +805,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 {history.head}{history.detail ? ` · ${history.detail}` : ""}
               </p>
             ) : card.isError ? <p className="text-sm text-muted-foreground">Call history unavailable</p> : null}
+            {card.isSuccess && card.data?.lead && history?.flag?.kind !== "dnc" && <PolicyMentor key={callKey ?? lead?.phone_number} age={card.data.lead.age} state={card.data.lead.state} />}
             {history?.flag ? (
               <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
                 <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}

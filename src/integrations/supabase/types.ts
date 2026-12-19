@@ -48686,6 +48686,8 @@ export type Database = {
       }
       carrier_book_policies: {
         Row: {
+          insured_age: number | null
+          insured_age_on: string | null
           agent_id: string | null
           agent_match: string | null
           agent_name: string | null
@@ -48718,6 +48720,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          insured_age?: number | null
+          insured_age_on?: string | null
           agent_id?: string | null
           agent_match?: string | null
           agent_name?: string | null
@@ -48750,6 +48754,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          insured_age?: number | null
+          insured_age_on?: string | null
           agent_id?: string | null
           agent_match?: string | null
           agent_name?: string | null

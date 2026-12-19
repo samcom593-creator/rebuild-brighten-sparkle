@@ -1,3 +1,4 @@
+import { PolicyMentor } from "./PolicyMentor";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ListFilter } from "lucide-react";
@@ -77,7 +78,7 @@ function RecordFields({ record }: { record: Record<string, unknown> }) {
   </dl>;
 }
 
-function OwnerRecord({ userId, contactId, policyKey, carrier = "Chubb" }: { userId: string; contactId?: string; policyKey?: string; carrier?: "Chubb" | "Ethos" }) {
+function OwnerRecord({ userId, contactId, policyKey, carrier = "Chubb" }: { userId: string; contactId?: string; policyKey?: string; carrier?: string }) {
   const [open, setOpen] = useState(false);
   const query = useQuery({
     queryKey: ["chubb-owner-record", userId, carrier, contactId, policyKey],
@@ -98,7 +99,7 @@ function OwnerRecord({ userId, contactId, policyKey, carrier = "Chubb" }: { user
       groups.push({ label: "Recorded status history", rows: history.data });
       if (row.policy_number) {
         const [snapshot, adjustments] = await Promise.all([
-          carrier === "Ethos" ? Promise.resolve({ data: [], error: null }) : supabase.from("chubb_live_policies").select("snapshot_on,pulled_at,status,eff_date,product,writing_agent").eq("policy_number", row.policy_number).order("snapshot_on", { ascending: false }),
+          carrier !== "Chubb" ? Promise.resolve({ data: [], error: null }) : supabase.from("chubb_live_policies").select("snapshot_on,pulled_at,status,eff_date,product,writing_agent").eq("policy_number", row.policy_number).order("snapshot_on", { ascending: false }),
           supabase.from("carrier_book_chargebacks").select("ref_id,amount,original_amount,chargeback_on,reason,status,source,last_seen_on").eq("carrier", carrier).eq("policy_number", row.policy_number),
         ]);
         if (snapshot.error || adjustments.error) throw snapshot.error || adjustments.error;
@@ -181,26 +182,28 @@ function ContactList({ userId, owner, source }: { userId: string; owner: boolean
   );
 }
 
-function PolicyList({ userId, carrier }: { userId: string; carrier: "Chubb" | "Ethos" }) {
-  const [scope, setScope] = useState<Scope>("all");
+export function PolicyList({ userId, carrier, activeOnly = false }: { userId: string; carrier?: string; activeOnly?: boolean }) {
+  const [name, setName] = useState("");
+  const [scope, setScope] = useState<Scope>(activeOnly ? "active" : "all");
   const [page, setPage] = useState(0);
   const query = useQuery({
-    queryKey: ["owner-carrier-policies", userId, carrier, scope, page],
+    queryKey: ["owner-carrier-policies", userId, carrier, scope, page, name],
     queryFn: async () => {
       let request = supabase
         .from("carrier_book_policies")
         .select(
-          "policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,annual_premium,face_amount,site_deal_id,site_match",
+          "carrier,insured_age,insured_age_on,policy_key,client_name,policy_number,product,agent_name,status_raw,status_bucket,status_changed_on,lost_on,close_reason,last_seen_on,monthly_premium,annual_premium,face_amount,site_deal_id,site_match",
           { count: "exact" },
-        )
-        .eq("carrier", carrier);
+        );
+      if (carrier) request = request.eq("carrier", carrier);
+      if (name.trim()) request = request.ilike("client_name", "%" + name.trim().replace(/[\\%_]/g, "\\$&") + "%");
       if (scope === "retention")
         request = request.in("status_bucket", ["at_risk", "lapsed"]);
       else if (scope !== "all") request = request.eq("status_bucket", scope);
       const { data, count, error } = await request
         .order("status_changed_on", { ascending: false, nullsFirst: false })
         .order("last_seen_on", { ascending: false })
-        .order("policy_key")
+        .order("carrier").order("policy_key")
         .range(page * pageSize, (page + 1) * pageSize - 1);
       if (error) throw error;
       const ids = data.flatMap(row => row.site_match === "policy_number" && row.site_deal_id ? [row.site_deal_id] : []);
@@ -217,7 +220,8 @@ function PolicyList({ userId, carrier }: { userId: string; carrier: "Chubb" | "E
     <>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <label className="flex items-center gap-2 text-sm">
-          Policy status
+          {activeOnly ? "Find client" : "Policy status"}
+          {activeOnly ? <input className="rounded-md border bg-background px-3 py-2" value={name} onChange={e=>{setName(e.target.value);setPage(0);}} placeholder="Client name" /> : (
           <select
             className="rounded-md border bg-background p-2"
             value={scope}
@@ -231,7 +235,7 @@ function PolicyList({ userId, carrier }: { userId: string; carrier: "Chubb" | "E
                 {label}
               </option>
             ))}
-          </select>
+          </select>)}
         </label>
         {query.data && (
           <span className="text-sm tabular-nums text-muted-foreground">
@@ -248,7 +252,27 @@ function PolicyList({ userId, carrier }: { userId: string; carrier: "Chubb" | "E
           Loading carrier records…
         </p>
       ) : !query.data.rows.length ? (
-        <p className="p-4 text-sm">No carrier policies match this status.</p>
+        <p className="p-4 text-sm">No policies match these filters.</p>
+      ) : activeOnly ? (
+        <ul className="divide-y">
+          {query.data.rows.map(row => <li key={JSON.stringify([row.carrier,row.policy_key])} className="space-y-3 px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap justify-between gap-2">
+              <div><h2 className="font-semibold">{row.client_name || "Insured name unavailable"}</h2>
+                <p className="text-sm text-muted-foreground">{[row.carrier,row.product,row.policy_number && "•••• " + row.policy_number.slice(-4)].filter(Boolean).join(" · ")}</p></div>
+              <div className="text-sm"><strong>In force</strong><p className="text-xs text-muted-foreground">Observed {row.last_seen_on}</p></div>
+            </div>
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              {[
+                ["Monthly premium", money(row.monthly_premium ?? row.deal?.monthly_premium ?? null),row.monthly_premium == null && row.deal?.monthly_premium != null ? "Galaxy" : ""],
+                ["Face amount",money(row.face_amount ?? row.deal?.face_amount ?? null),row.face_amount == null && row.deal?.face_amount != null ? "Galaxy" : ""],
+                ["Posted AP",money(row.deal?.posted_at ? row.deal.annual_premium : null),""],
+                ["Writing agent",row.agent_name || "—",""],
+              ].map(([label,value,source])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd>{value}{source && <small> · {source}</small>}</dd></div>)}
+            </dl>
+            <PolicyMentor age={row.insured_age} monthly={row.monthly_premium ?? row.deal?.monthly_premium} />
+            <OwnerRecord userId={userId} policyKey={row.policy_key} carrier={row.carrier} />
+          </li>)}
+        </ul>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -257,8 +281,8 @@ function PolicyList({ userId, carrier }: { userId: string; carrier: "Chubb" | "E
               {["Client / policy", "Carrier status", "Writing agent", "Monthly premium", "Carrier annual premium", "Posted AP", "Face amount", "Carrier last seen"].map(label => <th key={label} scope="col" className="px-4 py-2">{label}</th>)}
             </tr></thead>
             <tbody className="divide-y">{query.data.rows.map(row => (
-              <tr key={row.policy_key} className="align-top hover:bg-muted/30">
-                <td className="px-4 py-3 font-medium">{row.client_name || "Name unavailable"}<div className="text-xs text-muted-foreground">{row.product} {row.policy_number && " · " + row.policy_number.slice(-4)}</div><OwnerRecord userId={userId} policyKey={row.policy_key} carrier={carrier} /></td>
+              <tr key={JSON.stringify([row.carrier,row.policy_key])} className="align-top hover:bg-muted/30">
+                <td className="px-4 py-3 font-medium">{row.client_name || "Name unavailable"}<div className="text-xs text-muted-foreground">{row.product} {row.policy_number && " · " + row.policy_number.slice(-4)}</div><span className="block text-xs text-muted-foreground">{row.carrier}</span><OwnerRecord userId={userId} policyKey={row.policy_key} carrier={row.carrier} />{row.status_bucket === "active" && <PolicyMentor age={row.insured_age} monthly={row.monthly_premium ?? row.deal?.monthly_premium} />}</td>
                 <td className="px-4 py-3"><strong className="capitalize">{row.status_bucket.replaceAll("_", " ")}</strong><div>{row.status_raw}</div><small>{[row.close_reason, row.status_changed_on, row.lost_on && "Loss " + row.lost_on].filter(Boolean).join(" · ")}</small></td>
                 <td className="px-4 py-3">{row.agent_name || "—"}</td>
                 <td className="px-4 py-3 tabular-nums">{money(row.monthly_premium ?? row.deal?.monthly_premium ?? null)}<small className="block">{row.monthly_premium != null ? "Carrier" : row.deal && "Galaxy"}</small></td>

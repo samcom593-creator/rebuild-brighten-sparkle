@@ -49,8 +49,6 @@ export interface TeamBoardRow {
   ap: number;
   /** Annual premium posted in the board's month. */
   monthAp: number;
-  /** Only where the viewer may already read this agent's production; otherwise null. */
-  estEarnings: number | null;
   readable: boolean;
   firstPolicyDate: string | null;
   agency: string | null;
@@ -68,7 +66,6 @@ export interface TeamBoardMe {
   monthDeals: number;
   ap: number;
   deals: number;
-  estEarnings: number;
 }
 
 export interface AgencyGap {
@@ -81,7 +78,6 @@ export interface TeamBoard {
   /** "team": the viewer sees the team board; "none": only their own numbers. */
   access: "team" | "none";
   fullReader: boolean;
-  incomeBasis?: "contract" | "flat_80";
   asOf: string | null;
   windowStart: string;
   windowEnd: string;
@@ -155,7 +151,6 @@ function parseRow(raw: unknown, index: number): TeamBoardRow {
     deals: requiredNumber(raw, "deals", where),
     ap: requiredNumber(raw, "ap", where),
     monthAp: requiredNumber(raw, "month_ap", where),
-    estEarnings: optionalNumber(raw, "est_earnings"),
     readable: raw.readable === true,
     firstPolicyDate: first && DATE_KEY.test(first) ? first : null,
     agency: text(raw, "agency"),
@@ -181,7 +176,6 @@ export function parseTeamBoard(raw: unknown): TeamBoard {
       monthDeals: requiredNumber(raw.me, "month_deals", "me"),
       ap: requiredNumber(raw.me, "ap", "me"),
       deals: requiredNumber(raw.me, "deals", "me"),
-      estEarnings: optionalNumber(raw.me, "est_earnings") ?? 0,
     };
   } else if (raw.me !== null && raw.me !== undefined) {
     throw new BoardShapeError("me");
@@ -196,7 +190,6 @@ export function parseTeamBoard(raw: unknown): TeamBoard {
   return {
     access,
     fullReader: raw.full_reader === true,
-    incomeBasis: raw.income_basis === "contract" || raw.income_basis === "flat_80" ? raw.income_basis : undefined,
     asOf: text(raw, "as_of"),
     windowStart: dateKey(raw, "window_start", "board"),
     windowEnd: dateKey(raw, "window_end", "board"),
@@ -382,12 +375,11 @@ export function tenureLabel(firstPolicyDate: string | null, todayKey: string = g
   return `${years.toLocaleString("en-US")} ${years === 1 ? "year" : "years"} in`;
 }
 
-/** The facts under a name: deals, average a deal, tenure, and the income estimate where the viewer may see it. */
+/** The facts under a name: deals, average a deal and tenure. Never income (Sam 2026-12-17: agents must not see it). */
 export function rowFacts(row: TeamBoardRow, todayKey: string = getBusinessDayKey()): string[] {
   const facts = [plural(row.deals, "deal")];
   const avg = averagePerDeal(row.ap, row.deals);
   if (avg !== null && row.deals > 1) facts.push(`avg ${formatMoney(avg)}`);
-  if (row.estEarnings !== null) facts.push(`est. income ${formatMoney(row.estEarnings)}`);
   const tenure = tenureLabel(row.firstPolicyDate, todayKey);
   if (tenure) facts.push(tenure);
   return facts;

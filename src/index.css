@@ -2427,7 +2427,7 @@ select:focus {
 .galaxy-dialer__pill--menu:hover, .galaxy-dialer__pill--menu:focus-visible { background: hsl(var(--gx-red) / 0.4); }
 
 /* The owner's Team and leads menu. Red, green and white on black. */
-.gdm-dialog { --gx-red: 0 78% 46%; max-width: min(56rem, calc(100vw - 1rem)); border: 1px solid hsl(var(--gx-red) / 0.5); background: #0a0305; color: #fff; }
+.gdm-dialog { --gx-red: 0 78% 46%; --gx-green: 145 72% 45%; max-width: min(56rem, calc(100vw - 1rem)); border: 1px solid hsl(var(--gx-red) / 0.5); background: #0a0305; color: #fff; }
 .gdm__title { margin: 0; font-size: 1.5rem; font-style: italic; font-weight: 900; text-transform: uppercase; color: #fff; }
 .gdm { display: grid; gap: 1.1rem; }
 .gdm section { display: grid; gap: 0.5rem; }

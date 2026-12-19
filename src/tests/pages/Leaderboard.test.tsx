@@ -232,25 +232,13 @@ describe("Leaderboard", () => {
     expect(within(departed).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("shows the uniform estimate for all ranked teammates", async () => {
-    const appBoard = payload();
-    db.board = { ...appBoard, income_basis: "flat_80", rows: (appBoard.rows as Json[]).map((row) => ({
-      ...row, est_earnings: Number((Number(row.ap) * 0.8).toFixed(2)),
-    })) };
+  // Sam 2026-12-17: "They should not be able to see estimated income." Even if an old payload still carries it.
+  it.each([["flat_80", false], ["contract", true]])("never shows estimated income (%s)", async (basis, full) => {
+    const old = payload();
+    db.board = { ...old, income_basis: basis, full_reader: full, rows: (old.rows as Json[]).map((r) => ({ ...r, est_earnings: 8164.03 })) };
     renderPage();
     await screen.findByText("Jontay Taylor");
-    expect(within(rowOf("Meja L Maka")).getByText(/est\. income \$8,164/)).toBeInTheDocument();
-    expect(within(rowOf("Jontay Taylor")).getByText(/est\. income \$33,046/)).toBeInTheDocument();
-    expect(screen.getByText(/Estimated income uses 80%/)).toBeInTheDocument();
-  });
-
-  it("shows recorded admin estimates and omits missing contract rates", async () => {
-    db.board = { ...payload(), income_basis: "contract", full_reader: true };
-    renderPage();
-    await screen.findByText("Jontay Taylor");
-    expect(within(rowOf("Meja L Maka")).getByText(/est\. income \$6,123/)).toBeInTheDocument();
-    expect(within(rowOf("Jontay Taylor")).queryByText(/est\. income/)).not.toBeInTheDocument();
-    expect(screen.getByText(/uses recorded contract rates/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/est(imated|\.)? income|8,164/i);
   });
 
   it("says a failed cheer failed, with no burst", async () => {

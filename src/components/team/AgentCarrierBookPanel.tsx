@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 const usd = (n: number | null | undefined) => n == null || !Number.isFinite(n) ? "—"
   : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
-const day = (value: string | null) => value ? new Date(`${value.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit", timeZone: "UTC" }) : "Unknown";
+const day = (value: string | null) => value ? new Date(`${value.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "2-digit", timeZone: "UTC" }).replace(/’(?=\d{2}$)/, "") : "Unknown";
 const hasChargeback = (p: FinancePolicy) => p.chargeback !== null && p.chargeback !== 0;
 const statusTone = (coverage: CarrierCoverage) => ["active", "claim"].includes(coverage) ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
   : ["at_risk", "pending"].includes(coverage) ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat, type UnseatedDialerAgent } from "@/lib/galaxyDialer";
+import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, byActivityToday, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat, type UnseatedDialerAgent } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, OWNER_DIALER_FLOOR_KEY, loadOwnerDialerFloor } from "@/lib/galaxyDialerQueries";
@@ -294,6 +294,8 @@ export function GalaxyDialerOwnerMenu() {
   const needle = find.trim().toLowerCase();
   const roster = activityRows([...others, ...team], data.unseated_agents ?? []);
   const signedIn = liveFloor(data.seats, now, data.fresh);
+  const signedInNow = new Set(signedIn.map((r) => r.seat.user_id));
+  const callingToday = roster.filter((r) => activityValue(r, "calls_today") > 0).length;
   const longWaits = new Set(signedIn.filter((r) => r.group === "wait" && (r.since ?? 0) >= 60).map((r) => r.seat.user_id));
   const longPauses = new Set(signedIn.filter((r) => r.group === "paused" && liveNeedsLook(r)).map((r) => r.seat.user_id));
   const seatList = roster.filter((row) => {
@@ -306,6 +308,8 @@ export function GalaxyDialerOwnerMenu() {
     if (presence === "pause-10") return Boolean(data.fresh && seat && longPauses.has(seat.user_id));
     return seat?.status === presence;
   }).sort((a, b) => activityValue(b, sort) - activityValue(a, sort)
+    || byActivityToday(a.seat ?? {}, b.seat ?? {})
+    || Number(signedInNow.has(b.key)) - Number(signedInNow.has(a.key))
     || activityValue(b, "apps_today") - activityValue(a, "apps_today") || a.name.localeCompare(b.name));
   const readySeats = data.fresh ? roster.filter((r) => r.seat?.status === "ready").length : null;
   const pausedSeats = data.fresh ? roster.filter((r) => r.seat?.status === "paused").length : null;
@@ -365,7 +369,7 @@ export function GalaxyDialerOwnerMenu() {
       ) : null}
 
       <details className="gdm__fold" open={open.seats !== false} onToggle={fold("seats")} aria-labelledby="gdm-team">
-        <summary><h3 id="gdm-team" className="gdm__h">Team activity<small>{roster.length} agents · {readySeats ?? "—"} Ready · {pausedSeats ?? "—"} paused · {team.filter((s) => s.on).length} switchable seats on</small></h3></summary>
+        <summary><h3 id="gdm-team" className="gdm__h">Team activity<small>{callingToday} called today · {roster.length} agents · {readySeats ?? "—"} Ready · {pausedSeats ?? "—"} paused · {team.filter((s) => s.on).length} switchable seats on</small></h3></summary>
         <div className="gdm__activity-filters">
           <input type="search" className="gdm__find" value={find} onChange={(e) => setFind(e.target.value)}
             placeholder="Find an agent" aria-label="Find an agent" autoComplete="off" />

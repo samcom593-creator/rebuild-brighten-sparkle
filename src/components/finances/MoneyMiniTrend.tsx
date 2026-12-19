@@ -5,10 +5,11 @@
  */
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, TrendingDown, TrendingUp } from "lucide-react";
+import { MoneyComparison } from "./MoneyComparison";
+import { ArrowUpRight } from "lucide-react";
 import { useMoneyBoard } from "@/hooks/useMoneyBoard";
 import { cn } from "@/lib/utils";
-import { advanceText, amountOf, changeText, fullYearRows, paceFor, periodFor, priorPeriod, rateFor, seriesFor, totalsBetween, usd } from "@/lib/moneyBoard";
+import { advanceText, amountOf, fullYearRows, paceFor, periodFor, priorPeriod, rateFor, seriesFor, totalsBetween, usd } from "@/lib/moneyBoard";
 import "./money-board.css";
 
 const W = 300; const H = 60;
@@ -28,7 +29,7 @@ export function MoneyMiniTrend({ hidden = false }: { hidden?: boolean }) {
     const top = Math.max(1, ...days);
     const pts = days.map((v, i) => [(i / (days.length - 1)) * W, H - 4 - (v / top) * (H - 10)] as const);
     const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-    return { period, prior, now, advance, before, line, area: `${line} L${W} ${H} L0 ${H} Z`, hourly: rateFor(rows, "month", period, data.asOf, data.firstDay, "gross").value, pace: paceFor(rows, "month", period, data.firstDay, "gross"), delta: changeText(now, before) };
+    return { period, prior, now, advance, before, line, area: `${line} L${W} ${H} L0 ${H} Z`, hourly: rateFor(rows, "month", period, data.asOf, data.firstDay, "gross").value, pace: paceFor(rows, "month", period, data.firstDay, "gross") };
   }, [data]);
   if (!data || !m) return null;
   const up = m.now >= m.before;
@@ -42,10 +43,8 @@ export function MoneyMiniTrend({ hidden = false }: { hidden?: boolean }) {
         </svg>
       )}
       <div className="money-mini__foot">
-        <span className={cn("money-chip", up ? "money-chip--up" : "money-chip--down")}>
-          {up ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-          {hidden || !m.delta ? "This month" : `${m.delta} vs ${m.prior.label} to date`}
-        </span>
+        {hidden ? <span className="money-chip money-chip--gold">This month</span> :
+          <MoneyComparison current={m.now} previous={m.before} label={m.prior.label + (m.period.partial ? " to date" : "")} />}
         {!hidden && <span className="money-chip">{advanceText(m.advance)} this month</span>}
         {!hidden && <span className="money-chip">{usd(m.hourly)}/hr, last 30 days{m.pace !== null ? ` · on pace for ${usd(m.pace)} this month` : ""}</span>}
         <Link to="/dashboard/finances?tab=commissions" className="money-link">Open your money <ArrowUpRight className="size-4" aria-hidden /></Link>

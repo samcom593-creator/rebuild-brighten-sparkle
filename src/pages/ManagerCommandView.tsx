@@ -2,16 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  CalendarCheck,
   GraduationCap,
   PhoneIncoming,
   Trophy,
   UserCheck,
   Users,
 } from "lucide-react";
-import { formatDistanceToNowStrict } from "date-fns";
 
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { useAuth } from "@/hooks/useAuth";
 import { useMyDownline } from "@/hooks/useMyDownline";
 import { useProductionTargets } from "@/hooks/useAgentMomentum";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,6 +30,8 @@ const money = new Intl.NumberFormat("en-US", {
 
 export default function ManagerCommandView() {
   usePageTitle("Manager Command · Galaxy");
+  const { isAdmin, isManager } = useAuth();
+  const canOpenApplicants = isAdmin || isManager;
   const { data: downlineIds = [] } = useMyDownline();
 
   const production = useProductionTargets("team");
@@ -51,19 +52,6 @@ export default function ManagerCommandView() {
         .in("assigned_agent_id", downlineIds)
         .or(`last_contacted_at.lt.${since},last_contacted_at.is.null`)
         .limit(20);
-      return data ?? [];
-    },
-  });
-
-  // Upcoming calls scoped to manager
-  const calls = useQuery({
-    queryKey: ["mgr-upcoming-calls"],
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("v_upcoming_calls")
-        .select("id, prospect_name, prospect_phone, start_at, call_type")
-        .limit(5);
       return data ?? [];
     },
   });
@@ -147,45 +135,19 @@ export default function ManagerCommandView() {
             ) : (
               <p className="text-28 font-bold tabular-nums mt-1">{stuck.data?.length ?? 0}</p>
             )}
-            <Button asChild variant="link" className="p-0 h-auto text-12 mt-1">
-              <Link to="/dashboard/recruiting">Open applicants <ArrowRight className="h-3 w-3 ml-1" /></Link>
-            </Button>
+            {/* /dashboard/recruiting needs the manager role (builders-2); no link a leader cannot open. */}
+            {canOpenApplicants ? (
+              <Button asChild variant="link" className="p-0 h-auto text-12 mt-1">
+                <Link to="/dashboard/recruiting">Open applicants <ArrowRight className="h-3 w-3 ml-1" /></Link>
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       </div>
 
-      {/* Calls today */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-16 flex items-center gap-2">
-            <CalendarCheck className="h-4 w-4 text-emerald-600" />
-            Upcoming calls
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0 space-y-2">
-          {calls.isLoading ? (
-            <Skeleton className="h-12 w-full" />
-          ) : (calls.data?.length ?? 0) === 0 ? (
-            <p className="text-12 text-muted-foreground py-4 text-center">No calls scheduled yet. Your assistant can add events via Google Calendar.</p>
-          ) : (
-            calls.data?.map((c: any) => (
-              <div key={c.id} className="flex items-center justify-between p-2 rounded-md hover:bg-slate-50 dark:hover:bg-muted">
-                <div>
-                  <p className="text-14 font-medium">{c.prospect_name ?? "Untitled"}</p>
-                  <p className="text-11 text-muted-foreground">
-                    {formatDistanceToNowStrict(new Date(c.start_at), { addSuffix: true })}
-                    {c.prospect_phone ? ` · ${c.prospect_phone}` : ""}
-                  </p>
-                </div>
-                <Button asChild variant="outline" size="sm">
-                  <Link to="/dashboard/calls-today">View <ArrowRight className="h-3 w-3 ml-1" /></Link>
-                </Button>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
-
+      {/* builders-6: the Upcoming calls card read v_upcoming_calls, which is agency staff only
+          (is_agency_staff leaves managers out), so it was always empty for a leader and blamed an
+          assistant they do not have. Removed until a leader-scoped source exists. */}
       {/* Agents grid */}
       <Card>
         <CardHeader className="pb-3">
@@ -234,12 +196,14 @@ export default function ManagerCommandView() {
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
-        <Button asChild variant="outline" className="justify-between">
-          <Link to="/dashboard/recruiting">
-            <span className="flex items-center gap-2"><Users className="h-4 w-4" /> Applicants</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </Button>
+        {canOpenApplicants ? (
+          <Button asChild variant="outline" className="justify-between">
+            <Link to="/dashboard/recruiting">
+              <span className="flex items-center gap-2"><Users className="h-4 w-4" /> Applicants</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        ) : null}
         <Button asChild variant="outline" className="justify-between">
           <Link to="/dashboard/training/sales-course">
             <span className="flex items-center gap-2"><GraduationCap className="h-4 w-4" /> Galaxy Course</span>

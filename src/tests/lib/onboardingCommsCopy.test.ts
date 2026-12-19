@@ -103,3 +103,42 @@ describe("Next Step 'hired' first week: distinct day-2 and day-4 copy, no repeat
     expect(code).not.toMatch(/\b(delete|perform)\b/i);
   });
 });
+
+describe("Next Step copy on the Galaxy host, written help before the exam (migration 20261219240300)", () => {
+  const sql = read("supabase/migrations/20261219240300_next_step_galaxy_links.sql");
+  const code = sql.split("\n").filter((line) => !line.trimStart().startsWith("--")).join("\n");
+
+  it("rewrites the retired host in every text column of both tables", () => {
+    for (const col of ["next_action_url", "sms_template", "telegram_template", "candidate_message_template", "email_subject_template", "email_body_template", "manager_alert_template"]) {
+      const rewrite = new RegExp(`${col}\\s+= regexp_replace\\(${col}, 'https\\?://\\(www\\\\\\.\\)\\?apex-financial\\\\\\.org', 'https://galaxyfinancial\\.org', 'gi'\\)`);
+      expect(code, col).toMatch(rewrite);
+    }
+    expect(code.match(/'https:\/\/galaxyfinancial\.org', 'gi'\)/g)?.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it("strips the dead reply-STOP mailto with the dispatcher's own pattern", () => {
+    const footer = read("supabase/functions/next-step-dispatch/footer.ts");
+    expect(footer).toContain('mailto:[^"]*@(?:apex-financial|galaxyfinancial)\\.org[^"]*"[^>]*>\\s*reply\\s+STOP\\s*<\\/a>');
+    expect(code).toContain('mailto:[^"]*@(apex-financial|galaxyfinancial)\\.org[^"]*"[^>]*>\\s*reply\\s+STOP\\s*</a>');
+  });
+
+  it("offers applicants written help, never a call, before the exam (directive 6)", () => {
+    expect(code).toContain("Questions? Ask on your status page: https://galaxyfinancial.org/status/{{application_id}}#ask");
+    expect(code).toMatch(/where stage_key = 'applied' and step_key = 'hour72'/);
+    expect(code).toMatch(/where stage_key = 'applied' and step_key = 'rearm'/);
+    const written = code.split("set email_body = '").slice(1).map((s) => s.split("|| substring")[0]).join(" ");
+    expect(written).toContain("recruiting answers you in writing");
+    expect(written).not.toMatch(/Book|call: |calendly|licensing-questions/i);
+  });
+
+  it("updates text only: nothing deleted, sent or enqueued", () => {
+    expect(code).not.toMatch(/\b(delete|insert|perform|net\.http)\b/i);
+  });
+
+  it("the ManyChat YouTube reply sends the Galaxy apply link with Sam's code", () => {
+    const hook = read("supabase/functions/manychat-webhook/index.ts");
+    expect(hook).not.toMatch(/apex-financial\.org/);
+    expect(hook).toContain("const YOUTUBE_ASK_REPLY = `apply here and i\\u2019ll get you going 📩 ${APPLY_URL}?ref=SJAMES01`;");
+    expect(hook).toContain('const APPLY_URL = "https://galaxyfinancial.org/apply";');
+  });
+});

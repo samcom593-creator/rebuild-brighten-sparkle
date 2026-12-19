@@ -48,7 +48,8 @@ const PARTNER_URL    = "https://kingofsales-brand.vercel.app/#f-collab";
 import { describeNtfyRefusal } from "../_shared/ntfy-post.ts";
 import { AGENT_SUPPORT_RE, BOT_CHECK_RE, LANE_REPLIES, NEED_HELP_RE, VENDOR_RE, WINBACK_RE } from "../_shared/brain-lanes.ts";
 import { escapeLikePattern } from "../_shared/like-escape.ts";
-const YOUTUBE_ASK_REPLY = "apply here and i\u2019ll get you going 📩 https://apex-financial.org/apply";
+// Galaxy domain with Sam's referral code, the same link the live ManyChat flows send (2026-11-25).
+const YOUTUBE_ASK_REPLY = `apply here and i\u2019ll get you going 📩 ${APPLY_URL}?ref=SJAMES01`;
 
 const NTFY_TOPIC = "https://ntfy.sh/sams-agent-yrkv9kbqp9e987nb";
 

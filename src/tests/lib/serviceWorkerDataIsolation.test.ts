@@ -16,8 +16,18 @@ function runtimeRoutes() {
   visit(source);
   if (!initializer) throw new Error("No runtime cache configuration found");
   const compiled = ts.transpileModule(`(${initializer.getText(source)})`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
-  return runInNewContext(compiled.outputText) as Array<{ urlPattern: (input: { request: Request; url: URL; sameOrigin: boolean }) => boolean; handler: string }>;
+  return runInNewContext(compiled.outputText) as Array<{
+    urlPattern: (input: { request: Pick<Request, "mode">; url: URL; sameOrigin: boolean }) => boolean;
+    handler: string;
+    options?: { cacheName?: string; networkTimeoutSeconds?: number; plugins?: Array<Record<string, (input: { response?: Response }) => Promise<unknown>>> };
+  }>;
 }
+
+/** What the browser sends when a person opens or reloads a page. */
+const pageOpen = (href: string) => {
+  const url = new URL(href);
+  return { request: { mode: "navigate" as RequestMode }, url, sameOrigin: url.origin === "https://galaxyfinancial.org" };
+};
 
 describe("service worker account and media isolation", () => {
   it("never intercepts authenticated API or storage range requests with a URL-keyed cache", () => {
@@ -44,5 +54,39 @@ describe("service worker account and media isolation", () => {
     listeners.get("activate")!({ waitUntil: (pending) => { work = pending; } });
     await work;
     expect(remove).toHaveBeenCalledExactlyOnceWith("supabase-rest");
+  });
+
+  // 2026-12-19: every page open used to be answered from the index.html precached at install, so after a deploy a
+  // cold load or PWA launch booted the previous build and its route chunks 404'd (410 stale-chunk rows in 14 days).
+  it("opens app pages from the network first and keeps one offline copy of the page", async () => {
+    const routes = runtimeRoutes();
+    const routeFor = (href: string) => routes.find((route) => route.urlPattern(pageOpen(href)));
+    for (const href of ["https://galaxyfinancial.org/", "https://galaxyfinancial.org/dashboard?source=pwa", "https://galaxyfinancial.org/dashboard/my-leads"]) {
+      const route = routeFor(href);
+      expect(route?.handler, href).toBe("NetworkFirst");
+      expect(route?.options?.cacheName).toBe("apex-shell");
+      expect(route?.options?.networkTimeoutSeconds).toBe(3);
+    }
+    const plugin = routeFor("https://galaxyfinancial.org/dashboard")!.options!.plugins![0];
+    // Every route is the same index.html, so any route can open offline from the last one fetched.
+    expect(await plugin.cacheKeyWillBeUsed({})).toBe("/__galaxy-shell");
+    const html = new Response("<!doctype html>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    expect(await plugin.cacheWillUpdate({ response: html })).toBe(html);
+    expect(await plugin.cacheWillUpdate({ response: new Response("{}", { status: 200, headers: { "content-type": "application/json" } }) })).toBeNull();
+    expect(await plugin.cacheWillUpdate({ response: new Response("<!doctype html>", { status: 404, headers: { "content-type": "text/html" } }) })).toBeNull();
+  });
+
+  it("leaves recovery reloads, api calls, files and other sites to the browser", () => {
+    const routes = runtimeRoutes();
+    for (const href of [
+      "https://galaxyfinancial.org/dashboard?_apex_refresh=mx1",
+      "https://galaxyfinancial.org/login?_freshv=1766100000000",
+      "https://galaxyfinancial.org/api/healthz",
+      "https://galaxyfinancial.org/media/agent-training/lesson-1.mp4",
+      "https://galaxyfinancial.org/sitemap.xml",
+      "https://calendly.com/galaxy/call",
+    ]) {
+      expect(routes.some((route) => route.urlPattern(pageOpen(href))), href).toBe(false);
+    }
   });
 });

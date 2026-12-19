@@ -48,8 +48,18 @@ if (!hostedPreview) injectVercelAnalytics();
 // /registerSW.js <script> tag that vite-plugin-pwa otherwise injects into
 // <head>. Live mobile Lighthouse on e1530c22 saw registerSW.js as a 112ms
 // long task on the main thread — by the time idle fires, LCP is paid and
-// the SW install runs in dead time. Subsequent visits remain instant
-// because the precached shell + content-hashed bundles are already cached.
+// the SW install runs in dead time. Subsequent visits remain fast because
+// the content-hashed bundles are already cached (the page itself is
+// fetched network-first; see the "navigate" route in vite.config.ts).
+/** The build id the site serves right now, or null when it cannot be read (offline, blocked). */
+function fetchServedBuildId(): Promise<string | null> {
+  return fetch("/version.json", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((v: { id?: string } | null) => v?.id ?? null)
+    /* empty-catch-allow:version-probe-optional — offline or blocked probe must never break boot */
+    .catch(() => null);
+}
+
 if (hostedPreview && "serviceWorker" in navigator) {
   // Existing browser visits can carry a worker from an older preview build.
   // empty-catch-allow:preview-sw-unregister — it must not block the preview from opening.
@@ -96,12 +106,20 @@ if (hostedPreview && "serviceWorker" in navigator) {
   // i.e. a genuinely new shell took over a page that was already running the
   // old one. On a first install there is nothing stale to refresh away — the
   // bundle in memory was just fetched from the network this instant.
+  //
+  // 2026-12-19: pages are now fetched network-first, so a tab opened after a
+  // deploy is already running the live build when the new worker takes over.
+  // Reloading it then bought nothing and cost the agent their place. Reload
+  // only when the build this tab runs is no longer the one being served.
   const hadController = Boolean(navigator.serviceWorker.controller);
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController || reloading) return;
-    reloading = true;
-    requestDeploymentRefresh({ reload: () => window.location.reload() });
+    void fetchServedBuildId().then((served) => {
+      if (reloading || !served || served === "dev" || typeof __BUILD_ID__ === "undefined" || served === __BUILD_ID__) return;
+      reloading = true;
+      requestDeploymentRefresh({ reload: () => window.location.reload() });
+    });
   });
 
   // Check for a new shell after install, when the tab becomes visible, and

@@ -12,11 +12,15 @@ describe("Galaxy phone app contract", () => {
     expect(manifest.start_url).toContain("/dashboard");
   });
 
-  it("keeps the worker active and provides a revisioned offline HTML shell", () => {
+  it("keeps the worker active and opens pages from the network first, with the last page as the offline copy", () => {
     const vite = source("vite.config.ts");
     expect(vite).toContain("selfDestroying: false");
-    expect(vite).toContain('navigateFallback: "/index.html"');
-    expect(vite).toContain('          "index.html",');
+    // 2026-12-19: a precached index.html (navigateFallback) booted the previous build after every deploy.
+    expect(vite).toContain("navigateFallback: null");
+    expect(vite).not.toContain('navigateFallback: "/index.html"');
+    expect(vite).not.toContain('          "index.html",');
+    expect(vite).toContain('handler: "NetworkFirst"');
+    expect(vite).toContain('cacheName: "apex-shell"');
   });
 
   it("mounts role-aware mobile navigation across the authenticated OS", () => {

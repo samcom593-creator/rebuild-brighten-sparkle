@@ -106,9 +106,9 @@ export default defineConfig(({ mode }) => ({
     mode === "development" && componentTagger(),
     VitePWA({
       // Keep an active worker for installability, push, and an offline app
-      // shell. index.html is revisioned by Workbox on every deploy, while all
-      // JS/CSS references remain content-hashed, so an offline navigation can
-      // boot without pinning an old bundle after connectivity returns.
+      // shell. Pages are fetched network-first (runtimeCaching "navigate"
+      // route), so an online launch always boots the live build; the last
+      // page fetched is kept only as the offline copy.
       selfDestroying: false,
       registerType: "autoUpdate",
       // wave-45 (2026-06-09): live mobile Lighthouse for e1530c22 (HEAD) found
@@ -163,13 +163,18 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-      navigateFallback: "/index.html",
-        // Precache the boot shell, not every one of the 300+ lazy admin
+        // 2026-12-19: no precached HTML. navigateFallback answered every page
+        // open from the shell precached at install, so a cold load or PWA
+        // launch after a deploy booted the previous build, and its route
+        // chunks 404'd (410 stale-chunk rows in 14 days, 42 agents). Pages
+        // now come from the network first (see the "navigate" route below);
+        // the last good page is the offline copy.
+        navigateFallback: null,
+        // Precache the boot scripts, not every one of the 300+ lazy admin
         // chunks. The old broad glob installed ~6.5 MB after first load and
         // competed with real navigation on mobile. Visited route chunks are
         // cached by the /assets/ CacheFirst rule below.
         globPatterns: [
-          "index.html",
           "assets/index-*.{js,css}",
           "assets/rolldown-runtime-*.js",
           "assets/vendor-{router,react,react-dom,icons-landing}-*.js",
@@ -189,6 +194,38 @@ export default defineConfig(({ mode }) => ({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          // Page opens (navigations) ask the network first, so a launch after a
+          // deploy boots the build that is live, not the one cached at install.
+          // Every app route is the same index.html, so one copy is kept under a
+          // single key: offline or after 3 s without an answer, any route opens
+          // the last page that came back as HTML. Recovery reloads (marked
+          // _apex_refresh / _freshv), /api/ and files with an extension are left
+          // to the browser so they always reach the network.
+          {
+            urlPattern: ({ request, sameOrigin, url }) =>
+              sameOrigin &&
+              request.mode === "navigate" &&
+              !url.pathname.startsWith("/api/") &&
+              !/\.[a-z0-9]+$/i.test(url.pathname) &&
+              !url.searchParams.has("_apex_refresh") &&
+              !url.searchParams.has("_freshv"),
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "apex-shell",
+              networkTimeoutSeconds: 3,
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: async () => "/__galaxy-shell",
+                  cacheWillUpdate: async ({ response }) =>
+                    response &&
+                    response.status === 200 &&
+                    (response.headers.get("content-type") || "").includes("text/html")
+                      ? response
+                      : null,
+                },
+              ],
+            },
+          },
           // Supabase requests deliberately fall through to the browser network.
           // URL-keyed API caches can return a previous account's private data;
           // native video range requests must retain their normal HTTP semantics.

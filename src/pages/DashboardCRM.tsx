@@ -109,7 +109,7 @@ export default function DashboardCRM() {
   // builders-1: anyone with a team gets the check-in tools (team_checkin_workspace / save_team_checkin
   // admit fn_is_team_leader and scope to the caller's downline). Edits that still need the manager
   // role (login, hide, talked, email) stay on canManage.
-  const canLead = canManage || isTeamLeader;
+  const canLead = canManage || isTeamLeader === true;
 
   // The canonical roster: who is on this team, with their production, contacts and free-lead status.
   const rosterQuery = useQuery({
@@ -173,7 +173,8 @@ export default function DashboardCRM() {
     checkinWorkspace?.recent_checkins.map((item) => [item.agent_id, item]),
   ), [checkinWorkspace]);
   const team = useTeamWorkspace(rows, !rosterQuery.isLoading);
-  const facts = useTeamFacts(team.contractingEnabled || isTeamLeader);
+  // `=== true`: useTeamFacts defaults `enabled` to true, so an undefined here must not slip through.
+  const facts = useTeamFacts(team.contractingEnabled || isTeamLeader === true);
   const factsById = useMemo(() => new Map((facts.facts?.people ?? []).map((p) => [p.agent_id, p] as const)), [facts.facts]);
   // MP-TEAM-PROFILE-FACTS (2026-11-27): state, Instagram, Ethos and carrier contracts, sign-in, production by carrier.
   // Authorised like the roster, so everyone who reads the list reads these; read apart so a failure here cannot hide the list.
@@ -219,7 +220,7 @@ export default function DashboardCRM() {
   const views = VIEWS.filter((v) => (team.contractingEnabled || v.key === "team" || v.key === "map" || (isTeamLeader && leaderView(v.key)))
     && (!v.adminOnly || isAdmin)
     && (!v.adminOrManager || isAdmin || isManager || (isTeamLeader && leaderView(v.key))));
-  const showViewSwitcher = team.contractingEnabled || isTeamLeader;
+  const showViewSwitcher = team.contractingEnabled || isTeamLeader === true;
   const mode: Mode = views.some((v) => v.key === requested) ? requested : "team";
   const showView = (m: Mode) => {
     const next = new URLSearchParams(searchParams);

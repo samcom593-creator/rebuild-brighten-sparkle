@@ -38,7 +38,8 @@ describe("team leader comes from the roster", () => {
   it("the client reads the same function and gives leaders the check-in tools", () => {
     expect(auth).toContain('supabase.rpc("fn_is_team_leader" as never)');
     expect(auth).toContain("const isTeamLeader = isManager || leadsTeam;");
-    expect(crm).toContain("const canLead = canManage || isTeamLeader;");
+    expect(crm).toContain("const canLead = canManage || isTeamLeader === true;");
+    expect(crm).toContain("useTeamFacts(team.contractingEnabled || isTeamLeader === true)");
     expect(crm).toContain("useTeamCheckins(null, canLead)");
     expect(crm).toContain("meetingEnabled={canLead}");
     expect(crm).toContain('mode === "deadlines" && canLead');

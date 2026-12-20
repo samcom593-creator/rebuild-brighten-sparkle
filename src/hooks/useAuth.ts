@@ -83,8 +83,10 @@ interface AuthContextValue {
    * agent under them (manager_id or invited_by_manager_id), read from the same SQL
    * definition the team RPCs use (fn_is_team_leader). Opens the My Team leader tools
    * (check-in, deadlines); routes and RPCs that still need the manager role keep isManager.
+   * The provider always sets it; optional so the many typed auth doubles in tests stay valid,
+   * so read it as `isTeamLeader === true` wherever undefined would mean something else.
    */
-  isTeamLeader: boolean;
+  isTeamLeader?: boolean;
   isAgent: boolean;
   isVaManager: boolean;
   isVa: boolean;

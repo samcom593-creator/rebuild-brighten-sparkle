@@ -45,6 +45,15 @@ describe("daily production spotlight", () => {
     timeout.mockRestore();
   });
 
+  it("shows only the ranked winners when the server sends no agency total (every login but the owner's)", () => {
+    const leaders = [{ id: "a", name: "Riley Moss", ap: 4200, deals: 2 }, { id: "b", name: "Avery Lane", ap: 1800, deals: 1 }];
+    render(<ProductionSpotlightSequence result={{ day: "2026-11-30", producer: { ...leaders[0], photo_url: null }, leaders, team_total: null, team_deals: null }} onClose={vi.fn()} />);
+    expect(screen.getByRole("dialog", { name: "Production leaderboard" })).toBeVisible();
+    expect(screen.getByText("Riley Moss")).toBeVisible();
+    expect(screen.queryByText("Team production")).toBeNull();
+    expect(screen.queryByLabelText(/^Team production/)).toBeNull();
+  });
+
   it("shows the full team board first, then the top producer after ten seconds", () => {
     vi.useFakeTimers();
     try {

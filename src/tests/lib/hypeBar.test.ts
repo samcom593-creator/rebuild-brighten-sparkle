@@ -33,6 +33,18 @@ describe("hype bar copy and numbers", () => {
     expect(d?.events).toEqual([{ k: "deal", name: "A B", n: 1, at: null }]);
     expect(d?.mine).toBeNull();
   });
+  it("keeps names and own goals but no agency meter when the server sends none (every login but the owner's)", () => {
+    const d = readHypeBar({ progress: null, goal: null, deals: null, scope: "self",
+      events: [{ k: "deal", name: "Riley Moss", n: 2 }], mine: { ap: 3000, referrals: 1, hires: 0 } });
+    expect(d).not.toBeNull();
+    expect(d?.progress).toBeNull();
+    expect(d?.goal).toBeNull();
+    expect(d?.events).toHaveLength(1);
+    expect(d?.mine).toEqual({ ap: 3000, referrals: 1, hires: 0 });
+    expect(progressPct(d)).toBe(0);
+    // A meter that is sent must still be whole: a goal with no progress hides the strip.
+    expect(readHypeBar({ goal: 40_000 })).toBeNull();
+  });
 });
 
 describe("licensed state parsing", () => {

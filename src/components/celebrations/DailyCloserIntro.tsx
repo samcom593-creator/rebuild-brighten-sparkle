@@ -40,8 +40,10 @@ export default function DailyCloserIntro() {
       let team: { amount: number; deals: number } | null = null;
       if (rows.length) {
         const total = await supabase.rpc("galaxy_recognition_total", { p_start: addDays(today, -1), p_end: today });
-        const value = total.data as { amount?: unknown; deals?: unknown } | null;
-        if (!total.error && value && typeof value.amount === "number" && typeof value.deals === "number") team = { amount: value.amount, deals: value.deals };
+        const value = total.data as { amount?: unknown; deals?: unknown; scope?: unknown } | null;
+        // Only the owner's agency figure belongs under the agency's closers. Anyone else's total is their own
+        // hierarchy (Sam 12-19: no agency-wide production for agents), so the intro shows the closers alone.
+        if (!total.error && value && value.scope === "agency" && typeof value.amount === "number" && typeof value.deals === "number") team = { amount: value.amount, deals: value.deals };
       }
       return { rows, team };
     },

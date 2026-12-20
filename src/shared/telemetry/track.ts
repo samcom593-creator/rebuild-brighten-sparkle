@@ -46,9 +46,20 @@ function scheduleFlush() {
   flushTimer = window.setTimeout(flush, FLUSH_INTERVAL_MS);
 }
 
+/**
+ * Our own browser checks open /apply dozens of times a day with an iPhone user
+ * agent, so the funnel views counted them as people: 1,198 of 28 days' "starts".
+ * navigator.webdriver is true in any automated browser; the suffix makes every
+ * existing "headless" filter exclude the row without dropping the event.
+ */
+function telemetryUserAgent(): string | null {
+  if (typeof navigator === "undefined") return null;
+  return navigator.webdriver ? `${navigator.userAgent} HeadlessAutomation` : navigator.userAgent;
+}
+
 function buildRows(batch: QueuedEvent[]) {
   const sessionId = getSessionId();
-  const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : null;
+  const userAgent = telemetryUserAgent();
   return batch.map((evt) => ({
     event_name: evt.event_name,
     event_category: evt.event_category,

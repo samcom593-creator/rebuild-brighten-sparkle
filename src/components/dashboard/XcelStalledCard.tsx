@@ -27,8 +27,8 @@ import { contactLinkProps, phoneHref } from "@/lib/phone";
  *
  * Mounts under UnclaimedLeadsCommandCard so the two biggest funnel leaks
  * (unclaimed apps + stalled students) sit side-by-side at the very top
- * of /dashboard. Each row deep-links to the agent's profile for full
- * context + manager action.
+ * of /dashboard. Each row opens that applicant in the recruiting worklist:
+ * application_id is an application, not an agent or a user.
  *
  * Operating-system audit 2026-05-19 — Move 1 follow-up surface.
  */
@@ -176,7 +176,7 @@ export function XcelStalledCard() {
               </div>
               {row.application_id && (
                 <Button asChild size="sm" variant="outline">
-                  <Link to={`/agent/${row.application_id}`}>
+                  <Link to={`/dashboard/recruiting?person=${encodeURIComponent(row.application_id)}`}>
                     Open <ArrowRight className="h-4 w-4 ml-1" />
                   </Link>
                 </Button>

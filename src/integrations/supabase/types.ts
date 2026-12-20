@@ -210316,6 +210316,7 @@ export type Database = {
         Args: { p_pause?: boolean; p_user: string }
         Returns: Json
       }
+      lead_pull_back_all: { Args: { p_pause?: boolean }; Returns: Json }
       lead_recordings_recent: { Args: { p_limit?: number }; Returns: Json }
       lead_resale_pool_counts: { Args: { p_filters?: Json }; Returns: Json }
       lead_state_yield: {

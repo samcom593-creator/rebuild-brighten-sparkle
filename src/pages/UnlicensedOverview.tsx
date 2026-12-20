@@ -40,7 +40,7 @@ export default function UnlicensedOverview() {
     >
       <section className="px-5 pt-16 pb-12 sm:pt-24 sm:pb-16 max-w-2xl mx-auto">
         <div className="text-center">
-          <p className="text-xs sm:text-sm uppercase tracking-[0.18em] text-teal-400 font-semibold mb-4">
+          <p className="text-xs sm:text-sm uppercase tracking-[0.18em] text-primary font-semibold mb-4">
             Galaxy Financial
           </p>
           <h1 className="text-3xl sm:text-5xl font-bold leading-tight">
@@ -55,7 +55,7 @@ export default function UnlicensedOverview() {
         <div className="mt-10 sm:mt-12 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             to="/get-licensed#licensing-video"
-            className="inline-block bg-teal-500 hover:bg-teal-400 transition-colors text-black font-bold text-base sm:text-lg px-7 py-4 rounded-lg shadow-lg shadow-teal-500/20"
+            className="inline-block bg-brand-action transition hover:brightness-110 text-brand-action-foreground font-bold text-base sm:text-lg px-7 py-4 rounded-lg shadow-lg shadow-primary/20"
           >
             Watch: How to Get Your Life Insurance License
           </Link>
@@ -63,7 +63,7 @@ export default function UnlicensedOverview() {
             href={CALENDLY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-block rounded-lg border border-border px-7 py-4 text-base font-semibold text-white transition-colors hover:border-teal-500/50 hover:bg-teal-500/10 sm:text-lg"
+            className="inline-block rounded-lg border border-border px-7 py-4 text-base font-semibold text-white transition-colors hover:border-primary/50 hover:bg-primary/10 sm:text-lg"
           >
             Ask a manager
           </a>
@@ -91,7 +91,7 @@ export default function UnlicensedOverview() {
               <div className="flex items-start gap-4">
                 <span
                   aria-hidden
-                  className="shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-full bg-teal-500 text-black font-bold text-base"
+                  className="shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-full bg-brand-action text-brand-action-foreground font-bold text-base"
                 >
                   {s.n}
                 </span>
@@ -108,14 +108,14 @@ export default function UnlicensedOverview() {
           ))}
         </ol>
 
-        <div className="mt-10 sm:mt-12 rounded-xl border border-teal-500/20 bg-teal-500/5 p-5 sm:p-6 text-center">
+        <div className="mt-10 sm:mt-12 rounded-xl border border-primary/20 bg-primary/5 p-5 sm:p-6 text-center">
           <p className="text-sm sm:text-base text-foreground leading-relaxed">
             Put the licensing steps in the right order before you spend money,
             schedule an exam, or submit an application.
           </p>
           <Link
             to="/get-licensed#licensing-video"
-            className="mt-5 inline-block bg-teal-500 hover:bg-teal-400 transition-colors text-black font-bold text-base px-6 py-3 rounded-lg"
+            className="mt-5 inline-block bg-brand-action transition hover:brightness-110 text-brand-action-foreground font-bold text-base px-6 py-3 rounded-lg"
           >
             Watch the licensing walkthrough
           </Link>

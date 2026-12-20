@@ -236,3 +236,11 @@ li.daily-spotlight-rank-first > strong { font-size: clamp(1.3rem, 4vw, 1.9rem); 
 }
 .daily-spotlight .daily-spotlight-continue:disabled { visibility: hidden; }
 .daily-spotlight-board-footer:has(.daily-spotlight-continue) > button:not(.daily-spotlight-continue) { background: transparent; }
+
+/* Sam, 2026-12-07: Monday's weekly reveal reads as its own moment: a crown and the weekly-plaque gold. */
+.daily-spotlight-crown { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1; margin-bottom: .2rem; filter: drop-shadow(0 0 14px rgb(255 211 77 / .55)); }
+.daily-spotlight--weekly li.daily-spotlight-rank-first { border-color: #ffd34d; }
+.daily-spotlight--weekly .daily-spotlight-board-winner small { color: #ffd34d; }
+@media (prefers-reduced-motion: no-preference) {
+  .daily-spotlight-crown { animation: spotlight-slam .6s cubic-bezier(.2, 1.4, .3, 1) .15s both; }
+}

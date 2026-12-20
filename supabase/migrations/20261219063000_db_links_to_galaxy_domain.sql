@@ -11,6 +11,9 @@
 -- This rewrites only those 43 functions, from their live definition at apply
 -- time, so a function another PR changed earlier tonight keeps that change.
 -- Owner, grants and SECURITY DEFINER settings are kept by CREATE OR REPLACE.
+-- A function that no longer holds the old domain is skipped, not rewritten
+-- (re-checked 2026-12-20 01:55Z: apex_agent_onboarding_roadmap already links
+-- galaxyfinancial.org live, so 42 remain, 57 links).
 --
 -- Left as they are on purpose:
 --   auto_admin_for_sam, get_canonical_sam_agent, sam_agent_ids_to_exclude:
@@ -88,7 +91,7 @@ begin
     -- Every hit in these 43 is a link or link text. An email address here
     -- would be an identity match, so stop rather than rewrite it.
     if v_def ~ '@apex-financial\.org' then
-      raise exception '% has an @apex-financial.org address; not rewriting it', v_sig;
+      raise exception '% has an @apex-financial.org address; not rewriting it. Fix that address first, or drop % from v_sigs in 20261219063000 and list it under "Left as they are"', v_sig, v_sig;
     end if;
     execute replace(v_def, 'apex-financial.org', 'galaxyfinancial.org');
     v_done := v_done + 1;
@@ -97,7 +100,7 @@ begin
   foreach v_sig in array v_sigs loop
     v_oid := to_regprocedure(v_sig);
     if v_oid is not null and strpos(pg_get_functiondef(v_oid), 'apex-financial.org') > 0 then
-      raise exception '% still links apex-financial.org', v_sig;
+      raise exception '% still links apex-financial.org after the rewrite', v_sig;
     end if;
   end loop;
 

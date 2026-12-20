@@ -6,8 +6,8 @@ import DailyCloserIntro from "@/components/celebrations/DailyCloserIntro";
 import { SPOTLIGHT_REVEAL_HOLD_MS } from "@/components/celebrations/ProductionSpotlightSequence";
 
 // The recap asks for two things: the ranked rows and the team number the leaderboard shows for that day.
-const answers = (day: string) => (name: string) => Promise.resolve(name === "galaxy_recognition_total"
-  ? { data: { amount: 26453, deals: 9 }, error: null }
+const answers = (day: string, scope = "agency") => (name: string) => Promise.resolve(name === "galaxy_recognition_total"
+  ? { data: { amount: 26453, deals: 9, scope }, error: null }
   : { data: payload(day), error: null });
 
 const fixture = vi.hoisted(() => ({
@@ -72,6 +72,17 @@ it("shows every real producer from the previous Phoenix day and plays once per a
     p_start: "2026-12-01", p_end: "2026-12-02",
   }));
   expect(await screen.findByText("Riley")).toBeVisible();
+});
+
+it("never shows an agent the team total when the server answers with their own hierarchy", async () => {
+  fixture.rpc.mockClear();
+  fixture.user = { id: "closer-intro-team-viewer" };
+  fixture.day = "2026-12-05";
+  fixture.rpc.mockImplementation(answers("2026-12-05", "team"));
+  const view = mount();
+  expect(await screen.findByText("Riley")).toBeVisible();
+  expect(screen.queryByLabelText(/^Team production/)).toBeNull();
+  view.unmount();
 });
 
 it("uses the dated poster first and leaves the recap unopened when production is available", async () => {

@@ -116,17 +116,18 @@ serve(async (req) => {
 
     const profileMap = new Map(managerProfiles?.map(p => [p.user_id, p]) || []);
 
-    // Get yesterday's date for production query
+    // Production days are America/Phoenix business days, the roster's convention (builders-5).
     const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split("T")[0];
-
-    // Get this week's start (Sunday)
-    const dayOfWeek = today.getDay();
-    const weekStart = new Date(today);
-    weekStart.setDate(today.getDate() - dayOfWeek);
-    const weekStartStr = weekStart.toISOString().split("T")[0];
+    const phoenixDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Phoenix" }).format(d);
+    const todayStr = phoenixDay(today);
+    const shiftDay = (ymd: string, days: number) => {
+      const d = new Date(`${ymd}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + days);
+      return d.toISOString().slice(0, 10);
+    };
+    const yesterdayStr = shiftDay(todayStr, -1);
+    // This week's start (Sunday) in Phoenix.
+    const weekStartStr = shiftDay(todayStr, -new Date(`${todayStr}T12:00:00Z`).getUTCDay());
 
     let sentCount = 0;
     const crmUrl = "https://galaxyfinancial.org/dashboard/crm";
@@ -137,7 +138,19 @@ serve(async (req) => {
 
       const firstName = profile.full_name?.split(" ")[0] || "Manager";
 
-      // Get all agents for this manager
+      // The whole team, by the roster's one downline definition (builders-4): the same walk
+      // My Team, team targets and the manager home use, so the digest counts the same people.
+      const { data: downline, error: downlineError } = await supabase
+        .rpc("get_downline_agent_ids", { p_root_agent_id: manager.id });
+      if (downlineError) {
+        console.error("manager-daily-digest: downline read failed", manager.id, downlineError);
+        continue;
+      }
+      const downlineIds = (downline ?? [])
+        .map((r: { agent_id: string }) => r.agent_id)
+        .filter((id: string) => id && id !== manager.id);
+      if (downlineIds.length === 0) continue;
+
       const { data: teamAgents } = await supabase
         .from("agents")
         .select(`
@@ -149,7 +162,7 @@ serve(async (req) => {
           created_at,
           field_training_started_at
         `)
-        .eq("invited_by_manager_id", manager.id)
+        .in("id", downlineIds)
         .eq("is_deactivated", false)
         .eq("status", "active");
 
@@ -182,19 +195,19 @@ serve(async (req) => {
 
       const teamIds = teamAgents.map(a => a.id);
 
-      // Get team production for yesterday
-      const { data: yesterdayProduction } = await supabase
-        .from("daily_production")
-        .select("agent_id, aop, deals_closed, presentations")
+      // Team production from mat_production_unified, the source My Team reads (one row per posted
+      // sale). daily_production held 48 rows in 14 days, so the old totals read far below the truth.
+      const { data: weekRows } = await supabase
+        .from("mat_production_unified")
+        .select("agent_id, annual_premium, posted_date")
         .in("agent_id", teamIds)
-        .eq("production_date", yesterdayStr);
-
-      // Get team production for the week
-      const { data: weeklyProduction } = await supabase
-        .from("daily_production")
-        .select("agent_id, aop, deals_closed, presentations")
-        .in("agent_id", teamIds)
-        .gte("production_date", weekStartStr);
+        .gte("posted_date", weekStartStr)
+        .lte("posted_date", todayStr);
+      const asDaily = (rows: typeof weekRows) => (rows ?? []).map(r => ({
+        agent_id: r.agent_id as string, aop: Number(r.annual_premium) || 0, deals_closed: 1,
+      }));
+      const weeklyProduction = asDaily(weekRows);
+      const yesterdayProduction = asDaily((weekRows ?? []).filter(r => r.posted_date === yesterdayStr));
 
       // Get team profiles for names
       const teamUserIds = teamAgents.map(a => a.user_id).filter(Boolean);
@@ -206,9 +219,12 @@ serve(async (req) => {
       const teamProfileMap = new Map(teamProfiles?.map(p => [p.user_id, p.full_name]) || []);
 
       // Calculate stats
-      const inCourse = teamAgents.filter(a => ["onboarding", "training_online"].includes(a.onboarding_stage || "")).length;
+      // Every live onboarding_stage lands in a bucket (builders-5): pre_licensed counts as in course,
+      // live and evaluated both count as live. Before, 41 live and 39 pre_licensed fell in none.
+      const COURSE_STAGES = ["onboarding", "pre_licensed", "training_online"];
+      const inCourse = teamAgents.filter(a => COURSE_STAGES.includes(a.onboarding_stage || "")).length;
       const inTraining = teamAgents.filter(a => a.onboarding_stage === "in_field_training").length;
-      const live = teamAgents.filter(a => a.onboarding_stage === "evaluated").length;
+      const live = teamAgents.filter(a => ["live", "evaluated"].includes(a.onboarding_stage || "")).length;
       const criticalAttendance = teamAgents.filter(a => a.attendance_status === "critical").length;
 
       // Yesterday's totals
@@ -243,7 +259,7 @@ serve(async (req) => {
 
       const stalledAgents: string[] = [];
       const courseAgentIds = teamAgents
-        .filter(a => ["onboarding", "training_online"].includes(a.onboarding_stage || ""))
+        .filter(a => COURSE_STAGES.includes(a.onboarding_stage || ""))
         .map(a => a.id);
 
       for (const agentId of courseAgentIds) {

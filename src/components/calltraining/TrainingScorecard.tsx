@@ -170,7 +170,9 @@ function evidenceGap(row: ScorecardRow, team = false) {
   return null;
 }
 
-function PracticeTrend({ row, start, end }: { row: ScorecardRow; start: string; end: string }) {
+// leader: admin, manager or call-access grant. An agent sees this card only when the recent week is up, and never a
+// week with no presentations (no "0 of N", no 0% bar). A leader also sees a flat or lower week (Sam 2026-12-18).
+function PracticeTrend({ row, start, end, leader }: { row: ScorecardRow; start: string; end: string; leader: boolean }) {
   const day = 86400000;
   const until = Date.parse(end);
   if (!(until - Date.parse(start) >= 14 * day)) return null;
@@ -184,9 +186,10 @@ function PracticeTrend({ row, start, end }: { row: ScorecardRow; start: string; 
   if (weeks.some(w => w.calls < 30)) return null;
   const [before, recent] = weeks;
   const gain = 100 * (recent.presentations / recent.calls - before.presentations / before.calls);
+  if (!leader && gain < 0.1) return null;
   return <section className="rounded-xl border p-4 text-sm">
     <h3 className="font-bold">Calls to presentations · Two complete weeks</h3>
-    {weeks.map(w => <div className="mt-2" key={w.label}>
+    {weeks.filter(w => leader || w.presentations > 0).map(w => <div className="mt-2" key={w.label}>
       <p>From {w.label} · {w.presentations} of {w.calls} calls · {percent(w.presentations, w.calls)}</p>
       <div className="mt-1 h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width: (100 * w.presentations / w.calls) + "%"}} /></div>
     </div>)}
@@ -195,7 +198,7 @@ function PracticeTrend({ row, start, end }: { row: ScorecardRow; start: string; 
   </section>;
 }
 
-function Coaching({ row, benchmark }: { row: ScorecardRow; benchmark: ScorecardBenchmark | null }) {
+function Coaching({ row, benchmark, leader }: { row: ScorecardRow; benchmark: ScorecardBenchmark | null; leader: boolean }) {
   const dailyGap = Math.max(0, Math.round((benchmark?.calls_per_day ?? 0) - row.calls_per_day));
   const presentationGap = Math.max(0, (benchmark?.presentations_per_day ?? 0) - row.presentations_per_day);
   const enoughPresentations = row.presentations >= 10;
@@ -208,8 +211,13 @@ function Coaching({ row, benchmark }: { row: ScorecardRow; benchmark: ScorecardB
   const conversionGap = row.presentations === 0 || (presentationGap > 0 && benchmark && benchmark.calls_per_day > 0
     && row.presentations / row.calls < benchmark.presentations_per_day / benchmark.calls_per_day);
   const gap = evidenceGap(row);
-  const focus = gap
+  // A leader gets the data check. An agent gets the one move that fixes missing results, framed as the next step;
+  // call timing comes from the import, which an agent cannot change, so it never becomes an agent's coaching action.
+  const agentResults = !leader && gap === "Check presentation results";
+  const focus = gap && leader
     ? { title: gap, detail: "Verify the recording and disposition before assessing conversion. Save one observation from a confirmed call.", link: "Review my calls", path: "/dashboard/training/library?tab=calls" }
+    : agentResults
+    ? { title: "Log the result after every call", detail: "Pick the result that matches each conversation before you dial the next number. Then play a top call and write down one move to use on your next presentation.", link: "Watch top calls", path: "/dashboard/training/library?tab=calls" }
     : closeGap
     ? { title: "Improve the close", detail: `You closed ${show(row.presentation_sales)} of ${show(row.presentations)} presentations. Review two calls that reached the offer. Practice the first objection and ask for one clear next step.`, link: "Practice objections", path: "/dashboard/training/library?tab=objections" }
     : enoughCalls && conversionGap
@@ -302,8 +310,12 @@ function TeamComparison({ rows }: { rows: ScorecardRow[] }) {
   );
 }
 
-export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, delayed = false }: {
-  delayed?: boolean; rows: ScorecardRow[]; team: boolean; benchmark: ScorecardBenchmark | null; fromDay: string; throughDay: string;
+/**
+ * leader: admin, manager or call-access grant. delayed: no call has imported in over 24 hours; the caller only sets it
+ * for a leader, because the newest import also goes quiet on weekends and holidays when nobody dials.
+ */
+export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, delayed = false, leader = false }: {
+  delayed?: boolean; leader?: boolean; rows: ScorecardRow[]; team: boolean; benchmark: ScorecardBenchmark | null; fromDay: string; throughDay: string;
 }) {
   const sum = (key: "calls" | "calls_today" | "presentations" | "presentations_today" | "sales" | "presentation_sales") =>
     rows.reduce((total, row) => total + row[key], 0);
@@ -333,16 +345,16 @@ export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, 
         <ConversionFunnel calls={calls} presentations={presentations} sold={sold} />
         {team ? <TeamComparison rows={rows} /> : <DailyTrend days={personal?.days ?? []} fromDay={fromDay} throughDay={throughDay} />}
       </div>
-      {delayed && <p role="status" className="rounded-xl border p-4 text-sm">Call import is missing or over 24 hours old. Coaching and projections are paused until the next verified import.</p>}
+      {delayed && <p role="status" className="rounded-xl border p-4 text-sm">No new calls have imported in over 24 hours. Coaching and projections are paused until calls import again.</p>}
       {team && !delayed && <details className="rounded-xl border p-4 text-sm">
         <summary className="cursor-pointer font-bold">Coaching priorities</summary>
         {rows.filter(r => r.agent_id).map(r => <p key={r.agent_id} className="mt-2 border-t pt-2">
           <strong>{r.agent_name} ·</strong> {evidenceGap(r, true) ?? (r.presentations >= 10 && r.presentation_sales === 0 ? "Verify results, then review the offer" : r.calls >= 30 && !r.presentations ? "Check reach and opening" : "Review a sample together")}
         </p>)}
       </details>}
-      {personal && !delayed && !evidenceGap(personal) && <PracticeTrend row={personal} start={fromDay} end={throughDay} />}
-      {personal && !delayed && !evidenceGap(personal) && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
-      {personal && !delayed && <Coaching row={personal} benchmark={benchmark} />}
+      {personal && !delayed && !evidenceGap(personal) && <PracticeTrend row={personal} start={fromDay} end={throughDay} leader={leader} />}
+      {personal && leader && !delayed && !evidenceGap(personal) && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
+      {personal && !delayed && <Coaching row={personal} benchmark={benchmark} leader={leader} />}
       {personal && !delayed && !evidenceGap(personal) && <PresentationScenario row={personal} />}
       {timingGaps > 0 && <p className="text-xs text-muted-foreground">{show(timingGaps)} calls have ambiguous or missing duration. Galaxy leaves them out of the presentation count.</p>}
     </div>

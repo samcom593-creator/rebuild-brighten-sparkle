@@ -4,15 +4,11 @@
  * Tests for src/components/ComponentErrorBoundary.tsx — section-level error
  * boundary with auto-retry (MAX_RETRIES = 2) and per-component DB logging.
  *
- * Why these tests are limited in scope:
- *   ComponentErrorBoundary.render() returns `this.props.children` (not a
- *   fallback) when `hasError=true && retryCount < MAX_RETRIES`. This causes
- *   React to immediately re-render the throwing child in test mode, which
- *   produces a re-throw before any setTimeout-based retry can settle.
- *   The permanent-fallback + auto-retry paths cannot be exercised synchronously
- *   in jsdom — the same limitation affects the pre-existing ErrorBoundary tests
- *   (auto-retry, DB-logging, and Reload-button are all in the pre-existing
- *   failure list there too).
+ * 2026-12-17: this header used to call the failure paths untestable "in jsdom".
+ *   They were broken in production: while a retry was due, render() returned the
+ *   children, which threw again inside the boundary, so React handed the error to
+ *   the root boundary and the whole app was replaced. The tests below fail on
+ *   that version.
  *
  * What IS tested:
  *   ✅ Renders children normally when no error
@@ -20,16 +16,22 @@
  *   ✅ Accepts optional `name` prop without crashing
  *   ✅ Multiple children render when no error
  *
- * What is NOT tested here (component design limitation in test env):
- *   ❌ Auto-retry timing (500ms / 1000ms) — setTimeout fires after React re-throws
- *   ❌ Permanent fallback after MAX_RETRIES — same timing issue
- *   ❌ Retry button click — requires permanent fallback first
- *   ❌ DB logging insert — fires in componentDidCatch but React re-throws first
+ *   ✅ A failing section stays contained, retries twice, then offers Retry
+ *   ✅ A page removed by a site update asks for a reload, and says why during a call
+ *   ✅ Moving to another page clears the failure
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ComponentErrorBoundary } from "@/components/ComponentErrorBoundary";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { recoverFromChunkError } from "@/lib/chunkRecovery";
+import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
+
+vi.mock("@/lib/chunkRecovery", async (original) => ({
+  ...(await original<typeof import("@/lib/chunkRecovery")>()),
+  recoverFromChunkError: vi.fn().mockResolvedValue(true),
+}));
 
 function Safe({ text = "safe content" }: { text?: string }) {
   return <div>{text}</div>;
@@ -94,5 +96,68 @@ describe("ComponentErrorBoundary — happy path", () => {
       </ComponentErrorBoundary>
     );
     expect(screen.getByText("deep")).toBeInTheDocument();
+  });
+});
+
+// ── failures ──────────────────────────────────────────────────────────────────
+describe("ComponentErrorBoundary — a failing section", () => {
+  const fail = { error: null as Error | null };
+  function Section() {
+    if (fail.error) throw fail.error;
+    return <div>section body</div>;
+  }
+  const page = (path: string) => (
+    <ErrorBoundary>
+      <p>rest of the app</p>
+      <ComponentErrorBoundary resetKey={path}><Section /></ComponentErrorBoundary>
+    </ErrorBoundary>
+  );
+
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(recoverFromChunkError).mockClear(); });
+  afterEach(() => { vi.useRealTimers(); fail.error = null; });
+
+  it("is contained, then offers Retry after two tries", () => {
+    fail.error = new Error("bad data");
+    render(page("/a"));
+    expect(screen.getByText("rest of the app")).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(500); });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByText("This section encountered an error")).toBeInTheDocument();
+    fail.error = null;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByText("section body")).toBeInTheDocument();
+  });
+
+  it("recovers by itself when the error was passing", () => {
+    fail.error = new Error("blip");
+    render(page("/a"));
+    fail.error = null;
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(screen.getByText("section body")).toBeInTheDocument();
+  });
+
+  it("asks for the new version when a site update removed the page", () => {
+    fail.error = new TypeError("Failed to fetch dynamically imported module: https://x.test/assets/MyTasks.js");
+    render(page("/a"));
+    expect(recoverFromChunkError).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("This page was updated. Reload to open it.")).toBeInTheDocument();
+    expect(screen.getByText("rest of the app")).toBeInTheDocument();
+  });
+
+  it("says to finish first while a call or save holds the reload", () => {
+    const release = blockDeploymentRefreshWhile(() => true);
+    fail.error = new Error("Unable to preload CSS for /assets/b.css");
+    render(page("/a"));
+    release();
+    expect(screen.getByText("This page was updated. Finish your call or save first, then reload.")).toBeInTheDocument();
+  });
+
+  it("clears when the person moves to another page", () => {
+    fail.error = new Error("Importing a module script failed.");
+    const view = render(page("/a"));
+    fail.error = null;
+    view.rerender(page("/dashboard/dialer"));
+    expect(screen.getByText("section body")).toBeInTheDocument();
   });
 });

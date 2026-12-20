@@ -861,8 +861,8 @@ function LeadCallEvidence({ itemId }: { itemId: string }) {
     },
   });
   const status = evidence.isError ? "Call status unavailable"
-    : evidence.data?.readymode_match_at ? "Readymode call matched"
-    : evidence.data?.dial_opened_at ? "Call app opened · awaiting a Readymode match"
+    : evidence.data?.readymode_match_at ? "Call matched"
+    : evidence.data?.dial_opened_at ? "Call app opened · awaiting a call match"
     : "Number revealed · call status pending";
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

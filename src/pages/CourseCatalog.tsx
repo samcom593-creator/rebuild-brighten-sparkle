@@ -385,7 +385,7 @@ function CourseLessons({ requiredIds }: { requiredIds: string[] }) {
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
               {reviewMode
                 ? `Every lesson is open so you can read the whole course before you coach it. Nothing you do here is recorded — no progress, no watch time, no test attempts.`
-                : `Follow one ordered path through ${brand.shortName} fundamentals, scripts, ReadyMode, pipeline, quoting, and field underwriting. Your next unfinished lesson opens automatically.`}
+                : `Follow one ordered path through ${brand.shortName} fundamentals, scripts, the dialer, pipeline, quoting, and field underwriting. Your next unfinished lesson opens automatically.`}
             </p>
             {/* MP-365: leaders land in review mode, and can leave it. A manager
                 who is genuinely taking the course still can — the switch is the

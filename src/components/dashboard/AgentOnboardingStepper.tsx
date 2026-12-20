@@ -208,15 +208,15 @@ function buildCompleteLaunchSteps(
     {
       key: "training",
       label: "Complete every onboarding module",
-      detail: training?.detail ?? `Finish the ${BRAND.shortName}, script, objections, ReadyMode, pipeline, deal-posting, and underwriting modules.`,
+      detail: training?.detail ?? `Finish the ${BRAND.shortName}, script, objections, dialer, pipeline, deal-posting, and underwriting modules.`,
       status: training?.status === "complete" ? "complete" : licensed ? "available" : "locked",
       action_label: training?.status === "complete" || !licensed ? null : "Resume training",
       action_url: training?.status === "complete" || !licensed ? null : TRAINING_ROUTES.fieldCourse,
     },
     {
       key: "dialer",
-      label: "Get ReadyMode field-ready",
-      detail: dialer?.status === "complete" ? dialer.detail : "Open My Leads on Day 1. Your manager can help with your first calling block and ReadyMode setup.",
+      label: "Get dialer-ready",
+      detail: dialer?.status === "complete" ? "Dialer access is confirmed." : "Open My Leads on Day 1. Your manager switches on your Galaxy Dialer seat and can help with your first calling block.",
       status: completeOrAvailable(dialer?.status === "complete"),
       action_label: dialer?.status === "complete" ? null : "Open My Leads",
       action_url: dialer?.status === "complete" ? null : "/dashboard/my-leads",

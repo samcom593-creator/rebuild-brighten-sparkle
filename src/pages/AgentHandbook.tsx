@@ -65,7 +65,7 @@ Open Finances for your policy book, recorded commissions, payment dates, and ava
   },
   {
     key: "leads", title: "Lead Sources + Dialer", icon: Users,
-    body: `Open My Leads for your assigned leads, calling availability, and follow-ups. Use Get a Dialer on that page if you need ReadyMode access. Track the request in Support Desk.
+    body: `Open My Leads for your assigned leads, calling availability, and follow-ups. Dial from Galaxy Dialer in the menu. If your seat is not on, use Get a Dialer in My Leads and track the request in Support Desk.
 
 Work your due follow-ups and record each outcome. If you expected an assignment and it is missing, open a ticket in Support Desk so the team can trace it.
 

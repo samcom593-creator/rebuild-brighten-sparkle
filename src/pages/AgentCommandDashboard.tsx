@@ -41,7 +41,6 @@ import { toast } from "sonner";
 import { productionCardFilename, renderProductionCardBlob } from "@/lib/productionCard";
 import { sharePng } from "@/lib/winPostCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
-import { MyDialerLogin } from "@/components/dashboard/MyDialerLogin";
 import { incomePace, weekChange } from "@/lib/productionCoach";
 import { resolveAgentIdentity } from "@/lib/agentIdentity";
 import { useRolePreview } from "@/hooks/useRolePreview";
@@ -83,6 +82,11 @@ import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuida
 import { DEAL_TRUTH_STATUS_FILTER, dealTruthWindowOr, getDealTruthTimestamp } from "@/lib/dealTruth";
 import { APPLICATION_RECORD_TYPE } from "@/shared/api/applicationRecordType";
 import { contactLinkProps, phoneHref } from "@/lib/phone";
+import { agencyChipLabel, rankBand, rankCellLabel, teamTileHint, teamTileValue, type RankBand } from "@/lib/agentRankBand";
+
+// v_agent_command_center returns numeric columns as string | number; rankBand takes a number.
+const numOrNull = (v: string | number | null | undefined): number | null =>
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 
 // ─── Formatters ─────────────────────────────────────────────────────────────
 function fmtUsd(n: number, compact = false): string {
@@ -460,9 +464,11 @@ export default function AgentCommandDashboard() {
               {stats?.manager_name ? <>Reporting to <span className="text-foreground font-medium">{stats.manager_name}</span> · </> : null}
               <span className="text-foreground font-medium">{stats?.onboarding_stage?.replaceAll("_", " ") ?? "—"}</span>
             </span>
-            {stats?.activity_state && stats.activity_state !== "active" && (
-              <Badge variant="outline" className="text-xs bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/40">
-                {stats.activity_state.replaceAll("_", " ")}
+            {/* Sam 2026-12-18: agents never see a red activity verdict ("slipping", "inactive warning",
+                "never dialed") about themselves. Only the positive state is shown. */}
+            {stats?.activity_state === "active_today" && (
+              <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/40">
+                Active today
               </Badge>
             )}
             {isStrong && (
@@ -502,7 +508,7 @@ export default function AgentCommandDashboard() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
-              {Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd} in the agency this month` : "Not ranked yet this month"}
+              {agencyChipLabel(rankBand(stats?.rank_agency_mtd, numOrNull(stats?.ap_mtd)), apMtd, fmtUsd)}
             </span>
             <button type="button" className="money-link money-link--solid" disabled={savingCard || !canShare} onClick={() => void saveProductionCard()}>
               <Share2 className="size-4" aria-hidden />{savingCard ? "Making image…" : "Save for Instagram"}
@@ -516,7 +522,7 @@ export default function AgentCommandDashboard() {
             <span className="money-board__figure">{cc.isLoading ? "—" : <CountUp value={apMtd} format={(n) => fmtUsd(n)} />}</span>
           </p>
           <p className="money-board__sub">
-            This week <b>{fmtUsd(apWtd)}</b> · <b className="is-green">{fmtNum(stats?.deals_wtd ?? 0)} deals this week</b> · Close rate <b>{fmtPct(closeRate, 0)}</b>
+            This week <b>{fmtUsd(apWtd)}</b> · <b className="is-green">{fmtNum(stats?.deals_wtd ?? 0)} deals this week</b>
           </p>
         </div>
 
@@ -527,19 +533,19 @@ export default function AgentCommandDashboard() {
           </div>
         </div>
 
-        {change && <p className="money-board__sub">
-          <span className={cn("money-chip", change.delta > 0 ? "money-chip--up" : "money-chip--gold")}>
-            {change.delta > 0 && <TrendingUp className="size-4" aria-hidden />}
-            {change.delta === 0 ? "Level" : chartMode === "ap" ? fmtUsd(Math.abs(change.delta), true) : fmtNum(Math.abs(change.delta))}
-            {change.delta > 0 ? " ahead" : change.delta < 0 ? " to match" : ""}
-          </span>{" "} {chartMode === "ap" ? "Premium" : "Deals"} · 7 full days vs previous 7
+        {/* Positive-only for agents (Sam 2026-12-18): the weekly chip appears only when this week beat the last. */}
+        {change && change.delta > 0 && <p className="money-board__sub">
+          <span className="money-chip money-chip--up">
+            <TrendingUp className="size-4" aria-hidden />
+            {chartMode === "ap" ? fmtUsd(change.delta, true) : fmtNum(change.delta)} ahead
+          </span>{" "} {chartMode === "ap" ? "Premium" : "Deals"} · last 7 full days vs the 7 before
         </p>}
         {daily.isError && !daily.data ? (
           <p className="money-panel__empty">Daily history is unavailable.</p>
         ) : daily.isLoading ? (
           <div className="money-chart__frame" aria-hidden />
         ) : sparkline.every((d) => d.ap === 0 && d.deals === 0) ? (
-          <p className="money-panel__empty">No production logged in the last 30 days. <Link to="/numbers" className="font-bold underline">Log today's numbers</Link> and your chart starts here.</p>
+          <p className="money-panel__empty">Your chart starts with your first posted deal. <Link to="/numbers" className="font-bold underline">Log today's numbers</Link> to begin it.</p>
         ) : (
           <GoldTrendChart
             points={chartPoints}
@@ -559,7 +565,8 @@ export default function AgentCommandDashboard() {
           <BoardTile tone="cyan" label="Best day · 30 days" icon={<Zap className="size-3.5" aria-hidden />}
             value={bestDay ? fmtUsd(bestDay.ap, true) : "—"} hint={bestDay ? format(new Date(`${bestDay.day}T12:00:00`), "EEE, MMM d") : daily.data ? "No posted day yet" : "History unavailable"} />
           <BoardTile tone="plain" label="Team rank · MTD" icon={<Users className="size-3.5" aria-hidden />}
-            value={apMtd > 0 && stats?.rank_team_mtd ? `#${stats.rank_team_mtd}` : "—"} hint={`Agency WTD ${Number(stats?.ap_wtd ?? 0) > 0 && stats?.rank_agency_wtd ? `#${stats.rank_agency_wtd}` : "—"}`} />
+            value={teamTileValue(rankBand(stats?.rank_team_mtd, numOrNull(stats?.ap_mtd)))}
+            hint={teamTileHint(rankBand(stats?.rank_agency_wtd, numOrNull(stats?.ap_wtd)))} />
         </div>
         </>}
       </section>
@@ -586,8 +593,8 @@ export default function AgentCommandDashboard() {
           ) : (deals.data ?? []).length === 0 ? (
             <EmptyState
               icon={<Trophy className="h-6 w-6" />}
-              title="No deals yet"
-              description="First deal coming up? Log it the moment the policy submits — it shows here within seconds."
+              title="Your first deal shows here"
+              description="Post it the moment the policy submits. It appears here within seconds."
               actions={<Button asChild size="sm" variant="outline"><Link to="/dashboard/agent-pipeline">Open pipeline</Link></Button>}
             />
           ) : (
@@ -671,13 +678,11 @@ export default function AgentCommandDashboard() {
           ) : dialerToday.data ? (
             <p className="text-sm text-muted-foreground">
               <strong className="text-foreground">{dialerToday.data.dialer_calls.toLocaleString()} dialer calls</strong>
-              {" · "}{dialerToday.data.calls.toLocaleString()} ReadyMode calls synced
+              {" · "}{dialerToday.data.calls.toLocaleString()} calls synced
             </p>
           ) : <p className="text-sm text-muted-foreground">Loading today’s calls…</p>}
         </GlassCard>
       )}
-
-      {agentId && !isAdmin && <MyDialerLogin />}
 
       {agentId && meAgent?.license_status !== "licensed" ? (
         <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -725,15 +730,10 @@ export default function AgentCommandDashboard() {
             <StatRow label="Pages Called · WTD" value={stats?.hours_called_wtd != null ? hoursWtd.toFixed(0) : "—"} />
             <StatRow label="Presentations · MTD" value={stats?.presentations_mtd != null ? fmtNum(stats.presentations_mtd) : "—"} />
             <StatRow label="Presentations · WTD" value={stats?.presentations_wtd != null ? fmtNum(stats.presentations_wtd) : "—"} />
-            <StatRow label="Last production day" value={
-              stats?.last_production_date
-                ? formatDistanceToNow(new Date(stats.last_production_date), { addSuffix: true })
-                : "—"
-            } muted={!stats?.last_production_date} />
           </div>
           {stats?.next_action && (
             <div className="mt-4 pt-3 border-t border-border/40">
-              <p className="text-xs text-muted-foreground mb-1">Activity assessment</p>
+              <p className="text-xs text-muted-foreground mb-1">Next step</p>
               <p className="text-sm font-semibold flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" /> {stats.next_action}
               </p>
@@ -766,8 +766,8 @@ export default function AgentCommandDashboard() {
                 </div>
                 <div className="rounded-md border border-border/40 p-2">
                   <p className="text-muted-foreground">Pace status</p>
-                  <p className={`font-bold text-base ${pace && pace.gap <= 0 ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400"}`}>
-                    {!pace ? "Unavailable" : pace.gap === 0 ? "On target" : pace.gap < 0 ? fmtUsd(-pace.gap, true) + " above goal" : fmtUsd(pace.gap, true) + " projected gap"}
+                  <p className={`font-bold text-base ${pace && pace.gap <= 0 ? "text-emerald-500 dark:text-emerald-400" : ""}`}>
+                    {!pace ? "—" : pace.gap < 0 ? fmtUsd(-pace.gap, true) + " above goal" : pace.gap === 0 ? "On target" : "Building"}
                   </p>
                 </div>
               </div>
@@ -790,15 +790,14 @@ export default function AgentCommandDashboard() {
             <Trophy className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <RankCell label="Agency MTD" rank={Number(stats?.ap_mtd ?? 0) > 0 ? (stats?.rank_agency_mtd ?? null) : null} />
-            <RankCell label="Agency WTD" rank={Number(stats?.ap_wtd ?? 0) > 0 ? (stats?.rank_agency_wtd ?? null) : null} />
-            <RankCell label="Team MTD" rank={apMtd > 0 ? stats?.rank_team_mtd ?? null : null} />
+            <RankCell label="Agency MTD" band={rankBand(stats?.rank_agency_mtd, numOrNull(stats?.ap_mtd))} />
+            <RankCell label="Agency WTD" band={rankBand(stats?.rank_agency_wtd, numOrNull(stats?.ap_wtd))} />
+            <RankCell label="Team MTD" band={rankBand(stats?.rank_team_mtd, numOrNull(stats?.ap_mtd))} />
           </div>
           <div className="mt-4 pt-3 border-t border-border/40 space-y-2">
             <StatRow label="Lifetime AP" value={lifetime.data?.lifetime_alp != null ? fmtUsd(Number(lifetime.data.lifetime_alp)) : "—"} />
             <StatRow label="Lifetime deals" value={lifetime.data?.lifetime_deals != null ? fmtNum(lifetime.data.lifetime_deals) : "—"} />
             <StatRow label="Commission · lifetime" value={stats?.commission_lifetime_cents != null ? fmtUsd(commissionLifetimeUsd, true) : "—"} />
-            <StatRow label="Chargebacks · lapses" value={`${stats?.chargebacks ?? "—"} · ${stats?.lapses ?? "—"}`} muted />
           </div>
           <Button asChild variant="ghost" size="sm" className="w-full mt-3">
             <Link to="/dashboard/leaderboard">View leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
@@ -859,14 +858,14 @@ function FunnelStrip({ steps }: { steps: FunnelStep[] }) {
   );
 }
 
-interface RankCellProps { label: string; rank: number | null; }
-function RankCell({ label, rank }: RankCellProps) {
-  const isTop = rank != null && rank <= 10;
+interface RankCellProps { label: string; band: RankBand; }
+function RankCell({ label, band }: RankCellProps) {
+  const isTop = band.kind === "rank" || band.kind === "top10";
   return (
     <div className="rounded-md border border-border/40 p-2 text-center">
       <p className="text-[11px] uppercase text-muted-foreground">{label}</p>
-      <p className={`text-xl font-bold tabular-nums mt-0.5 ${isTop ? "text-primary" : ""}`}>
-        {rank != null ? `#${rank}` : "—"}
+      <p className={`font-bold tabular-nums mt-0.5 ${band.kind === "rank" ? "text-xl" : "text-base"} ${isTop ? "text-primary" : ""}`}>
+        {rankCellLabel(band)}
       </p>
     </div>
   );

@@ -7,7 +7,10 @@ import "./daily-production-spotlight.css";
 export type RankedProducer = { id: string; name: string; ap: number; deals: number };
 export type ProductionSpotlight = {
   day: string;
-  producer: RankedProducer & { photo_url: string | null };
+  /** "weekly" on Mondays: last week's board, from the weekly plaques. `day` is then the Sunday that closed the week. */
+  period?: "daily" | "weekly";
+  start_day?: string | null;
+  producer: RankedProducer & { photo_url?: string | null };
   leaders?: RankedProducer[];
   /** The team number every shared board shows for this day. It comes from the server and is never summed here. */
   team_total?: number | null;
@@ -22,6 +25,7 @@ export const SPOTLIGHT_REVEAL_HOLD_MS = 2_500;
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const formatMoney = (n: number) => money.format(n);
 const dayLabel = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+const weekLabel = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 export function ProductionSpotlightSequence({ result, onClose }: { result: ProductionSpotlight; onClose: () => void }) {
   const winner = result.producer;
@@ -31,7 +35,9 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
   // Coming back to the board from the reveal means the viewer wants to read it: no second auto-advance.
   const [held, setHeld] = useState(false);
   const onBoard = hasBoard && !showWinner;
-  const date = dayLabel.format(new Date(result.day));
+  const weekly = result.period === "weekly" && Boolean(result.start_day);
+  const date = weekly ? "Week of " + weekLabel.formatRange(new Date(result.start_day!), new Date(result.day)) : dayLabel.format(new Date(result.day));
+  const topLabel = weekly ? "Top Producer of the Week" : "Top Producer";
   const everyone = [winner, ...runners];
   const total = typeof result.team_total === "number" && Number.isFinite(result.team_total) ? result.team_total : null;
   const deals = typeof result.team_deals === "number" && Number.isFinite(result.team_deals)
@@ -53,14 +59,14 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
 
   return <Dialog open onOpenChange={open => { if (!open && canClose) onClose(); }}>
     <DialogContent
-      className="daily-spotlight p-0"
+      className={weekly ? "daily-spotlight daily-spotlight--weekly p-0" : "daily-spotlight p-0"}
       data-locked={canClose ? undefined : "true"}
       onInteractOutside={event => event.preventDefault()}
       onEscapeKeyDown={event => { if (!canClose) event.preventDefault(); }}
     >
       {onBoard ? <div className="daily-spotlight-board">
         <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
-        <DialogTitle>Production leaderboard</DialogTitle>
+        <DialogTitle>{weekly ? "Last week's leaderboard" : "Production leaderboard"}</DialogTitle>
         <DialogDescription>{date} · Posted annual premium</DialogDescription>
         {total !== null && <div className="daily-spotlight-total" aria-label={`Team production ${formatMoney(total)}, ${deals} deals from ${everyone.length} producers`}>
           <em className="daily-spotlight-total-label">Team production</em>
@@ -75,7 +81,7 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
               {index === 0
                 ? <div className="daily-spotlight-board-winner">
                     <CelebrationPortrait id={winner.id} name={winner.name} photo={winner.photo_url} />
-                    <div><small>Top Producer</small><b>{winner.name}</b></div>
+                    <div><small>{topLabel}</small><b>{winner.name}</b></div>
                   </div>
                 : <b>{person.name}</b>}
               <strong>{money.format(person.ap)}</strong>
@@ -95,7 +101,8 @@ export function ProductionSpotlightSequence({ result, onClose }: { result: Produ
         </div>
         <div className="daily-spotlight-copy">
           <img className="daily-spotlight-brand" src="/img/galaxy-financial-logo.webp" alt="Galaxy Financial" />
-          <DialogTitle aria-live="polite">Top Producer</DialogTitle>
+          {weekly && <div className="daily-spotlight-crown" aria-hidden="true">👑</div>}
+          <DialogTitle aria-live="polite">{topLabel}</DialogTitle>
           <p className="daily-spotlight-name">{winner.name}</p>
           <p className="daily-spotlight-ap">{money.format(winner.ap)}</p>
           <DialogDescription>{winner.deals} posted {winner.deals === 1 ? "deal" : "deals"} · {date} · Annual premium</DialogDescription>

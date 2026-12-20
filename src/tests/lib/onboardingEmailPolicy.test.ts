@@ -53,9 +53,10 @@ describe("licensed and unlicensed onboarding email policy", () => {
 
   it("uses the Galaxy licensed curriculum instead of sending licensed agents to prelicensing", () => {
     // MP-FIRST-STEPS (2026-11-26): the course email is the first-steps email, every link in one place.
-    expect(queueWorker).toContain("Your first steps at Galaxy: training videos, Slack, Discord, your onboarding video");
+    expect(queueWorker).toContain("Your first steps at Galaxy: training, Slack, Discord and your onboarding video");
     expect(queueWorker).toContain("Step 1 — Watch the training videos");
     // Sam 2026-12-09: the onboarding video replaced the onboarding call. No booking link in this email.
+    expect(queueWorker).toContain("Step 3 — Join the Discord");
     expect(queueWorker).toContain("Step 4 — Watch your onboarding video");
     expect(queueWorker).not.toContain("Book your onboarding call");
     // WP6: the 6 required modules live on the sales course, so the course email points there.
@@ -69,6 +70,9 @@ describe("licensed and unlicensed onboarding email policy", () => {
     // hardcoded, and a missing link is said out loud instead of pointing a button at nothing.
     expect(queueWorker).toContain("Join the Discord");
     expect(queueWorker).toContain("settings.discord_invite_url");
+    // Codex #482 kept: no ReadyMode in the course order, and the huddle is in Slack.
+    expect(queueWorker).not.toMatch(/objections, ReadyMode/);
+    expect(queueWorker).toContain("Join the Monday huddle in Slack #general at 10:00 AM Central.");
     expect(queueWorker).not.toMatch(/discord\.gg/);
     expect(course).not.toMatch(/whatsapp/i);
     expect(queueWorker.match(/Slack is your <strong>primary team hub<\/strong>/g)).toHaveLength(1);

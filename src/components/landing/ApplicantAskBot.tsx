@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, MessageCircleQuestion, Send, TrendingUp } from "lucide-react";
+import { Loader2, MessageCircleQuestion, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 
 // Sam, 2026-12-08: the "ask questions bot" applicants reach from every ladder email
 // (/status/<id>#ask). Answers come from applicant-ask; anything it can't answer goes to
 // recruiting staff in Slack and the applicant is told a person will follow up.
 
-type Win = { first_name: string; days: number; alp: number };
 type Msg = { id: number; from: "me" | "bot"; text: string };
 let seq = 0;
 
@@ -21,27 +19,15 @@ const SUGGESTED = [
   "What happens once I'm licensed?",
 ];
 
-const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
-
 export function ApplicantAskBot({ applicationId }: { applicationId: string }) {
-  const [wins, setWins] = useState<Win[]>([]);
-  const [quote, setQuote] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let live = true;
-    supabase.functions
-      .invoke("applicant-ask", { body: { action: "wins", applicationId } })
-      .then(({ data }) => {
-        if (!live || !data) return;
-        setWins(Array.isArray(data.wins) ? data.wins : []);
-        setQuote(typeof data.quote === "string" ? data.quote : null);
-      });
     if (window.location.hash === "#ask") setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth" }), 400);
-    return () => { live = false; };
+
   }, [applicationId]);
 
   async function ask(text: string) {
@@ -56,29 +42,12 @@ export function ApplicantAskBot({ applicationId }: { applicationId: string }) {
     setBusy(false);
     const answer = !error && data?.answer
       ? String(data.answer) + (data.escalated ? "\n\nA recruiter has your question too." : "")
-      : `Couldn't reach the assistant right now. Book a licensing call: ${SCHEDULING_LINKS.licensing}`;
+      : "Licensing help is temporarily unavailable. Try again in a moment.";
     setMsgs((m) => [...m, { id: ++seq, from: "bot", text: answer }]);
   }
 
   return (
     <div id="ask" ref={ref} className="space-y-4 scroll-mt-6">
-      {wins.length > 0 && (
-        <Card className="border-red-600/40">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TrendingUp className="h-4 w-4 text-red-600" /> New Galaxy agents getting paid right now
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            {wins.map((w) => (
-              <p key={w.first_name + w.days}>
-                <b>{w.first_name}</b> got licensed {w.days} days ago and has already written <b>{money(w.alp)}</b>.
-              </p>
-            ))}
-            {quote && <p className="pt-2 italic text-muted-foreground">{quote}</p>}
-          </CardContent>
-        </Card>
-      )}
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base">

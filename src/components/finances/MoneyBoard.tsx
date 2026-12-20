@@ -22,16 +22,18 @@
  */
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { MoneyComparison } from "./MoneyComparison";
+import { netMovement } from "@/lib/productionCoach";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Flame, GraduationCap, ShieldAlert, ShieldCheck, TrendingDown, TrendingUp, Users, Wallet, Zap } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Flame, GraduationCap, ShieldAlert, ShieldCheck, Target, TrendingUp, Users, Wallet, Zap } from "lucide-react";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { APEX_BRAND } from "@/config/brand";
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 import { moneyRpc, useMoneyBoard } from "@/hooks/useMoneyBoard";
 import { cn } from "@/lib/utils";
 import {
-  WORK_HOURS_PER_DAY, advanceText, amountOf, averageFor, fullYearOf, fullYearRows, bucketValue, canShift, changeText, monthStart, overridesByReport, overridesBySeller,
-  longDay, paceSeries, periodFor, priorPeriod, rateFor, seriesFor, shiftAnchor, shortClient, shortDay, totalsBetween, usd, usdCompact,
+  WORK_HOURS_PER_DAY, advanceText, amountOf, averageFor, fullYearOf, fullYearRows, bucketValue, canShift, monthStart, overridesByReport, overridesBySeller,
+  longDay, paceSeries, periodFor, priorPeriod, rateFor, seriesFor, shiftAnchor, shortClient, shortDay, totalsBetween, usd, usdCents, usdCompact,
   type MoneyBoardData, type MoneyBucket, type MoneyMode, type MoneyPace, type MoneyPacePoint, type MoneyView, NO_NAME
 } from "@/lib/moneyBoard";
 import "./money-board.css";
@@ -186,17 +188,11 @@ export function MoneyPaceChart({ pace }: { pace: MoneyPace }) {
 /** "How much money I'm on pace for", with its own graph (Sam, 2026-12-09). Always about today, whatever period is open above. */
 export function MoneyPacePanel({ pace, mode, referral, advance }: { pace: MoneyPace; mode: MoneyMode; referral: boolean; advance?: MoneyPace | null }) {
   if (Math.round(pace.month) === 0 && Math.round(pace.soFar) === 0 && Math.round(pace.lastMonth) === 0) return null;
-  const ahead = pace.month >= pace.lastMonth;
-  const delta = changeText(pace.month, pace.lastMonth);
   return (
     <section className="money-panel money-panel--wide" aria-label="On pace for">
       <div className="money-panel__head">
-        <h3 className="money-panel__title"><TrendingUp className="size-4 is-green" aria-hidden />On pace for</h3>
-        {delta && (
-          <span className={cn("money-chip", ahead ? "money-chip--up" : "money-chip--down")}>
-            {ahead ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}{delta} vs {pace.lastMonthLabel}
-          </span>
-        )}
+        <h3 className="money-panel__title"><Target className="size-4" aria-hidden />On pace for</h3>
+        <MoneyComparison current={pace.month} previous={pace.lastMonth} label={pace.lastMonthLabel} />
       </div>
       <p className="money-pace__number">
         <span className="money-pace__figure"><CountUp value={pace.month} format={usd} /></span>
@@ -293,7 +289,6 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
       .map((a) => ({ ...a, amount: 0, ap: 0, deals: 0, lost: 0 }));
     return {
       period, prior, totals, before, value, hero, heroBefore, buckets, best, rate, advTotals, advHero, advReports,
-      delta: changeText(hero, heroBefore, view === "hour" ? "/hr" : ""),
       average: averageFor(buckets, view, activeMode, firstDay),
       reports: [...fullReports, ...laterOnly],
       sellers: overridesBySeller(rows, period.start, period.end, people),
@@ -306,11 +301,14 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
   const adv = agent.advanceMonths;
   // Owner panels below the top board may name the length; the top board and every agent screen never do.
   const advPanel = (n: number) => advanceText(n, adv);
-  const up = m.hero >= m.heroBefore;
+  const movement = netMovement(m.totals, m.before);
+  const difference = Math.round(m.hero * 100) - Math.round(m.heroBefore * 100);
+  const up = difference >= 0;
+  const signed = (amount: number) => (amount > 0 ? "+" : "") + usdCents(amount);
   const name = agent.name ?? NO_NAME;
   const spreadOnNew = Math.max(agent.pctUsed - 60, 0);
   const selectedKey = view === "day" ? anchor : view === "year" ? null : monthStart(anchor);
-  const compare = `vs ${m.prior.label}${m.period.partial && view !== "hour" ? " to date" : ""}`;
+  const comparisonLabel = `${m.prior.label}${m.period.partial && view !== "hour" ? " to date" : ""}`;
   const heroLabel = referral
     ? `Referral money · ${m.period.label}`
     : view === "hour"
@@ -361,10 +359,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
           <p className="money-board__number" key={`${view}:${activeMode}:${m.period.start}`}>
             <span className="money-board__figure"><CountUp value={m.hero} format={usd} /></span>
             {view === "hour" && <span className="money-board__unit">/ hour</span>}
-            <span className={cn("money-chip money-board__delta", up ? "money-chip--up" : "money-chip--down")}>
-              {up ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-              {m.delta ? `${m.delta} ${compare}` : `Nothing yet ${compare}`}
-            </span>
+            <MoneyComparison hero current={m.hero} previous={m.heroBefore} label={comparisonLabel} hourly={view === "hour"} />
           </p>
           {!referral && <p className="money-advance money-advance--hero" data-testid="money-hero-advance">{advanceText(m.advHero)}{view === "hour" ? " / hour" : ""}</p>}
           <p className="money-board__sub">
@@ -377,6 +372,18 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
             )}
           </p>
         </div>
+
+        {/* Sam 2026-12-18: no signed "earnings down / chargebacks up" deltas on the agent's board.
+            When earnings grew, say so; when a policy needs attention, give the one action that fixes it. */}
+        {activeMode === "net" && view !== "hour" && (movement.net > 0 || (onViewPolicies && m.totals.chargebacks > 0)) && (
+          <section aria-label="Your money this period" className="mt-4 rounded-xl border border-current/15 bg-black/5 p-4">
+            {movement.net > 0 && <p className="text-sm font-bold tabular-nums">Net earnings up {signed(movement.net)} vs {comparisonLabel}</p>}
+            {onViewPolicies && m.totals.chargebacks > 0 && <>
+              <p className="mt-1 text-sm">Some policies need a payment check. Saving them protects your earnings.</p>
+              <button type="button" className="money-link money-link--solid mt-3" onClick={onViewPolicies}>Review policies</button>
+            </>}
+          </section>
+        )}
 
         {!referral && (
           <div className="money-board__controls">

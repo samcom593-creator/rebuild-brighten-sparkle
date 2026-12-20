@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { LeadRecordingPlayer } from "@/components/leads/LeadRecordingPlayer";
 import { useAuth } from "@/hooks/useAuth";
+import { useSamPrivateAccess } from "@/hooks/useSamPrivateAccess";
 import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
@@ -48,7 +49,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { DialerLoginPanel } from "@/components/leads/DialerLoginPanel";
+import { DialerSeatPanel } from "@/components/leads/DialerSeatPanel";
 
 /**
  * Lead Manager — the one console Sam + Aisha use to package leads and drop them
@@ -419,7 +420,7 @@ export default function LeadManager() {
       </nav>
       {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
-      {view === "access" && <AccessSwitchboard initialFilter="warn" />}
+      {view === "access" && <AccessSwitchboard initialFilter="on" />}
       {view === "inventory" && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -886,8 +887,8 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
             </details>
           )}
           {agent?.held_reason && <HeldAgentPanel key={`held-${agent.user_id}`} agent={agent} onTurnedOn={() => void agentsRoster.refetch()} />}
-          {/* Sam 2026-12-09: pick an agent -> their dialer login, or Create dialer login. Owner only (hidden for anyone else). */}
-          {agent && <DialerLoginPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
+          {/* Sam 2026-12-09: pick an agent -> their dialer seat and its switch. Owner only (hidden for anyone else). */}
+          {agent && <DialerSeatPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
           {agent && (
             <AgentDropBrief
               key={agent.user_id}
@@ -1640,14 +1641,28 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
   const sitting = rows.filter((h) => h.unworked > 0 || h.paused || h.view_paused);
   const shown = needle ? rows.filter((h) => h.name.toLowerCase().includes(needle)) : everyone ? rows : sitting;
   const untouched = rows.reduce((n, h) => n + h.unworked, 0);
+  // Sam 2026-12-07 (PL-LEAD-DISCIPLINE-001): one tap takes back every agent's untouched leads.
+  // Sam only, server-checked by lead_pull_back_all; his own leads are never part of it.
+  const sam = useSamPrivateAccess();
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [pauseAll, setPauseAll] = useState(false);
+  const otherHolders = rows.filter((h) => h.user_id !== sam.userId && h.unworked > 0);
+  const othersUntouched = otherHolders.reduce((n, h) => n + h.unworked, 0);
   const done = () => { void queryClient.invalidateQueries({ queryKey: ["lead-holders"] }); onChange(); };
 
   async function run(key: string, fn: () => Promise<string>) {
     setBusy(key);
     try { toast.success(await fn()); done(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "That did not go through"); }
-    finally { setBusy(null); setConfirming(null); }
+    finally { setBusy(null); setConfirming(null); setConfirmAll(false); }
   }
+  const takeBackAll = () => run("all:pull", async () => {
+    const { data, error } = await rpc("lead_pull_back_all", { p_pause: pauseAll });
+    if (error) throw new Error(error.message);
+    const r = data as { taken: number; agents: { taken: number }[] };
+    const who = r.agents.filter((a) => a.taken > 0).length;
+    return `Took ${r.taken.toLocaleString()} untouched lead${r.taken === 1 ? "" : "s"} back from ${who} ${who === 1 ? "person" : "people"}. They are in the pool again.`;
+  });
   const takeBack = (h: Holder) => run(`${h.user_id}:pull`, async () => {
     const { data, error } = await rpc("lead_pull_back", { p_user: h.user_id, p_pause: true });
     if (error) throw new Error(error.message);
@@ -1697,6 +1712,30 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
               {untouched.toLocaleString()} lead{untouched === 1 ? "" : "s"} handed out and never touched, across {rows.filter((h) => h.unworked > 0).length} people.
               Pause their leads hides every lead from that agent until you resume them; nothing is taken away. Use Take back for untouched leads. After 48 consecutive hours without recorded website lead work, Galaxy removes all assignments and pauses automatic drops. Use Resume to restart drops.
             </p>
+            {sam.allowed && othersUntouched > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2" data-testid="take-back-all">
+                {confirmAll ? (
+                  <>
+                    <p className="w-full text-sm">
+                      Take back {othersUntouched.toLocaleString()} untouched lead{othersUntouched === 1 ? "" : "s"} from {otherHolders.length} {otherHolders.length === 1 ? "person" : "people"}?
+                      Worked leads, callbacks and sales stay with them. Your own leads stay with you. Unless you pause them, the hourly top-up can hand them new leads again.
+                    </p>
+                    <label className="flex min-h-10 items-center gap-2 text-sm">
+                      <Checkbox checked={pauseAll} onCheckedChange={(v) => setPauseAll(v === true)} disabled={busy !== null} />
+                      Also pause their automatic leads
+                    </label>
+                    <Button type="button" size="sm" variant="destructive" disabled={busy !== null} onClick={() => void takeBackAll()}>
+                      {busy === "all:pull" ? "Taking back…" : `Yes, take back ${othersUntouched.toLocaleString()}`}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={busy !== null} onClick={() => setConfirmAll(false)}>Cancel</Button>
+                  </>
+                ) : (
+                  <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => { setPauseAll(false); setConfirmAll(true); }}>
+                    <Undo2 className="mr-1 h-3.5 w-3.5" /> Take back all {othersUntouched.toLocaleString()} untouched
+                  </Button>
+                )}
+              </div>
+            )}
             <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find an agent…" aria-label="Find an agent"
               className="h-11 sm:w-72" />
             {shown.length === 0 && <p className="text-sm text-muted-foreground">{needle ? "Nobody by that name holds leads." : "Everyone has touched every lead they hold."}</p>}
@@ -1706,7 +1745,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
               return (
                 <div key={h.user_id} className="space-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="holder-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {/* Sam 2026-12-09: tap the name for their dialer login, or Create dialer login. */}
+                    {/* Sam 2026-12-09: tap the name for their dialer seat and its switch. */}
                     <button type="button" className="min-h-10 text-left text-sm font-medium underline decoration-dotted underline-offset-4 hover:text-primary"
                       aria-expanded={opened === h.user_id} data-testid="holder-name"
                       onClick={() => setOpened(opened === h.user_id ? null : h.user_id)}>{h.name}</button>
@@ -1719,7 +1758,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                     {h.sold > 0 && <span className="text-xs text-green-400">{h.sold} sold</span>}
                     {h.recordings > 0 && <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground"><Mic className="h-3 w-3" />{h.recordings}</span>}
                   </div>
-                  {opened === h.user_id && <DialerLoginPanel userId={h.user_id} className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2" />}
+                  {opened === h.user_id && <DialerSeatPanel userId={h.user_id} className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2" />}
                   <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                     {h.oldest_unworked_at && <span>oldest untouched lead given {formatTimeAgo(h.oldest_unworked_at)}</span>}
                     <span className={cn(never && "text-amber-400")}>{h.last_worked_at ? `last worked a lead ${formatTimeAgo(h.last_worked_at)}` : h.live_leads > 0 ? "has never worked a lead" : "holds no leads"}</span>

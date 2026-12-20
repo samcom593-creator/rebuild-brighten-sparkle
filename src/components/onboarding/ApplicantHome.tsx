@@ -225,7 +225,7 @@ export function ApplicantHome() {
         title={`Welcome, ${firstName} — here's exactly what's next`}
         subtitle={licensed
           ? "You're licensed. Contracting, Slack, and your onboarding call are the three things that get you in the field this week."
-          : "Watch the video, get the course, upload your receipt, book your licensing call. Do them in order and you'll be in the field in a few weeks."}
+          : "Watch the video, get the course, and upload your receipt. Report your exam progress here so recruiting can help with the next step."}
         accent="primary"
       />
 
@@ -243,7 +243,7 @@ export function ApplicantHome() {
 
       {!licensed ? (
         <div className="mb-6">
-          <LicensingProofStep applicationId={app.id} firstName={app.first_name} />
+          <LicensingProofStep applicationId={app.id} />
         </div>
       ) : null}
 

@@ -12,6 +12,11 @@ export default function GalaxyBooking() {
   usePageTitle("Book a call · Galaxy Financial");
   const key = galaxyBookingKey(address);
   if (!key) return <NotFound />;
+  if (key === "licensing-call" || key === "licensing-questions") {
+    const id = new URLSearchParams(search).get("utm_content");
+    const hasApplication = id && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id);
+    return <Navigate to={hasApplication ? `/status/${id}#ask` : "/get-licensed"} replace />;
+  }
   // Sam, 2026-12-09: no more onboarding calls. Every old "book your onboarding call" link opens the video.
   if (key === "onboarding-call") return <Navigate to={ONBOARDING_VIDEO.path} replace />;
 

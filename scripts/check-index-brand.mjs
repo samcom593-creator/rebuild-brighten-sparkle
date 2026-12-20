@@ -339,12 +339,15 @@ if (!sawOrgBrand) {
 // correct NEW handle (no DB dependency, CI-safe, no snapshot rot — cf. the
 // pg_index-snapshot rot lesson). Append a row here whenever a handle is retired.
 // Canonical LIVE handles live in system_settings.social_* (the DM-assistant
-// source of truth): IG/YT = sell4daddy, TikTok = sellfordaddy, Snapchat =
+// source of truth): YT = sell4daddy (IG disabled 2026-12-05), TikTok = sellfordaddy, Snapchat =
 // samueljameshq. The youtube rule is URL-anchored so it never trips the live
 // Snapchat handle, which legitimately shares the "samueljameshq" string.
 const RETIRED_HANDLES = [
   { re: /theprincejame[sz]/i, note: "@theprincejame[sz] — dead since 2026-09-28; IG/TikTok are now sell4daddy / sellfordaddy" },
   { re: /youtube\.com\/@samueljameshq\b/i, note: "youtube.com/@samueljameshq — stale; the live YouTube handle is @sell4daddy" },
+  // URL-anchored: @sell4daddy is still LIVE on YouTube. Remove this row only when Sam has a
+  // working Instagram again (business-ops social-media-bot/inbound/.ig-account-state.json).
+  { re: /instagram\.com\/sell4daddy\b/i, note: "instagram.com/sell4daddy — disabled by Meta 2026-12-05; no live Instagram account exists" },
 ];
 for (const { re, note } of RETIRED_HANDLES) {
   const hit = indexSrc.match(re);

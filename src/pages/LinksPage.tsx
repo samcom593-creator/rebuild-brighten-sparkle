@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Crown, Instagram, Video, Users, Sparkles, ArrowRight, Loader2, CheckCircle2, X, Dumbbell, Heart, Youtube, Ghost } from "lucide-react";
+import { Video, Users, Sparkles, ArrowRight, Loader2, CheckCircle2, X, Dumbbell, Heart, Youtube, Ghost } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { z } from "zod";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 
 const waitlistSchema = z.object({
   firstName: z.string().trim().min(2, "First name required").max(50),
@@ -21,9 +22,10 @@ const waitlistSchema = z.object({
 });
 
 // 2026-09-28: @theprincejamez is dead; the live handles are the ones the DM
-// assistant hands out (system_settings.social_*). Keep these four in sync with it.
+// assistant hands out (system_settings.social_*). Keep these in sync with it.
+// 2026-12-05: Meta disabled @sell4daddy on Instagram, so it is off this page and out of
+// index.html sameAs. check-index-brand.mjs blocks it until Sam has a working account.
 const socialLinks = [
-  { icon: Instagram, label: "Instagram", href: "https://instagram.com/sell4daddy", gradient: "from-pink-500 to-purple-600", hoverGlow: "hover:" },
   { icon: Video, label: "TikTok", href: "https://tiktok.com/@sellfordaddy", gradient: "from-info to-pink-500", hoverGlow: "hover:" },
   { icon: Youtube, label: "YouTube", href: "https://youtube.com/@sell4daddy", gradient: "from-red-500 to-rose-600", hoverGlow: "hover:" },
   { icon: Ghost, label: "Snapchat", href: "https://www.snapchat.com/add/samueljameshq", gradient: "from-yellow-400 to-amber-500", hoverGlow: "hover:" },
@@ -113,9 +115,7 @@ export default function LinksPage() {
       <div className="relative z-10 flex flex-col items-center px-4 py-12 max-w-md mx-auto min-h-screen">
         {/* Avatar / Brand */}
         <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.5 }} className="mb-6 text-center">
-          <div className="w-24 h-24 rounded-full bg-white dark:bg-card mx-auto mb-4 flex items-center justify-center shadow-lg glow-teal">
-            <Crown className="h-12 w-12 text-primary-foreground" />
-          </div>
+          <GalaxyLogo markOnly alt="" className="mx-auto mb-4 h-24 w-24 rounded-full shadow-lg" />
           <h1 className="text-2xl font-bold gradient-text">Galaxy Financial</h1>
           <p className="text-sm text-muted-foreground mt-1">Where winning agencies are built.</p>
         </motion.div>

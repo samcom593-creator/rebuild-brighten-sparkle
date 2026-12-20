@@ -68,8 +68,8 @@ const FAQ: FaqItem[] = [
 
   // Tools
   { category: "Tools", q: "How do I use the dialer?",
-    a: "Your ReadyMode login is on Home in the card \"Your ReadyMode login\". If it says your dialer is switched off, your manager switches it on. No card at all? Tap Get a Dialer in My Leads.",
-    links: [{ label: "Go to Home", to: "/dashboard" }, { label: "Open My Leads", to: "/dashboard/my-leads" }] },
+    a: "Open Galaxy Dialer from the menu. It runs inside Galaxy, so there is no second login. If it says your seat is not on, ask your manager to switch it on or tap Get a Dialer in My Leads.",
+    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }, { label: "Open My Leads", to: "/dashboard/my-leads" }] },
   { category: "Tools", q: "How do I request a lead pack?",
     a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },

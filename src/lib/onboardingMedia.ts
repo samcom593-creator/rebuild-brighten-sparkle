@@ -33,7 +33,7 @@ function trainingFilm(file: string, title: string, durationLabel: string, revisi
 export const LICENSED_HANDOFF = trainingFilm("licensed-handoff", "Your next step in MGN Agent Hub", "0:56");
 export const FIELD_GUIDE = {
   ...trainingFilm("field-guide", "Your first Galaxy shift", "2:18", "?v=20261203"),
-  description: "Find your assigned lead, connect ReadyMode and post a written deal. If Ethos is your only approved option, sell only through Ethos.",
+  description: "Find your assigned lead, start dialing and post a written deal. The film shows our old dialer; you now dial in Galaxy Dialer. If Ethos is your only approved option, sell only through Ethos.",
   path: "/dashboard/training/sales-course#field-guide",
   featuredAgent: "Samuel James",
 } as const;

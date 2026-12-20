@@ -199,7 +199,7 @@ const handler = async (req: Request): Promise<Response> => {
               ${buildStepCard("3", "Set Up Your Galaxy Account", "Open the portal, sign in with your email, confirm your profile, and use the live roadmap as your source of truth.", PORTAL_LINK, "Open My Account &amp; Roadmap →", "#14b8a6", "20, 184, 166")}
               ${buildStepCard("4", "Complete Your Contracting Profile", `Add your NPN number, first name, last name, email address, and resident state. Our team uses this to coordinate your contracting through the MGN Agent Hub and record verified contract receipts on your profile. ${NOT_CONTRACTED_YET}`, CONTRACTING_LINK, "Complete contracting profile →", "#f59e0b", "245, 158, 11")}
               ${buildStepCard("5", "Start Carrier Contracting in the MGN Agent Hub", "Carrier contracting runs through the MGN Agent Hub. Set up your account and complete each carrier there; your team confirms them on your profile as they land.", MGN_CONTRACTING_URL, "Open the MGN Agent Hub →", "#D4AF37", "212, 175, 55")}
-              ${buildStepCard("6", "Finish Online Training", "Complete onboarding, scripts, objections, ReadyMode, pipeline, deal-posting, and underwriting training before launch.", TRAINING_LINK, "Start Training →", "#4CAF50", "76, 175, 80")}
+              ${buildStepCard("6", "Finish Online Training", "Complete onboarding, scripts, objections, dialer, pipeline, deal-posting, and underwriting training before launch.", TRAINING_LINK, "Start Training →", "#4CAF50", "76, 175, 80")}
             </td>
           </tr>
           <tr>
@@ -313,10 +313,7 @@ const handler = async (req: Request): Promise<Response> => {
                       💡 Good to know:
                     </p>
                     <ul style="color: #e0e0e0; font-size: 15px; line-height: 1.8; margin: 0; padding-left: 20px;">
-                      <li>✅ <strong>We cover licensing costs</strong> – no upfront payment</li>
-                      <li>✅ Takes about <strong>7 days</strong> to complete</li>
                       <li>✅ <strong>Full support</strong> from our team</li>
-                      <li>✅ Start at <strong>70% commission</strong> (up to 145%)</li>
                     </ul>
                   </td>
                 </tr>
@@ -328,9 +325,9 @@ const handler = async (req: Request): Promise<Response> => {
                     <table role="presentation" cellspacing="0" cellpadding="0" width="100%">
                       <tr>
                         <td align="center" bgcolor="#f093fb" style="background-color: #f093fb; border-radius: 8px;">
-                          <a href="${SCHEDULING_LINKS.unlicensed}" 
+                          <a href="https://galaxyfinancial.org/get-licensed"
                              style="display: inline-block; width: 100%; color: #ffffff; text-decoration: none; padding: 16px 32px; font-size: 18px; font-weight: 600; text-align: center; box-sizing: border-box;" target="_blank">
-                            📞 Need Help? Schedule a Call
+                            Open the licensing guide
                           </a>
                         </td>
                       </tr>

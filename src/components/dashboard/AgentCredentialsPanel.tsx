@@ -53,9 +53,11 @@ interface AgentCredentialsPanelProps {
   agentId: string;
   agentName: string;
   agentEmail?: string | null;
+  /** auth user id of the agent's portal sign-in; null when they have no account yet. */
+  agentUserId: string | null;
 }
 
-export function AgentCredentialsPanel({ agentId, agentName, agentEmail }: AgentCredentialsPanelProps) {
+export function AgentCredentialsPanel({ agentId, agentName, agentEmail, agentUserId }: AgentCredentialsPanelProps) {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
 
@@ -119,6 +121,7 @@ export function AgentCredentialsPanel({ agentId, agentName, agentEmail }: AgentC
             agentId={agentId}
             agentName={agentName}
             agentEmail={agentEmail}
+            agentUserId={agentUserId}
             meta={metaByService.get(svc.key) ?? null}
             onSaved={() => queryClient.invalidateQueries({ queryKey: ["agent-credentials", agentId] })}
           />
@@ -133,11 +136,12 @@ interface CredentialRowProps {
   agentId: string;
   agentName: string;
   agentEmail?: string | null;
+  agentUserId: string | null;
   meta: CredentialMeta | null;
   onSaved: () => void;
 }
 
-function CredentialRow({ service, agentId, agentName, agentEmail, meta, onSaved }: CredentialRowProps) {
+function CredentialRow({ service, agentId, agentName, agentEmail, agentUserId, meta, onSaved }: CredentialRowProps) {
   const [username, setUsername] = useState<string>(meta?.username ?? "");
   const [password, setPassword] = useState<string>("");
   const [notes, setNotes] = useState<string>(meta?.notes ?? "");
@@ -230,12 +234,19 @@ function CredentialRow({ service, agentId, agentName, agentEmail, meta, onSaved 
       toast.error("No email on file for this agent");
       return;
     }
+    if (!agentUserId) {
+      toast.error("This agent has no sign-in account yet, so there is no password to reset.");
+      return;
+    }
     setSendingReset(true);
     try {
       // Platform-login reset, sent as the Galaxy-branded Resend email via
       // send-password-reset (Supabase's default reset email lands in Gmail spam).
-      // The ReadyMode reset is a separate manual flow.
-      await requestPasswordReset(agentEmail.trim());
+      // The ReadyMode reset is a separate manual flow. This panel is admin-only,
+      // so pass the account id: the function then checks the email is this
+      // account's sign-in email and only answers success once Resend accepted
+      // the email, instead of the public path's "sent" for every outcome.
+      await requestPasswordReset(agentEmail.trim(), agentUserId);
       toast.success(`Reset link sent to ${agentEmail}`);
     } catch (e: any) {
       toast.error(e?.message || "Password reset failed");
@@ -348,8 +359,14 @@ function CredentialRow({ service, agentId, agentName, agentEmail, meta, onSaved 
             variant="outline"
             className="h-7 gap-1.5 text-[12px]"
             onClick={handleSendResetEmail}
-            disabled={sendingReset || !agentEmail}
-            title={agentEmail ? "Email the agent a password reset link" : "No email on file"}
+            disabled={sendingReset || !agentEmail || !agentUserId}
+            title={
+              !agentEmail
+                ? "No email on file"
+                : !agentUserId
+                  ? "No sign-in account yet"
+                  : "Email the agent a password reset link"
+            }
           >
             <Mail className="h-3 w-3" />
             {sendingReset ? "Sending…" : "Send portal reset link"}

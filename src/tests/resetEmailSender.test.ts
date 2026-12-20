@@ -35,6 +35,21 @@ describe("password reset email sender", () => {
     expect(defaultResetCallers(SRC)).toEqual([]);
   });
 
+  // Both screens are admin-only (/dashboard/admin, and the credential vault that
+  // hides itself for non-admins). Without the account id, send-password-reset
+  // answers the same "sent" body whether or not anything was sent, so the admin
+  // toast "Reset link sent" would be true only by luck.
+  it.each([
+    ["components/admin/AgentProfileEditor.tsx", /requestPasswordReset\(email\.trim\(\), agentDetails\.user_id\)/],
+    ["components/dashboard/AgentCredentialsPanel.tsx", /requestPasswordReset\(agentEmail\.trim\(\), agentUserId\)/],
+  ])("admin screen %s passes the account id, so success means Resend accepted it", (rel, call) => {
+    const code = readFileSync(path.join(SRC, rel), "utf8")
+      .split("\n")
+      .filter((line) => !/^\s*(\/\/|\*)/.test(line))
+      .join("\n");
+    expect(code).toMatch(call);
+  });
+
   it("accountRecovery keeps one fallback call, only when the edge function is unavailable", () => {
     const source = readFileSync(path.join(SRC, ALLOWED), "utf8");
     expect(source.match(/\bresetPasswordForEmail\s*\(/g)).toHaveLength(1);

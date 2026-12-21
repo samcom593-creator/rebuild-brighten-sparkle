@@ -48684,6 +48684,69 @@ export type Database = {
           },
         ]
       }
+      combined_contract_archive: {
+        Row: {
+          agent_name: string
+          contract_id: string
+          observed_on: string
+          status: string | null
+          upline: string | null
+          writing_code: string | null
+        }
+        Insert: {
+          agent_name: string
+          contract_id: string
+          observed_on: string
+          status?: string | null
+          upline?: string | null
+          writing_code?: string | null
+        }
+        Update: {
+          agent_name?: string
+          contract_id?: string
+          observed_on?: string
+          status?: string | null
+          upline?: string | null
+          writing_code?: string | null
+        }
+        Relationships: []
+      }
+      combined_policy_archive: {
+        Row: {
+          details: Json
+          effective_date: string | null
+          insured: string
+          observed_on: string
+          policy_number: string
+          product: string | null
+          source: string
+          status: string
+          writing_agent: string | null
+        }
+        Insert: {
+          details?: Json
+          effective_date?: string | null
+          insured: string
+          observed_on: string
+          policy_number: string
+          product?: string | null
+          source: string
+          status: string
+          writing_agent?: string | null
+        }
+        Update: {
+          details?: Json
+          effective_date?: string | null
+          insured?: string
+          observed_on?: string
+          policy_number?: string
+          product?: string | null
+          source?: string
+          status?: string
+          writing_agent?: string | null
+        }
+        Relationships: []
+      }
       carrier_book_policies: {
         Row: {
           agent_id: string | null

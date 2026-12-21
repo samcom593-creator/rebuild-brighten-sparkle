@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { formatPhoneDisplay } from "@/lib/phone";
 import { stateLabel } from "@/lib/leadStates";
+import { CombinedPolicyArchive } from "./CombinedPolicyArchive";
 import { LeadPagination } from "./LeadWorklistControls";
 
 const pageSize = 25;
@@ -282,7 +283,7 @@ export function ChubbInventory() {
   const { user, isAdmin } = useAuth();
   const { allowed, isChecking, isError } = useSamPrivateAccess();
   const [source, setSource] = useState("");
-  const [book, setBook] = useState<"Chubb" | "Ethos" | null>(null);
+  const [book, setBook] = useState<"Combined" | "Chubb" | "Ethos" | null>("Combined");
   if (!user || !isAdmin) return null;
   const effectiveSource = allowed ? source : "CHUBB leads";
   const visibleBook = allowed ? book : null;
@@ -298,7 +299,7 @@ export function ChubbInventory() {
           </label>}
           {allowed && <div role="group" aria-label="Inventory view" className="flex flex-wrap gap-1">
             <Button size="sm" variant={visibleBook ? "outline" : "default"} aria-pressed={!visibleBook} onClick={() => setBook(null)}>Contacts</Button>
-            {(["Chubb", "Ethos"] as const).map(name => <Button key={name} size="sm" variant={visibleBook === name ? "default" : "outline"} aria-pressed={visibleBook === name} onClick={() => setBook(name)}>{name} policies</Button>)}
+            {([["Combined", "Combined / Chubb"], ["Ethos", "Ethos policies"], ["Chubb", "Chubb tracking"]] as const).map(([name, label]) => <Button key={name} size="sm" variant={visibleBook === name ? "default" : "outline"} aria-pressed={visibleBook === name} onClick={() => setBook(name)}>{label}</Button>)}
           </div>}
         </div>
       </div>
@@ -311,6 +312,8 @@ export function ChubbInventory() {
         <p className="p-4" role="status">
           Checking access…
         </p>
+      ) : visibleBook === "Combined" ? (
+        <CombinedPolicyArchive key={user.id} userId={user.id} />
       ) : visibleBook ? (
         <PolicyList key={user.id + visibleBook} userId={user.id} carrier={visibleBook} />
       ) : (

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +36,24 @@ function displayStatus(status: string) {
   return status;
 }
 
+const premiumCurrency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+function formatPremium(value: string | null | undefined) {
+  const raw = value?.trim();
+  if (!raw || !/^\$?\s*(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw)) return "Unavailable";
+  const amount = Number(raw.replace(/[$,\s]/g, ""));
+  return Number.isFinite(amount) ? premiumCurrency.format(amount) : "Unavailable";
+}
+
+function statusTone(status: string) {
+  switch (displayStatus(status)) {
+    case "Active": return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    case "Lapse pending": return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    case "Lapsed": return "border-destructive/30 bg-destructive/10 text-destructive";
+    default: return "border-border bg-muted text-muted-foreground";
+  }
+}
+
 type CallRow = {
   key: string;
   name: string;
@@ -44,6 +63,8 @@ type CallRow = {
   phone: string | null;
   doNotCall: boolean;
   canViewDetails: boolean;
+  monthlyPremium?: string | null;
+  annualPremium?: string | null;
   asOf: string;
   effectiveDate: string | null;
   terminationDate: string | null;
@@ -107,6 +128,7 @@ export function CombinedServiceCalls() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [openPolicy, setOpenPolicy] = useState<string | null>(null);
+  const [openedCallLinks, setOpenedCallLinks] = useState<Set<string>>(() => new Set());
   const list = useQuery({
     queryKey: ["combined-service-call-list", user?.id],
     enabled: Boolean(user),
@@ -138,7 +160,13 @@ export function CombinedServiceCalls() {
 
   return (
     <section aria-label="Combined policy calls" className="space-y-4 rounded-xl border bg-card p-4">
-      <h2 className="text-lg font-semibold">Combined policy calls</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Combined policy calls</h2>
+        <span className="inline-flex items-center gap-2 rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium" aria-live="polite">
+          <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+          {openedCallLinks.size} policy call links opened this session
+        </span>
+      </div>
       <div role="group" aria-label="Filter Combined policy calls" className="flex flex-wrap gap-2">
         {FILTERS.map(([value, label]) => (
           <Button type="button" key={value} variant={status === value ? "default" : "outline"} aria-pressed={status === value}
@@ -176,16 +204,31 @@ export function CombinedServiceCalls() {
         : list.isPending ? <p role="status">Loading Combined calls…</p>
         : !matches.length ? <p>No policies match these filters.</p>
         : (
-          <ul className="divide-y rounded-lg border">
+          <ul className="space-y-2">
             {matches.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE).map(row => {
               const href = row.phone && !row.doNotCall ? phoneHref(row.phone) : null;
               return (
-                <li key={row.key} className="grid gap-2 p-3 text-sm sm:grid-cols-[1.5fr_1fr_auto]">
-                  <div className="min-w-0">
-                    <strong>{row.name}</strong>
-                    <p className="text-muted-foreground">{displayStatus(row.status)} · {row.key}</p>
+                <li key={row.key} className="grid gap-3 rounded-lg border bg-background/40 p-3 text-sm sm:grid-cols-[1.5fr_1fr_auto]">
+                  <div className="min-w-0 space-y-1">
+                    <strong className="text-base">{row.name}</strong>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${statusTone(row.status)}`}>{displayStatus(row.status)}</span>
+                      <span className="text-muted-foreground">{row.key}</span>
+                    </div>
                     {row.product && <p>{row.product}</p>}
                     <p className="text-muted-foreground">{SOURCE_LABELS[row.source]} · {row.asOf}</p>
+                    {row.canViewDetails && (
+                      <dl className="grid max-w-sm grid-cols-2 gap-2 pt-2">
+                        <div className="rounded-md border bg-muted/30 p-2">
+                          <dt className="text-xs text-muted-foreground">Monthly premium</dt>
+                          <dd className="text-base font-semibold tabular-nums">{formatPremium(row.monthlyPremium)}</dd>
+                        </div>
+                        <div className="rounded-md border bg-muted/30 p-2">
+                          <dt className="text-xs text-muted-foreground">Annual premium</dt>
+                          <dd className="text-base font-semibold tabular-nums">{formatPremium(row.annualPremium)}</dd>
+                        </div>
+                      </dl>
+                    )}
                   </div>
                   <div>
                     <p>Last confirmed draft <span className="font-medium">{row.lastDraft || "Unavailable"}</span></p>
@@ -194,8 +237,10 @@ export function CombinedServiceCalls() {
                     {row.terminationDate && <p className="text-muted-foreground">Ended {row.terminationDate}</p>}
                   </div>
                   <div className="flex flex-wrap items-start gap-2">
-                    {href && row.phone ? <Button asChild variant="outline">
-                      <a href={href} {...contactLinkProps(href)}>Call {formatPhoneDisplay(row.phone)}</a>
+                    {href && row.phone ? <Button asChild>
+                      <a href={href} {...contactLinkProps(href)} onClick={() => setOpenedCallLinks(current => new Set(current).add(row.key))}>
+                        <Phone className="mr-1 h-4 w-4" aria-hidden="true" /> Call {formatPhoneDisplay(row.phone)}
+                      </a>
                     </Button> : <p className="self-center text-muted-foreground">{row.doNotCall ? "Do not call" : "Phone unavailable"}</p>}
                     {row.canViewDetails && (
                       <Button variant="ghost" aria-expanded={openPolicy === row.key}

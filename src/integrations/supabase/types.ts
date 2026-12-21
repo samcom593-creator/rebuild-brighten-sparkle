@@ -207941,6 +207941,19 @@ export type Database = {
       }
     }
     Functions: {
+      lead_manager_contact_inventory: {
+        Args: never
+        Returns: {
+          city: string | null
+          contact_key: string
+          email: string | null
+          first_name: string | null
+          last_name: string | null
+          phone: string | null
+          sources: string[]
+          state: string | null
+        }[]
+      }
       galaxy_workspace_admitted: { Args: never; Returns: boolean }
       galaxy_require_workspace: { Args: never; Returns: undefined }
       record_owner_recruit_call: { Args: { p_id: string }; Returns: string }

@@ -3187,7 +3187,7 @@ function AgencyCommandView() {
             <h3 className="text-14 font-bold text-slate-100">Leaderboard · Top 5 · {periodBounds.label}</h3>
           </div>
           <Button asChild variant="ghost" size="sm">
-            <Link to="/leaderboard" className="text-11">Full leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
+            <Link to="/dashboard/leaderboard" className="text-11">Full leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
           </Button>
         </div>
         {periodSummary.producers.length === 0 ? (

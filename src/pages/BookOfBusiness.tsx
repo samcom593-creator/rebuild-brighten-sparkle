@@ -1,3 +1,4 @@
+import { ClientAge } from "@/components/ClientAge";
 import { ContactLinks, RecoveryList, policyDateOrder } from "@/components/deals/PolicyContact";
 // MP-264 — Book of Business rebuild (2026-07-09)
 // Sam brief verbatim: Every policy record across the agency.
@@ -2419,23 +2420,8 @@ function PolicyDetailDrawer({
             />
             <ContactLinks phone={client?.do_not_call ? null : deal.client_phone || (client?.phone as string | null)}
               email={deal.client_email || (client?.email as string | null)} blocked={Boolean(client?.do_not_email)} />
-            {sourceKey(deal.source) === "ethos" && (
-              <>
-                <DrawerRow label="Address" value={deal.client_address} />
-
-                <DrawerRow
-                  label="Date of Birth"
-                  value={
-                    deal.client_dob
-                      ? format(
-                          new Date(`${deal.client_dob}T12:00:00`),
-                          "MMM d, yyyy",
-                        )
-                      : null
-                  }
-                />
-              </>
-            )}
+            <ClientAge dob={deal.client_dob || (deal.pipeline_client_id && client?.insuracloud_pipeline_client_id === deal.pipeline_client_id ? client.date_of_birth : null)} />
+            <DrawerRow label="Address" value={deal.client_address} />
           </DrawerSection>
 
           {/* 2. Agent */}

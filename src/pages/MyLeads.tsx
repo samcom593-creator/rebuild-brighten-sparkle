@@ -1,3 +1,4 @@
+import { ClientAge } from "@/components/ClientAge";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
 //
 // my_lead_bundles() returns only the caller's live leads in bundles they hold, with the dialer's do-not-call numbers
@@ -171,7 +172,7 @@ function prettyVal(k: string, v: unknown): string {
 }
 const LONG_FIELDS = new Set(["call_summary", "health_notes", "notes", "key_points", "beneficiaries", "missing_fields", "call_notes", "transcript_excerpt"]);
 
-function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
+function LeadBaseDetailGrid({ itemId, age }: { itemId: string; age: number | null }) {
   const q = useQuery({
     queryKey: ["my-lead-detail", itemId],
     queryFn: async () => {
@@ -183,9 +184,9 @@ function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
   });
   if (q.isLoading) return <div className="grid gap-1.5 sm:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={`detail-sk-${n}`} className="h-5 w-full" />)}</div>;
   if (q.isError) return <p className="text-xs text-destructive">Client details did not load. Refresh to try again.</p>;
-  const entries = Object.entries(q.data?.detail ?? {}).filter(([k, v]) => !HIDDEN_DETAIL_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
-  if (entries.length === 0) return <p className="text-xs text-muted-foreground">No extra client data on file for this lead — the card above is everything we have.</p>;
-  return (
+  const entries = Object.entries(q.data?.detail ?? {}).filter(([k, v]) => k !== "date_of_birth" && k !== "age" && !HIDDEN_DETAIL_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
+  return <>
+    <ClientAge dob={q.data?.detail?.date_of_birth} age={q.data?.detail?.age ?? age} />
     <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
       {entries.map(([k, v]) => (
         <div key={k} className={cn("min-w-0", LONG_FIELDS.has(k) && "sm:col-span-2")}>
@@ -204,7 +205,7 @@ function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
         </div>
       ))}
     </dl>
-  );
+  </>;
 }
 
 // One fetcher and one query key with the Home card (src/lib/myLeads.ts), so the two never disagree.
@@ -240,6 +241,7 @@ export default function MyLeads() {
     },
     onSuccess: (result) => {
       setRevealed(result);
+      setDetailOpen(new Set([result.item]));
       void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["my-lead-detail", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
@@ -400,7 +402,7 @@ export default function MyLeads() {
     if (lead.attrs?.contact_locked === true && !(revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at)) {
       return <p className="text-sm text-muted-foreground">Reveal this number to open the client file and source history.</p>;
     }
-    return <LeadDetailGrid itemId={lead.item_id} context={lead.attrs} />;
+    return <LeadDetailGrid age={lead.age} itemId={lead.item_id} context={lead.attrs} />;
   }
 
   function dialControl(lead: MyLead, workMode = false) {
@@ -423,6 +425,9 @@ export default function MyLeads() {
     }
     const unlocking = reveal.isPending && reveal.variables?.item_id === lead.item_id;
     const failure = reveal.isError && reveal.variables?.item_id === lead.item_id ? reveal.error : null;
+    const blocked = failure as { code?: string; hint?: string; message?: string } | null;
+    const previous = blocked?.code === "P0001" && blocked.message?.startsWith("Log a result for ")
+      ? rows.find(row => row.item_id === blocked.hint) : undefined;
     const timedOut = failure && ((typeof failure === "object" && "code" in failure && failure.code === "57014")
       || /timeout|timed out/i.test(typeof failure === "string" ? failure : failure.message));
     return (
@@ -436,7 +441,13 @@ export default function MyLeads() {
           <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : failure ? "Retry number reveal" : "Reveal number to call"}
         </Button>
         {failure && <span role="alert" className="text-xs text-destructive">
-          {timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
+          {previous ? <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
+            setWorkBundle(null); resetFilters(); setShow("all"); setActiveId(previous.item_id);
+            setFocusLeadId(previous.item_id); reveal.reset();
+          }}>Log a result for {previous.first_name || "your previous lead"} first. Open lead</button>
+            : blocked?.code === "23514" ? "Calling unavailable. Refresh My Leads to check availability."
+            : blocked?.code === "42501" ? "Lead access changed. Refresh My Leads."
+            : timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
         </span>}
       </span>
     );
@@ -655,11 +666,9 @@ export default function MyLeads() {
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
                           <span className="font-medium">
                             {[l.first_name, l.last_name].filter(Boolean).join(" ") || "Name not on file"}
-                            {(l.age || l.state) && (
-                              <span className="ml-1.5 font-normal text-muted-foreground">
-                                {[l.age ? `${l.age}` : null, l.state].filter(Boolean).join(" · ")}
-                              </span>
-                            )}
+                            <span className="ml-2 inline-flex items-center gap-2">
+                              <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {l.age ?? "—"}</strong> {l.state}
+                            </span>
                           </span>
                           {allowCall ? dialControl(l) : (
                             <span className="text-muted-foreground">
@@ -762,7 +771,9 @@ export default function MyLeads() {
                     <div className="space-y-1">
                       <h2 className="text-2xl font-semibold leading-tight">
                         {[cur.first_name, cur.last_name].filter(Boolean).join(" ") || "Name not on file"}
-                        {(cur.age || cur.state) && <span className="ml-2 text-base font-normal text-muted-foreground">{[cur.age ? `${cur.age}` : null, cur.state].filter(Boolean).join(" · ")}</span>}
+                        <span className="ml-2 inline-flex items-center gap-2">
+                              <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {cur.age ?? "—"}</strong> {cur.state}
+                            </span>
                       </h2>
                       <LeadFacts lead={cur} />
                     </div>
@@ -875,7 +886,7 @@ function LeadCallEvidence({ itemId }: { itemId: string }) {
 type SourcePolicyObservation = Record<string, unknown> & { observation_id: string };
 
 /** Source policies stay observations until separately verified by the carrier. */
-function LeadDetailGrid({ itemId, context }: { itemId: string; context: Record<string, unknown> | null }) {
+function LeadDetailGrid({ itemId, context, age }: { age: number | null; itemId: string; context: Record<string, unknown> | null }) {
   const source = useQuery({
     queryKey: ["my-lead-source-history", itemId],
     queryFn: async () => {
@@ -885,7 +896,7 @@ function LeadDetailGrid({ itemId, context }: { itemId: string; context: Record<s
     }, staleTime: 300_000,
   });
   return <div className="space-y-4">
-    <LeadBaseDetailGrid itemId={itemId} />
+    <LeadBaseDetailGrid age={age} itemId={itemId} />
     {source.isError ? <p className="text-xs text-destructive">Source history did not load. Refresh to try again.</p>
       : (source.data?.length ?? 0) > 0 && <section className="space-y-2 border-t pt-3">
         <h3 className="text-sm font-medium">Source policy history</h3>

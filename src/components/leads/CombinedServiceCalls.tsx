@@ -63,6 +63,10 @@ type CallRow = {
   phone: string | null;
   doNotCall: boolean;
   canViewDetails: boolean;
+  address?: string | null;
+  addressSource?: string | null;
+  locality?: string | null;
+  email?: string | null;
   monthlyPremium?: string | null;
   annualPremium?: string | null;
   asOf: string;
@@ -143,7 +147,7 @@ export function CombinedServiceCalls() {
   const sourceRows = rows.filter(row => !source || row.source === source);
   const matches = sourceRows.filter(row =>
     (!status || displayStatus(row.status) === status) &&
-    matchesLeadQuery(search, [row.name, row.key, row.product], [row.phone]),
+    matchesLeadQuery(search, [row.name, row.key, row.product, ...(row.canViewDetails ? [row.address, row.locality, row.email] : [])], [row.phone]),
   );
   const statusCounts = new Map<string, number>();
   for (const row of sourceRows) {
@@ -199,7 +203,7 @@ export function CombinedServiceCalls() {
           </label>
         )}
       </div>
-      <LeadSearchField label="Search Combined calls" placeholder="Client, policy number, or product" value={search} onChange={value => { setSearch(value); setPage(0); setOpenPolicy(null); }} />
+      <LeadSearchField label="Search Combined calls" placeholder="Client, phone, policy, product, address or email" value={search} onChange={value => { setSearch(value); setPage(0); setOpenPolicy(null); }} />
       {list.isError ? <Button variant="outline" onClick={() => void list.refetch()}>Retry Combined calls</Button>
         : list.isPending ? <p role="status">Loading Combined calls…</p>
         : !matches.length ? <p>No policies match these filters.</p>
@@ -215,6 +219,20 @@ export function CombinedServiceCalls() {
                       <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${statusTone(row.status)}`}>{displayStatus(row.status)}</span>
                       <span className="text-muted-foreground">{row.key}</span>
                     </div>
+                    {row.canViewDetails && (
+                      <div className="space-y-1 break-words">
+                        {row.address ? (
+                          <p><span className="font-medium">Address </span>{row.address}
+                            {row.addressSource && row.addressSource !== "Policy record" && (
+                              <span className="block text-xs text-muted-foreground">Matched from {row.addressSource}</span>
+                            )}
+                          </p>
+                        ) : (
+                          <p className="text-muted-foreground">{row.locality ? `${row.locality} · ` : ""}Street address unavailable</p>
+                        )}
+                        {row.email && <p className="break-all">{row.email}</p>}
+                      </div>
+                    )}
                     {row.product && <p>{row.product}</p>}
                     <p className="text-muted-foreground">{SOURCE_LABELS[row.source]} · {row.asOf}</p>
                     {row.canViewDetails && (

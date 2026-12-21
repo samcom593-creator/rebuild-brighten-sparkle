@@ -9,18 +9,32 @@ import { matchesLeadQuery } from "@/lib/leadWorklist";
 
 const PAGE_SIZE = 25;
 const FILTERS = [
-  ["Lapse-Pending", "Lapse pending"],
-  ["Lapsed", "Lapsed"],
-  ["In-Force", "Active"],
   ["", "All policies"],
-] as const;
+  ["Lapse pending", "Lapse pending"],
+  ["Lapsed", "Lapsed"],
+  ["Active", "Active"],
+];
+
+const SOURCE_LABELS = {
+  carrier: "Combined carrier record",
+  galaxy: "Galaxy record",
+};
+
+function displayStatus(status: string) {
+  if (status === "In-Force") return "Active";
+  if (status === "Lapse-Pending") return "Lapse pending";
+  return status;
+}
 
 type CallRow = {
   key: string;
   name: string;
   status: string;
+  source: keyof typeof SOURCE_LABELS;
+  product: string | null;
   phone: string | null;
   doNotCall: boolean;
+  canViewDetails: boolean;
   asOf: string;
   effectiveDate: string | null;
   terminationDate: string | null;
@@ -28,11 +42,39 @@ type CallRow = {
   paidThrough: string | null;
 };
 
+function PolicyDetails({ policyNumber, userId }: { policyNumber: string; userId: string | undefined }) {
+  const details = useQuery({
+    queryKey: ["combined-service-policy-detail", userId, policyNumber],
+    enabled: Boolean(userId),
+    gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("combined_service_policy_detail", { p_policy_number: policyNumber });
+      if (error) throw error;
+      return data && typeof data === "object" && !Array.isArray(data) ? Object.entries(data) : [];
+    },
+  });
+  if (details.isPending) return <p role="status">Loading policy details…</p>;
+  if (details.isError) return <Button variant="outline" onClick={() => void details.refetch()}>Retry policy details</Button>;
+  if (!details.data.length) return <p>Policy details unavailable.</p>;
+  return (
+    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {details.data.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd>{String(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function CombinedServiceCalls() {
   const { user } = useAuth();
   const [status, setStatus] = useState("");
+  const [source, setSource] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [openPolicy, setOpenPolicy] = useState<string | null>(null);
   const list = useQuery({
     queryKey: ["combined-service-call-list", user?.id],
     enabled: Boolean(user),
@@ -44,26 +86,60 @@ export function CombinedServiceCalls() {
     },
   });
   const rows = list.data ?? [];
-  const matches = rows.filter(row =>
-    (!status || row.status === status) && matchesLeadQuery(search, [row.name, row.key], [row.phone]),
+  const sourceRows = rows.filter(row => !source || row.source === source);
+  const matches = sourceRows.filter(row =>
+    (!status || displayStatus(row.status) === status) &&
+    matchesLeadQuery(search, [row.name, row.key, row.product], [row.phone]),
   );
+  const statusCounts = new Map<string, number>();
+  for (const row of sourceRows) {
+    const label = displayStatus(row.status);
+    statusCounts.set(label, (statusCounts.get(label) ?? 0) + 1);
+  }
   const currentPage = Math.min(page, Math.max(0, Math.ceil(matches.length / PAGE_SIZE) - 1));
+  const hasGalaxyRecords = rows.some(row => row.source === "galaxy");
+  const selectStatus = (value: string) => {
+    setStatus(value);
+    setPage(0);
+    setOpenPolicy(null);
+  };
 
   return (
     <section aria-label="Combined policy calls" className="space-y-4 rounded-xl border bg-card p-4">
-      <div>
-        <h2 className="text-lg font-semibold">Combined policy calls</h2>
-        {rows[0] && <p className="text-sm text-muted-foreground">Carrier snapshot {rows[0].asOf}</p>}
-      </div>
+      <h2 className="text-lg font-semibold">Combined policy calls</h2>
       <div role="group" aria-label="Filter Combined policy calls" className="flex flex-wrap gap-2">
         {FILTERS.map(([value, label]) => (
           <Button type="button" key={value} variant={status === value ? "default" : "outline"} aria-pressed={status === value}
-            onClick={() => { setStatus(value); setPage(0); }}>
-            {label}{list.data && ` (${value ? rows.filter(row => row.status === value).length : rows.length})`}
+            onClick={() => selectStatus(value)}>
+            {label}{list.data && ` (${value ? statusCounts.get(value) ?? 0 : sourceRows.length})`}
           </Button>
         ))}
       </div>
-      <LeadSearchField label="Search Combined calls" placeholder="Client name or policy number" value={search} onChange={value => { setSearch(value); setPage(0); }} />
+      <div className="flex flex-wrap gap-3">
+        <label className="grid gap-1 text-sm">
+          Policy status
+          <select className="h-10 rounded-md border bg-background px-2" value={status} onChange={event => selectStatus(event.target.value)}>
+            <option value="">Any status</option>
+            {[...new Set([status, ...statusCounts.keys()])].filter(Boolean).sort().map(label => (
+              <option key={label} value={label}>{label} ({statusCounts.get(label) ?? 0})</option>
+            ))}
+          </select>
+        </label>
+        {hasGalaxyRecords && (
+          <label className="grid gap-1 text-sm">
+            Record source
+            <select className="h-10 rounded-md border bg-background px-2" value={source} onChange={event => {
+              setSource(event.target.value);
+              selectStatus("");
+            }}>
+              <option value="">Both sources</option>
+              <option value="carrier">Combined carrier records</option>
+              <option value="galaxy">Galaxy records</option>
+            </select>
+          </label>
+        )}
+      </div>
+      <LeadSearchField label="Search Combined calls" placeholder="Client, policy number, or product" value={search} onChange={value => { setSearch(value); setPage(0); setOpenPolicy(null); }} />
       {list.isError ? <Button variant="outline" onClick={() => void list.refetch()}>Retry Combined calls</Button>
         : list.isPending ? <p role="status">Loading Combined calls…</p>
         : !matches.length ? <p>No policies match these filters.</p>
@@ -75,7 +151,9 @@ export function CombinedServiceCalls() {
                 <li key={row.key} className="grid gap-2 p-3 text-sm sm:grid-cols-[1.5fr_1fr_auto]">
                   <div className="min-w-0">
                     <strong>{row.name}</strong>
-                    <p className="text-muted-foreground">{row.status} · {row.key}</p>
+                    <p className="text-muted-foreground">{displayStatus(row.status)} · {row.key}</p>
+                    {row.product && <p>{row.product}</p>}
+                    <p className="text-muted-foreground">{SOURCE_LABELS[row.source]} · {row.asOf}</p>
                   </div>
                   <div>
                     <p>Last confirmed draft <span className="font-medium">{row.lastDraft || "Unavailable"}</span></p>
@@ -83,15 +161,28 @@ export function CombinedServiceCalls() {
                     <p className="text-muted-foreground">Effective {row.effectiveDate || "unavailable"}</p>
                     {row.terminationDate && <p className="text-muted-foreground">Ended {row.terminationDate}</p>}
                   </div>
-                  {href && row.phone ? <Button asChild variant="outline">
-                    <a href={href} {...contactLinkProps(href)}>Call {formatPhoneDisplay(row.phone)}</a>
-                  </Button> : <p className="self-center text-muted-foreground">{row.doNotCall ? "Do not call" : "Phone unavailable"}</p>}
+                  <div className="flex flex-wrap items-start gap-2">
+                    {href && row.phone ? <Button asChild variant="outline">
+                      <a href={href} {...contactLinkProps(href)}>Call {formatPhoneDisplay(row.phone)}</a>
+                    </Button> : <p className="self-center text-muted-foreground">{row.doNotCall ? "Do not call" : "Phone unavailable"}</p>}
+                    {row.canViewDetails && (
+                      <Button variant="ghost" aria-expanded={openPolicy === row.key}
+                        onClick={() => setOpenPolicy(current => current === row.key ? null : row.key)}>
+                        {openPolicy === row.key ? "Hide policy details" : "Policy details"}
+                      </Button>
+                    )}
+                  </div>
+                  {openPolicy === row.key && row.canViewDetails && (
+                    <div className="rounded-md bg-muted/30 p-3 sm:col-span-3">
+                      <PolicyDetails policyNumber={row.key} userId={user?.id} />
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
-      <LeadPagination page={currentPage} pageSize={PAGE_SIZE} total={matches.length} onPageChange={setPage} label="Combined calls" />
+      <LeadPagination page={currentPage} pageSize={PAGE_SIZE} total={matches.length} onPageChange={value => { setPage(value); setOpenPolicy(null); }} label="Combined calls" />
     </section>
   );
 }

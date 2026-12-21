@@ -78,6 +78,17 @@ describe("My Leads work list", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("returns to the required prior lead without inventing a result", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      fireEvent.click(await screen.findByText(/Log a result for Lead3/));
+      await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead3"));
+      expect(db.logged).toEqual([]);
+    } finally { db.revealError = null; }
+  });
+
   it("shows a newly dropped pack after refreshing an already-open empty inbox", async () => {
     db.leads = [];
     renderPage();

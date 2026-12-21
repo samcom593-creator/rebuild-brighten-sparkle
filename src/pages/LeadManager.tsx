@@ -1,3 +1,4 @@
+import { ClientAge } from "@/components/ClientAge";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1940,8 +1941,9 @@ function PackDetails({ bundle }: { bundle: RecentBundle }) {
             </div>}
             {pagination.items.map((row) => <div key={String(row.phone10)} className="rounded-lg border p-3">
               <h3 className="font-medium">{[row.first_name, row.last_name].filter(Boolean).join(" ") || row.phone10}</h3>
+              <ClientAge dob={row.date_of_birth} age={row.age} />
               <dl className="mt-2 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                {LEAD_PACK_COLUMNS.filter(([key]) => !["first_name", "last_name"].includes(key) && row[key] != null && row[key] !== "").map(([key, label]) => <div key={key}>
+                {LEAD_PACK_COLUMNS.filter(([key]) => !["first_name", "last_name", "age"].includes(key) && row[key] != null && row[key] !== "").map(([key, label]) => <div key={key}>
                   <dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words">{String(row[key])}</dd>
                 </div>)}
               </dl>

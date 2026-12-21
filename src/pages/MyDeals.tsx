@@ -309,9 +309,11 @@ function DealRowItem({
       )}
       {isOpen && (
         <>
-          {d.origin === "carrier_book" && d.row_key.startsWith("external-deal:carrier_") &&
-            !client?.do_not_call && !["do_not_call", "bad_number"].includes(client?.flip_status ?? "") &&
-            <div className="px-4 pb-3"><CarrierContactDetail policyKey={d.row_key.split(":").slice(2).join(":")} /></div>}
+          {((d.origin === "carrier_book" && d.row_key.startsWith("external-deal:carrier_")) ||
+            (d.origin === "apex_native" && postedDealId(d.row_key))) &&
+            <div className="px-4 pb-3"><CarrierContactDetail
+              restrictContact={Boolean(client?.do_not_call || ["do_not_call", "bad_number", "resold", "not_interested"].includes(client?.flip_status ?? ""))}
+              policyKey={d.origin === "carrier_book" ? d.row_key.split(":").slice(2).join(":") : "posted:" + d.row_key} /></div>}
           <div className="px-4 pb-4 pt-1 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs bg-muted/10">
             <div>
               <p className="text-xs text-muted-foreground">Producer</p>

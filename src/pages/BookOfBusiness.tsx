@@ -1,4 +1,4 @@
-import { ContactLinks, RecoveryList, policyDateOrder } from "@/components/deals/PolicyContact";
+import { ContactLinks, mailingAddress, RecoveryList, policyDateOrder } from "@/components/deals/PolicyContact";
 // MP-264 — Book of Business rebuild (2026-07-09)
 // Sam brief verbatim: Every policy record across the agency.
 // - Combines AgentLink snapshots with separately imported Ethos carrier policies
@@ -2417,12 +2417,12 @@ function PolicyDetailDrawer({
               label="Pipeline Client ID"
               value={deal.pipeline_client_id}
             />
-            <ContactLinks phone={client?.do_not_call ? null : deal.client_phone || (client?.phone as string | null)}
+            <ContactLinks phone={deal.client_phone || (client?.phone as string | null)} noCall={Boolean(client?.do_not_call)}
+              address={mailingAddress(deal.client_address) || mailingAddress(client?.street_address, client?.city, client?.state, client?.zip_code)}
+              writer={deal.agent_name}
               email={deal.client_email || (client?.email as string | null)} blocked={Boolean(client?.do_not_email)} />
             {sourceKey(deal.source) === "ethos" && (
               <>
-                <DrawerRow label="Address" value={deal.client_address} />
-
                 <DrawerRow
                   label="Date of Birth"
                   value={
@@ -2912,7 +2912,7 @@ function ChargebackWatchDrawer({
                           </div>
                         </div>
                       </div>
-                      <ContactLinks phone={d.client_phone} email={d.client_email} />
+                      <ContactLinks writer={d.agent_name} address={d.client_address} phone={d.client_phone} email={d.client_email} />
                     </li>
                   );
                 })}
@@ -3066,7 +3066,7 @@ function ChargebackWatchDrawer({
                       </div>
                     </div>
                   </div>
-                  <ContactLinks phone={c.client_phone} />
+                  <ContactLinks seller={c.agent_name} phone={c.client_phone} />
                 </li>
               ))}
             </ul>

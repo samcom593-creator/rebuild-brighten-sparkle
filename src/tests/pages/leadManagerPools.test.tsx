@@ -33,8 +33,8 @@ vi.mock("@/integrations/supabase/client", () => {
     switch (fn) {
       case "combined_service_call_list":
         return ok([
-          { key: "P-1", name: "Fixture Active", status: "In-Force", source: "carrier", product: "Fixture Product", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026", canViewDetails: true, monthlyPremium: "84.12", annualPremium: "$1,009.44" },
-          { key: "P-2", name: "Fixture Held", status: "Lapsed", source: "carrier", phone: null, doNotCall: true, monthlyPremium: "99.99", annualPremium: "1199.88", asOf: "2026-12-21" },
+          { key: "P-1", name: "Fixture Active", address: "123 Fixture Lane, Phoenix, AZ 85001", email: "fixture@example.org", addressSource: "Bookings", status: "In-Force", source: "carrier", product: "Fixture Product", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026", canViewDetails: true, monthlyPremium: "84.12", annualPremium: "$1,009.44" },
+          { key: "P-2", name: "Fixture Held", address: "Private street", email: "private@example.org", status: "Lapsed", source: "carrier", phone: null, doNotCall: true, monthlyPremium: "99.99", annualPremium: "1199.88", asOf: "2026-12-21" },
           { key: "P-3", name: "Fixture Pending", status: "Issued, Not Paid", source: "galaxy", phone: null, canViewDetails: true, asOf: "2026-12-21" },
         ]);
       case "combined_service_policy_detail":
@@ -201,6 +201,11 @@ describe("Lead Manager pools", () => {
     fireEvent.click(screen.getByRole("link", { name: "Combined Calls" }));
     expect(await screen.findByText("Fixture Active")).toBeVisible();
     expect(screen.getByText("12/15/2026")).toBeVisible();
+    expect(screen.getByText(/123 Fixture Lane/)).toBeVisible();
+    expect(screen.getByText("Matched from Bookings")).toBeVisible();
+    expect(screen.getByText("fixture@example.org")).toBeVisible();
+    expect(screen.queryByText(/Private street|private@example.org/)).toBeNull();
+    expect(screen.getByText("Street address unavailable")).toBeVisible();
     expect(screen.getByText("$84.12")).toBeVisible();
     expect(screen.getByText("$1,009.44")).toBeVisible();
     expect(screen.queryByText("$99.99")).toBeNull();

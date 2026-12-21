@@ -1,3 +1,4 @@
+import { ClientAge } from "@/components/ClientAge";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -25,14 +26,15 @@ export function mailingAddress(street?: unknown, city?: unknown, state?: unknown
   return [line, clean(city), [clean(state), clean(zip)].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 }
 
-type Contact = { seller?: string | null; writer?: string | null; source?: string; locality?: string; phone?: string | null; email?: string | null; name?: string; address?: string | null; noCall?: boolean; blocked?: boolean };
+type Contact = { dob?: string | null; seller?: string | null; writer?: string | null; source?: string; locality?: string; phone?: string | null; email?: string | null; name?: string; address?: string | null; noCall?: boolean; blocked?: boolean };
 
-export function ContactLinks({ phone, email, name, address, blocked, noCall, seller, writer, source, locality }: Contact) {
+export function ContactLinks({ phone, email, name, address, blocked, noCall, seller, writer, source, locality, dob }: Contact) {
   const call = !noCall && nationalDigits(phone) ? phoneHref(phone) : null;
   const sms = call && smsHref(phone);
   const mail = email && !email.includes("*") && /^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(email) ? email : null;
   return <div className="min-w-0 space-y-1 break-words rounded-lg border bg-muted/30 p-3 text-sm">
     {name && <p className="font-semibold">{name}</p>}
+    {dob && <ClientAge dob={dob} />}
     {call ? <div className="flex flex-wrap items-center gap-x-4">
       <a className="py-2 font-semibold underline" href={call} {...contactLinkProps(call)}>Call {formatPhoneDisplay(phone)}</a>
       {sms && <a className="py-2 underline" href={sms} {...contactLinkProps(sms)}>Text</a>}
@@ -78,6 +80,7 @@ async function saleContact(dealId: string, policy: string | null, contact: Conta
   contact.writer ||= data.writer?.display_name;
   contact.name = [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
   contact.phone = data.client_phone;
+  contact.dob = data.client_dob;
   if (data.pipeline_client_id) {
     const { data: client } = await supabase.from("agentlink_clients")
       .select("phone,email,do_not_email,do_not_call,street_address,city,state,zip_code")
@@ -128,11 +131,12 @@ export async function carrierContact(key: string): Promise<Contact> {
   }
   if (carrier === "Ethos" && row.agent_id && row.policy_number) {
     const { data } = await supabase.from("ethos_book_policies")
-      .select("client_phone,client_email,client_address,client_first_name,client_last_name")
+      .select("client_phone,client_email,client_address,client_dob,client_first_name,client_last_name")
       .eq("owner_agent_id", row.agent_id).eq("policy_number", row.policy_number).maybeSingle();
     if (data) {
       contact.phone ||= data.client_phone;
       contact.email ||= data.client_email;
+      contact.dob ||= data.client_dob;
       if (mailingAddress(data.client_address)) {
         contact.address = data.client_address;
         contact.source = "Ethos";
@@ -146,6 +150,7 @@ export async function carrierContact(key: string): Promise<Contact> {
   });
   if (historyError || !Array.isArray(history)) throw new Error("Unable to verify book status");
   const prior = history.find(h => h.row_key === key);
+  contact.dob ||= prior?.dob;
   contact.locality = [prior?.city, prior?.state].filter(Boolean).join(", ");
   if (prior?.do_not_call || ["do_not_call", "bad_number", "not_interested", "resold"].includes(prior?.flip_status ?? "")) {
     contact.noCall = true;

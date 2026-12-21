@@ -1,4 +1,5 @@
 import { ContactLinks, mailingAddress, RecoveryList, policyDateOrder } from "@/components/deals/PolicyContact";
+import { ClientAge } from "@/components/ClientAge";
 // MP-264 — Book of Business rebuild (2026-07-09)
 // Sam brief verbatim: Every policy record across the agency.
 // - Combines AgentLink snapshots with separately imported Ethos carrier policies
@@ -2421,21 +2422,7 @@ function PolicyDetailDrawer({
               address={mailingAddress(deal.client_address) || mailingAddress(client?.street_address, client?.city, client?.state, client?.zip_code)}
               writer={deal.agent_name}
               email={deal.client_email || (client?.email as string | null)} blocked={Boolean(client?.do_not_email)} />
-            {sourceKey(deal.source) === "ethos" && (
-              <>
-                <DrawerRow
-                  label="Date of Birth"
-                  value={
-                    deal.client_dob
-                      ? format(
-                          new Date(`${deal.client_dob}T12:00:00`),
-                          "MMM d, yyyy",
-                        )
-                      : null
-                  }
-                />
-              </>
-            )}
+            <ClientAge dob={deal.client_dob || (deal.pipeline_client_id && client?.insuracloud_pipeline_client_id === deal.pipeline_client_id ? client.date_of_birth : null)} />
           </DrawerSection>
 
           {/* 2. Agent */}

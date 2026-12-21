@@ -1,3 +1,4 @@
+import { clientBirthDate } from "@/components/ClientAge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +18,6 @@ import { setPhoneMuted, useGalaxyPhone } from "@/lib/galaxyPhone";
 import {
   CALL_OUTCOMES,
   PENDING_MS,
-  birthDateIso,
   birthDateLabel,
   callView,
   dialerContactNotes,
@@ -609,7 +609,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // Only the do-not-call and already-a-client flags are used from the call history; the counts never show.
   const history = card.isSuccess ? leadHistoryLine(card.data ?? null) : null;
   // The person's own age and birth date (lead card data, Sam 12-19). Never how old the lead is.
-  const dobIso = birthDateIso(lead?.date_of_birth) ?? birthDateIso(info?.date_of_birth);
+  const dobIso = clientBirthDate(lead?.date_of_birth) ?? clientBirthDate(info?.date_of_birth);
   const fileAge = typeof info?.age === "number" && info.age >= 18 && info.age <= 115 ? info.age : null;
   const age = leadAge(dobIso ?? undefined) ?? fileAge;
   const born = birthDateLabel(dobIso);
@@ -878,11 +878,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 <p>{context}</p>
               </section>
             ) : null}
-            {street || place || zip || age !== null ? (
+            {lead || info ? (
               <dl className="gcs__tiles" aria-label="About this person">
-                {age !== null ? (
-                  <div className="gcs__tile"><dt>Age</dt><dd>{age}{born ? <small>Born {born}</small> : null}</dd></div>
-                ) : null}
+                <div className="gcs__tile"><dt>Age</dt><dd><strong className="text-3xl tabular-nums">{age ?? "—"}</strong></dd></div>
+                <div className="gcs__tile"><dt>Date of birth</dt><dd className="gcs__tile-small">{born ?? "Not on file"}</dd></div>
                 {theirTime ? <div className="gcs__tile"><dt>Their time</dt><dd>{theirTime}</dd></div> : null}
                 {street || place || zip ? (
                   <div className="gcs__tile gcs__tile--wide">

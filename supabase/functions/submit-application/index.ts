@@ -1002,7 +1002,8 @@ function dispatchFullSubmissionSideEffects(data: SubmitApplicationRequest, appli
             applicationId,
           }),
         });
-        if (!response.ok) console.error("Welcome SMS failed:", applicationId, response.status);
+        const receipt = await response.json();
+        if (!response.ok || receipt.outcome !== "sent") console.error("Welcome SMS unavailable:", applicationId, receipt.outcome ?? response.status);
       }
     } catch (err) {
       console.error("Welcome notification failed:", err);

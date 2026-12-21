@@ -65,7 +65,7 @@ function PolicyDetails({ policyNumber, userId }: { policyNumber: string; userId:
   if (details.isPending) return <p role="status">Loading policy details…</p>;
   if (details.isError) return <Button variant="outline" onClick={() => void details.refetch()}>Retry policy details</Button>;
   if (!details.data) return <p>Policy details unavailable.</p>;
-  const { "Recording call ID": recordingId, ...fields } = details.data;
+  const { "Recording call ID": recordingId, "Client recording call ID": clientRecordingId, ...fields } = details.data;
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -81,6 +81,12 @@ function PolicyDetails({ policyNumber, userId }: { policyNumber: string; userId:
             <Link className="underline" to={`/dashboard/recordings?view=team&call=${encodeURIComponent(recordingId)}`}>Open recording and transcript</Link>
           ) : "No verified match"}</dd>
         </div>
+        {typeof clientRecordingId === "string" && clientRecordingId !== recordingId && (
+          <div>
+            <dt className="text-muted-foreground">Client call (name and phone match)</dt>
+            <dd><Link className="underline" to={`/dashboard/recordings?view=team&call=${encodeURIComponent(clientRecordingId)}`}>Open client call transcript</Link></dd>
+          </div>
+        )}
       </dl>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {Object.entries(fields).filter(([label]) => !EVIDENCE_FIELDS.includes(label)).map(([label, value]) => (

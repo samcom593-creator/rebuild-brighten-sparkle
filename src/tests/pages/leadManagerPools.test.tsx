@@ -38,7 +38,7 @@ vi.mock("@/integrations/supabase/client", () => {
           { key: "P-3", name: "Fixture Pending", status: "Issued, Not Paid", source: "galaxy", phone: null, asOf: "2026-12-21" },
         ]);
       case "combined_service_policy_detail":
-        return ok({ "Writing agent": "Fixture Writer", "Issue date": "12/20/2026", "Beneficiary (Galaxy)": "Fixture Beneficiary", "Scheduled draft day (Galaxy)": 12, "Bank account (Galaxy)": "Ending in 1234" });
+        return ok({ "Writing agent": "Fixture Writer", "Issue date": "12/20/2026", "Beneficiary (Galaxy)": "Fixture Beneficiary", "Scheduled draft day (Galaxy)": 12, "Bank account (Galaxy)": "Ending in 1234", "Client recording call ID": "fixture-call" });
       case "lead_manager_contact_inventory":
         return ok([{ contact_key: "contact-1", first_name: "Fixture", last_name: "Client", phone: "5555550100", email: null, city: null, state: null, sources: ["Combined book"], policy_number: "HIDDEN", annual_premium: 88 }]);
       case "lead_pool_tiles":
@@ -208,6 +208,7 @@ describe("Lead Manager pools", () => {
     expect(screen.getByText("Fixture Beneficiary")).toBeVisible();
     expect(screen.getByText("Ending in 1234")).toBeVisible();
     expect(screen.getByText("No verified match")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open client call transcript" })).toHaveAttribute("href", "/dashboard/recordings?view=team&call=fixture-call");
     expect(db.calls).toContainEqual({ fn: "combined_service_policy_detail", args: { p_policy_number: "P-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Lapsed (1)" }));
     expect(screen.getByText("Fixture Held")).toBeVisible();

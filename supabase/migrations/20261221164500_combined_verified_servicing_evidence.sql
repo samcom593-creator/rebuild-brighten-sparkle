@@ -30,6 +30,7 @@ as $$
     'Bank account (Galaxy)', identity.bank_last4,
     'Social Security (Galaxy)', identity.ssn_last4,
     'Recording call ID', recording.call_id,
+    'Client recording call ID', client_recording.call_id,
     'Termination date', nullif(btrim(a.details->>'Termination Date'), ''),
     'Recorded on', a.observed_on
   ))
@@ -82,4 +83,16 @@ as $$
     order by p.call_at desc nulls last, p.call_id
     limit 1
   ) recording on true
+  left join lateral (
+    select r.id as call_id
+    from public.readymode_dialer_calls r
+    where r.lead_phone10 = a.client_phone
+      and regexp_replace(lower(concat(r.lead_first_name, r.lead_last_name)), '[^a-z0-9]', '', 'g') = a.client_name
+      and exists (
+        select 1 from public.readymode_call_transcripts t
+        where t.call_id = r.id and nullif(btrim(t.raw_text), '') is not null
+      )
+    order by r.call_started_at desc, r.id
+    limit 1
+  ) client_recording on true
 $$;

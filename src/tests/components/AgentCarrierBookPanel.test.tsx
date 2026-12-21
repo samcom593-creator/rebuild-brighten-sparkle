@@ -111,3 +111,38 @@ describe("producer carrier book", () => {
     expect(source).toHaveTextContent("Combined: 2 policies");
   });
 });
+
+it("opens the linked failed premium only on tap and orders sales with unknown dates last", async () => {
+  rpc.mockResolvedValue({ data: { ...book(), policies: [
+    policy("undated", "unknown", null, { sold_on: null }),
+    policy("early", "active", "PREMIUM_PAYING"),
+    policy("Ethos:latest", "not_taken", "UNISSUED_INITIAL_PREMIUM_FAILED", { sold_on: "2026-12-02" }),
+  ] }, error: null });
+  const read = vi.mocked(supabase.from);
+  read.mockClear();
+  const fixture = (data: object | null) => ({
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
+  });
+  const carrier = fixture({ agent_id: "agent", site_match: "policy_number", policy_number: "P1", site_deal_id: "exact" });
+  const deal = fixture({ policy_number: "P1", client_phone: "13145550123", client_first_name: "Test" });
+  read.mockReturnValueOnce(carrier as never).mockReturnValueOnce(deal as never)
+    .mockReturnValueOnce(fixture({ client_email: "test@example.org" }) as never);
+  mount();
+  await screen.findByText("Synthetic early");
+  const clients = () => screen.getAllByText(/^Synthetic /).map(n => n.textContent);
+  expect(clients()).toEqual(["Synthetic Ethos:latest", "Synthetic early", "Synthetic undated"]);
+  fireEvent.change(screen.getByLabelText("Sort by sale date"), { target: { value: "old" } });
+  expect(clients()).toEqual(["Synthetic early", "Synthetic Ethos:latest", "Synthetic undated"]);
+  fireEvent.click(screen.getByRole("button", { name: /Initial premium failed/ }));
+  expect(clients()).toEqual(["Synthetic Ethos:latest"]);
+  expect(read).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({ data: [{ row_key: "Ethos:latest", do_not_call: false }], error: null });
+  fireEvent.click(screen.getByText("Synthetic Ethos:latest"));
+  expect(await screen.findByText("Call (314) 555-0123")).toHaveAttribute("href", expect.stringContaining("13145550123"));
+  expect(screen.getByText("test@example.org")).toHaveAttribute("href", "mailto:test@example.org");
+  expect(carrier.eq).toHaveBeenCalledWith("policy_key", "latest");
+  expect(deal.eq).toHaveBeenCalledWith("id", "exact");
+  fireEvent.click(screen.getByText("Hide contact"));
+  expect(screen.queryByText("test@example.org")).toBeNull();
+});

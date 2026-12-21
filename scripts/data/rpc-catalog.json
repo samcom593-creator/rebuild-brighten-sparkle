@@ -2368,6 +2368,26 @@
         "raw": "p_agent_id uuid DEFAULT NULL::uuid"
       }
     ],
+    "combined_service_policy_detail": [
+      {
+        "all": [
+          "p_policy_number"
+        ],
+        "required": [
+          "p_policy_number"
+        ],
+        "unnamed": false,
+        "raw": "p_policy_number text"
+      }
+    ],
+    "combined_service_call_list": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "complete_pending_policy_number": [
       {
         "all": [

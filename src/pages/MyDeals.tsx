@@ -447,7 +447,7 @@ export default function MyDeals() {
       if (statusKey) query = query.eq("status_key", statusKey);
       if (stateFilter === STATE_NOT_KNOWN) query = query.is("client_state", null);
       else if (stateFilter) query = query.eq("client_state", stateFilter);
-      if (pageParam) query = query.or(dealsPageCursorFilter(pageParam, oldest));
+      if (pageParam) query = query.or(oldest ? dealsPageCursorFilter(pageParam, true) : dealsPageCursorFilter(pageParam));
       const { data, error } = await query;
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("The book read returned no result set.");

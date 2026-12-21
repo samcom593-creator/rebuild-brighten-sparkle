@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +20,14 @@ const SOURCE_LABELS = {
   carrier: "Combined carrier record",
   galaxy: "Galaxy record",
 };
+
+const EVIDENCE_FIELDS = [
+  "Beneficiary (Galaxy)",
+  "Scheduled draft day (Galaxy)",
+  "Confirmed draft method",
+  "Bank account (Galaxy)",
+  "Social Security (Galaxy)",
+];
 
 function displayStatus(status: string) {
   if (status === "In-Force") return "Active";
@@ -50,21 +59,44 @@ function PolicyDetails({ policyNumber, userId }: { policyNumber: string; userId:
     queryFn: async () => {
       const { data, error } = await supabase.rpc("combined_service_policy_detail", { p_policy_number: policyNumber });
       if (error) throw error;
-      return data && typeof data === "object" && !Array.isArray(data) ? Object.entries(data) : [];
+      return data && typeof data === "object" && !Array.isArray(data) ? data : null;
     },
   });
   if (details.isPending) return <p role="status">Loading policy details…</p>;
   if (details.isError) return <Button variant="outline" onClick={() => void details.refetch()}>Retry policy details</Button>;
-  if (!details.data.length) return <p>Policy details unavailable.</p>;
+  if (!details.data) return <p>Policy details unavailable.</p>;
+  const { "Recording call ID": recordingId, "Client recording call ID": clientRecordingId, ...fields } = details.data;
   return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {details.data.map(([label, value]) => (
-        <div key={label}>
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd>{String(value)}</dd>
+    <div className="space-y-4">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {EVIDENCE_FIELDS.map(label => (
+          <div key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd>{String(fields[label] ?? "Unavailable")}</dd>
+          </div>
+        ))}
+        <div>
+          <dt className="text-muted-foreground">Sale transcript</dt>
+          <dd>{typeof recordingId === "string" ? (
+            <Link className="underline" to={`/dashboard/recordings?view=team&call=${encodeURIComponent(recordingId)}`}>Open recording and transcript</Link>
+          ) : "No verified match"}</dd>
         </div>
-      ))}
-    </dl>
+        {typeof clientRecordingId === "string" && clientRecordingId !== recordingId && (
+          <div>
+            <dt className="text-muted-foreground">Client call (name and phone match)</dt>
+            <dd><Link className="underline" to={`/dashboard/recordings?view=team&call=${encodeURIComponent(clientRecordingId)}`}>Open client call transcript</Link></dd>
+          </div>
+        )}
+      </dl>
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {Object.entries(fields).filter(([label]) => !EVIDENCE_FIELDS.includes(label)).map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd>{String(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 

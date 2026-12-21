@@ -1,4 +1,4 @@
-import { ContactLinks, FailedPremiums, policyDateOrder } from "@/components/deals/PolicyContact";
+import { ContactLinks, RecoveryList, policyDateOrder } from "@/components/deals/PolicyContact";
 // MP-264 — Book of Business rebuild (2026-07-09)
 // Sam brief verbatim: Every policy record across the agency.
 // - Combines AgentLink snapshots with separately imported Ethos carrier policies
@@ -1380,7 +1380,7 @@ export default function BookOfBusiness() {
 
 
       {/* Sam 2026-09-24: the book audit bot — tallies at the top, flagged policies below. */}
-      <FailedPremiums />
+      <RecoveryList />
       {isAdmin && <BookPolicyReviewTracker />}
       <BookAuditPanel />
 
@@ -2417,7 +2417,7 @@ function PolicyDetailDrawer({
               label="Pipeline Client ID"
               value={deal.pipeline_client_id}
             />
-            <ContactLinks phone={deal.client_phone || (client?.phone as string | null)}
+            <ContactLinks phone={client?.do_not_call ? null : deal.client_phone || (client?.phone as string | null)}
               email={deal.client_email || (client?.email as string | null)} blocked={Boolean(client?.do_not_email)} />
             {sourceKey(deal.source) === "ethos" && (
               <>

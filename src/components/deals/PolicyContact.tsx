@@ -18,10 +18,10 @@ export function SoldOrder({ oldest, change }: { oldest: boolean; change: (v: boo
   </select>;
 }
 
-type Contact = { phone?: string | null; email?: string | null; name?: string; address?: string | null; blocked?: boolean };
+type Contact = { phone?: string | null; email?: string | null; name?: string; address?: string | null; noCall?: boolean; blocked?: boolean };
 
-export function ContactLinks({ phone, email, name, address, blocked }: Contact) {
-  const call = nationalDigits(phone) ? phoneHref(phone) : null;
+export function ContactLinks({ phone, email, name, address, blocked, noCall }: Contact) {
+  const call = !noCall && nationalDigits(phone) ? phoneHref(phone) : null;
   const sms = call && smsHref(phone);
   const mail = email && /^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(email) ? email : null;
   return <div className="min-w-0 space-y-1 break-words rounded-lg border bg-muted/30 p-3 text-sm">
@@ -29,7 +29,7 @@ export function ContactLinks({ phone, email, name, address, blocked }: Contact) 
     {call ? <div className="flex flex-wrap items-center gap-x-4">
       <a className="py-2 font-semibold underline" href={call} {...contactLinkProps(call)}>Call {formatPhoneDisplay(phone)}</a>
       {sms && <a className="py-2 underline" href={sms} {...contactLinkProps(sms)}>Text</a>}
-    </div> : <p>Phone unavailable</p>}
+    </div> : <p>{noCall ? "Do not call" : "Phone unavailable"}</p>}
     {mail && !blocked ? <a className="block break-all py-2 underline" href={'mailto:' + mail}>{mail}</a>
       : <p>{blocked ? "Do not email" : "Email unavailable"}</p>}
     {address && <p>{address}</p>}
@@ -42,7 +42,7 @@ export async function carrierContact(key: string): Promise<Contact> {
   if (split < 1) throw new Error("Invalid policy reference");
   const carrier = key.slice(0, split);
   const { data: row, error } = await supabase.from("carrier_book_policies")
-    .select("site_deal_id,site_match,policy_number,agent_id")
+    .select("site_deal_id,site_match,policy_number,agent_id,client_name")
     .eq("carrier", carrier).eq("policy_key", key.slice(split + 1)).maybeSingle();
   if (error || !row) throw new Error("Policy unavailable");
   const contact: Contact = {};
@@ -55,11 +55,12 @@ export async function carrierContact(key: string): Promise<Contact> {
       contact.name = [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
       contact.phone = data.client_phone;
       if (data.pipeline_client_id) {
-        const client = await supabase.from("agentlink_clients").select("phone,email,do_not_email")
+        const client = await supabase.from("agentlink_clients").select("phone,email,do_not_email,do_not_call")
           .eq("insuracloud_pipeline_client_id", data.pipeline_client_id).maybeSingle();
         if (client.data) {
           contact.phone ||= client.data.phone;
           contact.email = client.data.email;
+          if (client.data.do_not_call) contact.noCall = true;
           contact.blocked = Boolean(client.data.do_not_email);
         }
       }
@@ -76,10 +77,20 @@ export async function carrierContact(key: string): Promise<Contact> {
       contact.name ||= [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
     }
   }
+  const { data: history, error: historyError } = await supabase.rpc("book_client_details", {
+    p_rows: [{ row_key: key, origin: "carrier_book", carrier, policy_number: row.policy_number,
+      client_name: contact.name || row.client_name }],
+  });
+  if (historyError || !Array.isArray(history)) throw new Error("Unable to verify book status");
+  const prior = history.find(h => h.row_key === key);
+  if (prior?.do_not_call || ["do_not_call", "bad_number", "not_interested", "resold"].includes(prior?.flip_status ?? "")) {
+    contact.noCall = true;
+    contact.blocked = true;
+  }
   return contact;
 }
 
-function ContactDetail({ policyKey }: { policyKey: string }) {
+export function CarrierContactDetail({ policyKey }: { policyKey: string }) {
   const { user } = useAuth();
   const query = useQuery({ queryKey: ["policy-contact", user?.id, policyKey], enabled: !!user?.id,
     queryFn: () => carrierContact(policyKey), gcTime: 0, retry: false });
@@ -90,52 +101,66 @@ function ContactDetail({ policyKey }: { policyKey: string }) {
 export function PolicyContact({ policyKey, children }: { policyKey: string; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return <>
-    <button type="button" aria-label={(open ? "Hide" : "Show") + " client contact for " + policyKey} className="block min-h-11 w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <button type="button" aria-label={(open ? "Hide" : "Show") + " client contact for " + policyKey} className="block min-h-11 w-full break-words text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
       {children}
       <span className="block py-1 text-sm font-medium text-primary underline">{open ? "Hide contact" : "Client contact"}</span>
     </button>
-    {open && <ContactDetail policyKey={policyKey} />}
+    {open && <CarrierContactDetail policyKey={policyKey} />}
   </>;
 }
 
-// Failed first payments often never enter the issued-policy imports.
-export function FailedPremiums() {
+const actions = [
+  { label: "Save coverage", statuses: ["GRACE_PERIOD", "LAPSE_PENDING", "LATE_OFFER_PERIOD"], note: "Check the deadline and amount due with Ethos before discussing payment." },
+  { label: "Initial premium failed", statuses: ["UNISSUED_INITIAL_PREMIUM_FAILED", "NOT_TAKEN_INITIAL_PREMIUM_FAILED"], note: "Confirm why the first draft failed. Check retry options. If cost was the issue, compare a lower benefit." },
+  { label: "Reinstate or reapply", statuses: ["LAPSED"], note: "Check for newer coverage and reinstatement rights before quoting a new policy." },
+  { label: "Coverage review", statuses: ["PREMIUM_PAYING"], note: "Ask what changed. Discuss extra coverage only for a gap, or a lower premium if affordability is a concern." },
+];
+
+export function RecoveryList() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [oldest, setOldest] = useState(false);
   const [term, setTerm] = useState("");
+  const [filter, setFilter] = useState(-1);
   const query = useQuery({
-    queryKey: ["initial-premium-failures", user?.id], enabled: open && !!user?.id,
+    queryKey: ["ethos-policy-review-list", user?.id], enabled: open && !!user?.id,
     queryFn: async () => {
       const { data, error } = await supabase.from("carrier_book_policies")
-        .select("carrier,policy_key,policy_number,client_name,agent_name,product,monthly_premium,sold_on")
-        .eq("status_raw", "UNISSUED_INITIAL_PREMIUM_FAILED")
+        .select("carrier,policy_key,policy_number,client_name,agent_name,product,monthly_premium,sold_on,status_raw,last_seen_on,face_amount")
+        .eq("carrier", "Ethos").in("status_raw", actions.flatMap(a => a.statuses))
         .order("sold_on", { ascending: false, nullsFirst: false });
       if (error) throw error;
-      return data;
+      return data.map(p => ({ ...p, rank: actions.findIndex(a => a.statuses.includes(p.status_raw ?? "")) }));
     },
   });
-  const rows = (query.data ?? []).filter(p => [p.agent_name, p.client_name, p.policy_number]
-    .some(v => v?.toLowerCase().includes(term.trim().toLowerCase())) || !term.trim())
-    .sort((a, b) => policyDateOrder(a.sold_on, b.sold_on, oldest));
+  const rows = (query.data ?? []).filter(p => p.rank >= 0 && (filter < 0 || p.rank === filter) &&
+    ([p.agent_name, p.client_name, p.policy_number].some(v => v?.toLowerCase().includes(term.trim().toLowerCase())) || !term.trim()))
+    .sort((a, b) => a.rank - b.rank || policyDateOrder(a.sold_on, b.sold_on, oldest));
   return <details className="rounded-xl border p-4" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer font-semibold">Initial premium failed</summary>
+    <summary className="cursor-pointer font-semibold">Ethos · Recovery and coverage reviews</summary>
     {open && <div className="mt-3 space-y-3 text-sm">
-      <p>Unissued policies from carrier records. A failed payment alone does not confirm a chargeback.</p>
+      <p>Payment deadlines first, then failed drafts, lapses and active policies. Dates sort within each group.</p>
       <div className="flex flex-wrap gap-2">
-        <input className="min-h-11 min-w-0 flex-auto rounded-md border bg-background px-3" aria-label="Search failed premiums"
+        {["All priorities", ...actions.map(a => a.label)].map((label, i) =>
+          <button key={label} type="button" aria-pressed={filter === i - 1} onClick={() => setFilter(i - 1)}
+            className="min-h-10 rounded-full border px-3 aria-pressed:bg-primary aria-pressed:text-primary-foreground">{label}</button>)}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input className="min-h-11 min-w-0 flex-auto rounded-md border bg-background px-3" aria-label="Search Ethos policies"
           placeholder="Agent, client or policy number" value={term} onChange={event => setTerm(event.target.value)} />
         <SoldOrder oldest={oldest} change={setOldest} />
       </div>
       {query.isError ? <button onClick={() => void query.refetch()}>Lookup failed. Retry</button>
         : query.isPending ? <p role="status">Loading policies…</p> : !rows.length ? <p>No matching policies.</p>
-        : <ul className="max-h-96 divide-y overflow-y-auto">{rows.map(p => {
+        : <ul className="max-h-[60vh] divide-y overflow-y-auto">{rows.map(p => {
           const key = p.carrier + ":" + p.policy_key;
           return <li key={key} className="py-2">
             <PolicyContact policyKey={key}>
-              <span className="block font-semibold">{p.client_name} · {p.carrier} {p.policy_number}</span>
-              <span className="block">{p.agent_name} · Sold {p.sold_on ?? "date unknown"}</span>
-              <span>{p.product}{p.monthly_premium != null && " · $" + Number(p.monthly_premium).toFixed(2) + "/mo"}</span>
+              <span className="block font-semibold">{p.rank + 1} · {actions[p.rank].label} · {p.client_name}</span>
+              <span className="block">{p.agent_name} · {p.policy_number} · Sold {p.sold_on ?? "date unknown"}</span>
+              <span className="block">{p.product}{p.face_amount != null && " · $" + Number(p.face_amount).toLocaleString("en-US")}{p.monthly_premium != null && " · $" + Number(p.monthly_premium).toFixed(2) + "/mo"}</span>
+              <span className="block text-xs text-muted-foreground">{p.status_raw?.replaceAll("_", " ")} · Last seen {p.last_seen_on ?? "unknown"}</span>
+              <span className="mt-1 block">{actions[p.rank].note}</span>
             </PolicyContact>
           </li>;
         })}</ul>}

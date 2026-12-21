@@ -137,6 +137,7 @@ it("opens the linked failed premium only on tap and orders sales with unknown da
   fireEvent.click(screen.getByRole("button", { name: /Initial premium failed/ }));
   expect(clients()).toEqual(["Synthetic Ethos:latest"]);
   expect(read).not.toHaveBeenCalled();
+  rpc.mockResolvedValueOnce({ data: [{ row_key: "Ethos:latest", do_not_call: false }], error: null });
   fireEvent.click(screen.getByText("Synthetic Ethos:latest"));
   expect(await screen.findByText("Call (314) 555-0123")).toHaveAttribute("href", expect.stringContaining("13145550123"));
   expect(screen.getByText("test@example.org")).toHaveAttribute("href", "mailto:test@example.org");

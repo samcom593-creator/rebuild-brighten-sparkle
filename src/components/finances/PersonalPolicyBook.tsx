@@ -1,3 +1,4 @@
+import { PolicyContact, SoldOrder, policyDateOrder } from "@/components/deals/PolicyContact";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
@@ -102,6 +103,7 @@ export function PolicyFinancialEvidence({ book }: { book: FinancePolicyBook }) {
 
 /** Pure presentation for the authorized carrier response, including synthetic visual QA. */
 export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBook; onViewPayments?: () => void }) {
+  const [oldest, setOldest] = useState(false);
   const [search, setSearch] = useState("");
   const [coverage, setCoverage] = useState<"all" | PolicyCoverage>("all");
   const [carrier, setCarrier] = useState("all");
@@ -127,8 +129,8 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
       (review !== "chargeback" || (policy.chargeback !== null && policy.chargeback !== 0)) && (coverage === "all" || policy.coverage === coverage) && (carrier === "all" || policy.carrier === carrier) &&
       (payment === "all" || (payment === "paid" ? policy.payment === "paid" || policy.payment === "premium_paying" : policy.payment === payment)) &&
       (carrierStatus === "all" || (policy.rawStatus ?? policy.preStatus) === carrierStatus) && (!needle ||
-      [policy.policyNumber, policy.client, policy.carrier, policy.product, policy.rawStatus, policy.preStatus, policy.statusLabel].some(value => value?.toLocaleLowerCase().includes(needle))));
-  }, [book.policies, search, coverage, carrierStatus, carrier, payment, repeated, review, soldFrom, soldThrough]);
+      [policy.policyNumber, policy.client, policy.carrier, policy.product, policy.rawStatus, policy.preStatus, policy.statusLabel].some(value => value?.toLocaleLowerCase().includes(needle)))).sort((a, b) => policyDateOrder(a.soldOn, b.soldOn, oldest));
+  }, [oldest, book.policies, search, coverage, carrierStatus, carrier, payment, repeated, review, soldFrom, soldThrough]);
   const filteredActive = Boolean(soldFrom || soldThrough || review !== "all" || search || carrier !== "all" || coverage !== "all" || carrierStatus !== "all" || payment !== "all");
   const phone = useIsPhone();
   const [phoneCount, setPhoneCount] = useState(PHONE_ROWS);
@@ -182,6 +184,7 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
             <select aria-label="Coverage" value={coverage} onChange={event => { setCoverage(event.target.value as "all" | PolicyCoverage); setVisibleCount(INITIAL_ROWS); }} className="min-h-11 min-w-0 rounded-md border border-input bg-background px-3 text-base text-foreground"><option value="all">All coverage</option>{Object.entries(POLICY_COVERAGE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
           </div>
           <div className="flex flex-wrap items-start justify-between gap-3">
+            <SoldOrder oldest={oldest} change={setOldest} />
             <details className="min-w-0 text-sm"><summary className="cursor-pointer py-2 font-semibold">More filters</summary><div className="mt-2 flex flex-wrap gap-3">
               <label>Review reason<select className="block rounded-md border bg-background p-2" value={review} onChange={e => { setReview(e.target.value); setVisibleCount(INITIAL_ROWS); }}><option value="all">All policies</option><option value="repeat">Same name and carrier ({repeated.size} records)</option><option value="chargeback">Recorded chargeback</option></select></label>
               <label>Sold from<Input type="date" value={soldFrom} max={soldThrough || undefined} onChange={e => { setSoldFrom(e.target.value); setVisibleCount(INITIAL_ROWS); }} /></label>
@@ -214,13 +217,14 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
             {policy.chargeback !== null && <p className="font-semibold tabular-nums">Recorded chargeback: {currency(policy.chargeback)}</p>}
             {codeNote(policy) && <p className="text-xs text-muted-foreground">{codeNote(policy)}</p>}
             {repeated.has(policy.key) && <p className="font-semibold">Review same-name coverage with this carrier</p>}
+            <PolicyContact policyKey={policy.key} />
           </li>)}
         </ul> : <div className="overflow-x-auto">
           <table className="w-full min-w-[950px] text-sm">
             <caption className="sr-only">Carrier policy product, policy number, issue status, coverage, annual premium, effective date and recorded chargeback. No commission-payment inference.</caption>
             <thead className="bg-muted/40"><tr>{["Policy / product", "Carrier", "Status / payment", "Annual premium", "Effective date", "Recorded chargeback"].map(label => <th key={label} scope="col" className="px-4 py-3 text-left text-sm font-bold uppercase tracking-wide text-muted-foreground">{label}</th>)}</tr></thead>
             <tbody>{filtered.slice(0, visibleCount).map(policy => <tr key={policy.key} className="border-t border-border align-top">
-              <td className="max-w-64 px-4 py-4"><p className="break-words text-base font-bold">{policy.product ?? "Product not reported"}</p><p className="mt-1 break-words font-semibold">{policy.policyNumber ?? "Policy number not reported"}</p><p className="mt-1 break-words text-muted-foreground">{policy.client ?? "Client not reported"}</p>{codeNote(policy) && <p className="mt-1 text-sm text-muted-foreground">{codeNote(policy)}</p>}{repeated.has(policy.key) && <p className="mt-1 text-sm font-semibold">Review same-name coverage with this carrier</p>}</td>
+              <td className="max-w-64 px-4 py-4"><p className="break-words text-base font-bold">{policy.product ?? "Product not reported"}</p><p className="mt-1 break-words font-semibold">{policy.policyNumber ?? "Policy number not reported"}</p><p className="mt-1 break-words text-muted-foreground">{policy.client ?? "Client not reported"}</p>{codeNote(policy) && <p className="mt-1 text-sm text-muted-foreground">{codeNote(policy)}</p>}{repeated.has(policy.key) && <p className="mt-1 text-sm font-semibold">Review same-name coverage with this carrier</p>}<PolicyContact policyKey={policy.key} /></td>
               <td className="px-4 py-4"><p className="font-semibold">{policy.carrier}</p>{policy.underwriter && <p className="mt-1 text-muted-foreground">{policy.underwriter}</p>}</td>
               <td className="max-w-64 px-4 py-4"><p className={`font-semibold ${policy.statusConflict ? "text-amber-700 dark:text-amber-300" : ""}`}>{policy.statusLabel}</p><Badge variant="outline" className="mt-2 text-sm">{POLICY_COVERAGE_LABELS[policy.coverage]}</Badge><p className="mt-2 text-sm text-muted-foreground">{policy.paymentLabel}</p><p className="mt-2 text-xs text-muted-foreground">Carrier: <span>{policy.rawStatus ?? policy.preStatus ?? "Not reported"}</span></p>{policy.closeReason && <p className="mt-2 text-muted-foreground">{policy.closeReason}</p>}{policy.changedOn && <p className="mt-2 text-muted-foreground">Changed {policy.changedOn}</p>}</td>
               <td className="px-4 py-4"><p className="font-bold tabular-nums">{currency(policy.annualPremium)}</p><p className="mt-2 text-muted-foreground">Face amount: {currency(policy.faceAmount)}</p></td>

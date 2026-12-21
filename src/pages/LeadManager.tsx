@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
-import { ChubbInventory } from "@/components/leads/ChubbInventory";
+import { LeadContactInventory } from "@/components/leads/LeadContactInventory";
 import { AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { AgentDropBrief } from "@/components/leads/AgentDropBrief";
 import "@/components/leads/lead-manager.css";
@@ -425,10 +425,8 @@ export default function LeadManager() {
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" className="h-11"><Link to="/dashboard/consumer-import">Import consumers</Link></Button>
-            {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/dashboard/client-service?intent=policy">Policy review requests</Link></Button>}
-            {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
           </div>
-          {isAdmin && <ChubbInventory />}
+          {isAdmin && <LeadContactInventory />}
         </div>
       )}
     </div>

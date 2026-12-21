@@ -11126,6 +11126,14 @@
         "raw": "p_value text"
       }
     ],
+    "lead_manager_contact_inventory": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "lead_drop_prefs_set": [
       {
         "all": [

@@ -242,6 +242,8 @@
     "public.client_service_bookings",
     "public.client_service_cases",
     "public.codex_blockers",
+    "public.combined_contract_archive",
+    "public.combined_policy_archive",
     "public.commission_audit_log",
     "public.commission_ledger",
     "public.commission_recovery_attempts",

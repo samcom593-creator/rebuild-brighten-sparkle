@@ -31,6 +31,11 @@ vi.mock("@/integrations/supabase/client", () => {
     db.calls.push({ fn, args: args ?? {} });
     const ok = (data: unknown) => Promise.resolve({ data, error: null });
     switch (fn) {
+      case "combined_service_call_list":
+        return ok([
+          { key: "P-1", name: "Fixture Active", status: "In-Force", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026" },
+          { key: "P-2", name: "Fixture Held", status: "Lapsed", phone: null, doNotCall: true, asOf: "2026-12-21" },
+        ]);
       case "lead_manager_contact_inventory":
         return ok([{ contact_key: "contact-1", first_name: "Fixture", last_name: "Client", phone: "5555550100", email: null, city: null, state: null, sources: ["Combined book"], policy_number: "HIDDEN", annual_premium: 88 }]);
       case "lead_pool_tiles":
@@ -175,6 +180,29 @@ describe("Lead Manager pools", () => {
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
       fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "marketing", p_filters: expect.objectContaining({ require_flags: ["pos_inventory", "pos_carrier:americo", "pos_age:9mo_plus"], sort: "departed" }) }),
     })));
+  });
+
+  it("uses the visible policy-standing filter in the exact preview", async () => {
+    renderPage();
+    fireEvent.change(screen.getByRole("combobox", { name: "Policy standing" }), { target: { value: "current_client" } });
+    loadPreview();
+    await waitFor(() => expect(lastCounts()?.args.p_filters).toMatchObject({
+      policy_standing: "current_client", hold: "current_client",
+    }));
+    expect(screen.getByText("Matching records")).toBeInTheDocument();
+  });
+
+  it("filters Combined servicing calls and suppresses the call link for DNC", async () => {
+    db.isAdmin = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("link", { name: "Combined Calls" }));
+    expect(await screen.findByText("Fixture Active")).toBeVisible();
+    expect(screen.getByText("12/15/2026")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Call .*0100/ })).toHaveAttribute("href", expect.stringContaining("16025550100"));
+    fireEvent.click(screen.getByRole("button", { name: "Lapsed (1)", exact: true }));
+    expect(screen.getByText("Fixture Held")).toBeVisible();
+    expect(screen.getByText("Do not call")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Call .*0100/ })).toBeNull();
   });
 
   it("shows definitions on demand for the pool on screen", async () => {

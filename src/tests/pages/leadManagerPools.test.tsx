@@ -33,9 +33,9 @@ vi.mock("@/integrations/supabase/client", () => {
     switch (fn) {
       case "combined_service_call_list":
         return ok([
-          { key: "P-1", name: "Fixture Active", status: "In-Force", source: "carrier", product: "Fixture Product", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026", canViewDetails: true },
-          { key: "P-2", name: "Fixture Held", status: "Lapsed", source: "carrier", phone: null, doNotCall: true, asOf: "2026-12-21" },
-          { key: "P-3", name: "Fixture Pending", status: "Issued, Not Paid", source: "galaxy", phone: null, asOf: "2026-12-21" },
+          { key: "P-1", name: "Fixture Active", status: "In-Force", source: "carrier", product: "Fixture Product", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026", canViewDetails: true, monthlyPremium: "84.12", annualPremium: "$1,009.44" },
+          { key: "P-2", name: "Fixture Held", status: "Lapsed", source: "carrier", phone: null, doNotCall: true, monthlyPremium: "99.99", annualPremium: "1199.88", asOf: "2026-12-21" },
+          { key: "P-3", name: "Fixture Pending", status: "Issued, Not Paid", source: "galaxy", phone: null, canViewDetails: true, asOf: "2026-12-21" },
         ]);
       case "combined_service_policy_detail":
         return ok({ "Writing agent": "Fixture Writer", "Issue date": "12/20/2026", "Beneficiary (Galaxy)": "Fixture Beneficiary", "Scheduled draft day (Galaxy)": 12, "Bank account (Galaxy)": "Ending in 1234", "Client recording call ID": "fixture-call" });
@@ -201,9 +201,15 @@ describe("Lead Manager pools", () => {
     fireEvent.click(screen.getByRole("link", { name: "Combined Calls" }));
     expect(await screen.findByText("Fixture Active")).toBeVisible();
     expect(screen.getByText("12/15/2026")).toBeVisible();
+    expect(screen.getByText("$84.12")).toBeVisible();
+    expect(screen.getByText("$1,009.44")).toBeVisible();
+    expect(screen.queryByText("$99.99")).toBeNull();
+    const pendingRow = screen.getByText("Fixture Pending").closest("li")!;
+    expect(within(pendingRow).getAllByText("Unavailable", { exact: true })).toHaveLength(3);
+    expect(screen.getByText("0 policy call links opened this session")).toBeVisible();
     expect(screen.getByRole("link", { name: /Call .*0100/ })).toHaveAttribute("href", expect.stringContaining("16025550100"));
     expect(db.calls.some(call => call.fn === "combined_service_policy_detail")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Policy details" }));
+    fireEvent.click(within(screen.getByText("Fixture Active").closest("li")!).getByRole("button", { name: "Policy details" }));
     expect(await screen.findByText("Fixture Writer")).toBeVisible();
     expect(screen.getByText("Fixture Beneficiary")).toBeVisible();
     expect(screen.getByText("Ending in 1234")).toBeVisible();

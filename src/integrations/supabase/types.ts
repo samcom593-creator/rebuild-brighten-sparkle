@@ -207941,6 +207941,7 @@ export type Database = {
       }
     }
     Functions: {
+      combined_service_call_list: { Args: never; Returns: Json }
       lead_manager_contact_inventory: {
         Args: never
         Returns: {

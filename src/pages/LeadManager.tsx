@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
+import { CombinedServiceCalls } from "@/components/leads/CombinedServiceCalls";
 import { LeadContactInventory } from "@/components/leads/LeadContactInventory";
 import { AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { AgentDropBrief } from "@/components/leads/AgentDropBrief";
@@ -399,14 +400,15 @@ const LEAD_VIEWS = [
   { value: "access", label: "Access" },
   { value: "history", label: "History" },
   { value: "inventory", label: "Inventory" },
+  { value: "combined-calls", label: "Combined Calls" },
 ] as const;
 
 export default function LeadManager() {
   const { isAdmin } = useAuth();
   const [params] = useSearchParams();
   const requestedView = params.get("view");
-  const view = LEAD_VIEWS.find((item) => item.value === requestedView)?.value ?? "assign";
-  const views = LEAD_VIEWS.filter((item) => item.value !== "access" || isAdmin);
+  const views = LEAD_VIEWS.filter((item) => isAdmin || (item.value !== "access" && item.value !== "combined-calls"));
+  const view = views.find((item) => item.value === requestedView)?.value ?? "assign";
   const renderWorkspace = view === "assign" || view === "history";
 
   return (
@@ -421,6 +423,7 @@ export default function LeadManager() {
       {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
       {view === "access" && <AccessSwitchboard initialFilter="on" />}
+      {view === "combined-calls" && <CombinedServiceCalls />}
       {view === "inventory" && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
@@ -466,6 +469,7 @@ function LeadWorkQueue({ section }: { section: string | null }) {
 }
 
 function LeadAssignmentWorkspace({ history }: { history: boolean }) {
+  const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [pool, setPool] = useState<PoolKey>("marketing");
 
@@ -585,6 +589,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
 
   const filters = useMemo(() => {
     const f: Record<string, unknown> = { ...workFilterParams(workFilters), sort };
+    if (workFilters.policyStanding === "current_client" && !workFilters.hold) f.hold = "current_client";
     if (tiers.size) f.tiers = Array.from(tiers);
     if (flags.size) f.require_flags = Array.from(flags);
     // Every pool carries a state and an age now (MP-LEAD-MANAGER-RM): the dialer pool from the
@@ -686,7 +691,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
   }).filter((family) => family.names.length > 0);
   const familyOn = (names: string[]) => pool === "dialer" && campaigns.size === names.length && names.every((name) => campaigns.has(name));
   const pickFamily = (names: string[]) => { selectPool("dialer"); setCampaigns(new Set(names)); };
-  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); };
+  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); setSort("tier"); };
   const facets = facetsQuery.data ?? { states: [], no_state: 0, campaigns: [] };
   const toggleIn = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (k: string) =>
     setter((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -1051,6 +1056,19 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
               Departed agents only
             </label>
           </div>}
+          <div className="grid items-end gap-3 sm:grid-cols-3">
+            <LeadFilterSelect label="Policy standing" value={workFilters.policyStanding}
+              onChange={value => setWorkFilters(previous => ({ ...previous, policyStanding: value }))}>
+              <option value="">All policy standings</option>
+              <option value="current_client">Existing client on file</option>
+              <option value="unverified">No verified policy match</option>
+              <option value="lapsing">Lapsed in book</option>
+              <option value="gone">Other out of force</option>
+            </LeadFilterSelect>
+            {showPosCarriers && isAdmin && <Button asChild variant="outline" className="h-11">
+              <Link to={`${LEAD_MANAGER_PATH}?view=combined-calls`}>Open Combined Calls</Link>
+            </Button>}
+          </div>
           <div className="space-y-2">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Tier</Label>
             <div className="flex flex-wrap gap-2">
@@ -1157,17 +1175,20 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           )}
           {/* STAT TILES */}
           {shouldPreview && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <StatTile label="Matching records" value={countValue("matching")} />
             <StatTile label="Ready to drop" value={countValue("total")} accent />
             <StatTile label="Lead age under 9 months" value={countValue("under_9mo")} warn={!!counts?.under_9mo} />
             <StatTile label="Held: Do-Not-Call" value={countValue("dnc_excluded")} />
             <StatTile label="Held: existing client" value={countValue("client_excluded")} />
-            <StatTile label="Held: assigned" value={countValue("in_bundle_excluded")} />
+            <StatTile label="Held: already assigned" value={countValue("in_bundle_excluded")} />
             <StatTile label="Held: distributed" value={countValue("resold_excluded")} />
             <StatTile label="Held: import review" value={countValue("review_excluded")} />
           </div>}
           {shouldPreview && !previewCurrent && filterProblems.length === 0 && !countsQuery.isError && <p role="status" className="text-sm text-muted-foreground">Updating the matching leads preview…</p>}
           {previewCurrent && counts?.total === 0 && <div className="rounded-lg border border-dashed border-border p-4 text-sm">
-            <p className="font-medium">No assignable leads match these filters.</p><p className="mt-1 text-muted-foreground">Broaden the filters or inspect the hold totals above.</p>
+            {workFilters.policyStanding === "current_client" && (counts.client_excluded ?? 0) > 0
+              ? <p>Existing clients are held from lead drops. Use Combined Calls for policy servicing.</p>
+              : <><p className="font-medium">No assignable leads match these filters.</p><p className="mt-1 text-muted-foreground">Broaden the filters or inspect the hold totals above.</p></>}
             {filterCount > 0 && <Button type="button" variant="outline" className="mt-3 h-11" onClick={resetFilters}>Clear pool filters</Button>}
           </div>}
           {shouldPreview && countsQuery.isError && <QueryState status="error" label="matching leads" error={countsQuery.error} onRetry={() => void countsQuery.refetch()} compact />}
@@ -1862,7 +1883,6 @@ function WorkFilterControls({ value, onChange }: { value: LeadWorkFilters; onCha
   const choices: Array<[keyof LeadWorkFilters, string, ReadonlyArray<readonly [string, string]>]> = [
     ["outcome", "Last outcome", OUTCOME_OPTIONS],
     ["sourceType", "Source type", [["CHUBB leads", "CHUBB leads"], ["pos", "Purchased POS"], ["mortgage", "Mortgage"], ["readymode", "ReadyMode"]]],
-    ["policyStanding", "Policy standing", [["unverified", "Unverified"], ["current_client", "Existing client match"], ["lapsing", "Lapsed in book"], ["gone", "Other out of force"]]],
     ["hold", "Hold reason", [["ready", "Ready to assign"], ["true_dnc", "Do not call"], ["current_client", "Existing client"], ["assigned", "Already assigned"], ["resold", "Previously distributed"], ["review", "Import review"]]],
   ];
   return (

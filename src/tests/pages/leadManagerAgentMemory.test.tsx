@@ -233,7 +233,7 @@ describe("Lead Manager remembers each agent", () => {
     await recent();
     fireEvent.click(screen.getByRole("combobox", { name: /Pick an agent/ }));
     fireEvent.change(screen.getByPlaceholderText("Search all agents…"), { target: { value: "KY" } });
-    await waitFor(() => expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Myles BenavidesKY, SC, IL"]));
+    await waitFor(() => expect(within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent)).toEqual(["Myles BenavidesKY, SC, IL"]));
   });
 
   it("still drops by hand when the memory cannot be read, and says so", async () => {

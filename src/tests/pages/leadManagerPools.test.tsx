@@ -199,7 +199,7 @@ describe("Lead Manager pools", () => {
     expect(await screen.findByText("Fixture Active")).toBeVisible();
     expect(screen.getByText("12/15/2026")).toBeVisible();
     expect(screen.getByRole("link", { name: /Call .*0100/ })).toHaveAttribute("href", expect.stringContaining("16025550100"));
-    fireEvent.click(screen.getByRole("button", { name: "Lapsed (1)", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Lapsed (1)" }));
     expect(screen.getByText("Fixture Held")).toBeVisible();
     expect(screen.getByText("Do not call")).toBeVisible();
     expect(screen.queryByRole("link", { name: /Call .*0100/ })).toBeNull();

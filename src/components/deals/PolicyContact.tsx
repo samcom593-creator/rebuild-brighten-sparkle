@@ -1,0 +1,144 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref, nationalDigits } from "@/lib/phone";
+
+export function policyDateOrder(a: string | null, b: string | null, oldest: boolean) {
+  const x = Date.parse(a ?? ""), y = Date.parse(b ?? "");
+  if (!Number.isFinite(x)) return Number.isFinite(y) ? 1 : 0;
+  if (!Number.isFinite(y)) return -1;
+  return oldest ? x - y : y - x;
+}
+
+export function SoldOrder({ oldest, change }: { oldest: boolean; change: (v: boolean) => void }) {
+  return <select aria-label="Sort by sale date" className="min-h-11 rounded-md border bg-background px-3 text-sm"
+    value={oldest ? "old" : "new"} onChange={e => change(e.target.value === "old")}>
+    <option value="new">Newest first · sold</option><option value="old">Oldest first · sold</option>
+  </select>;
+}
+
+type Contact = { phone?: string | null; email?: string | null; name?: string; address?: string | null; blocked?: boolean };
+
+export function ContactLinks({ phone, email, name, address, blocked }: Contact) {
+  const call = nationalDigits(phone) ? phoneHref(phone) : null;
+  const sms = call && smsHref(phone);
+  const mail = email && /^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(email) ? email : null;
+  return <div className="min-w-0 space-y-1 break-words rounded-lg border bg-muted/30 p-3 text-sm">
+    {name && <p className="font-semibold">{name}</p>}
+    {call ? <div className="flex flex-wrap items-center gap-x-4">
+      <a className="py-2 font-semibold underline" href={call} {...contactLinkProps(call)}>Call {formatPhoneDisplay(phone)}</a>
+      {sms && <a className="py-2 underline" href={sms} {...contactLinkProps(sms)}>Text</a>}
+    </div> : <p>Phone unavailable</p>}
+    {mail && !blocked ? <a className="block break-all py-2 underline" href={'mailto:' + mail}>{mail}</a>
+      : <p>{blocked ? "Do not email" : "Email unavailable"}</p>}
+    {address && <p>{address}</p>}
+  </div>;
+}
+
+// Read only on expansion, using the signed-in viewer's row permissions.
+export async function carrierContact(key: string): Promise<Contact> {
+  const split = key.indexOf(":");
+  if (split < 1) throw new Error("Invalid policy reference");
+  const carrier = key.slice(0, split);
+  const { data: row, error } = await supabase.from("carrier_book_policies")
+    .select("site_deal_id,site_match,policy_number,agent_id")
+    .eq("carrier", carrier).eq("policy_key", key.slice(split + 1)).maybeSingle();
+  if (error || !row) throw new Error("Policy unavailable");
+  const contact: Contact = {};
+  if (row.site_deal_id && row.site_match === "policy_number" && row.policy_number) {
+    const { data, error } = await supabase.from("deals")
+      .select("client_first_name,client_last_name,client_phone,pipeline_client_id,policy_number")
+      .eq("id", row.site_deal_id).maybeSingle();
+    if (error) throw error;
+    if (data && data.policy_number?.trim().toUpperCase() === row.policy_number.trim().toUpperCase()) {
+      contact.name = [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
+      contact.phone = data.client_phone;
+      if (data.pipeline_client_id) {
+        const client = await supabase.from("agentlink_clients").select("phone,email,do_not_email")
+          .eq("insuracloud_pipeline_client_id", data.pipeline_client_id).maybeSingle();
+        if (client.data) {
+          contact.phone ||= client.data.phone;
+          contact.email = client.data.email;
+          contact.blocked = Boolean(client.data.do_not_email);
+        }
+      }
+    }
+  }
+  if (carrier === "Ethos" && row.agent_id && row.policy_number) {
+    const { data } = await supabase.from("ethos_book_policies")
+      .select("client_phone,client_email,client_address,client_first_name,client_last_name")
+      .eq("owner_agent_id", row.agent_id).eq("policy_number", row.policy_number).maybeSingle();
+    if (data) {
+      contact.phone ||= data.client_phone;
+      contact.email ||= data.client_email;
+      contact.address = data.client_address;
+      contact.name ||= [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
+    }
+  }
+  return contact;
+}
+
+function ContactDetail({ policyKey }: { policyKey: string }) {
+  const { user } = useAuth();
+  const query = useQuery({ queryKey: ["policy-contact", user?.id, policyKey], enabled: !!user?.id,
+    queryFn: () => carrierContact(policyKey), gcTime: 0, retry: false });
+  if (query.isError) return <button type="button" className="underline" onClick={() => void query.refetch()}>Contact lookup failed. Retry</button>;
+  return query.data ? <ContactLinks {...query.data} /> : <p role="status">Loading contact…</p>;
+}
+
+export function PolicyContact({ policyKey, children }: { policyKey: string; children?: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" aria-label={(open ? "Hide" : "Show") + " client contact for " + policyKey} className="block min-h-11 w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {children}
+      <span className="block py-1 text-sm font-medium text-primary underline">{open ? "Hide contact" : "Client contact"}</span>
+    </button>
+    {open && <ContactDetail policyKey={policyKey} />}
+  </>;
+}
+
+// Failed first payments often never enter the issued-policy imports.
+export function FailedPremiums() {
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [oldest, setOldest] = useState(false);
+  const [term, setTerm] = useState("");
+  const query = useQuery({
+    queryKey: ["initial-premium-failures", user?.id], enabled: open && !!user?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("carrier_book_policies")
+        .select("carrier,policy_key,policy_number,client_name,agent_name,product,monthly_premium,sold_on")
+        .eq("status_raw", "UNISSUED_INITIAL_PREMIUM_FAILED")
+        .order("sold_on", { ascending: false, nullsFirst: false });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const rows = (query.data ?? []).filter(p => [p.agent_name, p.client_name, p.policy_number]
+    .some(v => v?.toLowerCase().includes(term.trim().toLowerCase())) || !term.trim())
+    .sort((a, b) => policyDateOrder(a.sold_on, b.sold_on, oldest));
+  return <details className="rounded-xl border p-4" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="cursor-pointer font-semibold">Initial premium failed</summary>
+    {open && <div className="mt-3 space-y-3 text-sm">
+      <p>Unissued policies from carrier records. A failed payment alone does not confirm a chargeback.</p>
+      <div className="flex flex-wrap gap-2">
+        <input className="min-h-11 min-w-0 flex-auto rounded-md border bg-background px-3" aria-label="Search failed premiums"
+          placeholder="Agent, client or policy number" value={term} onChange={event => setTerm(event.target.value)} />
+        <SoldOrder oldest={oldest} change={setOldest} />
+      </div>
+      {query.isError ? <button onClick={() => void query.refetch()}>Lookup failed. Retry</button>
+        : query.isPending ? <p role="status">Loading policies…</p> : !rows.length ? <p>No matching policies.</p>
+        : <ul className="max-h-96 divide-y overflow-y-auto">{rows.map(p => {
+          const key = p.carrier + ":" + p.policy_key;
+          return <li key={key} className="py-2">
+            <PolicyContact policyKey={key}>
+              <span className="block font-semibold">{p.client_name} · {p.carrier} {p.policy_number}</span>
+              <span className="block">{p.agent_name} · Sold {p.sold_on ?? "date unknown"}</span>
+              <span>{p.product}{p.monthly_premium != null && " · $" + Number(p.monthly_premium).toFixed(2) + "/mo"}</span>
+            </PolicyContact>
+          </li>;
+        })}</ul>}
+    </div>}
+  </details>;
+}

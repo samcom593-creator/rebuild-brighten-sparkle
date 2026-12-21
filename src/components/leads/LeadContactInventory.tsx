@@ -37,7 +37,7 @@ export function LeadContactInventory() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Contact inventory</h2>
-          {contacts.data && <p className="text-sm text-muted-foreground">{rows.length.toLocaleString()} contacts</p>}
+          {contacts.data && <p className="text-sm text-muted-foreground">{rows.length.toLocaleString()} {rows.length === 1 ? "contact" : "contacts"}</p>}
         </div>
         <input aria-label="Search inventory contacts" type="search" placeholder="Name, phone or email"
           className="h-11 w-full rounded-md border bg-background px-3 text-sm sm:w-64"

@@ -31,6 +31,8 @@ vi.mock("@/integrations/supabase/client", () => {
     db.calls.push({ fn, args: args ?? {} });
     const ok = (data: unknown) => Promise.resolve({ data, error: null });
     switch (fn) {
+      case "lead_manager_contact_inventory":
+        return ok([{ contact_key: "contact-1", first_name: "Fixture", last_name: "Client", phone: "5555550100", email: null, city: null, state: null, sources: ["Combined book"], policy_number: "HIDDEN", annual_premium: 88 }]);
       case "lead_pool_tiles":
         return ok({ marketing: { total: 195000, by_tier: { A: 70000, B: 39000, C: 65000, D: 20000 } }, dialer: { total: 380000, by_tier: { pos: 427, A: 1300, B: 430, F: 220000, C: 120000, D: 38000 } }, rewrite: { total: 213, by_tier: { S: 157 } }, winback: { total: 190, by_tier: { A: 62 } } });
       case "lead_pool_counts":
@@ -358,11 +360,16 @@ describe("Lead Manager pools", () => {
     expect(db.preview).not.toHaveBeenCalled();
   });
 
-  it("gives an admin a contextual route to policy review leads", async () => {
+  it("shows admins searchable contact information without policy details", async () => {
     db.isAdmin = true;
     renderPage();
     fireEvent.click(screen.getByRole("link", { name: "Inventory" }));
-    expect(await screen.findByRole("link", { name: "Policy review leads" })).toHaveAttribute("href", "/admin/policy-leads");
+    expect(await screen.findByText("Fixture Client")).toBeVisible();
+    expect(screen.getByText("1 contact")).toBeVisible();
+    expect(screen.queryByText(/HIDDEN|annual premium|face amount/i)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Policy review leads" })).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search inventory contacts" }), { target: { value: "missing" } });
+    expect(screen.getByText("No matching contacts.")).toBeVisible();
   });
 
   it("blocks assignment for invalid ranges and restores the default preview with Reset filters", async () => {

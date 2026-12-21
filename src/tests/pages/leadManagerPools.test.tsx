@@ -33,9 +33,12 @@ vi.mock("@/integrations/supabase/client", () => {
     switch (fn) {
       case "combined_service_call_list":
         return ok([
-          { key: "P-1", name: "Fixture Active", status: "In-Force", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026" },
-          { key: "P-2", name: "Fixture Held", status: "Lapsed", phone: null, doNotCall: true, asOf: "2026-12-21" },
+          { key: "P-1", name: "Fixture Active", status: "In-Force", source: "carrier", product: "Fixture Product", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026", canViewDetails: true },
+          { key: "P-2", name: "Fixture Held", status: "Lapsed", source: "carrier", phone: null, doNotCall: true, asOf: "2026-12-21" },
+          { key: "P-3", name: "Fixture Pending", status: "Issued, Not Paid", source: "galaxy", phone: null, asOf: "2026-12-21" },
         ]);
+      case "combined_service_policy_detail":
+        return ok({ "Writing agent": "Fixture Writer", "Issue date": "12/20/2026" });
       case "lead_manager_contact_inventory":
         return ok([{ contact_key: "contact-1", first_name: "Fixture", last_name: "Client", phone: "5555550100", email: null, city: null, state: null, sources: ["Combined book"], policy_number: "HIDDEN", annual_premium: 88 }]);
       case "lead_pool_tiles":
@@ -199,10 +202,18 @@ describe("Lead Manager pools", () => {
     expect(await screen.findByText("Fixture Active")).toBeVisible();
     expect(screen.getByText("12/15/2026")).toBeVisible();
     expect(screen.getByRole("link", { name: /Call .*0100/ })).toHaveAttribute("href", expect.stringContaining("16025550100"));
+    expect(db.calls.some(call => call.fn === "combined_service_policy_detail")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Policy details" }));
+    expect(await screen.findByText("Fixture Writer")).toBeVisible();
+    expect(db.calls).toContainEqual({ fn: "combined_service_policy_detail", args: { p_policy_number: "P-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Lapsed (1)" }));
     expect(screen.getByText("Fixture Held")).toBeVisible();
     expect(screen.getByText("Do not call")).toBeVisible();
     expect(screen.queryByRole("link", { name: /Call .*0100/ })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Record source" }), { target: { value: "galaxy" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Policy status" }), { target: { value: "Issued, Not Paid" } });
+    expect(screen.getByText("Fixture Pending")).toBeVisible();
+    expect(screen.queryByText("Fixture Held")).toBeNull();
   });
 
   it("shows definitions on demand for the pool on screen", async () => {

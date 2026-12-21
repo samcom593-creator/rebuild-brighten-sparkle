@@ -396,11 +396,11 @@ type Report = "Recent drops" | "Top closers" | "Call recordings";
 const LEAD_MANAGER_PATH = "/dashboard/lead-manager";
 const LEAD_VIEWS = [
   { value: "assign", label: "Drop leads" },
+  { value: "combined-calls", label: "Combined Calls" },
   { value: "work", label: "Follow-up" },
   { value: "access", label: "Access" },
   { value: "history", label: "History" },
   { value: "inventory", label: "Inventory" },
-  { value: "combined-calls", label: "Combined Calls" },
 ] as const;
 
 export default function LeadManager() {

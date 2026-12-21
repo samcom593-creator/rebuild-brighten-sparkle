@@ -1,3 +1,4 @@
+import { dialerQuery, dialerReadGuard } from "@/lib/dialerReadGuard";
 import { dialerStateName } from "@/lib/galaxyDialer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PhoneIncoming, PhoneCall, X } from "lucide-react";
@@ -64,9 +65,7 @@ export default function GalaxyMergeAskListener({ userId }: { userId: string }) {
   const answered = useRef(new Set<string>());
   const joinRef = useRef<HTMLButtonElement>(null);
 
-  const read = useCallback(async () => {
-    const { data, error } = await db.rpc("galaxy_my_dialer_merge_asks");
-    if (error) return;
+  const receive = useCallback((data: unknown) => {
     const open = ((data as MergeAsk[] | null) ?? []).filter((a) => !answered.current.has(a.id));
     setShown((cur) => {
       if (cur && cur.phase !== "ask") return cur;                    // a joined or failed note stays until it closes itself
@@ -76,21 +75,28 @@ export default function GalaxyMergeAskListener({ userId }: { userId: string }) {
   }, []);
 
   useEffect(() => {
-    void read();
+    const guard = dialerReadGuard(
+      signal => dialerQuery("galaxy_my_dialer_merge_asks", signal),
+      receive,
+      () => undefined,
+      7000,
+    );
+    void guard.read();
     const channel = supabase
       .channel(`merge-asks-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "dialer_merge_asks", filter: `to_user=eq.${userId}` }, () => { void read(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "dialer_merge_asks", filter: `to_user=eq.${userId}` }, () => { void guard.read(true); })
       .subscribe();
     // The live channel can miss a beat (sleep, reconnect): read again when the tab comes back, and every 30 seconds.
-    const onVisible = () => { if (document.visibilityState === "visible") void read(); };
+    const onVisible = () => { if (document.visibilityState === "visible") void guard.read(); };
     document.addEventListener("visibilitychange", onVisible);
-    const t = window.setInterval(() => { if (document.visibilityState === "visible") void read(); }, 30_000);
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void guard.read(); }, 30_000);
     return () => {
+      guard.stop();
       void supabase.removeChannel(channel);
       document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(t);
     };
-  }, [userId, read]);
+  }, [userId, receive]);
 
   const asking = shown?.phase === "ask";
   useEffect(() => {

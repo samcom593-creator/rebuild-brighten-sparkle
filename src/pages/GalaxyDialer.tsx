@@ -21,7 +21,6 @@ import { useAssignedDialQueue, assignedQueueFor } from "@/lib/assignedDialQueue"
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadCallFirst, loadDialerSession, loadMyDialerLeads, loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
 import {
-  campaignLabel,
   leadsNote,
   probeDialer, policyholderRows,
   LEAD_TYPES,
@@ -175,7 +174,7 @@ export default function GalaxyDialer() {
       <b>POS · Policyholders</b>
     </button>
   );
-  const note = pos ? null : leadsNote(leads.data, chosen, showInventory);
+  const note = pos ? null : leadsNote(leads.data, chosen);
   const ownerTestSeat = isAdmin && campaigns.length === 1 && campaigns[0] === "GXTEST";
 
   const startCurrentLine = async () => {
@@ -223,7 +222,7 @@ export default function GalaxyDialer() {
         {live ? null : <GalaxyLogo className="h-8 w-auto shrink-0" alt="Galaxy Financial" />}
         <h1 className="galaxy-dialer__title">Galaxy <span>Dialer</span></h1>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {pos ? "POS · Policyholders" : campaignLabel(chosen)}</span> : null}
+          {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />{pos ? "POS · Policyholders" : "On the phones"}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
           <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
           <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(true); setFixOpen((o) => !(o && audioFirst)); }} aria-expanded={fixOpen && audioFirst}><Headphones className="size-3.5" aria-hidden />Headset</button>
@@ -325,9 +324,9 @@ export default function GalaxyDialer() {
           <>
             <p className={reach === "ok" ? "galaxy-dialer__pill galaxy-dialer__pill--live" : "galaxy-dialer__pill"}>
               {reach === "ok" ? <i aria-hidden /> : null}
-              {reach === "ok" ? "Line ready" : "Connecting"}{!pos && campaigns.length === 1 ? ` · ${campaignLabel(chosen)}` : ""}
+              {reach === "ok" ? "Line ready" : "Connecting"}
             </p>
-            <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
+            <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Ready to dial?</p>
             <p className="galaxy-dialer__sub">{data.referral_only ? "Referral calls only. Use Flip deal to send the client to a contracted writer." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
             {data.referral_only && <Link className="galaxy-dialer__calls-link" to="/dashboard/agent-pipeline">Open My Pipeline to flip a deal</Link>}
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
@@ -362,24 +361,6 @@ export default function GalaxyDialer() {
                     })}
                     {posButton}
                   </div>
-                  {!pos && <p className="galaxy-dialer__states">Galaxy chooses the state automatically using pickup rates and available leads.</p>}
-                </div>
-              ) : null}
-              {!isAdmin && pool ? (
-                <div className="space-y-1 text-left">
-                  {/* Sam, 2026-12-10: "I pick their leads, not them". The office sets the lines; the agent starts on the one with the most ready. */}
-                  <p className="galaxy-dialer__label">Your lines, set by the office</p>
-                  <ul className="galaxy-dialer__types galaxy-dialer__types--set" aria-label="Lines you are on">
-                    {[...campaigns].sort((x, y) => (x === chosen ? -1 : y === chosen ? 1 : 0)).slice(0, 8).map((id) => {
-                      const row = leadRows.find((c) => c.id === id);
-                      return (
-                        <li key={id} className={`galaxy-dialer__type${id === chosen ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
-                          <b>{campaignLabel(id)}</b>{row ? <small>{row.on ? (id === chosen ? "dialing this" : "on") : "off"}</small> : null}
-                        </li>
-                      );
-                    })}
-                    {campaigns.length > 8 ? <li className="galaxy-dialer__type"><b>+{campaigns.length - 8} more</b></li> : null}
-                  </ul>
                 </div>
               ) : null}
               <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || (pos && (!posCount || queue.isError))} onClick={() => void startCurrentLine()}>

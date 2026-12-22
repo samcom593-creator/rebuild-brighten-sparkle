@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LEAD_TYPES, campaignLabel, sendDialerCommand } from "@/lib/galaxyDialer";
+import { LEAD_TYPES, sendDialerCommand } from "@/lib/galaxyDialer";
 import { loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
 import { assignedQueueFor, useAssignedDialQueue } from "@/lib/assignedDialQueue";
 import { useDialerEngine, type DialerRun } from "@/lib/galaxyDialerEngine";
@@ -53,7 +53,7 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
     const st = useDialerEngine.getState();
     const stateMove = isStatePool(move.from) && isStatePool(move.to);
     if (move.asked && status === "paused" && !move.resume) {
-      st.setMoveNote(`You are on ${campaignLabel(move.to)}. Press Start calling when you are ready.`);
+      st.setMoveNote(`Press Start calling when you are ready.`);
       return;
     }
     if ((!move.asked && lineType(move.to) !== "VET" && !stateMove) || status !== "paused" || !initialLoginPause ||
@@ -63,7 +63,7 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
     void sendDialerCommand(line, { fn: "resume" }).then(sent => {
       const latest = useDialerEngine.getState();
       if (!sent && latest.run?.round === move.round && latest.manualControlVersion === move.manualControlVersion) {
-        latest.setMoveNote(`Signed in to ${campaignLabel(move.to)}. Press Start calling to resume.`);
+        latest.setMoveNote(`Press Start calling to resume.`);
       }
     });
   }, [on, line, run, status, initialLoginPause]);
@@ -97,11 +97,11 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
       const s = useDialerEngine.getState();
       if (s.run?.round !== run.round || s.manualControlVersion !== move.manualControlVersion || SIGNED_IN.has(s.callStatus ?? "")) return;
       if (s.callStatus !== "offline" && s.callStatus !== "problem") {
-        s.setMoveNote(`Waiting for ${campaignLabel(move.to)} to confirm your sign-in.`);
+        s.setMoveNote(`Confirming your sign-in.`);
         return;
       }
       refused.current = [...refused.current, move.to];
-      s.setMoveNote(`${campaignLabel(move.to)} would not open for you, so you are back on ${campaignLabel(move.from)}.`);
+      s.setMoveNote(`Could not connect. Returning to your previous line.`);
       s.start(run.userId, move.from);
     }, SIGN_IN_MS);
     return () => window.clearTimeout(t);
@@ -114,7 +114,7 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
     const st = useDialerEngine.getState();
     if (ask === lineType(campaign)) { st.askType(null); return; }
     if ((status !== "ready" && status !== "paused") || (!fresh && !noPulse)) return;
-    const stay = `Staying on ${campaignLabel(campaign)}.`;
+    const stay = `Staying on your current line.`;
     if (noPulse || !fresh?.ok) {
       st.askType(null);
       st.setMoveNote(`Couldn't check your lines just now. ${stay} Tap it again in a minute.`);
@@ -128,7 +128,7 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
     }
     const move: Move = { round: run.round, from: campaign, to, manualControlVersion: st.manualControlVersion, asked: true, resume: status === "ready" && !st.manualPause };
     leaving.current = move;
-    st.setMoveNote(`Switching to ${campaignLabel(to)}.`);
+    st.setMoveNote(`Switching lead type.`);
     const drop = () => {
       if (leaving.current !== move) return;
       leaving.current = null;
@@ -161,12 +161,12 @@ export function useQuietLineMover(run: DialerRun | null, line: { login: string; 
       const request = { round: run.round, from: campaign, to: next, manualControlVersion: st.manualControlVersion };
       leaving.current = request;
       tried.current = [...tried.current, campaign];
-      st.setMoveNote(`Checking into ${campaignLabel(next)} after ${Math.floor((now - readySince) / 1000)} seconds on Ready.`);
+      st.setMoveNote(`Switching lines automatically.`);
       void sendDialerCommand(line, { fn: "logout" }).then(sent => {
         if (!sent && leaving.current === request) {
           leaving.current = null;
           refused.current = [...refused.current, next];
-          st.setMoveNote(`Couldn't switch lines. Staying on ${campaignLabel(campaign)}.`);
+          st.setMoveNote(`Couldn't switch lines. Staying on your current line.`);
         }
       });
     }, TICK_MS);

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
-import { campaignLabel } from "@/lib/galaxyDialer";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { PULSE_LABEL, QUIET_MOVE_MS, pulseSummary, quietFor, readySinceOf, voicemailSummary } from "@/lib/galaxyDialPulse";
 import "@/styles/galaxy-dialer-more.css";
@@ -40,10 +39,11 @@ export function GalaxyDialPulse({ campaign, showCounts = false, noCallable = fal
     : activeMoveNote
     ? moveNote.text
     : stuck
-      ? `You’ve been ready for 30 seconds on ${campaignLabel(campaign)}. You’re still in line for the next call.`
+      ? `Still dialing. Stay ready for the next call.`
       : quiet !== null && quiet > 180
         ? "Nothing dialed in the last 3 minutes. If you are on Ready, tap Fix my dialer."
         : "The dialer screens for voicemail and routes the next available call to you.";
+  if (status === "incall" || status === "dispo" || status === "dead") return null;
   return (
     <div className="gpl" role="status" aria-live="polite">
       <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{summary}</p>

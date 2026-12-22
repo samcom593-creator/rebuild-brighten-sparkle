@@ -587,3 +587,22 @@ p.gsv__cue { padding-left: 0.75rem; border-left: 2px solid rgb(255 255 255 / 0.1
 @container (max-width: 375px) {
   .gcs .gcs__person .gcs__tiles { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The stage gets the remaining viewport after the actual toolbar wraps. */
+.galaxy-dialer--live {
+  height: var(--gd-fill, 80dvh);
+  min-height: 0;
+  overflow-y: auto;
+}
+.galaxy-dialer--live.galaxy-dialer--full { height: 100dvh; max-height: 100dvh; }
+.galaxy-dialer--live > :not(.galaxy-dialer__stage) { flex-shrink: 0; }
+.galaxy-dialer--live .galaxy-dialer__stage { height: auto; flex: 1 0 0; min-height: min(19rem, 55dvh); }
+.gde--page .galaxy-dialer__frame { width: 100%; height: 100%; min-height: 0; }
+.gde--page .gcs__call { min-width: 0; }
+.gde--page .gcs__person .gcs__row { max-height: 40%; overflow-y: auto; }
+@media (max-width: 1023px), (max-height: 760px) {
+  .galaxy-dialer--live .galaxy-dialer__bar { padding: 0.35rem 0.5rem; gap: 0.35rem; }
+  .galaxy-dialer--live .galaxy-dialer__title,
+  .galaxy-dialer--live .galaxy-dialer__pill--live { display: none; }
+  .galaxy-dialer--live .galaxy-dialer__bar > div { margin-inline: auto; justify-content: center; gap: 0.35rem; }
+}

@@ -640,21 +640,12 @@ export type LeadsNote = { empty: boolean; text: string; heading?: string };
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-/**
- * What to tell someone about the leads in the campaign they picked. Null while the count is unknown or too old to trust.
- * Sam 12-12: "dont show lead counts to agents". Only the owner (`showCounts`) sees numbers; agents get the same
- * meaning in words.
- */
-export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string, showCounts = false): LeadsNote | null {
-  if (!leads || !leads.ok || !leads.fresh) return null;
-  const row = leads.campaigns.find((c) => c.id === campaign);
-  if (!row) return null;
-  const where = campaignLabel(campaign);
-  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another lead type.` };
-  if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
-  if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
-  const loaded = showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead is" : "leads are"} loaded` : "Leads are loaded";
-  return { empty: true, heading: "Leads loaded · none callable yet", text: `${loaded} in ${where}. None can be dialed right now. Check local calling hours or your other assigned queues.` };
+/** Only surface actionable problems. Inventory belongs in the owner tools. */
+export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string): LeadsNote | null {
+  if (!leads?.ok || !leads.fresh) return null;
+  const row = leads.campaigns.find(c => c.id === campaign);
+  if (!row || (row.on && row.ready > 0)) return null;
+  return { empty: true, heading: "No calls available", text: "Try another lead type or wait for availability." };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };

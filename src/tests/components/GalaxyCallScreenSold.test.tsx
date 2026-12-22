@@ -196,3 +196,17 @@ it("filters the POS queue without resuming the underlying line", async () => {
     act(() => useDialerEngine.getState().restart());
   }
 });
+
+it("hides and restores the script without interrupting the call or losing contact data", async () => {
+  fx.card = { lead: { email: "client@example.org" } };
+  const m = mount();
+  m.step("incall", "t1", Date.now());
+  await act(async () => { vi.advanceTimersByTime(600); });
+  fireEvent.click(screen.getByRole("button", { name: "Hide script" }));
+  expect(screen.queryByLabelText("Call script")).toBeNull();
+  expect(await screen.findByText("client@example.org")).toBeVisible();
+  expect(screen.getByText("Date of birth")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show script" }));
+  expect(screen.getByLabelText("Call script")).toBeVisible();
+  expect(fx.sent).toEqual([]);
+});

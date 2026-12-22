@@ -549,3 +549,29 @@ p.gsv__cue { padding-left: 0.75rem; border-left: 2px solid rgb(255 255 255 / 0.1
 @keyframes grs-pop { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .grs__flash { animation: none; } .grs__bar i, .gcs__stepbar i { transition: none; } }
 @media (max-width: 640px) { .gsv__say, .gsv__branch p { font-size: 1.05rem; } .grs__stats dd { font-size: 1.3rem; } }
+
+/* Size the call card against its actual panel, including split windows. */
+.gcs .gcs__call--focus { grid-template-columns: minmax(0, 1fr); }
+.gcs .gcs__person { min-width: 0; container-type: inline-size; }
+.gcs .gcs__live { flex-wrap: wrap; }
+.gcs .gcs__toggle-script {
+  border: 1px solid currentColor; border-radius: 0.65rem; padding: 0.45rem 0.8rem;
+  color: inherit; font-size: 0.92rem; font-weight: 800; letter-spacing: normal;
+  text-transform: none; line-height: 1.3; min-height: 40px;
+}
+.gcs .gcs__personscroll > * { flex-shrink: 0; }
+.gcs .gcs__tile dt { font-size: 0.78rem; color: rgb(255 255 255 / 0.85); }
+.gcs .gcs__tile dd.gcs__tile-small { font-size: 1.13rem; line-height: 1.3; }
+.gcs .gcs__known p { font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+@container (min-width: 520px) {
+  .gcs .gcs__tiles { grid-template-columns: 0.7fr 1.25fr 1fr; }
+}
+@container (max-width: 650px) {
+  .gcs .gcs__person .gcs__personscroll { padding: 0.75rem; gap: 0.55rem; }
+  .gcs .gcs__person .gcs__row { padding: 0.55rem; gap: 0.45rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn { padding: 0.6rem 0.75rem; font-size: 0.95rem; }
+  .gcs .gcs__timer { font-size: 1.25rem; }
+  .gcs .gcs__name { font-size: 1.85rem; line-height: 1.08; }
+  .gcs .gcs__number { font-size: 1.45rem; margin: 0; }
+  .gcs .gcs__tile { padding: 0.5rem; }
+}

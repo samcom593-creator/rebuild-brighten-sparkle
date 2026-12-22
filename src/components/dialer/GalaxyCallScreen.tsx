@@ -188,6 +188,14 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [soldOpen, setSoldOpen] = useState<string | null>(null);
   // Sold on a call shorter than 30 seconds asks first (the call it is for).
   const [checkSold, setCheckSold] = useState<string | null>(null);
+  const scriptKey = "gx:script-hidden:" + session.login;
+  const [hideScript, setHideScript] = useState(() => {
+    try { return localStorage.getItem(scriptKey) === "1"; } catch { return false; }
+  });
+  const toggleScript = () => {
+    setHideScript(!hideScript);
+    try { localStorage.setItem(scriptKey, hideScript ? "0" : "1"); } catch { return; }
+  };
   const [step, setStep] = useState(0);
   const [openObjection, setOpenObjection] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -514,7 +522,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // Left and right arrows walk the script steps on a live call (never while typing, never off the dialer page).
   const onStepKey = useRef<(e: KeyboardEvent) => void>(() => {});
   onStepKey.current = (e) => {
-    if (compact || view !== "incall" || steps.length < 2 || e.metaKey || e.ctrlKey || e.altKey || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+    if (hideScript || compact || view !== "incall" || steps.length < 2 || e.metaKey || e.ctrlKey || e.altKey || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
     const to = Math.min(steps.length - 1, Math.max(0, step + (e.key === "ArrowRight" ? 1 : -1)));
@@ -864,10 +872,10 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     );
   } else if (view === "incall") {
     body = (
-      <div className="gcs__call">
+      <div className={hideScript ? "gcs__call gcs__call--focus" : "gcs__call"}>
         <div className="gcs__person">
           <div className="gcs__personscroll">
-            <p className="gcs__live"><i aria-hidden />On the line<span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
+            <p className="gcs__live"><i aria-hidden />On the line<button type="button" className="gcs__toggle-script" aria-expanded={!hideScript} onClick={toggleScript}>{hideScript ? "Show script" : "Hide script"}</button><span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
             <h2 className="gcs__name">{leadName(lead)}</h2>
             {lead?.phone_number ? <p className="gcs__number" aria-label="Their number">{formatPhoneDisplay(lead.phone_number)}</p> : null}
             {/* No call count, last result or lead age on the agent's card (Sam 12-10 and again 12-19: it makes agents write
@@ -877,17 +885,12 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}
               </p>
             ) : null}
-            {context ? (
-              <section className="gcs__known" aria-label="Lead information">
-                <b>Lead information</b>
-                <p>{context}</p>
-              </section>
-            ) : null}
             {lead || info ? (
               <dl className="gcs__tiles" aria-label="About this person">
                 <div className="gcs__tile"><dt>Age</dt><dd><strong className="text-3xl tabular-nums">{age ?? "—"}</strong></dd></div>
                 <div className="gcs__tile"><dt>Date of birth</dt><dd className="gcs__tile-small">{born ?? "Not on file"}</dd></div>
                 {theirTime ? <div className="gcs__tile"><dt>Their time</dt><dd>{theirTime}</dd></div> : null}
+                {info?.email ? <div className="gcs__tile gcs__tile--wide"><dt>Email</dt><dd className="gcs__tile-small">{info.email}</dd></div> : null}
                 {street || place || zip ? (
                   <div className="gcs__tile gcs__tile--wide">
                     <dt>{street ? "Address" : "Location"}</dt>
@@ -898,6 +901,12 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                   </div>
                 ) : null}
               </dl>
+            ) : null}
+            {context ? (
+              <section className="gcs__known" aria-label="Lead information">
+                <b>Lead information</b>
+                <p>{context}</p>
+              </section>
             ) : null}
             {knownChips.length || knownFacts.length || knownNotes.length || card.data?.insight?.summary ? (
               <section className="gcs__known" aria-label="What we know about them">
@@ -945,7 +954,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             {breakToggle}
           </div>
         </div>
-        {scriptPanel}
+        {!hideScript && scriptPanel}
       </div>
     );
   } else if (view === "wrap") {

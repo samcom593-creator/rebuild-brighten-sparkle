@@ -1,3 +1,4 @@
+import { PolicyOrder, comparePolicies, type Order } from "./PolicyOrder";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -128,6 +129,7 @@ function PolicyDetails({ policyNumber, userId }: { policyNumber: string; userId:
 export function CombinedServiceCalls() {
   const { user } = useAuth();
   const [status, setStatus] = useState("");
+  const [order, setOrder] = useState<Order>("");
   const [source, setSource] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -148,7 +150,7 @@ export function CombinedServiceCalls() {
   const matches = sourceRows.filter(row =>
     (!status || displayStatus(row.status) === status) &&
     matchesLeadQuery(search, [row.name, row.key, row.product, ...(row.canViewDetails ? [row.address, row.locality, row.email] : [])], [row.phone]),
-  );
+  ).sort((a,b) => order === "premium" ? comparePolicies(order,a.monthlyPremium,b.monthlyPremium) : comparePolicies(order,a.effectiveDate,b.effectiveDate));
   const statusCounts = new Map<string, number>();
   for (const row of sourceRows) {
     const label = displayStatus(row.status);
@@ -189,6 +191,7 @@ export function CombinedServiceCalls() {
             ))}
           </select>
         </label>
+        <PolicyOrder order={order} change={v => {setOrder(v); setPage(0);}} />
         {hasGalaxyRecords && (
           <label className="grid gap-1 text-sm">
             Record source

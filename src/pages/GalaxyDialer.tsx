@@ -18,11 +18,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
-import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads, loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadCallFirst, loadDialerSession, loadMyDialerLeads, loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
 import {
   campaignLabel,
   leadsNote,
-  probeDialer,
+  probeDialer, policyholderRows,
   LEAD_TYPES,
   LEAD_TYPE_CODES,
   SHARED_STATE,
@@ -178,7 +178,20 @@ export default function GalaxyDialer() {
     .sort((a, b) => LEAD_TYPE_CODES.indexOf(parseCampaign(a).type ?? "") - LEAD_TYPE_CODES.indexOf(parseCampaign(b).type ?? ""));
   const pickState = (st: string) => { const first = campaigns.find((id) => stateOf(id) === st); if (first) setCampaign(first); };
   const stateWord = (st: string) => (st === "TEST" ? "Test line" : campaignLabel(`GX${st}`));
-  const note = leadsNote(leads.data, chosen, showInventory);
+  const pos = useDialerEngine(s => s.posOnly);
+  const selectPos = useDialerEngine.getState().selectPos;
+  const queue = useQuery({
+    queryKey: ["galaxy-dialer", "call-first", data?.ok ? data.login : "", user?.id],
+    queryFn: loadCallFirst, enabled: !!data?.ok && pos && !run, refetchInterval: 30_000, retry: 1,
+  });
+  const posCount = policyholderRows(queue.data).length;
+  const posButton = (
+    <button type="button" role="radio" aria-checked={pos} onClick={() => selectPos(true)}
+      className={`galaxy-dialer__type${pos ? " is-on" : ""}`}>
+      <b>POS · Policyholders</b>
+    </button>
+  );
+  const note = pos ? null : leadsNote(leads.data, chosen, showInventory);
   const ownerTestSeat = isAdmin && campaigns.length === 1 && campaigns[0] === "GXTEST";
 
   const checkReach = () => {
@@ -199,7 +212,7 @@ export default function GalaxyDialer() {
         {live ? null : <GalaxyLogo className="h-8 w-auto shrink-0" alt="Galaxy Financial" />}
         <h1 className="galaxy-dialer__title">Galaxy <span>Dialer</span></h1>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {campaignLabel(chosen)}</span> : null}
+          {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />On the phones · {pos ? "POS · Policyholders" : campaignLabel(chosen)}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
           <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
           <button type="button" className="galaxy-dialer__pill galaxy-dialer__pill--btn" onClick={() => { setAudioFirst(true); setFixOpen((o) => !(o && audioFirst)); }} aria-expanded={fixOpen && audioFirst}><Headphones className="size-3.5" aria-hidden />Headset</button>
@@ -225,7 +238,7 @@ export default function GalaxyDialer() {
         </div>
       </header>
       {live ? <GalaxyTypeSwitch campaign={chosen} types={types} /> : null}
-      {live ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} noCallable={note?.empty} /> : null}
+      {live && !pos ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} noCallable={note?.empty} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
       {canSupervise ? (
@@ -294,13 +307,18 @@ export default function GalaxyDialer() {
           <>
             <p className={reach === "ok" ? "galaxy-dialer__pill galaxy-dialer__pill--live" : "galaxy-dialer__pill"}>
               {reach === "ok" ? <i aria-hidden /> : null}
-              {reach === "ok" ? "Line ready" : "Connecting"}{campaigns.length === 1 ? ` · ${campaignLabel(chosen)}` : ""}
+              {reach === "ok" ? "Line ready" : "Connecting"}{!pos && campaigns.length === 1 ? ` · ${campaignLabel(chosen)}` : ""}
             </p>
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Your leads. Your states.<span>Dial.</span></p>
             <p className="galaxy-dialer__sub">{data.referral_only ? "Referral calls only. Use Flip deal to send the client to a contracted writer." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
             {data.referral_only && <Link className="galaxy-dialer__calls-link" to="/dashboard/agent-pipeline">Open My Pipeline to flip a deal</Link>}
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
-            {ownerTestSeat ? (
+            {pos ? (
+              <p className="galaxy-dialer__leads" role="status">
+                {queue.isError ? "Could not load policyholders. Retrying…" : queue.isFetching && !queue.data ? "Checking policyholders…" :
+                  posCount ? "Open POS and tap Call beside a policyholder." : "No eligible POS leads to call right now. Your queue refreshes automatically."}
+              </p>
+            ) : ownerTestSeat ? (
               <div className="galaxy-dialer__leads" role="status">
                 <p>Your personal seat is assigned to the test line. The team's Veterans leads and call activity are under Team and leads.</p>
                 <button type="button" className="galaxy-dialer__calls-link" onClick={() => setMenuOpen(true)}>View team queues</button>
@@ -313,13 +331,13 @@ export default function GalaxyDialer() {
               {isAdmin && stateChoices.length > 1 ? (
                 <div className="space-y-1 text-left">
                   <p className="text-xs font-bold uppercase tracking-widest text-white/60" id="galaxy-dialer-state-label">State to dial</p>
-                  <Select value={chosenState} onValueChange={pickState}>
+                  <Select value={chosenState} onValueChange={(st) => { selectPos(false); pickState(st); }}>
                     <SelectTrigger className="galaxy-dialer__select w-48" aria-labelledby="galaxy-dialer-state-label"><SelectValue /></SelectTrigger>
                     <SelectContent>{stateChoices.map((st) => <SelectItem key={st} value={st}>{stateWord(st)}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
               ) : null}
-              {isAdmin && typeChoices.length > 1 ? (
+              {isAdmin && typeChoices.length > 0 ? (
                 <div className="space-y-1 text-left">
                   <p className="galaxy-dialer__label" id="galaxy-dialer-type-label">Lead type</p>
                   <div className="galaxy-dialer__types" role="radiogroup" aria-labelledby="galaxy-dialer-type-label">
@@ -327,12 +345,13 @@ export default function GalaxyDialer() {
                       const row = leadRows.find((c) => c.id === id);
                       const t = parseCampaign(id).type;
                       return (
-                        <button key={id} type="button" role="radio" aria-checked={chosen === id} onClick={() => setCampaign(id)}
-                          className={`galaxy-dialer__type${chosen === id ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
+                        <button key={id} type="button" role="radio" aria-checked={!pos && chosen === id} onClick={() => { selectPos(false); setCampaign(id); }}
+                          className={`galaxy-dialer__type${!pos && chosen === id ? " is-on" : ""}${row && !row.on ? " is-off" : ""}`}>
                           <b>{t ? LEAD_TYPES[t] : "All leads"}</b>{row ? <small>{row.on ? row.leads.toLocaleString("en-US") : "off"}</small> : null}
                         </button>
                       );
                     })}
+                    {posButton}
                   </div>
                 </div>
               ) : null}
@@ -343,14 +362,15 @@ export default function GalaxyDialer() {
                     {types.map((t) => {
                       const n = typeLeads(t);
                       return (
-                        <button key={t} type="button" role="radio" aria-checked={curType === t} onClick={() => setLeadType(t)}
-                          className={`galaxy-dialer__type${curType === t ? " is-on" : ""}${n === 0 && leadRows.length ? " is-off" : ""}`}>
+                        <button key={t} type="button" role="radio" aria-checked={!pos && curType === t} onClick={() => { selectPos(false); setLeadType(t); }}
+                          className={`galaxy-dialer__type${!pos && curType === t ? " is-on" : ""}${n === 0 && leadRows.length ? " is-off" : ""}`}>
                           <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length && n === 0 ? <small>none right now</small> : null}
                         </button>
                       );
                     })}
+                    {posButton}
                   </div>
-                  {parseCampaign(chosen).state === SHARED_STATE ? (
+                  {pos ? null : parseCampaign(chosen).state === SHARED_STATE ? (
                     <p className="galaxy-dialer__states">
                       <b>Every state, shared with the team.</b> The dialer rings several numbers at once for you and hangs up on voicemails, so the first live person comes straight to you.
                     </p>
@@ -378,9 +398,9 @@ export default function GalaxyDialer() {
                   </ul>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => { if (user?.id && chosen) start(user.id, chosen); }}>
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || (pos && (!posCount || queue.isError))} onClick={() => { if (user?.id && chosen) start(user.id, chosen); }}>
                 {reach === "checking" ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
-                {reach === "checking" ? "Checking connection" : "Start dialing"}
+                {reach === "checking" ? "Checking connection" : pos ? "Open POS" : "Start dialing"}
               </Button>
               {isAdmin ? (
                 <Button size="lg" variant="outline" className="galaxy-dialer__ghost" onClick={() => setMenuOpen(true)}>

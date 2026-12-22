@@ -293,9 +293,12 @@ export function dialerDateTime(d: Date): string {
  * (somebody already talked to them; Sam 12-11: leads with client data go to the agents who close the most).
  */
 export type CallFirstItem = {
-  id: string; kind: "callback" | "warm"; phone10: string;
+  id: string; kind: "callback" | "warm" | "policyholder"; phone10: string;
   first_name?: string | null; state?: string | null; reason?: string | null; due_at?: string | null;
 };
+
+export const policyholderRows = (items: CallFirstItem[] = []) =>
+  items.filter(item => item.kind === "policyholder" || (item.kind === "warm" && /^POS(?:$| · )/.test(item.reason ?? "")));
 
 /** The name to show (empty when unknown; the screen shows the number then) and why this person is first. */
 export function callFirstLine(i: CallFirstItem): { name: string; why: string } {

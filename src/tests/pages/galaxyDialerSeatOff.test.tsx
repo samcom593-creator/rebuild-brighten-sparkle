@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -7,6 +7,8 @@ const session = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "agent", email: "agent@example.com" }, isAdmin: false, isManager: false, isLoading: false }) }));
 vi.mock("@/lib/galaxyDialerQueries", async (load) => ({
   ...(await load<typeof import("@/lib/galaxyDialerQueries")>()),
+  loadCallFirst: async () => [],
+  loadPulse: async () => ({lines: []}),
   loadDialerSession: () => Promise.resolve(session.value),
   loadMyDialerLeads: () => Promise.resolve({ ok: false }),
 }));
@@ -34,4 +36,15 @@ it("says a seat that is on but has no lead line needs a line, not a seat", async
   session.value = { ok: true, campaigns: [] };
   open();
   expect(await screen.findByText("No lead line on your seat yet.")).toBeVisible();
+});
+
+it("keeps POS selectable when empty without starting the default Veterans campaign", async () => {
+  session.value = { ok: true, login: "fixture", campaigns: ["GXHIVET", "GXHIFEX"] };
+  open();
+  fireEvent.click(await screen.findByRole("radio", { name: /POS/ }));
+  expect(await screen.findByText(/No eligible POS/)).toBeVisible();
+  expect(screen.getByRole("radio", { name: /POS/ })).toBeChecked();
+  expect(screen.getByRole("radio", { name: /Veterans/ })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: /Final expense/ }));
+  expect(screen.getByRole("radio", { name: /Final expense/ })).toBeChecked();
 });

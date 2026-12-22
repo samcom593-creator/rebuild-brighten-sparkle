@@ -42,7 +42,7 @@ import {
   soldLeadFromCall,
   soldNeedsCheck,
   nameCase,
-  type CallFirstItem,
+  type CallFirstItem, policyholderRows,
   type CallOutcome,
   type DialerCommand,
   type LeadCard,
@@ -170,6 +170,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [baseline, setBaseline] = useState<string | null | undefined>(undefined);
   const [startedAt] = useState(() => Date.now());
+  const pos = useDialerEngine(s => s.posOnly);
   const [breakAfter, setBreakAfter] = useState(false);
   const [notes, setNotes] = useState("");
   const notesRef = useRef("");
@@ -305,7 +306,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
 
   // "Pause after this call": the dialer goes back to dialing after an outcome, so pause it the moment it does.
   useEffect(() => {
-    if (!breakAfter) return;
+    if (!breakAfter && !pos) return;
     if (state?.status === "ready" || state?.status === "saved") {
       if (!pauseIsForSale.current) setRun(breakStreak);
       pauseIsForSale.current = false;
@@ -315,7 +316,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     } else if (state?.status === "paused" || state?.status === "offline") {
       setBreakAfter(false);
     }
-  }, [breakAfter, state?.status, send]);
+  }, [pos, breakAfter, state?.status, send]);
 
   // An outcome that the dialer never took: the wait runs out and the choices come back, with a plain notice.
   useEffect(() => {
@@ -352,6 +353,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   }, [pool, breakAfter, rawState?.status]);
 
   const startCalling = () => {
+    if (pos) return;
     setPending({ to: "ready", at: Date.now() });
     if (pool) { setKeepDialing(true); lastNextAt.current = Date.now(); void send({ fn: "dial_next" }); return; }
     void send({ fn: "resume" });
@@ -410,7 +412,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     }
     setUnsaved(false);
     setSavedOutcome({ label: outcome.label, at: Date.now(), call: callKey });
-    setPending({ to: "saved", at: Date.now(), then: breakAfter || isSale ? "paused" : "ready" });
+    setPending({ to: "saved", at: Date.now(), then: pos || breakAfter || isSale ? "paused" : "ready" });
     setCallbackOpen(false);
     if (state?.status === "dispo" && Date.now() - feed.statusSeenAt > OUTCOME_SETTLE_MS) {
       void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined });
@@ -538,7 +540,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // for the closers (Sam 12-11). Only while waiting for a call.
   const waiting = view === "paused" || view === "ready";
   const callFirst = useQuery({
-    queryKey: ["galaxy-dialer", "call-first"],
+    queryKey: ["galaxy-dialer", "call-first", session.login, pos],
     enabled: waiting,
     refetchInterval: waiting ? 60_000 : false,
     retry: 1,
@@ -564,11 +566,12 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     const { name } = callFirstLine(item);
     void dialNumber(item.phone10, name || formatPhoneDisplay(item.phone10), item.id);
   };
-  const callFirstBlock = callFirst.data?.length && !dialPending ? (
+  const visibleRows = pos ? policyholderRows(callFirst.data) : callFirst.data;
+  const callFirstBlock = visibleRows?.length && !dialPending ? (
     <section className="gcs__first" aria-label="Call these first">
-      <b>Call these first</b>
+      <b>{pos ? "POS · Policyholders" : "Call these first"}</b>
       <ul>
-        {callFirst.data.map((i) => {
+        {visibleRows.map((i) => {
           const l = callFirstLine(i);
           return (
             <li key={i.id}>
@@ -823,16 +826,18 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     body = (
       <div className="gcs__center">
         {savedOutcome ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
+        {pos ? <p className="gcs__sub" role="status">{callFirst.isError ? "Could not load policyholders." : callFirst.isLoading ? "Checking policyholders…" : visibleRows?.length ? "Choose a policyholder to call." : "No eligible POS leads on your seat right now."}</p> : <>
         <h2 className="gcs__headline">{hasTakenCall ? "Paused." : "You're in."}<span>Ready when you are.</span></h2>
         <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
         {runScore}
         {leadsNote ? <p className={leadsNote.empty ? "gcs__leads gcs__leads--empty" : "gcs__leads"} role="status">{leadsNote.text}</p> : null}
         <button type="button" className="gcs__btn gcs__btn--go" onClick={startCalling}><PhoneCall className="size-6" aria-hidden />Start calling</button>
+        </>}
         {callFirstBlock}
         {dialPending ? <p className="gcs__chip gcs__chip--ok" role="status"><Loader2 className="mr-1 inline size-4 animate-spin" aria-hidden />Calling {dialingTo?.label}</p> : null}
         {dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">{dialAlert}</p> : null}
         {dialMissed && !dialAlert ? <p className="gcs__leads gcs__leads--empty" role="alert">That call did not start. It may be outside calling hours in their state, or on the dialer's do-not-call list.</p> : null}
-        <GalaxyDialPad key={session.login} login={session.login} onDial={dialNumber} dialing={dialPending} now={now} />
+        {!pos && <GalaxyDialPad key={session.login} login={session.login} onDial={dialNumber} dialing={dialPending} now={now} />}
       </div>
     );
   } else if (view === "ready") {
@@ -1050,7 +1055,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         <>
           <p className="gcs__mini-line"><span>Dialer paused</span>{savedOutcome && now - savedOutcome.at < 12_000 ? <b>Saved: {savedOutcome.label}</b> : null}</p>
           <div className="gcs__mini-row">
-            <button type="button" className="gcs__mini-btn gcs__mini-btn--go" onClick={startCalling}><PhoneCall className="size-4" aria-hidden />Start calling</button>
+            {!pos && <button type="button" className="gcs__mini-btn gcs__mini-btn--go" onClick={startCalling}><PhoneCall className="size-4" aria-hidden />Start calling</button>}
             {open}
           </div>
         </>

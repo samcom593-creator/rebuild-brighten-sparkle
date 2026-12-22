@@ -20,9 +20,16 @@ it("offers both lead types while live, waits for the call to finish, and shows n
   expect(state().typeAsk).toBeNull();
 });
 
-it("stays off the screen for a seat with one lead type and for the test line", () => {
+it("offers POS even with one campaign and stays hidden on the test line", () => {
   const { container, rerender } = render(<GalaxyTypeSwitch campaign="GXOHVET" types={["VET"]} />);
-  expect(container).toBeEmptyDOMElement();
+  expect(screen.getByRole("radio", { name: /POS/ })).toBeDisabled();
+  act(() => state().setCallStatus("paused"));
+  fireEvent.click(screen.getByRole("radio", { name: /POS/ }));
+  expect(state().posOnly).toBe(true);
+  expect(state().typeAsk).toBeNull();
+  expect(screen.getByRole("radio", { name: "Veterans" })).not.toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "Veterans" }));
+  expect(state().posOnly).toBe(false);
   rerender(<GalaxyTypeSwitch campaign="GXTEST" types={["VET", "FEX"]} />);
   expect(container).toBeEmptyDOMElement();
 });

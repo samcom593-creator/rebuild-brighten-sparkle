@@ -293,9 +293,12 @@ export function dialerDateTime(d: Date): string {
  * (somebody already talked to them; Sam 12-11: leads with client data go to the agents who close the most).
  */
 export type CallFirstItem = {
-  id: string; kind: "callback" | "warm"; phone10: string;
+  id: string; kind: "callback" | "warm" | "policyholder"; phone10: string;
   first_name?: string | null; state?: string | null; reason?: string | null; due_at?: string | null;
 };
+
+export const policyholderRows = (items: CallFirstItem[] = []) =>
+  items.filter(item => item.kind === "policyholder" || (item.kind === "warm" && /^POS(?:$| · )/.test(item.reason ?? "")));
 
 /** The name to show (empty when unknown; the screen shows the number then) and why this person is first. */
 export function callFirstLine(i: CallFirstItem): { name: string; why: string } {
@@ -435,7 +438,7 @@ export type LeadCard = {
   phone10?: string;
   lead?: {
     address?: string | null; city?: string | null; state?: string | null; zip?: string | null; age?: number | null;
-    date_of_birth?: string | null; lead_type?: string | null; first_seen_at?: string | null;
+    date_of_birth?: string | null; email?: string | null; lead_type?: string | null; first_seen_at?: string | null;
   } | null;
   /** Calls on this number in the old dialer: how the last one ended, and whether one ended in "do not call", a sale or a named objection. */
   history?: {
@@ -647,7 +650,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   const row = leads.campaigns.find((c) => c.id === campaign);
   if (!row) return null;
   const where = campaignLabel(campaign);
-  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
+  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another lead type.` };
   if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   const loaded = showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead is" : "leads are"} loaded` : "Leads are loaded";

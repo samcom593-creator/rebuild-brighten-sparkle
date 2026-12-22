@@ -1,3 +1,4 @@
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 // Sold on the Galaxy call screen (Sam 12-10). A Sold on a real call pauses the line and hands the person to Post a Deal;
 // a Sold on a call under 30 seconds asks "did they really buy?" first (Zach's 9-second Sold), and saves only on Yes.
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -172,4 +173,40 @@ it("ignores a previous session's dead row and ends a newly reported dead call on
   m.step("dead", "ended", Date.now());
   m.step("dead", "ended-again", Date.now());
   expect(fx.sent.filter(c => c.fn === "hangup")).toHaveLength(1);
+});
+
+it("filters the POS queue without resuming the underlying line", async () => {
+  useDialerEngine.getState().selectPos(true);
+  try {
+    fx.callFirst = [
+      { id: "91", kind: "callback", phone10: "6025550199", first_name: "Other" },
+      { id: "92", kind: "policyholder", phone10: "6025550100", first_name: "Maria", reason: "Americo" },
+    ];
+    const m = mount();
+    m.step("paused", "t1", null);
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(await screen.findByText("Maria")).toBeVisible();
+    expect(screen.queryByText("Other")).toBeNull();
+    expect(screen.queryByText("Start calling")).toBeNull();
+    expect(fx.sent).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Call" }));
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(fx.sent).toEqual([{ fn: "dial_number", phone: "6025550100" }]);
+  } finally {
+    act(() => useDialerEngine.getState().restart());
+  }
+});
+
+it("hides and restores the script without interrupting the call or losing contact data", async () => {
+  fx.card = { lead: { email: "client@example.org" } };
+  const m = mount();
+  m.step("incall", "t1", Date.now());
+  await act(async () => { vi.advanceTimersByTime(600); });
+  fireEvent.click(screen.getByRole("button", { name: "Hide script" }));
+  expect(screen.queryByLabelText("Call script")).toBeNull();
+  expect(await screen.findByText("client@example.org")).toBeVisible();
+  expect(screen.getByText("Date of birth")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show script" }));
+  expect(screen.getByLabelText("Call script")).toBeVisible();
+  expect(fx.sent).toEqual([]);
 });

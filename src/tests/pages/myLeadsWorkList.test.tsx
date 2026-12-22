@@ -47,6 +47,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+vi.mock("@/hooks/useAuth", () => ({useOptionalAuth: () => ({user:{id:"fixture-agent"}})}));
+import { useAssignedDialQueue } from "@/lib/assignedDialQueue";
 import MyLeads from "@/pages/MyLeads";
 
 const lead = (n: number, over: Record<string, unknown> = {}) => ({
@@ -73,10 +75,40 @@ const openRows = () => screen.getAllByTestId("lead-row").filter((r) => r.getAttr
 describe("My Leads work list", () => {
   beforeEach(() => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-27T18:00:00Z"));
+    useAssignedDialQueue.getState().clear();
     db.logged.length = 0;
     db.leads = [lead(1), lead(2), lead(3)];
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("queues only filtered, callable assigned leads, in policy sort order", async () => {
+    db.leads = [
+      lead(1,{attrs:{chargeback:true,policy_monthly_premium:80}}),
+      lead(2,{attrs:{chargeback:true,policy_monthly_premium:160}}),
+      lead(3,{attrs:{chargeback:true,policy_monthly_premium:200},callable_now:false}),
+      lead(4,{attrs:{chargeback:true,policy_monthly_premium:300},status:"sold"}),
+      lead(5,{attrs:{policy_monthly_premium:400}}),
+    ];
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Sort policies"),{target:{value:"premium"}});
+    fireEvent.change(screen.getByLabelText("Lead category"),{target:{value:"chargebacks"}});
+    fireEvent.click(screen.getByRole("button",{name:"Dial these leads (2)"}));
+    expect(useAssignedDialQueue.getState().queue).toMatchObject({userId:"fixture-agent",total:2,items:[{item_id:"item-2"},{item_id:"item-1"}]});
+    expect(db.logged).toEqual([]);
+  });
+
+  it("orders assigned policies and isolates documented chargebacks", async () => {
+    db.leads = [lead(1),lead(2,{attrs:{chargeback:true,policy_monthly_premium:90,policy_date:"2026-01-01"}}),
+      lead(3,{attrs:{policy_monthly_premium:210,policy_date:"2026-09-20"}})];
+    renderPage();
+    const sort = await screen.findByLabelText("Sort policies");
+    fireEvent.change(sort,{target:{value:"premium"}});
+    expect(rowNames()).toEqual(["Lead3","Lead2","Lead1"]);
+    fireEvent.change(sort,{target:{value:"old"}});
+    expect(rowNames()).toEqual(["Lead2","Lead3","Lead1"]);
+    fireEvent.change(screen.getByLabelText("Lead category"),{target:{value:"chargebacks"}});
+    expect(rowNames()).toEqual(["Lead2"]);
+  });
 
   it("returns to the required prior lead without inventing a result", async () => {
     db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };

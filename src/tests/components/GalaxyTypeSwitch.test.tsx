@@ -37,7 +37,8 @@ it("offers POS even with one campaign and stays hidden on the test line", () => 
 it("picks the state they are on first, then their other states, then the shared line", () => {
   const l = (id: string, ready: number, on = true): DialLine => ({ id, on, ready, dials: 0, live: 0, drops: 0, dialed10: 0, live10: 0 });
   const lines = [l("GXUSFEX", 9000), l("GXKYFEX", 500), l("GXOHFEX", 5)];
-  expect(typeTarget("GXOHVET", "FEX", lines)).toBe("GXOHFEX");
+  expect(typeTarget("GXOHVET", "FEX", lines)).toBe("GXKYFEX");
+  expect(typeTarget("GXKYVET", "FEX", [...lines.slice(0, 2), { ...lines[2], live: 6, dials: 30 }])).toBe("GXOHFEX");
   expect(typeTarget("GXOHVET", "FEX", [lines[0], lines[1], l("GXOHFEX", 0)])).toBe("GXKYFEX");
   expect(typeTarget("GXOHVET", "FEX", [lines[0], l("GXKYFEX", 500, false)])).toBe("GXUSFEX");
   expect(typeTarget("GXOHVET", "FEX", lines, ["GXOHFEX"])).toBe("GXKYFEX");

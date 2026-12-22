@@ -121,7 +121,7 @@ const both = (fexReady = 40) => {
 };
 const mountWith = (enabled: boolean) => renderHook(() => useQuietLineMover(useDialerEngine(s => s.run), line, enabled));
 
-it.each([["an agent", true], ["the owner, whose line never moves by itself", false]] as const)("switches lead type for %s and keeps calling", async (_who, enabled) => {
+it.each([["an agent", true], ["a seat with automatic moves disabled", false]] as const)("switches lead type for %s and keeps calling", async (_who, enabled) => {
   both();
   act(() => state().setCallStatus("ready"));
   mountWith(enabled);
@@ -129,7 +129,7 @@ it.each([["an agent", true], ["the owner, whose line never moves by itself", fal
   expect(mocks.send).toHaveBeenCalledExactlyOnceWith(line, { fn: "logout" });
   expect(state().run?.campaign).toBe("GXOHVET");
   act(() => state().setCallStatus("offline"));
-  expect(state().run?.campaign).toBe("GXOHFEX");
+  expect(state().run?.campaign).toBe("GXKYFEX");
   expect(state().typeAsk).toBeNull();
   act(() => state().setCallStatus("paused", true));
   expect(mocks.send).toHaveBeenLastCalledWith(line, { fn: "resume" });
@@ -156,7 +156,7 @@ it("leaves a paused agent paused after the switch", async () => {
   mountWith(true);
   act(() => state().askType("FEX"));
   act(() => state().setCallStatus("offline"));
-  expect(state().run?.campaign).toBe("GXOHFEX");
+  expect(state().run?.campaign).toBe("GXKYFEX");
   act(() => state().setCallStatus("paused", true));
   expect(mocks.send).toHaveBeenCalledExactlyOnceWith(line, { fn: "logout" });
   expect(state().moveNote?.text).toContain("Press Start calling");
@@ -169,7 +169,7 @@ it("a Pause pressed during the switch still switches, and does not start calling
   act(() => state().askType("FEX"));
   act(() => state().markManualControl(true));
   act(() => state().setCallStatus("offline"));
-  expect(state().run?.campaign).toBe("GXOHFEX");
+  expect(state().run?.campaign).toBe("GXKYFEX");
   act(() => state().setCallStatus("paused", true));
   expect(mocks.send).toHaveBeenCalledExactlyOnceWith(line, { fn: "logout" });
 });

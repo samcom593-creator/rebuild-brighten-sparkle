@@ -120,14 +120,9 @@ export function moveTarget(args: { campaign: string; readySince: number; now: nu
     Number(typeOf(b.id) === "FEX") - Number(typeOf(a.id) === "FEX") || b.ready - a.ready)[0]?.id ?? null;
 }
 
-/**
- * The line for a lead type the agent picked while on the phones: the state they are on first, then the best of their
- * other states, then a shared line. Null when none of their lines of that type has a lead to call.
- */
-export function typeTarget(campaign: string, type: string, lines: readonly DialLine[], refused: readonly string[] = []): string | null {
-  const open = lines.filter(l => typeOf(l.id) === type && l.on && l.ready > 0 && !refused.includes(l.id));
-  return open.find(l => stateOf(l.id) === stateOf(campaign))?.id
-    ?? pickLine(type, open.filter(l => stateOf(l.id) !== "US")) ?? pickLine(type, open);
+/** Compare all assigned state lines for the new type. Shared lines are a fallback. */
+export function typeTarget(_campaign: string, type: string, lines: readonly DialLine[], refused: readonly string[] = []): string | null {
+  return pickLine(type, lines.filter(l => stateOf(l.id) !== "US"), refused) ?? pickLine(type, lines, refused);
 }
 
 /** The type part of a state line id (GXAZFEX -> FEX); null for the test and pool lines. */

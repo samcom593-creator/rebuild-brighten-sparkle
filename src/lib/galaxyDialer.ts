@@ -650,7 +650,7 @@ export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: str
   const row = leads.campaigns.find((c) => c.id === campaign);
   if (!row) return null;
   const where = campaignLabel(campaign);
-  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
+  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another lead type.` };
   if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
   if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
   const loaded = showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead is" : "leads are"} loaded` : "Leads are loaded";

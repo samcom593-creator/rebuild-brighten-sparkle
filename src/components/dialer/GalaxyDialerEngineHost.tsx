@@ -82,7 +82,8 @@ export default function GalaxyDialerEngineHost() {
   // sequence only while this exact assignment is active and only when a pool empties.
   const ownerOrder = isAdmin && isSamEmail(user?.email) && data?.ok &&
     data.campaigns.join(",") === OWNER_HI_ORDER.join(",") ? OWNER_HI_ORDER : undefined;
-  useQuietLineMover(run, on ? line : null, !isAdmin || !!ownerOrder, ownerOrder);
+  const posOnly = useDialerEngine(s => s.posOnly);
+  useQuietLineMover(run, on && !posOnly ? line : null, !posOnly, ownerOrder);
   useEffect(() => {
     if (run && (data?.ok === false || (!line && session.isError && !session.isFetching))) restart();
   }, [run, data, line, session.isError, session.isFetching, restart]);

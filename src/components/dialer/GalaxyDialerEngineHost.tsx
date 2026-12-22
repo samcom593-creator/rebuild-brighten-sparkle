@@ -82,7 +82,8 @@ export default function GalaxyDialerEngineHost() {
   // sequence only while this exact assignment is active and only when a pool empties.
   const ownerOrder = isAdmin && isSamEmail(user?.email) && data?.ok &&
     data.campaigns.join(",") === OWNER_HI_ORDER.join(",") ? OWNER_HI_ORDER : undefined;
-  useQuietLineMover(run, on ? line : null, !isAdmin || !!ownerOrder, ownerOrder);
+  const posOnly = useDialerEngine(s => s.posOnly);
+  useQuietLineMover(run, on && !posOnly ? line : null, !posOnly, ownerOrder);
   useEffect(() => {
     // A campaign can be revoked between the page's preflight and the engine's fresh check.
     // Never sign into that campaign, and never use this check to interrupt an existing line.

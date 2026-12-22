@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { assignedQueueFor, finishAssignedDial, prepareAssignedDial, useAssignedDialQueue } from "@/lib/assignedDialQueue";
+import { assignedQueueFor, useAssignedDialQueue } from "@/lib/assignedDialQueue";
+import { finishAssignedDial, prepareAssignedDial } from "@/lib/assignedDialApi";
 import { MY_LEADS_QUERY_KEY } from "@/lib/myLeads";
 import { recordDialTap } from "@/lib/leadDialTap";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";

@@ -1,9 +1,7 @@
 import { GalaxySeatRequests, RequestGalaxySeat } from "@/components/dialer/GalaxySeatRequests";
 import { isSamEmail } from "@/lib/samOnly";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { BarChart3, Ear, Loader2, Maximize2, Minimize2, PhoneCall, ShieldCheck, Users, Wifi, PlayCircle, Headphones, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -91,16 +89,6 @@ export default function GalaxyDialer() {
   const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], enabled: !!user,
     queryFn: loadDialerSession, staleTime: 15_000, refetchInterval: run ? false : 30_000,
     refetchOnMount: "always", retry: 1 });
-  const accessRequest = useMutation({
-    mutationFn: async () => {
-      const {data,error}=await supabase.rpc("apex_request_dialer_access");
-      if(error) throw error;
-      if(!data || typeof data!=="object" || !("request_id" in data)) throw new Error("Request receipt missing");
-      return data;
-    },
-    onSuccess:()=>toast.success("Dialer request saved. Track it in Support Desk."),
-    onError:()=>toast.error("Could not save the dialer request. Retry or use Support Desk."),
-  });
   const [starting, setStarting] = useState(false);
   const [startMessage, setStartMessage] = useState("");
   const movedAway = useDialerEngine((s) => s.movedAway);
@@ -306,12 +294,10 @@ export default function GalaxyDialer() {
         <p className="galaxy-dialer__sub">
           {data?.ok ? "Ask your manager to add one" : "Ask your manager to switch it on"}, or <Link className="underline" to="/dashboard/help?tab=desk">open a ticket in Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
         </p>
-        <RequestGalaxySeat />
         <GalaxyDialerDues />
         <div className="flex flex-wrap justify-center gap-2">
           <Button asChild><Link to="/dashboard/my-leads">Call assigned leads</Link></Button>
-          {accessRequest.isSuccess ? <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track request</Link></Button> :
-            <Button variant="outline" disabled={accessRequest.isPending} onClick={()=>accessRequest.mutate()}>{accessRequest.isPending ? "Requesting…" : "Request dialer access"}</Button>}
+          <RequestGalaxySeat />
           <Button variant="outline" className="galaxy-dialer__ghost" disabled={session.isFetching} onClick={() => void session.refetch()}>Refresh seat</Button>
         </div>
       </div>,

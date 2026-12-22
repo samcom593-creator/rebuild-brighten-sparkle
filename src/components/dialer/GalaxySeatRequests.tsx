@@ -43,6 +43,7 @@ export function RequestGalaxySeat() {
   }});
   return <div>
     <Button disabled={ask.isPending || ask.isSuccess} onClick={() => ask.mutate()}>{ask.isSuccess ? "Request on file" : "Request dialer access"}</Button>
+    {ask.isSuccess && <Link className="ml-2 underline" to="/dashboard/help?tab=desk">Track request</Link>}
     {ask.isError && <p role="alert">Could not confirm your request. Try Support Desk.</p>}
   </div>;
 }

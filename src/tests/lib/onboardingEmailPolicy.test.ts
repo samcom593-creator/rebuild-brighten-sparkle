@@ -98,7 +98,7 @@ describe("licensed and unlicensed onboarding email policy", () => {
     ]) {
       const source = code(read(file));
       expect(source, file).not.toMatch(/whatsapp/i);
-      expect(source, file).not.toMatch(/discord/i);
+      expect(source, file).toMatch(/Discord recruit room/i);
     }
   });
 

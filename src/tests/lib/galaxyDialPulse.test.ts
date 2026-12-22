@@ -114,3 +114,11 @@ it("only advances an empty owner queue to a stocked assigned line in the same st
   expect(moveTarget({ ...args, campaign: "GXHIBEN", lines: [L("GXHIBEN", { ready: 0 }), L("GXHIFEX")] })).toBe("GXHIFEX");
   expect(moveTarget({ ...args, campaign: "GXHIFEX", lines: [L("GXHIFEX", { ready: 0 }), L("GXHIVET")] })).toBeNull();
 });
+
+it("recovers a stalled line without returning to tried or dropped queues", () => {
+  const lines = [L("GXWIFEX"), L("GXOHFEX"), L("GXILFEX", {drops: 1}), L("GXTXVET")];
+  const args = {campaign: "GXWIFEX", lines, now: 60_000, readySince: 0, tried: []};
+  expect(moveTarget({...args, now: 59_999})).toBeNull();
+  expect(moveTarget(args)).toBe("GXOHFEX");
+  expect(moveTarget({...args, tried: ["GXOHFEX"]})).toBeNull();
+});

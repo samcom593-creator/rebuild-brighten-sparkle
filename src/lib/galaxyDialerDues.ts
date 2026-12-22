@@ -11,7 +11,7 @@ export interface MyDialerDues {
   seat: boolean;
   on?: boolean;
   off_reason?: string | null;
-  free_reason?: "new" | "producer" | null;
+  free_reason?: "new" | "producer" | "permanent" | null;
   free_until?: string | null;
   week_start?: string;
   due_at?: string;
@@ -28,7 +28,7 @@ export interface OwnerDuesSeat {
   on: boolean;
   off_reason: string | null;
   day_n: number;
-  free_reason: "new" | "producer" | null;
+  free_reason: "new" | "producer" | "permanent" | null;
   free_until: string | null;
   ip_30d: number;
   activation: number;
@@ -92,6 +92,7 @@ export function cashAppLink(tag: string | null | undefined, cents: number | unde
 /** One line on where this agent stands this week. */
 export function duesLine(d: MyDialerDues): string {
   const amount = dollars(d.amount_cents);
+  if (d.free_reason === "permanent") return "Permanent seat. No weekly dues or sales minimum.";
   if (d.free_reason === "new") return `Free until ${plainDate(d.free_until)} (your first 30 days). Then ${amount} a week.`;
   if (d.free_reason === "producer") return "Free this week: your IP is above $20K with activation above 60% in the last 30 days.";
   switch (d.paid) {
@@ -108,6 +109,7 @@ export const needsPayment = (d: MyDialerDues) => !d.free_reason && (d.paid === "
 /** Owner's one-line read of a seat's dues. */
 export function ownerDuesText(s: OwnerDuesSeat): { text: string; tone: "live" | "off" | "flag" } {
   if (!s.on && s.off_reason) return { text: `Off: ${stopText(s.off_reason).replace("your", "their")}`, tone: "flag" };
+  if (s.free_reason === "permanent") return { text: "Permanent seat", tone: "live" };
   if (s.free_reason === "new") return { text: `Free to ${plainDate(s.free_until)} · ${s.streak} dialing ${s.streak === 1 ? "day" : "days"} since a sale`, tone: "live" };
   if (s.free_reason === "producer") return { text: `Free: IP $${Math.round(s.ip_30d).toLocaleString("en-US")}, ${Math.round(s.activation * 100)}% active`, tone: "live" };
   const paid = { verified: "Paid this week", waived: "Week waived", claimed: "Says paid: verify", rejected: "Payment not found", none: `Due ${lastPayDay(s.due_at)}`, free: "Free" }[s.paid];

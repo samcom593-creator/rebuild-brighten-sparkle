@@ -11,6 +11,9 @@ import { ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, 
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useOptionalAuth } from "@/hooks/useAuth";
+import { DIALER_PATH } from "@/lib/galaxyDialerEngine";
+import { useAssignedDialQueue, assignedQueueFor } from "@/lib/assignedDialQueue";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
 import { LeadStatePrompt } from "@/components/dashboard/LeadStatePrompt";
@@ -228,6 +231,8 @@ const fetchMine = () => fetchMyLeads<MyLead>();
 
 export default function MyLeads() {
   usePageTitle("My Leads");
+  const userId = useOptionalAuth()?.user?.id;
+  const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, userId));
   const qc = useQueryClient();
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000, refetchOnWindowFocus: true });
   const [show, setShow] = useState<Show>("open");
@@ -500,6 +505,17 @@ export default function MyLeads() {
     return comparePolicies(policyOrder,metric(a),metric(b));
   }
   if (policyOrder) visible.sort(policyCompare);
+  const dialable = visible.filter(r => inView(r, "open") && leadHasPhone(r));
+  const startAssignedQueue = () => {
+    if (!userId) return;
+    if (!assignedQueue?.items.length) {
+      if (!dialable.length || !q.isSuccess) return;
+      useAssignedDialQueue.getState().load(userId, dialable.map(r => ({
+        item_id: r.item_id, label: [r.first_name, r.last_name].filter(Boolean).join(" ") || "Assigned lead",
+      })));
+    }
+    navigate(DIALER_PATH);
+  };
   const pagination = useLeadPagination(visible, JSON.stringify([policyOrder,chargebacks,show, search, stateFilter, bundleFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
@@ -563,13 +579,17 @@ export default function MyLeads() {
         title="My Leads"
         subtitle="Leads given to you to work. Call, then record what happened."
         primaryAction={
+          <Button type="button" disabled={!userId || (!assignedQueue?.items.length && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
+            <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
+            {assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
+          </Button>
+        }
+        secondaryActions={<>
           <Button type="button" variant="outline" disabled={q.isFetching}
             onClick={() => void q.refetch({ cancelRefetch: false })}>
             <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
             {q.isFetching ? "Checking leads…" : "Refresh leads"}
           </Button>
-        }
-        secondaryActions={<>
           <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
           {dialerRequest.isSuccess ? (
             <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track dialer request</Link></Button>

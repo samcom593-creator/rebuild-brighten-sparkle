@@ -16,6 +16,7 @@ import "@/styles/galaxy-dialer-more.css";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
+import { useAssignedDialQueue, assignedQueueFor } from "@/lib/assignedDialQueue";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadCallFirst, loadDialerSession, loadMyDialerLeads, loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
 import {
@@ -80,6 +81,8 @@ export default function GalaxyDialer() {
   const showInventory = isSamEmail(user?.email);
   // The line itself (phone, call screen, notes) lives above every page; this page starts it and shows it.
   const run = useDialerEngine((s) => s.run);
+  const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, user?.id));
+  const launchSeen = useRef<number | null>(null);
   // Seat routing changes on the server every minute. Keep idle seats current, including those that had no lines.
   // Once a line is running, EngineHost owns its polling; this page never restarts an active call.
   const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], enabled: !!user,
@@ -201,6 +204,12 @@ export default function GalaxyDialer() {
   };
   useEffect(() => { if (data?.ok) checkReach(); }, [data?.ok]);
 
+  useEffect(() => {
+    if (run || starting || reach !== "ok" || !data?.ok || !chosen || !assignedQueue?.enabled || !assignedQueue.items.length ||
+        launchSeen.current === assignedQueue.serial) return;
+    launchSeen.current = assignedQueue.serial;
+    void startCurrentLine();
+  }, [run, starting, reach, data?.ok, chosen, assignedQueue]); // Start once from the explicit My Leads button.
   const live = !!run && !!data?.ok;
   const shell = (body: ReactNode) => (
     <section
@@ -238,8 +247,9 @@ export default function GalaxyDialer() {
           ) : null}
         </div>
       </header>
-      {live ? <GalaxyTypeSwitch campaign={chosen} types={types} /> : null}
-      {live && !pos ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} noCallable={note?.empty} /> : null}
+      {!live && assignedQueue?.items.length ? <div className="px-3 py-2 text-sm text-muted-foreground" role="status">Assigned leads ready · {assignedQueue.items.length} remaining. Connect your dialer to start.</div> : null}
+      {live && !assignedQueue?.items.length ? <GalaxyTypeSwitch campaign={chosen} types={types} /> : null}
+      {live && !pos && !assignedQueue?.items.length ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} noCallable={note?.empty} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
       {canSupervise ? (

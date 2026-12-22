@@ -78,6 +78,19 @@ describe("My Leads work list", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("shows reported policy leverage even outside calling hours without enabling a call", async () => {
+    db.leads = [lead(1, { callable_now: false, callable_at: "2026-11-28T15:00:00Z",
+      attrs: { pool: "marketing", pos_source: "Americo", policy_monthly_premium: 49.99,
+        policy_face_amount: null, policy_product: "Whole life" } })];
+    renderPage();
+    const row = await screen.findByTestId("lead-row");
+    expect(row).toHaveTextContent("Reported policy · Americo");
+    expect(row).toHaveTextContent("$49.99/mo");
+    expect(row).toHaveTextContent("Face amount not on file");
+    expect(row).toHaveTextContent("Calling hours closed");
+    expect(screen.queryByTestId("lead-reveal-number")).not.toBeInTheDocument();
+  });
+
   it("returns to the required prior lead without inventing a result", async () => {
     db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
     try {

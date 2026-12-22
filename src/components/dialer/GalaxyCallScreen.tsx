@@ -883,6 +883,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 <div className="gcs__tile"><dt>Age</dt><dd><strong className="text-3xl tabular-nums">{age ?? "—"}</strong></dd></div>
                 <div className="gcs__tile"><dt>Date of birth</dt><dd className="gcs__tile-small">{born ?? "Not on file"}</dd></div>
                 {theirTime ? <div className="gcs__tile"><dt>Their time</dt><dd>{theirTime}</dd></div> : null}
+                {info?.email ? <div className="gcs__tile gcs__tile--wide"><dt>Email</dt><dd className="gcs__tile-small">{info.email}</dd></div> : null}
                 {street || place || zip ? (
                   <div className="gcs__tile gcs__tile--wide">
                     <dt>{street ? "Address" : "Location"}</dt>

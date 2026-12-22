@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
+import { ChargebackCards } from "@/components/leads/ChargebackCards";
 import { CombinedServiceCalls } from "@/components/leads/CombinedServiceCalls";
 import { LeadContactInventory } from "@/components/leads/LeadContactInventory";
 import { AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
@@ -397,6 +398,7 @@ type Report = "Recent drops" | "Top closers" | "Call recordings";
 const LEAD_MANAGER_PATH = "/dashboard/lead-manager";
 const LEAD_VIEWS = [
   { value: "assign", label: "Drop leads" },
+  { value: "chargebacks", label: "Chargebacks" },
   { value: "combined-calls", label: "Combined Calls" },
   { value: "work", label: "Follow-up" },
   { value: "access", label: "Access" },
@@ -424,6 +426,7 @@ export default function LeadManager() {
       {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
       {view === "access" && <AccessSwitchboard initialFilter="on" />}
+      {view === "chargebacks" && <ChargebackCards />}
       {view === "combined-calls" && <CombinedServiceCalls />}
       {view === "inventory" && (
         <div className="space-y-4">
@@ -949,6 +952,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
         </div>
         <div className="lm-types w-full pb-3" role="group" aria-label="Lead types">
+          <Button variant="outline" asChild><Link to="?view=chargebacks">Chargeback policies</Link></Button>
           {posCarriers.data?.map((carrier) => (
             <Button key={carrier.value} type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers && carrierFlag === `pos_carrier:${carrier.value}`}
               onClick={() => pickCarrier(carrier.value)}>{carrier.label} policyholders</Button>

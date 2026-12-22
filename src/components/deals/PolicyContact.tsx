@@ -1,3 +1,5 @@
+import { samePolicyClient } from "@/lib/policyIdentity";
+import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { ClientAge } from "@/components/ClientAge";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -68,14 +70,16 @@ async function leadAddress(sale: Sale) {
   return matches.size === 1 ? [...matches][0] : null;
 }
 
-async function saleContact(dealId: string, policy: string | null, contact: Contact) {
+async function saleContact(dealId: string, policy: string | null, contact: Contact, ethosName?: string | null) {
   // The writer FK is newer than the generated schema. Both joins use the viewer's permissions.
-  const fields: string = "client_first_name,client_last_name,client_phone,client_dob,pipeline_client_id,policy_number,seller:agents!deals_agent_id_fkey(display_name),writer:agents!deals_contract_writer_agent_id_fkey(display_name)";
+  const fields: string = "client_first_name,client_last_name,client_phone,client_dob,pipeline_client_id,policy_number,issuer:carriers!deals_carrier_id_fkey(name),seller:agents!deals_agent_id_fkey(display_name),writer:agents!deals_contract_writer_agent_id_fkey(display_name)";
   type Agent = { display_name: string | null } | null;
   const { data, error } = await supabase.from("deals")
-    .select(fields).eq("id", dealId).maybeSingle<Sale & { pipeline_client_id: number | null; policy_number: string | null; seller: Agent; writer: Agent }>();
+    .select(fields).eq("id", dealId).maybeSingle<Sale & { issuer: {name:string} | null; pipeline_client_id: number | null; policy_number: string | null; seller: Agent; writer: Agent }>();
   if (error) throw error;
   if (!data || (policy && data.policy_number?.trim().toUpperCase() !== policy.trim().toUpperCase())) return;
+  if (ethosName !== undefined && (data.issuer?.name !== "Ethos" ||
+    !samePolicyClient(ethosName, data.client_first_name, data.client_last_name))) return;
   contact.seller = data.seller?.display_name;
   contact.writer ||= data.writer?.display_name;
   contact.name = [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
@@ -116,7 +120,7 @@ export async function carrierContact(key: string): Promise<Contact> {
   if (error || !row) throw new Error("Policy unavailable");
   const contact: Contact = { writer: row.agent_name };
   if (row.site_deal_id && row.site_match === "policy_number" && row.policy_number) {
-    await saleContact(row.site_deal_id, row.policy_number, contact);
+    await saleContact(row.site_deal_id, row.policy_number, contact, carrier === "Ethos" ? row.client_name ?? null : undefined);
   }
   if (["Chubb", "Combined"].includes(carrier) && row.policy_number) {
     const { data } = await supabase.rpc("combined_service_policy_detail", { p_policy_number: row.policy_number });
@@ -133,7 +137,7 @@ export async function carrierContact(key: string): Promise<Contact> {
     const { data } = await supabase.from("ethos_book_policies")
       .select("client_phone,client_email,client_address,client_dob,client_first_name,client_last_name")
       .eq("owner_agent_id", row.agent_id).eq("policy_number", row.policy_number).maybeSingle();
-    if (data) {
+    if (data && samePolicyClient(row.client_name,data.client_first_name,data.client_last_name)) {
       contact.phone ||= data.client_phone;
       contact.email ||= data.client_email;
       contact.dob ||= data.client_dob;
@@ -188,7 +192,7 @@ const actions = [
 export function RecoveryList() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const [oldest, setOldest] = useState(false);
+  const [order, setOrder] = useState<Order>("");
   const [term, setTerm] = useState("");
   const [filter, setFilter] = useState(-1);
   const query = useQuery({
@@ -200,22 +204,22 @@ export function RecoveryList() {
         .order("sold_on", { ascending: false, nullsFirst: false });
       if (error) throw error;
       const ids = [...new Set(data.flatMap(p => p.site_match === "policy_number" && p.site_deal_id ? [p.site_deal_id] : []))];
-      const sellers = new Map<string, { policy: string | null; name: string | null }>();
+      const sellers = new Map<string, { policy: string | null; name: string | null; first:string|null; last:string|null }>();
       for (let i = 0; i < ids.length; i += 80) {
-        const sales = await supabase.from("deals").select("id,policy_number,seller:agents!deals_agent_id_fkey(display_name)").in("id", ids.slice(i, i + 80));
-        for (const sale of sales.data ?? []) sellers.set(sale.id, { policy: sale.policy_number, name: sale.seller?.display_name ?? null });
+        const sales = await supabase.from("deals").select("id,policy_number,client_first_name,client_last_name,issuer:carriers!deals_carrier_id_fkey(name),seller:agents!deals_agent_id_fkey(display_name)").in("id", ids.slice(i, i + 80));
+        for (const sale of sales.data ?? []) if (sale.issuer?.name === "Ethos") sellers.set(sale.id, { first:sale.client_first_name,last:sale.client_last_name,policy: sale.policy_number, name: sale.seller?.display_name ?? null });
       }
       return data.map(p => ({ ...p, seller: p.site_match === "policy_number" && p.site_deal_id && p.policy_number &&
-        sellers.get(p.site_deal_id)?.policy === p.policy_number ? sellers.get(p.site_deal_id)?.name : null, rank: actions.findIndex(a => a.statuses.includes(p.status_raw ?? "")) }));
+        sellers.get(p.site_deal_id)?.policy === p.policy_number && samePolicyClient(p.client_name,sellers.get(p.site_deal_id)?.first ?? null,sellers.get(p.site_deal_id)?.last ?? null) ? sellers.get(p.site_deal_id)?.name : null, rank: actions.findIndex(a => a.statuses.includes(p.status_raw ?? "")) }));
     },
   });
   const rows = (query.data ?? []).filter(p => p.rank >= 0 && (filter < 0 || p.rank === filter) &&
     ([p.seller, p.agent_name, p.client_name, p.policy_number].some(v => v?.toLowerCase().includes(term.trim().toLowerCase())) || !term.trim()))
-    .sort((a, b) => a.rank - b.rank || policyDateOrder(a.sold_on, b.sold_on, oldest));
+    .sort((a, b) => order === "premium" ? comparePolicies(order, a.monthly_premium, b.monthly_premium) : order ? comparePolicies(order, a.sold_on, b.sold_on) : a.rank - b.rank || policyDateOrder(a.sold_on, b.sold_on, false));
   return <details className="rounded-xl border p-4" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer font-semibold">Ethos · Recovery and coverage reviews</summary>
     {open && <div className="mt-3 space-y-3 text-sm">
-      <p>Payment deadlines first, then failed drafts, lapses and active policies. Dates sort within each group.</p>
+      <p>Payment deadlines first, then failed drafts, lapses and active policies. Choose a sort to reorder the entire filtered list by monthly premium or sale date.</p>
       <div className="flex flex-wrap gap-2">
         {["All priorities", ...actions.map(a => a.label)].map((label, i) =>
           <button key={label} type="button" aria-pressed={filter === i - 1} onClick={() => setFilter(i - 1)}
@@ -224,7 +228,7 @@ export function RecoveryList() {
       <div className="flex flex-wrap gap-2">
         <input className="min-h-11 min-w-0 flex-auto rounded-md border bg-background px-3" aria-label="Search Ethos policies"
           placeholder="Agent, client or policy number" value={term} onChange={event => setTerm(event.target.value)} />
-        <SoldOrder oldest={oldest} change={setOldest} />
+        <PolicyOrder order={order} change={setOrder} />
       </div>
       {query.isError ? <button onClick={() => void query.refetch()}>Lookup failed. Retry</button>
         : query.isPending ? <p role="status">Loading policies…</p> : !rows.length ? <p>No matching policies.</p>

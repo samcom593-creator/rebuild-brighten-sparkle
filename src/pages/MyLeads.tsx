@@ -579,17 +579,19 @@ export default function MyLeads() {
         title="My Leads"
         subtitle="Leads given to you to work. Call, then record what happened."
         primaryAction={
-          <Button type="button" disabled={!userId || (!assignedQueue?.items.length && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
-            <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
-            {assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
-          </Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Button type="button" disabled={!userId || (!assignedQueue?.items.length && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
+              <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
+              {assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
+            </Button>
+            <Button type="button" variant="outline" disabled={q.isFetching}
+              onClick={() => void q.refetch({ cancelRefetch: false })}>
+              <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
+              {q.isFetching ? "Checking leads…" : "Refresh leads"}
+            </Button>
+          </div>
         }
         secondaryActions={<>
-          <Button type="button" variant="outline" disabled={q.isFetching}
-            onClick={() => void q.refetch({ cancelRefetch: false })}>
-            <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
-            {q.isFetching ? "Checking leads…" : "Refresh leads"}
-          </Button>
           <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
           {dialerRequest.isSuccess ? (
             <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk">Track dialer request</Link></Button>

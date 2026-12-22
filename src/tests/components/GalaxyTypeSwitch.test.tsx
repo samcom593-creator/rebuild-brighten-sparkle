@@ -22,6 +22,8 @@ it("offers both lead types while live, waits for the call to finish, and shows n
 
 it("offers POS even with one campaign and stays hidden on the test line", () => {
   const { container, rerender } = render(<GalaxyTypeSwitch campaign="GXOHVET" types={["VET"]} />);
+  expect(screen.queryByRole("radio", { name: /POS/ })).toBeNull();
+  rerender(<GalaxyTypeSwitch campaign="GXOHVET" types={["VET"]} onPos={() => state().selectPos(true)} />);
   expect(screen.getByRole("radio", { name: /POS/ })).toBeDisabled();
   act(() => state().setCallStatus("paused"));
   fireEvent.click(screen.getByRole("radio", { name: /POS/ }));

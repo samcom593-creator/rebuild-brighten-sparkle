@@ -9588,6 +9588,14 @@
         "raw": "p_campaign text DEFAULT NULL::text"
       }
     ],
+      "galaxy_my_assigned_pos_items": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "galaxy_my_dialer_session": [
       {
         "all": [],

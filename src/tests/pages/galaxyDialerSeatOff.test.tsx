@@ -56,7 +56,7 @@ it("requests native access directly and leaves the assigned calling route availa
 
 it.each([true, false])("picks only lead type and never state (admin %s)", async (admin) => {
   session.admin = admin;
-  session.value = { ok: true, login: "fixture", campaigns: ["GXHIVET", "GXHIFEX", "GXOHVET", "GXOHFEX"] };
+  session.value = { ok: true, pos_access: "private", login: "fixture", campaigns: ["GXHIVET", "GXHIFEX", "GXOHVET", "GXOHFEX"] };
   open();
   fireEvent.click(await screen.findByRole("radio", { name: /POS/ }));
   expect(screen.queryByRole("combobox")).toBeNull();
@@ -91,4 +91,24 @@ it("rechecks routing before starting and never launches a stale campaign", async
   fireEvent.click(screen.getByRole("button", { name: "Start dialing" }));
   await waitFor(() => expect(useDialerEngine.getState().run?.campaign).toBe("GXLAVET"));
   act(() => useDialerEngine.getState().restart());
+});
+
+it("hides POS for a seat without policy assignments", async () => {
+  session.value = { ok: true, login: "fixture", campaigns: ["GXWIVET"] };
+  open();
+  expect(await screen.findByRole("radio", { name: /Veterans/ })).toBeVisible();
+  expect(screen.queryByRole("radio", { name: /POS/ })).toBeNull();
+});
+
+it("starts only the authenticated agent's POS item IDs", async () => {
+  const { useAssignedDialQueue } = await import("@/lib/assignedDialQueue");
+  session.value = { ok: true, login: "fixture", pos_access: "assigned", campaigns: ["GXWIVET"] };
+  session.request.mockResolvedValue({data:["fixture-item"],error:null});
+  open();
+  fireEvent.click(await screen.findByRole("radio", { name: /POS/ }));
+  await screen.findByText(/assigned policyholders ready/);
+  fireEvent.click(screen.getByRole("button", { name: /Start POS auto-dial/ }));
+  await waitFor(() => expect(useAssignedDialQueue.getState().queue?.items[0].item_id).toBe("fixture-item"));
+  expect(useDialerEngine.getState().posRunning).toBe(false);
+  act(() => { useAssignedDialQueue.getState().clear(); useDialerEngine.getState().restart(); });
 });

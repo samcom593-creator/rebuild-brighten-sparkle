@@ -19,7 +19,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { useAssignedDialQueue, assignedQueueFor } from "@/lib/assignedDialQueue";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
-import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadCallFirst, loadDialerSession, loadMyDialerLeads, loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
+import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadAssignedPos, loadCallFirst, loadDialerSession, loadMyDialerLeads, loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
 import {
   leadsNote,
   probeDialer, policyholderRows,
@@ -161,14 +161,42 @@ export default function GalaxyDialer() {
   const agentLine = curType ? (pickLine(curType, (linesNow.data?.lines ?? []).filter((line) => eligibleLines.includes(line.id)))
     ?? [...eligibleLines].sort((a, b) => readyOf(b) - readyOf(a))[0]) : undefined;
   const chosen = run?.campaign || agentLine || best || campaigns[0] || "";
-  const pos = useDialerEngine(s => s.posOnly);
+  const access = data?.ok ? data.pos_access : null;
+  const selectedPos = useDialerEngine(s => s.posOnly);
+  const pos = !!access && selectedPos;
+  useEffect(() => {
+    if (selectedPos && data?.ok && !access) useDialerEngine.getState().selectPos(false);
+  }, [selectedPos, data?.ok, access]);
   const selectPos = useDialerEngine.getState().selectPos;
   const queue = useQuery({
     queryKey: ["galaxy-dialer", "call-first", data?.ok ? data.login : "", user?.id],
-    queryFn: loadCallFirst, enabled: !!data?.ok && pos && !run, refetchInterval: 30_000, retry: 1,
+    queryFn: loadCallFirst, enabled: access === "private" && pos && !run, refetchInterval: 30_000, retry: 1,
   });
-  const posCount = policyholderRows(queue.data).length;
-  const posButton = (
+  const assignedPos = useQuery({
+    queryKey: ["galaxy-dialer", "assigned-pos", user?.id],
+    queryFn: loadAssignedPos, enabled: access === "assigned" && pos && !run,
+    refetchInterval: 60_000, retry: 1,
+  });
+  const posStatus = access === "assigned" ? assignedPos : queue;
+  const posCount = access === "assigned" ? assignedPos.data?.length ?? 0 : policyholderRows(queue.data).length;
+  const switchToPos = async () => {
+    if (access === "private") { selectPos(true); return; }
+    if (!run || !user || access !== "assigned" || assignedPos.isFetching) return;
+    const result = await assignedPos.refetch();
+    const engine = useDialerEngine.getState();
+    if (engine.run?.round !== run.round || engine.callStatus !== "paused" ||
+        assignedQueueFor(useAssignedDialQueue.getState().queue, user.id)?.items.length) return;
+    if (result.isError || !result.data?.length) {
+      setStartMessage(result.isError ? "Could not check your POS assignments." : "No eligible POS leads right now.");
+      return;
+    }
+    setStartMessage("");
+    selectPos(false);
+    const store = useAssignedDialQueue.getState();
+    store.load(user.id, result.data);
+    store.pause("POS ready. Resume to start auto-dialing.");
+  };
+  const posButton = access && !assignedQueue?.items.length && (
     <button type="button" role="radio" disabled={starting} aria-checked={pos} onClick={() => selectPos(true)}
       className={`galaxy-dialer__type${pos ? " is-on" : ""}`}>
       <b>POS · Policyholders</b>
@@ -193,7 +221,20 @@ export default function GalaxyDialer() {
       }
       // Do not launch a second line if a session started while the seat check was in flight.
       if (!useDialerEngine.getState().run) {
-        useDialerEngine.getState().setPosRunning(pos && !assignedQueue?.items.length);
+        if (pos && result.data.pos_access !== access) {
+          setStartMessage("Your POS access changed. Check your assignments.");
+          return;
+        }
+        if (pos && access === "assigned" && !assignedQueue?.items.length) {
+          const current = await assignedPos.refetch();
+          if (current.isError || !current.data?.length || useDialerEngine.getState().run) {
+            setStartMessage("No verified POS leads available. Check My Leads.");
+            return;
+          }
+          selectPos(false);
+          useAssignedDialQueue.getState().load(user.id, current.data);
+        }
+        useDialerEngine.getState().setPosRunning(pos && access === "private" && !assignedQueue?.items.length);
         start(user.id, chosen);
       }
     } finally {
@@ -252,7 +293,8 @@ export default function GalaxyDialer() {
       </header>
       {!live && isAdmin && showInventory && user && <GalaxySeatRequests ownerId={user.id} />}
       {!live && assignedQueue?.items.length ? <div className="px-3 py-2 text-sm text-muted-foreground" role="status">Assigned leads ready · {assignedQueue.items.length} remaining. Connect your dialer to start.</div> : null}
-      {live && !assignedQueue?.items.length ? <GalaxyTypeSwitch campaign={chosen} types={types} /> : null}
+      {live && !assignedQueue?.items.length ? <GalaxyTypeSwitch campaign={chosen} types={types} onPos={access ? switchToPos : undefined} /> : null}
+      {live && startMessage && <p role="status">{startMessage}</p>}
       {live && !pos && !assignedQueue?.items.length ? <GalaxyDialPulse campaign={chosen} showCounts={showInventory} noCallable={note?.empty} /> : null}
       {fixOpen ? <GalaxyFixKit key={audioFirst ? "audio" : "fix"} session={data} live={live} onRestart={restart} onClose={() => setFixOpen(false)} onShowPhone={() => { setFixOpen(false); showEngine(true); }} audioFirst={audioFirst} /> : null}
       {body}
@@ -335,8 +377,8 @@ export default function GalaxyDialer() {
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {pos ? (
               <p className="galaxy-dialer__leads" role="status">
-                {queue.isError ? "Could not load policyholders. Retrying…" : queue.isFetching && !queue.data ? "Checking policyholders…" :
-                  posCount ? "Start once. The next policyholder dials after you save each result." : "No eligible POS leads to call right now. Your queue refreshes automatically."}
+                {posStatus.isError ? "Could not load policyholders. Retrying…" : posStatus.isFetching && !posStatus.data ? "Checking policyholders…" :
+                  posCount ? access === "assigned" ? `${posCount} assigned policyholders ready. Save each result to dial the next.` : "Start once. The next policyholder dials after you save each result." : "No eligible POS leads to call right now. Your queue refreshes automatically."}
               </p>
             ) : ownerTestSeat ? (
               <div className="galaxy-dialer__leads" role="status">
@@ -366,7 +408,7 @@ export default function GalaxyDialer() {
                   </div>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || (pos && (!posCount || queue.isError))} onClick={() => void startCurrentLine()}>
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || (pos && (!posCount || posStatus.isError))} onClick={() => void startCurrentLine()}>
                 {reach === "checking" || starting ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
                 {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : pos ? "Start POS auto-dial" : "Start dialing"}
               </Button>

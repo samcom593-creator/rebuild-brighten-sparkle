@@ -125,9 +125,10 @@ it("opens the linked failed premium only on tap and orders sales with unknown da
     maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
   });
   const carrier = fixture({ client_name: "Test S", agent_id: "agent", site_match: "policy_number", policy_number: "P1", site_deal_id: "exact" });
-  const deal = fixture({ issuer: {name:"Ethos"}, client_last_name:"Sample", policy_number: "P1", client_phone: "13145550123", client_first_name: "Test" });
+  const deal = fixture({ issuer: {name:"Ethos"}, client_last_name:"Sample", policy_number: "P1", client_phone: "13145550123", client_first_name: "Test", seller: { display_name: "Sale Agent" }, writer: { display_name: "Writer Agent" } });
   read.mockReturnValueOnce(carrier as never).mockReturnValueOnce(deal as never)
-    .mockReturnValueOnce(fixture({ client_first_name:"Test",client_last_name:"Sample", client_email: "test@example.org" }) as never);
+    .mockReturnValueOnce({select:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),limit:vi.fn().mockResolvedValue({data:[],error:null})} as never)
+    .mockReturnValueOnce(fixture({ client_first_name:"Test",client_last_name:"Sample", client_email: "test@example.org", client_address: "101 Sample St, Phoenix, AZ 85001" }) as never);
   mount();
   await screen.findByText("Synthetic early");
   const clients = () => screen.getAllByText(/^Synthetic /).map(n => n.textContent);
@@ -141,6 +142,9 @@ it("opens the linked failed premium only on tap and orders sales with unknown da
   fireEvent.click(screen.getByText("Synthetic Ethos:latest"));
   expect(await screen.findByText("Call (314) 555-0123")).toHaveAttribute("href", expect.stringContaining("13145550123"));
   expect(screen.getByText("test@example.org")).toHaveAttribute("href", "mailto:test@example.org");
+  expect(screen.getByText("Sale Agent")).toBeInTheDocument();
+  expect(screen.getByText("Writer Agent")).toBeInTheDocument();
+  expect(screen.getByText("101 Sample St, Phoenix, AZ 85001")).toBeInTheDocument();
   expect(carrier.eq).toHaveBeenCalledWith("policy_key", "latest");
   expect(deal.eq).toHaveBeenCalledWith("id", "exact");
   fireEvent.click(screen.getByText("Hide contact"));

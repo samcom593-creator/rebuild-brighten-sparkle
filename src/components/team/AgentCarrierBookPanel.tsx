@@ -63,7 +63,7 @@ export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: s
   const rows = query.data?.policies ?? [];
   const term = search.trim().toLowerCase();
   const selected = FILTERS.find(f => f.key === filter) ?? FILTERS[0];
-  const shown = rows.filter(p => selected.match(p) && (!term || [p.client, p.policyNumber, p.carrier, p.product, p.rawStatus, p.preStatus].some(v => v?.toLowerCase().includes(term)))).sort((a, b) => policyDateOrder(a.soldOn, b.soldOn, oldest));
+  const shown = rows.filter(p => selected.match(p) && (!term || [p.soldBy, p.writtenUnder, p.client, p.policyNumber, p.carrier, p.product, p.rawStatus, p.preStatus].some(v => v?.toLowerCase().includes(term)))).sort((a, b) => policyDateOrder(a.soldOn, b.soldOn, oldest));
   const summary = financePolicySummary(rows);
   const active = rows.filter(p => ["active", "claim"].includes(p.coverage));
   const paying = financePaidStatus(rows);
@@ -110,6 +110,8 @@ export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: s
               <PolicyContact policyKey={p.key}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-semibold">{p.client || "Client not supplied"}</p><p className="mt-0.5 break-words text-xs text-muted-foreground">{p.carrier}{p.underwriter ? ` · ${p.underwriter}` : ""} · {p.policyNumber || "Policy number unavailable"}</p></div><div className="text-right"><span className={cn("inline-block rounded-full border px-2.5 py-1 text-xs font-medium", statusTone(p.coverage))}>{p.statusLabel}</span><p className="mt-1 text-sm font-semibold tabular-nums">{usd(p.annualPremium)} <span className="text-xs font-normal text-muted-foreground">AP</span></p></div></div>
               <div className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2"><p className="text-muted-foreground">Product <span className="text-foreground">{p.product || "Not supplied"}</span></p><p className="text-muted-foreground">Payment <span className="text-foreground">{p.paymentLabel}</span></p><p className="text-muted-foreground">Sold <span className="text-foreground">{day(p.soldOn)}</span> · Effective <span className="text-foreground">{day(p.effectiveOn)}</span></p><p className="break-words text-muted-foreground">Carrier status <span className="text-foreground">{carrierStatusWords(p.rawStatus || p.preStatus) || "Not supplied"}</span></p></div>
+              {p.soldBy && <p className="text-xs font-medium">Sold by {p.soldBy}</p>}
+              {p.writtenUnder && <p className="text-xs">Writing agent {p.writtenUnder}</p>}
               {p.lastSeenOn && <p className="text-xs text-muted-foreground">Carrier observed {day(p.lastSeenOn)}</p>}
               {p.closeReason && <p className="text-xs text-muted-foreground">Carrier reason: {p.closeReason}</p>}
               {hasChargeback(p) && <p className="text-xs font-medium text-destructive">Recorded chargeback {usd(p.chargeback)}</p>}

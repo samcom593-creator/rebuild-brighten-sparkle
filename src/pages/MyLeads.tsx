@@ -113,6 +113,11 @@ type CardLead = Pick<MyLead, "attrs" | "quality_reason" | "bundle_name" | "quali
 function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: string }> {
   const chips = leadFactChips(l).map((c) => ({ key: c.key, label: c.label, cls: CHIP_TONE[c.tone] }));
   if (l.attrs?.chargeback === true) chips.unshift({key:"chargeback",label:"Chargeback",cls:CHIP_TONE.warn});
+  const premium = l.attrs?.policy_monthly_premium;
+  const annual = l.attrs?.policy_annual_premium;
+  if (typeof premium === "number" && premium > 0) chips.push({key:"monthly",label:"$"+premium.toFixed(2)+"/mo",cls:CHIP_TONE.fact});
+  else if (typeof annual === "number" && annual > 0) chips.push({key:"annual",label:"$"+annual.toFixed(2)+"/yr",cls:CHIP_TONE.fact});
+  if (typeof l.attrs?.policy_date === "string") chips.push({key:"policy-date",label:"Policy "+prettyVal("policy_date",l.attrs.policy_date),cls:CHIP_TONE.fact});
   const posSource = assignedPosSource(l);
   if (posSource) {
     // The policy they already own is client information; the pack it came from is not.
@@ -489,7 +494,7 @@ export default function MyLeads() {
   function policyCompare(a: MyLead,b: MyLead) {
     const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
     const metric = (row: MyLead) => {
-      const raw = row.attrs?.[field];
+      const raw = row.attrs?.[policyOrder === "premium" ? "sort_policy_monthly" : "sort_policy_date"] ?? row.attrs?.[field];
       return typeof raw === "number" || typeof raw === "string" ? raw : null;
     };
     return comparePolicies(policyOrder,metric(a),metric(b));

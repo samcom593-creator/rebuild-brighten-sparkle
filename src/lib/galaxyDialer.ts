@@ -435,7 +435,6 @@ export type LeadCard = {
   phone10?: string;
   lead?: {
     address?: string | null; city?: string | null; state?: string | null; zip?: string | null; age?: number | null;
-    policy_info?: Record<string, string | number> | null;
     date_of_birth?: string | null; lead_type?: string | null; first_seen_at?: string | null;
   } | null;
   /** Calls on this number in the old dialer: how the last one ended, and whether one ended in "do not call", a sale or a named objection. */

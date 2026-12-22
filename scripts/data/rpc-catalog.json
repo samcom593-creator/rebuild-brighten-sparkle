@@ -17485,6 +17485,22 @@
         "unnamed": false,
         "raw": "p_id bigint"
       }
+    ],
+    "galaxy_my_policyholder_queue_review": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_lead_card_base_20261221": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
     ]
   }
 }

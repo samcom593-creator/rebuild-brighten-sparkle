@@ -293,14 +293,14 @@ export function dialerDateTime(d: Date): string {
  * (somebody already talked to them; Sam 12-11: leads with client data go to the agents who close the most).
  */
 export type CallFirstItem = {
-  id: string; kind: "callback" | "warm"; phone10: string;
+  id: string; kind: "callback" | "warm" | "policyholder"; phone10: string;
   first_name?: string | null; state?: string | null; reason?: string | null; due_at?: string | null;
 };
 
 /** The name to show (empty when unknown; the screen shows the number then) and why this person is first. */
 export function callFirstLine(i: CallFirstItem): { name: string; why: string } {
   const reason = (i.reason ?? "").trim().slice(0, 90);
-  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || "Talked with us before";
+  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || (i.kind === "policyholder" ? "Reported policyholder" : "Talked with us before");
   return { name: nameCase(i.first_name), why };
 }
 
@@ -435,7 +435,7 @@ export type LeadCard = {
   phone10?: string;
   lead?: {
     address?: string | null; city?: string | null; state?: string | null; zip?: string | null; age?: number | null;
-    date_of_birth?: string | null; lead_type?: string | null; first_seen_at?: string | null;
+    date_of_birth?: string | null; email?: string | null; lead_type?: string | null; first_seen_at?: string | null;
   } | null;
   /** Calls on this number in the old dialer: how the last one ended, and whether one ended in "do not call", a sale or a named objection. */
   history?: {

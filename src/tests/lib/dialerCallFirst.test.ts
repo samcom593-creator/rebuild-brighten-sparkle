@@ -18,6 +18,12 @@ describe("call these first", () => {
     expect(callFirstLine({ ...base, kind: "warm", reason: "x".repeat(200) }).why).toHaveLength(90);
   });
 
+  it("labels private policyholder records without claiming a verified policy", () => {
+    expect(callFirstLine({ ...base, kind: "policyholder", reason: "Policyholder · Americo · $49.99/mo · Face unknown" }).why)
+      .toBe("Policyholder · Americo · $49.99/mo · Face unknown");
+    expect(callFirstLine({ ...base, kind: "policyholder" }).why).toBe("Reported policyholder");
+  });
+
   it("only the agent's own rows, only the Mac writes, anon shut out", () => {
     const sql = readFileSync(resolve(__dirname, "../../../supabase/migrations/20261212001500_dialer_call_first.sql"), "utf8");
     expect(sql).toMatch(/enable row level security/);

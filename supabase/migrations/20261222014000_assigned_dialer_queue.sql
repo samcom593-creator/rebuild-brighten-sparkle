@@ -13,7 +13,7 @@ create or replace function public.galaxy_assigned_dial_prepare(p_item uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare v_user uuid:=auth.uid(); v_phone text; result jsonb;
 begin
- if v_user is null or not public.is_active_agent_login() or public.fn_user_login_blocked(v_user) or public.fn_user_is_suspended(v_user)
+ if v_user is null or not public.galaxy_leads_admitted() or not public.is_active_agent_login() or public.fn_user_login_blocked(v_user) or public.fn_user_is_suspended(v_user)
  or not exists (select from public.dialer_agent_logins l where l.user_id=v_user and l.active)
  then raise exception 'Your dialer seat is not enabled.' using errcode='42501'; end if;
  select i.phone10 into v_phone from public.lead_bundle_items i

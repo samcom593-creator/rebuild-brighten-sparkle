@@ -75,7 +75,7 @@ export default function GalaxyDialerEngineHost() {
   // frame (and the call in it) out from under the agent.
   const [line, setLine] = useState<{ round: number; login: string; pass: string; phone: PhoneCreds | null } | null>(null);
   useEffect(() => {
-    if (run && fresh && data?.ok && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass, phone: data.phone ?? null });
+    if (run && fresh && data?.ok && data.campaigns.includes(run.campaign) && line?.round !== run.round) setLine({ round: run.round, login: data.login, pass: data.pass, phone: data.phone ?? null });
   }, [run, fresh, data, line?.round]);
   const on = !!run && user?.id === run.userId && data?.ok && line?.round === run.round;
   // The office normally chooses its own lines. Honor the owner's explicit Hawaii
@@ -85,8 +85,12 @@ export default function GalaxyDialerEngineHost() {
   const posOnly = useDialerEngine(s => s.posOnly);
   useQuietLineMover(run, on && !posOnly ? line : null, !posOnly, ownerOrder);
   useEffect(() => {
-    if (run && (data?.ok === false || (!line && session.isError && !session.isFetching))) restart();
-  }, [run, data, line, session.isError, session.isFetching, restart]);
+    // A campaign can be revoked between the page's preflight and the engine's fresh check.
+    // Never sign into that campaign, and never use this check to interrupt an existing line.
+    const revokedBeforeStart = run && fresh && data?.ok && line?.round !== run.round &&
+      !data.campaigns.includes(run.campaign);
+    if (run && (revokedBeforeStart || data?.ok === false || (!line && session.isError && !session.isFetching))) restart();
+  }, [run, data, line, fresh, session.isError, session.isFetching, restart]);
 
   // Someone else signed in on this browser: the line ends. A sign-out alone does not end it: a failed token refresh
   // looks the same, and the call in the frame does not depend on the site sign-in. The bar keeps Hang up and End session.

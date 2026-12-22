@@ -12,7 +12,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useOptionalAuth } from "@/hooks/useAuth";
-import { DIALER_PATH } from "@/lib/galaxyDialerEngine";
+import { DIALER_PATH, useDialerEngine } from "@/lib/galaxyDialerEngine";
+import { MY_DIALER_LEADS_KEY, loadMyDialerLeads } from "@/lib/galaxyDialerQueries";
 import { useAssignedDialQueue, assignedQueueFor } from "@/lib/assignedDialQueue";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
@@ -233,6 +234,12 @@ export default function MyLeads() {
   usePageTitle("My Leads");
   const userId = useOptionalAuth()?.user?.id;
   const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, userId));
+  const liveRun = useDialerEngine(s => s.run);
+  // A missing native line must not send an agent in circles. The existing phone
+  // reveal flow remains available for every eligible assigned lead.
+  const seat = useQuery({queryKey:[...MY_DIALER_LEADS_KEY, userId],queryFn:loadMyDialerLeads,enabled:!!userId,staleTime:15_000,refetchInterval:30_000,retry:1});
+  const manualOnly = !liveRun && seat.isSuccess && (seat.data?.ok === false ||
+    (seat.data?.ok === true && seat.data.fresh && Array.isArray(seat.data.campaigns) && !seat.data.campaigns.some(c => c.on)));
   const qc = useQueryClient();
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000, refetchOnWindowFocus: true });
   const [show, setShow] = useState<Show>("open");
@@ -508,6 +515,12 @@ export default function MyLeads() {
   const dialable = visible.filter(r => inView(r, "open") && leadHasPhone(r));
   const startAssignedQueue = () => {
     if (!userId) return;
+    if (manualOnly) {
+      if (!dialable.length || !q.isSuccess) return;
+      const first = dialable[0];
+      setActiveId(first.item_id); setFocusLeadId(first.item_id);
+      return;
+    }
     if (!assignedQueue?.items.length) {
       if (!dialable.length || !q.isSuccess) return;
       useAssignedDialQueue.getState().load(userId, dialable.map(r => ({
@@ -580,9 +593,9 @@ export default function MyLeads() {
         subtitle="Leads given to you to work. Call, then record what happened."
         primaryAction={
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Button type="button" disabled={!userId || (!assignedQueue?.items.length && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
+            <Button type="button" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
               <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
-              {assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
+              {manualOnly ? `Call assigned leads (${dialable.length})` : assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
             </Button>
             <Button type="button" variant="outline" disabled={q.isFetching}
               onClick={() => void q.refetch({ cancelRefetch: false })}>
@@ -603,6 +616,7 @@ export default function MyLeads() {
           )}
         </>}
       />
+      {manualOnly && dialable.length > 0 && <p className="text-sm text-muted-foreground" role="status">Your dialer line is not connected yet. Call your assigned leads using their existing phone call buttons while access is being set up.</p>}
       <LeadStatePrompt />
       {q.isSuccess && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm">

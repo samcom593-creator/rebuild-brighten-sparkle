@@ -294,9 +294,12 @@ export default function GalaxyDialer() {
         <p className="galaxy-dialer__sub">
           {data?.ok ? "Ask your manager to add one" : "Ask your manager to switch it on"}, or <Link className="underline" to="/dashboard/help?tab=desk">open a ticket in Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
         </p>
-        <RequestGalaxySeat />
         <GalaxyDialerDues />
-        <Button variant="outline" className="galaxy-dialer__ghost" disabled={session.isFetching} onClick={() => void session.refetch()}>Refresh seat</Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild><Link to="/dashboard/my-leads">Call assigned leads</Link></Button>
+          <RequestGalaxySeat />
+          <Button variant="outline" className="galaxy-dialer__ghost" disabled={session.isFetching} onClick={() => void session.refetch()}>Refresh seat</Button>
+        </div>
       </div>,
     );
   }

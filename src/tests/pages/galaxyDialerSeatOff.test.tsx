@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const session = vi.hoisted(() => ({ admin: false, value: {} as Record<string, unknown> }));
+const session = vi.hoisted(() => ({ admin: false, value: {} as Record<string, unknown>, request: vi.fn() }));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:session.request}}));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "agent", email: "agent@example.com" }, isAdmin: session.admin, isManager: false, isLoading: false }) }));
 vi.mock("@/lib/galaxyDialerQueries", async (load) => ({
   ...(await load<typeof import("@/lib/galaxyDialerQueries")>()),
@@ -27,7 +28,7 @@ const open = () => render(
     <MemoryRouter><GalaxyDialer /></MemoryRouter>
   </QueryClientProvider>,
 );
-beforeEach(() => { session.admin = false; session.value = { ok: false }; });
+beforeEach(() => { session.admin = false; session.value = { ok: false }; session.request.mockReset(); });
 
 it("tells an agent whose seat is off who to ask, and never to dial somewhere else", async () => {
   open();
@@ -41,6 +42,16 @@ it("says a seat that is on but has no lead line needs a line, not a seat", async
   session.value = { ok: true, campaigns: [] };
   open();
   expect(await screen.findByText("No lead line on your seat yet.")).toBeVisible();
+});
+
+it("requests native access directly and leaves the assigned calling route available", async () => {
+  session.value={ok:true,campaigns:[]};
+  session.request.mockResolvedValue({data:{request_id:"request-fixture"},error:null});
+  open();
+  fireEvent.click(await screen.findByRole("button",{name:"Request dialer access"}));
+  await waitFor(()=>expect(session.request).toHaveBeenCalledWith("apex_request_dialer_access"));
+  expect(await screen.findByRole("link",{name:"Track request"})).toBeVisible();
+  expect(screen.getByRole("link",{name:"Call assigned leads"})).toHaveAttribute("href","/dashboard/my-leads");
 });
 
 it.each([true, false])("picks only lead type and never state (admin %s)", async (admin) => {

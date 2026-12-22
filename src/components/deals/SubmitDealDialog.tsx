@@ -1029,6 +1029,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           if (!splitOpen && message.toLowerCase().includes("belongs to an active agent")) {
             ++policyLookup.current;
             setPolicyCheck({ state: "shared", message: "This client or policy is already on another active agent’s book." });
+            setPostError("Your draft is saved. No deal was posted. If this is new coverage (not a shared sale), have Support Desk review the existing policy before retrying.");
             requestAnimationFrame(() => document.getElementById("deal-split-guidance")?.focus());
           } else {
             if (message.toLowerCase().includes("different agent than the one you selected")) {
@@ -1398,7 +1399,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     <p className="mt-1 text-sm text-muted-foreground">Required. If the policy number is not issued yet, enter the application number.</p>
                     {policyCheck.state === "shared" ? !splitOpen && (
                       <div role="alert" className="mt-2 space-y-1 text-sm">
-                        <p>{policyCheck.message} If you closed it together, select the agent who posted it to track the same policy.</p>
+                        <p>{policyCheck.message} Only select a comp split if this is the same sale and you closed it together. For new coverage, keep the draft and <Link className="underline" to="/dashboard/help?tab=desk">request a policy review in Support Desk</Link>.</p>
                         <Button id="deal-split-guidance" type="button" variant="outline" size="sm" onClick={() => {
                           setSplitOpen(true);
                           requestAnimationFrame(() => document.getElementById("deal-split-partner")?.focus());

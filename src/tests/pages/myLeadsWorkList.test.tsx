@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
+  seat: {ok:true, fresh:true, campaigns:[{id:"GXAZVET",on:true}]} as Record<string, unknown>,
   revealTimeout: false,
   revealError: null as unknown,
   leads: [] as Array<Record<string, unknown>>,
@@ -23,6 +24,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
+      if (fn === "galaxy_my_dialer_leads") return Promise.resolve({ data: db.seat, error:null });
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
       if (fn === "my_lead_reveal_phone") {
         if (db.revealError) return Promise.reject(db.revealError);
@@ -77,6 +79,7 @@ describe("My Leads work list", () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-27T18:00:00Z"));
     useAssignedDialQueue.getState().clear();
     db.logged.length = 0;
+    db.seat = {ok:true, fresh:true, campaigns:[{id:"GXAZVET",on:true}]};
     db.leads = [lead(1), lead(2), lead(3)];
   });
   afterEach(() => vi.restoreAllMocks());
@@ -95,6 +98,19 @@ describe("My Leads work list", () => {
     fireEvent.click(screen.getByRole("button",{name:"Dial these leads (2)"}));
     expect(useAssignedDialQueue.getState().queue).toMatchObject({userId:"fixture-agent",total:2,items:[{item_id:"item-2"},{item_id:"item-1"}]});
     expect(db.logged).toEqual([]);
+  });
+
+  it.each([{ok:false},{ok:true,fresh:true,campaigns:[]}])("keeps callable assigned leads available when the native line is unavailable", async (seat) => {
+    db.seat=seat;
+    db.leads=[lead(1,{callable_now:false}),lead(2),lead(3,{status:"do_not_call"})];
+    renderPage();
+    const call=await screen.findByRole("button",{name:"Call assigned leads (1)"});
+    fireEvent.click(call);
+    await waitFor(()=>expect(openRows()).toHaveLength(1));
+    expect(openRows()[0]).toHaveTextContent("Lead2");
+    expect(useAssignedDialQueue.getState().queue).toBeNull();
+    expect(db.logged).toEqual([]);
+    expect(within(openRows()[0]).getByRole("button",{name:"Reveal number to call"})).toBeEnabled();
   });
 
   it("orders assigned policies and isolates documented chargebacks", async () => {

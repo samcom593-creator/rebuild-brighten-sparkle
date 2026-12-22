@@ -185,13 +185,25 @@ it("filters the POS queue without resuming the underlying line", async () => {
     const m = mount();
     m.step("paused", "t1", null);
     await act(async () => { vi.advanceTimersByTime(600); });
-    expect(await screen.findByText("Maria")).toBeVisible();
+    expect(await screen.findByText("Paused")).toBeVisible();
     expect(screen.queryByText("Other")).toBeNull();
     expect(screen.queryByText("Start calling")).toBeNull();
     expect(fx.sent).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: "Call" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start POS auto-dial" }));
     await act(async () => { vi.advanceTimersByTime(600); });
     expect(fx.sent).toEqual([{ fn: "dial_number", phone: "6025550100" }]);
+    fx.card = { policy: { client_name: "Maria Example" } };
+    fx.callFirst.push({ id: "93", kind: "policyholder", phone10: "4145550101" });
+    m.step("incall", "t2", Date.now());
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(await screen.findByText("Maria Example")).toBeVisible();
+    m.step("saved", "saved", null);
+    m.step("paused", "t3", null);
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(fx.done).toEqual([{ p_id: 92 }]);
+    expect(fx.sent.filter(c => c.fn !== "pause")).toEqual([{ fn: "dial_number", phone: "6025550100" }, { fn: "dial_number", phone: "4145550101" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Pause POS" }));
+    expect(useDialerEngine.getState().posRunning).toBe(false);
   } finally {
     act(() => useDialerEngine.getState().restart());
   }

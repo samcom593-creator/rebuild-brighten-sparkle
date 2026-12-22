@@ -192,7 +192,10 @@ export default function GalaxyDialer() {
         return;
       }
       // Do not launch a second line if a session started while the seat check was in flight.
-      if (!useDialerEngine.getState().run) start(user.id, chosen);
+      if (!useDialerEngine.getState().run) {
+        useDialerEngine.getState().setPosRunning(pos && !assignedQueue?.items.length);
+        start(user.id, chosen);
+      }
     } finally {
       setStarting(false);
     }
@@ -333,7 +336,7 @@ export default function GalaxyDialer() {
             {pos ? (
               <p className="galaxy-dialer__leads" role="status">
                 {queue.isError ? "Could not load policyholders. Retrying…" : queue.isFetching && !queue.data ? "Checking policyholders…" :
-                  posCount ? "Open POS and tap Call beside a policyholder." : "No eligible POS leads to call right now. Your queue refreshes automatically."}
+                  posCount ? "Start once. The next policyholder dials after you save each result." : "No eligible POS leads to call right now. Your queue refreshes automatically."}
               </p>
             ) : ownerTestSeat ? (
               <div className="galaxy-dialer__leads" role="status">
@@ -365,7 +368,7 @@ export default function GalaxyDialer() {
               ) : null}
               <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || (pos && (!posCount || queue.isError))} onClick={() => void startCurrentLine()}>
                 {reach === "checking" || starting ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
-                {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : pos ? "Open POS" : "Start dialing"}
+                {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : pos ? "Start POS auto-dial" : "Start dialing"}
               </Button>
               {isAdmin ? (
                 <Button size="lg" variant="outline" className="galaxy-dialer__ghost" onClick={() => setMenuOpen(true)}>

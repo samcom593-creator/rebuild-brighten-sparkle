@@ -173,6 +173,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [baseline, setBaseline] = useState<string | null | undefined>(undefined);
   const [startedAt] = useState(() => Date.now());
   const pos = useDialerEngine(s => s.posOnly);
+  const posRunning = useDialerEngine(s => s.posRunning);
+  const setPosRunning = useDialerEngine.getState().setPosRunning;
+  const posAttempted = useRef(new Set<string>());
   const [breakAfter, setBreakAfter] = useState(false);
   const [notes, setNotes] = useState("");
   const notesRef = useRef("");
@@ -323,7 +326,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   // "Pause after this call": the dialer goes back to dialing after an outcome, so pause it the moment it does.
   useEffect(() => {
     if (!breakAfter && !pos && !assignedHere) return;
-    if (assignedHere && !rawStatus) return;
+    if ((assignedHere || pos) && !rawStatus) return;
     if (state?.status === "ready" || state?.status === "saved") {
       if (!pauseIsForSale.current) setRun(breakStreak);
       pauseIsForSale.current = false;
@@ -331,6 +334,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       setPending({ to: "paused", at: Date.now() });
       void send({ fn: "pause" });
     } else if (state?.status === "paused" || state?.status === "offline") {
+      if (pos) setPending(p => p?.to === "paused" || p?.to === "saved" ? null : p);
       setBreakAfter(false);
     }
   }, [pos, breakAfter, state?.status, send, assignedHere, rawStatus]);
@@ -425,6 +429,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     // Sold: the dialer pauses after saving it and the deal form opens with this person in it, so the next call does not
     // ring in while the agent is posting (Izayah sold on 12-10, kept dialing, and the deal was never posted).
     const isSale = outcome.code === "SALE";
+    if (pos && (isSale || breakAfter)) setPosRunning(false);
     const assignedResult = assignedWork.captureOutcome(callKey, outcome.code, when, notes.trim(), isSale || breakAfter || !assigned?.enabled);
     if (assignedHere) setBreakAfter(true);
     if (isSale) {
@@ -606,21 +611,47 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   useEffect(() => {
     if (!dialingTo || feed.stale || !onCall || !callKey || callKey === dialingTo.previousCall) return;
     setDialingTo(null);
+    if (pos && callPhone !== dialingTo.phone10) setPosRunning(false);
     // A command acknowledgment is not a call. Preserve the task if the dialer
     // declines the attempt or a different call arrives.
     if (dialingTo.callFirstId && callPhone === dialingTo.phone10 && Date.now() - dialingTo.at <= 60_000) {
       void db.rpc("galaxy_call_first_done", { p_id: Number(dialingTo.callFirstId) })
         .then(() => refetchCallFirst());
     }
-  }, [dialingTo, feed.stale, onCall, callKey, callPhone, refetchCallFirst]);
+  }, [dialingTo, feed.stale, onCall, callKey, callPhone, refetchCallFirst, pos, setPosRunning]);
   const callFirstDial = (item: CallFirstItem) => {
     const { name } = callFirstLine(item);
     void dialNumber(item.phone10, name || formatPhoneDisplay(item.phone10), item.id);
   };
-  const visibleRows = pos ? policyholderRows(callFirst.data) : callFirst.data;
-  const callFirstBlock = !assignedHere && visibleRows?.length && !dialPending ? (
+  const visibleRows = pos ? policyholderRows(callFirst.data) : callFirst.data?.filter(item => item.kind !== "policyholder");
+  // Only dispatch from a fresh, idle line. A matching call event, never the
+  // command acknowledgement, completes the task. Never resume the general pool.
+  const nextPos = visibleRows?.find(item => !posAttempted.current.has(item.phone10));
+  const posReady = pos && posRunning && !assignedHere && !compact && !engineShown &&
+    rawStatus === "paused" && view === "paused" && !breakAfter && pending?.to !== "ended" &&
+    (phoneStatus === "oncall" || phoneStatus === "off");
+  useEffect(() => {
+    if (!posRunning) return;
+    if (!pos || assignedHere || dialAlert || dialMissed || callFirst.isError) {
+      setPosRunning(false);
+      return;
+    }
+    if (!posReady || dialingTo || sendingDial.current || callFirst.isFetching ||
+        !callFirst.isFetchedAfterMount || !nextPos) return;
+    if (Date.now() - callFirst.dataUpdatedAt > 5000) {
+      void refetchCallFirst();
+      return;
+    }
+    if (posAttempted.current.has(nextPos.phone10)) return;
+    posAttempted.current.add(nextPos.phone10);
+    void dialNumber(nextPos.phone10, callFirstLine(nextPos).name || formatPhoneDisplay(nextPos.phone10), nextPos.id)
+      .then(sent => { if (!sent) setPosRunning(false); });
+  }, [pos, posRunning, assignedHere, posReady, dialingTo, dialAlert, dialMissed, nextPos,
+      callFirst.isError, callFirst.isFetching, callFirst.isFetchedAfterMount, callFirst.dataUpdatedAt,
+      refetchCallFirst, setPosRunning, dialNumber]);
+  const callFirstBlock = !assignedHere && !pos && visibleRows?.length && !dialPending ? (
     <section className="gcs__first" aria-label="Call these first">
-      <b>{pos ? "POS · Policyholders" : "Call these first"}</b>
+      <b>Call these first</b>
       <ul>
         {visibleRows.map((i) => {
           const l = callFirstLine(i);
@@ -647,13 +678,17 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     queryFn: async (): Promise<LeadCard | null> => {
       const { data, error } = await db.rpc("galaxy_my_dialer_lead_card");
       if (error) throw error;
-      return (data as LeadCard | null) ?? null;
+      const result = data as LeadCard | null;
+      if (result?.phone10 && callPhone && result.phone10 !== callPhone) throw new Error("Waiting for current client");
+      return result ?? null;
     },
   });
   // File information is separate from what someone actually said. The server also
   // returns the line as a tagged summary for calls on an already-open older client.
   const context = card.data?.profile?.notes?.find(n => n?.kind === "lead_context")?.text;
   const info = card.data?.lead ?? null;
+  const policyName = card.data?.policy?.client_name;
+  const displayName = policyName?.trim() || leadName(lead);
   const city = (lead?.city ?? "").trim() || (info?.city ?? "").trim();
   const stateCode = ((lead?.state ?? "").trim() || (info?.state ?? "").trim()).toUpperCase();
   const place = [city, dialerStateName(stateCode)].filter(Boolean).join(", ");
@@ -844,6 +879,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const breakToggle = (
     <label className="gcs__break">
       <input type="checkbox" checked={breakAfter} onChange={(e) => {
+        if (e.target.checked && pos) setPosRunning(false);
         if (e.target.checked && assignedHere) useAssignedDialQueue.getState().pause();
         useDialerEngine.getState().markManualControl(e.target.checked);
         setBreakAfter(e.target.checked);
@@ -884,7 +920,14 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     body = (
       <div className="gcs__center">
         {savedOutcome ? <p className="gcs__chip gcs__chip--ok">Saved: {savedOutcome.label}</p> : null}
-        {pos ? <p className="gcs__sub" role="status">{callFirst.isError ? "Could not load policyholders." : callFirst.isLoading ? "Checking policyholders…" : visibleRows?.length ? "Choose a policyholder to call." : "No eligible POS leads on your seat right now."}</p> : <>
+        {pos ? <>
+          <h2 className="gcs__headline">POS · Policyholders</h2>
+          <p className="gcs__sub" role="status">{callFirst.isError ? "Could not load policyholders." : callFirst.isLoading ? "Checking policyholders…" : nextPos || dialPending ? posRunning ? "Auto-dial on" : "Paused" : "Waiting for eligible policyholders."}</p>
+          <button type="button" className="gcs__btn gcs__btn--go" disabled={!posRunning && (dialPending || !nextPos || callFirst.isError)}
+            onClick={() => { if (!posRunning) setDialingTo(null); setPosRunning(!posRunning); }}>
+            {posRunning ? "Pause POS" : "Start POS auto-dial"}
+          </button>
+        </> : <>
         <h2 className="gcs__headline">{hasTakenCall ? "Paused." : "You're in."}<span>Ready when you are.</span></h2>
         <p className="gcs__sub">Calls reach you one at a time. The moment someone answers, their name is on this screen.</p>
         {runScore}
@@ -926,7 +969,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         <div className="gcs__person">
           <div className="gcs__personscroll">
             <p className="gcs__live"><i aria-hidden />On the line<button type="button" className="gcs__toggle-script" aria-expanded={!hideScript} onClick={toggleScript}>{hideScript ? "Show script" : "Hide script"}</button><span className="gcs__timer" aria-label="Call length">{formatCallClock(callSec)}</span></p>
-            <h2 className="gcs__name">{leadName(lead)}</h2>
+            <h2 className="gcs__name">{displayName}</h2>
             {lead?.phone_number ? <p className="gcs__number" aria-label="Their number">{formatPhoneDisplay(lead.phone_number)}</p> : null}
             {/* No call count, last result or lead age on the agent's card (Sam 12-10 and again 12-19: it makes agents write
                 the lead off before they speak). The do-not-call and already-a-client warnings below still show. */}
@@ -1076,7 +1119,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     if (view === "incall") {
       line = (
         <>
-          <p className="gcs__mini-line"><i className="gcs__mini-dot" aria-hidden /><span>On the line</span><b>{leadName(lead) || "Caller"}</b>{lead?.phone_number ? <span className="gcs__mini-number">{formatPhoneDisplay(lead.phone_number)}</span> : null}<span className="gcs__timer">{formatCallClock(callSec)}</span></p>
+          <p className="gcs__mini-line"><i className="gcs__mini-dot" aria-hidden /><span>On the line</span><b>{displayName}</b>{lead?.phone_number ? <span className="gcs__mini-number">{formatPhoneDisplay(lead.phone_number)}</span> : null}<span className="gcs__timer">{formatCallClock(callSec)}</span></p>
           {onHold ? <p className="gcs__mini-note">On hold. They cannot hear you.</p> : null}
           {muted ? <p className="gcs__mini-note gcs__mini-note--warn">You are muted. They cannot hear you.</p> : null}
           {helper ? <p className="gcs__mini-note">{helper.name} {helper.confirmed ? "is on with you." : "· ring requested."}</p> : null}

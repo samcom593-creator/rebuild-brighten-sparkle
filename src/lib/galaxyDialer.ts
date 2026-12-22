@@ -435,6 +435,7 @@ export function plainAlert(alert: string | null): string | null {
  * and the script cut into its steps, so each step can show the pushback that belongs to it.
  */
 export type LeadCard = {
+  policy?: { client_name?: string | null } | null;
   phone10?: string;
   lead?: {
     address?: string | null; city?: string | null; state?: string | null; zip?: string | null; age?: number | null;

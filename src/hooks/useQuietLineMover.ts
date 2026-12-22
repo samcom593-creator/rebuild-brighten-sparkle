@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LEAD_TYPES, campaignLabel, sendDialerCommand } from "@/lib/galaxyDialer";
 import { loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
+import { assignedQueueFor, useAssignedDialQueue } from "@/lib/assignedDialQueue";
 import { useDialerEngine, type DialerRun } from "@/lib/galaxyDialerEngine";
 import { isStatePool, lineType, moveTarget, readySinceOf, typeTarget, type DialPulse } from "@/lib/galaxyDialPulse";
 
@@ -24,7 +25,8 @@ type Move = { from: string; to: string; round: number; manualControlVersion: num
  */
 export function useQuietLineMover(run: DialerRun | null, line: { login: string; pass: string } | null, enabled: boolean, afterEmpty?: readonly string[]) {
   const campaign = run?.campaign ?? "";
-  const on = !!run && !!line && lineType(campaign) !== null;
+  const assigned = useAssignedDialQueue(s => assignedQueueFor(s.queue, run?.userId));
+  const on = !!run && !!line && lineType(campaign) !== null && !assigned?.items.length;
   const ask = useDialerEngine(s => s.typeAsk);
   const pulse = useQuery({ queryKey: [...pulseKey(campaign), run?.userId], queryFn: () => loadPulse(campaign), enabled: on && (enabled || !!ask), refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
   const status = useDialerEngine(s => s.callStatus);

@@ -9283,6 +9283,40 @@
         "raw": ""
       }
     ],
+    "galaxy_assigned_dial_finish": [
+      {
+        "all": [
+          "p_item",
+          "p_revealed_at",
+          "p_lead_id",
+          "p_outcome",
+          "p_callback_at",
+          "p_note"
+        ],
+        "required": [
+          "p_item",
+          "p_revealed_at",
+          "p_lead_id",
+          "p_outcome",
+          "p_callback_at",
+          "p_note"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_revealed_at timestamp with time zone, p_lead_id text, p_outcome text, p_callback_at timestamp with time zone, p_note text"
+      }
+    ],
+    "galaxy_assigned_dial_prepare": [
+      {
+        "all": [
+          "p_item"
+        ],
+        "required": [
+          "p_item"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid"
+      }
+    ],
     "galaxy_calendar_feed_owner": [
       {
         "all": [

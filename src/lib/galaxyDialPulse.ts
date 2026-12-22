@@ -101,6 +101,15 @@ export function moveTarget(args: { campaign: string; readySince: number; now: nu
       Number(typeOf(b.id) === "VET") - Number(typeOf(a.id) === "VET") ||
       lineScore(b) - lineScore(a) || b.ready - a.ready)[0]?.id ?? null;
   }
+  // When nothing is dialing, try a fresh same-type queue once per sitting,
+  // even if nobody has had a connection elsewhere yet.
+  if (isStatePool(campaign) && current.live10 === 0 && now - readySince >= 60_000 &&
+      (current.dialed10 === 0 || current.dialed10 >= 15)) {
+    const fresh = lines.filter(l => isStatePool(l.id) && l.drops === 0 && l.ready >= 20 &&
+      (l.live10 > 0 || l.dials === 0 || (current.dialed10 === 0 && l.dialed10 > 0 && l.dialed10 < 15)));
+    const next = pickLine(type, fresh, [campaign, ...tried]);
+    if (next) return next;
+  }
   // Leave a stocked queue only for an assigned line with stronger recent evidence of reaching people.
   const candidates = !current.on || current.ready === 0 ? lines : lines.filter(l =>
     l.live10 > 0 && l.dialed10 > 0 && l.live10 / l.dialed10 > current.live10 / Math.max(1, current.dialed10));

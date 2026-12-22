@@ -575,3 +575,15 @@ p.gsv__cue { padding-left: 0.75rem; border-left: 2px solid rgb(255 255 255 / 0.1
   .gcs .gcs__number { font-size: 1.45rem; margin: 0; }
   .gcs .gcs__tile { padding: 0.5rem; }
 }
+
+/* Keep the client's details legible when the workspace shares the screen. */
+.gcs .gcs__person .gcs__name { font-size: clamp(2rem, 6cqw, 2.6rem); line-height: 1.12; overflow-wrap: anywhere; }
+.gcs .gcs__person .gcs__number { font-size: clamp(1.45rem, 5cqw, 2rem); letter-spacing: normal; }
+.gcs .gcs__person .gcs__tile dt { font-size: 0.9rem; color: white; letter-spacing: 0.05em; }
+.gcs .gcs__person .gcs__tile dd.gcs__tile-small,
+.gcs .gcs__person .gcs__tile dd.gcs__tile-line { font-size: 1.22rem; line-height: 1.32; overflow-wrap: anywhere; white-space: normal; }
+.gcs .gcs__person .gcs__known p, .gcs .gcs__person textarea { font-size: 1.12rem; line-height: 1.45; }
+.gcs .gcs__person .gcs__tile { border-color: rgb(255 255 255 / 0.32); background: hsl(var(--glass-base) / 0.8); }
+@container (max-width: 375px) {
+  .gcs .gcs__person .gcs__tiles { grid-template-columns: minmax(0, 1fr); }
+}

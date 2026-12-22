@@ -17238,6 +17238,16 @@
         "raw": ""
       }
     ],
+    "galaxy_seat_requests": [
+      {
+        "all": [
+          "p_request"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_request uuid DEFAULT NULL::uuid"
+      }
+    ],
     "galaxy_seat_board": [
       {
         "all": [],

@@ -80,10 +80,16 @@ function useFillHeight(ref: RefObject<HTMLElement>): number | null {
 export default function GalaxyDialer() {
   const { user, isAdmin } = useAuth();
   const showInventory = isSamEmail(user?.email);
-  const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], enabled: !!user, queryFn: loadDialerSession, staleTime: 5 * 60_000, retry: 1 });
   const [campaign, setCampaign] = useState<string>("");
   // The line itself (phone, call screen, notes) lives above every page; this page starts it and shows it.
   const run = useDialerEngine((s) => s.run);
+  // Seat routing changes on the server every minute. Keep idle seats current, including those that had no lines.
+  // Once a line is running, EngineHost owns its polling; this page never restarts an active call.
+  const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], enabled: !!user,
+    queryFn: loadDialerSession, staleTime: 15_000, refetchInterval: run ? false : 30_000,
+    refetchOnMount: "always", retry: 1 });
+  const [starting, setStarting] = useState(false);
+  const [startMessage, setStartMessage] = useState("");
   const movedAway = useDialerEngine((s) => s.movedAway);
   const headsetAsk = useDialerEngine((s) => s.headsetAsk);
   const { start, restart, showEngine, setSlot } = useDialerEngine.getState();
@@ -181,6 +187,27 @@ export default function GalaxyDialer() {
   const note = leadsNote(leads.data, chosen, showInventory);
   const ownerTestSeat = isAdmin && campaigns.length === 1 && campaigns[0] === "GXTEST";
 
+  const startCurrentLine = async () => {
+    if (!user?.id || !chosen || starting) return;
+    setStarting(true);
+    setStartMessage("");
+    try {
+      const result = await session.refetch({ cancelRefetch: false });
+      if (result.isError || !result.data) {
+        setStartMessage("Could not verify your line. Press Start dialing to try again.");
+        return;
+      }
+      if (!result.data.ok || !dropUntypedCampaigns(result.data.campaigns).includes(chosen)) {
+        setStartMessage("Your line assignment changed. Select a current lead type and press Start dialing again.");
+        return;
+      }
+      // Do not launch a second line if a session started while the seat check was in flight.
+      if (!useDialerEngine.getState().run) start(user.id, chosen);
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const checkReach = () => {
     setReach("checking");
     void probeDialer().then((ok) => setReach(ok ? "ok" : "blocked"));
@@ -269,6 +296,7 @@ export default function GalaxyDialer() {
           {data?.ok ? "Ask your manager to add one" : "Ask your manager to switch it on"}, or <Link className="underline" to="/dashboard/help?tab=desk">open a ticket in Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
         </p>
         <GalaxyDialerDues />
+        <Button variant="outline" className="galaxy-dialer__ghost" disabled={session.isFetching} onClick={() => void session.refetch()}>Refresh seat</Button>
       </div>,
     );
   }
@@ -306,6 +334,7 @@ export default function GalaxyDialer() {
                 <button type="button" className="galaxy-dialer__calls-link" onClick={() => setMenuOpen(true)}>View team queues</button>
               </div>
             ) : note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
+            {startMessage && <p className="galaxy-dialer__leads" role="status">{startMessage}</p>}
             <GalaxyDialerDues />
             {showInventory ? <GalaxyMyNumbers /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
@@ -378,9 +407,9 @@ export default function GalaxyDialer() {
                   </ul>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok"} onClick={() => { if (user?.id && chosen) start(user.id, chosen); }}>
-                {reach === "checking" ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
-                {reach === "checking" ? "Checking connection" : "Start dialing"}
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting} onClick={() => void startCurrentLine()}>
+                {reach === "checking" || starting ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
+                {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : "Start dialing"}
               </Button>
               {isAdmin ? (
                 <Button size="lg" variant="outline" className="galaxy-dialer__ghost" onClick={() => setMenuOpen(true)}>

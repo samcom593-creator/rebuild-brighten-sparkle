@@ -1,3 +1,4 @@
+import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { ClientAge } from "@/components/ClientAge";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
 //
@@ -111,6 +112,7 @@ const CHIP_TONE: Record<LeadFactChip["tone"], string> = {
 type CardLead = Pick<MyLead, "attrs" | "quality_reason" | "bundle_name" | "quality_tier" | "format" | "last_disposition" | "last_dialed_at">;
 function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: string }> {
   const chips = leadFactChips(l).map((c) => ({ key: c.key, label: c.label, cls: CHIP_TONE[c.tone] }));
+  if (l.attrs?.chargeback === true) chips.unshift({key:"chargeback",label:"Chargeback",cls:CHIP_TONE.warn});
   const posSource = assignedPosSource(l);
   if (posSource) {
     // The policy they already own is client information; the pack it came from is not.
@@ -158,7 +160,7 @@ function prettyVal(k: string, v: unknown): string {
   if (typeof v === "number") return MONEY_KEY.test(k) ? `$${v.toLocaleString()}` : String(v);
   if (typeof v === "string") {
     if (DATE_KEY.test(k)) {
-      const d = new Date(v);
+      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + "T12:00:00" : v);
       if (!Number.isNaN(d.getTime())) return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     }
     return v;
@@ -185,10 +187,18 @@ function LeadBaseDetailGrid({ itemId, age }: { itemId: string; age: number | nul
   if (q.isLoading) return <div className="grid gap-1.5 sm:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={`detail-sk-${n}`} className="h-5 w-full" />)}</div>;
   if (q.isError) return <p className="text-xs text-destructive">Client details did not load. Refresh to try again.</p>;
   const entries = Object.entries(q.data?.detail ?? {}).filter(([k, v]) => k !== "date_of_birth" && k !== "age" && !HIDDEN_DETAIL_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
+  const policy = entries.filter(([k])=>k.startsWith("existing_policy_") || ["original_agent","policy_status","policy_number","annual_premium","monthly_premium","carrier","effective_date","face_amount","product"].includes(k));
   return <>
+    {policy.length > 0 && <section className="mb-3 rounded-xl border bg-muted/30 p-3">
+      <h3 className="mb-2 font-semibold">Policyholder details</h3>
+      <dl className="grid grid-cols-2 gap-3 text-sm">{policy.map(([k,v]) => <div key={k}>
+        <dt className="text-xs text-muted-foreground">{prettyKey(k.replace(/^existing_policy_/,"policy_"))}</dt>
+        <dd className="break-words font-medium">{prettyVal(k,v)}</dd>
+      </div>)}</dl>
+    </section>}
     <ClientAge dob={q.data?.detail?.date_of_birth} age={q.data?.detail?.age ?? age} />
     <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-      {entries.map(([k, v]) => (
+      {entries.filter(e=>!policy.includes(e)).map(([k, v]) => (
         <div key={k} className={cn("min-w-0", LONG_FIELDS.has(k) && "sm:col-span-2")}>
           <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{prettyKey(k)}</dt>
           <dd className="break-words">
@@ -260,6 +270,8 @@ export default function MyLeads() {
   const [stateFilter, setStateFilter] = useState("");
   const [bundleFilter, setBundleFilter] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
+  const [policyOrder,setPolicyOrder] = useState<Order>("");
+  const [chargebacks,setChargebacks] = useState(false);
   const posOnly = searchParams.get("category") === "pos";
   const [posSourceFilter, setPosSourceFilter] = useState("");
   const [posPolicyAge, setPosPolicyAge] = useState("");
@@ -402,7 +414,11 @@ export default function MyLeads() {
     if (lead.attrs?.contact_locked === true && !(revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at)) {
       return <p className="text-sm text-muted-foreground">Reveal this number to open the client file and source history.</p>;
     }
-    return <LeadDetailGrid age={lead.age} itemId={lead.item_id} context={lead.attrs} />;
+    return <section className="space-y-2">
+      <p className="font-semibold">Client file · {[lead.first_name,lead.last_name].filter(Boolean).join(" ") || "Name unavailable"}</p>
+      {lead.email && <p className="break-words text-sm">{lead.email}</p>}
+      <LeadDetailGrid age={lead.age} itemId={lead.item_id} context={lead.attrs} />
+    </section>;
   }
 
   function dialControl(lead: MyLead, workMode = false) {
@@ -461,7 +477,7 @@ export default function MyLeads() {
   const posSources = [...new Set(posRows)].sort();
   const matchingRows = rows.filter(row => {
     const source = assignedPosSource(row);
-    return (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
+    return (!chargebacks || row.attrs?.chargeback === true) && (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
       && (!posOnly || (source !== null && (!posSourceFilter || posSourceFilter === source)
         && (!posPolicyAge || posPolicyAge === (row.attrs?.pos_policy_age ?? "unknown"))
         && (!posDepartedOnly || row.attrs?.pos_departed_producer === true)))
@@ -470,7 +486,16 @@ export default function MyLeads() {
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
   const visible = show === "open" || show === "scheduled" ? [...matched].sort((a, b) => compareLeadResponse(a, b, clock)) : matched;
-  const pagination = useLeadPagination(visible, JSON.stringify([show, search, stateFilter, bundleFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
+  function policyCompare(a: MyLead,b: MyLead) {
+    const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
+    const metric = (row: MyLead) => {
+      const raw = row.attrs?.[field];
+      return typeof raw === "number" || typeof raw === "string" ? raw : null;
+    };
+    return comparePolicies(policyOrder,metric(a),metric(b));
+  }
+  if (policyOrder) visible.sort(policyCompare);
+  const pagination = useLeadPagination(visible, JSON.stringify([policyOrder,chargebacks,show, search, stateFilter, bundleFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
@@ -489,13 +514,13 @@ export default function MyLeads() {
   }, [focusLeadId, q.isFetching, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
-  const filtersActive = !!(search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
-  const resetFilters = () => { setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
+  const filtersActive = !!(policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
+  const resetFilters = () => { setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
   const openIndex = visible.findIndex((r) => r.item_id === openId);
   const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
   nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
-  const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
+  const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
   const nextLead = actionable[0];
   const callbacksDue = actionable.filter((r) => leadResponsePriority(r, clock).kind === "overdue").length;
   const missingPlans = actionable.filter((r) => leadResponsePriority(r, clock).kind === "followup_unplanned").length;
@@ -596,9 +621,10 @@ export default function MyLeads() {
           <section aria-label="Filter your leads" className="space-y-4 rounded-2xl border border-border bg-card p-4">
             <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, state, pack or POS source…" testId="lead-search" />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <LeadFilterSelect label="Lead category" value={posOnly ? "pos" : ""} onChange={(value) => setPosOnly(value === "pos")}>
-                <option value="">All categories</option><option value="pos">POS ({posRows.length.toLocaleString()} assigned)</option>
+              <LeadFilterSelect label="Lead category" value={chargebacks ? "chargebacks" : posOnly ? "pos" : ""} onChange={(value) => {setChargebacks(value === "chargebacks"); setPosOnly(value === "pos");}}>
+                <option value="">All categories</option><option value="chargebacks">Chargebacks ({rows.filter(r=>r.attrs?.chargeback === true).length} assigned)</option><option value="pos">POS ({posRows.length.toLocaleString()} assigned)</option>
               </LeadFilterSelect>
+              <PolicyOrder order={policyOrder} change={v=>{setPolicyOrder(v);setActiveId(null);}} />
               {posOnly && <LeadFilterSelect label="POS source" value={posSourceFilter} onChange={(value) => { setPosSourceFilter(value); setActiveId(null); }}>
                 <option value="">All POS sources</option>{posSources.map(source => <option key={source}>{source}</option>)}
               </LeadFilterSelect>}
@@ -746,7 +772,7 @@ export default function MyLeads() {
       {workBundle && (() => {
         const pack = rows.filter((r) => r.bundle_id === workBundle && workLeadIds.has(r.item_id));
         if (pack.length === 0) { return null; }
-        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
+        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
         const waiting = pack.filter((r) => r.status === "new" && !heldReason(r) && !callableNow(r));
         const held = pack.filter((r) => !!heldReason(r));
         const cur = queue[0] ?? null;

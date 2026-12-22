@@ -1,3 +1,6 @@
+import { samePolicyClient } from "@/lib/policyIdentity";
+import { ClientAge } from "@/components/ClientAge";
+import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
@@ -18,14 +21,15 @@ export function SoldOrder({ oldest, change }: { oldest: boolean; change: (v: boo
   </select>;
 }
 
-type Contact = { phone?: string | null; email?: string | null; name?: string; address?: string | null; noCall?: boolean; blocked?: boolean };
+type Contact = { dob?: string | null; phone?: string | null; email?: string | null; name?: string; address?: string | null; noCall?: boolean; blocked?: boolean };
 
-export function ContactLinks({ phone, email, name, address, blocked, noCall }: Contact) {
+export function ContactLinks({ dob, phone, email, name, address, blocked, noCall }: Contact) {
   const call = !noCall && nationalDigits(phone) ? phoneHref(phone) : null;
   const sms = call && smsHref(phone);
   const mail = email && /^[^\s@?#]+@[^\s@?#]+\.[^\s@?#]+$/.test(email) ? email : null;
   return <div className="min-w-0 space-y-1 break-words rounded-lg border bg-muted/30 p-3 text-sm">
     {name && <p className="font-semibold">{name}</p>}
+    {dob && <ClientAge dob={dob} />}
     {call ? <div className="flex flex-wrap items-center gap-x-4">
       <a className="py-2 font-semibold underline" href={call} {...contactLinkProps(call)}>Call {formatPhoneDisplay(phone)}</a>
       {sms && <a className="py-2 underline" href={sms} {...contactLinkProps(sms)}>Text</a>}
@@ -48,18 +52,21 @@ export async function carrierContact(key: string): Promise<Contact> {
   const contact: Contact = {};
   if (row.site_deal_id && row.site_match === "policy_number" && row.policy_number) {
     const { data, error } = await supabase.from("deals")
-      .select("client_first_name,client_last_name,client_phone,pipeline_client_id,policy_number")
+      .select("client_first_name,client_last_name,client_phone,client_dob,pipeline_client_id,policy_number,issuer:carriers!deals_carrier_id_fkey(name)")
       .eq("id", row.site_deal_id).maybeSingle();
     if (error) throw error;
-    if (data && data.policy_number?.trim().toUpperCase() === row.policy_number.trim().toUpperCase()) {
+    if (data && (carrier !== "Ethos" || (data.issuer?.name === carrier &&
+        samePolicyClient(row.client_name,data.client_first_name,data.client_last_name))) && data.policy_number?.trim().toUpperCase() === row.policy_number.trim().toUpperCase()) {
       contact.name = [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
+      contact.dob = data.client_dob;
       contact.phone = data.client_phone;
       if (data.pipeline_client_id) {
-        const client = await supabase.from("agentlink_clients").select("phone,email,do_not_email,do_not_call")
+        const client = await supabase.from("agentlink_clients").select("phone,email,do_not_email,do_not_call,street_address,city,state,zip_code")
           .eq("insuracloud_pipeline_client_id", data.pipeline_client_id).maybeSingle();
         if (client.data) {
           contact.phone ||= client.data.phone;
           contact.email = client.data.email;
+          contact.address = [client.data.street_address,client.data.city,client.data.state,client.data.zip_code].filter(Boolean).join(", ");
           if (client.data.do_not_call) contact.noCall = true;
           contact.blocked = Boolean(client.data.do_not_email);
         }
@@ -70,10 +77,10 @@ export async function carrierContact(key: string): Promise<Contact> {
     const { data } = await supabase.from("ethos_book_policies")
       .select("client_phone,client_email,client_address,client_first_name,client_last_name")
       .eq("owner_agent_id", row.agent_id).eq("policy_number", row.policy_number).maybeSingle();
-    if (data) {
+    if (data && samePolicyClient(row.client_name,data.client_first_name,data.client_last_name)) {
       contact.phone ||= data.client_phone;
       contact.email ||= data.client_email;
-      contact.address = data.client_address;
+      contact.address ||= data.client_address;
       contact.name ||= [data.client_first_name, data.client_last_name].filter(Boolean).join(" ");
     }
   }
@@ -119,7 +126,7 @@ const actions = [
 export function RecoveryList() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const [oldest, setOldest] = useState(false);
+  const [order, setOrder] = useState<Order>("");
   const [term, setTerm] = useState("");
   const [filter, setFilter] = useState(-1);
   const query = useQuery({
@@ -135,11 +142,11 @@ export function RecoveryList() {
   });
   const rows = (query.data ?? []).filter(p => p.rank >= 0 && (filter < 0 || p.rank === filter) &&
     ([p.agent_name, p.client_name, p.policy_number].some(v => v?.toLowerCase().includes(term.trim().toLowerCase())) || !term.trim()))
-    .sort((a, b) => a.rank - b.rank || policyDateOrder(a.sold_on, b.sold_on, oldest));
+    .sort((a, b) => order === "premium" ? comparePolicies(order, a.monthly_premium, b.monthly_premium) : order ? comparePolicies(order, a.sold_on, b.sold_on) : a.rank - b.rank || policyDateOrder(a.sold_on, b.sold_on, false));
   return <details className="rounded-xl border p-4" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer font-semibold">Ethos · Recovery and coverage reviews</summary>
     {open && <div className="mt-3 space-y-3 text-sm">
-      <p>Payment deadlines first, then failed drafts, lapses and active policies. Dates sort within each group.</p>
+      <p>Payment deadlines first, then failed drafts, lapses and active policies. Choose a sort to reorder the entire filtered list by monthly premium or sale date.</p>
       <div className="flex flex-wrap gap-2">
         {["All priorities", ...actions.map(a => a.label)].map((label, i) =>
           <button key={label} type="button" aria-pressed={filter === i - 1} onClick={() => setFilter(i - 1)}
@@ -148,7 +155,7 @@ export function RecoveryList() {
       <div className="flex flex-wrap gap-2">
         <input className="min-h-11 min-w-0 flex-auto rounded-md border bg-background px-3" aria-label="Search Ethos policies"
           placeholder="Agent, client or policy number" value={term} onChange={event => setTerm(event.target.value)} />
-        <SoldOrder oldest={oldest} change={setOldest} />
+        <PolicyOrder order={order} change={setOrder} />
       </div>
       {query.isError ? <button onClick={() => void query.refetch()}>Lookup failed. Retry</button>
         : query.isPending ? <p role="status">Loading policies…</p> : !rows.length ? <p>No matching policies.</p>

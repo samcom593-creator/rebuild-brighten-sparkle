@@ -78,6 +78,19 @@ describe("My Leads work list", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("orders assigned policies and isolates documented chargebacks", async () => {
+    db.leads = [lead(1),lead(2,{attrs:{chargeback:true,policy_monthly_premium:90,policy_date:"2026-01-01"}}),
+      lead(3,{attrs:{policy_monthly_premium:210,policy_date:"2026-09-20"}})];
+    renderPage();
+    const sort = await screen.findByLabelText("Sort policies");
+    fireEvent.change(sort,{target:{value:"premium"}});
+    expect(rowNames()).toEqual(["Lead3","Lead2","Lead1"]);
+    fireEvent.change(sort,{target:{value:"old"}});
+    expect(rowNames()).toEqual(["Lead2","Lead3","Lead1"]);
+    fireEvent.change(screen.getByLabelText("Lead category"),{target:{value:"chargebacks"}});
+    expect(rowNames()).toEqual(["Lead2"]);
+  });
+
   it("returns to the required prior lead without inventing a result", async () => {
     db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
     try {

@@ -7,7 +7,7 @@ import "@/styles/galaxy-dialer-more.css";
  * Veterans, Final expense or General, one tap, while on the phones (Sam 12-16: "It must be able to switch from FEX to
  * veterans for everyone"). The dialer host makes the switch between calls; a pick made on a call waits for its result.
  */
-export function GalaxyTypeSwitch({ campaign, types }: { campaign: string; types: readonly string[] }) {
+export function GalaxyTypeSwitch({ campaign, types, onPos }: { onPos?: () => void; campaign: string; types: readonly string[] }) {
   const ask = useDialerEngine((s) => s.typeAsk);
   const status = useDialerEngine((s) => s.callStatus);
   const pos = useDialerEngine(s => s.posOnly);
@@ -27,11 +27,11 @@ export function GalaxyTypeSwitch({ campaign, types }: { campaign: string; types:
           </button>
         );
       })}
-      <button type="button" role="radio" aria-checked={pos} disabled={status !== "paused" || !!ask}
+      {onPos && <button type="button" role="radio" aria-checked={pos} disabled={status !== "paused" || !!ask}
         className={`galaxy-dialer__type gts__btn${pos ? " is-on" : ""}`}
-        onClick={() => useDialerEngine.getState().selectPos(true)}>
+        onClick={onPos}>
         <b>POS · Policyholders</b>{status !== "paused" && !pos ? <small>Pause to select</small> : null}
-      </button>
+      </button>}
     </div>
   );
 }

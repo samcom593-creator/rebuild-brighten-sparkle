@@ -9588,6 +9588,14 @@
         "raw": "p_campaign text DEFAULT NULL::text"
       }
     ],
+      "galaxy_my_assigned_pos_items": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "galaxy_my_dialer_session": [
       {
         "all": [],
@@ -17238,6 +17246,16 @@
         "raw": ""
       }
     ],
+    "galaxy_seat_requests": [
+      {
+        "all": [
+          "p_request"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_request uuid DEFAULT NULL::uuid"
+      }
+    ],
     "galaxy_seat_board": [
       {
         "all": [],
@@ -17518,6 +17536,20 @@
         ],
         "unnamed": false,
         "raw": "p_id bigint"
+      }
+    ],
+    "leaderboard_owner_reported_pending_deals": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
       }
     ]
   }

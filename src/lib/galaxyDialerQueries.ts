@@ -52,3 +52,9 @@ export async function loadCallFirst(): Promise<CallFirstItem[]> {
   if (error) throw new Error(error.message);
   return Array.isArray(data) ? data as CallFirstItem[] : [];
 }
+
+export async function loadAssignedPos() {
+  const { data, error } = await client.rpc("galaxy_my_assigned_pos_items");
+  if (error || !Array.isArray(data)) throw new Error("Unable to verify POS assignments.");
+  return data.filter((id): id is string => typeof id === "string").map(item_id => ({ item_id, label: "POS policyholder" }));
+}

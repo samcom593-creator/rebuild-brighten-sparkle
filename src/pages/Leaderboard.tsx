@@ -1,4 +1,5 @@
 import { TeamRecognitionTotal } from "@/components/leaderboard/TeamRecognitionTotal";
+import { OwnerReportedPendingDeals } from "@/components/leaderboard/OwnerReportedPendingDeals";
 import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
 /**
  * Leaderboard (/dashboard/leaderboard, OVERHAUL-leaderboards 2026-10-29).
@@ -362,6 +363,7 @@ function SalesBoardBody({
   return (
     <div className="space-y-4">
       <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board />
+      <OwnerReportedPendingDeals start={board.windowStart} end={board.windowEnd} />
       <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 

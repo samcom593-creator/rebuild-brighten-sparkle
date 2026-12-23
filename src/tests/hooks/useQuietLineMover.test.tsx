@@ -181,7 +181,7 @@ it("stays put and says so when that type has nobody to call", async () => {
   act(() => state().askType("FEX"));
   expect(mocks.send).not.toHaveBeenCalled();
   expect(state().typeAsk).toBeNull();
-  expect(state().moveNote?.text).toBe("No Final expense leads can be called right now. Staying on GXOHVET.");
+  expect(state().moveNote?.text).toBe("No Final expense leads can be called right now. Staying on your current line.");
 });
 
 it("stays on the line when the dialer refuses or ignores the sign-out, and can be tapped again", async () => {

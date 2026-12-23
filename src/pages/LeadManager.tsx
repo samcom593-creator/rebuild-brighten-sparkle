@@ -1017,6 +1017,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           {emptyInventory && <div className="space-y-1 text-sm" role="status">
             <p>No leads are ready for these filters.{previewCurrent && !!counts.review_excluded &&
               ` ${counts.review_excluded.toLocaleString()} awaiting import review.`}</p>
+            {previewCurrent && <InPacksNote count={counts.in_bundle_excluded} />}
             <Button type="button" size="sm" variant="outline" disabled={countsQuery.isFetching}
               onClick={() => void countsQuery.refetch()}>{countsQuery.isFetching ? "Checking availability…" : "Recheck availability"}</Button>
           </div>}
@@ -1193,7 +1194,8 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           {previewCurrent && counts?.total === 0 && <div className="rounded-lg border border-dashed border-border p-4 text-sm">
             {workFilters.policyStanding === "current_client" && (counts.client_excluded ?? 0) > 0
               ? <p>Existing clients are held from lead drops. Use Combined Calls for policy servicing.</p>
-              : <><p className="font-medium">No assignable leads match these filters.</p><p className="mt-1 text-muted-foreground">Broaden the filters or inspect the hold totals above.</p></>}
+              : <><p className="font-medium">No assignable leads match these filters.</p><p className="mt-1 text-muted-foreground">Broaden the filters or inspect the hold totals above.</p>
+                <InPacksNote count={counts.in_bundle_excluded} /></>}
             {filterCount > 0 && <Button type="button" variant="outline" className="mt-3 h-11" onClick={resetFilters}>Clear pool filters</Button>}
           </div>}
           {shouldPreview && countsQuery.isError && <QueryState status="error" label="matching leads" error={countsQuery.error} onRetry={() => void countsQuery.refetch()} compact />}
@@ -1388,6 +1390,14 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
       </div>}
     </>
   );
+}
+
+// An empty pool is often a handed-out pool: on 2026-12-23, 1,494 of the 1,530 usable policyholder leads
+// sat in packs, and the page only said to broaden the filters.
+function InPacksNote({ count }: { count?: number }) {
+  if (!count) return null;
+  return <p>{count.toLocaleString()} matching lead{count === 1 ? " is" : "s are"} already in agents’ packs.{" "}
+    <Link to={`${LEAD_MANAGER_PATH}?view=work&section=assigned`} className="inline-flex min-h-11 items-center font-medium underline">See who is holding untouched leads</Link></p>;
 }
 
 function StatTile({ label, value, accent, warn }: { label: string; value: string; accent?: boolean; warn?: boolean }) {

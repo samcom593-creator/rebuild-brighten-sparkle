@@ -400,6 +400,23 @@ describe("Lead Manager pools", () => {
     expect(db.assignment).toHaveBeenCalledTimes(1);
   });
 
+  it("points an empty pool at the agents holding its leads, and stays quiet when none are in packs", async () => {
+    db.assignment.mockResolvedValue({ data: null, error: { code: "22023", message: "No assignable leads remain for these filters." } });
+    const counts = { total: 0, by_tier: {}, sample: [], in_bundle_excluded: 1494 };
+    db.preview.mockResolvedValueOnce({ data: counts, error: null })
+      .mockResolvedValueOnce({ data: { ...counts, in_bundle_excluded: 0 }, error: null });
+    renderPage();
+    await pickChudi();
+    fireEvent.click(screen.getByRole("button", { name: /Drop up to 100 into Chudi/ }));
+    expect((await screen.findAllByText(/1,494 matching leads are already in agents’ packs/))[0]).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Recheck availability" }));
+    await waitFor(() => expect(screen.queryByText(/already in agents’ packs/)).toBeNull());
+    db.preview.mockResolvedValueOnce({ data: counts, error: null });
+    fireEvent.click(screen.getByRole("button", { name: "Recheck availability" }));
+    fireEvent.click((await screen.findAllByRole("link", { name: "See who is holding untouched leads" }))[0]);
+    expect(await screen.findByTestId("holder-board")).toBeVisible();
+  });
+
   it("keeps an empty, fractional, or over-limit pack from being sent", async () => {
     renderPage();
     await pickChudi();

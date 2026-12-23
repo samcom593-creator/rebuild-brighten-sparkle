@@ -13,12 +13,26 @@ const MAX_CONCURRENT = 6;
 let active = 0;
 const waiters: Array<() => void> = [];
 
-function acquire(): Promise<void> {
+/** Resolves true once a slot is held, or false if the caller cancelled while still in line. */
+function acquire(signal?: AbortSignal | null): Promise<boolean> {
   if (active < MAX_CONCURRENT) {
     active++;
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
-  return new Promise<void>((resolve) => waiters.push(resolve));
+  return new Promise<boolean>((resolve) => {
+    const onAbort = () => {
+      const place = waiters.indexOf(start);
+      if (place === -1) return;
+      waiters.splice(place, 1);
+      resolve(false);
+    };
+    const start = () => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve(true);
+    };
+    waiters.push(start);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }
 
 function release(): void {
@@ -47,8 +61,12 @@ export const boundedFetch: typeof fetch = async (input, init) => {
   // Auth/realtime/storage/functions bypass the cap entirely.
   if (!isThrottleable(input)) return fetch(input, init);
   // Already-aborted requests skip the queue entirely.
-  if (init?.signal?.aborted) return fetch(input, init);
-  await acquire();
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
+  if (signal?.aborted) return fetch(input, init);
+  // Cancelled while in line: leave now instead of waiting for a slot, so a read
+  // deadline still fires when six slow requests hold every slot. fetch() with an
+  // aborted signal rejects with the usual AbortError and sends nothing.
+  if (!(await acquire(signal))) return fetch(input, init);
   try {
     return await fetch(input, init);
   } finally {

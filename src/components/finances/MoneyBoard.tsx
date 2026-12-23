@@ -40,7 +40,8 @@ import "./money-board.css";
 
 export type MoneyExtras = {
   ok: boolean;
-  chargebacks: { outstanding: number; outstanding_count: number; covered: number; covered_count: number };
+  /** outstanding is what Ethos says this agent owes; null when Ethos gave no figure. read_on is the day it was read. */
+  chargebacks: { outstanding: number | null; outstanding_count: number; covered: number; covered_count: number; read_on?: string | null };
   at_risk: { lapse_pending: number; exposure: number };
   deals: { pending: number; at_risk: number; active: number; lapsed: number; pending_ap: number };
 };
@@ -50,6 +51,16 @@ const VIEWS: Array<{ id: MoneyView; label: string }> = [
 ];
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const perHourText = (n: number) => `${usd(n)}/hr`;
+
+/** The chargeback tile never says "Clear" unless Ethos gave this agent a figure, and always says when it was read. */
+export function chargebackTile(c: MoneyExtras["chargebacks"]): { known: boolean; tone: "red" | "green" | "gold"; hint: string } {
+  if (c.outstanding === null || c.outstanding === undefined) {
+    return { known: false, tone: "gold", hint: c.read_on ? "Ethos lists no chargeback balance for you" : "No Ethos balance on file for you yet" };
+  }
+  const day = c.read_on ? ` as of ${new Date(`${c.read_on.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "";
+  if (c.outstanding > 0) return { known: true, tone: "red", hint: `You owe Ethos this${day}` };
+  return { known: true, tone: "green", hint: c.covered > 0 ? `Clear${day}. ${usd(c.covered)} covered so far` : `Clear${day}. Keep it that way` };
+}
 
 /** Stacked bars (own deals, overrides, chargebacks below the line) with the total drawn across them. */
 export function MoneyTrendChart({ buckets, view, mode, selectedKey, up, onSelect, referral = false }: {
@@ -598,11 +609,8 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
         {extras && !data.viewingOther && (
           <Panel title="Protect your money" icon={<ShieldAlert className="size-4 is-red" aria-hidden />} wide>
             <div className="money-split">
-              <Tile label="Chargeback balance" tone={extras.chargebacks.outstanding > 0 ? "red" : "green"} icon={<ShieldAlert className="size-3.5" aria-hidden />}
-                value={extras.chargebacks.outstanding}
-                hint={extras.chargebacks.outstanding > 0
-                  ? `${plural(extras.chargebacks.outstanding_count, "chargeback")} outstanding with the carrier`
-                  : extras.chargebacks.covered > 0 ? `Clear. ${usd(extras.chargebacks.covered)} covered so far` : "Clear. Keep it that way"} />
+              <Tile label="Chargeback balance" tone={chargeback.tone} icon={<ShieldAlert className="size-3.5" aria-hidden />}
+                value={extras.chargebacks.outstanding ?? 0} format={chargeback.known ? usd : () => "—"} hint={chargeback.hint} />
               <Tile label={save > 0 ? "Deals to save now" : "Policies in force"} tone={save > 0 ? "gold" : "green"} icon={<AlertTriangle className="size-3.5" aria-hidden />}
                 value={save > 0 ? extras.deals.pending_ap + extras.at_risk.exposure : extras.deals.active}
                 format={save > 0 ? usd : (v) => Math.round(v).toLocaleString()}

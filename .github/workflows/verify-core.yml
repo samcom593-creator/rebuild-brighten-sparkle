@@ -212,6 +212,7 @@ jobs:
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-access-no-training-wall.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-put-back-fresh-count.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-lead-take-back-all.mjs
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-remove-scheduled-lead.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-readymode-lock-unlicensed.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-versioned-social-review.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-training-canonical-access.mjs

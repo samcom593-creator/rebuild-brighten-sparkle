@@ -17214,6 +17214,30 @@
         "raw": "p_view text"
       }
     ],
+    "galaxy_lead_card_for_phone10": [
+      {
+        "all": [
+          "p_phone10"
+        ],
+        "required": [
+          "p_phone10"
+        ],
+        "unnamed": false,
+        "raw": "p_phone10 text"
+      }
+    ],
+    "galaxy_lead_card_lookup": [
+      {
+        "all": [
+          "p_phone"
+        ],
+        "required": [
+          "p_phone"
+        ],
+        "unnamed": false,
+        "raw": "p_phone text"
+      }
+    ],
     "galaxy_my_dialer_lead_card": [
       {
         "all": [],

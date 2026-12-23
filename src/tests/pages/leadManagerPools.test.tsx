@@ -342,6 +342,15 @@ describe("Lead Manager pools", () => {
     expect(signal.aborted).toBe(true);
   });
 
+  it("says how many leads a drop took back from packs nobody called", async () => {
+    db.assignment.mockReturnValue(Promise.resolve({ data: { bundle_id: "00000000-0000-4000-8000-000000000001", items: 100, reclaimed: 60, agent_user_id: "u-chudi", agent: "Chudi" }, error: null }));
+    renderPage();
+    loadPreview();
+    await pickChudi();
+    fireEvent.click(await screen.findByRole("button", { name: /Drop up to 100 into Chudi/ }));
+    await screen.findByText("100 leads delivered to Chudi’s My Leads. 60 came from packs where nobody had called them.");
+  });
+
   it("delivers a partial pack with a failed preview and keeps rapid taps to one write", async () => {
     db.preview.mockResolvedValue({ data: null, error: { message: "Count timed out" } });
     let finish!: (result: unknown) => void;

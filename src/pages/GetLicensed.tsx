@@ -160,8 +160,8 @@ const TRUST_CARDS: Array<{
     icon: Clock,
     title: "2–4 Week Timeline",
     detail: "From enrollment to license issued.",
-    tint: "border-teal-500/25 bg-teal-500/[0.03]",
-    iconClass: "text-teal-400",
+    tint: "border-primary/25 bg-primary/[0.03]",
+    iconClass: "text-primary",
   },
   {
     icon: BookOpen,

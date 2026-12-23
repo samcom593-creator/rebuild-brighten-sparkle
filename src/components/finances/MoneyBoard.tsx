@@ -328,6 +328,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
   const left = Math.max(m.totals.wouldPay - m.totals.referral - m.totals.referralPending, 0);
   const recent = moreRecent ? data.recent : data.recent.slice(0, 8);
   const save = extras ? extras.deals.pending + extras.deals.at_risk + extras.at_risk.lapse_pending : 0;
+  const chargeback = extras ? chargebackTile(extras.chargebacks) : null;
   const topReport = m.reports[0]?.amount ?? 0;
 
   const pick = (bucket: MoneyBucket) => {
@@ -606,7 +607,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
           </>
         )}
 
-        {extras && !data.viewingOther && (
+        {extras && chargeback && !data.viewingOther && (
           <Panel title="Protect your money" icon={<ShieldAlert className="size-4 is-red" aria-hidden />} wide>
             <div className="money-split">
               <Tile label="Chargeback balance" tone={chargeback.tone} icon={<ShieldAlert className="size-3.5" aria-hidden />}

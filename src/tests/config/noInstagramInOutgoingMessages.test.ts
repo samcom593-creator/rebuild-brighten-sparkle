@@ -9,9 +9,9 @@ import { join } from "node:path";
 const ROOT = join(process.cwd(), "supabase/functions");
 // Functions that only talk TO Instagram's API or to Sam about Instagram, never to a recruit about it.
 const SKIP = /^(instagram-|ig-|_shared\/instagram-|cron-inbound-brain-health|brand-metrics-ingest|test-email-flows)/;
-// A profile link (not Sam's own inbox link in alerts to him), "ig's @handle" / "Instagram @handle", or a line sending people there.
+// A profile link (not the Instagram API host, not Sam's own inbox link in alerts to him), "ig's @handle" / "Instagram @handle", or a line sending people there.
 const POINTS_AT_INSTAGRAM =
-  /instagram\.com\/(?!direct)\w+|\b(ig|insta|instagram)('s|:)?\s+@\w+|hit me on ig|(follow|dm|message|find) (me|us|sam) on (ig|insta|instagram)\b|Instagram \$\{/i;
+  /(?<!graph\.)instagram\.com\/(?!direct)\w+|\b(ig|insta|instagram)('s|:)?\s+@\w+|hit me on ig|(follow|dm|message|find) (me|us|sam) on (ig|insta|instagram)\b|Instagram \$\{/i;
 
 function files(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

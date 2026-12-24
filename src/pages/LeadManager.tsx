@@ -695,7 +695,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
   }).filter((family) => family.names.length > 0);
   const familyOn = (names: string[]) => pool === "dialer" && campaigns.size === names.length && names.every((name) => campaigns.has(name));
   const pickFamily = (names: string[]) => { selectPool("dialer"); setCampaigns(new Set(names)); };
-  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); setSort("tier"); };
+  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); setSort("premium"); };
   const facets = facetsQuery.data ?? { states: [], no_state: 0, campaigns: [] };
   const toggleIn = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (k: string) =>
     setter((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -1150,6 +1150,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
                 <SelectContent>
                   <SelectItem value="tier">Best tier first</SelectItem>
                   <SelectItem value="chargeback">Younger leads first</SelectItem>
+                    {showPosCarriers && <SelectItem value="premium">Highest premium first</SelectItem>}
                     {showPosCarriers && <SelectItem value="departed">Departed agents first</SelectItem>}
                   <SelectItem value="oldest">Oldest first</SelectItem>
                 </SelectContent>

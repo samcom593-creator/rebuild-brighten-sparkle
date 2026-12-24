@@ -17,7 +17,11 @@ await db.exec(`
   create function test.clock() returns timestamptz language sql stable as $$ select at from test.t $$;
   create table public.system_settings(key text, value text);
   create table public.agents(id uuid, user_id uuid, display_name text, created_at timestamptz, canonical_agent_id uuid, status text);
-  create table public.lead_bundle_grants(user_id uuid, revoked_at timestamptz);
+  create table public.lead_bundle_grants(user_id uuid, revoked_at timestamptz, bundle_id uuid, granted_at timestamptz);
+  create table public.lead_bundles(id uuid, archived_at timestamptz);
+  create table public.lead_bundle_items(bundle_id uuid, removed_at timestamptz, status text, status_by uuid, status_at timestamptz);
+  create table public.lead_bundle_events(actor uuid, user_id uuid, bundle_id uuid, item_id uuid, action text, detail jsonb, at timestamptz);
+  create table public.lead_item_recordings(user_id uuid, bundle_id uuid, created_at timestamptz);
   create table public.lead_agent_holds(user_id uuid, held_at timestamptz, reason text, lifted_at timestamptz);
   create table public.deals(id uuid, agent_id uuid, posted_at timestamptz, duplicate_of_deal_id uuid, status text);
   create table public.deal_comp_splits(deal_id uuid, partner_agent_id uuid);
@@ -72,6 +76,25 @@ assert.deepEqual(await held(), ["One"], "a Christmas sale still counts for the a
 await sales([[ONE, "2026-12-17"], [TWO, "2026-12-18"]]);
 await at("2026-12-19 08:00-07");
 assert.deepEqual(await held(), ["One"], "an ordinary Saturday looks back one day");
+
+// The 48-hour inactivity clock stands still on a day off.
+await db.exec(`delete from public.lead_bundle_grants; delete from public.lead_agent_holds;
+  insert into public.lead_bundles values ('${ONE}', null);
+  insert into public.lead_bundle_items values ('${ONE}', null, 'new', null, null)`);
+const reclaim = async (worked) => {
+  await db.exec("delete from public.lead_bundle_grants; delete from public.lead_bundle_events");
+  await db.query("insert into public.lead_bundle_grants values ($1, null, $1, '2026-11-01')", [ONE]);
+  await db.query("insert into public.lead_bundle_events values ($1, $1, $1, $1, 'dial_tap', '{}', $2)", [ONE, worked]);
+  return (await db.query("select reclaim_at r from galaxy_operations.website_lead_inactivity")).rows[0].r.toISOString();
+};
+for (const [worked, due, why] of [
+  ["2026-12-23T18:15:18Z", "2026-12-26T18:15:18.000Z", "worked Dec 23: Christmas adds a full day"],
+  ["2026-12-24T20:00:00Z", "2026-12-27T20:00:00.000Z", "worked Christmas Eve: Christmas adds a full day"],
+  ["2026-12-25T18:00:00Z", "2026-12-28T06:00:00.000Z", "worked at noon on Christmas: 48 hours from midnight"],
+  ["2026-12-23T05:00:00Z", "2026-12-25T05:00:00.000Z", "48 hours up before Christmas starts: unchanged"],
+  ["2026-12-26T18:00:00Z", "2026-12-28T18:00:00.000Z", "worked after Christmas: unchanged"],
+  ["2026-12-15T18:00:00Z", "2026-12-17T18:00:00.000Z", "an ordinary week: unchanged"],
+]) assert.equal(await reclaim(worked), due, why);
 
 const off = async (d) => (await db.query("select public.agency_day_off($1) o", [d])).rows[0].o;
 for (const d of ["2026-11-26", "2026-12-25", "2027-01-01", "2027-11-25"]) assert.equal(await off(d), true, d);

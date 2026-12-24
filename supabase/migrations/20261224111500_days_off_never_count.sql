@@ -2,6 +2,8 @@
 -- 11:45 PM Central on Christmas Day, and Saturday's automatic leads would be held for everyone with no Christmas sale.
 -- Thanksgiving, Christmas and New Year's Day no longer count as a missed day. A sale on one still counts for the agent.
 -- Both functions below are the live copies of 2026-12-24 with only that change.
+-- The 48-hour inactivity rule had the same gap: every agent who last worked their website leads on Dec 23 would
+-- lose them during Christmas Day. The clock now stands still on those three days (view at the end).
 
 CREATE OR REPLACE FUNCTION public.agency_day_off(p_day date)
  RETURNS boolean
@@ -182,3 +184,53 @@ begin
   return jsonb_build_object('today',v_today,'window_from',v_from,'paused_new',v_held,'released',v_lifted,
     'eligible',(select count(*) from _gate where grace or produced),'would_pause',coalesce(jsonb_array_length(v_list),0),'names',v_list);
 end $function$;
+
+-- Live copy of 2026-12-24. Only the reclaim_at arithmetic changed: a day off inside the 48 hours adds the part of
+-- that day (Central, like the sweep above) that fell after the clock started.
+create or replace view galaxy_operations.website_lead_inactivity as
+with open_work as (
+  select g.user_id, min(g.granted_at) as first_assignment
+  from public.lead_bundle_grants g
+  join public.lead_bundles b on b.id = g.bundle_id and b.archived_at is null
+  where g.revoked_at is null and exists (
+    select 1 from public.lead_bundle_items i
+    where i.bundle_id = b.id and i.removed_at is null
+      and i.status <> all (array['sold','do_not_call','bad_number','not_interested']))
+  group by g.user_id
+), evidence as (
+  select e.actor as user_id, e.bundle_id, e.at
+  from public.lead_bundle_events e
+  where e.actor = e.user_id and e.item_id is not null and (
+    e.action = any (array['dial_tap','to_pipeline'])
+    or e.action = 'status' and nullif(e.detail ->> 'status', '') <> 'new'
+    or e.action = 'followup' and coalesce(e.detail ->> 'callback_at', nullif(trim(both from e.detail ->> 'next_action'), '')) is not null)
+  union all
+  select r.user_id, r.bundle_id, r.created_at from public.lead_item_recordings r
+  union all
+  select i.status_by, i.bundle_id, i.status_at from public.lead_bundle_items i
+  where i.status_by is not null and i.status_at is not null and i.status <> 'new'
+), worked as (
+  select e.user_id, max(e.at) as last_worked_at
+  from evidence e
+  where exists (
+    select 1 from public.lead_bundle_grants g
+    where g.user_id = e.user_id and g.bundle_id = e.bundle_id and e.at >= g.granted_at
+      and (g.revoked_at is null or e.at < g.revoked_at))
+  group by e.user_id
+), resumed as (
+  select h.user_id, max(h.lifted_at) as last_resumed
+  from public.lead_agent_holds h where h.lifted_at is not null
+  group by h.user_id
+), clock as (
+  select o.user_id, w.last_worked_at, greatest(o.first_assignment, w.last_worked_at, r.last_resumed) as started
+  from open_work o left join worked w using (user_id) left join resumed r using (user_id)
+)
+select c.user_id, c.last_worked_at,
+  c.started + interval '48 hours' + coalesce((
+    select sum(((d.day + 1)::timestamp at time zone 'America/Chicago')
+               - greatest(c.started, d.day::timestamp at time zone 'America/Chicago'))
+    from (select (c.started at time zone 'America/Chicago')::date + n as day from generate_series(0, 2) n) d
+    where public.agency_day_off(d.day)
+      and d.day::timestamp at time zone 'America/Chicago' < c.started + interval '48 hours'
+  ), interval '0') as reclaim_at
+from clock c;

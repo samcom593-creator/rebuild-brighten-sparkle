@@ -26,6 +26,10 @@
       "destination": "/api/:path*"
     },
     {
+      "source": "/assets/:path*",
+      "destination": "/api/missing-asset"
+    },
+    {
       "source": "/((?!api/|assets/|fonts/|img/).*)",
       "destination": "/index.html"
     }

@@ -11,6 +11,7 @@
 // Auth: Authorization: Bearer <APEX_BOT_TOKEN>.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { googleTokenExpiry, googleTokenFresh } from "../_shared/google-token.ts";
 
 const VIDEOS_TO_WATCH = 25;
 const BACKFILL_VIDEOS_PER_RUN = 60;      // ?backfill=1 walks the whole channel a page at a time (60 list units)
@@ -22,7 +23,7 @@ function json(body: unknown, status = 200) {
 }
 
 async function accessToken(sb: SupabaseClient, conn: { id: string; refresh_token: string; access_token: string | null; token_expires_at: string | null }): Promise<string | null> {
-  const fresh = conn.access_token && conn.token_expires_at && new Date(conn.token_expires_at).getTime() - Date.now() > 120_000;
+  const fresh = conn.access_token && googleTokenFresh(conn.token_expires_at);
   if (fresh) return conn.access_token;
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -30,7 +31,7 @@ async function accessToken(sb: SupabaseClient, conn: { id: string; refresh_token
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) { console.error("[youtube-comments] refresh failed", JSON.stringify(j).slice(0, 300)); return null; }
-  await sb.from("youtube_connections").update({ access_token: j.access_token, token_expires_at: new Date(Date.now() + Number(j.expires_in ?? 3600) * 1000).toISOString(), updated_at: new Date().toISOString() }).eq("id", conn.id);
+  await sb.from("youtube_connections").update({ access_token: j.access_token, token_expires_at: googleTokenExpiry(j.expires_in), updated_at: new Date().toISOString() }).eq("id", conn.id);
   return j.access_token as string;
 }
 

@@ -39,6 +39,10 @@ vi.mock("@/integrations/supabase/client", () => {
         ]);
       case "combined_service_policy_detail":
         return ok({ "Writing agent": "Fixture Writer", "Issue date": "12/20/2026", "Beneficiary (Galaxy)": "Fixture Beneficiary", "Scheduled draft day (Galaxy)": 12, "Bank account (Galaxy)": "Ending in 1234", "Client recording call ID": "fixture-call" });
+      case "combined_client_identity_reveal":
+        return ok({ onFile: true, ssn: "123456789", routing: "021000021", account: "0012345678", bankName: "Fixture Bank", accountType: "Checking" });
+      case "combined_client_identity_save":
+        return ok({ saved: ["ssn", "routing", "account"] });
       case "lead_manager_contact_inventory":
         return ok([{ contact_key: "contact-1", first_name: "Fixture", last_name: "Client", phone: "5555550100", email: null, city: null, state: null, sources: ["Combined book"], policy_number: "HIDDEN", annual_premium: 88 }]);
       case "lead_pool_tiles":
@@ -229,6 +233,29 @@ describe("Lead Manager pools", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Policy status" }), { target: { value: "Issued, Not Paid" } });
     expect(screen.getByText("Fixture Pending")).toBeVisible();
     expect(screen.queryByText("Fixture Held")).toBeNull();
+  });
+
+  it("lets the owner type in a client's Social Security and bank, then pull the full numbers back up", async () => {
+    db.isAdmin = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("link", { name: "Combined Calls" }));
+    fireEvent.click(within((await screen.findByText("Fixture Active")).closest("li")!).getByRole("button", { name: "Policy details" }));
+    const panel = await screen.findByRole("region", { name: "Social Security and bank" });
+    expect(screen.queryByText("123-45-6789")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Add or change" }));
+    fireEvent.change(within(panel).getByLabelText("Social Security number"), { target: { value: "123-45-6789" } });
+    fireEvent.change(within(panel).getByLabelText("Routing number"), { target: { value: "021000021" } });
+    fireEvent.change(within(panel).getByLabelText("Account number"), { target: { value: "0012345678" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(db.calls).toContainEqual({ fn: "combined_client_identity_save", args: { p_policy_number: "P-1", p_ssn: "123-45-6789", p_routing: "021000021", p_account: "0012345678" } }));
+    await waitFor(() => expect(within(panel).queryByLabelText("Social Security number")).toBeNull());
+    fireEvent.click(within(panel).getByRole("button", { name: "Show full numbers" }));
+    expect(await within(panel).findByText("123-45-6789")).toBeVisible();
+    expect(within(panel).getByText("021000021")).toBeVisible();
+    expect(within(panel).getByText("0012345678")).toBeVisible();
+    expect(within(panel).getByText("Fixture Bank · Checking")).toBeVisible();
+    fireEvent.click(within(panel).getByRole("button", { name: "Hide numbers" }));
+    expect(within(panel).queryByText("123-45-6789")).toBeNull();
   });
 
   it("shows definitions on demand for the pool on screen", async () => {

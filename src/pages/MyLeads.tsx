@@ -65,7 +65,7 @@ interface MyLead {
   status_note: string | null;
   status_at: string | null;
   granted_at: string | null;
-  /** MP-LEAD-CALLING-HOURS: server verdict — 8 AM to 7 PM in the LEAD's time zone. */
+  /** MP-LEAD-CALLING-HOURS: server verdict — 8 AM to 9 PM (stricter where state law says) in the LEAD's time zone. */
   callable_now?: boolean | null;
   /** Next opening when closed (an instant; shown in the agent's own clock). */
   callable_at?: string | null;
@@ -407,8 +407,8 @@ export default function MyLeads() {
   const rows = q.data ?? [];
   const mySold = rows.filter((r) => r.status === "sold").length;
   const myWorked = rows.filter((r) => !isOpenLead(r.status)).length;
-  // Sam (2026-11-10): after 7 PM leads can't be worked, so they leave "To call". Closed
-  // leads stay under "All" so a call made at 6:58 can still be logged.
+  // Sam (2026-12-23): "make sure you can see all of his calls, including his scheduled calls". Leads stay on
+  // every list outside calling hours; only the Call button waits until their hours open.
   function logOutcome(item: string, status: string) {
     if (status === "callback" || status === "appointment") {
       setSchedule({ item, status });
@@ -487,8 +487,8 @@ export default function MyLeads() {
   }
 
   const inView = (r: MyLead, s: Show) => s === "all" || (s === "held" ? !!heldReason(r)
-    : s === "scheduled" ? !heldReason(r) && leadResponsePriority(r, clock).kind === "scheduled"
-    : s === "open" ? isOpenLead(r.status) && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled"
+    : s === "scheduled" ? !heldReason(r) && ["scheduled", "overdue", "followup_unplanned"].includes(leadResponsePriority(r, clock).kind)
+    : s === "open" ? isOpenLead(r.status) && !heldReason(r) && leadResponsePriority(r, clock).kind !== "scheduled"
     : !isOpenLead(r.status));
   const posRows = rows.map(assignedPosSource).filter((source): source is string => source !== null);
   const posSources = [...new Set(posRows)].sort();
@@ -502,7 +502,9 @@ export default function MyLeads() {
   });
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
-  const visible = show === "open" || show === "scheduled" ? [...matched].sort((a, b) => compareLeadResponse(a, b, clock)) : matched;
+  // Callable leads first, so a lead whose hours are closed never sits above one that can be called now.
+  const visible = show === "open" || show === "scheduled"
+    ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || compareLeadResponse(a, b, clock)) : matched;
   function policyCompare(a: MyLead,b: MyLead) {
     const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
     const metric = (row: MyLead) => {
@@ -512,7 +514,7 @@ export default function MyLeads() {
     return comparePolicies(policyOrder,metric(a),metric(b));
   }
   if (policyOrder) visible.sort(policyCompare);
-  const dialable = visible.filter(r => inView(r, "open") && leadHasPhone(r));
+  const dialable = visible.filter(r => inView(r, "open") && callableNow(r) && leadHasPhone(r));
   const startAssignedQueue = () => {
     if (!userId) return;
     if (manualOnly) {
@@ -554,7 +556,7 @@ export default function MyLeads() {
   const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
   nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
-  const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
+  const actionable = rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
   const nextLead = actionable[0];
   const callbacksDue = actionable.filter((r) => leadResponsePriority(r, clock).kind === "overdue").length;
   const missingPlans = actionable.filter((r) => leadResponsePriority(r, clock).kind === "followup_unplanned").length;
@@ -644,10 +646,10 @@ export default function MyLeads() {
       {closedOpen.length > 0 && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="calling-hours-closed">
           <p className="font-semibold text-foreground">
-            {closedOpen.length} lead{closedOpen.length === 1 ? " is" : "s are"} hidden: calling hours are closed where {closedOpen.length === 1 ? "that client lives" : "those clients live"}.
+            {closedOpen.length} lead{closedOpen.length === 1 ? " is" : "s are"} on your list but can't be called yet: it is outside calling hours where {closedOpen.length === 1 ? "that client lives" : "those clients live"}.
           </p>
           <p className="mt-1 text-muted-foreground">
-            Leads can be called 8 AM to 7 PM in the client's own time zone. The next ones open {opensLabel(earliestOpening(closedOpen))} (your time).
+            Leads can be called 8 AM to 9 PM in the client's own time zone (a few states close at 8 PM or earlier, as their law says). The next ones open {opensLabel(earliestOpening(closedOpen))} (your time).
           </p>
         </div>
       )}

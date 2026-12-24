@@ -251,9 +251,21 @@ describe("My Leads work list", () => {
     expect(screen.getByTestId("callbacks-due")).toHaveTextContent("2 follow-ups due");
     expect(screen.getByTestId("lead-next-action")).toHaveTextContent("Review coverage options");
     expect(screen.getByLabelText("Callback time")).toBeInTheDocument();
+    // Sam 12-23: every scheduled call shows under Scheduled, due ones first, future ones after.
+    fireEvent.click(screen.getByRole("button", { name: "Scheduled (3)" }));
+    expect(rowNames()).toEqual(["Lead3", "Lead5", "Lead2"]);
+  });
+
+  it("keeps after-hours leads and their scheduled calls on the list, with the call held until hours open", async () => {
+    db.leads = [lead(1, { callable_now: false, callable_at: "2026-12-24T13:00:00Z" }),
+      lead(2, { status: "callback", callable_now: false, callable_at: "2026-12-24T13:00:00Z", attrs: { callback_at: "2026-11-20T12:00:00Z" } }),
+      lead(3)];
+    renderPage(); await screen.findAllByTestId("lead-row");
+    expect(rowNames()).toEqual(["Lead3", "Lead2", "Lead1"]);
+    expect(screen.getByTestId("calling-hours-closed")).toHaveTextContent("2 leads are on your list but can't be called yet");
+    expect(screen.getByTestId("calling-hours-closed")).toHaveTextContent("8 AM to 9 PM");
     fireEvent.click(screen.getByRole("button", { name: "Scheduled (1)" }));
     expect(rowNames()).toEqual(["Lead2"]);
-    expect(screen.getByTestId("lead-response-state")).toHaveTextContent("Follow-up scheduled");
   });
 
   it("Work next lead resets filters and pagination and focuses the actual highest priority candidate", async () => {

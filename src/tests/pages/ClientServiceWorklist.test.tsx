@@ -68,4 +68,26 @@ describe("Client Service Worklist", () => {
       status: "waiting_client", evidence: "Reached the client by phone.",
     }) }));
   });
+
+  it("keeps asking for the carrier check after a one-tap call note, until a real check is typed", async () => {
+    lookupDeals.mockResolvedValue({ data: [], error: null });
+    const base = { intent: "policy", source: "deal", status: "open", deal_id: null, evidence_at: "2026-12-24T00:00:00Z", due_at: "2999-01-01T00:00:00Z", booking: null };
+    invoke.mockReset();
+    invoke.mockResolvedValue({ data: {
+      ok: true, deals: [], outcomes: {},
+      cases: [
+        { ...base, id: "1", first_name: "No answer client", evidence: "Called, no answer." },
+        { ...base, id: "2", first_name: "Reached client", evidence: "Reached the client by phone." },
+        { ...base, id: "3", first_name: "Fixed client", evidence: "Client fixed it on the call. Waiting on the carrier to confirm." },
+        { ...base, id: "4", first_name: "Checked client", evidence: "Carrier says the draft is set for Jan 3." },
+      ],
+    }, error: null });
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+      <ClientServiceWorklist />
+    </QueryClientProvider></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Verify with carrier/ }));
+    expect(screen.getAllByRole("button", { name: "Record carrier check" })).toHaveLength(3);
+    expect(screen.queryByText("Checked client")).toBeNull();
+  });
 });

@@ -74,8 +74,17 @@ function dueNow(item: Case, now: number) {
   return Date.parse(item.due_at) <= now && !upcoming(item, now);
 }
 
+// Notes the one-tap buttons write. They record a call to the client, so they never count as the carrier check.
+const callNotes = {
+  no_answer: "Called, no answer.",
+  reached: "Reached the client by phone.",
+  fixed_deal: "Client fixed it on the call. Waiting on the carrier to confirm.",
+  fixed: "Handled on the call.",
+} as const;
+const CALL_NOTES: ReadonlySet<string> = new Set(Object.values(callNotes));
+
 function needsCarrier(item: Case) {
-  return item.source === "deal" && !item.evidence_at;
+  return item.source === "deal" && (!item.evidence_at || CALL_NOTES.has(item.evidence ?? ""));
 }
 
 // One tap after a call (Sam, 2026-12-23: 118 cases were opened and none was ever touched because every
@@ -84,11 +93,11 @@ type QuickOutcome = "reached" | "no_answer" | "fixed";
 const DAY_MS = 86_400_000;
 function quickOutcome(item: Pick<Case, "status" | "source">, kind: QuickOutcome, now = Date.now()) {
   const due = (days: number) => new Date(now + days * DAY_MS).toISOString();
-  if (kind === "no_answer") return { status: item.status, evidence: "Called, no answer.", due_at: due(1) };
-  if (kind === "reached") return { status: "waiting_client" as const, evidence: "Reached the client by phone.", due_at: due(2) };
+  if (kind === "no_answer") return { status: item.status, evidence: callNotes.no_answer, due_at: due(1) };
+  if (kind === "reached") return { status: "waiting_client" as const, evidence: callNotes.reached, due_at: due(2) };
   return item.source === "deal"
-    ? { status: "waiting_carrier" as const, evidence: "Client fixed it on the call. Waiting on the carrier to confirm.", due_at: due(3) }
-    : { status: "resolved" as const, evidence: "Handled on the call.", due_at: due(0) };
+    ? { status: "waiting_carrier" as const, evidence: callNotes.fixed_deal, due_at: due(3) }
+    : { status: "resolved" as const, evidence: callNotes.fixed, due_at: due(0) };
 }
 
 function compareCases(left: Case, right: Case, now: number) {

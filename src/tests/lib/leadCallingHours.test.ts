@@ -15,6 +15,7 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 describe("calling hours in the agent portal", () => {
   const sql = read("supabase/migrations/20261111010000_lead_calling_hours.sql");
   const legalMax = read("supabase/migrations/20261224010000_calling_hours_legal_max.sql");
+  const stateLaw = read("supabase/migrations/20261224021500_calling_hours_state_law.sql");
   const revealSql = read("supabase/migrations/20261130092000_my_leads_phone_gate.sql");
   const page = read("src/pages/MyLeads.tsx");
 
@@ -31,6 +32,16 @@ describe("calling hours in the agent portal", () => {
     expect(legalMax).toContain("else time '21:00'");
     expect(legalMax).toContain("('AL', 'CT', 'FL', 'IN', 'LA', 'MD', 'MA', 'MS', 'NV', 'OK', 'UT', 'WA', 'WY') then time '20:00'");
     expect(legalMax).not.toMatch(/time '2[2-3]:/);
+  });
+
+  // The stock dialer list behind the 9 PM change missed these. Boundaries were proven live, before and after.
+  it("state law: OR closes 8 PM, MN and NM open 9 AM, RI Saturday 10-5, no holiday calls in AL LA PA RI UT", () => {
+    expect(stateLaw).toContain("'NV', 'OK', 'OR', 'UT', 'WA', 'WY') then time '20:00'");
+    expect(stateLaw).toContain("('CT', 'IN', 'ME', 'MN', 'NM', 'NV', 'PA',");
+    expect(stateLaw).toContain("(p_dow = 6 and s.st = 'RI') then time '10:00'");
+    expect(stateLaw).toContain("(p_dow = 6 and s.st = 'RI') then time '17:00'");
+    expect(stateLaw.match(/in \('AL', 'LA', 'PA', 'RI', 'UT'\) and public\.lead_calling_holiday/g)).toHaveLength(2);
+    expect(stateLaw).not.toMatch(/time '2[2-3]:/);
   });
 
   it("closed leads stay on To call, but leave the pack's Work button and work mode", () => {

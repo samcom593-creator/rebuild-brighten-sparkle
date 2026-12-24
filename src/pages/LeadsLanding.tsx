@@ -39,7 +39,7 @@ export default function LeadsLanding() {
             </h1>
             
             <p className="text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Already with Galaxy? See your lead assignments or request dialer access. If you are shopping for leads, compare subscription plans.
+              Already with Galaxy? See your lead assignments, ask for a lead pack or request dialer access. New here? Apply at the bottom of this page.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center pt-8">
@@ -254,8 +254,8 @@ const faqs = [
     a: "No. We provide complete training, scripts, and mentorship. Some of our top earners started with no experience. What matters is your commitment.",
   },
   {
-    q: "Are lead plans paid?",
-    a: "The storefront lists paid subscriptions and their weekly prices. Your existing Galaxy assignments are shown separately in My Leads.",
+    q: "How do I get a lead pack?",
+    a: "Sign in and send a lead pack request to Support Desk. The leads already assigned to you are in My Leads.",
   },
   {
     q: "When do I get paid?",

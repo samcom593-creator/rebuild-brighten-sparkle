@@ -78,6 +78,19 @@ function needsCarrier(item: Case) {
   return item.source === "deal" && !item.evidence_at;
 }
 
+// One tap after a call (Sam, 2026-12-23: 118 cases were opened and none was ever touched because every
+// update needed a typed note and a date). A deal case is never called fixed here: the carrier confirms that.
+type QuickOutcome = "reached" | "no_answer" | "fixed";
+const DAY_MS = 86_400_000;
+function quickOutcome(item: Pick<Case, "status" | "source">, kind: QuickOutcome, now = Date.now()) {
+  const due = (days: number) => new Date(now + days * DAY_MS).toISOString();
+  if (kind === "no_answer") return { status: item.status, evidence: "Called, no answer.", due_at: due(1) };
+  if (kind === "reached") return { status: "waiting_client" as const, evidence: "Reached the client by phone.", due_at: due(2) };
+  return item.source === "deal"
+    ? { status: "waiting_carrier" as const, evidence: "Client fixed it on the call. Waiting on the carrier to confirm.", due_at: due(3) }
+    : { status: "resolved" as const, evidence: "Handled on the call.", due_at: due(0) };
+}
+
 function compareCases(left: Case, right: Case, now: number) {
   return Number(dueNow(right, now)) - Number(dueNow(left, now)) || Date.parse(left.due_at) - Date.parse(right.due_at);
 }
@@ -201,9 +214,17 @@ export default function ClientServiceWorklist() {
                     <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>Cancel edit</Button>
                   </div>
                 </form>
-                : <div><Button type="button" variant="outline" onClick={() => setEditing(item.id)}>
-                  {needsCarrier(item) ? "Record carrier check" : "Update case"}
-                </Button></div>}
+                : <div className="flex flex-wrap gap-2" role="group" aria-label={`After the call: ${item.first_name || labels[item.intent]}`}>
+                  {(["reached", "no_answer", "fixed"] as const).map((kind) => (
+                    <Button key={kind} type="button" variant={kind === "reached" ? "default" : "outline"} className="h-11" disabled={mutation.isPending}
+                      onClick={() => mutation.mutate({ action: "update", id: item.id, ...quickOutcome(item, kind) })}>
+                      {kind === "reached" ? "Reached" : kind === "no_answer" ? "No answer" : "Fixed"}
+                    </Button>
+                  ))}
+                  <Button type="button" variant="outline" className="h-11" onClick={() => setEditing(item.id)}>
+                    {needsCarrier(item) ? "Record carrier check" : "Update case"}
+                  </Button>
+                </div>}
             </article>
           ))}
         </section>}

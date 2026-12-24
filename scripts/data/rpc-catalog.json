@@ -3365,6 +3365,20 @@
         "raw": ""
       }
     ],
+    "deal_add_referrals": [
+      {
+        "all": [
+          "p_deal_id",
+          "p_people"
+        ],
+        "required": [
+          "p_deal_id",
+          "p_people"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_people jsonb"
+      }
+    ],
     "deal_coverage_can_decide": [
       {
         "all": [

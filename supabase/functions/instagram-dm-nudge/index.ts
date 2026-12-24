@@ -5,8 +5,8 @@
 // voice, inside Meta's 24h messaging window:
 //   nudge1  bot asked a question, 60+ min of silence, window still open
 //   nudge2  business thread, 20+ h since their last message (window closing)
-// Then it chases abandoned applications that came from Instagram and left an
-// email: one recovery email, stamped only on a Resend id.
+// Then it chases abandoned applications that left an email, whatever platform
+// they came from: one recovery email, stamped only on a Resend id.
 //
 // Everything it sends goes through send-instagram-dm, which attaches the Meta
 // receipt (mid) or the refusal to the row, so v_ig_followup_truth grades on
@@ -15,6 +15,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail } from "../_shared/email.ts";
 import { instagramPaused } from "../_shared/instagram-pause.ts";
+import { recoveryEmailText, recoveryLink } from "../_shared/recovery-email.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const MAX_SENDS_PER_RUN = 20;
@@ -66,23 +67,34 @@ Deno.serve(async (req) => {
     } catch (e) { failed++; receipts.push({ external_id: c.external_id, tag, ok: false, error: String(e).slice(0, 160) }); }
   }
 
-  // ── Abandoned applications from Instagram that left an email ──
+  // ── Abandoned applications that left an email ──
   // partial_applications.step = 'inbound_dm' rows are the brain's own thread stubs
   // (no form was ever started); only real form steps with an address count.
   const key = Deno.env.get("RESEND_API_KEY") ?? "";
   const { data: parts, error: pErr } = await sb.rpc("fn_ig_abandoned_partials");
   if (pErr) receipts.push({ partials_error: pErr.message });
-  for (const p of (parts ?? []) as Array<{ id: string; email: string; first_name: string | null; step: string | null }>) {
+  const partials = (parts ?? []) as Array<{ id: string; email: string; first_name: string | null; step: string | null }>;
+  // The saved answers carry the source and recruiter the link has to keep. If they cannot be
+  // read, nobody is emailed this run; the next one is 10 minutes away.
+  const saved = new Map<string, Record<string, unknown> | null>();
+  if (partials.length) {
+    const { data: rows, error: fErr } = await sb.from("partial_applications").select("id, form_data").in("id", partials.map((p) => p.id));
+    if (fErr) receipts.push({ partials_error: fErr.message });
+    for (const r of (rows ?? []) as Array<{ id: string; form_data: Record<string, unknown> | null }>) saved.set(r.id, r.form_data);
+  }
+  for (const p of partials) {
     if (!key) break;
-    if (dryRun) { receipts.push({ partial_id: p.id, email: p.email, dry_run: true }); continue; }
-    const link = "https://galaxyfinancial.org/apply?utm_source=instagram&utm_medium=dm&utm_campaign=recovery";
+    if (!saved.has(p.id)) continue;
+    const form = saved.get(p.id);
+    const link = recoveryLink(p.id, form);
+    if (dryRun) { receipts.push({ partial_id: p.id, email: p.email, link, dry_run: true }); continue; }
     try {
       // sendEmail drops suppressed and non-routable recipients before Resend sees them;
       // a refusal stays unstamped, so it reads as not sent, never as recovered.
       const res = await sendEmail({
         from: "Sam James <alerts@galaxyfinancial.org>", reply_to: "info@kingofsales.net", to: p.email,
         subject: "you started the application, sam",
-        text: `yo${p.first_name ? ` ${p.first_name}` : ""}, it's sam from ig.\n\nyou started the application and didn't finish. takes 2 minutes, finish it here and i'll reach out:\n${link}\n\nif something's not clear just reply here.\n\nsam`,
+        text: recoveryEmailText(p.first_name, form, link),
         tagName: "instagram-dm-nudge",
       });
       if (res.ok && res.id) {

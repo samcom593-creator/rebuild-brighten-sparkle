@@ -138,8 +138,8 @@ export function TeamHierarchyWidget() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r) => (
-                <tr key={r.agent_id} className="border-b last:border-0 hover:bg-muted/30">
+              {filtered.map((r, rowIndex) => (
+                <tr key={`${r.agent_id}:${rowIndex}`} className="border-b last:border-0 hover:bg-muted/30">
                   <td className="p-2">
                     <div className="font-medium">{r.name}</div>
                     {r.email && (

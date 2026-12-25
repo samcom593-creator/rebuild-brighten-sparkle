@@ -93,11 +93,11 @@ export default function AdminMissingAlLink() {
       )}
 
       <div className="space-y-2">
-        {rows.map((r) => {
+        {rows.map((r, rowIndex) => {
           const matches = Array.isArray(r.suggested_matches) ? r.suggested_matches : [];
           const linking = linkingId === r.agent_id;
           return (
-            <Card key={r.agent_id} className="border border-amber-500/25 bg-amber-500/5">
+            <Card key={`${r.agent_id ?? "agent"}:${rowIndex}`} className="border border-amber-500/25 bg-amber-500/5">
               <CardContent className="p-3 space-y-2">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0">
@@ -121,8 +121,8 @@ export default function AdminMissingAlLink() {
 
                 {matches.length > 0 && (
                   <div className="space-y-1.5">
-                    {matches.map((m) => (
-                      <div key={m.al_user_id} className="flex items-center gap-2 text-xs bg-background/60 rounded-md p-2">
+                    {matches.map((m, matchIndex) => (
+                      <div key={`${r.agent_id}:${m.al_user_id ?? "none"}:${matchIndex}`} className="flex items-center gap-2 text-xs bg-background/60 rounded-md p-2">
                         <div className="flex-1 min-w-0">
                           <div className="font-medium truncate">{m.al_name}</div>
                           <div className="text-[11px] text-muted-foreground truncate">

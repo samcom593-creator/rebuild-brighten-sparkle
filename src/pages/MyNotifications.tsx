@@ -12,6 +12,12 @@ import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
 import { formatDistanceToNow } from "date-fns";
 import { myNotificationsKey, useMyNotifications } from "@/hooks/useUnreadNotifications";
 
+/** "new_applicant" reads as "New applicant": the type is a machine key, the tag is for people. */
+function notificationTypeLabel(type: string): string {
+  const words = type.replace(/[_-]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default function MyNotifications() {
   usePageTitle("My Notifications · Galaxy");
   const { user } = useAuth();
@@ -81,7 +87,7 @@ export default function MyNotifications() {
                     {n.priority === "high" && (
                       <Badge variant="destructive" className="text-[11px]">high</Badge>
                     )}
-                    {n.type && <Badge variant="outline" className="text-[11px]">{n.type}</Badge>}
+                    {n.type && <Badge variant="outline" className="text-[11px]">{notificationTypeLabel(n.type)}</Badge>}
                   </div>
                   {n.body && (
                     <p className="text-sm text-muted-foreground mt-1">{n.body}</p>

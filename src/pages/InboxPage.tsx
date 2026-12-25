@@ -686,6 +686,7 @@ export default function InboxPage() {
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  aria-label="Search messages"
                   placeholder="Search messages..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -696,6 +697,7 @@ export default function InboxPage() {
                 <Checkbox
                   checked={selected.size === filtered.length}
                   onCheckedChange={toggleAll}
+                  aria-label="Select all messages"
                   title="Select all"
                 />
               )}
@@ -720,6 +722,7 @@ export default function InboxPage() {
                   <Checkbox
                     checked={isSelected}
                     onCheckedChange={() => toggleOne(m.messageKey)}
+                    aria-label={`Select message to ${m.recipient_email || m.recipient_phone || "recipient"}: ${m.subject || m.title || "no subject"}`}
                     className="mt-0.5"
                   />
                   <button

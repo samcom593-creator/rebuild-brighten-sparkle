@@ -270,7 +270,7 @@ export function CourseProgressPanel() {
         <div className="space-y-3 max-h-[400px] overflow-y-auto scrollbar-custom">
           {filteredProgress.map((agent, index) => (
             <motion.div
-              key={agent.agentId}
+              key={`${agent.agentId}:${index}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}

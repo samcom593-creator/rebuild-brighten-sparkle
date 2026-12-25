@@ -138,7 +138,7 @@ export default function LinksPage() {
 
         {/* Offer Pathway Cards */}
         <div className="w-full space-y-3 mb-6">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-widest text-center mb-2">What Are You Looking For?</p>
+          <p className="text-[13px] text-muted-foreground uppercase tracking-widest text-center mb-2">What Are You Looking For?</p>
           {offerCards.map((card, i) => {
             const content = (
               <motion.div
@@ -164,7 +164,7 @@ export default function LinksPage() {
                 </div>
                 <div>
                   <span className="font-bold text-foreground block">{card.title}</span>
-                  <span className="text-xs text-muted-foreground">{card.subtitle}</span>
+                  <span className="text-[13px] text-muted-foreground">{card.subtitle}</span>
                 </div>
                 <ArrowRight className={`h-4 w-4 ml-auto ${card.accentColor} group-hover:translate-x-1 transition-base ${card.action === "waitlist" && showEliteForm ? "rotate-90" : ""}`} />
               </motion.div>
@@ -209,28 +209,28 @@ export default function LinksPage() {
                     <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="ec-fn" className="text-xs">First Name *</Label>
+                          <Label htmlFor="ec-fn" className="text-[13px]">First Name *</Label>
                           <Input id="ec-fn" value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} placeholder="First" className="bg-input" autoComplete="given-name" />
-                          {errors.firstName && <p className="text-xs text-destructive">{errors.firstName}</p>}
+                          {errors.firstName && <p className="text-[13px] text-destructive">{errors.firstName}</p>}
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="ec-ln" className="text-xs">Last Name *</Label>
+                          <Label htmlFor="ec-ln" className="text-[13px]">Last Name *</Label>
                           <Input id="ec-ln" value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} placeholder="Last" className="bg-input" autoComplete="family-name" />
-                          {errors.lastName && <p className="text-xs text-destructive">{errors.lastName}</p>}
+                          {errors.lastName && <p className="text-[13px] text-destructive">{errors.lastName}</p>}
                         </div>
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ec-email" className="text-xs">Email *</Label>
+                        <Label htmlFor="ec-email" className="text-[13px]">Email *</Label>
                         <Input id="ec-email" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="you@email.com" className="bg-input" autoComplete="email" />
-                        {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
+                        {errors.email && <p className="text-[13px] text-destructive">{errors.email}</p>}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ec-phone" className="text-xs">Phone *</Label>
+                        <Label htmlFor="ec-phone" className="text-[13px]">Phone *</Label>
                         <Input id="ec-phone" type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="(555) 123-4567" className="bg-input" autoComplete="tel" />
-                        {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
+                        {errors.phone && <p className="text-[13px] text-destructive">{errors.phone}</p>}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ec-motivation" className="text-xs">What's your biggest goal? (optional)</Label>
+                        <Label htmlFor="ec-motivation" className="text-[13px]">What's your biggest goal? (optional)</Label>
                         <Textarea id="ec-motivation" value={form.motivation} onChange={e => setForm({ ...form, motivation: e.target.value })} placeholder="Financial freedom, fitness transformation..." className="bg-input min-h-[80px]" maxLength={1000} />
                       </div>
                       <GradientButton onClick={handleSubmit} disabled={isSubmitting} className="w-full">
@@ -246,7 +246,7 @@ export default function LinksPage() {
 
         {/* Footer */}
         <div className="mt-auto pt-8 text-center">
-          <p className="text-[11px] text-muted-foreground/60 uppercase tracking-widest">
+          <p className="text-[13px] text-muted-foreground/60 uppercase tracking-widest">
             Powered by <span className="text-primary/70 font-semibold">Galaxy Financial</span>
           </p>
         </div>

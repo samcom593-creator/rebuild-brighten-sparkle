@@ -11,6 +11,8 @@ describe("lead access and legacy checkout links", () => {
     expect(page.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
     expect(page.getByRole("link", { name: "Explore Lead Packs" })).toHaveAttribute("href", "/storefront");
     expect(page.getByRole("link", { name: "Apply Now" })).toHaveAttribute("href", "/apply");
+    // /storefront shows no plans or prices, so this page must not promise them.
+    expect(page.queryByText(/compare subscription|weekly prices|paid subscriptions/i)).toBeNull();
   });
 
   it("routes old checkout links to current lead access and support", () => {

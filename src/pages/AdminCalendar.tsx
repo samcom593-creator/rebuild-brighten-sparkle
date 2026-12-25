@@ -610,7 +610,7 @@ export default function AdminCalendar() {
           eyebrow="Admin · Planning"
           eyebrowIcon={<Calendar className="h-3 w-3" />}
           title="Day Planner"
-          subtitle="Block your day for maximum productivity. Drag to reorder, AI-scan a paper calendar, export to ICS."
+          subtitle="Block your day. Drag, scan a paper calendar, export."
           actions={
             <div className={cn("flex items-center gap-2 flex-wrap")}>
               <Button variant="outline" size="sm" onClick={() => setShowRecurring(true)} disabled={writing}>

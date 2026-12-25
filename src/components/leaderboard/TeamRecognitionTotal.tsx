@@ -25,8 +25,8 @@ type Period = { start: string; end: string };
  * owner's breakdown button. hold leaves the total unasked until the owner check has answered, so the owner
  * never sees the team-facing figure flash first.
  */
-type Props = Period & { privateView?: boolean; breakdownOpen?: boolean; hold?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean; aside?: ReactNode };
-export function TeamRecognitionTotal({ start, end, privateView = false, breakdownOpen = false, hold = false, onToggle, onBreakdown, board = false, aside }: Props) {
+type Props = Period & { privateView?: boolean; breakdownOpen?: boolean; hold?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean; plain?: boolean; aside?: ReactNode };
+export function TeamRecognitionTotal({ start, end, privateView = false, breakdownOpen = false, hold = false, onToggle, onBreakdown, board = false, plain = false, aside }: Props) {
   const { user } = useAuth();
   const query = useQuery({
     queryKey: ["team-recognition-total", user?.id, start, end, privateView],
@@ -71,7 +71,7 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
     const recent = points.length >= span * 2 ? sum(points.slice(-span)) : 1;
     const earlier = points.length >= span * 2 ? sum(points.slice(-span * 2, -span)) : 0;
     return (
-      <section aria-label={title} className="money-board">
+      <section aria-label={title} className={plain ? "money-board money-board--plain" : "money-board"}>
         <div className="money-board__top">
           <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />{words.eyebrow}</p>
           <span className="flex flex-wrap items-center justify-end gap-2">

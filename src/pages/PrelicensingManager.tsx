@@ -304,7 +304,7 @@ export default function PrelicensingManager() {
         eyebrow="Recruiting · Licensing"
         eyebrowIcon={<GraduationCap className="h-3 w-3" />}
         title="Pre-Licensing"
-        subtitle={`${apps.length} agent${apps.length === 1 ? "" : "s"} in the pipeline — track, nudge, advance.`}
+        subtitle={`${apps.length} agent${apps.length === 1 ? "" : "s"} in the pipeline.`}
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => refetch()}>

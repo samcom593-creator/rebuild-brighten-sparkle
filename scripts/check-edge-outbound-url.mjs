@@ -69,6 +69,14 @@ const PREVIEW_HOST = /https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:vercel|netlify
 // hosts, lowercased.
 const ALLOW_HOSTS = new Set(["kingofsales-brand.vercel.app"]);
 
+// The retired domain. apex-financial.org registration ends 2027-01-10 and it only
+// 308-forwards to galaxyfinancial.org until then; after a lapse every link to it
+// is dead, and whoever re-registers it gets the clicks. A LINK is the scheme form
+// or the bare domain followed by a path. An email address (@apex-financial.org)
+// is identity, not a link, and the bare domain as a data value (reply-to.ts's
+// NO_MAILBOX_DOMAINS) is not a link either; neither is matched.
+const RETIRED_LINK = /(?:https?:\/\/(?:www\.)?apex-financial\.org(?![\w-])|(?<![@\w.\/-])(?:www\.)?apex-financial\.org\/)/gi;
+
 function scan(src) {
   const text = stripComments(src); // documentation never votes (MP-474)
   const lineStarts = [0];
@@ -87,6 +95,10 @@ function scan(src) {
     const host = m[1].toLowerCase();
     if (ALLOW_HOSTS.has(host)) continue;
     hits.push({ line: lineOf(m.index), match: m[0] });
+  }
+  RETIRED_LINK.lastIndex = 0;
+  for (const m of text.matchAll(RETIRED_LINK)) {
+    hits.push({ line: lineOf(m.index), match: m[0], retired: true });
   }
   return hits;
 }
@@ -115,6 +127,21 @@ if (process.argv.includes("--selftest")) {
   // NEGATIVE: a backend .dev API endpoint is not an .app link
   const okApi = 'await fetch("https://ai.gateway.lovable.dev/v1/chat/completions");';
   if (scan(okApi).length > 0) fails.push("lovable.dev API endpoint wrongly flagged");
+  // POSITIVE: a link to the retired domain (the live YouTube reply, 2026-12-19)
+  const badRetired = 'const R = "apply here 📩 https://apex-financial.org/apply";';
+  if (scan(badRetired).length === 0) fails.push("https://apex-financial.org link NOT caught");
+  // POSITIVE: the bare retired domain with a path is still a typeable link
+  const badRetiredBare = 'const t = `go to apex-financial.org/status/${id}`;';
+  if (scan(badRetiredBare).length === 0) fails.push("bare apex-financial.org/path NOT caught");
+  // NEGATIVE: an @apex-financial.org address is identity, not a link
+  const okRetiredAddr = 'const SAM = "sam@apex-financial.org"; const u = "https://x.org/?e=sam@apex-financial.org/";';
+  if (scan(okRetiredAddr).length > 0) fails.push("@apex-financial.org address wrongly flagged");
+  // NEGATIVE: the bare domain as a data value (reply-to.ts) is not a link
+  const okRetiredData = 'export const NO_MAILBOX_DOMAINS = ["apex-financial.org"];';
+  if (scan(okRetiredData).length > 0) fails.push("bare apex-financial.org data value wrongly flagged");
+  // NEGATIVE: a comment about the retired domain must not vote
+  const okRetiredComment = '// redirected to https://apex-financial.org/unsubscribe until 2026-12';
+  if (scan(okRetiredComment).length > 0) fails.push("comment-documented retired link wrongly flagged");
   if (fails.length) die("SELFTEST FAILED:\n   - " + fails.join("\n   - "));
   console.log("✅ check:edge-outbound-url --selftest OK — positive+negative both proven.");
   process.exit(0);
@@ -148,8 +175,18 @@ if (files.length === 0) die("found 0 edge-function .ts files — scan seam broke
 const leaks = [];
 for (const file of files) {
   for (const h of scan(readFileSync(file, "utf8"))) {
-    leaks.push({ file: file.slice(ROOT.length), line: h.line, match: h.match });
+    leaks.push({ file: file.slice(ROOT.length), line: h.line, match: h.match, retired: !!h.retired });
   }
+}
+
+const retired = leaks.filter((l) => l.retired);
+if (retired.length > 0) {
+  const detail = retired.map((l) => `   ${l.file}:${l.line}  "${l.match}"`).join("\n");
+  die(
+    `outbound edge-function copy links the RETIRED domain apex-financial.org ` +
+      `(registration ends 2027-01-10; after that every such link is dead). ` +
+      `Use buildAppUrl()/APP_BASE_URL from _shared/apex.ts or https://galaxyfinancial.org:\n${detail}`,
+  );
 }
 
 if (leaks.length > 0) {
@@ -165,6 +202,6 @@ if (leaks.length > 0) {
 
 console.log(
   `✅ check:edge-outbound-url OK — ${files.length} edge-function files scanned; ` +
-    `no outbound CTA links the app to a preview host (*.vercel.app/*.netlify.app/*.lovable.app); ` +
+    `no outbound CTA links the app to a preview host (*.vercel.app/*.netlify.app/*.lovable.app) or the retired apex-financial.org; ` +
     `canonical domain / buildAppUrl() only.`,
 );

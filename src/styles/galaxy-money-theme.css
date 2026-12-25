@@ -316,21 +316,15 @@
   50% { filter: drop-shadow(0 4px 28px hsl(145 90% 50% / 0.8)); }
 }
 
-/* ---------- red bubble on every tab not opened yet (GlobalSidebar, src/lib/visitedRoutes.ts) ---------- */
+/* ---------- quiet ring on every tab not opened yet (GlobalSidebar, src/lib/visitedRoutes.ts) ----------
+ * Muted, not red: red is reserved for something that needs action. No glow and no ping. */
 .galaxy-nav-new {
-  flex: none; width: .55rem; height: .55rem; margin-left: auto; border-radius: 50%;
-  background: hsl(356 92% 60%); box-shadow: 0 0 0 3px hsl(356 92% 60% / .22), 0 0 10px hsl(356 95% 55% / .9);
+  flex: none; width: .5rem; height: .5rem; margin-left: auto; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px hsl(var(--muted-foreground) / .85); /* a hollow ring, not a fill: quiet, and clearly not an alert */
   position: relative;
 }
 .galaxy-nav-new[data-collapsed="true"] { position: absolute; top: .45rem; right: .45rem; margin: 0; }
 .galaxy-nav-group-trigger .galaxy-nav-new { margin-left: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .galaxy-nav-new::after {
-    content: ""; position: absolute; inset: 0; border-radius: 50%; background: hsl(356 92% 60%);
-    animation: galaxy-nav-ping 1.8s cubic-bezier(0, 0, .2, 1) infinite;
-  }
-}
-@keyframes galaxy-nav-ping { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.8); opacity: 0; } }
 
 /* ---------- no grey anywhere (Sam, 2026-12-08: "no gray boxes anywhere ... not training, not anywhere") ----------
  * The muted/secondary surfaces (about 900 boxes across the app) and every hard-coded grey or white-tint
@@ -577,13 +571,16 @@
 
 /* things that float over content: real frosted glass where the browser supports it */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* The two fixed bars sit over scrolling page text. At .62 and .7 the text read straight through them and
+     collided with the tab labels (2026-12-25, 390px sweep), so they are near-solid (.97, the no-blur fallback's
+     value); the blur and the ruby sweep keep the glass feel. */
   :root.dark.galaxy-money .galaxy-workspace .galaxy-topbar {
-    background: linear-gradient(100deg, hsl(356 95% 52% / .12), transparent 70%), hsl(350 40% 3% / .62);
+    background: linear-gradient(100deg, hsl(356 95% 52% / .12), transparent 70%), hsl(350 40% 3% / .97);
     -webkit-backdrop-filter: blur(18px) saturate(170%);
     backdrop-filter: blur(18px) saturate(170%);
   }
   :root.dark.galaxy-money .galaxy-workspace .galaxy-mobile-nav {
-    background: hsl(350 40% 3% / .7);
+    background: hsl(350 40% 3% / .97);
     -webkit-backdrop-filter: blur(18px) saturate(170%);
     backdrop-filter: blur(18px) saturate(170%);
   }

@@ -11,6 +11,47 @@ const RECOVERY_COOLDOWN_MS = 2 * 60 * 1000;
 const CHUNK_ERROR_PATTERN =
   /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload css|loading chunk \d+ failed|reading 'default'|_result\.default/i
 
+const CHUNK_URL_PATTERN = /https?:\/\/[^\s'"]+?\.(?:js|css)\b/i;
+const STATIC_IMPORT_PATTERN = /(?:from|import)\s*["'](\.\/[A-Za-z0-9_.-]+\.js)["']/g;
+
+/**
+ * 2026-12-23: Vercel answered one chunk request 404 mid-deploy, and the /assets header rule
+ * stamped that 404 "max-age=31536000, immutable". Chrome replayed the cached 404 on every
+ * reload, so clearing Cache Storage and reloading never helped (21 crash screens for Sam).
+ * Re-fetching with cache "no-cache" goes to the server and overwrites the HTTP-cache entry the
+ * module loader reads. Chrome names the top dynamic import even when one of its static imports
+ * failed, so the failed chunk's own imports are refreshed too.
+ */
+export async function refreshFailedChunkHttpCache(error: unknown): Promise<string[]> {
+  if (typeof window === "undefined" || typeof fetch !== "function") return [];
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  const match = message.match(CHUNK_URL_PATTERN);
+  if (!match) return [];
+  let failed: URL;
+  try {
+    failed = new URL(match[0]);
+  } catch {
+    return [];
+  }
+  if (failed.origin !== window.location.origin || !failed.pathname.startsWith("/assets/")) return [];
+  const refreshed: string[] = [];
+  const refresh = async (url: string) => {
+    const response = await fetch(url, { cache: "no-cache", credentials: "same-origin" });
+    refreshed.push(url);
+    return response;
+  };
+  try {
+    const response = await refresh(failed.href);
+    if (!response.ok || !failed.pathname.endsWith(".js")) return refreshed;
+    const source = await response.text();
+    const deps = new Set<string>();
+    for (const found of source.matchAll(STATIC_IMPORT_PATTERN)) deps.add(new URL(found[1], failed).href);
+    await Promise.allSettled([...deps].map((url) => refresh(url)));
+  } catch { // empty-catch-allow:chunk-recovery-refresh (a failed refresh still falls through to the reload)
+  }
+  return refreshed;
+}
+
 let reloading = false;
 
 /** True once this tab has started its recovery reload. */
@@ -46,6 +87,7 @@ export async function recoverFromChunkError(error: unknown): Promise<boolean> {
   requestDeploymentRefresh({
     priority: 3,
     prepare: async () => {
+      await refreshFailedChunkHttpCache(error);
       if ("serviceWorker" in navigator) {
         const registrations = await navigator.serviceWorker.getRegistrations();
         await Promise.allSettled(registrations.map((registration) => registration.unregister()));

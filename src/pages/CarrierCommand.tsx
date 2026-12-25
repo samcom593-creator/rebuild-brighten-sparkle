@@ -134,7 +134,7 @@ export default function CarrierCommand() {
         icon={<ShieldCheck className="h-5 w-5" />}
         eyebrow={d?.as_of ? `Pulled ${formatTimeAgo(d.as_of)} · 4× daily` : "4× daily"}
         title="Carrier Command"
-        subtitle="Ethos + Combined (Chubb) — the live book the whole site counts from: production, chargebacks, retention"
+        subtitle="The live book the whole site counts from."
         primaryAction={
           <Button variant="outline" size="sm" onClick={() => qc.invalidateQueries({ queryKey: QUERY_KEY })}>
             <RefreshCw className="mr-2 h-4 w-4" /> Refresh

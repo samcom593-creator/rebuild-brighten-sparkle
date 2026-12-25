@@ -15,7 +15,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { sendEmail } from "../_shared/email.ts";
 import { instagramPaused } from "../_shared/instagram-pause.ts";
-import { recoveryEmailText, recoveryLink } from "../_shared/recovery-email.ts";
+import { recoveryEmailText, recoveryLink } from "./recovery-email.ts";
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
 const MAX_SENDS_PER_RUN = 20;

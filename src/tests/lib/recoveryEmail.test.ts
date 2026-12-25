@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recoveryEmailText, recoveryLink, recruiterSlug } from "../../../supabase/functions/_shared/recovery-email";
+import { recoveryEmailText, recoveryLink, recruiterSlug } from "../../../supabase/functions/instagram-dm-nudge/recovery-email";
 
 const ID = "11111111-2222-4333-8444-555555555555";
 const params = (form: Record<string, unknown> | null) => Object.fromEntries(new URL(recoveryLink(ID, form)).searchParams);

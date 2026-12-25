@@ -44,29 +44,26 @@ function isThrottleable(input: RequestInfo | URL): boolean {
 }
 
 // A data request can leave with a sign-in token the server already counts as expired: a laptop
-// waking from sleep, a phone tab resumed after an hour, a request queued behind the SDK's own
-// refresh. PostgREST answers 401 "JWT expired" and the screen told a signed-in person to sign in
-// again (13 of those in function_errors in the 7 days to 2026-12-25). The refresh token is still
-// good in that case, so: refresh once, send the same request once more with the new token.
-// A refresh that fails returns the original 401, which is then the true answer.
-const REFRESH_COOLDOWN_MS = 10_000;
-let refreshing: Promise<string | null> | null = null;
-let lastRefreshAt = 0;
+// that slept with the request in flight, a phone tab resumed after an hour, a request queued
+// behind the SDK's own renewal. PostgREST answers 401 "JWT expired" and the screen told a
+// signed-in person to sign in again (13 of those in function_errors in the 7 days to 2026-12-25).
+// The auth SDK owns renewal (appRoutingContract): reading the session makes it renew an expired
+// token by itself. So: read the session once, and if it now holds a different token, send the
+// same request once more with it. The same token back means the 401 is the true answer.
+let reading: Promise<string | null> | null = null;
 
-async function freshAccessToken(): Promise<string | null> {
-  if (refreshing) return refreshing;
-  if (Date.now() - lastRefreshAt < REFRESH_COOLDOWN_MS) return null;
-  lastRefreshAt = Date.now();
-  refreshing = (async () => {
+async function currentAccessToken(): Promise<string | null> {
+  if (reading) return reading;
+  reading = (async () => {
     try {
       const { supabase } = await import("./client");
-      const { data, error } = await supabase.auth.refreshSession();
+      const { data, error } = await supabase.auth.getSession();
       return error ? null : data.session?.access_token ?? null;
-    } catch { // empty-catch-allow:expired-token-refresh (the caller returns the original 401)
+    } catch { // empty-catch-allow:expired-token-session-read (the caller returns the original 401)
       return null;
     }
-  })().finally(() => { refreshing = null; });
-  return refreshing;
+  })().finally(() => { reading = null; });
+  return reading;
 }
 
 async function sendOnceMoreIfTokenExpired(input: RequestInfo | URL, init: RequestInit | undefined, response: Response): Promise<Response> {
@@ -79,9 +76,9 @@ async function sendOnceMoreIfTokenExpired(input: RequestInfo | URL, init: Reques
   } catch { // empty-catch-allow:unreadable-401-body (treated as a plain 401)
   }
   if (!expired) return response;
-  const token = await freshAccessToken();
-  if (!token || init?.signal?.aborted) return response;
   const headers = new Headers(init?.headers);
+  const token = await currentAccessToken();
+  if (!token || headers.get("Authorization") === `Bearer ${token}` || init?.signal?.aborted) return response;
   headers.set("Authorization", `Bearer ${token}`);
   return fetch(input, { ...init, headers });
 }
@@ -99,8 +96,7 @@ export const boundedFetch: typeof fetch = async (input, init) => {
   }
 };
 
-/** Test seam: forget the last refresh so each case starts clean. */
+/** Test seam: forget an in-flight session read so each case starts clean. */
 export function resetExpiredTokenRefreshForTests(): void {
-  refreshing = null;
-  lastRefreshAt = 0;
+  reading = null;
 }

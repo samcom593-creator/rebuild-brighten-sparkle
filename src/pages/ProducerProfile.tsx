@@ -686,7 +686,7 @@ export default function ProducerProfile() {
         eyebrow="Account"
         eyebrowIcon={<UserIcon className="h-3 w-3" />}
         title="Producer Profile"
-        subtitle="Your contact info, bio, and license stats. Save changes below."
+        subtitle="Your contact info, bio and license stats."
         actions={
           <Button variant="outline" size="sm" onClick={() => {
             void profile.refetch();
@@ -701,7 +701,7 @@ export default function ProducerProfile() {
           </Button>
         }
       />
-      <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label="Producer profile sections">
+      <nav className="galaxy-scroll-fade flex gap-1 overflow-x-auto border-b border-border" aria-label="Producer profile sections">
         <span aria-current="page" className="inline-flex h-10 shrink-0 items-center border-b-2 border-primary px-4 text-sm font-medium">Personal info</span>
         {isAdmin && <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/contracting/carriers">Carriers</Link></Button>}
         {isAdmin && <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/contracting/documents">Writing numbers</Link></Button>}

@@ -72,7 +72,7 @@ export function TrainingLibrary({ top }: { top?: ReactNode } = {}) {
   if (!isLoading && !user) return <p className="text-sm text-muted-foreground">Sign in to view training calls.</p>;
   return (
     <div className="space-y-6">
-      <PageHeader title="Call Training" subtitle="Hear the calls worth learning from. Tap a moment to play that part of the call." />
+      <PageHeader title="Call Training" subtitle="Calls worth learning from. Tap to play a moment." />
       {top}
       <div className="flex flex-wrap gap-2">
         {VIEWS.map((v) => (

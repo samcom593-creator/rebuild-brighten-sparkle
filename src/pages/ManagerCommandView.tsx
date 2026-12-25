@@ -74,7 +74,7 @@ export default function ManagerCommandView() {
         eyebrow="Manager · Command Center"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="My downline"
-        subtitle="Track production and see which producers need help today."
+        subtitle="Track production and who needs help today."
       />
       <TeamLookupError />
       <MyDailyStandard />

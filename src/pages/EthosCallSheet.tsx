@@ -348,8 +348,8 @@ export default function EthosCallSheet({
           title="Call sheet"
           subtitle={
             seesAll
-              ? "Licensed agents and people finishing their license. Call, find out why they stopped, and log what happened."
-              : "Licensed agents under you and people finishing their license. Call, find out why they stopped, and log what happened."
+              ? "Licensed agents and people finishing a license."
+              : "Your licensed agents and people finishing a license."
           }
           accent="emerald"
           actions={importButton ?? undefined}

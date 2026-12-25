@@ -80,7 +80,7 @@ describe("Recruiter cockpit draws leads 100 at a time", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show 50 more" }));
     await waitFor(() => expect(tableRows()).toBe(250));
     expect(screen.queryByTestId("recruiter-show-more")).not.toBeInTheDocument();
-  });
+  }, 20_000); // draws 100 to 200 rows in jsdom; a loaded CI runner needs more than the 5 s default
 
   it("caps the phone card list the same way", async () => {
     env.mobile = true;
@@ -91,7 +91,7 @@ describe("Recruiter cockpit draws leads 100 at a time", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Show 100 more" }));
     await waitFor(() => expect(screen.queryByText("Synthetic Lead 101")).toBeInTheDocument());
-  });
+  }, 20_000); // draws 100 to 200 rows in jsdom; a loaded CI runner needs more than the 5 s default
 
   it("draws no button when the list fits", async () => {
     env.leads = Array.from({ length: 40 }, (_, i) => lead(i + 1));

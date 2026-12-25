@@ -319,7 +319,7 @@ export default function ManagerDashboard() {
         eyebrow="Admin · Manager"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="Manager Command"
-        subtitle="One screen for the manager who runs the room. Recruiting (new apps + contact gaps), Licensing (paid → exam-ready), Production (deals + leaderboard)."
+        subtitle="One screen for the manager who runs the room."
       />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="grid grid-cols-3 w-full max-w-md">

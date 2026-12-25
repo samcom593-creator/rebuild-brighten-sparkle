@@ -67,7 +67,7 @@ export default function OnboardingLadder() {
         eyebrow="Onboarding"
         eyebrowIcon={<ListChecks className="h-3 w-3" />}
         title="Onboarding queue"
-        subtitle="Every live hire with an open requirement. Tracks run in parallel: contracting never waits on training, Slack or the onboarding call."
+        subtitle="Every live hire with an open requirement."
       />
 
       {facts.isError ? (

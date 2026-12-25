@@ -154,7 +154,7 @@ export default function AnnuityTraining() {
         eyebrow="Training"
         eyebrowIcon={<TrendingUp className="h-3 w-3" />}
         title="Annuity Training"
-        subtitle="Annuity products, when to recommend, suitability, commission, objections. 6 modules. Read once, refresh quarterly."
+        subtitle="Annuity suitability and objections. 6 modules."
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="outline" className={`text-11 ${allDone ? "border-emerald-500 text-emerald-700" : ""}`}>

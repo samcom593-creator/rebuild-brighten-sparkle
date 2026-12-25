@@ -144,7 +144,7 @@ export default function RecruitingLinks() {
         eyebrow="Recruiting"
         eyebrowIcon={<QrCode className="h-3.5 w-3.5" aria-hidden />}
         title="Recruiting Links"
-        subtitle="Applications through each link are credited to its owner. Review and hire the applicant to create their agent account and team placement."
+        subtitle="Applications are credited to the link's owner."
       />
 
       <nav aria-label="Recruiting link workflow" className="flex flex-wrap gap-2">

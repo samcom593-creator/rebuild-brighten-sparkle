@@ -363,7 +363,7 @@ function SalesBoardBody({
 
   return (
     <div className="space-y-4">
-      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board />
+      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board plain />
       <OwnerReportedPendingDeals start={board.windowStart} end={board.windowEnd} />
       <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
@@ -603,10 +603,10 @@ export default function Leaderboard() {
   };
 
   const subtitle =
-    board === "recruiting" ? `Reps ranked by recruits ${when}.`
+    board === "recruiting" ? `Recruits by rep ${when}.`
     : board === "agency" ? `Agency growth ${when}.`
     : board === "referrals" ? `Whose referrals applied ${when}.`
-    : `Top sellers ${when}. Cheer your team on.`;
+    : `Top sellers ${when}.`;
 
   const customError = window === "custom" && !customOk ? customRangeError(customStart, customEnd) : null;
 

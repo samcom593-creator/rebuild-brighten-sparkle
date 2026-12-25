@@ -319,7 +319,7 @@ function BusinessAnalyticsContent({ viewerId }: { viewerId: string }) {
         eyebrow="Reports · Overview"
         eyebrowIcon={<TrendingUp className="h-3 w-3" />}
         title="Business Analytics"
-        subtitle="This team's production, carriers and coaching signals, recomputed from the book every five minutes."
+        subtitle="This team's production and coaching signals."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="uppercase tracking-wide">Last 30 days</Badge>

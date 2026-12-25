@@ -325,7 +325,7 @@ export default function AgentManagement() {
         eyebrow="Admin · People"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="Agent Management"
-        subtitle={isAdmin ? "All agents in your agency · roles, contact, license state, downline" : "Your downline · roles, contact, license state"}
+        subtitle={isAdmin ? "Every agent in your agency, with license state" : "Your downline · roles, contact, license state"}
       />
       <TeamLookupError />
       <div className="flex items-center justify-end flex-wrap gap-3">

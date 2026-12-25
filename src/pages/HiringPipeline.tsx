@@ -324,7 +324,7 @@ export default function HiringPipeline() {
         eyebrow="Recruiting command"
         eyebrowIcon={<Target className="h-3 w-3" />}
         title="Hiring Pipeline"
-        subtitle="Work the hottest applicants first, move them by drag-and-drop, and log every contact from the card."
+        subtitle="Work the hottest applicants first."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center rounded-md border border-border/60 bg-background/80 p-0.5 text-xs shadow-sm">

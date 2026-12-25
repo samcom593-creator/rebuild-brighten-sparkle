@@ -69,7 +69,7 @@ export default function ManagerNextStepBoard() {
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-6 max-w-7xl">
-      <PageHeader title="Next Step Board" subtitle="Find people in your downline who need follow-up."
+      <PageHeader title="Next Step Board" subtitle="People in your downline who need follow-up."
         tone="cool" accent="cyan" icon={<Compass className="size-4" aria-hidden />}
         viewControls={
           <Button type="button" variant={stalledOnly ? "secondary" : "outline"} aria-pressed={stalledOnly}

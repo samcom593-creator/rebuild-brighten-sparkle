@@ -97,7 +97,7 @@ TOTAL COVERAGE NEED: ${fmt(calc.totalNeed)}`;
         eyebrow="Tools"
         eyebrowIcon={<Calculator className="h-3 w-3" />}
         title="Needs Analysis"
-        subtitle="DIME-method coverage calculator (Debt · Income · Mortgage · Education). Run it live with your client on the call."
+        subtitle="DIME coverage calculator. Run it live with a client."
         actions={
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={reset}>

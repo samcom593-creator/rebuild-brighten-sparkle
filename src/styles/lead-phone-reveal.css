@@ -71,3 +71,30 @@
   .lead-phone-reveal-sticker { display: none; }
   .my-lead-owed svg { animation: none; }
 }
+
+/* The My Leads header on phones (2026-12-25). PageHeader's phone toolbar is a two-column grid, primary then
+   "More (n)". This page's primary slot holds two buttons, so they stacked in the narrow first column while More
+   floated alone beside them. Here the slot and its wrapper step aside (display: contents, both are plain divs with
+   no role) and the buttons become the grid's own cells: the call button across the full width, then Refresh leads
+   and More side by side at equal width, then the opened secondary actions across the full width. From 640px up the
+   header is untouched. */
+@media (max-width: 639px) {
+  .my-leads-header .apex-page-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .my-leads-header .apex-page-primary-action,
+  .my-leads-header .my-leads-header-actions {
+    display: contents;
+  }
+
+  .my-leads-header .my-leads-header-primary {
+    grid-column: 1 / -1;
+  }
+
+  .my-leads-header .my-leads-header-actions > *,
+  .my-leads-header .apex-page-more-actions {
+    width: 100%;
+    min-width: 0;
+  }
+}

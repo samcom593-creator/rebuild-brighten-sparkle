@@ -188,7 +188,7 @@ export function ApplicantHome() {
         <PageHeader
           eyebrow="Welcome" eyebrowIcon={<Crown className="h-3 w-3" />}
           title="Your login works — it just isn't connected to an application yet"
-          subtitle={`This happens when the email you signed in with is different from the one on your application. Two ways to fix it in under a minute.`}
+          subtitle={`Your sign-in email is not the one you applied with.`}
           accent="amber"
         />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -224,8 +224,8 @@ export function ApplicantHome() {
         eyebrow={`${APEX_BRAND.shortName} · Your next steps`} eyebrowIcon={<Crown className="h-3 w-3" />}
         title={`Welcome, ${firstName} — here's exactly what's next`}
         subtitle={licensed
-          ? "You're licensed. Contracting, Slack, and your onboarding call are the three things that get you in the field this week."
-          : "Watch the video, get the course, and upload your receipt. Report your exam progress here so recruiting can help with the next step."}
+          ? "Three steps get you in the field this week."
+          : "Watch the video, get the course, upload your receipt."}
         accent="primary"
       />
 

@@ -277,5 +277,5 @@ export default function Settings() {
   const tab = SETTINGS_TABS[mode];
   usePageTitle(tab.title);
   const body = mode === "agency" ? <AgencySettings /> : mode === "notifications" ? <NotificationSettings /> : mode === "security" ? <SecuritySettings /> : mode === "integrations" ? <IntegrationsSettings isAdmin={isAdmin} /> : mode === "automation" ? <AutomationSettings /> : mode === "billing" ? <BillingSettings /> : mode === "nova-pro" ? <AssistantSettings /> : <AccountSettings />;
-  return <div className="space-y-5"><PageHeader eyebrow="Settings" title={tab.title} subtitle="Configure your workspace without leaving the operating system." /><SettingsNav mode={mode} isAdmin={isAdmin} />{body}</div>;
+  return <div className="space-y-5"><PageHeader eyebrow="Settings" title={tab.title} subtitle="Configure your workspace." /><SettingsNav mode={mode} isAdmin={isAdmin} />{body}</div>;
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { gateSeen, inReleaseWindow, queuedFor, validateCandidate } from "../../../scripts/galaxy-release.mjs";
+import { LIVE_PREVIEW_CHECK, gateSeen, inReleaseWindow, queuedFor, validateCandidate } from "../../../scripts/galaxy-release.mjs";
 
 const sha = "1".repeat(40);
 const checks = [
   { name: "verify", workflowName: "Verify core checks", conclusion: "SUCCESS" },
-  { context: "Vercel", state: "SUCCESS" },
+  { context: "Vercel – apex-financial", state: "SUCCESS" },
 ];
 const candidate = {
   state: "OPEN", isDraft: false, baseRefName: "main", headRefOid: sha,
@@ -22,6 +22,11 @@ describe("nighttime Galaxy promotion", () => {
   it("allows a checked same-repository commit", () => {
     expect(() => validateCandidate(candidate, sha)).not.toThrow();
   });
+  it("ignores the second Vercel project once its builds are off or failing", () => {
+    expect(LIVE_PREVIEW_CHECK).toBe("Vercel – apex-financial");
+    const decoy = { context: "Vercel – rebuild-brighten-sparkle", state: "FAILURE" };
+    expect(() => validateCandidate({ ...candidate, statusCheckRollup: [...checks, decoy] }, sha)).not.toThrow();
+  });
   it.each([
     { state: "CLOSED" }, { isDraft: true }, { baseRefName: "other" },
     { headRefOid: "2".repeat(40) }, { headRepositoryOwner: { login: "another-org" } },
@@ -30,6 +35,11 @@ describe("nighttime Galaxy promotion", () => {
     { statusCheckRollup: [{ ...checks[0], conclusion: "FAILURE" }, checks[1]] },
     { statusCheckRollup: [{ ...checks[0], workflowName: "different workflow" }, checks[1]] },
     { statusCheckRollup: [checks[0], { ...checks[1], state: "PENDING" }] },
+    // Only the live project's preview proves the release builds: the unlinked second project and the
+    // pre-2026-12-18 unnamed check do not.
+    { statusCheckRollup: [checks[0], { context: "Vercel – rebuild-brighten-sparkle", state: "SUCCESS" }] },
+    { statusCheckRollup: [checks[0], { context: "Vercel", state: "SUCCESS" }] },
+    { statusCheckRollup: [checks[0], checks[1], { ...checks[1], state: "FAILURE" }] },
   ])("rejects an unverified candidate %#", (changes) => {
     expect(() => validateCandidate({ ...candidate, ...changes }, sha)).toThrow();
   });

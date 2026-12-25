@@ -115,7 +115,8 @@ function WindowSwitch({ value, onChange }: { value: BoardWindow; onChange: (w: B
     }
   };
   return (
-    <div role="radiogroup" aria-label="Time window" className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 md:inline-grid md:w-auto md:grid-cols-5">
+    // Phones: every row is filled (three, then two), so the last row is never a ragged half; from 768px, one row.
+    <div role="radiogroup" aria-label="Time window" className="flex w-full flex-wrap gap-1 rounded-xl border border-border bg-card p-1 md:inline-grid md:w-auto md:grid-cols-5">
       {BOARD_WINDOWS.map((w, index) => {
         const checked = w.key === value;
         return (
@@ -129,7 +130,7 @@ function WindowSwitch({ value, onChange }: { value: BoardWindow; onChange: (w: B
             onKeyDown={(event) => onKeyDown(event, index)}
             onClick={() => onChange(w.key)}
             className={cn(
-              "min-h-11 select-none whitespace-nowrap rounded-lg px-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:px-3 sm:text-[15px] md:min-h-10",
+              "min-h-11 flex-[1_1_30%] select-none whitespace-nowrap rounded-lg px-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:px-3 sm:text-[15px] md:min-h-10",
               checked ? cn(TONE_CLASS.gold.soft, "text-foreground") : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
             )}
           >
@@ -362,7 +363,7 @@ function SalesBoardBody({
 
   return (
     <div className="space-y-4">
-      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board />
+      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board plain />
       <OwnerReportedPendingDeals start={board.windowStart} end={board.windowEnd} />
       <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
@@ -602,10 +603,10 @@ export default function Leaderboard() {
   };
 
   const subtitle =
-    board === "recruiting" ? `Reps ranked by recruits ${when}.`
+    board === "recruiting" ? `Recruits by rep ${when}.`
     : board === "agency" ? `Agency growth ${when}.`
     : board === "referrals" ? `Whose referrals applied ${when}.`
-    : `Top sellers ${when}. Cheer your team on.`;
+    : `Top sellers ${when}.`;
 
   const customError = window === "custom" && !customOk ? customRangeError(customStart, customEnd) : null;
 

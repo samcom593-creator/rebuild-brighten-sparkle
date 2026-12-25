@@ -1,3 +1,4 @@
+import { ClientAge } from "@/components/ClientAge";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,11 +18,14 @@ import { PageHeader } from "@/components/ui/page-header";
 import { QueryState } from "@/components/ui/query-state";
 import { LeadRecordingPlayer } from "@/components/leads/LeadRecordingPlayer";
 import { useAuth } from "@/hooks/useAuth";
+import { useSamPrivateAccess } from "@/hooks/useSamPrivateAccess";
 import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
-import { ChubbInventory } from "@/components/leads/ChubbInventory";
+import { ChargebackCards } from "@/components/leads/ChargebackCards";
+import { CombinedServiceCalls } from "@/components/leads/CombinedServiceCalls";
+import { LeadContactInventory } from "@/components/leads/LeadContactInventory";
 import { AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { AgentDropBrief } from "@/components/leads/AgentDropBrief";
 import "@/components/leads/lead-manager.css";
@@ -48,7 +52,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { DialerLoginPanel } from "@/components/leads/DialerLoginPanel";
+import { DialerSeatPanel } from "@/components/leads/DialerSeatPanel";
 
 /**
  * Lead Manager — the one console Sam + Aisha use to package leads and drop them
@@ -394,6 +398,8 @@ type Report = "Recent drops" | "Top closers" | "Call recordings";
 const LEAD_MANAGER_PATH = "/dashboard/lead-manager";
 const LEAD_VIEWS = [
   { value: "assign", label: "Drop leads" },
+  { value: "chargebacks", label: "Chargebacks" },
+  { value: "combined-calls", label: "Combined Calls" },
   { value: "work", label: "Follow-up" },
   { value: "access", label: "Access" },
   { value: "history", label: "History" },
@@ -404,8 +410,8 @@ export default function LeadManager() {
   const { isAdmin } = useAuth();
   const [params] = useSearchParams();
   const requestedView = params.get("view");
-  const view = LEAD_VIEWS.find((item) => item.value === requestedView)?.value ?? "assign";
-  const views = LEAD_VIEWS.filter((item) => item.value !== "access" || isAdmin);
+  const views = LEAD_VIEWS.filter((item) => isAdmin || (item.value !== "access" && item.value !== "combined-calls"));
+  const view = views.find((item) => item.value === requestedView)?.value ?? "assign";
   const renderWorkspace = view === "assign" || view === "history";
 
   return (
@@ -419,15 +425,15 @@ export default function LeadManager() {
       </nav>
       {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
-      {view === "access" && <AccessSwitchboard initialFilter="warn" />}
+      {view === "access" && <AccessSwitchboard initialFilter="on" />}
+      {view === "chargebacks" && <ChargebackCards />}
+      {view === "combined-calls" && <CombinedServiceCalls />}
       {view === "inventory" && (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline" className="h-11"><Link to="/dashboard/consumer-import">Import consumers</Link></Button>
-            {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/dashboard/client-service?intent=policy">Policy review requests</Link></Button>}
-            {isAdmin && <Button asChild variant="outline" className="h-11"><Link to="/admin/policy-leads">Policy review leads</Link></Button>}
           </div>
-          {isAdmin && <ChubbInventory />}
+          {isAdmin && <LeadContactInventory />}
         </div>
       )}
     </div>
@@ -467,6 +473,7 @@ function LeadWorkQueue({ section }: { section: string | null }) {
 }
 
 function LeadAssignmentWorkspace({ history }: { history: boolean }) {
+  const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [pool, setPool] = useState<PoolKey>("marketing");
 
@@ -586,6 +593,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
 
   const filters = useMemo(() => {
     const f: Record<string, unknown> = { ...workFilterParams(workFilters), sort };
+    if (workFilters.policyStanding === "current_client" && !workFilters.hold) f.hold = "current_client";
     if (tiers.size) f.tiers = Array.from(tiers);
     if (flags.size) f.require_flags = Array.from(flags);
     // Every pool carries a state and an age now (MP-LEAD-MANAGER-RM): the dialer pool from the
@@ -687,7 +695,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
   }).filter((family) => family.names.length > 0);
   const familyOn = (names: string[]) => pool === "dialer" && campaigns.size === names.length && names.every((name) => campaigns.has(name));
   const pickFamily = (names: string[]) => { selectPool("dialer"); setCampaigns(new Set(names)); };
-  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); };
+  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); setSort("premium"); };
   const facets = facetsQuery.data ?? { states: [], no_state: 0, campaigns: [] };
   const toggleIn = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (k: string) =>
     setter((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -744,7 +752,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
         }
         throw new UnconfirmedDrop(request.agent.display_name);
       }
-      const receipt = result.data as { bundle_id?: string; agent_user_id?: string; agent?: string; items?: number } | null;
+      const receipt = result.data as { bundle_id?: string; agent_user_id?: string; agent?: string; items?: number; reclaimed?: number } | null;
       const sameAgent = receipt?.agent_user_id === undefined
         ? receipt?.agent === request.agent.display_name
         : receipt.agent_user_id === request.agent.user_id;
@@ -752,7 +760,9 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           || !sameAgent || typeof receipt.items !== "number" || !Number.isInteger(receipt.items) || receipt.items < 1 || receipt.items > request.limit) {
         throw new UnconfirmedDrop(request.agent.display_name);
       }
-      return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.`;
+      const reclaimed = typeof receipt.reclaimed === "number" && receipt.reclaimed > 0
+        ? ` ${receipt.reclaimed.toLocaleString()} came from packs where nobody had called them.` : "";
+      return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.${reclaimed}`;
     },
     onSuccess: () => {
       setSelectedAgentId(null); setNote(""); setPreviewFilters(null);
@@ -886,8 +896,8 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
             </details>
           )}
           {agent?.held_reason && <HeldAgentPanel key={`held-${agent.user_id}`} agent={agent} onTurnedOn={() => void agentsRoster.refetch()} />}
-          {/* Sam 2026-12-09: pick an agent -> their dialer login, or Create dialer login. Owner only (hidden for anyone else). */}
-          {agent && <DialerLoginPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
+          {/* Sam 2026-12-09: pick an agent -> their dialer seat and its switch. Owner only (hidden for anyone else). */}
+          {agent && <DialerSeatPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}
           {agent && (
             <AgentDropBrief
               key={agent.user_id}
@@ -937,13 +947,14 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           );
         })}
       </div>
-      <details className="rounded-lg border border-border/70 px-3">
+      <details className="rounded-lg border border-border/70 px-3" open>
         <summary className="lm-disclosure">Lead type shortcuts</summary>
         <div className="flex flex-wrap gap-2 pb-2">
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
         </div>
         <div className="lm-types w-full pb-3" role="group" aria-label="Lead types">
+          <Button variant="outline" asChild><Link to="?view=chargebacks">Chargeback policies</Link></Button>
           {posCarriers.data?.map((carrier) => (
             <Button key={carrier.value} type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers && carrierFlag === `pos_carrier:${carrier.value}`}
               onClick={() => pickCarrier(carrier.value)}>{carrier.label} policyholders</Button>
@@ -1052,6 +1063,19 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
               Departed agents only
             </label>
           </div>}
+          <div className="grid items-end gap-3 sm:grid-cols-3">
+            <LeadFilterSelect label="Policy standing" value={workFilters.policyStanding}
+              onChange={value => setWorkFilters(previous => ({ ...previous, policyStanding: value }))}>
+              <option value="">All policy standings</option>
+              <option value="current_client">Existing client on file</option>
+              <option value="unverified">No verified policy match</option>
+              <option value="lapsing">Lapsed in book</option>
+              <option value="gone">Other out of force</option>
+            </LeadFilterSelect>
+            {showPosCarriers && isAdmin && <Button asChild variant="outline" className="h-11">
+              <Link to={`${LEAD_MANAGER_PATH}?view=combined-calls`}>Open Combined Calls</Link>
+            </Button>}
+          </div>
           <div className="space-y-2">
             <Label className="text-xs uppercase tracking-wide text-muted-foreground">Tier</Label>
             <div className="flex flex-wrap gap-2">
@@ -1126,6 +1150,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
                 <SelectContent>
                   <SelectItem value="tier">Best tier first</SelectItem>
                   <SelectItem value="chargeback">Younger leads first</SelectItem>
+                    {showPosCarriers && <SelectItem value="premium">Highest premium first</SelectItem>}
                     {showPosCarriers && <SelectItem value="departed">Departed agents first</SelectItem>}
                   <SelectItem value="oldest">Oldest first</SelectItem>
                 </SelectContent>
@@ -1158,17 +1183,20 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           )}
           {/* STAT TILES */}
           {shouldPreview && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <StatTile label="Matching records" value={countValue("matching")} />
             <StatTile label="Ready to drop" value={countValue("total")} accent />
             <StatTile label="Lead age under 9 months" value={countValue("under_9mo")} warn={!!counts?.under_9mo} />
             <StatTile label="Held: Do-Not-Call" value={countValue("dnc_excluded")} />
             <StatTile label="Held: existing client" value={countValue("client_excluded")} />
-            <StatTile label="Held: assigned" value={countValue("in_bundle_excluded")} />
+            <StatTile label="Held: already assigned" value={countValue("in_bundle_excluded")} />
             <StatTile label="Held: distributed" value={countValue("resold_excluded")} />
             <StatTile label="Held: import review" value={countValue("review_excluded")} />
           </div>}
           {shouldPreview && !previewCurrent && filterProblems.length === 0 && !countsQuery.isError && <p role="status" className="text-sm text-muted-foreground">Updating the matching leads preview…</p>}
           {previewCurrent && counts?.total === 0 && <div className="rounded-lg border border-dashed border-border p-4 text-sm">
-            <p className="font-medium">No assignable leads match these filters.</p><p className="mt-1 text-muted-foreground">Broaden the filters or inspect the hold totals above.</p>
+            {workFilters.policyStanding === "current_client" && (counts.client_excluded ?? 0) > 0
+              ? <p>Existing clients are held from lead drops. Use Combined Calls for policy servicing.</p>
+              : <><p className="font-medium">No assignable leads match these filters.</p><p className="mt-1 text-muted-foreground">Broaden the filters or inspect the hold totals above.</p></>}
             {filterCount > 0 && <Button type="button" variant="outline" className="mt-3 h-11" onClick={resetFilters}>Clear pool filters</Button>}
           </div>}
           {shouldPreview && countsQuery.isError && <QueryState status="error" label="matching leads" error={countsQuery.error} onRetry={() => void countsQuery.refetch()} compact />}
@@ -1640,14 +1668,28 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
   const sitting = rows.filter((h) => h.unworked > 0 || h.paused || h.view_paused);
   const shown = needle ? rows.filter((h) => h.name.toLowerCase().includes(needle)) : everyone ? rows : sitting;
   const untouched = rows.reduce((n, h) => n + h.unworked, 0);
+  // Sam 2026-12-07 (PL-LEAD-DISCIPLINE-001): one tap takes back every agent's untouched leads.
+  // Sam only, server-checked by lead_pull_back_all; his own leads are never part of it.
+  const sam = useSamPrivateAccess();
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [pauseAll, setPauseAll] = useState(false);
+  const otherHolders = rows.filter((h) => h.user_id !== sam.userId && h.unworked > 0);
+  const othersUntouched = otherHolders.reduce((n, h) => n + h.unworked, 0);
   const done = () => { void queryClient.invalidateQueries({ queryKey: ["lead-holders"] }); onChange(); };
 
   async function run(key: string, fn: () => Promise<string>) {
     setBusy(key);
     try { toast.success(await fn()); done(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "That did not go through"); }
-    finally { setBusy(null); setConfirming(null); }
+    finally { setBusy(null); setConfirming(null); setConfirmAll(false); }
   }
+  const takeBackAll = () => run("all:pull", async () => {
+    const { data, error } = await rpc("lead_pull_back_all", { p_pause: pauseAll });
+    if (error) throw new Error(error.message);
+    const r = data as { taken: number; agents: { taken: number }[] };
+    const who = r.agents.filter((a) => a.taken > 0).length;
+    return `Took ${r.taken.toLocaleString()} untouched lead${r.taken === 1 ? "" : "s"} back from ${who} ${who === 1 ? "person" : "people"}. They are in the pool again.`;
+  });
   const takeBack = (h: Holder) => run(`${h.user_id}:pull`, async () => {
     const { data, error } = await rpc("lead_pull_back", { p_user: h.user_id, p_pause: true });
     if (error) throw new Error(error.message);
@@ -1697,6 +1739,30 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
               {untouched.toLocaleString()} lead{untouched === 1 ? "" : "s"} handed out and never touched, across {rows.filter((h) => h.unworked > 0).length} people.
               Pause their leads hides every lead from that agent until you resume them; nothing is taken away. Use Take back for untouched leads. After 48 consecutive hours without recorded website lead work, Galaxy removes all assignments and pauses automatic drops. Use Resume to restart drops.
             </p>
+            {sam.allowed && othersUntouched > 0 && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2" data-testid="take-back-all">
+                {confirmAll ? (
+                  <>
+                    <p className="w-full text-sm">
+                      Take back {othersUntouched.toLocaleString()} untouched lead{othersUntouched === 1 ? "" : "s"} from {otherHolders.length} {otherHolders.length === 1 ? "person" : "people"}?
+                      Worked leads, callbacks and sales stay with them. Your own leads stay with you. Unless you pause them, the hourly top-up can hand them new leads again.
+                    </p>
+                    <label className="flex min-h-10 items-center gap-2 text-sm">
+                      <Checkbox checked={pauseAll} onCheckedChange={(v) => setPauseAll(v === true)} disabled={busy !== null} />
+                      Also pause their automatic leads
+                    </label>
+                    <Button type="button" size="sm" variant="destructive" disabled={busy !== null} onClick={() => void takeBackAll()}>
+                      {busy === "all:pull" ? "Taking back…" : `Yes, take back ${othersUntouched.toLocaleString()}`}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={busy !== null} onClick={() => setConfirmAll(false)}>Cancel</Button>
+                  </>
+                ) : (
+                  <Button type="button" size="sm" variant="outline" disabled={busy !== null} onClick={() => { setPauseAll(false); setConfirmAll(true); }}>
+                    <Undo2 className="mr-1 h-3.5 w-3.5" /> Take back all {othersUntouched.toLocaleString()} untouched
+                  </Button>
+                )}
+              </div>
+            )}
             <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find an agent…" aria-label="Find an agent"
               className="h-11 sm:w-72" />
             {shown.length === 0 && <p className="text-sm text-muted-foreground">{needle ? "Nobody by that name holds leads." : "Everyone has touched every lead they hold."}</p>}
@@ -1706,7 +1772,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
               return (
                 <div key={h.user_id} className="space-y-2 rounded-lg border border-border/50 px-3 py-2.5" data-testid="holder-row">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {/* Sam 2026-12-09: tap the name for their dialer login, or Create dialer login. */}
+                    {/* Sam 2026-12-09: tap the name for their dialer seat and its switch. */}
                     <button type="button" className="min-h-10 text-left text-sm font-medium underline decoration-dotted underline-offset-4 hover:text-primary"
                       aria-expanded={opened === h.user_id} data-testid="holder-name"
                       onClick={() => setOpened(opened === h.user_id ? null : h.user_id)}>{h.name}</button>
@@ -1719,7 +1785,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
                     {h.sold > 0 && <span className="text-xs text-green-400">{h.sold} sold</span>}
                     {h.recordings > 0 && <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground"><Mic className="h-3 w-3" />{h.recordings}</span>}
                   </div>
-                  {opened === h.user_id && <DialerLoginPanel userId={h.user_id} className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2" />}
+                  {opened === h.user_id && <DialerSeatPanel userId={h.user_id} className="rounded-md border border-primary/30 bg-primary/5 px-3 py-2" />}
                   <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
                     {h.oldest_unworked_at && <span>oldest untouched lead given {formatTimeAgo(h.oldest_unworked_at)}</span>}
                     <span className={cn(never && "text-amber-400")}>{h.last_worked_at ? `last worked a lead ${formatTimeAgo(h.last_worked_at)}` : h.live_leads > 0 ? "has never worked a lead" : "holds no leads"}</span>
@@ -1825,7 +1891,6 @@ function WorkFilterControls({ value, onChange }: { value: LeadWorkFilters; onCha
   const choices: Array<[keyof LeadWorkFilters, string, ReadonlyArray<readonly [string, string]>]> = [
     ["outcome", "Last outcome", OUTCOME_OPTIONS],
     ["sourceType", "Source type", [["CHUBB leads", "CHUBB leads"], ["pos", "Purchased POS"], ["mortgage", "Mortgage"], ["readymode", "ReadyMode"]]],
-    ["policyStanding", "Policy standing", [["unverified", "Unverified"], ["current_client", "Existing client match"], ["lapsing", "Lapsed in book"], ["gone", "Other out of force"]]],
     ["hold", "Hold reason", [["ready", "Ready to assign"], ["true_dnc", "Do not call"], ["current_client", "Existing client"], ["assigned", "Already assigned"], ["resold", "Previously distributed"], ["review", "Import review"]]],
   ];
   return (
@@ -1883,8 +1948,9 @@ function PackDetails({ bundle }: { bundle: RecentBundle }) {
             </div>}
             {pagination.items.map((row) => <div key={String(row.phone10)} className="rounded-lg border p-3">
               <h3 className="font-medium">{[row.first_name, row.last_name].filter(Boolean).join(" ") || row.phone10}</h3>
+              <ClientAge dob={row.date_of_birth} age={row.age} />
               <dl className="mt-2 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                {LEAD_PACK_COLUMNS.filter(([key]) => !["first_name", "last_name"].includes(key) && row[key] != null && row[key] !== "").map(([key, label]) => <div key={key}>
+                {LEAD_PACK_COLUMNS.filter(([key]) => !["first_name", "last_name", "age"].includes(key) && row[key] != null && row[key] !== "").map(([key, label]) => <div key={key}>
                   <dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words">{String(row[key])}</dd>
                 </div>)}
               </dl>

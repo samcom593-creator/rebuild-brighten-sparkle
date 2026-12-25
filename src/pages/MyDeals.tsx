@@ -1,3 +1,4 @@
+import { RecoveryList, CarrierContactDetail } from "@/components/deals/PolicyContact";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -308,6 +309,11 @@ function DealRowItem({
       )}
       {isOpen && (
         <>
+          {((d.origin === "carrier_book" && d.row_key.startsWith("external-deal:carrier_")) ||
+            (d.origin === "apex_native" && postedDealId(d.row_key))) &&
+            <div className="px-4 pb-3"><CarrierContactDetail
+              restrictContact={Boolean(client?.do_not_call || ["do_not_call", "bad_number", "resold", "not_interested"].includes(client?.flip_status ?? ""))}
+              policyKey={d.origin === "carrier_book" ? d.row_key.split(":").slice(2).join(":") : "posted:" + d.row_key} /></div>}
           <div className="px-4 pb-4 pt-1 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs bg-muted/10">
             <div>
               <p className="text-xs text-muted-foreground">Producer</p>
@@ -415,6 +421,7 @@ export default function MyDeals() {
   const teamListReady = !isTeamManager || downline.ids !== undefined;
   const scopeReady = fullBook || (!identityLoading && teamListReady && scopedAgentIds.length > 0);
   const enabled = Boolean(user?.id) && scopeReady;
+  const [oldest, setOldest] = useState(false);
   const filterKey = `${standing ?? "everyone"}:${statusKey ?? "all"}:${stateFilter ?? "any-state"}`;
 
   // One source for the whole book: v_book_of_business is every row of the
@@ -426,14 +433,14 @@ export default function MyDeals() {
   // One extra row proves there is another page. Exact totals come from the scoped counts below.
   // Dated ties and undated policies continue after the last displayed (posted_date, row_key).
   const dealsQuery = useInfiniteQuery({
-    queryKey: ["deals", scopeKey, filterKey],
+    queryKey: ["deals", scopeKey, filterKey, oldest],
     enabled,
     initialPageParam: null as DealsCursor | null,
     queryFn: async ({ pageParam }): Promise<DealsPage> => {
       let query = supabase
         .from("v_book_of_business")
         .select("*")
-        .order("posted_date", { ascending: false, nullsFirst: false })
+        .order("posted_date", { ascending: oldest, nullsFirst: false })
         .order("row_key", { ascending: true })
         .limit(DEALS_PAGE_SIZE + 1);
       if (!fullBook) query = query.in("agent_id", scopedAgentIds);
@@ -442,7 +449,7 @@ export default function MyDeals() {
       if (statusKey) query = query.eq("status_key", statusKey);
       if (stateFilter === STATE_NOT_KNOWN) query = query.is("client_state", null);
       else if (stateFilter) query = query.eq("client_state", stateFilter);
-      if (pageParam) query = query.or(dealsPageCursorFilter(pageParam));
+      if (pageParam) query = query.or(oldest ? dealsPageCursorFilter(pageParam, true) : dealsPageCursorFilter(pageParam));
       const { data, error } = await query;
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("The book read returned no result set.");
@@ -869,6 +876,7 @@ export default function MyDeals() {
       {/* The per-deal lookup checks access itself and can answer while the full book is loading. */}
       {focusedPostedId && <EthosPolicyReview key={focusedPostedId} dealId={focusedPostedId} />}
       {user?.id && selfAgentId && <PendingSharedDeals userId={user.id} />}
+      {enabled && <RecoveryList />}
       <PendingPolicyNumbers />
       <DealCoverageReviewQueue />
 
@@ -980,6 +988,11 @@ export default function MyDeals() {
                 </div>
               )}
             </div>
+            <select aria-label="Sort by posted date" className="min-h-11 rounded-md border bg-background px-3 text-sm"
+              value={oldest ? "old" : "new"} onChange={e => { setOldest(e.target.value === "old"); setVisible(PAGE); setExpandedId(null); }}>
+              <option value="new">Newest first · posted</option>
+              <option value="old">Oldest first · posted</option>
+            </select>
             {(standing || stateFilter || showDialerFilter) && (
               <div className="flex flex-wrap items-center gap-2">
                 {showDialerFilter && (

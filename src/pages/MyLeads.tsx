@@ -1,3 +1,5 @@
+import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
+import { ClientAge } from "@/components/ClientAge";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
 //
 // my_lead_bundles() returns only the caller's live leads in bundles they hold, with the dialer's do-not-call numbers
@@ -5,10 +7,14 @@
 // good, and the number never goes into another bundle.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowDown, ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useOptionalAuth } from "@/hooks/useAuth";
+import { DIALER_PATH, useDialerEngine } from "@/lib/galaxyDialerEngine";
+import { MY_DIALER_LEADS_KEY, loadMyDialerLeads } from "@/lib/galaxyDialerQueries";
+import { useAssignedDialQueue, assignedQueueFor } from "@/lib/assignedDialQueue";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
 import { LeadStatePrompt } from "@/components/dashboard/LeadStatePrompt";
@@ -59,13 +65,19 @@ interface MyLead {
   status_note: string | null;
   status_at: string | null;
   granted_at: string | null;
-  /** MP-LEAD-CALLING-HOURS: server verdict — 8 AM to 7 PM in the LEAD's time zone. */
+  /** MP-LEAD-CALLING-HOURS: server verdict — 8 AM to 9 PM (stricter where state law says) in the LEAD's time zone. */
   callable_now?: boolean | null;
   /** Next opening when closed (an instant; shown in the agent's own clock). */
   callable_at?: string | null;
 }
 // A lead is workable unless the server says its calling hours are closed. An older server
 // that does not send the flag leaves every lead workable, exactly as before.
+// The server refuses a new number while the last one opened has no result, and names that lead in `hint`.
+function resultOwedHint(error: unknown): string | null {
+  const e = error as { code?: string; hint?: string; message?: string } | null;
+  return e?.code === "P0001" && !!e.hint && !!e.message?.startsWith("Log a result for ") ? e.hint : null;
+}
+
 const heldReason = (r: Pick<MyLead, "attrs" | "status">): string => {
   if (r.status === "do_not_call") return "Do not call";
   const flags = r.attrs ?? {};
@@ -110,6 +122,12 @@ const CHIP_TONE: Record<LeadFactChip["tone"], string> = {
 type CardLead = Pick<MyLead, "attrs" | "quality_reason" | "bundle_name" | "quality_tier" | "format" | "last_disposition" | "last_dialed_at">;
 function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: string }> {
   const chips = leadFactChips(l).map((c) => ({ key: c.key, label: c.label, cls: CHIP_TONE[c.tone] }));
+  if (l.attrs?.chargeback === true) chips.unshift({key:"chargeback",label:"Chargeback",cls:CHIP_TONE.warn});
+  const premium = l.attrs?.policy_monthly_premium;
+  const annual = l.attrs?.policy_annual_premium;
+  if (typeof premium === "number" && premium > 0) chips.push({key:"monthly",label:"$"+premium.toFixed(2)+"/mo",cls:CHIP_TONE.fact});
+  else if (typeof annual === "number" && annual > 0) chips.push({key:"annual",label:"$"+annual.toFixed(2)+"/yr",cls:CHIP_TONE.fact});
+  if (typeof l.attrs?.policy_date === "string") chips.push({key:"policy-date",label:"Policy "+prettyVal("policy_date",l.attrs.policy_date),cls:CHIP_TONE.fact});
   const posSource = assignedPosSource(l);
   if (posSource) {
     // The policy they already own is client information; the pack it came from is not.
@@ -157,7 +175,7 @@ function prettyVal(k: string, v: unknown): string {
   if (typeof v === "number") return MONEY_KEY.test(k) ? `$${v.toLocaleString()}` : String(v);
   if (typeof v === "string") {
     if (DATE_KEY.test(k)) {
-      const d = new Date(v);
+      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? v + "T12:00:00" : v);
       if (!Number.isNaN(d.getTime())) return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     }
     return v;
@@ -171,7 +189,7 @@ function prettyVal(k: string, v: unknown): string {
 }
 const LONG_FIELDS = new Set(["call_summary", "health_notes", "notes", "key_points", "beneficiaries", "missing_fields", "call_notes", "transcript_excerpt"]);
 
-function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
+function LeadBaseDetailGrid({ itemId, age }: { itemId: string; age: number | null }) {
   const q = useQuery({
     queryKey: ["my-lead-detail", itemId],
     queryFn: async () => {
@@ -183,11 +201,19 @@ function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
   });
   if (q.isLoading) return <div className="grid gap-1.5 sm:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={`detail-sk-${n}`} className="h-5 w-full" />)}</div>;
   if (q.isError) return <p className="text-xs text-destructive">Client details did not load. Refresh to try again.</p>;
-  const entries = Object.entries(q.data?.detail ?? {}).filter(([k, v]) => !HIDDEN_DETAIL_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
-  if (entries.length === 0) return <p className="text-xs text-muted-foreground">No extra client data on file for this lead — the card above is everything we have.</p>;
-  return (
+  const entries = Object.entries(q.data?.detail ?? {}).filter(([k, v]) => k !== "date_of_birth" && k !== "age" && !HIDDEN_DETAIL_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
+  const policy = entries.filter(([k])=>k.startsWith("existing_policy_") || ["original_agent","policy_status","policy_number","annual_premium","monthly_premium","carrier","effective_date","face_amount","product"].includes(k));
+  return <>
+    {policy.length > 0 && <section className="mb-3 rounded-xl border bg-muted/30 p-3">
+      <h3 className="mb-2 font-semibold">Policyholder details</h3>
+      <dl className="grid grid-cols-2 gap-3 text-sm">{policy.map(([k,v]) => <div key={k}>
+        <dt className="text-xs text-muted-foreground">{prettyKey(k.replace(/^existing_policy_/,"policy_"))}</dt>
+        <dd className="break-words font-medium">{prettyVal(k,v)}</dd>
+      </div>)}</dl>
+    </section>}
+    <ClientAge dob={q.data?.detail?.date_of_birth} age={q.data?.detail?.age ?? age} />
     <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-      {entries.map(([k, v]) => (
+      {entries.filter(e=>!policy.includes(e)).map(([k, v]) => (
         <div key={k} className={cn("min-w-0", LONG_FIELDS.has(k) && "sm:col-span-2")}>
           <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{prettyKey(k)}</dt>
           <dd className="break-words">
@@ -204,7 +230,7 @@ function LeadBaseDetailGrid({ itemId }: { itemId: string }) {
         </div>
       ))}
     </dl>
-  );
+  </>;
 }
 
 // One fetcher and one query key with the Home card (src/lib/myLeads.ts), so the two never disagree.
@@ -212,6 +238,14 @@ const fetchMine = () => fetchMyLeads<MyLead>();
 
 export default function MyLeads() {
   usePageTitle("My Leads");
+  const userId = useOptionalAuth()?.user?.id;
+  const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, userId));
+  const liveRun = useDialerEngine(s => s.run);
+  // A missing native line must not send an agent in circles. The existing phone
+  // reveal flow remains available for every eligible assigned lead.
+  const seat = useQuery({queryKey:[...MY_DIALER_LEADS_KEY, userId],queryFn:loadMyDialerLeads,enabled:!!userId,staleTime:15_000,refetchInterval:30_000,retry:1});
+  const manualOnly = !liveRun && seat.isSuccess && (seat.data?.ok === false ||
+    (seat.data?.ok === true && seat.data.fresh && Array.isArray(seat.data.campaigns) && !seat.data.campaigns.some(c => c.on)));
   const qc = useQueryClient();
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000, refetchOnWindowFocus: true });
   const [show, setShow] = useState<Show>("open");
@@ -229,6 +263,10 @@ export default function MyLeads() {
   // work), "" = the agent closed it. Every other lead is a single line until it is opened or its number is tapped.
   const [activeId, setActiveId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<{ item: string; phone: string; grantAt: string | null } | null>(null);
+  // The lead the server is waiting on before it opens another number. 2026-12-25: in 7 days agents
+  // tapped a blocked "Retry number reveal" 200+ times (one agent 43 times in 8 minutes) because the
+  // way forward was a 12px link under the button. The page now goes to that lead by itself.
+  const [owedResult, setOwedResult] = useState<{ item: string; name: string } | null>(null);
   const reveal = useMutation({
     mutationKey: ["my-leads", "reveal"],
     meta: { silent: true },
@@ -239,7 +277,9 @@ export default function MyLeads() {
       return { item: item.item_id, phone: data.phone, grantAt: item.granted_at };
     },
     onSuccess: (result) => {
+      setOwedResult(null);
       setRevealed(result);
+      setDetailOpen(new Set([result.item]));
       void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["my-lead-detail", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
@@ -258,6 +298,8 @@ export default function MyLeads() {
   const [stateFilter, setStateFilter] = useState("");
   const [bundleFilter, setBundleFilter] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
+  const [policyOrder,setPolicyOrder] = useState<Order>("");
+  const [chargebacks,setChargebacks] = useState(false);
   const posOnly = searchParams.get("category") === "pos";
   const [posSourceFilter, setPosSourceFilter] = useState("");
   const [posPolicyAge, setPosPolicyAge] = useState("");
@@ -361,6 +403,7 @@ export default function MyLeads() {
     },
     onSuccess: (_r, v) => {
       toast.success(`Marked ${leadStatusLabel(v.status).toLowerCase()}.`);
+      setOwedResult((current) => current?.item === v.item ? null : current);
       setSchedule((current) => current?.item === v.item ? null : current);
       setNotes((n) => ({ ...n, [v.item]: "" }));
       setRecordingFor((cur) => (cur === v.item ? null : cur));
@@ -376,8 +419,8 @@ export default function MyLeads() {
   const rows = q.data ?? [];
   const mySold = rows.filter((r) => r.status === "sold").length;
   const myWorked = rows.filter((r) => !isOpenLead(r.status)).length;
-  // Sam (2026-11-10): after 7 PM leads can't be worked, so they leave "To call". Closed
-  // leads stay under "All" so a call made at 6:58 can still be logged.
+  // Sam (2026-12-23): "make sure you can see all of his calls, including his scheduled calls". Leads stay on
+  // every list outside calling hours; only the Call button waits until their hours open.
   function logOutcome(item: string, status: string) {
     if (status === "callback" || status === "appointment") {
       setSchedule({ item, status });
@@ -400,7 +443,11 @@ export default function MyLeads() {
     if (lead.attrs?.contact_locked === true && !(revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at)) {
       return <p className="text-sm text-muted-foreground">Reveal this number to open the client file and source history.</p>;
     }
-    return <LeadDetailGrid itemId={lead.item_id} context={lead.attrs} />;
+    return <section className="space-y-2">
+      <p className="font-semibold">Client file · {[lead.first_name,lead.last_name].filter(Boolean).join(" ") || "Name unavailable"}</p>
+      {lead.email && <p className="break-words text-sm">{lead.email}</p>}
+      <LeadDetailGrid age={lead.age} itemId={lead.item_id} context={lead.attrs} />
+    </section>;
   }
 
   function dialControl(lead: MyLead, workMode = false) {
@@ -423,6 +470,8 @@ export default function MyLeads() {
     }
     const unlocking = reveal.isPending && reveal.variables?.item_id === lead.item_id;
     const failure = reveal.isError && reveal.variables?.item_id === lead.item_id ? reveal.error : null;
+    const blocked = failure as { code?: string; hint?: string; message?: string } | null;
+    const owed = !!failure && !!resultOwedHint(failure);
     const timedOut = failure && ((typeof failure === "object" && "code" in failure && failure.code === "57014")
       || /timeout|timed out/i.test(typeof failure === "string" ? failure : failure.message));
     return (
@@ -433,24 +482,29 @@ export default function MyLeads() {
           disabled={reveal.isPending}
           onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
           data-testid={workMode ? "work-mode-reveal-number" : "lead-reveal-number"}>
-          <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : failure ? "Retry number reveal" : "Reveal number to call"}
+          <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : owed ? "Finding your last lead…" : failure ? "Retry number reveal" : "Reveal number to call"}
         </Button>
-        {failure && <span role="alert" className="text-xs text-destructive">
-          {timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
+        {failure && <span role="alert" className="text-sm text-destructive">
+          {owed ? (owedMissing && !q.isFetching
+              ? "Log a result on your last lead first. Tap Refresh leads if it is not in your list."
+              : "Log a result on your last lead first. Opening it now.")
+            : blocked?.code === "23514" ? "Calling unavailable. Refresh My Leads to check availability."
+            : blocked?.code === "42501" ? "Lead access changed. Refresh My Leads."
+            : timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
         </span>}
       </span>
     );
   }
 
   const inView = (r: MyLead, s: Show) => s === "all" || (s === "held" ? !!heldReason(r)
-    : s === "scheduled" ? !heldReason(r) && leadResponsePriority(r, clock).kind === "scheduled"
-    : s === "open" ? isOpenLead(r.status) && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled"
+    : s === "scheduled" ? !heldReason(r) && ["scheduled", "overdue", "followup_unplanned"].includes(leadResponsePriority(r, clock).kind)
+    : s === "open" ? isOpenLead(r.status) && !heldReason(r) && leadResponsePriority(r, clock).kind !== "scheduled"
     : !isOpenLead(r.status));
   const posRows = rows.map(assignedPosSource).filter((source): source is string => source !== null);
   const posSources = [...new Set(posRows)].sort();
   const matchingRows = rows.filter(row => {
     const source = assignedPosSource(row);
-    return (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
+    return (!chargebacks || row.attrs?.chargeback === true) && (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
       && (!posOnly || (source !== null && (!posSourceFilter || posSourceFilter === source)
         && (!posPolicyAge || posPolicyAge === (row.attrs?.pos_policy_age ?? "unknown"))
         && (!posDepartedOnly || row.attrs?.pos_departed_producer === true)))
@@ -458,8 +512,36 @@ export default function MyLeads() {
   });
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
-  const visible = show === "open" || show === "scheduled" ? [...matched].sort((a, b) => compareLeadResponse(a, b, clock)) : matched;
-  const pagination = useLeadPagination(visible, JSON.stringify([show, search, stateFilter, bundleFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
+  // Callable leads first, so a lead whose hours are closed never sits above one that can be called now.
+  const visible = show === "open" || show === "scheduled"
+    ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || compareLeadResponse(a, b, clock)) : matched;
+  function policyCompare(a: MyLead,b: MyLead) {
+    const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
+    const metric = (row: MyLead) => {
+      const raw = row.attrs?.[policyOrder === "premium" ? "sort_policy_monthly" : "sort_policy_date"] ?? row.attrs?.[field];
+      return typeof raw === "number" || typeof raw === "string" ? raw : null;
+    };
+    return comparePolicies(policyOrder,metric(a),metric(b));
+  }
+  if (policyOrder) visible.sort(policyCompare);
+  const dialable = visible.filter(r => inView(r, "open") && callableNow(r) && leadHasPhone(r));
+  const startAssignedQueue = () => {
+    if (!userId) return;
+    if (manualOnly) {
+      if (!dialable.length || !q.isSuccess) return;
+      const first = dialable[0];
+      setActiveId(first.item_id); setFocusLeadId(first.item_id);
+      return;
+    }
+    if (!assignedQueue?.items.length) {
+      if (!dialable.length || !q.isSuccess) return;
+      useAssignedDialQueue.getState().load(userId, dialable.map(r => ({
+        item_id: r.item_id, label: [r.first_name, r.last_name].filter(Boolean).join(" ") || "Assigned lead",
+      })));
+    }
+    navigate(DIALER_PATH);
+  };
+  const pagination = useLeadPagination(visible, JSON.stringify([policyOrder,chargebacks,show, search, stateFilter, bundleFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
@@ -478,13 +560,37 @@ export default function MyLeads() {
   }, [focusLeadId, q.isFetching, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
-  const filtersActive = !!(search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
-  const resetFilters = () => { setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
+  const filtersActive = !!(policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
+  const resetFilters = () => { setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
+  const owedHint = reveal.isError ? resultOwedHint(reveal.error) : null;
+  const owedRow = owedHint ? rows.find(row => row.item_id === owedHint) : undefined;
+  const owedMissing = !!owedHint && !owedRow;
+  const refetchLeads = q.refetch;
+  const resetReveal = reveal.reset;
+  useEffect(() => {
+    if (!owedHint) return;
+    if (!owedRow) {
+      // The list on screen is older than the server's answer. Load it once; this effect runs again with the row.
+      if (!q.isFetching) void refetchLeads();
+      return;
+    }
+    setWorkBundle(null);
+    setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter("");
+    setSearchParams(params => { const next = new URLSearchParams(params); next.delete("category"); return next; }, { replace: true });
+    setPosSourceFilter(""); setPosPolicyAge(""); setPosDepartedOnly(false);
+    setShow("all");
+    setActiveId(owedRow.item_id);
+    setFocusLeadId(owedRow.item_id);
+    setOwedResult({ item: owedRow.item_id, name: owedRow.first_name?.trim() || "this lead" });
+    resetReveal();
+    // q.isFetching is read, not watched: a finished refetch changes `rows`, which re-runs this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owedHint, owedRow, refetchLeads, resetReveal, setSearchParams]);
   const openIndex = visible.findIndex((r) => r.item_id === openId);
   const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
   nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
-  const actionable = rows.filter((r) => inView(r, "open") && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
+  const actionable = rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
   const nextLead = actionable[0];
   const callbacksDue = actionable.filter((r) => leadResponsePriority(r, clock).kind === "overdue").length;
   const missingPlans = actionable.filter((r) => leadResponsePriority(r, clock).kind === "followup_unplanned").length;
@@ -522,11 +628,17 @@ export default function MyLeads() {
         title="My Leads"
         subtitle="Leads given to you to work. Call, then record what happened."
         primaryAction={
-          <Button type="button" variant="outline" disabled={q.isFetching}
-            onClick={() => void q.refetch({ cancelRefetch: false })}>
-            <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
-            {q.isFetching ? "Checking leads…" : "Refresh leads"}
-          </Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Button type="button" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
+              <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
+              {manualOnly ? `Call assigned leads (${dialable.length})` : assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
+            </Button>
+            <Button type="button" variant="outline" disabled={q.isFetching}
+              onClick={() => void q.refetch({ cancelRefetch: false })}>
+              <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
+              {q.isFetching ? "Checking leads…" : "Refresh leads"}
+            </Button>
+          </div>
         }
         secondaryActions={<>
           <Button asChild variant="outline"><Link to="/dashboard/help?tab=desk&topic=lead-packs">Request a lead pack</Link></Button>
@@ -540,6 +652,7 @@ export default function MyLeads() {
           )}
         </>}
       />
+      {manualOnly && dialable.length > 0 && <p className="text-sm text-muted-foreground" role="status">Your dialer line is not connected yet. Call your assigned leads using their existing phone call buttons while access is being set up.</p>}
       <LeadStatePrompt />
       {q.isSuccess && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm">
@@ -567,10 +680,10 @@ export default function MyLeads() {
       {closedOpen.length > 0 && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="calling-hours-closed">
           <p className="font-semibold text-foreground">
-            {closedOpen.length} lead{closedOpen.length === 1 ? " is" : "s are"} hidden: calling hours are closed where {closedOpen.length === 1 ? "that client lives" : "those clients live"}.
+            {closedOpen.length} lead{closedOpen.length === 1 ? " is" : "s are"} on your list but can't be called yet: it is outside calling hours where {closedOpen.length === 1 ? "that client lives" : "those clients live"}.
           </p>
           <p className="mt-1 text-muted-foreground">
-            Leads can be called 8 AM to 7 PM in the client's own time zone. The next ones open {opensLabel(earliestOpening(closedOpen))} (your time).
+            Leads can be called 8 AM to 9 PM in the client's own time zone (a few states close at 8 PM or earlier, as their law says). The next ones open {opensLabel(earliestOpening(closedOpen))} (your time).
           </p>
         </div>
       )}
@@ -585,9 +698,10 @@ export default function MyLeads() {
           <section aria-label="Filter your leads" className="space-y-4 rounded-2xl border border-border bg-card p-4">
             <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, state, pack or POS source…" testId="lead-search" />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <LeadFilterSelect label="Lead category" value={posOnly ? "pos" : ""} onChange={(value) => setPosOnly(value === "pos")}>
-                <option value="">All categories</option><option value="pos">POS ({posRows.length.toLocaleString()} assigned)</option>
+              <LeadFilterSelect label="Lead category" value={chargebacks ? "chargebacks" : posOnly ? "pos" : ""} onChange={(value) => {setChargebacks(value === "chargebacks"); setPosOnly(value === "pos");}}>
+                <option value="">All categories</option><option value="chargebacks">Chargebacks ({rows.filter(r=>r.attrs?.chargeback === true).length} assigned)</option><option value="pos">POS ({posRows.length.toLocaleString()} assigned)</option>
               </LeadFilterSelect>
+              <PolicyOrder order={policyOrder} change={v=>{setPolicyOrder(v);setActiveId(null);}} />
               {posOnly && <LeadFilterSelect label="POS source" value={posSourceFilter} onChange={(value) => { setPosSourceFilter(value); setActiveId(null); }}>
                 <option value="">All POS sources</option>{posSources.map(source => <option key={source}>{source}</option>)}
               </LeadFilterSelect>}
@@ -655,11 +769,9 @@ export default function MyLeads() {
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
                           <span className="font-medium">
                             {[l.first_name, l.last_name].filter(Boolean).join(" ") || "Name not on file"}
-                            {(l.age || l.state) && (
-                              <span className="ml-1.5 font-normal text-muted-foreground">
-                                {[l.age ? `${l.age}` : null, l.state].filter(Boolean).join(" · ")}
-                              </span>
-                            )}
+                            <span className="ml-2 inline-flex items-center gap-2">
+                              <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {l.age ?? "—"}</strong> {l.state}
+                            </span>
                           </span>
                           {allowCall ? dialControl(l) : (
                             <span className="text-muted-foreground">
@@ -700,8 +812,14 @@ export default function MyLeads() {
                           </div>
                         )}
                         <LeadFacts lead={l} />
+                        {owedResult?.item === l.item_id && (
+                          <p role="status" data-testid="lead-result-owed" className="my-lead-owed">
+                            <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span><strong>Tap what happened with {owedResult.name}.</strong> Your next lead opens right after.</span>
+                          </p>
+                        )}
                         <div className="space-y-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className={cn("flex flex-wrap items-center gap-2", owedResult?.item === l.item_id && "my-lead-owed-actions")}>
                             {LEAD_STATUS_BUTTONS.map((b) => (
                               <Button key={b.key} type="button" size="sm" variant={l.status === b.key ? "default" : "outline"} disabled={set.isPending || (!!heldReason(l) && b.key !== "do_not_call")} onClick={() => logOutcome(l.item_id, b.key)}>{b.label}</Button>
                             ))}
@@ -737,7 +855,7 @@ export default function MyLeads() {
       {workBundle && (() => {
         const pack = rows.filter((r) => r.bundle_id === workBundle && workLeadIds.has(r.item_id));
         if (pack.length === 0) { return null; }
-        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => compareLeadResponse(a, b, clock));
+        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
         const waiting = pack.filter((r) => r.status === "new" && !heldReason(r) && !callableNow(r));
         const held = pack.filter((r) => !!heldReason(r));
         const cur = queue[0] ?? null;
@@ -762,7 +880,9 @@ export default function MyLeads() {
                     <div className="space-y-1">
                       <h2 className="text-2xl font-semibold leading-tight">
                         {[cur.first_name, cur.last_name].filter(Boolean).join(" ") || "Name not on file"}
-                        {(cur.age || cur.state) && <span className="ml-2 text-base font-normal text-muted-foreground">{[cur.age ? `${cur.age}` : null, cur.state].filter(Boolean).join(" · ")}</span>}
+                        <span className="ml-2 inline-flex items-center gap-2">
+                              <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {cur.age ?? "—"}</strong> {cur.state}
+                            </span>
                       </h2>
                       <LeadFacts lead={cur} />
                     </div>
@@ -861,8 +981,8 @@ function LeadCallEvidence({ itemId }: { itemId: string }) {
     },
   });
   const status = evidence.isError ? "Call status unavailable"
-    : evidence.data?.readymode_match_at ? "Readymode call matched"
-    : evidence.data?.dial_opened_at ? "Call app opened · awaiting a Readymode match"
+    : evidence.data?.readymode_match_at ? "Call matched"
+    : evidence.data?.dial_opened_at ? "Call app opened · awaiting a call match"
     : "Number revealed · call status pending";
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -875,7 +995,7 @@ function LeadCallEvidence({ itemId }: { itemId: string }) {
 type SourcePolicyObservation = Record<string, unknown> & { observation_id: string };
 
 /** Source policies stay observations until separately verified by the carrier. */
-function LeadDetailGrid({ itemId, context }: { itemId: string; context: Record<string, unknown> | null }) {
+function LeadDetailGrid({ itemId, context, age }: { age: number | null; itemId: string; context: Record<string, unknown> | null }) {
   const source = useQuery({
     queryKey: ["my-lead-source-history", itemId],
     queryFn: async () => {
@@ -885,7 +1005,7 @@ function LeadDetailGrid({ itemId, context }: { itemId: string; context: Record<s
     }, staleTime: 300_000,
   });
   return <div className="space-y-4">
-    <LeadBaseDetailGrid itemId={itemId} />
+    <LeadBaseDetailGrid age={age} itemId={itemId} />
     {source.isError ? <p className="text-xs text-destructive">Source history did not load. Refresh to try again.</p>
       : (source.data?.length ?? 0) > 0 && <section className="space-y-2 border-t pt-3">
         <h3 className="text-sm font-medium">Source policy history</h3>

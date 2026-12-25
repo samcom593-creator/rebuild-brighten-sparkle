@@ -549,3 +549,60 @@ p.gsv__cue { padding-left: 0.75rem; border-left: 2px solid rgb(255 255 255 / 0.1
 @keyframes grs-pop { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .grs__flash { animation: none; } .grs__bar i, .gcs__stepbar i { transition: none; } }
 @media (max-width: 640px) { .gsv__say, .gsv__branch p { font-size: 1.05rem; } .grs__stats dd { font-size: 1.3rem; } }
+
+/* Size the call card against its actual panel, including split windows. */
+.gcs .gcs__call--focus { grid-template-columns: minmax(0, 1fr); }
+.gcs .gcs__person { min-width: 0; container-type: inline-size; }
+.gcs .gcs__live { flex-wrap: wrap; }
+.gcs .gcs__toggle-script {
+  border: 1px solid currentColor; border-radius: 0.65rem; padding: 0.45rem 0.8rem;
+  color: inherit; font-size: 0.92rem; font-weight: 800; letter-spacing: normal;
+  text-transform: none; line-height: 1.3; min-height: 40px;
+}
+.gcs .gcs__personscroll > * { flex-shrink: 0; }
+.gcs .gcs__tile dt { font-size: 0.78rem; color: rgb(255 255 255 / 0.85); }
+.gcs .gcs__tile dd.gcs__tile-small { font-size: 1.13rem; line-height: 1.3; }
+.gcs .gcs__known p { font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+@container (min-width: 520px) {
+  .gcs .gcs__tiles { grid-template-columns: 0.7fr 1.25fr 1fr; }
+}
+@container (max-width: 650px) {
+  .gcs .gcs__person .gcs__personscroll { padding: 0.75rem; gap: 0.55rem; }
+  .gcs .gcs__person .gcs__row { padding: 0.55rem; gap: 0.45rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn { padding: 0.6rem 0.75rem; font-size: 0.95rem; }
+  .gcs .gcs__timer { font-size: 1.25rem; }
+  .gcs .gcs__name { font-size: 1.85rem; line-height: 1.08; }
+  .gcs .gcs__number { font-size: 1.45rem; margin: 0; }
+  .gcs .gcs__tile { padding: 0.5rem; }
+}
+
+/* Keep the client's details legible when the workspace shares the screen. */
+.gcs .gcs__person .gcs__name { font-size: clamp(2rem, 6cqw, 2.6rem); line-height: 1.12; overflow-wrap: anywhere; }
+.gcs .gcs__person .gcs__number { font-size: clamp(1.45rem, 5cqw, 2rem); letter-spacing: normal; }
+.gcs .gcs__person .gcs__tile dt { font-size: 0.9rem; color: white; letter-spacing: 0.05em; }
+.gcs .gcs__person .gcs__tile dd.gcs__tile-small,
+.gcs .gcs__person .gcs__tile dd.gcs__tile-line { font-size: 1.22rem; line-height: 1.32; overflow-wrap: anywhere; white-space: normal; }
+.gcs .gcs__person .gcs__known p, .gcs .gcs__person textarea { font-size: 1.12rem; line-height: 1.45; }
+.gcs .gcs__person .gcs__tile { border-color: rgb(255 255 255 / 0.32); background: hsl(var(--glass-base) / 0.8); }
+@container (max-width: 375px) {
+  .gcs .gcs__person .gcs__tiles { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The stage gets the remaining viewport after the actual toolbar wraps. */
+.galaxy-dialer--live {
+  height: var(--gd-fill, 80dvh);
+  min-height: 0;
+  overflow-y: auto;
+}
+.galaxy-dialer--live.galaxy-dialer--full { height: 100dvh; max-height: 100dvh; }
+.galaxy-dialer--live > :not(.galaxy-dialer__stage) { flex-shrink: 0; }
+.galaxy-dialer--live .galaxy-dialer__stage { height: auto; flex: 1 0 0; min-height: min(19rem, 55dvh); }
+.gde--page .galaxy-dialer__frame { width: 100%; height: 100%; min-height: 0; }
+.gde--page .gcs__call { min-width: 0; }
+.gde--page .gcs__person .gcs__row { max-height: 40%; overflow-y: auto; }
+@media (max-width: 1023px), (max-height: 760px) {
+  .galaxy-dialer--live .galaxy-dialer__bar { padding: 0.35rem 0.5rem; gap: 0.35rem; }
+  .galaxy-dialer--live .galaxy-dialer__title,
+  .galaxy-dialer--live .galaxy-dialer__pill--live { display: none; }
+  .galaxy-dialer--live .galaxy-dialer__bar > div { margin-inline: auto; justify-content: center; gap: 0.35rem; }
+}

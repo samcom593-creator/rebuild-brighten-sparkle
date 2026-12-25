@@ -52,7 +52,12 @@ const stateOf = (id: string) => (/^GX([A-Z]{2})[A-Z]{3}$/.exec(id)?.[1] ?? null)
 /** Real conversations per dial today, with a small prior so a line nobody has dialed yet is not judged on nothing. */
 export function lineScore(l: DialLine): number {
   if (!l.on || l.ready <= 0) return -1;
-  return (l.live + 1) / (l.dials + 20);
+  // The daily totals include the last ten minutes. Weight recent outcomes
+  // more heavily, but keep a prior so one answer cannot dominate all day.
+  const daily = (l.live + 1) / (l.dials + 20);
+  const recent = Math.min(30, l.dialed10);
+  if (!recent) return daily;
+  return (daily * 20 + recent * l.live10 / l.dialed10) / (20 + recent);
 }
 
 /**
@@ -62,7 +67,7 @@ export function lineScore(l: DialLine): number {
  */
 export function pickLine(type: string, lines: readonly DialLine[], avoid: readonly string[] = []): string | null {
   const all = lines.filter((l) => typeOf(l.id) === type && l.on && l.ready > 0);
-  const ranked = all.filter((l) => !avoid.includes(l.id)).sort((a, b) => lineScore(b) - lineScore(a) || b.ready - a.ready);
+  const ranked = all.filter((l) => !avoid.includes(l.id)).sort((a, b) => Number(a.drops > 0) - Number(b.drops > 0) || lineScore(b) - lineScore(a) || b.ready - a.ready);
   return ranked[0]?.id ?? null;
 }
 
@@ -101,6 +106,15 @@ export function moveTarget(args: { campaign: string; readySince: number; now: nu
       Number(typeOf(b.id) === "VET") - Number(typeOf(a.id) === "VET") ||
       lineScore(b) - lineScore(a) || b.ready - a.ready)[0]?.id ?? null;
   }
+  // When nothing is dialing, try a fresh same-type queue once per sitting,
+  // even if nobody has had a connection elsewhere yet.
+  if (isStatePool(campaign) && current.live10 === 0 && now - readySince >= 60_000 &&
+      (current.dialed10 === 0 || current.dialed10 >= 15)) {
+    const fresh = lines.filter(l => isStatePool(l.id) && l.drops === 0 && l.ready >= 20 &&
+      (l.live10 > 0 || l.dials === 0 || (current.dialed10 === 0 && l.dialed10 > 0 && l.dialed10 < 15)));
+    const next = pickLine(type, fresh, [campaign, ...tried]);
+    if (next) return next;
+  }
   // Leave a stocked queue only for an assigned line with stronger recent evidence of reaching people.
   const candidates = !current.on || current.ready === 0 ? lines : lines.filter(l =>
     l.live10 > 0 && l.dialed10 > 0 && l.live10 / l.dialed10 > current.live10 / Math.max(1, current.dialed10));
@@ -120,14 +134,9 @@ export function moveTarget(args: { campaign: string; readySince: number; now: nu
     Number(typeOf(b.id) === "FEX") - Number(typeOf(a.id) === "FEX") || b.ready - a.ready)[0]?.id ?? null;
 }
 
-/**
- * The line for a lead type the agent picked while on the phones: the state they are on first, then the best of their
- * other states, then a shared line. Null when none of their lines of that type has a lead to call.
- */
-export function typeTarget(campaign: string, type: string, lines: readonly DialLine[], refused: readonly string[] = []): string | null {
-  const open = lines.filter(l => typeOf(l.id) === type && l.on && l.ready > 0 && !refused.includes(l.id));
-  return open.find(l => stateOf(l.id) === stateOf(campaign))?.id
-    ?? pickLine(type, open.filter(l => stateOf(l.id) !== "US")) ?? pickLine(type, open);
+/** Compare all assigned state lines for the new type. Shared lines are a fallback. */
+export function typeTarget(_campaign: string, type: string, lines: readonly DialLine[], refused: readonly string[] = []): string | null {
+  return pickLine(type, lines.filter(l => stateOf(l.id) !== "US"), refused) ?? pickLine(type, lines, refused);
 }
 
 /** The type part of a state line id (GXAZFEX -> FEX); null for the test and pool lines. */

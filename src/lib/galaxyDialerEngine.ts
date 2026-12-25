@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useAssignedDialQueue } from "@/lib/assignedDialQueue";
 
 /**
  * The Galaxy Dialer line, held above every page (Sam, 2026-12-10: "they should be able to leave the call, switch to the
@@ -32,6 +33,10 @@ type DialerEngine = {
   moveNote: { text: string; at: number } | null;
   setMoveNote: (text: string | null) => void;
   /** The lead type the agent picked while on the phones (VET, FEX...). Held until their call and its result are done. */
+  posRunning: boolean;
+  setPosRunning: (running: boolean) => void;
+  posOnly: boolean;
+  selectPos: (enabled: boolean) => void;
   typeAsk: string | null;
   askType: (type: string | null) => void;
   start: (userId: string, campaign: string) => void;
@@ -59,6 +64,10 @@ export const useDialerEngine = create<DialerEngine>((set) => ({
   markManualControl: (pause) => set((s) => ({ manualControlVersion: s.manualControlVersion + 1, manualPause: pause })),
   moveNote: null,
   setMoveNote: (text) => set({ moveNote: text ? { text, at: Date.now() } : null }),
+  posRunning: false,
+  setPosRunning: (posRunning) => set({ posRunning }),
+  posOnly: false,
+  selectPos: (posOnly) => set({ posOnly, posRunning: false, typeAsk: null }),
   typeAsk: null,
   askType: (typeAsk) => set({ typeAsk }),
   setCallStatus: (status, initialLoginPause = false) => set((s) => {
@@ -71,8 +80,8 @@ export const useDialerEngine = create<DialerEngine>((set) => ({
   }),
   start: (userId, campaign) => set({ run: { userId, campaign, round: ++rounds, at: Date.now() },
     engineShown: false, movedAway: false, callStatus: null, initialLoginPause: false, manualPause: false, callStatusAt: Date.now() }),
-  restart: () => set({ run: null, typeAsk: null, engineShown: false, callStatus: null, initialLoginPause: false, callStatusAt: Date.now() }),
-  handOver: () => set({ run: null, typeAsk: null, engineShown: false, movedAway: true }),
+  restart: () => { useAssignedDialQueue.getState().pause("Line restarted. Review your queue before resuming."); set({ run: null, posRunning: false, posOnly: false, typeAsk: null, engineShown: false, callStatus: null, initialLoginPause: false, callStatusAt: Date.now() }); },
+  handOver: () => { useAssignedDialQueue.getState().pause("Line moved to another tab."); set({ run: null, posRunning: false, posOnly: false, typeAsk: null, engineShown: false, movedAway: true }); },
   setSlot: (slot) => set((s) => (s.slot === slot ? s : { slot, engineShown: slot ? s.engineShown : false })),
   showEngine: (engineShown) => set({ engineShown }),
   askHeadset: () => set((s) => ({ headsetAsk: s.headsetAsk + 1 })),

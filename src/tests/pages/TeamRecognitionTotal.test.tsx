@@ -121,3 +121,22 @@ it("draws no owner buttons or private label on the team graph for anyone else", 
   expect(screen.queryByRole("button",{name:"Show breakdown"})).toBeNull();
   expect(screen.queryByText(PRIVATE)).toBeNull();
 });
+// Sam 12-19: every login but the owner's gets its own hierarchy from the server, labeled as such.
+it("labels a leader's number as their team's, never the agency's", async () => {
+  mock.rpc.mockImplementation(async (name) => name === "galaxy_team_daily"
+    ? {data:[{day:"2026-12-01",ap:900,deals:1}],error:null}
+    : {data:{amount:4800,deals:3,scope:"team"},error:null});
+  mount(false);
+  expect(await screen.findByText("$4,800.00")).toBeVisible();
+  expect(screen.getByRole("heading", {name:"Your team production"})).toBeVisible();
+  expect(screen.queryByText("Galaxy team")).toBeNull();
+});
+it("labels a producer with nobody under them as their own production", async () => {
+  mock.rpc.mockImplementation(async (name) => name === "galaxy_team_daily"
+    ? {data:[],error:null}
+    : {data:{amount:1500,deals:1,scope:"self"},error:null});
+  mount(false);
+  expect(await screen.findByText("$1,500.00")).toBeVisible();
+  expect(screen.getByRole("heading", {name:"Your production"})).toBeVisible();
+  expect(screen.queryByText(/Galaxy team|Your team/)).toBeNull();
+});

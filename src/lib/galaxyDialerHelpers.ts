@@ -2,7 +2,7 @@ import type { DialerCommand } from "@/lib/galaxyDialer";
 
 /** A teammate an agent can ring into a live call (RPC galaxy_dialer_helpers, migration 20261210050000). */
 export type Helper = { agent_id: string; name: string; phone: string; on_dialer: boolean; deals_30d: number; owner: boolean };
-export type HelperOnCall = { name: string; at: number };
+export type HelperOnCall = { name: string; at: number; confirmed?: boolean };
 export const HELPERS_KEY = ["galaxy-dialer", "helpers"];
 
 /** Teammates whose name matches every typed word. Empty search keeps the server's order: on the dialer first, then closers. */

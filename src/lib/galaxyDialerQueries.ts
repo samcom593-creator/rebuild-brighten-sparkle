@@ -1,4 +1,4 @@
-import type { DialerFloor } from "@/lib/galaxyDialer";
+import type { CallFirstItem, DialerFloor } from "@/lib/galaxyDialer";
 import { supabase } from "@/integrations/supabase/client";
 import type { DialerSession, MyDialerLeads } from "@/lib/galaxyDialer";
 import type { DialPulse } from "@/lib/galaxyDialPulse";
@@ -45,4 +45,16 @@ export async function loadOwnerDialerFloor(): Promise<DialerFloor> {
   const { data, error } = await client.rpc("galaxy_owner_dialer_floor");
   if (error) throw new Error(error.message);
   return data as DialerFloor;
+}
+
+export async function loadCallFirst(): Promise<CallFirstItem[]> {
+  const { data, error } = await client.rpc("galaxy_my_call_first");
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? data as CallFirstItem[] : [];
+}
+
+export async function loadAssignedPos() {
+  const { data, error } = await client.rpc("galaxy_my_assigned_pos_items");
+  if (error || !Array.isArray(data)) throw new Error("Unable to verify POS assignments.");
+  return data.filter((id): id is string => typeof id === "string").map(item_id => ({ item_id, label: "POS policyholder" }));
 }

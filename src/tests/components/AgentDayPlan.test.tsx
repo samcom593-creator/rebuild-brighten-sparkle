@@ -24,6 +24,16 @@ describe("Daily production plan", () => {
     expect(screen.getByText(/\$249.99 to target/)).toHaveTextContent("2 deals to go");
     expect(screen.getByRole("link", { name: "1 POS ready" })).toHaveAttribute("href", "/dashboard/my-leads?category=pos");
   });
+  it("before the first deal states the target as a goal, never $0 or an empty bar", () => {
+    const saved = { ...feed.data };
+    Object.assign(feed.data, { ap_today: 0, deals_today: 0 });
+    const view = render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+    expect(screen.getByText("Today's target")).toBeInTheDocument();
+    expect(screen.getByText("Your first deal today starts the count.")).toBeInTheDocument();
+    expect(view.container.textContent).not.toMatch(/\$0(?![\d,])/);
+    expect(view.container.textContent).not.toMatch(/to target|to go/);
+    Object.assign(feed.data, saved);
+  });
   it("falls back to review or pipeline with no callable leads", () => {
     for (const w of [empty, { ...empty, held: 3 }, { ...empty, scheduled: 4 }, { ...empty, closedHours: 1 }]) {
       expect(nextPlay(w, 1).to).toBe("/dashboard/training/library?tab=audit");
@@ -66,12 +76,12 @@ describe("Comparable production", () => {
     expect(netMovement({ gross: 2000, chargebacks: 550 }, { gross: 1800, chargebacks: 100 }))
       .toEqual({ earnings: 200, retention: -450, net: -250 });
   });
-  it("only draws a gain on real growth and shows a precise shortfall", () => {
+  it("renders only real growth: a tie or a drop shows nothing (positive-only, Sam 2026-12-18)", () => {
     const view = render(<MoneyComparison current={100} previous={100} label="May" />);
-    expect(screen.getByText("Level with May")).toBeInTheDocument();
-    expect(view.container.querySelector("svg")).toBeNull();
+    expect(view.container.textContent).toBe("");
     view.rerender(<MoneyComparison current={-150} previous={-50} label="May" />);
-    expect(screen.getByText("$100.00 below May")).toBeInTheDocument();
+    expect(view.container.textContent).toBe("");
+    expect(view.container.textContent).not.toMatch(/below/);
     view.rerender(<MoneyComparison current={100.01} previous={100} label="May" />);
     expect(screen.getByText("+$0.01 vs May")).toBeInTheDocument();
   });

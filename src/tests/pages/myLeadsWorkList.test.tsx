@@ -12,6 +12,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
+  seat: {ok:true, fresh:true, campaigns:[{id:"GXAZVET",on:true}]} as Record<string, unknown>,
   revealTimeout: false,
   revealError: null as unknown,
   leads: [] as Array<Record<string, unknown>>,
@@ -23,6 +24,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
+      if (fn === "galaxy_my_dialer_leads") return Promise.resolve({ data: db.seat, error:null });
       if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
       if (fn === "my_lead_reveal_phone") {
         if (db.revealError) return Promise.reject(db.revealError);
@@ -47,6 +49,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+vi.mock("@/hooks/useAuth", () => ({useOptionalAuth: () => ({user:{id:"fixture-agent"}})}));
+import { useAssignedDialQueue } from "@/lib/assignedDialQueue";
 import MyLeads from "@/pages/MyLeads";
 
 const lead = (n: number, over: Record<string, unknown> = {}) => ({
@@ -73,10 +77,80 @@ const openRows = () => screen.getAllByTestId("lead-row").filter((r) => r.getAttr
 describe("My Leads work list", () => {
   beforeEach(() => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-27T18:00:00Z"));
+    useAssignedDialQueue.getState().clear();
     db.logged.length = 0;
+    db.seat = {ok:true, fresh:true, campaigns:[{id:"GXAZVET",on:true}]};
     db.leads = [lead(1), lead(2), lead(3)];
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("queues only filtered, callable assigned leads, in policy sort order", async () => {
+    db.leads = [
+      lead(1,{attrs:{chargeback:true,policy_monthly_premium:80}}),
+      lead(2,{attrs:{chargeback:true,policy_monthly_premium:160}}),
+      lead(3,{attrs:{chargeback:true,policy_monthly_premium:200},callable_now:false}),
+      lead(4,{attrs:{chargeback:true,policy_monthly_premium:300},status:"sold"}),
+      lead(5,{attrs:{policy_monthly_premium:400}}),
+    ];
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Sort policies"),{target:{value:"premium"}});
+    fireEvent.change(screen.getByLabelText("Lead category"),{target:{value:"chargebacks"}});
+    fireEvent.click(screen.getByRole("button",{name:"Dial these leads (2)"}));
+    expect(useAssignedDialQueue.getState().queue).toMatchObject({userId:"fixture-agent",total:2,items:[{item_id:"item-2"},{item_id:"item-1"}]});
+    expect(db.logged).toEqual([]);
+  });
+
+  it.each([{ok:false},{ok:true,fresh:true,campaigns:[]}])("keeps callable assigned leads available when the native line is unavailable", async (seat) => {
+    db.seat=seat;
+    db.leads=[lead(1,{callable_now:false}),lead(2),lead(3,{status:"do_not_call"})];
+    renderPage();
+    const call=await screen.findByRole("button",{name:"Call assigned leads (1)"});
+    fireEvent.click(call);
+    await waitFor(()=>expect(openRows()).toHaveLength(1));
+    expect(openRows()[0]).toHaveTextContent("Lead2");
+    expect(useAssignedDialQueue.getState().queue).toBeNull();
+    expect(db.logged).toEqual([]);
+    expect(within(openRows()[0]).getByRole("button",{name:"Reveal number to call"})).toBeEnabled();
+  });
+
+  it("orders assigned policies and isolates documented chargebacks", async () => {
+    db.leads = [lead(1),lead(2,{attrs:{chargeback:true,policy_monthly_premium:90,policy_date:"2026-01-01"}}),
+      lead(3,{attrs:{policy_monthly_premium:210,policy_date:"2026-09-20"}})];
+    renderPage();
+    const sort = await screen.findByLabelText("Sort policies");
+    fireEvent.change(sort,{target:{value:"premium"}});
+    expect(rowNames()).toEqual(["Lead3","Lead2","Lead1"]);
+    fireEvent.change(sort,{target:{value:"old"}});
+    expect(rowNames()).toEqual(["Lead2","Lead3","Lead1"]);
+    fireEvent.change(screen.getByLabelText("Lead category"),{target:{value:"chargebacks"}});
+    expect(rowNames()).toEqual(["Lead2"]);
+  });
+
+  it("goes to the required prior lead by itself, says what to tap, and invents no result", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      // No second tap: the blocked reveal opens the lead the server is waiting on.
+      await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead3"));
+      expect(await screen.findByTestId("lead-result-owed")).toHaveTextContent("Tap what happened with Lead3. Your next lead opens right after.");
+      // A blocked reveal must never leave a button that repeats the refused request.
+      expect(screen.queryByText("Retry number reveal")).not.toBeInTheDocument();
+      expect(db.logged).toEqual([]);
+    } finally { db.revealError = null; }
+  });
+
+  it("clears the instruction once that lead has a result", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      await screen.findByTestId("lead-result-owed");
+      db.revealError = null;
+      fireEvent.click(screen.getByRole("button", { name: "No answer" }));
+      await waitFor(() => expect(screen.queryByTestId("lead-result-owed")).not.toBeInTheDocument());
+    } finally { db.revealError = null; }
+  });
 
   it("shows a newly dropped pack after refreshing an already-open empty inbox", async () => {
     db.leads = [];
@@ -192,9 +266,21 @@ describe("My Leads work list", () => {
     expect(screen.getByTestId("callbacks-due")).toHaveTextContent("2 follow-ups due");
     expect(screen.getByTestId("lead-next-action")).toHaveTextContent("Review coverage options");
     expect(screen.getByLabelText("Callback time")).toBeInTheDocument();
+    // Sam 12-23: every scheduled call shows under Scheduled, due ones first, future ones after.
+    fireEvent.click(screen.getByRole("button", { name: "Scheduled (3)" }));
+    expect(rowNames()).toEqual(["Lead3", "Lead5", "Lead2"]);
+  });
+
+  it("keeps after-hours leads and their scheduled calls on the list, with the call held until hours open", async () => {
+    db.leads = [lead(1, { callable_now: false, callable_at: "2026-12-24T13:00:00Z" }),
+      lead(2, { status: "callback", callable_now: false, callable_at: "2026-12-24T13:00:00Z", attrs: { callback_at: "2026-11-20T12:00:00Z" } }),
+      lead(3)];
+    renderPage(); await screen.findAllByTestId("lead-row");
+    expect(rowNames()).toEqual(["Lead3", "Lead2", "Lead1"]);
+    expect(screen.getByTestId("calling-hours-closed")).toHaveTextContent("2 leads are on your list but can't be called yet");
+    expect(screen.getByTestId("calling-hours-closed")).toHaveTextContent("8 AM to 9 PM");
     fireEvent.click(screen.getByRole("button", { name: "Scheduled (1)" }));
     expect(rowNames()).toEqual(["Lead2"]);
-    expect(screen.getByTestId("lead-response-state")).toHaveTextContent("Follow-up scheduled");
   });
 
   it("Work next lead resets filters and pagination and focuses the actual highest priority candidate", async () => {

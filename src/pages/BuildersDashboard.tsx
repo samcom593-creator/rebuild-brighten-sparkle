@@ -802,9 +802,8 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                     <Badge variant="outline">{TRACK_LABEL[selected.builder_track]}</Badge>
                   </div>
                 </div>
-                <Button asChild variant="ghost" size="icon"
-                aria-label="Copy referral link">
-                  <Link to={`/agent/${selected.agent_id}`} aria-label="Open agent profile">
+                <Button asChild variant="ghost" size="icon" aria-label="Open agent profile">
+                  <Link to={`/dashboard/agent/${selected.agent_id}`}>
                     <ExternalLink className="h-4 w-4" />
                   </Link>
                 </Button>

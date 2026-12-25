@@ -52,17 +52,20 @@ const MIC: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: t
 const MIC_KEY = "galaxy-dialer:mic";
 const SPK_KEY = "galaxy-dialer:speaker";
 const saved = (k: string) => { try { return window.localStorage.getItem(k) ?? ""; } catch { return ""; } };
-const micConstraints = (): MediaTrackConstraints => {
+/** The mic picked in the Headset panel (the listen phone uses it too). */
+export const micConstraints = (): MediaTrackConstraints => {
   const id = saved(MIC_KEY);
   return id ? { ...MIC, deviceId: { ideal: id } } : MIC;
 };
 type SinkAudio = HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> };
-async function applySpeaker(): Promise<boolean> {
+/** Plays an audio element through the speaker picked in the Headset panel. False when the browser could not switch it. */
+export async function routeToSavedSpeaker(audio: HTMLAudioElement | null): Promise<boolean> {
   const id = saved(SPK_KEY);
-  const el = speaker as SinkAudio | null;
+  const el = audio as SinkAudio | null;
   if (!el || !el.setSinkId) return !id;
   try { await el.setSinkId(id || ""); return true; } catch { return false; }
 }
+const applySpeaker = () => routeToSavedSpeaker(speaker);
 
 function stopMeter() {
   if (!meter) return;

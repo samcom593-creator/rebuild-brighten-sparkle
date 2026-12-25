@@ -5,7 +5,7 @@
 .gdd__line { margin: 0; font-size: 0.95rem; font-weight: 700; }
 .gdd__rule, .gdd__note { margin: 0; font-size: 0.82rem; color: rgb(255 255 255 / 0.78); }
 .gdd__pay { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
-.gdd__field { display: grid; gap: 0.2rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.72); }
+.gdd__field { display: grid; gap: 0.2rem; font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.72); }
 .gdd__field input { min-width: 11rem; border-radius: 0.5rem; border: 1px solid rgb(255 255 255 / 0.3); background: #0a0305; padding: 0.45rem 0.6rem; font-size: 0.95rem; text-transform: none; letter-spacing: 0; color: #fff; }
 .gdd__btn { border-radius: 0.55rem; border: 1px solid hsl(0 78% 46%); background: hsl(0 78% 46%); padding: 0.5rem 0.95rem; font-weight: 900; color: #fff; }
 .gdd__btn--cash { border-color: #39f58f; background: hsl(148 90% 45% / 0.2); color: #39f58f; text-decoration: none; }

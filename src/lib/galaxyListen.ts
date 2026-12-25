@@ -2,7 +2,8 @@ import { create } from "zustand";
 import type { UA } from "jssip/lib/UA";
 import type { RTCSession } from "jssip/lib/RTCSession";
 import { supabase } from "@/integrations/supabase/client";
-import { PHONE_HOST, PHONE_SOCKET } from "@/lib/galaxyPhone";
+import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
+import { PHONE_HOST, PHONE_SOCKET, micConstraints, routeToSavedSpeaker } from "@/lib/galaxyPhone";
 
 /**
  * The supervisor's listen phone (Sam, 2026-12-11: "live join a call and listen to everything ... take over the call").
@@ -30,6 +31,13 @@ const initial: ListenState = { status: "off", mode: null, target: null, tookOver
 export const useGalaxyListen = create<ListenState>(() => ({ ...initial }));
 const set = (patch: Partial<ListenState>) => useGalaxyListen.setState(patch);
 
+// A site update or missing-chunk recovery must never reload the page while the supervisor is joining or on a call: after
+// a take over that reload hangs up on the customer. Same guard the agent's own line uses.
+blockDeploymentRefreshWhile(() => {
+  const { status } = useGalaxyListen.getState();
+  return status === "starting" || status === "ringing" || status === "on";
+});
+
 type Action = "phone" | "listen" | "talk" | "take_over" | "ring_rep" | "remove_agent" | "drop_rep";
 type Answer = { ok: boolean; message?: string; ext?: string; secret?: string; fresh?: boolean; ringing?: string };
 
@@ -55,6 +63,8 @@ let phoneReady: Promise<boolean> | null = null;
 
 function play(stream: MediaStream) {
   if (!speaker) { speaker = new Audio(); speaker.autoplay = true; }
+  // The speaker picked in the Headset panel, not the system default.
+  void routeToSavedSpeaker(speaker);
   speaker.srcObject = stream;
   void speaker.play().catch(() => undefined); // empty-catch-allow:autoplay-retried-on-next-track
 }
@@ -92,7 +102,7 @@ function answer(session: RTCSession, mode: ListenMode) {
   };
   session.on("ended", ended);
   session.on("failed", ended);
-  session.answer({ mediaConstraints: { audio: true, video: false }, pcConfig: { iceServers: [] } });
+  session.answer({ mediaConstraints: { audio: micConstraints(), video: false }, pcConfig: { iceServers: [] } });
 }
 
 /** Sign the listen phone in (made on the dialer the first time). Resolves true once the dialer accepts it. */

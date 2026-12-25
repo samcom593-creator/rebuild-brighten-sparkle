@@ -283,9 +283,10 @@ export function PageHeader({
               )}
             </div>
             {subtitle && (
-              <p className="mt-1 max-w-3xl text-[15px] leading-snug text-muted-foreground line-clamp-1 sm:line-clamp-none sm:text-base">
+              // A div, not a p: subtitles carry Badge (a div) and other block children, and a div in a p is invalid DOM.
+              <div className="mt-1 max-w-3xl text-[15px] leading-snug text-muted-foreground line-clamp-1 sm:line-clamp-none sm:text-base">
                 {subtitle}
-              </p>
+              </div>
             )}
           </div>
         </div>

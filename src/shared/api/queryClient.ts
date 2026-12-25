@@ -36,6 +36,23 @@ function smartRetry(failureCount: number, error: unknown): boolean {
 }
 
 /**
+ * Normal answers from the server, not failures. The lead-pause guard and the
+ * lead-drop preview both answer with a raised message the UI already shows, so
+ * logging them to function_errors only buries real errors. Matched on the
+ * stable start of the message (after an optional "<code> | " prefix that the
+ * plain-object serializer adds), never on the tail, which has varied.
+ */
+const EXPECTED_REFUSAL_PREFIXES = [
+  "Your leads are paused",
+  "No assignable leads remain",
+];
+
+export function isExpectedRefusal(message: string): boolean {
+  const body = message.replace(/^[A-Za-z0-9_]{1,12} \| /, "").trimStart();
+  return EXPECTED_REFUSAL_PREFIXES.some((prefix) => body.startsWith(prefix));
+}
+
+/**
  * Fire-and-forget: log unexpected query/mutation errors to function_errors
  * so the Observability panel surfaces them.
  */
@@ -52,6 +69,7 @@ async function logClientError(scope: "query" | "mutation", key: string, error: u
           if (parts.length) return parts.join(" | ").slice(0, 500);
           try { return JSON.stringify(error).slice(0, 500); } catch { return String(error); }
         })();
+    if (isExpectedRefusal(message)) return;
     const stack = error instanceof Error ? error.stack : undefined;
     const { supabase } = await import("@/integrations/supabase/client");
     // function_errors is not anon-writable (RLS). On public pages (hall-of-fame,

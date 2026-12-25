@@ -257,7 +257,7 @@ export default function GalaxyDialer() {
     void startCurrentLine();
   }, [run, starting, reach, data?.ok, chosen, assignedQueue]); // Start once from the explicit My Leads button.
   const live = !!run && !!data?.ok;
-  const shell = (body: ReactNode) => (
+  const shell = (body: ReactNode, status?: ReactNode) => (
     <section
       ref={shellRef}
       className={`galaxy-dialer${live ? " galaxy-dialer--live" : ""}${fullscreen ? " galaxy-dialer--full" : ""}`}
@@ -267,6 +267,7 @@ export default function GalaxyDialer() {
       <header className="galaxy-dialer__bar">
         {live ? null : <GalaxyLogo className="h-8 w-auto shrink-0" alt="Galaxy Financial" />}
         <h1 className="galaxy-dialer__title">Galaxy <span>Dialer</span></h1>
+        {status}
         <div className="galaxy-dialer__tools ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />{pos ? "POS · Policyholders" : "On the phones"}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
@@ -369,10 +370,6 @@ export default function GalaxyDialer() {
           </div>
         ) : (
           <>
-            <p className={reach === "ok" ? "galaxy-dialer__pill galaxy-dialer__pill--live" : "galaxy-dialer__pill"}>
-              {reach === "ok" ? <i aria-hidden /> : null}
-              {reach === "ok" ? "Line ready" : "Connecting"}
-            </p>
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Ready to dial?</p>
             <p className="galaxy-dialer__sub">{data.referral_only ? "No carrier contract on file yet. Licensed: post the sale as a comp split with the contracted agent who wrote it. Not licensed: use Flip deal." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
             {data.referral_only && <Link className="galaxy-dialer__calls-link" to="/dashboard/agent-pipeline">Open My Pipeline to flip a deal</Link>}
@@ -429,5 +426,11 @@ export default function GalaxyDialer() {
         <li>Chrome on a computer, headset on, microphone allowed.</li>
       </ul>
     </>,
+    reach === "blocked" ? undefined : (
+      <p className={reach === "ok" ? "galaxy-dialer__pill galaxy-dialer__pill--live" : "galaxy-dialer__pill"} role="status">
+        {reach === "ok" ? <i aria-hidden /> : null}
+        {reach === "ok" ? "Line ready" : "Connecting"}
+      </p>
+    ),
   );
 }

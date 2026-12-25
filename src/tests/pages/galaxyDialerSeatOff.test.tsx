@@ -112,3 +112,15 @@ it("starts only the authenticated agent's POS item IDs", async () => {
   expect(useDialerEngine.getState().posRunning).toBe(false);
   act(() => { useAssignedDialQueue.getState().clear(); useDialerEngine.getState().restart(); });
 });
+
+it("shows the line status in the top bar before the header buttons, and no italic headline", async () => {
+  session.value = { ok: true, login: "fixture", campaigns: ["GXWIVET"] };
+  const { container } = open();
+  await screen.findByRole("radio", { name: /Veterans/ });
+  const bar = container.querySelector(".galaxy-dialer__bar") as HTMLElement;
+  const pill = bar.querySelector(".galaxy-dialer__pill:not(.galaxy-dialer__pill--btn)") as HTMLElement;
+  const firstButton = bar.querySelector(".galaxy-dialer__tools") as HTMLElement;
+  expect(pill.textContent).toMatch(/Line ready|Connecting/);
+  expect(Boolean(pill.compareDocumentPosition(firstButton) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  expect(container.querySelectorAll(".galaxy-dialer__hero .galaxy-dialer__pill:not(.galaxy-dialer__pill--btn)")).toHaveLength(0);
+});

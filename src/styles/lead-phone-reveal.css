@@ -39,6 +39,35 @@
   100% { transform: perspective(300px) rotateX(-85deg) rotateZ(-28deg) translate(55%, -44%); opacity: 0; visibility: hidden; }
 }
 
+/* The lead whose result the server is waiting on: say what to tap, and point at it once. */
+.my-lead-owed {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid hsl(var(--tone-warm) / 0.5);
+  border-radius: var(--radius);
+  background: hsl(var(--tone-warm) / 0.12);
+  padding: 0.625rem 0.75rem;
+  color: hsl(var(--foreground));
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+}
+
+.my-lead-owed svg {
+  color: hsl(var(--tone-warm));
+  animation: my-lead-owed-nudge 900ms cubic-bezier(0.23, 1, 0.32, 1) 2;
+}
+
+.my-lead-owed-actions > button {
+  border-color: hsl(var(--tone-warm) / 0.6);
+}
+
+@keyframes my-lead-owed-nudge {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lead-phone-reveal-sticker { display: none; }
+  .my-lead-owed svg { animation: none; }
 }

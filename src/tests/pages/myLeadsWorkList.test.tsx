@@ -126,14 +126,29 @@ describe("My Leads work list", () => {
     expect(rowNames()).toEqual(["Lead2"]);
   });
 
-  it("returns to the required prior lead without inventing a result", async () => {
+  it("goes to the required prior lead by itself, says what to tap, and invents no result", async () => {
     db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
     try {
       renderPage();
       fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
-      fireEvent.click(await screen.findByText(/Log a result for Lead3/));
+      // No second tap: the blocked reveal opens the lead the server is waiting on.
       await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead3"));
+      expect(await screen.findByTestId("lead-result-owed")).toHaveTextContent("Tap what happened with Lead3. Your next lead opens right after.");
+      // A blocked reveal must never leave a button that repeats the refused request.
+      expect(screen.queryByText("Retry number reveal")).not.toBeInTheDocument();
       expect(db.logged).toEqual([]);
+    } finally { db.revealError = null; }
+  });
+
+  it("clears the instruction once that lead has a result", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      await screen.findByTestId("lead-result-owed");
+      db.revealError = null;
+      fireEvent.click(screen.getByRole("button", { name: "No answer" }));
+      await waitFor(() => expect(screen.queryByTestId("lead-result-owed")).not.toBeInTheDocument());
     } finally { db.revealError = null; }
   });
 

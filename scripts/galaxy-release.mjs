@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const repo = "samcom593-creator/rebuild-brighten-sparkle";
+export const LIVE_PREVIEW_CHECK = "Vercel – apex-financial";
 const readyContext = "galaxy/night-ready";
 const gateContext = "galaxy/release-window";
 const site = "https://galaxyfinancial.org";
@@ -54,7 +55,11 @@ export function validateCandidate(pr, sha) {
     throw new Error("Expected an open, ready, same-repository main PR at the exact supplied commit.");
   }
   const verify = pr.statusCheckRollup.filter(c => c.name === "verify" && c.workflowName === "Verify core checks");
-  const preview = pr.statusCheckRollup.filter(c => c.context === "Vercel" || c.context === "Vercel – rebuild-brighten-sparkle");
+  // The preview that counts is the live site's own Vercel project, apex-financial (it owns galaxyfinancial.org and
+  // has the env vars). Since 2026-12-18 Vercel names checks "Vercel – <project>". The second project linked to
+  // this repo, rebuild-brighten-sparkle, serves no domain, and its builds are being switched off because every
+  // push built twice (2026-12-19: build minutes were 97% of the Vercel bill). Do not gate on it.
+  const preview = pr.statusCheckRollup.filter(c => c.context === LIVE_PREVIEW_CHECK);
   if (!verify.length || verify.some(c => c.conclusion !== "SUCCESS") || !preview.length || preview.some(c => c.state !== "SUCCESS")) {
     throw new Error("The required test suite and Vercel preview must both pass on this commit.");
   }

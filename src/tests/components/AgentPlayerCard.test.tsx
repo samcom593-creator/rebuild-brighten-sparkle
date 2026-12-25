@@ -38,11 +38,11 @@ describe("agent player card", () => {
     mount();
     const figure = await screen.findByRole("figure", { name: "Edwin Example: overall 97, Manager, Icon card" });
     expect(within(figure).getByText("97")).toBeVisible();
-    expect(within(figure).getByText("MGR")).toBeVisible();
+    expect(within(figure).getByText("Manager")).toBeVisible();
     expect(within(figure).getByText("EE")).toBeVisible();
-    expect(within(figure).getByText("PRD").previousElementSibling).toHaveTextContent("99");
-    expect(within(figure).getByText("PER").previousElementSibling).toHaveTextContent("--");
-    expect(within(figure).getByText("REC").previousElementSibling).toHaveAttribute("data-tone", "weak");
+    expect(within(figure).getByText("Production").previousElementSibling).toHaveTextContent("99");
+    expect(within(figure).getByText("Persistency").previousElementSibling).toHaveTextContent("--");
+    expect(within(figure).getByText("Recruits").previousElementSibling).toHaveAttribute("data-tone", "weak");
     expect(api.rpc).toHaveBeenCalledTimes(1);
     expect(api.rpc).toHaveBeenCalledWith("agent_player_card", { p_agent: "a1" });
   });

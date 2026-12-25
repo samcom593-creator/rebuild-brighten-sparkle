@@ -2,10 +2,20 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BoardPodium } from "@/components/competition/BoardPodium";
 import { DialerWarmup } from "@/components/competition/DialerWarmup";
+import { CompetitionNav } from "@/components/competition/CompetitionNav";
+import { MemoryRouter } from "react-router-dom";
 import { TeamMap } from "@/components/team/TeamMap";
 import { rosterRow } from "@/tests/helpers/teamRosterFixtures";
 
 describe("Galaxy competition", () => {
+  it("puts the lead chip and the four links in one row, all four destinations present", () => {
+    render(<MemoryRouter><CompetitionNav lead={<time>Fri, Dec 25</time>} /></MemoryRouter>);
+    const nav = screen.getByRole("navigation", { name: "Galaxy competition" });
+    expect(nav.parentElement).toHaveClass("galaxy-circuit__row");
+    expect(nav.previousElementSibling).toHaveTextContent("Fri, Dec 25");
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Standings", "Team map", "Awards"]);
+    expect(within(nav).getByRole("button", { name: "My pace" })).toBeInTheDocument();
+  });
   it("navigates the visible hierarchy and opens the chosen person, even with an absent upline", () => {
     const open = vi.fn();
     render(<TeamMap rows={[rosterRow({agent_id:"m",full_name:"Team Lead",manager_id:"outside"}),rosterRow({agent_id:"c",full_name:"New Rep",manager_id:"m"})]} onOpen={open} />);

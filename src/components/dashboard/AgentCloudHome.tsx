@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, ClipboardList, FileSearch, LineChart as LineChartIcon, ShieldCheck, Trophy, UsersRound } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronDown, CircleAlert, ClipboardList, FileSearch, LineChart as LineChartIcon, ShieldCheck, UsersRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,6 +18,7 @@ import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
 import type { HomeData } from "@/lib/homeDashboard";
 import { isDayKey, isScoreboardPeriod, scoreboardWindow, windowLastDay, type ScoreboardPeriod } from "@/lib/scoreboardPeriod";
+import { OwnerShortcutChips } from "@/components/dashboard/OwnerShortcutChips";
 import { HomeDateBar } from "@/components/dashboard/HomeDateBar";
 import { DailyStandardCard } from "@/components/dashboard/DailyStandardCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
@@ -27,7 +28,7 @@ import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist, ProducerFollowUp } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
 import { ApplicantQuestionsCard } from "@/components/dashboard/ApplicantQuestionsCard";
-import { LeadTrainingCheckIn, LeadTrainingOwnerLink } from "@/components/leads/LeadTrainingCheckIn";
+import { LeadTrainingCheckIn } from "@/components/leads/LeadTrainingCheckIn";
 
 const HomeOperationsSummary = lazy(() =>
   import("@/components/dashboard/HomeOperationsSummary").then((m) => ({ default: m.HomeOperationsSummary })),
@@ -207,21 +208,7 @@ export function AgentCloudHome() {
       {isAdmin && <header className="galaxy-production-hero space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Production dashboard</h1>
-          <nav aria-label="Production actions" className="flex flex-wrap items-center gap-x-5">
-            <Link to="/dashboard/leaderboard" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-              <Trophy className="size-4" aria-hidden /> Top Producers
-            </Link>
-            <button type="button" onClick={() => openDashboardSection("overview")} className="min-h-11 text-left text-sm font-semibold hover:underline">
-              Review new hires
-            </button>
-            <Link to="/dashboard/onboarding-master" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
-              Master onboarding <ArrowUpRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <LeadTrainingOwnerLink />
-            <button type="button" onClick={() => openDashboardSection("operations")} className="min-h-11 text-left text-sm font-semibold text-foreground hover:underline">
-              Meeting attendance and leads
-            </button>
-          </nav>
+          <OwnerShortcutChips onReviewHires={() => openDashboardSection("overview")} onOperations={() => openDashboardSection("operations")} />
         </div>
       </header>}
       <Tabs ref={dashboardViews} tabIndex={-1} value={view} onValueChange={setView} className="space-y-4 scroll-mt-20">

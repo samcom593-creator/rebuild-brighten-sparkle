@@ -1,0 +1,59 @@
+/* Home game round, 2026-12-25. Transform and opacity only. Everything is off under reduced motion. */
+
+/* Item 1: owner shortcuts become one sideways row of chips on phones. */
+@media (max-width: 640px) {
+  .galaxy-production-hero nav.galaxy-home-chips {
+    flex-wrap: nowrap;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 0.5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-right: 2rem;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 0.25rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+  }
+  .galaxy-production-hero nav.galaxy-home-chips::-webkit-scrollbar { display: none; }
+  .galaxy-production-hero nav.galaxy-home-chips > :is(a, button) {
+    flex: none;
+    height: 44px;
+    min-height: 44px;
+    align-items: center;
+    white-space: nowrap;
+    scroll-snap-align: start;
+    text-align: center;
+  }
+}
+
+/* Item 2: target meter. */
+.galaxy-meter-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+}
+.galaxy-production-target__meter > .galaxy-meter-fill {
+  background: linear-gradient(90deg, hsl(var(--target-accent, var(--primary)) / 0.65), hsl(var(--target-accent, var(--primary))));
+}
+@keyframes galaxy-meter-fill-in { from { transform: scaleX(0); } }
+.galaxy-meter-fill--enter { animation: galaxy-meter-fill-in 700ms ease-out both; }
+.galaxy-meter-sheen {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, hsl(var(--target-accent, var(--primary)) / 0.55), transparent);
+  transform: translateX(-120%);
+  animation: galaxy-meter-sheen 900ms ease-out 700ms 1 both;
+  pointer-events: none;
+}
+@keyframes galaxy-meter-sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-meter-fill--enter, .galaxy-meter-sheen { animation: none; }
+}

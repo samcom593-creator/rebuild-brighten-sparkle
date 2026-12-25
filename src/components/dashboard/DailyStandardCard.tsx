@@ -1,4 +1,5 @@
-import { CountUp } from "@/components/ui/delight/CountUp";
+import { CountOnMount } from "./CountOnMount";
+import { TargetMeter } from "./TargetMeter";
 import { GoalBurst } from "@/components/celebrations/GoalBurst";
 /** Premium and targets come from the daily report. Completed people match the owner’s drill-downs. */
 import { useQuery } from "@tanstack/react-query";
@@ -109,9 +110,9 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
               <Banknote className="size-5 shrink-0" aria-hidden /> Today's premium target
             </h2>
             <p className="relative mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="galaxy-production-target__number"><CountUp value={g.ap_per_day} format={money} /></span>
+              <span className="galaxy-production-target__number"><CountOnMount value={g.ap_per_day} format={money} /></span>
             </p>
-            <GoalBurst value={apPct} target={100}><Progress value={apPct} className="galaxy-production-target__meter mt-4 h-3" aria-label="Progress toward daily posted annual premium target" /></GoalBurst>
+            <GoalBurst value={apPct} target={100}><TargetMeter percent={apPct} label="Progress toward daily posted annual premium target" /></GoalBurst>
             <div className="relative mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
               <p className="text-base font-extrabold">
                 {atPremiumTarget ? "Daily premium target reached" : "Progress today"}

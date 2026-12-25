@@ -218,6 +218,22 @@ assert.deepEqual(told, [{ title: "Your dialer seat is on", body: "Your dialer se
 assert.equal((await one("select galaxy_operations.help_clear_dialer_seats() n")).n, 0, "a second run changes nothing");
 assert.equal((await one("select count(*)::int n from public.notifications where type = 'support_request_resolved'")).n, 1);
 assert.deepEqual(await all("select * from public.dialer_agent_logins order by user_id"), seatsBefore, "no seat is switched or edited");
+assert.equal((await one("select count(*)::int n from public.notifications where type = 'support_request_answered'")).n, 0,
+  "a request the rule resolved gets only the rule's notice");
+
+// Close the loop: a person's resolve tells the person who filed it, once, with the answer.
+await db.query("update public.support_requests set status = 'resolved', resolution_note = 'Your seat is on now.' where created_by = $1", [review]);
+await db.query("update public.support_requests set status = 'closed' where created_by = $1", [routing]);
+await db.query("update public.support_requests set status = 'resolved' where created_by = $1", [review]);
+const answered = await all("select user_id, title, body, link from public.notifications where type = 'support_request_answered' order by body");
+assert.deepEqual(answered.map(r => [r.user_id, r.body]), [
+  [routing, "Your request is closed. See it in Help, under Support Desk."],
+  [review, "Your seat is on now. See it in Help, under Support Desk."],
+], "one notice per resolve or close, with the person's answer; a second update of a resolved request says nothing");
+assert.equal(answered[0].link, "/dashboard/help?tab=desk");
+await db.query("update public.support_requests set status = 'resolved' where created_by = $1", [id(99)]);
+assert.equal((await one("select count(*)::int n from public.support_requests where created_by = $1 and status = 'resolved'", [id(99)])).n >= 1, true,
+  "a refused notice never blocks a resolve");
 
 // The switch.
 await db.exec("update public.system_settings set value = 'false' where key = 'keep_answer_desk_enabled'");
@@ -227,5 +243,7 @@ assert.equal((await one("select status from public.support_requests where create
 await db.exec("insert into public.support_requests(created_by, category, subject) values ('" + id(105) + "', 'other', 'Switch off')");
 assert.equal((await one("select answer_by from public.support_requests where subject = 'Switch off'")).answer_by, null);
 assert.equal((await one("select count(*)::int n from public.notifications where user_id = $1", [id(105)])).n, 0);
+await db.query("update public.support_requests set status = 'resolved' where created_by = $1", [later]);
+assert.equal((await one("select count(*)::int n from public.notifications where user_id = $1", [later])).n, 0, "the switch also stops the answer notice");
 
-console.log("✓ keep scoreboard and answer desk: hire filter, kept windows, owner gate, snapshot, acknowledgment, seat rule, switch");
+console.log("✓ keep scoreboard and answer desk: hire filter, both rulers, owner gate, snapshot, acknowledgment, seat rule, answer notice, switch");

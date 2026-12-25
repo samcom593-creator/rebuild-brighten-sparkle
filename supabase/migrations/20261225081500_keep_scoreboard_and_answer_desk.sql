@@ -35,9 +35,12 @@
 --     no block. This function updates the request itself (galaxy_seat_requests is left alone), writes a note
 --     the agent reads, stamps resolved_at and resolved_by_rule, and tells the agent in the app. It never
 --     switches a seat, changes a seat rule or touches dues.
---  3. No alarm writes to owner_priority_items tonight: an insert there texts the owner through paid credits
+--  3. Close the loop. Every resolve or close by a person (the Support Desk reply, the owner's one-tap seat
+--     Enable) writes the person who filed it one in-app notice with the answer, in the same transaction. A
+--     request the rule resolves gets only the rule's own notice.
+--  4. No alarm writes to owner_priority_items tonight: an insert there texts the owner through paid credits
 --     with wording that only knows deals and recruits. The overdue count lives in the scoreboard instead.
--- Switch: system_settings keep_answer_desk_enabled = 'false' stops 1 and 2 and leaves the desk as before.
+-- Switch: system_settings keep_answer_desk_enabled = 'false' stops 1, 2 and 3 and leaves the desk as before.
 begin;
 set local lock_timeout = '2s';
 
@@ -319,6 +322,8 @@ begin
     return 0;
   end if;
 
+  -- Tells help_request_answered that this resolve already carries the rule's own notice.
+  perform set_config('keep.rule_resolving', 'on', true);
   with seats_on as materialized (
     select e.user_id from galaxy_operations.dialer_seat_eval() e where e.active and e.block is null
   ), ready as (
@@ -361,9 +366,37 @@ begin
     returning 1
   )
   select count(*) into v_done from resolved;
+  perform set_config('keep.rule_resolving', '', true);
   return v_done;
 end $$;
 revoke all on function galaxy_operations.help_clear_dialer_seats() from public, anon, authenticated;
+
+-- Close the loop: a person resolved or closed it, so the person who filed it is told the answer.
+create or replace function galaxy_operations.help_request_answered()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.created_by is null or not galaxy_operations.keep_answer_desk_on()
+     or coalesce(current_setting('keep.rule_resolving', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    insert into public.notifications (user_id, title, body, type, priority, link, metadata)
+    values (new.created_by, 'Your request has an answer',
+            left(coalesce(nullif(trim(new.resolution_note), ''),
+                          case when new.status = 'closed' then 'Your request is closed.' else 'Your request is done.' end), 400)
+              || ' See it in Help, under Support Desk.',
+            'support_request_answered', 'normal', '/dashboard/help?tab=desk',
+            jsonb_build_object('support_request_id', new.id, 'status', new.status));
+  exception when others then
+    raise warning 'help request % answer notice skipped: %', new.id, sqlerrm;
+  end;
+  return null;
+end $$;
+revoke all on function galaxy_operations.help_request_answered() from public, anon, authenticated;
+drop trigger if exists help_request_answered on public.support_requests;
+create trigger help_request_answered after update of status on public.support_requests
+  for each row when (old.status not in ('resolved', 'closed') and new.status in ('resolved', 'closed'))
+  execute function galaxy_operations.help_request_answered();
 
 -- Seat rule every 15 minutes, at minute 12 (no other quarter-hour job uses it).
 select cron.schedule('galaxy-help-seat-rule', '12-59/15 * * * *',

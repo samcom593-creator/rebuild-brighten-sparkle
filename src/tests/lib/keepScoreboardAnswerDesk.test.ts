@@ -90,6 +90,10 @@ describe("answer desk", () => {
       "Got it. Our team has your request. While you wait, keep going with your next step on Home. You will see the answer in Help, under Support Desk.",
       "Your dialer seat is on",
       "Your dialer seat is on. Open Galaxy Dialer from the menu.",
+      "Your request has an answer",
+      "Your request is closed.",
+      "Your request is done.",
+      " See it in Help, under Support Desk.",
     ];
     for (const line of agentCopy) {
       expect(code).toContain(`'${line}'`);

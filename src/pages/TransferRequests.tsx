@@ -170,7 +170,7 @@ export default function TransferRequests() {
         eyebrow="Contracting"
         eyebrowIcon={<ArrowRightLeft className="h-3 w-3" />}
         title="Transfer Requests"
-        subtitle="Request to move under a new upline. Admins approve or deny."
+        subtitle="Request to move under a new upline."
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-11">{pending.length} pending</Badge>

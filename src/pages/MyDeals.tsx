@@ -860,7 +860,7 @@ export default function MyDeals() {
         icon={<BookOpen />}
         tone="good"
         title="Book of Business"
-        subtitle={`Who is on the books and who is not, ${scopeWords}. Tap a number to see them.`}
+        subtitle={`Who is on the books, ${scopeWords}.`}
         primaryAction={
           <SubmitDealDialog
             trigger={(

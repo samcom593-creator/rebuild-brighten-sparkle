@@ -130,7 +130,7 @@ export default function MyStrikes() {
           eyebrow="Conduct"
           eyebrowIcon={<Shield className="h-3 w-3" />}
           title="My Strikes"
-          subtitle="Your conduct record. Strikes track missed commitments, complaints, or quality issues."
+          subtitle="Your conduct record and any strikes."
           accent="rose"
         />
         <QueryState status="error" label="your strikes" error={strikesQuery.error} onRetry={() => void strikesQuery.refetch()} />
@@ -144,7 +144,7 @@ export default function MyStrikes() {
         eyebrow="Conduct"
         eyebrowIcon={<Shield className="h-3 w-3" />}
         title="My Strikes"
-        subtitle="Your conduct record. Strikes track missed commitments, complaints, or quality issues. Tap Acknowledge so your manager knows you've read it."
+        subtitle="Your conduct record. Tap Acknowledge to confirm."
         accent={summary.standing === "clear" ? "emerald" : summary.standing === "flagged" ? "amber" : "rose"}
       />
 

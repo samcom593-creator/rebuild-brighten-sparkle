@@ -250,6 +250,16 @@ describe("Leaderboard", () => {
     expect(within(rowOf("Edwin Ac-lumor")).getByRole("button", { name: "Cheer Edwin Ac-lumor" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  it("fires no confetti and plays no fanfare when the board loads", async () => {
+    renderPage();
+    await screen.findByText("Jontay Taylor");
+    expect(screen.getByRole("region", { name: /podium/i })).toBeInTheDocument();
+    // The old champion reveal fired after a 650ms timer (0ms under reduced motion), once per leader per session.
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(celebrate).not.toHaveBeenCalled();
+    expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith("galaxy-champion:"))).toEqual([]);
+  });
+
   it("shows a failed read as an error with Retry, never as an empty board", async () => {
     db.boardError = { message: "statement timeout" };
     renderPage();

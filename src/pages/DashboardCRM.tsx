@@ -356,7 +356,7 @@ export default function DashboardCRM() {
 
   const seesOthers = isAdmin || isManager || isVa || isVaManager;
   // One line on a 390px phone, where the header clamps the subtitle to one line.
-  const subtitle = "Call, coach and follow through from hire to first sale.";
+  const subtitle = "Call, coach and follow through to first sale.";
   const currentView = views.find((v) => v.key === mode) ?? views[0];
   const CurrentViewIcon = currentView.icon;
   // The page's less frequent actions. Icon-only on a phone so it shares the list's control row; named from 640px.

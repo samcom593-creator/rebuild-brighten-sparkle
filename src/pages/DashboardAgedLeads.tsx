@@ -665,7 +665,7 @@ export default function DashboardAgedLeads() {
         eyebrow="CRM · Aged Leads"
         eyebrowIcon={<Archive className="h-3 w-3" />}
         title="Aged Leads"
-        subtitle="Follow up on past applicants and first-contact leads who never crossed the line. Call mode batches dial sessions."
+        subtitle="Follow up on past applicants and cold leads."
       />
       <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-4">
         <div className="flex gap-2">

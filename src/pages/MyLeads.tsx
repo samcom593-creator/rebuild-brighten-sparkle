@@ -632,7 +632,7 @@ export default function MyLeads() {
       <PageHeader
         className="my-leads-header"
         title="My Leads"
-        subtitle="Leads given to you to work. Call, then record what happened."
+        subtitle="Leads given to you. Call, then record the result."
         primaryAction={
           <div className="my-leads-header-actions flex min-w-0 flex-wrap items-center gap-2">
             <Button type="button" className="my-leads-header-primary" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>

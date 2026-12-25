@@ -569,7 +569,7 @@ export default function AgentLinkVault() {
         eyebrow="Admin · Data Recovery"
         eyebrowIcon={<Database className="h-3 w-3" />}
         title="AgentLink Vault"
-        subtitle="Full agency book mirrored from AgentLink / InsuraCloud. If upstream goes silent, every record still lives here. Admin only."
+        subtitle="Agency book mirrored from AgentLink. Admin only."
       />
 
       <Tabs defaultValue="overview" className="w-full">

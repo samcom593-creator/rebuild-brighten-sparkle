@@ -453,7 +453,7 @@ export default function ContentCommand() {
         eyebrow="Admin · Content"
         eyebrowIcon={<Sparkles className="h-3 w-3" />}
         title="Content Command"
-        subtitle="Review the complete draft and its destination, approve that version, and track the recorded publishing outcome."
+        subtitle="Review the draft and approve that version."
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>

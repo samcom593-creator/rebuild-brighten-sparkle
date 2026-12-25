@@ -42,7 +42,7 @@ export default function ContentWheel() {
         eyebrow="Admin · Content OS"
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="ContentWheel"
-        subtitle="Ideate · Hook · Shoot · Test · Iterate · Recruit. Hold the Standard. Average is the disease."
+        subtitle="Ideate · Hook · Shoot · Test · Iterate · Recruit."
       />
 
       <ContentWorkspaceNav />

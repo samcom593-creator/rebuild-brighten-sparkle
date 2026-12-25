@@ -97,7 +97,7 @@ function ContractingProfileForm({ userId }: { userId: string }) {
   return (
     <div className="page-enter mx-auto w-full max-w-xl space-y-4 px-4 pb-24 pt-6 sm:px-6">
       <PageHeader title="Your contracting profile"
-        subtitle="Save the details your team needs to start carrier requests in MGN Agent Hub."
+        subtitle="Details your team needs to start carrier requests."
         tone="royal" accent="purple" />
 
       {mine.isLoading ? (

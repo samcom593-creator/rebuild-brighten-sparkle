@@ -11,7 +11,7 @@
 // Auth: Authorization: Bearer <APEX_BOT_TOKEN>.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { googleTokenExpiry, googleTokenFresh } from "../_shared/google-token.ts";
+import { googleTokenExpiry, googleTokenFresh } from "./google-token.ts";
 
 const VIDEOS_TO_WATCH = 25;
 const BACKFILL_VIDEOS_PER_RUN = 60;      // ?backfill=1 walks the whole channel a page at a time (60 list units)

@@ -41,7 +41,7 @@
 // APEX_BOT_TOKEN (already required by youtube-comments).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { googleTokenExpiry } from "../_shared/google-token.ts";
+import { googleTokenExpiry } from "../youtube-comments/google-token.ts";
 
 const SCOPES = "https://www.googleapis.com/auth/youtube.force-ssl";
 const CONNECT_KEY_CONTEXT = "youtube-auth-connect-v1";

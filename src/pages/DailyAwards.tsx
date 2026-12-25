@@ -193,7 +193,7 @@ function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
     </header>
     {/* The same segmented control as the Leaderboard's time window, as links: the open period is marked. */}
     <nav aria-label="Award periods" className="daily-awards__periods rounded-xl border border-border bg-card p-1">
-      {([["daily", base, "Daily"], ["weekly", base + "?period=weekly", "Weekly"], ["monthly", base + "?period=monthly", "Monthly"], ["monday", base + "?view=monday", "Galaxy Monday Overview"]] as const).map(([key, to, text]) => {
+      {([["daily", base, "Daily"], ["weekly", base + "?period=weekly", "Weekly"], ["monthly", base + "?period=monthly", "Monthly"], ["monday", base + "?view=monday", "Monday overview"]] as const).map(([key, to, text]) => {
         const open = monday ? key === "monday" : key === period;
         return <Link key={key} to={to} aria-current={open ? "page" : undefined}
           className={cn("min-h-11 select-none whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:text-[15px]",

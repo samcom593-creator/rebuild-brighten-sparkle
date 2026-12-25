@@ -372,7 +372,7 @@ export default function GalaxyDialer() {
               {reach === "ok" ? "Line ready" : "Connecting"}
             </p>
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Ready to dial?</p>
-            <p className="galaxy-dialer__sub">{data.referral_only ? "Referral calls only. Use Flip deal to send the client to a contracted writer." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
+            <p className="galaxy-dialer__sub">{data.referral_only ? "No carrier contract on file yet. Licensed: post the sale as a comp split with the contracted agent who wrote it. Not licensed: use Flip deal." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
             {data.referral_only && <Link className="galaxy-dialer__calls-link" to="/dashboard/agent-pipeline">Open My Pipeline to flip a deal</Link>}
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {pos ? (

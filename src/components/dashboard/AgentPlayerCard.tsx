@@ -21,6 +21,7 @@ import {
   statValueLine,
   tierFor,
   type PlayerCardData,
+  type StatKey,
 } from "@/lib/playerCard";
 import "@/components/dashboard/player-card.css";
 
@@ -44,6 +45,11 @@ export function usePlayerCard(agentId: string | null | undefined) {
     staleTime: 60_000,
   });
 }
+
+/** The card prints the word, not the three-letter code. */
+const STAT_WORD: Record<StatKey, string> = {
+  PRD: "Production", DLS: "Deals", PER: "Persistency", ACT: "Activity", REC: "Recruits", CTR: "Contracting",
+};
 
 export function AgentPlayerCard({ agentId, name, avatarUrl }: { agentId: string; name: string; avatarUrl?: string | null }) {
   const query = usePlayerCard(agentId);
@@ -69,7 +75,7 @@ export function AgentPlayerCard({ agentId, name, avatarUrl }: { agentId: string;
         <div className="galaxy-player-card__top">
           <div className="galaxy-player-card__rating">
             <span className="galaxy-player-card__overall">{card.overall}</span>
-            <span className="galaxy-player-card__position">{card.position}</span>
+            <span className="galaxy-player-card__position">{POSITION_LABEL[card.position]}</span>
             <span className="galaxy-player-card__brand">Galaxy</span>
           </div>
           <div className="galaxy-player-card__photo">
@@ -81,7 +87,7 @@ export function AgentPlayerCard({ agentId, name, avatarUrl }: { agentId: string;
           {card.stats.map((stat, i) => (
             <div key={stat.key} className="galaxy-player-card__stat" style={{ "--i": i } as React.CSSProperties}>
               <dd data-tone={statTone(stat.rating)}>{stat.rating ?? "--"}</dd>
-              <dt title={stat.label}>{stat.key}</dt>
+              <dt>{STAT_WORD[stat.key]}</dt>
             </div>
           ))}
         </dl>

@@ -43,6 +43,46 @@ function isThrottleable(input: RequestInfo | URL): boolean {
   return url.includes("/rest/v1/");
 }
 
+// A data request can leave with a sign-in token the server already counts as expired: a laptop
+// that slept with the request in flight, a phone tab resumed after an hour, a request queued
+// behind the SDK's own renewal. PostgREST answers 401 "JWT expired" and the screen told a
+// signed-in person to sign in again (13 of those in function_errors in the 7 days to 2026-12-25).
+// The auth SDK owns renewal (appRoutingContract): reading the session makes it renew an expired
+// token by itself. So: read the session once, and if it now holds a different token, send the
+// same request once more with it. The same token back means the 401 is the true answer.
+let reading: Promise<string | null> | null = null;
+
+async function currentAccessToken(): Promise<string | null> {
+  if (reading) return reading;
+  reading = (async () => {
+    try {
+      const { supabase } = await import("./client");
+      const { data, error } = await supabase.auth.getSession();
+      return error ? null : data.session?.access_token ?? null;
+    } catch { // empty-catch-allow:expired-token-session-read (the caller returns the original 401)
+      return null;
+    }
+  })().finally(() => { reading = null; });
+  return reading;
+}
+
+async function sendOnceMoreIfTokenExpired(input: RequestInfo | URL, init: RequestInit | undefined, response: Response): Promise<Response> {
+  if (response.status !== 401 || input instanceof Request || init?.signal?.aborted) return response;
+  // A stream body cannot be sent twice. supabase-js sends strings.
+  if (init?.body != null && typeof init.body !== "string") return response;
+  let expired = false;
+  try {
+    expired = /JWT expired/i.test(await response.clone().text());
+  } catch { // empty-catch-allow:unreadable-401-body (treated as a plain 401)
+  }
+  if (!expired) return response;
+  const headers = new Headers(init?.headers);
+  const token = await currentAccessToken();
+  if (!token || headers.get("Authorization") === `Bearer ${token}` || init?.signal?.aborted) return response;
+  headers.set("Authorization", `Bearer ${token}`);
+  return fetch(input, { ...init, headers });
+}
+
 export const boundedFetch: typeof fetch = async (input, init) => {
   // Auth/realtime/storage/functions bypass the cap entirely.
   if (!isThrottleable(input)) return fetch(input, init);
@@ -50,8 +90,13 @@ export const boundedFetch: typeof fetch = async (input, init) => {
   if (init?.signal?.aborted) return fetch(input, init);
   await acquire();
   try {
-    return await fetch(input, init);
+    return await sendOnceMoreIfTokenExpired(input, init, await fetch(input, init));
   } finally {
     release();
   }
 };
+
+/** Test seam: forget an in-flight session read so each case starts clean. */
+export function resetExpiredTokenRefreshForTests(): void {
+  reading = null;
+}

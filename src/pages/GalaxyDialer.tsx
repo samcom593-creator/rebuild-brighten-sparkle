@@ -90,6 +90,8 @@ export default function GalaxyDialer() {
     refetchOnMount: "always", retry: 1 });
   const [starting, setStarting] = useState(false);
   const [startMessage, setStartMessage] = useState("");
+  // Why the line came back to Start without the agent asking (the line's own seat check), until the next Start.
+  const startNote = useDialerEngine((s) => s.startNote);
   const movedAway = useDialerEngine((s) => s.movedAway);
   const headsetAsk = useDialerEngine((s) => s.headsetAsk);
   const { start, restart, showEngine, setSlot } = useDialerEngine.getState();
@@ -265,7 +267,7 @@ export default function GalaxyDialer() {
       <header className="galaxy-dialer__bar">
         {live ? null : <GalaxyLogo className="h-8 w-auto shrink-0" alt="Galaxy Financial" />}
         <h1 className="galaxy-dialer__title">Galaxy <span>Dialer</span></h1>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="galaxy-dialer__tools ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />{pos ? "POS · Policyholders" : "On the phones"}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
           <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
@@ -387,7 +389,7 @@ export default function GalaxyDialer() {
                 <button type="button" className="galaxy-dialer__calls-link" onClick={() => setMenuOpen(true)}>View team queues</button>
               </div>
             ) : note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
-            {startMessage && <p className="galaxy-dialer__leads" role="status">{startMessage}</p>}
+            {startMessage || startNote ? <p className="galaxy-dialer__leads" role="status">{startMessage || startNote}</p> : null}
             <GalaxyDialerDues />
             {showInventory ? <GalaxyMyNumbers /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>

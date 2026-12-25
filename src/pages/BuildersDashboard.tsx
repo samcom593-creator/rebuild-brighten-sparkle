@@ -789,7 +789,8 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
       </div>
 
       {selected ? (
-        <div className="mt-5 grid gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
+        // grid-cols-1 is minmax(0, 1fr): the implicit column grew to the cards' widest content, 13px past a 390px window.
+        <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
           <Card className="border-border/50 bg-card/70">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between gap-3">
@@ -877,7 +878,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                 {directAgents.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No direct agents under this builder yet.</p>
                 ) : (
-                  <div className="grid gap-2 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                     {directAgents.map((agent) => (
                       <div key={agent.id} className="rounded-md border border-border/50 bg-background/60 p-3">
                         <div className="flex items-start justify-between gap-3">
@@ -889,7 +890,8 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                             {agent.status ?? "unknown"}
                           </Badge>
                         </div>
-                        <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                        {/* Wraps instead of two fixed halves: the stage picker is wider than half a phone card. */}
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                           <span>License: {agent.license_status ?? "unknown"}</span>
                           <span className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>Stage: <HireStageSelect agentId={agent.id} name={agentName(agent)} stage={agent.onboarding_stage} licenseStatus={agent.license_status ?? null} email={agent.profile?.email ?? undefined} /></span>
                         </div>

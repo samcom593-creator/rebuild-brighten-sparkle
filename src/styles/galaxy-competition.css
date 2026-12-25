@@ -86,7 +86,11 @@
 .galaxy-map__branches button > span:not(.galaxy-map__face) { flex: 1; font-size: .88rem; font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
 .galaxy-map__branches small { display: block; font-size: .75rem; color: hsl(var(--muted-foreground)); font-weight: 450; }
 .galaxy-map button:hover, .galaxy-podium__place:hover { border-color: hsl(var(--primary)); }
-@media (max-width: 430px) { .galaxy-circuit__bar :is(button,a) { gap:.2rem; font-size:.73rem; } .galaxy-map__branches { grid-template-columns:repeat(2,minmax(0,1fr)); } .galaxy-map__branches .galaxy-map__face { width:1.7rem; height:1.7rem; } }
+/* 13px is the floor for signed-in text (delight.css). The four labels fit at 13px down to 375px; below that the icons give way, not the words. */
+@media (max-width: 374px) { .galaxy-circuit__bar svg { display:none; } }
+/* Phones: the four 44px links keep their height; the bar loses its spare padding and sits 8px above the page. */
+@media (max-width: 639px) { .galaxy-circuit { margin-bottom: .5rem; } .galaxy-circuit__bar { padding: 1px; } }
+@media (max-width: 430px) { .galaxy-circuit__bar :is(button,a) { gap:.2rem; font-size:.8125rem; } .galaxy-map__branches { grid-template-columns:repeat(2,minmax(0,1fr)); } .galaxy-map__branches .galaxy-map__face { width:1.7rem; height:1.7rem; } }
 @media (prefers-reduced-motion: no-preference) {
   .galaxy-podium__place, .galaxy-map__focus { animation: galaxy-podium-rise .55s cubic-bezier(.2,.7,.2,1) both; }
   .galaxy-podium__place:nth-child(2) { animation-delay: .09s; }

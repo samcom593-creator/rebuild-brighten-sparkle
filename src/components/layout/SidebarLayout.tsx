@@ -114,7 +114,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
               <GalaxyLogo markOnly alt="" className="size-10 rounded-lg object-contain" />
             </Link>
             <nav aria-label="Current page" className="min-w-0 flex-1 leading-tight">
-              {sectionLabel && <span className="block truncate text-xs text-muted-foreground">{sectionLabel}</span>}
+              {sectionLabel && <span className="block truncate text-[13px] text-muted-foreground">{sectionLabel}</span>}
               <span aria-current="page" title={workspaceLabel} className="block truncate text-base font-semibold tracking-tight text-foreground">{workspaceLabel}</span>
             </nav>
             <div className="flex shrink-0 items-center">

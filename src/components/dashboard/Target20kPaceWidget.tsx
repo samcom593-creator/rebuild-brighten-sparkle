@@ -152,11 +152,11 @@ export function Target20kBoardView({ rows, isDemo = false }: { rows: readonly Ro
         </div>
         <div className="target-pace-board__rows" tabIndex={0} role="region" aria-label="Pace to $20K">
           <ol aria-label="Producer pace rankings">
-            {ranked.map((r) => {
+            {ranked.map((r, rowIndex) => {
               const style = VERDICT_STYLE[r.pace_verdict] ?? { label: "Pace unavailable", cls: "text-muted-foreground" };
               const rank = Number.isFinite(r.ap_mtd) && r.ap_mtd > 0 ? ranked.findIndex((row) => row.ap_mtd === r.ap_mtd) + 1 : null;
               return (
-                <li key={r.agent_id} className="target-pace-board__producer">
+                <li key={`${r.agent_id}:${rowIndex}`} className="target-pace-board__producer">
                   <header className="money-board__row-heading">
                     <div className="target-pace-board__identity"><span className="target-pace-board__rank" aria-label={rank ? `Rank ${rank}` : "No production rank"}>{rank ? String(rank).padStart(2, "0") : "—"}</span><h3>{r.name}</h3></div>
                     <Badge variant="outline" className={style.cls}>{style.label}</Badge>

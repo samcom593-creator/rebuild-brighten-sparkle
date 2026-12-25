@@ -62,7 +62,7 @@
 .galaxy-player-card__position { margin-top: 4px; font-size: 17px; font-weight: 800; letter-spacing: .08em; color: var(--pc-red); }
 .galaxy-player-card__brand {
   margin-top: 10px; padding: 2px 6px; border: 1px solid hsl(356 92% 60% / 0.5); border-radius: 4px;
-  font-size: 9px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: hsl(0 0% 92%);
+  font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: hsl(0 0% 92%); /* 13px floor */
 }
 .galaxy-player-card__photo {
   flex: 1; aspect-ratio: 1; max-width: 170px; margin-left: auto;
@@ -102,7 +102,7 @@
 .galaxy-player-card__stat dt { font-size: 14px; font-weight: 700; letter-spacing: .08em; color: hsl(0 0% 88%); }
 .galaxy-player-card__tier {
   margin: auto 0 9%; text-align: center;
-  font-size: 10px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: hsl(356 92% 70%);
+  font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: hsl(356 92% 70%); /* 13px floor */
 }
 
 /* the breakdown beside the card */

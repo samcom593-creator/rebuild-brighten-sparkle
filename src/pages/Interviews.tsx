@@ -688,7 +688,7 @@ export default function Interviews() {
       />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
-      <aside aria-label="Interview tools" className="order-1 space-y-4 xl:order-2 xl:sticky xl:top-4">
+      <aside aria-label="Interview tools" className="order-1 min-w-0 space-y-4 xl:order-2 xl:sticky xl:top-4">
       {priorityCandidate && tab !== "hired" && tab !== "onboarding" && (
         <section aria-labelledby="priority-candidate" className="overflow-hidden rounded-2xl border border-primary/35 bg-card text-foreground dark:bg-[#0A0A0A] dark:text-white shadow-[0_20px_55px_rgba(0,0,0,0.2)]">
           <div className="p-5">

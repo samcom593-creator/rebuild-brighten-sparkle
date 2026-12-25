@@ -1,4 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const { resolve, join } = vi.hoisted(() => ({ resolve: vi.fn(), join: vi.fn() }));
@@ -7,13 +9,19 @@ vi.mock("@/hooks/usePageTitle", () => ({ usePageTitle: vi.fn() }));
 vi.mock("@/components/ui/email-typo-hint", () => ({ EmailTypoHint: () => null }));
 import ContractJoin from "@/pages/ContractJoin";
 
+// The route lives inside App's QueryShell; the licensed handoff reads the team huddle setting through React Query.
+function WithQueryClient({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   resolve.mockResolvedValue({ data: { ok: true, manager_name: "Fixture Manager" }, error: null });
   join.mockResolvedValue({ data: { ok: true, manager_name: "Fixture Manager", intake_id: "receipt-1", provisioned: false, delivery: "not_configured", comp_pct: 60, redirect_url: "https://mgnagenthub.com/dashboard" }, error: null });
 });
 async function mount() {
-  render(<MemoryRouter initialEntries={["/contract/fixture-manager"]}><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/contract/fixture-manager"]}><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>, { wrapper: WithQueryClient });
   await screen.findByRole("form", { name: "Contracting details" });
 }
 function fill(licensed: boolean) {
@@ -29,7 +37,7 @@ describe("public contracting join receipts", () => {
   it("distinguishes a temporary lookup failure from an invalid link and supports retry", async () => {
     resolve.mockResolvedValueOnce({ data: null, error: "Lookup temporarily unavailable", status: 503 })
       .mockResolvedValueOnce({ data: { ok: true, manager_name: "Fixture Manager" }, error: null, status: 200 });
-    render(<MemoryRouter initialEntries={["/contract/fixture-manager"]}><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/contract/fixture-manager"]}><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>, { wrapper: WithQueryClient });
     expect(await screen.findByRole("alert")).toHaveTextContent("Lookup temporarily unavailable");
     expect(screen.queryByText("This link isn't valid")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry link check" }));
@@ -39,7 +47,7 @@ describe("public contracting join receipts", () => {
 
   it("keeps a confirmed invalid link distinct from a service outage", async () => {
     resolve.mockResolvedValue({ data: { ok: false, error: "NO_SUCH_LINK" }, error: "That link is not valid.", status: 404 });
-    render(<MemoryRouter initialEntries={["/contract/no-manager"]}><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/contract/no-manager"]}><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>, { wrapper: WithQueryClient });
     await screen.findByText("This link isn't valid");
     expect(screen.queryByRole("button", { name: "Retry link check" })).not.toBeInTheDocument();
   });
@@ -48,7 +56,7 @@ describe("public contracting join receipts", () => {
     let finishLookup!: (value: unknown) => void;
     resolve.mockResolvedValueOnce({ data: { ok: true, manager_name: "First Manager" }, error: null, status: 200 })
       .mockImplementationOnce(() => new Promise((r) => { finishLookup = r; }));
-    render(<MemoryRouter initialEntries={["/contract/first-manager"]}><Link to="/contract/second-manager">Open second team</Link><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/contract/first-manager"]}><Link to="/contract/second-manager">Open second team</Link><Routes><Route path="/contract/:slug" element={<ContractJoin />} /></Routes></MemoryRouter>, { wrapper: WithQueryClient });
     await screen.findByRole("form", { name: "Contracting details" });
     fill(true); fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByText("Request receipt: receipt-1");

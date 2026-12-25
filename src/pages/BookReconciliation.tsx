@@ -273,7 +273,7 @@ export default function BookReconciliation() {
         eyebrow="Finance · Book Quality"
         eyebrowIcon={<BookMarked className="h-3 w-3" />}
         title="Book Reconciliation"
-        subtitle="Carrier-direct truth vs internal deal log. Recovery, duplicates, ghost deals, falloff watch, and agent quality — all in one place."
+        subtitle="Carrier-direct truth vs the internal deal log."
         accent="amber"
         actions={
           <div className="flex items-center gap-2">

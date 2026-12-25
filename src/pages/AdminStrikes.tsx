@@ -220,7 +220,7 @@ export default function AdminStrikes() {
         eyebrow="Conduct"
         eyebrowIcon={<Shield className="h-3 w-3" />}
         title="Agent Strikes"
-        subtitle="Issue, track, and resolve conduct strikes. Templates pre-fill the most common scenarios. Strikes are visible to the agent — keep descriptions specific and evidence linked."
+        subtitle="Issue, track and resolve conduct strikes."
         accent="rose"
         actions={
           <div className="flex items-center gap-2">

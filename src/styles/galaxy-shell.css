@@ -103,6 +103,24 @@
 @media (max-width: 639px) {
   /* 8px under the header, the same step as the date chip, the competition bar and the owner banner below it. */
   .galaxy-workspace .apex-content-frame { padding-block: .5rem 1.5rem; }
+  /* A sideways row on a phone fades out at its right edge, so a cut tab reads as "more this way". The end padding
+     keeps the last item clear of the fade once the row is scrolled all the way over. */
+  .galaxy-workspace .galaxy-scroll-fade {
+    padding-inline-end: 1.5rem;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  }
+  /* One phone margin: the frame above owns the 12px side margin (DESIGN.md "Layout"). A page root that adds its own
+     px-3..6, p-4..6 or container padding stacked 12px on 16 to 44px more, so the side margin read 24 to 56px from
+     page to page. On phones those roots give the padding back, and the top padding that doubled the frame's own 8px
+     goes with it. From 640px up the pages keep their own sm: padding. A root that is itself a bordered or filled
+     panel keeps its padding. */
+  .galaxy-workspace .apex-page-slot > :is(.container, [class~="px-3"], [class~="px-4"], [class~="px-5"], [class~="px-6"], [class~="p-4"], [class~="p-5"], [class~="p-6"]):not([class~="border"], [class*="bg-"], [class*="rounded"]) {
+    padding-inline: 0;
+  }
+  .galaxy-workspace .apex-page-slot > :is([class~="pt-3"], [class~="pt-4"], [class~="pt-5"], [class~="pt-6"], [class~="py-4"], [class~="py-5"], [class~="py-6"], [class~="py-8"], [class~="p-4"], [class~="p-5"], [class~="p-6"]):not([class~="border"], [class*="bg-"], [class*="rounded"]) {
+    padding-top: 0;
+  }
   .galaxy-sidebar-nav { scrollbar-gutter: auto; }
 }
 @media (prefers-reduced-motion: reduce) {

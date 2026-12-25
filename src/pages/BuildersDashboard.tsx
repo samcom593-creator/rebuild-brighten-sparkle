@@ -586,7 +586,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
         eyebrow="Recruiting Operating System"
         eyebrowIcon={<Network className="h-3 w-3" />}
         title={modeTitle}
-        subtitle="Builder ranking, licensing pressure, agency-owner qualification, referral links, and downline visibility."
+        subtitle="Builder ranking, licensing pressure, downline."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant={mode === "builders" ? "default" : "outline"} size="sm">

@@ -132,7 +132,7 @@ export default function CallsTodayCockpit() {
         eyebrow="Calls · From Google Calendar"
         eyebrowIcon={<CalendarCheck className="h-3 w-3" />}
         title="Calls today"
-        subtitle="Every event your assistant adds to your calendar shows up here. Tap Start call to open the inbound-leads form pre-filled with the prospect's name and number."
+        subtitle="Events your assistant adds to your calendar."
       />
 
       {/* v6 §31 canonical amber-gradient hero · live data via useQuery.

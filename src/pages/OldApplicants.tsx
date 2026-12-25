@@ -187,8 +187,8 @@ export default function OldApplicants({ kind }: { kind: OldApplicantKind }) {
         title={title}
         subtitle={
           kind === "managers"
-            ? "Manager-track / agency-owner applicants who've gone dormant. Tagged via qualified_role, hiring_scope_at_intake, previous_team_size, or manager_track_flagged_at."
-            : "Licensed applicants who've gone dormant. Recovery lane — call before they re-apply elsewhere."
+            ? "Manager-track applicants who have gone dormant."
+            : "Licensed applicants who have gone dormant."
         }
         accent={kind === "managers" ? "blue" : "emerald"}
       />

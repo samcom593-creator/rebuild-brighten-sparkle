@@ -32,13 +32,13 @@ function Row({ label, detail, value, link }: { label: string; detail?: string | 
     <>
       <dt className="text-foreground">
         {label}
-        {detail ? <span className="block text-xs text-muted-foreground">{detail}</span> : null}
+        {detail ? <span className="block text-[13px] text-muted-foreground">{detail}</span> : null}
         {link ? (
           <a
             href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-2 hover:underline"
+            className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-primary underline-offset-2 hover:underline"
           >
             {link.text} <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
@@ -114,11 +114,11 @@ export function StateLicensingCostsView({ data }: { data: StateLicensingCostsDat
         ) : null}
       </dl>
       {missing.length ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           The {missing.join(" and ")} fee is not published by the state, so it is not in the total.
         </p>
       ) : null}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[13px] text-muted-foreground">
         Course price from Xcel&apos;s partner page.
         {data.asOf ? ` Fees from official state sources as of ${formatAsOf(data.asOf)}.` : " Fees from official state sources."}
       </p>

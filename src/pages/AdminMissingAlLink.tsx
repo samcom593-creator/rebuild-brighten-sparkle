@@ -74,7 +74,7 @@ export default function AdminMissingAlLink() {
         eyebrow="Admin · Data Integrity"
         eyebrowIcon={<Link2 className="h-3 w-3" />}
         title="Missing AgentLink Links"
-        subtitle="Active agents with no AgentLink ID. Linking only attributes historical AgentLink imports. Deals posted in Galaxy don't need it."
+        subtitle="Active agents with no AgentLink ID."
       />
 
       {isLoading && <div className="text-sm text-muted-foreground">Loading…</div>}

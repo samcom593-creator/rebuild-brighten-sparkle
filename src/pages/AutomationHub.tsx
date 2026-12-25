@@ -96,7 +96,7 @@ export default function AutomationHub() {
         eyebrow="Admin · Automation"
         eyebrowIcon={<Zap className="h-3 w-3" />}
         title="Automation Hub"
-        subtitle="Self-running workflows that keep your team on track — leads routing, follow-up nudges, daily reports."
+        subtitle="Workflows that route leads, nudge and report."
         actions={
           <Button variant="outline" size="sm" onClick={fetchAutomations} disabled={loading}>
             <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} /> Refresh

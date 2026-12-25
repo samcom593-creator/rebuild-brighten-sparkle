@@ -451,7 +451,7 @@ export default function InboxPage() {
         eyebrow="Admin · Inbox"
         eyebrowIcon={<Mail className="h-3 w-3" />}
         title="Inbox"
-        subtitle="Every push, SMS, auto-SMS, and email response from your team and clients in one stream."
+        subtitle="Every push, SMS and email response in one stream."
         actions={
           <>
             <Button

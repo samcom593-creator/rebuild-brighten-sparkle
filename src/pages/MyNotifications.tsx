@@ -19,7 +19,7 @@ function notificationTypeLabel(type: string): string {
 }
 
 export default function MyNotifications() {
-  usePageTitle("My Notifications · Galaxy");
+  usePageTitle("Notifications · Galaxy");
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -47,9 +47,9 @@ export default function MyNotifications() {
     <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-4">
       <PageHeader
         accent="primary"
-        eyebrow="Notifications"
+        eyebrow="For you"
         eyebrowIcon={<Bell className="h-3 w-3" />}
-        title="My Notifications"
+        title="Notifications"
         subtitle={
           isError ? "Inbox unavailable" : unreadCount > 0
             ? `${data?.length ?? 0} total · ${unreadCount} unread`

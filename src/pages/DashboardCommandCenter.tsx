@@ -615,7 +615,7 @@ export default function DashboardCommandCenter() {
             eyebrow="Admin · Command"
             eyebrowIcon={<Crown className="h-3 w-3" />}
             title="Command Center"
-            subtitle="Full agency control. Every metric live, every agent within reach, zero spreadsheets."
+            subtitle="Every metric live, every agent within reach."
             actions={
               <>
                 <HiddenCardsManager catalog={HIDEABLE_CARDS} />

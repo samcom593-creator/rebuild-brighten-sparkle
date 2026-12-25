@@ -159,7 +159,8 @@ const snap = await one("select * from public.keep_scoreboard_snapshots where coh
 assert.equal(snap.hires, 8);
 assert.equal(snap.desk_waiting_24h, 2, "the snapshot carries the help columns the owner screen shows");
 
-// Acknowledgment: one in-app notice to the person who filed, with a weekday answer time.
+// Acknowledgment: one in-app notice to the person who filed. answer_by is an internal weekday target and
+// is never shown to the person who filed it.
 const fresh = await one("select id, answer_by, resolved_by_rule from public.support_requests where subject = 'Fresh question'");
 const due = await one("select galaxy_operations.help_answer_by(now()) d");
 assert.equal(String(fresh.answer_by), String(due.d));
@@ -168,7 +169,8 @@ const notices = await all("select * from public.notifications where user_id = $1
 assert.equal(notices.length, 1);
 assert.equal(notices[0].type, "support_request_received");
 assert.equal(notices[0].link, "/dashboard/help?tab=desk");
-assert.match(notices[0].body, /^Got it\. Our team has your request and will answer by [A-Z][a-z]+day, [A-Z][a-z]{2} \d{1,2}\. You will see the answer in Help, under Support Desk\.$/);
+assert.equal(notices[0].body, "Got it. Our team has your request. While you wait, keep going with your next step on Home. You will see the answer in Help, under Support Desk.");
+assert.equal(notices[0].metadata.answer_by, undefined, "no answer time reaches the person who filed");
 assert.equal(notices[0].metadata.support_request_id, fresh.id);
 const weekdays = await all(`select to_char(galaxy_operations.help_answer_by(t) at time zone 'America/Phoenix', 'Dy YYYY-MM-DD HH24:MI') d
   from unnest(array[timestamptz '2026-12-24 09:00 America/Phoenix', '2026-12-25 16:59 America/Phoenix', '2026-12-26 12:00 America/Phoenix',

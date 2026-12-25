@@ -87,8 +87,7 @@ describe("answer desk", () => {
   it("agents read plain words", () => {
     const agentCopy = [
       "We got your request",
-      "Got it. Our team has your request and will answer by ",
-      ". You will see the answer in Help, under Support Desk.",
+      "Got it. Our team has your request. While you wait, keep going with your next step on Home. You will see the answer in Help, under Support Desk.",
       "Your dialer seat is on",
       "Your dialer seat is on. Open Galaxy Dialer from the menu.",
     ];
@@ -97,5 +96,7 @@ describe("answer desk", () => {
       expect(line).not.toMatch(/[\u2013\u2014]|ready ?mode|inactive|income|commission/i);
     }
     expect(sql).not.toMatch(/[\u2013\u2014]/);
+    // A time that depends on a person answering is never promised to a hire (MP-316).
+    expect(fn("galaxy_operations.help_request_acknowledge")).not.toMatch(/answer by|answer_by at time zone|to_char/i);
   });
 });

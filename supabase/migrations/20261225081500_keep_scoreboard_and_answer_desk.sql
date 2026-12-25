@@ -21,9 +21,12 @@
 -- 80 hires, each an index lookup in small tables.
 --
 -- ANSWER DESK, inside support_requests (no second ticket system)
---  1. Acknowledge. Every new request gets answer_by (5 PM Phoenix on the next weekday) and one in-app
---     notification to the person who filed it. Nothing turns a public.notifications row into an email, text
---     or push: the table has no triggers and its live readers only check for duplicates.
+--  1. Acknowledge. Every new request gets one in-app notification to the person who filed it, saying who
+--     has it. It names no answer time: a time that depends on a person answering is never promised to a hire
+--     (MP-316). answer_by (5 PM Phoenix on the next weekday) is an internal target for the owner's
+--     past-target count only and is never shown to the person who filed it. Nothing turns a
+--     public.notifications row into an email, text or push: the table has no triggers and its live readers
+--     only check for duplicates.
 --  2. Clear what a rule can. Every 15 minutes an open 'Get a Dialer' request is resolved when the checks
 --     behind the owner's "Already enabled" seat action all pass and dialer_seat_eval() shows the seat on with
 --     no block. This function updates the request itself (galaxy_seat_requests is left alone), writes a note
@@ -40,7 +43,7 @@ alter table public.support_requests
   add column if not exists answer_by timestamptz,
   add column if not exists resolved_by_rule text;
 comment on column public.support_requests.answer_by is
-  'The answer time promised to the person who filed it: 5 PM Phoenix on the next weekday. Set on insert.';
+  'Internal answer target: 5 PM Phoenix on the next weekday. Set on insert. Never shown to the person who filed it.';
 comment on column public.support_requests.resolved_by_rule is
   'Set when a rule, not a person, resolved the request (dialer_seat_on).';
 
@@ -260,11 +263,9 @@ begin
   begin
     insert into public.notifications (user_id, title, body, type, priority, link, metadata)
     values (new.created_by, 'We got your request',
-            'Got it. Our team has your request and will answer by '
-              || to_char(new.answer_by at time zone 'America/Phoenix', 'FMDay, Mon FMDD')
-              || '. You will see the answer in Help, under Support Desk.',
+            'Got it. Our team has your request. While you wait, keep going with your next step on Home. You will see the answer in Help, under Support Desk.',
             'support_request_received', 'normal', '/dashboard/help?tab=desk',
-            jsonb_build_object('support_request_id', new.id, 'answer_by', new.answer_by));
+            jsonb_build_object('support_request_id', new.id));
   exception when others then
     raise warning 'help request % acknowledgment skipped: %', new.id, sqlerrm;
   end;

@@ -52,7 +52,7 @@ export function AgentDayPlan({ waiting, pos, refresh, refreshing }: { waiting: L
       <div aria-hidden className="pointer-events-none absolute -right-12 -top-20 -z-10 size-72 rounded-full border-[36px] border-red-500/10" />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-[.16em]">
         <span className="inline-flex items-center gap-2 text-red-800 dark:text-red-200"><Crosshair className="size-4" aria-hidden />Hold the standard</span>
-        <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">{waiting.toCall} ready · {waiting.callbacks} due
+        <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">{waiting.toCall || waiting.callbacks ? `${waiting.toCall} ready · ${waiting.callbacks} due` : null}
           {refresh && <button type="button" className="min-h-11 px-1 text-xs font-semibold tracking-normal text-foreground/90 underline" disabled={refreshing || feed.isFetching}
             onClick={() => { refresh(); void feed.refetch(); }}>{refreshing || feed.isFetching ? "Updating…" : "Refresh plan"}</button>}
         </span>

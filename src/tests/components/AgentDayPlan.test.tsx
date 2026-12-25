@@ -134,3 +134,14 @@ describe("earned beats on the day plan (only from the goals already loaded)", ()
     });
   });
 });
+
+describe("the day plan header", () => {
+  it("drops the ready and due counter when both are zero, and keeps it otherwise", () => {
+    const view = render(<MemoryRouter><AgentDayPlan waiting={empty} pos={0} /></MemoryRouter>);
+    expect(view.container.textContent).not.toMatch(/0 ready/);
+    view.unmount();
+    render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+    expect(screen.getByText(/5 ready · 2 due/)).toBeInTheDocument();
+  });
+});
+

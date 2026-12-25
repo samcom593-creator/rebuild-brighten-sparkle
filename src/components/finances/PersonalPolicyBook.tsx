@@ -148,9 +148,9 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map(metric => <div key={metric.label} className="min-w-0 rounded-xl border-2 border-border bg-card p-3 sm:p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">{metric.label}</p>
+          <p className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">{metric.label}</p>
           <p className={`galaxy-stat mt-2 break-words text-2xl font-black italic tabular-nums sm:mt-3 sm:text-4xl ${metric.color}`}>{metric.value}</p>
-          <p className="mt-2 text-xs text-muted-foreground sm:mt-3 sm:text-sm">{metric.detail}</p>
+          <p className="mt-2 text-[13px] text-muted-foreground sm:mt-3 sm:text-sm">{metric.detail}</p>
         </div>)}
       </div>
       <PolicyFinancialEvidence book={book} />

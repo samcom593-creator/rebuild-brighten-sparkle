@@ -106,7 +106,7 @@
 .who-sold__pos { text-align: center; font-size: 0.8125rem; font-weight: 800; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
 .who-sold__who { min-width: 0; }
 .who-sold__name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.45rem; overflow-wrap: anywhere; font-size: 0.9375rem; font-weight: 700; color: hsl(var(--foreground)); }
-.who-sold__you { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: hsl(var(--primary)); }
+.who-sold__you { font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: hsl(var(--primary)); }
 .who-sold__bar { display: block; height: 0.6rem; overflow: hidden; border-radius: 999px; background: hsl(356 75% 62% / 0.08); }
 .who-sold__bar > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, hsl(var(--tone-good) / 0.65), hsl(var(--tone-good))); box-shadow: 0 0 12px hsl(var(--tone-good) / 0.5); transform-origin: left; animation: who-sold-grow 0.6s cubic-bezier(0.2, 0.9, 0.2, 1) both; }
 .who-sold__override { text-align: right; font-size: 0.9375rem; font-weight: 600; color: hsl(var(--foreground) / 0.9); font-variant-numeric: tabular-nums; }

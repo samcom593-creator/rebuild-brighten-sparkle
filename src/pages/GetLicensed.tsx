@@ -433,7 +433,7 @@ export default function GetLicensed() {
                 href={LICENSING_DOCUMENT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-6 items-center justify-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Download className="h-3 w-3" />
                 Or download a copy

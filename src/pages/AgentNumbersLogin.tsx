@@ -176,7 +176,9 @@ export default function AgentNumbersLogin() {
     } catch (error: any) {
       console.error("Login error:", error);
       if (error.message.includes("Invalid login")) {
-        toast.error("Wrong password. Try 123456 if this is your first time, or tap 'Forgot password?'");
+        // MP-316: there is no default password. Accounts are created with a random one nobody is told
+        // (supabase/functions/add-agent), so a first-time agent gets in by setting their own from the reset email.
+        toast.error("Wrong password. First time signing in? Tap 'Forgot password?' and we will email you a link to set one.");
       } else {
         toast.error(error.message || "Failed to sign in");
       }
@@ -411,7 +413,10 @@ export default function AgentNumbersLogin() {
                     {email}
                   </div>
                   <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-sm text-center text-amber-600 dark:text-amber-400">
-                    💡 First time? Your default password is <strong>123456</strong>
+                    First time signing in and never set a password?{" "}
+                    <button type="button" onClick={handleForgotPassword} disabled={isLoading} className="font-semibold underline">
+                      Email me a link to set one
+                    </button>
                   </div>
 
                   <div className="space-y-2">

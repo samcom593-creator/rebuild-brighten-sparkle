@@ -6,12 +6,15 @@ import { SlackCompanyHubLink } from "@/components/recruiting/SlackJoinCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/useAuth";
+import { useTeamHuddle } from "@/hooks/useTeamHuddle";
 import { supabase } from "@/integrations/supabase/client";
+import { teamHuddleSentence } from "@/lib/teamHuddle";
 
 const ESTABLISHED_STAGES = new Set(["live", "producing", "evaluated"]);
 
 export function JoinYourTeam({ agentId }: { agentId?: string } = {}) {
   const { user } = useAuth();
+  const { huddle } = useTeamHuddle();
   const { data } = useQuery({
     queryKey: ["join-your-team", user?.id, agentId],
     enabled: Boolean(user?.id),
@@ -47,7 +50,7 @@ export function JoinYourTeam({ agentId }: { agentId?: string } = {}) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">Training and team access</p>
           <p className="text-xs text-muted-foreground">
-            Every Monday at 10:00 AM Central: team meeting, live as a huddle in Slack #general. Camera on, every week. Use Discord for training sessions and Slack for everything written.
+            {teamHuddleSentence(huddle)} Use Discord for training sessions and Slack for everything written.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 sm:ml-auto">

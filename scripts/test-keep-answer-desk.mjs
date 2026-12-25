@@ -127,6 +127,10 @@ assert.equal(total.present_14d, 6, "hire 6 trained 8 days ago and hire 7 signed 
 assert.deepEqual([total.kept_7d, total.kept_7d_of], [6, 7], "kept at 7 counts only hires at least 7 days old; hire 2 left in week one");
 assert.deepEqual([total.kept_14d, total.kept_14d_of], [3, 6], "hires 1, 3 and 8 were present after day 14");
 assert.deepEqual([total.kept_30d, total.kept_30d_of], [1, 2]);
+// The session ruler (auth.sessions only), the one the MP-316 targets use: hires 1, 2 and 8 have sessions.
+assert.deepEqual([total.session_ever_seen, total.session_present_14d], [3, 2], "only sessions count on the session ruler");
+assert.deepEqual([total.session_kept_7d, total.session_kept_14d, total.session_kept_30d], [2, 2, 1],
+  "hire 1 (day 38) and hire 8 (day 19) kept; hire 2's last session was day 5; dials, deals, training and sign-ins do not count");
 assert.deepEqual([total.in_slack, total.seat_on, total.called_7d, total.first_deal], [1, 1, 1, 1]);
 assert.deepEqual([total.open_help_hires, total.open_help_requests], [3, 3], "hires 2, 3 and 4 each have one open request");
 assert.equal(total.help_waiting_24h, 1, "only hire 2's request waited 24 hours with nobody assigned");
@@ -158,6 +162,7 @@ assert.equal((await one("select galaxy_operations.keep_scoreboard_snapshot() n")
 const snap = await one("select * from public.keep_scoreboard_snapshots where cohort = 'all'");
 assert.equal(snap.hires, 8);
 assert.equal(snap.desk_waiting_24h, 2, "the snapshot carries the help columns the owner screen shows");
+assert.deepEqual([snap.session_kept_7d, snap.session_kept_14d, snap.session_kept_30d], [2, 2, 1], "the snapshot carries the session ruler");
 
 // Acknowledgment: one in-app notice to the person who filed. answer_by is an internal weekday target and
 // is never shown to the person who filed it.

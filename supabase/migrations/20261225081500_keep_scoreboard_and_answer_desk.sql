@@ -10,10 +10,13 @@
 -- Kept at day N = present on or after day N from hire, counted only for hires at least N days old.
 -- Measured on production 2026-12-25 01:00 Phoenix, 79 hires: with sessions alone the MP-316 baseline
 -- reproduces exactly (ever seen 71, kept 22/71, 13/64, 4/26); with every signal above it reads 76 and
--- 25/71, 15/64, 5/26. The daily snapshot, starting with the one this migration takes, is the comparison.
+-- 25/71, 15/64, 5/26. Both rulers are kept and never mixed. The session ruler (session_* columns: a
+-- workspace session in auth.sessions only) is the one the MP-316 targets and the 2026-12-25 baseline use.
+-- The every-signal ruler (ever_seen, present_*, kept_*) is a second ruler whose baseline is its own first
+-- snapshot. The daily snapshot, starting with the one this migration takes, is the comparison.
 -- The help columns carry the desk's open work: requests open more than 24 hours with nobody assigned
 -- (count and the oldest one's age in hours) for each cohort's hires, and on the 'all' row the same for the
--- whole desk plus requests past the answer time they were promised. The owner screen reads the snapshot.
+-- whole desk plus requests past their internal answer target. The owner screen reads the snapshot.
 -- Agency-wide numbers are owner-only: public.keep_scoreboard() refuses anyone but is_sam(),
 -- v_keep_scoreboard is a security_invoker view over it, and snapshot rows are readable by is_sam() only.
 -- A function-level statement_timeout was probed on production (PostgreSQL 17.6, 300ms limit around a 1.2s
@@ -73,15 +76,17 @@ create or replace function galaxy_operations.keep_scoreboard_compute()
 returns table (
   cohort text, hires integer, licensed integer, ever_seen integer, present_7d integer, present_14d integer,
   kept_7d integer, kept_7d_of integer, kept_14d integer, kept_14d_of integer, kept_30d integer, kept_30d_of integer,
+  session_ever_seen integer, session_present_14d integer,
+  session_kept_7d integer, session_kept_14d integer, session_kept_30d integer,
   in_slack integer, seat_on integer, called_7d integer, first_deal integer,
   open_help_hires integer, open_help_requests integer, help_waiting_24h integer, help_waiting_oldest_hours integer,
   desk_waiting_24h integer, desk_waiting_oldest_hours integer, desk_past_promise integer, measured_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   with h as (
     select k.agent_id, k.hired_at, k.cohort, k.licensed, k.slack_joined_at, k.first_deal_at, d.last_dial,
+      ss.last_session_at,
       greatest(
-        (select max(greatest(s.created_at, s.updated_at, s.refreshed_at at time zone 'UTC'))
-           from auth.sessions s where s.user_id = k.user_id),
+        ss.last_session_at,
         (select u.last_sign_in_at from auth.users u where u.id = k.user_id),
         d.last_dial,
         (select max(x.posted_at) from public.deals x
@@ -94,6 +99,10 @@ language sql stable security definer set search_path = '' as $$
       exists (select from public.dialer_agent_logins l where l.user_id = k.user_id and l.active) as seat_is_on,
       r.open_help, r.waiting, r.oldest_waiting
     from galaxy_operations.v_keep_hires k
+    left join lateral (
+      select max(greatest(s.created_at, s.updated_at, s.refreshed_at at time zone 'UTC')) as last_session_at
+      from auth.sessions s where s.user_id = k.user_id
+    ) ss on true
     left join lateral (
       select max(c.created_at) as last_dial
       from public.dialer_agent_logins l
@@ -123,6 +132,14 @@ language sql stable security definer set search_path = '' as $$
          (count(*) filter (where h.hired_at <= now() - interval '30 days'
                              and h.last_present_at >= h.hired_at + interval '30 days'))::integer,
          (count(*) filter (where h.hired_at <= now() - interval '30 days'))::integer,
+         (count(*) filter (where h.last_session_at is not null))::integer,
+         (count(*) filter (where h.last_session_at >= now() - interval '14 days'))::integer,
+         (count(*) filter (where h.hired_at <= now() - interval '7 days'
+                             and h.last_session_at >= h.hired_at + interval '7 days'))::integer,
+         (count(*) filter (where h.hired_at <= now() - interval '14 days'
+                             and h.last_session_at >= h.hired_at + interval '14 days'))::integer,
+         (count(*) filter (where h.hired_at <= now() - interval '30 days'
+                             and h.last_session_at >= h.hired_at + interval '30 days'))::integer,
          (count(*) filter (where h.slack_joined_at is not null))::integer,
          (count(*) filter (where h.seat_is_on))::integer,
          (count(*) filter (where h.last_dial >= now() - interval '7 days'))::integer,
@@ -153,6 +170,8 @@ create or replace function public.keep_scoreboard()
 returns table (
   cohort text, hires integer, licensed integer, ever_seen integer, present_7d integer, present_14d integer,
   kept_7d integer, kept_7d_of integer, kept_14d integer, kept_14d_of integer, kept_30d integer, kept_30d_of integer,
+  session_ever_seen integer, session_present_14d integer,
+  session_kept_7d integer, session_kept_14d integer, session_kept_30d integer,
   in_slack integer, seat_on integer, called_7d integer, first_deal integer,
   open_help_hires integer, open_help_requests integer, help_waiting_24h integer, help_waiting_oldest_hours integer,
   desk_waiting_24h integer, desk_waiting_oldest_hours integer, desk_past_promise integer, measured_at timestamptz)
@@ -180,6 +199,8 @@ create table if not exists public.keep_scoreboard_snapshots (
   kept_7d integer not null, kept_7d_of integer not null,
   kept_14d integer not null, kept_14d_of integer not null,
   kept_30d integer not null, kept_30d_of integer not null,
+  session_ever_seen integer not null, session_present_14d integer not null,
+  session_kept_7d integer not null, session_kept_14d integer not null, session_kept_30d integer not null,
   in_slack integer not null, seat_on integer not null, called_7d integer not null, first_deal integer not null,
   open_help_hires integer not null, open_help_requests integer not null,
   help_waiting_24h integer not null, help_waiting_oldest_hours integer,
@@ -201,12 +222,14 @@ returns integer language plpgsql security definer set search_path = '' as $$
 declare v_rows integer;
 begin
   insert into public.keep_scoreboard_snapshots (snapshot_on, cohort, hires, licensed, ever_seen, present_7d,
-    present_14d, kept_7d, kept_7d_of, kept_14d, kept_14d_of, kept_30d, kept_30d_of, in_slack, seat_on, called_7d,
-    first_deal, open_help_hires, open_help_requests, help_waiting_24h, help_waiting_oldest_hours,
+    present_14d, kept_7d, kept_7d_of, kept_14d, kept_14d_of, kept_30d, kept_30d_of,
+    session_ever_seen, session_present_14d, session_kept_7d, session_kept_14d, session_kept_30d,
+    in_slack, seat_on, called_7d, first_deal, open_help_hires, open_help_requests, help_waiting_24h, help_waiting_oldest_hours,
     desk_waiting_24h, desk_waiting_oldest_hours, desk_past_promise, measured_at)
   select (now() at time zone 'America/Phoenix')::date, c.cohort, c.hires, c.licensed, c.ever_seen, c.present_7d,
-    c.present_14d, c.kept_7d, c.kept_7d_of, c.kept_14d, c.kept_14d_of, c.kept_30d, c.kept_30d_of, c.in_slack,
-    c.seat_on, c.called_7d, c.first_deal, c.open_help_hires, c.open_help_requests, c.help_waiting_24h,
+    c.present_14d, c.kept_7d, c.kept_7d_of, c.kept_14d, c.kept_14d_of, c.kept_30d, c.kept_30d_of,
+    c.session_ever_seen, c.session_present_14d, c.session_kept_7d, c.session_kept_14d, c.session_kept_30d,
+    c.in_slack, c.seat_on, c.called_7d, c.first_deal, c.open_help_hires, c.open_help_requests, c.help_waiting_24h,
     c.help_waiting_oldest_hours, c.desk_waiting_24h, c.desk_waiting_oldest_hours, c.desk_past_promise, c.measured_at
   from galaxy_operations.keep_scoreboard_compute() c
   on conflict (snapshot_on, cohort) do nothing;

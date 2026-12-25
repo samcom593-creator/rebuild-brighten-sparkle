@@ -132,8 +132,8 @@ export default function GalaxyDialerAnalytics() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={hours} margin={{ top: 8, right: 8, left: -16, bottom: 0 }} barGap={1}>
                     <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: "rgba(255,255,255,0.06)" }} contentStyle={{ background: "#0b0b0b", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 8, color: "#fff" }} labelStyle={{ color: "#fff" }} />
                     <Bar dataKey="base" name="Normal day" fill={WHITE} isAnimationActive={false} radius={[3, 3, 0, 0]} />
                     <Bar dataKey="today" name="Today" fill={RED} isAnimationActive={false} radius={[3, 3, 0, 0]} />
@@ -149,9 +149,9 @@ export default function GalaxyDialerAnalytics() {
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={byDay} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
-                    <YAxis yAxisId="dials" tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
-                    <YAxis yAxisId="deals" orientation="right" tick={{ fontSize: 11, fill: GREEN }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="dials" tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="deals" orientation="right" tick={{ fontSize: 13, fill: GREEN }} axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip cursor={{ fill: "rgba(255,255,255,0.06)" }} contentStyle={{ background: "#0b0b0b", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 8, color: "#fff" }} labelStyle={{ color: "#fff" }} formatter={(v: number, name: string) => (name === "AP" ? money(v) : v.toLocaleString())} />
                     <Bar yAxisId="dials" dataKey="dials" name="Dials" fill={RED} isAnimationActive={false} radius={[3, 3, 0, 0]} />
                     <Line yAxisId="deals" type="monotone" dataKey="deals" name="Deals" stroke={GREEN} strokeWidth={3} dot={{ r: 3, fill: GREEN }} isAnimationActive={false} />

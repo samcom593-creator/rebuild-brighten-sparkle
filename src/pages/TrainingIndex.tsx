@@ -146,7 +146,7 @@ export default function TrainingIndex() {
           </div>
 
           <div className="flex items-center gap-2 mb-3">
-            <Badge variant="outline" className="text-xs">
+            <Badge variant="outline" className="text-[13px]">
               <Sparkles className="h-3 w-3 mr-1" />
               For licensed agents
             </Badge>
@@ -177,7 +177,7 @@ export default function TrainingIndex() {
                   <div className="w-12 h-12 rounded-lg bg-primary/15 flex items-center justify-center">
                     <Icon className="h-6 w-6 text-primary" />
                   </div>
-                  <Badge variant="secondary" className="text-[11px]">
+                  <Badge variant="secondary" className="text-[13px]">
                     {dest.badge}
                   </Badge>
                 </div>
@@ -232,7 +232,7 @@ export default function TrainingIndex() {
                     <Icon className="h-4 w-4 text-primary" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs uppercase tracking-wide text-primary/90 mb-1">
+                    <div className="text-[13px] uppercase tracking-wide text-primary/90 mb-1">
                       {pick.kind}
                     </div>
                     <h4 className="font-semibold text-sm">{pick.title}</h4>
@@ -265,7 +265,7 @@ export default function TrainingIndex() {
           </div>
         </GlassCard>
 
-        <p className="text-center text-xs text-muted-foreground mt-8">
+        <p className="text-center text-[13px] text-muted-foreground mt-8">
           Galaxy Financial · Internal agent resources · Confidential — do
           not distribute.
         </p>

@@ -181,6 +181,7 @@ function QuickAssignPanel({ managers, unassignedCount, onAssign }: {
             value={count}
             onChange={e => setCount(Math.min(parseInt(e.target.value) || 1, unassignedCount))}
             className="w-20 h-8 text-xs text-center"
+            aria-label="Custom number of leads to send"
             placeholder="Custom"
           />
           <Button
@@ -780,6 +781,7 @@ export default function DashboardAgedLeads() {
         <div className="relative flex-1 w-full">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
+            aria-label="Search aged leads"
             placeholder="Search name, phone, email, Instagram..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -1048,6 +1050,7 @@ export default function DashboardAgedLeads() {
                     <div className="flex items-start gap-2 mb-3">
                       <div onClick={e => e.stopPropagation()}>
                         <Checkbox
+                          aria-label={`Select ${lead.firstName} ${lead.lastName || ""}`.trim()}
                           checked={selectedIds.has(lead.id)}
                           onCheckedChange={(checked) => {
                             const next = new Set(selectedIds);
@@ -1109,23 +1112,23 @@ export default function DashboardAgedLeads() {
                       </div>
                       <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
                         {lead.phone && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7" asChild title="Call">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" asChild title="Call" aria-label={`Call ${lead.firstName} ${lead.lastName || ""}`.trim()}>
                             <a href={phoneHref(lead.phone) ?? `tel:${lead.phone}`} {...contactLinkProps(phoneHref(lead.phone))}><PhoneCall className="h-3.5 w-3.5 text-emerald-400" /></a>
                           </Button>
                         )}
                         {lead.phone && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7" asChild title="Text">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" asChild title="Text" aria-label={`Text ${lead.firstName} ${lead.lastName || ""}`.trim()}>
                             <a href={smsHref(lead.phone) ?? `sms:${lead.phone}`} {...contactLinkProps(smsHref(lead.phone))}><MessageSquare className="h-3.5 w-3.5 text-info" /></a>
                           </Button>
                         )}
                         {lead.email && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7" asChild title="Email">
+                          <Button variant="ghost" size="icon" className="h-7 w-7" asChild title="Email" aria-label={`Email ${lead.firstName} ${lead.lastName || ""}`.trim()}>
                             <a href={`mailto:${lead.email}`}><Mail className="h-3.5 w-3.5 text-amber-400" /></a>
                           </Button>
                         )}
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" aria-label={`More actions for ${lead.firstName} ${lead.lastName || ""}`.trim()}>
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>

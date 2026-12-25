@@ -79,7 +79,7 @@ export function NextStepStuckPool({ ownerUserId, limit = 8, heading, subheading 
         </div>
 
         <ul className="divide-y divide-border/60">
-          {data.map((row) => {
+          {data.map((row, rowIndex) => {
             const sev = SEVERITY_TONE[row.severity ?? "unknown"] ?? SEVERITY_TONE.unknown;
             const fullName = [row.first_name, row.last_name].filter(Boolean).join(" ").trim() || "—";
             const daysLabel =
@@ -87,7 +87,8 @@ export function NextStepStuckPool({ ownerUserId, limit = 8, heading, subheading 
                 ? `${Math.round(row.days_in_stage)}d`
                 : `${row.days_in_stage.toFixed(1)}d`;
             return (
-              <li key={row.application_id} className="py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+              // Agents in the pool have no application_id, so the key falls back to the agent and then the row's place.
+              <li key={`${row.application_id ?? row.agent_id ?? "row"}:${rowIndex}`} className="py-3 flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <Badge variant="outline" className={cn("font-mono text-[11px] uppercase shrink-0", sev.chip)}>
                     {row.severity ?? "—"}

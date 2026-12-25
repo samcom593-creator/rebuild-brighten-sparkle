@@ -101,7 +101,8 @@
   .galaxy-nav-group-trigger:active { transform: scale(0.99); }
 }
 @media (max-width: 639px) {
-  .galaxy-workspace .apex-content-frame { padding-block: 1rem 1.5rem; }
+  /* 8px under the header, the same step as the date chip, the competition bar and the owner banner below it. */
+  .galaxy-workspace .apex-content-frame { padding-block: .5rem 1.5rem; }
   .galaxy-sidebar-nav { scrollbar-gutter: auto; }
 }
 @media (prefers-reduced-motion: reduce) {

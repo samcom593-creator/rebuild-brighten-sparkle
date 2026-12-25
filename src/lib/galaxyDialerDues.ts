@@ -78,6 +78,7 @@ export function stopText(reason: string | null | undefined): string {
     case "unpaid": return "This week's dues were not verified in time.";
     case "first_week_no_sale": return "3 dialing days in a row with no sale in your first week.";
     case "seven_days_no_sale": return "7 dialing days with no sale.";
+    case "no_sale_yesterday": return "A dialing day with no sale after your first 20 days. Your next posted sale turns it back on.";
     default: return "Sam switched your seat off.";
   }
 }

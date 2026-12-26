@@ -221,6 +221,7 @@ jobs:
           node scripts/tests/free-sales-course.mjs "$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js"
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-owner-daily-standard-one-read.mjs
           node scripts/tests/recording-archive.mjs "$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js"
+          PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-signed-out-crash-reports.mjs
           node scripts/tests/galaxy-orientation.mjs "$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js"
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-inactive-recovery-history.mjs
           PGLITE_MODULE="$referral_sql_runtime/node_modules/@electric-sql/pglite/dist/index.js" node scripts/test-deal-coverage-review.mjs

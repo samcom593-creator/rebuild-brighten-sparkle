@@ -216,3 +216,21 @@ describe("on pace for", () => {
     expect(screen.getByText("Best month")).toBeInTheDocument();
   });
 });
+
+describe("protect your money", () => {
+  const extras = (outstanding: number | null) => ({
+    ok: true, chargebacks: { outstanding, outstanding_count: 0, covered: 0, covered_count: 0, read_on: "2026-12-22" },
+    at_risk: { lapse_pending: 0, exposure: 0 }, deals: { pending: 0, at_risk: 0, active: 3, lapsed: 0, pending_ap: 0 },
+  });
+  const show = (outstanding: number | null) =>
+    render(<MemoryRouter><MoneyBoardView data={board({}, AGENT_ROWS)} extras={extras(outstanding)} /></MemoryRouter>);
+
+  it("shows what the agent owes Ethos with the date, and never Clear without a figure", () => {
+    const first = show(922.74);
+    expect(page()).toContain("You owe Ethos this as of Dec 22");
+    first.unmount();
+    show(null);
+    expect(screen.getByText("Chargeback balance").closest(".money-tile")?.textContent).toMatch(/—.*Ethos lists no chargeback balance/);
+    expect(page()).not.toMatch(/Clear as of/);
+  });
+});

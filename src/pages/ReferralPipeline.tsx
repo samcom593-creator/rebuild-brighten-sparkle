@@ -17,6 +17,7 @@ import {
 import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
 import { PageHeader } from "@/components/ui/page-header";
 import { toast } from "sonner";
+import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
 import { format } from "date-fns";
 
 interface ReferralRow {
@@ -232,10 +233,24 @@ export default function ReferralPipeline() {
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground truncate">
-                    From {r.referrer_name ?? "?"} · {r.referred_email ?? r.referred_phone ?? "no contact"} ·
+                    From {r.referrer_name ?? "?"} ·
                     {" "}
                     {r.days_since_submitted != null ? `${Math.max(0, Math.floor(r.days_since_submitted))}d ago` : ""}
                     {r.next_action ? ` · next: ${r.next_action}` : ""}
+                  </div>
+                  {/* The number first: these people were promised a call. An email used to hide it. */}
+                  <div className="flex flex-wrap items-center gap-x-4 text-sm">
+                    {phoneHref(r.referred_phone) ? (
+                      <a href={phoneHref(r.referred_phone)!} {...contactLinkProps(phoneHref(r.referred_phone))} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+                        {formatPhoneDisplay(r.referred_phone)}
+                      </a>
+                    ) : null}
+                    {r.referred_email ? (
+                      <a href={`mailto:${r.referred_email}`} className="inline-flex min-h-11 items-center break-all text-muted-foreground underline underline-offset-4">
+                        {r.referred_email}
+                      </a>
+                    ) : null}
+                    {!phoneHref(r.referred_phone) && !r.referred_email ? <span className="text-muted-foreground">No contact details</span> : null}
                   </div>
                 </div>
                 <DropdownMenu>

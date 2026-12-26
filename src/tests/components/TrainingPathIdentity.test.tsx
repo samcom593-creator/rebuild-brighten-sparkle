@@ -24,6 +24,13 @@ describe("training path identity", () => {
   it("does not show zero progress when account identity is ambiguous", async () => {
     mock.status = "ambiguous"; setup(); await screen.findByText("Your training account needs review");
     expect(mock.filters.some(([table]) => table === "onboarding_progress")).toBe(false);
+    expect(screen.getByRole("link", { name: "Send a help request" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=training-account");
+    expect(document.body.textContent).not.toMatch(/ask your manager/i);
+  });
+  it("gives a failed account check a retry and a help request", async () => {
+    mock.status = "error"; setup(); await screen.findByText("Couldn't load your training path");
+    expect(screen.getByRole("button", { name: /Retry/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Send a help request" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=training-account");
   });
   it("reports failed progress rather than rendering a completion count", async () => {
     mock.progressError = true; setup(); await screen.findByText("Couldn't load your training path");
@@ -34,5 +41,6 @@ describe("training path identity", () => {
     expect(screen.getByText("Your saved history has not been reset.")).toBeInTheDocument();
     expect(mock.filters.some(([table]) => table === "onboarding_progress")).toBe(false);
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Send a help request" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=training-account");
   });
 });

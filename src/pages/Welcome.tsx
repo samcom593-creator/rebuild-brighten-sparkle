@@ -1,20 +1,24 @@
 import { Link } from "react-router-dom";
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { useTeamHuddle } from "@/hooks/useTeamHuddle";
 import { ONBOARDING_VIDEO, rememberOnboardingVideoWatched } from "@/lib/onboardingMedia";
+import { teamHuddleSentence } from "@/lib/teamHuddle";
 
 /**
  * Sam, 2026-12-09: the onboarding video replaces the onboarding call. Every post-hire email and the old
  * booking address land here. One video, then the three things to do today.
  */
-const TODAY = [
+const FIRST_STEPS = [
   { title: "Sign in and add your photo", body: "Agents with a photo are in the running for the daily Agent Spotlight. One agent goes in front of the whole team every day." },
-  { title: "Join Slack and Discord", body: "#announcements is the official feed. #general is where the team talks. Meetings and live dials run in the Discord voice rooms. Your invites are in your welcome email." },
-  { title: "Be in the Meeting room Monday", body: "10:00 AM Central (11 Eastern, 9 Phoenix) on Discord. Be early." },
+  { title: "Join Slack and Discord", body: "#announcements is the official feed. #general is where the team talks. Live dials run in the Discord voice rooms. Your invites are in your welcome email." },
 ] as const;
 
 export default function Welcome() {
   usePageTitle("Your onboarding · Galaxy Financial");
+  // MP-316: the huddle line comes from the one setting (src/lib/teamHuddle.ts), in the reader's own time zone.
+  const { huddle } = useTeamHuddle();
+  const TODAY = [...FIRST_STEPS, { title: "Be in the team huddle", body: `${teamHuddleSentence(huddle)} Be early.` }];
   return (
     <main className="mx-auto min-h-screen max-w-4xl px-3 pb-12 sm:px-6">
       <header className="flex min-h-20 items-center border-b border-border">

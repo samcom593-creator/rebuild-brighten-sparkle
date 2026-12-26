@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SupportDesk } from "@/components/support/SupportDesk";
+import { helpRequestPrefill } from "@/lib/helpRequest";
 
 const { rpc, auth } = vi.hoisted(() => ({ rpc: vi.fn(), auth: { isAdmin: false } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
@@ -104,5 +105,42 @@ describe("Lead pack support handoff", () => {
     showDesk(true);
     expect(await screen.findByText("The A pack is available.")).toBeInTheDocument();
     expect(screen.queryByText("Reply to requester")).toBeNull();
+  });
+});
+
+describe("Help request links (MP-316)", () => {
+  beforeEach(() => {
+    auth.isAdmin = false;
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: [], error: null });
+  });
+
+  function showPrefilled(prefill: { category: string; subject: string } | null) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(<QueryClientProvider client={client}><SupportDesk prefill={prefill} /></QueryClientProvider>);
+  }
+
+  it("opens the form with the area and subject the link named, and sends them on the same tracked queue", async () => {
+    const user = userEvent.setup();
+    showPrefilled(helpRequestPrefill("quiz-reset"));
+    expect(screen.getByLabelText("What do you need?")).toHaveValue("Please reset my quiz so I can retake it");
+    await user.type(screen.getByLabelText("What happened?"), "Module 3, out of tries.");
+    await user.click(screen.getByRole("button", { name: "Send tracked request" }));
+    expect(rpc).toHaveBeenCalledWith("apex_submit_support_request", {
+      p_category: "licensing_training",
+      p_subject: "Please reset my quiz so I can retake it",
+      p_details: "Module 3, out of tries.",
+      p_priority: "normal",
+    });
+  });
+
+  it("ignores an area Support Desk does not offer", async () => {
+    const user = userEvent.setup();
+    showPrefilled({ category: "payroll", subject: "Pay me" });
+    expect(screen.getByLabelText("What do you need?")).toHaveValue("");
+    await user.type(screen.getByLabelText("What do you need?"), "Something else");
+    await user.type(screen.getByLabelText("What happened?"), "Details about it.");
+    await user.click(screen.getByRole("button", { name: "Send tracked request" }));
+    expect(rpc).toHaveBeenCalledWith("apex_submit_support_request", expect.objectContaining({ p_category: "website", p_subject: "Something else" }));
   });
 });

@@ -33,6 +33,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { StateLicensingCosts } from "@/components/landing/StateLicensingCosts";
 import { VideoPlaybackError } from "@/components/media/VideoPlaybackError";
 import { useNativeVideoRecovery } from "@/hooks/useNativeVideoRecovery";
+import { helpRequestHref, type HelpNeed } from "@/lib/helpRequest";
 
 // Existing partner/course/document URLs (previously hard-coded in this page).
 // Kept identical so no live behavior regresses for applicants clicking through.
@@ -147,6 +148,8 @@ const TRUST_CARDS: Array<{
   detail: string;
   tint: string;
   iconClass: string;
+  /** MP-316: a card that promises help opens a tracked help request instead of naming a person with no number. */
+  help?: { need: HelpNeed; label: string };
 }> = [
   {
     icon: DollarSign,
@@ -180,9 +183,10 @@ const TRUST_CARDS: Array<{
   {
     icon: LifeBuoy,
     title: "Support Through Exam",
-    detail: "Text your manager anytime.",
+    detail: "Stuck at any step? Send us a help request.",
     tint: "border-purple-500/25 bg-purple-500/[0.03]",
     iconClass: "text-purple-400",
+    help: { need: "licensing", label: "Get help" },
   },
 ];
 
@@ -198,6 +202,9 @@ export default function GetLicensed() {
   const [searchParams] = useSearchParams();
   const applicationId = searchParams.get("applicationId");
   const email = searchParams.get("email");
+  // MP-316: an applicant (link from their application) asks on their status page, where recruiting staff
+  // answer (ApplicantAskBot). A signed-in team member opens a tracked Support Desk request.
+  const helpHref = (need: HelpNeed) => applicationId ? `/status/${encodeURIComponent(applicationId)}#ask` : helpRequestHref(need);
   const [progress, setProgress] = useState<ApplicantProgress | null>(null);
   const [loading, setLoading] = useState<boolean>(!!(applicationId || email));
   const onboardingVideoRef = useRef<HTMLVideoElement>(null);
@@ -515,7 +522,9 @@ export default function GetLicensed() {
             </p>
             <p className="mb-4 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm text-foreground" role="note">
               XCEL emails your course login within minutes of enrolling. Not there? Check Spam, Junk and Promotions and search
-              for XCEL. Still nothing after 10 minutes, text or email your manager and we will resend it.
+              for XCEL. Still nothing after 10 minutes?{" "}
+              <Link className="font-semibold underline" to={helpHref("course-login")}>Send a help request</Link>
+              {" "}and we will resend it.
             </p>
 
             {/* PKG3 (N1): the applicant's state fees with an as-of date; nothing without an application id. */}
@@ -579,6 +588,11 @@ export default function GetLicensed() {
                   <p className="text-[13px] text-muted-foreground mt-1 leading-snug">
                     {card.detail}
                   </p>
+                  {card.help ? (
+                    <Link className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold underline" to={helpHref(card.help.need)}>
+                      {card.help.label}
+                    </Link>
+                  ) : null}
                 </div>
               </div>
             );

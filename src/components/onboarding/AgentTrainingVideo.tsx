@@ -5,6 +5,8 @@ import { TapWalkthroughVideo } from "./TapWalkthroughVideo";
 
 import { Link } from "react-router-dom";
 import { useOptionalAuth } from "@/hooks/useAuth";
+import { useTeamHuddle } from "@/hooks/useTeamHuddle";
+import { teamHuddleSentence } from "@/lib/teamHuddle";
 import { readOrientation, type OrientationStatus } from "@/lib/orientationProgress";
 import { RequiredOrientationFilm } from "./RequiredOrientationFilm";
 
@@ -29,6 +31,7 @@ export function AgentTrainingVideo({ film, autoPlay = false, onEnded }: {
 
 export function LicensedHandoff({ onContinue, agentEmail }: { onContinue: () => void; agentEmail: string }) {
   const auth = useOptionalAuth();
+  const { huddle } = useTeamHuddle();
   const hireId = auth?.user?.email && auth.user.email.toLowerCase() === agentEmail.trim().toLowerCase() ? auth.user.id : null;
   const [receipt, setReceipt] = useState<{ userId: string; status: OrientationStatus } | null>(null);
   const progress = hireId && receipt?.userId === hireId ? receipt.status : null;
@@ -49,7 +52,10 @@ export function LicensedHandoff({ onContinue, agentEmail }: { onContinue: () => 
         ? <RequiredOrientationFilm film="licensed-handoff" start={progress.position} autoPlay
             onAdvance={onContinue} />
         : <AgentTrainingVideo film={LICENSED_HANDOFF} autoPlay onEnded={onContinue} />}
-      <p className="text-sm text-muted-foreground">Full training starts Monday at 10 a.m. Central. Top producers recommend joining early. Stay on team calls as long as you like. Agents have lead access Monday through Sunday during permitted calling hours.</p>
+      <p className="text-sm text-muted-foreground">
+        {teamHuddleSentence(huddle)} Top producers recommend joining early.
+        {" "}Stay on as long as you like. Agents have lead access every day during permitted calling hours.
+      </p>
       <Button type="button" onClick={onContinue}>Continue to MGN</Button>
       <p className="text-sm">After contracting, return to Galaxy to finish <Link className="underline" to={FIELD_GUIDE.path}>{FIELD_GUIDE.title}</Link>.</p>
     </section>

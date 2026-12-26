@@ -153,6 +153,12 @@ function openAnalytics(container: HTMLElement) {
 }
 
 describe("AgentCloudHome", () => {
+  it("links straight to Top Producers from the production header", () => {
+    rpc.mockResolvedValue({ data: HOME, error: null } as never);
+    renderHome();
+    expect(screen.getByRole("link", { name: "Top Producers" })).toHaveAttribute("href", "/dashboard/leaderboard");
+  });
+
   it("F24: does not import or render the analytics panel until the disclosure opens, then keeps it mounted", async () => {
     rpc.mockResolvedValue({ data: HOME, error: null } as never);
     const { container } = renderHome();

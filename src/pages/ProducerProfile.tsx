@@ -166,20 +166,20 @@ function performanceTierLabel(tier: string): string {
 }
 
 function NotOnFile({ label = "not on file" }: { label?: string }) {
-  return <span className="text-xs italic text-muted-foreground">{label}</span>;
+  return <span className="text-[13px] italic text-muted-foreground">{label}</span>;
 }
 
 function StatCard({ label, value, note, tone }: { label: string; value: string | null; note?: string; tone?: string }) {
   return (
     <Card>
       <CardContent className="p-4">
-        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-[13px] text-muted-foreground">{label}</p>
         {value ? (
           <p className={cn("mt-1 truncate text-xl font-semibold tabular-nums", tone ?? "text-foreground")}>{value}</p>
         ) : (
           <p className="mt-1"><NotOnFile /></p>
         )}
-        {note && <p className="mt-0.5 truncate text-[12px] text-muted-foreground/70">{note}</p>}
+        {note && <p className="mt-0.5 truncate text-[13px] text-muted-foreground/70">{note}</p>}
       </CardContent>
     </Card>
   );
@@ -285,20 +285,20 @@ function AgentProducerView({ agentId }: { agentId: string }) {
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className={cn(
-                "text-[11px] font-bold uppercase tracking-wide",
+                "text-[13px] font-bold uppercase tracking-wide",
                 a.status === "active" ? "border-success/30 bg-success/15 text-success"
                   : a.status === "terminated" ? "border-destructive/30 bg-destructive/10 text-destructive"
                   : "bg-muted text-muted-foreground",
               )}>{a.status ?? "status unknown"}</Badge>
               <Badge variant="outline" className={cn(
-                "text-[11px] font-bold uppercase tracking-wide",
+                "text-[13px] font-bold uppercase tracking-wide",
                 a.license_status === "licensed" ? "border-success/30 bg-success/15 text-success" : "bg-muted text-muted-foreground",
               )}>{a.license_status ?? "license unknown"}</Badge>
-              {a.training_stage && <Badge variant="outline" className="text-[11px] font-bold uppercase tracking-wide">{a.training_stage}</Badge>}
-              {a.is_sync_only && <Badge variant="outline" className="text-[11px] font-bold uppercase tracking-wide">sync only</Badge>}
+              {a.training_stage && <Badge variant="outline" className="text-[13px] font-bold uppercase tracking-wide">{a.training_stage}</Badge>}
+              {a.is_sync_only && <Badge variant="outline" className="text-[13px] font-bold uppercase tracking-wide">sync only</Badge>}
               <AccountRoleControl agentId={a.agent_id} agentName={a.full_name ?? "This agent"} />
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
               <span className="inline-flex items-center gap-1"><Mail className="h-3 w-3" />{a.email ?? <NotOnFile label="no email" />}</span>
               <span className="inline-flex items-center gap-1"><Phone className="h-3 w-3" />{a.phone ?? <NotOnFile label="no phone" />}</span>
               <span className="inline-flex items-center gap-1"><Network className="h-3 w-3" />{a.manager_name ?? <NotOnFile label="no upline" />}</span>
@@ -342,19 +342,19 @@ function AgentProducerView({ agentId }: { agentId: string }) {
           <Card>
             <CardContent className="p-5">
               <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold"><TrendingUp className="h-4 w-4 text-muted-foreground" /> Production by month</h3>
-              <p className="mb-3 text-xs text-muted-foreground">Posted ALP per month from the production book.</p>
+              <p className="mb-3 text-[13px] text-muted-foreground">Posted ALP per month from the production book.</p>
               {monthly.length === 0 ? (
-                <p className="text-xs italic text-muted-foreground">No production on file for this producer.</p>
+                <p className="text-[13px] italic text-muted-foreground">No production on file for this producer.</p>
               ) : (
                 <div className="space-y-2">
                   {monthly.map((m) => (
                     <div key={m.month} className="flex items-center gap-3">
-                      <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground">{m.month}</span>
+                      <span className="w-16 shrink-0 text-[13px] tabular-nums text-muted-foreground">{m.month}</span>
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted/40">
                         <div className="h-full rounded-full bg-primary" style={{ width: peakMonth > 0 ? `${Math.max(2, (Number(m.alp) / peakMonth) * 100)}%` : "0%" }} />
                       </div>
-                      <span className="w-20 shrink-0 text-right text-xs font-semibold tabular-nums">{usdOrNull(m.alp) ?? "—"}</span>
-                      <span className="w-10 shrink-0 text-right text-[12px] tabular-nums text-muted-foreground">×{m.deals}</span>
+                      <span className="w-20 shrink-0 text-right text-[13px] font-semibold tabular-nums">{usdOrNull(m.alp) ?? "None"}</span>
+                      <span className="w-10 shrink-0 text-right text-[13px] tabular-nums text-muted-foreground">×{m.deals}</span>
                     </div>
                   ))}
                 </div>
@@ -365,14 +365,14 @@ function AgentProducerView({ agentId }: { agentId: string }) {
           <Card>
             <CardContent className="p-5">
               <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold"><FileText className="h-4 w-4 text-muted-foreground" /> Recent posted production</h3>
-              <p className="mb-3 text-xs text-muted-foreground">Personal ledger, newest Phoenix posted date first. Carrier decisions, including declined policies excluded from production, are listed in the policy book above.</p>
+              <p className="mb-3 text-[13px] text-muted-foreground">Personal ledger, newest Phoenix posted date first. Carrier decisions, including declined policies excluded from production, are listed in the policy book above.</p>
               {deals.length === 0 ? (
-                <p className="text-xs italic text-muted-foreground">This producer has no posted deals on file.</p>
+                <p className="text-[13px] italic text-muted-foreground">This producer has no posted deals on file.</p>
               ) : (
                 <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
                   <Table className="min-w-[560px]">
                     <TableHeader>
-                      <TableRow className="border-b border-border hover:bg-transparent [&_th]:h-9 [&_th]:text-[11px] [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-muted-foreground">
+                      <TableRow className="border-b border-border hover:bg-transparent [&_th]:h-9 [&_th]:text-[13px] [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-muted-foreground">
                         <TableHead className="px-2">Posted</TableHead>
                         <TableHead className="px-2">Carrier</TableHead>
                         <TableHead className="px-2">Client / policy</TableHead>
@@ -383,11 +383,11 @@ function AgentProducerView({ agentId }: { agentId: string }) {
                     <TableBody>
                       {deals.slice(0, 25).map((dl, i) => (
                         <TableRow key={dl.row_key ?? `${dl.posted_date ?? "nodate"}-${dl.carrier ?? "nocarrier"}-${dl.product ?? "noproduct"}-${i}`} className="border-b border-border/60">
-                          <TableCell className="px-2 py-2 text-xs tabular-nums">{dl.posted_date ?? "—"}</TableCell>
-                          <TableCell className="px-2 py-2 text-xs">{dl.carrier ?? "—"}</TableCell>
-                          <TableCell className="max-w-[220px] px-2 py-2 text-xs"><p className="truncate">{dl.client_name || dl.product || "—"}</p><p className="text-muted-foreground">{dl.policy_number || "Policy number unavailable"}</p></TableCell>
-                          <TableCell className="px-2 py-2"><Badge variant="outline" className="text-[11px] uppercase tracking-wide">{dl.status_source === "carrier" ? carrierPolicyStatus({ carrier: dl.carrier, bucket: dl.carrier_bucket, rawStatus: dl.carrier_status }).statusLabel : "Carrier status unverified"}</Badge></TableCell>
-                          <TableCell className="px-2 py-2 text-right text-xs font-semibold tabular-nums">{usdOrNull(dl.annual_premium) ?? "—"}</TableCell>
+                          <TableCell className="px-2 py-2 text-[13px] tabular-nums">{dl.posted_date ?? "Undated"}</TableCell>
+                          <TableCell className="px-2 py-2 text-[13px]">{dl.carrier ?? "No carrier"}</TableCell>
+                          <TableCell className="max-w-[220px] px-2 py-2 text-[13px]"><p className="truncate">{dl.client_name || dl.product || "Unnamed policy"}</p><p className="text-muted-foreground">{dl.policy_number || "Policy number unavailable"}</p></TableCell>
+                          <TableCell className="px-2 py-2"><Badge variant="outline" className="text-[13px] uppercase tracking-wide">{dl.status_source === "carrier" ? carrierPolicyStatus({ carrier: dl.carrier, bucket: dl.carrier_bucket, rawStatus: dl.carrier_status }).statusLabel : "Carrier status unverified"}</Badge></TableCell>
+                          <TableCell className="px-2 py-2 text-right text-[13px] font-semibold tabular-nums">{usdOrNull(dl.annual_premium) ?? "Not set"}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -403,11 +403,11 @@ function AgentProducerView({ agentId }: { agentId: string }) {
             <CardContent className="p-4">
               <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold"><Building2 className="h-4 w-4 text-muted-foreground" /> Carrier mix</h3>
               {carriers.length === 0 ? (
-                <p className="text-xs italic text-muted-foreground">No carrier production on file.</p>
+                <p className="text-[13px] italic text-muted-foreground">No carrier production on file.</p>
               ) : (
                 <div className="space-y-2">
                   {carriers.map((c) => (
-                    <div key={c.carrier} className="flex items-center justify-between gap-2 text-xs">
+                    <div key={c.carrier} className="flex items-center justify-between gap-2 text-[13px]">
                       <span className="min-w-0 flex-1 truncate">{c.carrier}</span>
                       <span className="shrink-0 tabular-nums text-muted-foreground">×{c.deals}</span>
                       <span className="w-20 shrink-0 text-right font-semibold tabular-nums">{usdOrNull(c.alp) ?? "—"}</span>
@@ -421,7 +421,7 @@ function AgentProducerView({ agentId }: { agentId: string }) {
           <Card>
             <CardContent className="p-4">
               <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold"><Network className="h-4 w-4 text-muted-foreground" /> Hierarchy</h3>
-              <div className="space-y-2 text-xs">
+              <div className="space-y-2 text-[13px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground">Upline</span>
                   {d.upline?.agent_id ? (
@@ -440,7 +440,7 @@ function AgentProducerView({ agentId }: { agentId: string }) {
                         <Link key={dn.agent_id} to={`/dashboard/profile?agentId=${dn.agent_id}`}
                           className="flex items-center justify-between gap-2 rounded-md px-1.5 py-1 hover:bg-muted/40">
                           <span className="min-w-0 truncate">{dn.name ?? "—"}</span>
-                          <Badge variant="outline" className="shrink-0 text-[11px] uppercase">{dn.status ?? "—"}</Badge>
+                          <Badge variant="outline" className="shrink-0 text-[13px] uppercase">{dn.status ?? "Unknown"}</Badge>
                         </Link>
                       ))}
                     </div>
@@ -453,7 +453,7 @@ function AgentProducerView({ agentId }: { agentId: string }) {
           <Card>
             <CardContent className="p-4">
               <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold"><Briefcase className="h-4 w-4 text-muted-foreground" /> Contracting &amp; training</h3>
-              <div className="space-y-2 text-xs">
+              <div className="space-y-2 text-[13px]">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Carrier contracts</span>
                   <span className="tabular-nums">{a.contracts_active ?? 0} active / {a.contracts_total ?? 0} total</span>
@@ -461,7 +461,7 @@ function AgentProducerView({ agentId }: { agentId: string }) {
                 {contracts.length > 0 && (
                   <div className="flex flex-wrap gap-1 pt-1">
                     {contracts.slice(0, 12).map((c, i) => (
-                      <Badge key={`${String(c.carrier ?? "carrier")}-${i}`} variant="outline" className="text-[11px]">
+                      <Badge key={`${String(c.carrier ?? "carrier")}-${i}`} variant="outline" className="text-[13px]">
                         {String(c.carrier ?? "—")}{c.status ? ` · ${String(c.status)}` : ""}
                       </Badge>
                     ))}
@@ -686,7 +686,7 @@ export default function ProducerProfile() {
         eyebrow="Account"
         eyebrowIcon={<UserIcon className="h-3 w-3" />}
         title="Producer Profile"
-        subtitle="Your contact info, bio, and license stats. Save changes below."
+        subtitle="Your contact info, bio and license stats."
         actions={
           <Button variant="outline" size="sm" onClick={() => {
             void profile.refetch();
@@ -701,7 +701,7 @@ export default function ProducerProfile() {
           </Button>
         }
       />
-      <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label="Producer profile sections">
+      <nav className="galaxy-scroll-fade flex gap-1 overflow-x-auto border-b border-border" aria-label="Producer profile sections">
         <span aria-current="page" className="inline-flex h-10 shrink-0 items-center border-b-2 border-primary px-4 text-sm font-medium">Personal info</span>
         {isAdmin && <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/contracting/carriers">Carriers</Link></Button>}
         {isAdmin && <Button asChild variant="ghost" className="rounded-none border-b-2 border-transparent text-muted-foreground"><Link to="/dashboard/contracting/documents">Writing numbers</Link></Button>}
@@ -721,7 +721,7 @@ export default function ProducerProfile() {
       <ContractingStanding agentId={ag?.id ?? null} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[{ label: "License", value: ag?.license_status ?? "—", note: ag?.agent_code ?? "No agent code" }, { label: "States", value: ag?.license_states?.length ?? "—", note: ag?.license_states?.length ? "licensed" : "not on file" }, { label: "Premium", value: usdOrNull(bookRollup.data?.premium) ?? "—", note: `${bookRollup.data?.policies ?? "—"} policies written` }, { label: "Est. earnings", value: usdOrNull(bookRollup.data?.estEarnings) ?? "—", note: "contract estimate" }].map((metric) => <Card key={metric.label}><CardContent className="p-4"><p className="text-xs text-muted-foreground">{metric.label}</p><p className="mt-1 truncate text-xl font-semibold tabular-nums capitalize">{metric.value}</p><p className="text-xs text-muted-foreground">{metric.note}</p></CardContent></Card>)}
+        {[{ label: "License", value: ag?.license_status ?? "Not set", note: ag?.agent_code ?? "No agent code" }, { label: "States", value: ag?.license_states?.length ?? "None", note: ag?.license_states?.length ? "licensed" : "not on file" }, { label: "Premium", value: usdOrNull(bookRollup.data?.premium) ?? "None", note: `${bookRollup.data?.policies ?? "No"} policies written` }, { label: "Est. earnings", value: usdOrNull(bookRollup.data?.estEarnings) ?? "None", note: "contract estimate" }].map((metric) => <Card key={metric.label}><CardContent className="p-4"><p className="text-[13px] text-muted-foreground">{metric.label}</p><p className="mt-1 truncate text-xl font-semibold tabular-nums capitalize">{metric.value}</p><p className="text-[13px] text-muted-foreground">{metric.note}</p></CardContent></Card>)}
       </div>
 
       {/* COURSE ACCESS / TRAINING · audit: every applicant with licensed_at IS NOT NULL gets course access */}
@@ -734,15 +734,15 @@ export default function ProducerProfile() {
               </div>
               <div>
                 <h3 className="text-13 font-bold">Prelicensing Course</h3>
-                <p className="text-11 text-muted-foreground">Your training modules and progress</p>
+                <p className="text-[13px] text-muted-foreground">Your training modules and progress</p>
               </div>
             </div>
             {course.data?.hasAccess ? (
-              <Badge variant="outline" className="text-11 bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+              <Badge variant="outline" className="text-[13px] bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-3 w-3 mr-1" /> Access granted
               </Badge>
             ) : (
-              <Badge variant="outline" className="text-11">No access yet</Badge>
+              <Badge variant="outline" className="text-[13px]">No access yet</Badge>
             )}
           </div>
 
@@ -752,31 +752,31 @@ export default function ProducerProfile() {
               {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8" />)}
             </div>
           ) : course.isError ? (
-            <p className="text-12 text-red-500">
+            <p className="text-[13px] text-red-500">
               Failed to load course state: {(course.error as Error)?.message ?? "—"}
             </p>
           ) : course.data && course.data.hasAccess ? (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-12">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-[13px]">
                 <div>
-                  <p className="text-11 text-muted-foreground">Modules complete</p>
+                  <p className="text-[13px] text-muted-foreground">Modules complete</p>
                   <p className="text-18 font-bold tabular-nums">{course.data.completedCount}/{course.data.totalCount}</p>
                 </div>
                 <div>
-                  <p className="text-11 text-muted-foreground">Progress</p>
+                  <p className="text-[13px] text-muted-foreground">Progress</p>
                   <p className="text-18 font-bold tabular-nums">{course.data.percentComplete}%</p>
                 </div>
                 <div>
-                  <p className="text-11 text-muted-foreground">Licensed</p>
-                  <p className="text-12 font-medium">
+                  <p className="text-[13px] text-muted-foreground">Licensed</p>
+                  <p className="text-[13px] font-medium">
                     {course.data.licensedAt
                       ? new Date(course.data.licensedAt).toLocaleDateString()
                       : "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-11 text-muted-foreground">Last activity</p>
-                  <p className="text-12 font-medium">
+                  <p className="text-[13px] text-muted-foreground">Last activity</p>
+                  <p className="text-[13px] font-medium">
                     {course.data.lastActivity
                       ? new Date(course.data.lastActivity).toLocaleDateString()
                       : "—"}
@@ -805,9 +805,9 @@ export default function ProducerProfile() {
                           ) : (
                             <PlayCircle className="h-4 w-4 text-muted-foreground shrink-0" />
                           )}
-                          <span className="text-12 truncate">{m.title}</span>
+                          <span className="text-[13px] truncate">{m.title}</span>
                         </div>
-                        <span className="text-11 tabular-nums text-muted-foreground shrink-0">
+                        <span className="text-[13px] tabular-nums text-muted-foreground shrink-0">
                           {passed ? `Passed${p?.score != null ? ` · ${p.score}%` : ""}` : watched > 0 ? `${watched}% watched` : "—"}
                         </span>
                       </div>
@@ -826,7 +826,7 @@ export default function ProducerProfile() {
               </div>
             </div>
           ) : (
-            <p className="text-12 text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               Course unlocks once your application is marked licensed or your manager grants access. Talk to your upline if you believe this is wrong.
             </p>
           )}
@@ -855,41 +855,41 @@ export default function ProducerProfile() {
                     )}
                     <div className="flex-1 space-y-2">
                       <div>
-                        <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><UserIcon className="h-3 w-3" /> Full Name</label>
+                        <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><UserIcon className="h-3 w-3" /> Full Name</label>
                         <Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Your full name" />
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><ImageIcon className="h-3 w-3" /> Avatar URL</label>
+                    <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><ImageIcon className="h-3 w-3" /> Avatar URL</label>
                     <Input value={form.avatar_url} onChange={(e) => setForm({ ...form, avatar_url: e.target.value })} placeholder="https://…" />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><Phone className="h-3 w-3" /> Phone</label>
+                      <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><Phone className="h-3 w-3" /> Phone</label>
                       <Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+1 555 555 5555" />
                     </div>
                     <div>
-                      <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><Instagram className="h-3 w-3" /> Instagram</label>
+                      <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><Instagram className="h-3 w-3" /> Instagram</label>
                       <Input value={form.instagram_handle} onChange={(e) => setForm({ ...form, instagram_handle: e.target.value })} placeholder="@yourhandle" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><MapPin className="h-3 w-3" /> City</label>
+                      <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><MapPin className="h-3 w-3" /> City</label>
                       <Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="City" />
                     </div>
                     <div>
-                      <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><MapPin className="h-3 w-3" /> State</label>
+                      <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><MapPin className="h-3 w-3" /> State</label>
                       <Input value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} placeholder="ST" maxLength={2} />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><FileText className="h-3 w-3" /> Bio</label>
+                    <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><FileText className="h-3 w-3" /> Bio</label>
                     <Textarea
                       value={form.bio}
                       onChange={(e) => setForm({ ...form, bio: e.target.value })}
@@ -899,7 +899,7 @@ export default function ProducerProfile() {
                   </div>
 
                   <div>
-                    <label className="text-11 text-muted-foreground flex items-center gap-1.5 mb-1"><Mail className="h-3 w-3" /> Email (read-only)</label>
+                    <label className="text-[13px] text-muted-foreground flex items-center gap-1.5 mb-1"><Mail className="h-3 w-3" /> Email (read-only)</label>
                     <Input value={profile.data?.email ?? ""} disabled className="opacity-70" />
                   </div>
 
@@ -924,21 +924,21 @@ export default function ProducerProfile() {
                 // stable-key-allow:skeleton-static-array
                 <div className="space-y-2">{Array.from({length:4}).map((_,i)=><Skeleton key={i} className="h-6" />)}</div>
               ) : ag ? (
-                <div className="space-y-2 text-12">
+                <div className="space-y-2 text-[13px]">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Agent Code</span>
                     <span className="tabular-nums">{ag.agent_code ?? "—"}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">License Status</span>
-                    <Badge variant="outline" className="text-11">{ag.license_status ?? "—"}</Badge>
+                    <Badge variant="outline" className="text-[13px]">{ag.license_status ?? "Not set"}</Badge>
                   </div>
                   {(ag.license_states ?? []).length > 0 && (
                     <div>
                       <span className="text-muted-foreground">Licensed States</span>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {ag.license_states!.map((s) => (
-                          <Badge key={s} variant="outline" className="text-11 bg-emerald-500/10 border-emerald-500/30">{s}</Badge>
+                          <Badge key={s} variant="outline" className="text-[13px] bg-emerald-500/10 border-emerald-500/30">{s}</Badge>
                         ))}
                       </div>
                     </div>
@@ -957,7 +957,7 @@ export default function ProducerProfile() {
                       <span className="tabular-nums font-bold text-emerald-600 dark:text-emerald-400">{usdOrNull(bookRollup.data?.premium) ?? "—"}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Est. earnings<span className="block text-11">Contract estimate</span></span>
+                      <span className="text-muted-foreground">Est. earnings<span className="block text-[13px]">Contract estimate</span></span>
                       <span className="tabular-nums font-bold text-emerald-600 dark:text-emerald-400">{usdOrNull(bookRollup.data?.estEarnings) ?? "—"}</span>
                     </div>
                   </div>
@@ -965,16 +965,16 @@ export default function ProducerProfile() {
                     <div className="flex justify-between gap-3 pt-1">
                       <div>
                         <span className="text-muted-foreground flex items-center gap-1"><TrendingUp className="h-3 w-3" /> Recorded profile tier</span>
-                        <p className="text-11 text-muted-foreground">Period not recorded</p>
+                        <p className="text-[13px] text-muted-foreground">Period not recorded</p>
                       </div>
-                      <Badge variant="outline" className="text-11 bg-primary/10 border-primary/30 text-primary self-start">
+                      <Badge variant="outline" className="text-[13px] bg-primary/10 border-primary/30 text-primary self-start">
                         {performanceTierLabel(ag.performance_tier)}
                       </Badge>
                     </div>
                   )}
                 </div>
               ) : (
-                <p className="text-12 text-muted-foreground">Production stats appear once your login is linked to an agent record. Ask your upline or an admin to link it.</p>
+                <p className="text-[13px] text-muted-foreground">Production stats appear once your login is linked to an agent record. Ask your upline or an admin to link it.</p>
               )}
             </CardContent>
           </Card>

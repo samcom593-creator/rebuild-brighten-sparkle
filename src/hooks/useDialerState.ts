@@ -1,9 +1,7 @@
+import { dialerQuery, dialerReadGuard } from "@/lib/dialerReadGuard";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { DialerState } from "@/lib/galaxyDialer";
-
-type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-const db = supabase as unknown as { rpc: Rpc };
 
 /** How often the row is re-read. The live channel usually gets there first; this is what keeps the screen honest if it drops. */
 const REFRESH_MS = 2500;
@@ -53,29 +51,32 @@ export function useDialerState(login: string | null, active: boolean): DialerSta
       });
     };
 
-    const read = async () => {
-      const { data, error } = await db.rpc("galaxy_my_dialer_state");
-      if (stopped) return;
-      if (error) {
+    failures.current = 0;
+    const guard = dialerReadGuard(
+      signal => dialerQuery("galaxy_my_dialer_state", signal),
+      data => take((data as DialerState | null) ?? null),
+      () => {
         failures.current += 1;
-        if (failures.current >= 4) setFeed((prev) => (prev.stale ? prev : { ...prev, stale: true }));
-        return;
-      }
-      take((data as DialerState | null) ?? null);
-    };
-
-    void read();
-    const timer = window.setInterval(() => { if (!document.hidden || failures.current === 0) void read(); }, REFRESH_MS);
+        if (failures.current >= 2) setFeed(prev => prev.stale ? prev : { ...prev, stale: true });
+      },
+      6000,
+    );
+    void guard.read();
+    const timer = window.setInterval(() => { if (!document.hidden || failures.current === 0) void guard.read(); }, REFRESH_MS);
+    const onVisible = () => { if (!document.hidden) void guard.read(); };
+    document.addEventListener("visibilitychange", onVisible);
     const channel = supabase
       .channel(`dialer-state-${login}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "dialer_agent_state", filter: `dialer_user=eq.${login}` }, (payload) => {
         const row = payload.new as DialerState | undefined;
-        if (row && row.dialer_user === login) take(row);
+        if (row && row.dialer_user === login) { guard.recovered(); take(row); }
       })
       .subscribe();
 
     return () => {
       stopped = true;
+      guard.stop();
+      document.removeEventListener("visibilitychange", onVisible);
       window.clearInterval(timer);
       void supabase.removeChannel(channel);
     };

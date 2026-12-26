@@ -426,7 +426,7 @@ export default function LicensedInbox() {
         eyebrowIcon={<Phone className="h-4 w-4" />}
         eyebrow="Bring them on the team"
         title="Licensed agents"
-        subtitle="Licensed people who applied or booked a call and are not on the team yet. Call, then tap what happened. Every tap is logged."
+        subtitle="Licensed applicants not on the team yet."
         accent="emerald"
         actions={(
           <>

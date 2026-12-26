@@ -48684,6 +48684,69 @@ export type Database = {
           },
         ]
       }
+      combined_contract_archive: {
+        Row: {
+          agent_name: string
+          contract_id: string
+          observed_on: string
+          status: string | null
+          upline: string | null
+          writing_code: string | null
+        }
+        Insert: {
+          agent_name: string
+          contract_id: string
+          observed_on: string
+          status?: string | null
+          upline?: string | null
+          writing_code?: string | null
+        }
+        Update: {
+          agent_name?: string
+          contract_id?: string
+          observed_on?: string
+          status?: string | null
+          upline?: string | null
+          writing_code?: string | null
+        }
+        Relationships: []
+      }
+      combined_policy_archive: {
+        Row: {
+          details: Json
+          effective_date: string | null
+          insured: string
+          observed_on: string
+          policy_number: string
+          product: string | null
+          source: string
+          status: string
+          writing_agent: string | null
+        }
+        Insert: {
+          details?: Json
+          effective_date?: string | null
+          insured: string
+          observed_on: string
+          policy_number: string
+          product?: string | null
+          source: string
+          status: string
+          writing_agent?: string | null
+        }
+        Update: {
+          details?: Json
+          effective_date?: string | null
+          insured?: string
+          observed_on?: string
+          policy_number?: string
+          product?: string | null
+          source?: string
+          status?: string
+          writing_agent?: string | null
+        }
+        Relationships: []
+      }
       carrier_book_policies: {
         Row: {
           agent_id: string | null
@@ -207878,6 +207941,33 @@ export type Database = {
       }
     }
     Functions: {
+      combined_service_call_list: { Args: never; Returns: Json }
+      combined_service_policy_detail: { Args: { p_policy_number: string }; Returns: Json }
+      combined_client_identity_reveal: { Args: { p_policy_number: string }; Returns: Json }
+      combined_client_identity_save: {
+        Args: {
+          p_policy_number: string
+          p_ssn?: string
+          p_routing?: string
+          p_account?: string
+          p_bank_name?: string
+          p_account_type?: string
+        }
+        Returns: Json
+      }
+      lead_manager_contact_inventory: {
+        Args: never
+        Returns: {
+          city: string | null
+          contact_key: string
+          email: string | null
+          first_name: string | null
+          last_name: string | null
+          phone: string | null
+          sources: string[]
+          state: string | null
+        }[]
+      }
       galaxy_workspace_admitted: { Args: never; Returns: boolean }
       galaxy_require_workspace: { Args: never; Returns: undefined }
       record_owner_recruit_call: { Args: { p_id: string }; Returns: string }

@@ -144,8 +144,10 @@ li.galaxy-dialer__type { cursor: default; }
 li.galaxy-dialer__type:hover { transform: none; border-color: rgb(255 255 255 / 0.22); }
 li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 /* Fix my dialer */
-.gfx { position: absolute; inset: auto 0.75rem 0.75rem auto; z-index: 30; width: min(34rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overflow: auto; display: grid; gap: 0.7rem; border-radius: 1rem; border: 1px solid hsl(var(--gx-red) / 0.7); background: #0b0304; box-shadow: 0 20px 60px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06) inset; padding: 0.9rem 1rem 1rem; color: #fff; }
-.gfx__head { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #ff5a5a; }
+/* Fix my dialer and Headset. Drawn on the page body (like the call screen) and fixed above it, even in full screen
+   (.gde--full is 9001); the colleague ask (.gma, 9500) still covers it. */
+.gfx { --gx-red: 0 78% 46%; --gx-green: 145 72% 45%; position: fixed; inset: auto 0.75rem 0.75rem auto; z-index: 9200; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; overscroll-behavior: contain; display: grid; gap: 0.7rem; border-radius: 1rem; border: 1px solid hsl(var(--gx-red) / 0.7); background: #0b0304; box-shadow: 0 20px 60px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06) inset; padding: 0.9rem 1rem 1rem; color: #fff; }
+.gfx__head { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8125rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: #ff5a5a; }
 .gfx__x { margin-left: auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); background: none; color: #fff; }
 .gfx__lead { margin: 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.72); }
 .gfx__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
@@ -154,17 +156,22 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .gfx__btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .gfx__btn > svg { grid-row: 1 / span 2; color: #ff5a5a; }
 .gfx__btn b { font-size: 0.9rem; font-weight: 900; }
-.gfx__btn small { font-size: 0.74rem; line-height: 1.25; color: rgb(255 255 255 / 0.68); }
+.gfx__btn small { font-size: 0.8125rem; line-height: 1.25; color: rgb(255 255 255 / 0.68); }
 .gfx__meter { grid-column: 1 / -1; display: block; height: 0.5rem; margin-top: 0.4rem; border-radius: 999px; background: hsl(356 75% 62% / 0.1); overflow: hidden; }
 .gfx__meter span { display: block; height: 100%; background: linear-gradient(90deg, #39f58f, #ffd13b 70%, #ff5a5a); transition: width 80ms linear; }
 .gfx__tell { display: grid; gap: 0.4rem; }
 .gfx__tell label { display: grid; }
 .gfx__tell label b { font-size: 0.85rem; font-weight: 900; }
-.gfx__tell label small { font-size: 0.74rem; color: rgb(255 255 255 / 0.68); }
+.gfx__tell label small { font-size: 0.8125rem; color: rgb(255 255 255 / 0.68); }
 .gfx__tell textarea { width: 100%; border-radius: 0.6rem; border: 1px solid rgb(255 255 255 / 0.2); background: hsl(356 75% 62% / 0.05); color: #fff; padding: 0.5rem 0.65rem; font: inherit; font-size: 0.85rem; resize: vertical; }
-.gfx__send { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid #ff5a5a; background: hsl(var(--gx-red) / 0.18); color: #fff; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.gfx__send { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px solid #ff5a5a; background: hsl(var(--gx-red) / 0.18); color: #fff; font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .gfx__send:disabled { opacity: 0.45; }
 .gfx__said { margin: 0; font-size: 0.85rem; font-weight: 700; color: #39f58f; }
+.gfx:focus:not(:focus-visible) { outline: none; }
+@media (max-width: 640px) {
+  .gfx { inset: auto 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px)) 0.5rem; width: auto; max-height: calc(100dvh - 1rem - env(safe-area-inset-bottom, 0px)); }
+  .gfx__x { width: 2.75rem; height: 2.75rem; }
+}
 
 /* Headset and speaker */
 .gad { display: grid; gap: 0.5rem; padding: 0.75rem; border: 1px solid rgb(255 90 90 / 0.35); border-radius: 0.8rem; background: rgb(255 40 40 / 0.06); }
@@ -333,6 +340,20 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 /* Phones and tablets: sit above the bottom tab bar (MobileBottomNav, lg:hidden), never on it. */
 @media (max-width: 1023px) { .gde--dock { bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 640px) { .gde--dock { right: 0.5rem; width: calc(100vw - 1rem); } }
+@media (max-width: 1023px) {
+  /* The bar covers the bottom of every other page: pad the page by the bar's height (the host writes --gde-dock-h,
+     folded or not), on top of the tab bar's own room, so the last row and any submit button scroll clear of it. */
+  body:has(> .gde--dock) .apex-main-canvas { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px) + var(--gde-dock-h, 10rem)); }
+  /* Touch sizes: the fold button, the bar's buttons and the call screen footer are at least 44px, text at least 13px. */
+  .gcs--compact { padding-right: 3.75rem; }
+  .gcs__mini-fold { width: 2.75rem; height: 2.75rem; top: 0.4rem; right: 0.4rem; }
+  .gcs .gcs__mini-btn { min-height: 2.75rem; font-size: 0.8125rem; }
+  .gcs .gcs__dock .gcs__mini-btn--hang { font-size: 0.95rem; }
+  .gcs__mini-line, .gcs__mini-note { font-size: 0.8125rem; }
+  .gcs .gcs__foot { font-size: 0.8125rem; }
+  .gcs .gcs__foot button { min-height: 2.75rem; padding: 0.5rem 0.9rem; font-size: 0.8125rem; }
+  .galaxy-dialer .galaxy-dialer__tools > .galaxy-dialer__pill { min-height: 2.75rem; font-size: 0.8125rem; }
+}
 
 /* "Come into my call": the whole screen, on any page, for the teammate being asked. Red alarm, green go. */
 .gma { --gx-red: 0 78% 46%; --gx-green: 145 72% 45%; position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; padding: 1rem;
@@ -496,6 +517,27 @@ li.galaxy-dialer__type.is-on:hover { border-color: #39f58f; }
 .galaxy-dialer__states { max-width: 30rem; margin: 0.35rem 0 0; font-size: 0.85rem; color: rgb(255 255 255 / 0.75); }
 .galaxy-dialer__states b { color: #fff; }
 .gpl__note--moved { opacity: 1; font-weight: 800; color: #39f58f; }
+/* Phones: the strip grows to fit its words, so the instruction in the note is never cut off. */
+@media (max-width: 1023px) {
+  .gpl { height: auto; min-height: 5.6rem; }
+  .gpl__sum, .gpl__note { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .gpl__note { font-size: 0.8125rem; line-height: 1.35; }
+  .gpl__chip { font-size: 0.8125rem; }
+}
+
+/* The owner's seat requests when they did not load: a card with a real button, not a bare link on the edge. */
+.gsr-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.75rem 1rem 0; border-radius: 0.75rem; border: 1px solid rgb(255 255 255 / 0.25); background: rgb(0 0 0 / 0.5); padding: 0.75rem 1rem; font-size: 0.9rem; color: rgb(255 255 255 / 0.85); }
+.gsr-alert__link { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid hsl(var(--gx-red) / 0.7); background: hsl(var(--gx-red) / 0.22); font-size: 0.875rem; font-weight: 700; color: #fff; text-decoration: none; }
+.gsr-alert__link:hover, .gsr-alert__link:focus-visible { background: hsl(var(--gx-red) / 0.4); color: #fff; }
+
+/* Phones: the header tools as one tidy block, two even columns of 44px buttons in sentence case. The last one spans
+   both columns when it would sit alone (the hidden "On the phones" pill counts as a child while live). */
+@media (max-width: 640px) {
+  .galaxy-dialer .galaxy-dialer__bar > .galaxy-dialer__tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 0 100%; width: 100%; margin-inline: 0; gap: 0.375rem; }
+  .galaxy-dialer .galaxy-dialer__tools > .galaxy-dialer__pill { justify-content: center; min-width: 0; min-height: 2.75rem; padding: 0.5rem 0.625rem; font-size: 0.8125rem; line-height: 1.2; letter-spacing: 0; text-transform: none; text-align: center; }
+  .galaxy-dialer:not(.galaxy-dialer--live) .galaxy-dialer__tools > :last-child:nth-child(odd),
+  .galaxy-dialer--live .galaxy-dialer__tools > :last-child:nth-child(even) { grid-column: 1 / -1; }
+}
 
 .gdm__activity-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .gdm__activity-filters .gdm__find { flex: 1 1 12rem; }
@@ -549,3 +591,60 @@ p.gsv__cue { padding-left: 0.75rem; border-left: 2px solid rgb(255 255 255 / 0.1
 @keyframes grs-pop { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .grs__flash { animation: none; } .grs__bar i, .gcs__stepbar i { transition: none; } }
 @media (max-width: 640px) { .gsv__say, .gsv__branch p { font-size: 1.05rem; } .grs__stats dd { font-size: 1.3rem; } }
+
+/* Size the call card against its actual panel, including split windows. */
+.gcs .gcs__call--focus { grid-template-columns: minmax(0, 1fr); }
+.gcs .gcs__person { min-width: 0; container-type: inline-size; }
+.gcs .gcs__live { flex-wrap: wrap; }
+.gcs .gcs__toggle-script {
+  border: 1px solid currentColor; border-radius: 0.65rem; padding: 0.45rem 0.8rem;
+  color: inherit; font-size: 0.92rem; font-weight: 800; letter-spacing: normal;
+  text-transform: none; line-height: 1.3; min-height: 40px;
+}
+.gcs .gcs__personscroll > * { flex-shrink: 0; }
+.gcs .gcs__tile dt { font-size: 0.78rem; color: rgb(255 255 255 / 0.85); }
+.gcs .gcs__tile dd.gcs__tile-small { font-size: 1.13rem; line-height: 1.3; }
+.gcs .gcs__known p { font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+@container (min-width: 520px) {
+  .gcs .gcs__tiles { grid-template-columns: 0.7fr 1.25fr 1fr; }
+}
+@container (max-width: 650px) {
+  .gcs .gcs__person .gcs__personscroll { padding: 0.75rem; gap: 0.55rem; }
+  .gcs .gcs__person .gcs__row { padding: 0.55rem; gap: 0.45rem; }
+  .gcs .gcs__person .gcs__row .gcs__btn { padding: 0.6rem 0.75rem; font-size: 0.95rem; }
+  .gcs .gcs__timer { font-size: 1.25rem; }
+  .gcs .gcs__name { font-size: 1.85rem; line-height: 1.08; }
+  .gcs .gcs__number { font-size: 1.45rem; margin: 0; }
+  .gcs .gcs__tile { padding: 0.5rem; }
+}
+
+/* Keep the client's details legible when the workspace shares the screen. */
+.gcs .gcs__person .gcs__name { font-size: clamp(2rem, 6cqw, 2.6rem); line-height: 1.12; overflow-wrap: anywhere; }
+.gcs .gcs__person .gcs__number { font-size: clamp(1.45rem, 5cqw, 2rem); letter-spacing: normal; }
+.gcs .gcs__person .gcs__tile dt { font-size: 0.9rem; color: white; letter-spacing: 0.05em; }
+.gcs .gcs__person .gcs__tile dd.gcs__tile-small,
+.gcs .gcs__person .gcs__tile dd.gcs__tile-line { font-size: 1.22rem; line-height: 1.32; overflow-wrap: anywhere; white-space: normal; }
+.gcs .gcs__person .gcs__known p, .gcs .gcs__person textarea { font-size: 1.12rem; line-height: 1.45; }
+.gcs .gcs__person .gcs__tile { border-color: rgb(255 255 255 / 0.32); background: hsl(var(--glass-base) / 0.8); }
+@container (max-width: 375px) {
+  .gcs .gcs__person .gcs__tiles { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The stage gets the remaining viewport after the actual toolbar wraps. */
+.galaxy-dialer--live {
+  height: var(--gd-fill, 80dvh);
+  min-height: 0;
+  overflow-y: auto;
+}
+.galaxy-dialer--live.galaxy-dialer--full { height: 100dvh; max-height: 100dvh; }
+.galaxy-dialer--live > :not(.galaxy-dialer__stage) { flex-shrink: 0; }
+.galaxy-dialer--live .galaxy-dialer__stage { height: auto; flex: 1 0 0; min-height: min(19rem, 55dvh); }
+.gde--page .galaxy-dialer__frame { width: 100%; height: 100%; min-height: 0; }
+.gde--page .gcs__call { min-width: 0; }
+.gde--page .gcs__person .gcs__row { max-height: 40%; overflow-y: auto; }
+@media (max-width: 1023px), (max-height: 760px) {
+  .galaxy-dialer--live .galaxy-dialer__bar { padding: 0.35rem 0.5rem; gap: 0.35rem; }
+  .galaxy-dialer--live .galaxy-dialer__title,
+  .galaxy-dialer--live .galaxy-dialer__pill--live { display: none; }
+  .galaxy-dialer--live .galaxy-dialer__bar > div { margin-inline: auto; justify-content: center; gap: 0.35rem; }
+}

@@ -301,7 +301,7 @@ export default function XcelImport() {
         eyebrow="XCEL DATA IMPORT"
         eyebrowIcon={<FileSpreadsheet className="h-3 w-3" />}
         title="Import XCEL CSV"
-        subtitle="Drop the Xcel DataExport CSV. We parse it here, sync each agent's licensing progress, seed newcomers into the aged-lead recovery queue, and auto-promote matched applicants to Licensed status."
+        subtitle="Drop the Xcel DataExport CSV to sync progress."
       />
 
       {/* ------- drop zone ------- */}

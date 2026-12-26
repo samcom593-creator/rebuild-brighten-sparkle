@@ -18,11 +18,11 @@ Deno.test("three variants, chosen by license status", () => {
   assertEquals(welcomeVariant(null), "unlicensed");
 });
 
-Deno.test("every variant: one button, at most one secondary link, the status page, signed Sam", () => {
+Deno.test("every variant: one primary button and a Discord invitation, the status page, signed Sam", () => {
   for (const licenseStatus of ["licensed", "pending", "unlicensed"]) {
     const w = buildApplicantWelcome({ ...base, licenseStatus });
     const hrefs = links(w.html);
-    assert(hrefs.length >= 1 && hrefs.length <= 2, `${licenseStatus}: ${hrefs.length} links`);
+    assert(hrefs.length >= 2 && hrefs.length <= 3, `${licenseStatus}: ${hrefs.length} links`);
     assertEquals((w.html.match(/display:inline-block/g) ?? []).length, 1, `${licenseStatus}: one button`);
     assert(hrefs.some((h) => h.includes(`/status/${APP}`)), `${licenseStatus}: status page link`);
     assertStringIncludes(w.html, ">Sam</p>");
@@ -68,7 +68,9 @@ Deno.test("no income claims, no promised call-back, no hype, no emoji, brand is 
     assertEquals(/most people never|show up|hand-holding|incredible|\bNOW\b|!/.test(all), false, `${licenseStatus}: hype`);
     assertEquals(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all), false, `${licenseStatus}: emoji`);
     assertEquals(/Apex Financial/i.test(all), false, `${licenseStatus}: retired brand`);
-    assertEquals(/discord|whatsapp/i.test(all), false, `${licenseStatus}: retired channel`);
+    assertStringIncludes(w.text, "https://discord.gg/JpUWA73UZX");
+    assertEquals(links(w.html).filter(l => l === "https://discord.gg/JpUWA73UZX").length, 1);
+    assertEquals(/whatsapp/i.test(all), false, `${licenseStatus}: retired channel`);
     assertEquals(/ — .* — /.test(all), false, `${licenseStatus}: em-dash chain`);
   }
 });
@@ -88,10 +90,10 @@ Deno.test("licensed: the button is the licensed call, prefilled, utm_content = a
   assertEquals(/\b(15|20|30)[- ]?min/i.test(`${w.subject}\n${w.html}\n${w.text}`), false, "stale call length");
 });
 
-Deno.test("unlicensed: status page is the only link and questions go to written support", () => {
+Deno.test("unlicensed: status page stays primary and questions go to written support", () => {
   const w = buildApplicantWelcome({ ...base, licenseStatus: "unlicensed" });
   assertEquals(w.subject, "Jordan, your Galaxy application is in");
-  assertEquals(links(w.html), [`https://galaxyfinancial.org/status/${APP}`]);
+  assertEquals(links(w.html), [`https://galaxyfinancial.org/status/${APP}`, "https://discord.gg/JpUWA73UZX"]);
   assertEquals(w.secondaryUrl, null);
   assertStringIncludes(w.text, "Reply if you get stuck.");
 });
@@ -120,4 +122,13 @@ Deno.test("names are escaped in HTML and kept plain (single line) in the subject
   assertEquals(/[\r\n]/.test(w.subject), false);
   assertEquals(subjectName("  "), "there");
   assertEquals(subjectName(null), "there");
+});
+
+Deno.test("only approved Discord invite hosts can replace the default", () => {
+  for (const discordUrl of ["https://discord.gg/newRoom", "https://evil.example/discord.gg/abc"]) {
+    const w = buildApplicantWelcome({ ...base, discordUrl });
+    const expected = discordUrl.includes("evil") ? "https://discord.gg/JpUWA73UZX" : discordUrl;
+    assertStringIncludes(w.text, expected);
+    assertStringIncludes(w.html, expected);
+  }
 });

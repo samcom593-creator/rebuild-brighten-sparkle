@@ -1,3 +1,4 @@
+import { PolicyContact, SoldOrder, policyDateOrder } from "@/components/deals/PolicyContact";
 import { useState } from "react";
 import { carrierStatusWords } from "@/lib/carrierStatusWords";
 import { useQuery } from "@tanstack/react-query";
@@ -29,6 +30,7 @@ const FILTERS: Array<{ key: string; label: string; match: (p: FinancePolicy) => 
   { key: "declined", label: "Declined / not taken", match: p => ["declined", "not_taken", "abandoned"].includes(p.coverage) },
   { key: "at_risk", label: "At risk", match: p => p.coverage === "at_risk" },
   { key: "lapsed", label: "Lapsed / cancelled", match: p => p.coverage === "lapsed" },
+  { key: "failed", label: "Initial premium failed", match: p => /initial[ _]premium[ _]failed/i.test(p.rawStatus ?? "") },
   { key: "chargeback", label: "Recorded chargebacks", match: hasChargeback },
   { key: "unknown", label: "Status unknown", match: p => p.coverage === "unknown" },
 ];
@@ -46,6 +48,7 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
 /** Current carrier evidence, including declined policies excluded from posted production. */
 export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: string; compact?: boolean }) {
   const { user } = useAuth();
+  const [oldest, setOldest] = useState(false);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const query = useQuery({
@@ -60,7 +63,7 @@ export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: s
   const rows = query.data?.policies ?? [];
   const term = search.trim().toLowerCase();
   const selected = FILTERS.find(f => f.key === filter) ?? FILTERS[0];
-  const shown = rows.filter(p => selected.match(p) && (!term || [p.client, p.policyNumber, p.carrier, p.product, p.rawStatus, p.preStatus].some(v => v?.toLowerCase().includes(term))));
+  const shown = rows.filter(p => selected.match(p) && (!term || [p.soldBy, p.writtenUnder, p.client, p.policyNumber, p.carrier, p.product, p.rawStatus, p.preStatus].some(v => v?.toLowerCase().includes(term)))).sort((a, b) => policyDateOrder(a.soldOn, b.soldOn, oldest));
   const summary = financePolicySummary(rows);
   const active = rows.filter(p => ["active", "claim"].includes(p.coverage));
   const paying = financePaidStatus(rows);
@@ -97,17 +100,23 @@ export function AgentCarrierBookPanel({ agentId, compact = false }: { agentId: s
             {f.label} <span className="ml-1 tabular-nums opacity-70">{rows.filter(f.match).length}</span>
           </button>)}
         </div>
+        <SoldOrder oldest={oldest} change={setOldest} />
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="Search carrier policies" placeholder="Client, policy number, carrier or status" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" /></div>
         <p className="text-xs text-muted-foreground">{shown.length} of {rows.length} policies</p>
         <p className="text-xs text-muted-foreground">Source coverage: {sourceCoverage || "no carrier policies returned"}.</p>
         {shown.length === 0 ? <p className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">{rows.length ? "No policies match this status and search." : "No matched carrier policies are available for this producer."}</p> : (
           <ul className={cn("divide-y divide-border overflow-y-auto rounded-xl border border-border", compact ? "max-h-80" : "max-h-[36rem]")}>
             {shown.map(p => <li key={p.key} className="space-y-2 p-3 sm:p-4">
+              <PolicyContact policyKey={p.key}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-semibold">{p.client || "Client not supplied"}</p><p className="mt-0.5 break-words text-xs text-muted-foreground">{p.carrier}{p.underwriter ? ` · ${p.underwriter}` : ""} · {p.policyNumber || "Policy number unavailable"}</p></div><div className="text-right"><span className={cn("inline-block rounded-full border px-2.5 py-1 text-xs font-medium", statusTone(p.coverage))}>{p.statusLabel}</span><p className="mt-1 text-sm font-semibold tabular-nums">{usd(p.annualPremium)} <span className="text-xs font-normal text-muted-foreground">AP</span></p></div></div>
               <div className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2"><p className="text-muted-foreground">Product <span className="text-foreground">{p.product || "Not supplied"}</span></p><p className="text-muted-foreground">Payment <span className="text-foreground">{p.paymentLabel}</span></p><p className="text-muted-foreground">Sold <span className="text-foreground">{day(p.soldOn)}</span> · Effective <span className="text-foreground">{day(p.effectiveOn)}</span></p><p className="break-words text-muted-foreground">Carrier status <span className="text-foreground">{carrierStatusWords(p.rawStatus || p.preStatus) || "Not supplied"}</span></p></div>
+              {p.soldBy && <p className="text-xs font-medium">Sold by {p.soldBy}</p>}
+              {p.writtenUnder && <p className="text-xs">Writing agent {p.writtenUnder}</p>}
               {p.lastSeenOn && <p className="text-xs text-muted-foreground">Carrier observed {day(p.lastSeenOn)}</p>}
               {p.closeReason && <p className="text-xs text-muted-foreground">Carrier reason: {p.closeReason}</p>}
               {hasChargeback(p) && <p className="text-xs font-medium text-destructive">Recorded chargeback {usd(p.chargeback)}</p>}
+              {p.faceAmount != null && <p className="text-xs">Coverage {usd(p.faceAmount)}</p>}
+              </PolicyContact>
             </li>)}
           </ul>
         )}

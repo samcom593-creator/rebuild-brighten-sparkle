@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
-import { campaignLabel } from "@/lib/galaxyDialer";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { PULSE_LABEL, QUIET_MOVE_MS, pulseSummary, quietFor, readySinceOf, voicemailSummary } from "@/lib/galaxyDialPulse";
+import { pulseNote, pulseWaitingText } from "@/lib/galaxyDialerLine";
 import "@/styles/galaxy-dialer-more.css";
 
 /** How long a move note stays on the strip. */
@@ -34,16 +34,9 @@ export function GalaxyDialPulse({ campaign, showCounts = false, noCallable = fal
   const summary = showCounts && attempts
     ? pulseSummary(d)
     : attempts !== null ? `${attempts} ${attempts === 1 ? "attempt" : "attempts"} on this queue · ${voicemailSummary(d)}`
-    : pulse.isError ? "Recent dialer activity unavailable" : "Checking this queue's activity";
-  const note = noCallable
-    ? "No leads are callable in this queue right now."
-    : activeMoveNote
-    ? moveNote.text
-    : stuck
-      ? `You’ve been ready for 30 seconds on ${campaignLabel(campaign)}. You’re still in line for the next call.`
-      : quiet !== null && quiet > 180
-        ? "Nothing dialed in the last 3 minutes. If you are on Ready, tap Fix my dialer."
-        : "The dialer screens for voicemail and routes the next available call to you.";
+    : pulseWaitingText(d, pulse.isError);
+  const note = pulseNote({ noCallable, moveNote: activeMoveNote ? moveNote.text : null, stuck, quietSec: quiet });
+  if (status === "incall" || status === "dispo" || status === "dead") return null;
   return (
     <div className="gpl" role="status" aria-live="polite">
       <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{summary}</p>

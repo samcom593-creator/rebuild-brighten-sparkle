@@ -1,3 +1,4 @@
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 // Sold on the Galaxy call screen (Sam 12-10). A Sold on a real call pauses the line and hands the person to Post a Deal;
 // a Sold on a call under 30 seconds asks "did they really buy?" first (Zach's 9-second Sold), and saves only on Yes.
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -172,4 +173,52 @@ it("ignores a previous session's dead row and ends a newly reported dead call on
   m.step("dead", "ended", Date.now());
   m.step("dead", "ended-again", Date.now());
   expect(fx.sent.filter(c => c.fn === "hangup")).toHaveLength(1);
+});
+
+it("filters the POS queue without resuming the underlying line", async () => {
+  useDialerEngine.getState().selectPos(true);
+  try {
+    fx.callFirst = [
+      { id: "91", kind: "callback", phone10: "6025550199", first_name: "Other" },
+      { id: "92", kind: "policyholder", phone10: "6025550100", first_name: "Maria", reason: "Americo" },
+    ];
+    const m = mount();
+    m.step("paused", "t1", null);
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(await screen.findByText("Paused")).toBeVisible();
+    expect(screen.queryByText("Other")).toBeNull();
+    expect(screen.queryByText("Start calling")).toBeNull();
+    expect(fx.sent).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Start POS auto-dial" }));
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(fx.sent).toEqual([{ fn: "dial_number", phone: "6025550100" }]);
+    fx.card = { policy: { client_name: "Maria Example" } };
+    fx.callFirst.push({ id: "93", kind: "policyholder", phone10: "4145550101" });
+    m.step("incall", "t2", Date.now());
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(await screen.findByText("Maria Example")).toBeVisible();
+    m.step("saved", "saved", null);
+    m.step("paused", "t3", null);
+    await act(async () => { vi.advanceTimersByTime(600); });
+    expect(fx.done).toEqual([{ p_id: 92 }]);
+    expect(fx.sent.filter(c => c.fn !== "pause")).toEqual([{ fn: "dial_number", phone: "6025550100" }, { fn: "dial_number", phone: "4145550101" }]);
+    fireEvent.click(screen.getByRole("button", { name: "Pause POS" }));
+    expect(useDialerEngine.getState().posRunning).toBe(false);
+  } finally {
+    act(() => useDialerEngine.getState().restart());
+  }
+});
+
+it("hides and restores the script without interrupting the call or losing contact data", async () => {
+  fx.card = { lead: { email: "client@example.org" } };
+  const m = mount();
+  m.step("incall", "t1", Date.now());
+  await act(async () => { vi.advanceTimersByTime(600); });
+  fireEvent.click(screen.getByRole("button", { name: "Hide script" }));
+  expect(screen.queryByLabelText("Call script")).toBeNull();
+  expect(await screen.findByText("client@example.org")).toBeVisible();
+  expect(screen.getByText("Date of birth")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Show script" }));
+  expect(screen.getByLabelText("Call script")).toBeVisible();
+  expect(fx.sent).toEqual([]);
 });

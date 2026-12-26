@@ -1,3 +1,5 @@
+import { ContactLinks, mailingAddress, RecoveryList, policyDateOrder } from "@/components/deals/PolicyContact";
+import { ClientAge } from "@/components/ClientAge";
 // MP-264 — Book of Business rebuild (2026-07-09)
 // Sam brief verbatim: Every policy record across the agency.
 // - Combines AgentLink snapshots with separately imported Ethos carrier policies
@@ -99,6 +101,7 @@ interface DealRow {
   agent_name?: string;
   carrier_name?: string;
   client_address?: string | null;
+  client_email?: string | null;
   client_phone?: string | null;
   client_dob?: string | null;
   face_amount?: number | null;
@@ -174,6 +177,7 @@ interface BookTruthRow {
 
 interface ChargebackRow {
   id: string;
+  client_phone?: string | null;
   client_first_name: string | null;
   client_last_name: string | null;
   agent_id: string | null;
@@ -187,6 +191,7 @@ interface ChargebackRow {
 }
 
 type SortMode =
+  | "oldest_effective"
   | "newest_posted"
   | "highest_premium"
   | "chargeback_risk"
@@ -609,7 +614,7 @@ export default function BookOfBusiness() {
       let alQuery = supabase
         .from("agentlink_deals_snapshot")
         .select(
-          "id, user_id, pipeline_client_id, client_first_name, client_last_name, policy_number, product_sold, monthly_premium, annual_premium, effective_date, raw_status, carrier_id, snapshot_at",
+          "id, user_id, pipeline_client_id, client_phone, client_first_name, client_last_name, policy_number, product_sold, monthly_premium, annual_premium, effective_date, raw_status, carrier_id, snapshot_at",
           { count: "exact" },
         )
         .order("effective_date", { ascending: false, nullsFirst: false })
@@ -716,6 +721,7 @@ export default function BookOfBusiness() {
           external_deal_id: null,
           insuracloud_sync_error: null,
           source: "agentlink",
+          client_phone: r.client_phone ? String(r.client_phone) : null,
           status: "active",
           carrier_id: carrierId,
           pipeline_client_id:
@@ -736,7 +742,7 @@ export default function BookOfBusiness() {
       let ethosQuery = supabase
         .from("ethos_book_policies")
         .select(
-          "id, owner_agent_id, source_agent_names, client_first_name, client_last_name, client_address, client_phone, client_dob, face_amount, raw_status, effective_date, product_sold, policy_number, monthly_premium, annual_premium, carrier_name, source_file_name, imported_at",
+          "id, owner_agent_id, source_agent_names, client_first_name, client_last_name, client_address, client_phone, client_email, client_dob, face_amount, raw_status, effective_date, product_sold, policy_number, monthly_premium, annual_premium, carrier_name, source_file_name, imported_at",
           { count: "exact" },
         )
         .order("effective_date", { ascending: false, nullsFirst: false })
@@ -778,6 +784,7 @@ export default function BookOfBusiness() {
           client_last_name: String(r.client_last_name ?? ""),
           client_address: r.client_address ? String(r.client_address) : null,
           client_phone: r.client_phone ? String(r.client_phone) : null,
+          client_email: r.client_email ? String(r.client_email) : null,
           client_dob: r.client_dob ? String(r.client_dob) : null,
           face_amount: r.face_amount != null ? Number(r.face_amount) : null,
           policy_number: String(r.policy_number ?? ""),
@@ -941,7 +948,7 @@ export default function BookOfBusiness() {
         .from("deals")
         .select(
           `
-          id, agent_id, client_first_name, client_last_name, policy_number,
+          id, agent_id, client_first_name, client_last_name, client_phone, policy_number,
           monthly_premium, annual_premium, status_updated_at, posted_at,
           carrier_id, policy_status_standard, pipeline_stage, status
         `,
@@ -990,6 +997,7 @@ export default function BookOfBusiness() {
       setChargebacks(
         rows.map((r) => ({
           id: r.id,
+          client_phone: r.client_phone,
           client_first_name: r.client_first_name,
           client_last_name: r.client_last_name,
           agent_id: r.agent_id,
@@ -1131,14 +1139,10 @@ export default function BookOfBusiness() {
             return (a.agent_name ?? "").localeCompare(b.agent_name ?? "");
           case "by_carrier":
             return (a.carrier_name ?? "").localeCompare(b.carrier_name ?? "");
+          case "oldest_effective":
           case "newest_posted":
-          default: {
-            const bt = Date.parse(pickPostedTs(b).ts ?? "");
-            const at = Date.parse(pickPostedTs(a).ts ?? "");
-            return (
-              (Number.isFinite(bt) ? bt : 0) - (Number.isFinite(at) ? at : 0)
-            );
-          }
+          default:
+            return policyDateOrder(a.effective_date, b.effective_date, sortMode === "oldest_effective");
         }
       });
   }, [
@@ -1330,7 +1334,7 @@ export default function BookOfBusiness() {
         eyebrow="Production · Book of Business"
         eyebrowIcon={<Book className="h-3 w-3" />}
         title="Book of Business"
-        subtitle="Every policy record across the agency: deals posted in-app, Ethos policies, and historical AgentLink imports."
+        subtitle="Every policy record across the agency."
         actions={
           <>
             <Button asChild variant="outline" size="sm"><Link to="/client-service?intent=policy&source=book">Review invitation form</Link></Button>
@@ -1377,6 +1381,7 @@ export default function BookOfBusiness() {
 
 
       {/* Sam 2026-09-24: the book audit bot — tallies at the top, flagged policies below. */}
+      <RecoveryList />
       {isAdmin && <BookPolicyReviewTracker />}
       <BookAuditPanel />
 
@@ -1859,7 +1864,8 @@ export default function BookOfBusiness() {
               <SelectValue placeholder="Sort" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="newest_posted">Newest Effective</SelectItem>
+              <SelectItem value="newest_posted">Newest first · effective</SelectItem>
+              <SelectItem value="oldest_effective">Oldest first · effective</SelectItem>
               <SelectItem value="highest_premium">Highest Premium</SelectItem>
               <SelectItem value="chargeback_risk">Chargeback Risk</SelectItem>
               <SelectItem value="by_agent">By Agent</SelectItem>
@@ -2197,6 +2203,7 @@ export default function BookOfBusiness() {
 
       {/* Right-side PolicyDetailDrawer */}
       <PolicyDetailDrawer
+        key={selectedDeal?.id}
         deal={selectedDeal}
         onClose={() => setSelectedDeal(null)}
       />
@@ -2411,23 +2418,11 @@ function PolicyDetailDrawer({
               label="Pipeline Client ID"
               value={deal.pipeline_client_id}
             />
-            {sourceKey(deal.source) === "ethos" && (
-              <>
-                <DrawerRow label="Address" value={deal.client_address} />
-                <DrawerRow label="Phone" value={deal.client_phone} />
-                <DrawerRow
-                  label="Date of Birth"
-                  value={
-                    deal.client_dob
-                      ? format(
-                          new Date(`${deal.client_dob}T12:00:00`),
-                          "MMM d, yyyy",
-                        )
-                      : null
-                  }
-                />
-              </>
-            )}
+            <ContactLinks phone={deal.client_phone || (client?.phone as string | null)} noCall={Boolean(client?.do_not_call)}
+              address={mailingAddress(deal.client_address) || mailingAddress(client?.street_address, client?.city, client?.state, client?.zip_code)}
+              writer={deal.agent_name}
+              email={deal.client_email || (client?.email as string | null)} blocked={Boolean(client?.do_not_email)} />
+            <ClientAge dob={deal.client_dob || (deal.pipeline_client_id && client?.insuracloud_pipeline_client_id === deal.pipeline_client_id ? client.date_of_birth : null)} />
           </DrawerSection>
 
           {/* 2. Agent */}
@@ -2904,6 +2899,7 @@ function ChargebackWatchDrawer({
                           </div>
                         </div>
                       </div>
+                      <ContactLinks writer={d.agent_name} address={d.client_address} phone={d.client_phone} email={d.client_email} />
                     </li>
                   );
                 })}
@@ -3057,6 +3053,7 @@ function ChargebackWatchDrawer({
                       </div>
                     </div>
                   </div>
+                  <ContactLinks seller={c.agent_name} phone={c.client_phone} />
                 </li>
               ))}
             </ul>

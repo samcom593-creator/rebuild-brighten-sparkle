@@ -11,6 +11,13 @@ import { useSamPrivateAccess } from "@/hooks/useSamPrivateAccess";
 import { supabase } from "@/integrations/supabase/client";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+export type RecognitionScope = "agency" | "team" | "self";
+/** What the total covers, in the viewer's words. Never "Galaxy" unless it is the owner's agency figure. */
+export function recognitionWords(scope: RecognitionScope | undefined) {
+  if (scope === "self") return { title: "Your production", eyebrow: "You", bars: "Your premium", chart: "Your posted premium by day" };
+  if (scope === "team") return { title: "Your team production", eyebrow: "Your team", bars: "Team premium", chart: "Your team's posted premium by day" };
+  return { title: "Team production", eyebrow: "Galaxy team", bars: "Team premium", chart: "Team posted premium by day" };
+}
 type Period = { start: string; end: string };
 /**
  * privateView asks the server for the owner's own figure; the server refuses it to anyone else. Every other
@@ -18,8 +25,8 @@ type Period = { start: string; end: string };
  * owner's breakdown button. hold leaves the total unasked until the owner check has answered, so the owner
  * never sees the team-facing figure flash first.
  */
-type Props = Period & { privateView?: boolean; breakdownOpen?: boolean; hold?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean; aside?: ReactNode };
-export function TeamRecognitionTotal({ start, end, privateView = false, breakdownOpen = false, hold = false, onToggle, onBreakdown, board = false, aside }: Props) {
+type Props = Period & { privateView?: boolean; breakdownOpen?: boolean; hold?: boolean; onToggle?: () => void; onBreakdown?: () => void; board?: boolean; plain?: boolean; aside?: ReactNode };
+export function TeamRecognitionTotal({ start, end, privateView = false, breakdownOpen = false, hold = false, onToggle, onBreakdown, board = false, plain = false, aside }: Props) {
   const { user } = useAuth();
   const query = useQuery({
     queryKey: ["team-recognition-total", user?.id, start, end, privateView],
@@ -34,7 +41,10 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
           typeof data.deals !== "number" || !Number.isSafeInteger(data.deals) || data.deals < 0) {
         throw new Error("Team total unavailable");
       }
-      return { amount: data.amount, deals: data.deals };
+      // Sam 12-19: only the owner's login gets the agency figure; everyone else gets their own hierarchy
+      // ("team") or, with nobody under them, just their own sales ("self"). The server decides and says which.
+      const scope: RecognitionScope = data.scope === "team" || data.scope === "self" ? data.scope : "agency";
+      return { amount: data.amount, deals: data.deals, scope };
     },
   });
   const chartWindow = teamChartWindow(start, end);
@@ -50,7 +60,8 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
   });
   useProductionRealtime(() => { if (user) { void query.refetch(); if (board) void daily.refetch(); } });
   const points = daily.data ? teamChartPoints(daily.data, chartWindow) : [];
-  const title = "Team production";
+  const words = recognitionWords(query.data?.scope);
+  const title = words.title;
   if (board) {
     const best = points.reduce<GoldTrendPoint | null>((top, p) => (!top || p.bar > top.bar ? p : top), null);
     // Falling only when the last full week (or 4 weeks, on weekly bars) trails the one before it; a short
@@ -60,9 +71,9 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
     const recent = points.length >= span * 2 ? sum(points.slice(-span)) : 1;
     const earlier = points.length >= span * 2 ? sum(points.slice(-span * 2, -span)) : 0;
     return (
-      <section aria-label={title} className="money-board">
+      <section aria-label={title} className={plain ? "money-board money-board--plain" : "money-board"}>
         <div className="money-board__top">
-          <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Galaxy team</p>
+          <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />{words.eyebrow}</p>
           <span className="flex flex-wrap items-center justify-end gap-2">
             {privateView && <span className="money-chip">Private view · only you see this</span>}
             {best && best.bar > 0 && <span className="money-chip money-chip--gold">Best {best.label} · {shortMoney(best.bar)}</span>}
@@ -79,8 +90,8 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
         </div>
         {daily.isError
           ? <p className="money-panel__empty">The daily chart could not load. <button type="button" className="font-bold underline" onClick={() => void daily.refetch()}>Retry</button></p>
-          : points.length > 1 && <GoldTrendChart points={points} format={shortMoney} barLabel="Team premium" lineLabel={points.length > 62 ? "4-week average" : "7-day average"}
-              up={recent >= earlier} ariaLabel="Team posted premium by day" />}
+          : points.length > 1 && <GoldTrendChart points={points} format={shortMoney} barLabel={words.bars} lineLabel={points.length > 62 ? "4-week average" : "7-day average"}
+              up={recent >= earlier} ariaLabel={words.chart} />}
         {aside}
         {onToggle && <div className="mt-3 flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" aria-pressed={breakdownOpen} onClick={onToggle}>{breakdownOpen ? "Hide breakdown" : "Show breakdown"}</Button>

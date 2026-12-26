@@ -191,6 +191,8 @@ describe("Post a Deal is one short form with the optional fields folded away", (
       expect(screen.queryByRole("button", { name: "This was a comp split" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
       expect(await screen.findByText(/already on another active agent’s book/)).toBeInTheDocument();
+      expect(screen.getByText(/Your draft is saved. No deal was posted/)).toBeInTheDocument();
+      expect(screen.getByRole("link", {name:"request a policy review in Support Desk"})).toHaveAttribute("href","/dashboard/help?tab=desk");
     }
     fireEvent.click(await screen.findByRole("button", { name: "This was a comp split" }));
     expect(screen.getByRole("checkbox", { name: "Comp split with another agent" })).toBeChecked();

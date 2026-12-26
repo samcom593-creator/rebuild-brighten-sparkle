@@ -272,7 +272,7 @@ export default function AutomationHealth() {
         eyebrow="Admin · Health"
         eyebrowIcon={<Zap className="h-3 w-3" />}
         title="Automation Health"
-        subtitle="Every row in cron.job, plus anything this app claims to schedule. \u201cNot scheduled\u201d means no cron.job row exists \u2014 it will only ever run if you press Run Now."
+        subtitle="Every cron.job row and what this app schedules."
         actions={
           <Button size="sm" variant="outline" onClick={() => {
             queryClient.invalidateQueries({ queryKey: ["automation-cron-catalog"] });

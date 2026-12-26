@@ -97,7 +97,7 @@ export default function MyNotifications() {
                   </p>
                 </div>
                 {n.link && (
-                  <Button asChild size="sm" variant="ghost">
+                  <Button asChild size="sm" variant="outline" className="min-h-11 shrink-0">
                     <a href={n.link}>Open</a>
                   </Button>
                 )}

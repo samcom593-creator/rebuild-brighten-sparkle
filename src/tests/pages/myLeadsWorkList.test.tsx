@@ -167,6 +167,8 @@ describe("My Leads work list", () => {
     db.leads = [];
     renderPage();
     await screen.findByText("No leads assigned to you yet.");
+    // an empty, loaded list draws no "(0)" call button
+    expect(screen.queryByRole("button", { name: /\(0\)/ })).toBeNull();
     db.leads = [lead(4, { bundle_name: "Fresh pack" })];
     fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
     const row = await screen.findByTestId("lead-row");

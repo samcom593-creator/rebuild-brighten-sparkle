@@ -165,7 +165,7 @@ export default function AgentHandbook() {
         eyebrow="Resources"
         eyebrowIcon={<BookOpen className="h-3 w-3" />}
         title="Agent Handbook"
-        subtitle="Every Galaxy agent's reference book. Mission · Code · Comp · Selling · Recruiting · Strikes · Growth path."
+        subtitle="Every Galaxy agent's reference book."
         actions={<Badge variant="outline" className="text-11">{SECTIONS.length} chapters</Badge>}
       />
 

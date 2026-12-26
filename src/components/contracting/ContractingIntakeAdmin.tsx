@@ -172,11 +172,11 @@ export function ContractingIntakeAdmin({ showEmptyState = false }: { showEmptySt
               </div>
 
               <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {rows.map((row) => {
+                {rows.map((row, rowIndex) => {
                   const copy = DELIVERY_COPY[row.state] ?? { label: row.state, tone: "muted" as const };
                   return (
                     <div
-                      key={`${row.intake_id}-${row.destination}`}
+                      key={`${row.intake_id}-${row.destination}-${rowIndex}`}
                       className={cn("rounded-md border px-2 py-1.5 text-xs", TONE_CLASS[copy.tone])}
                     >
                       <div className="flex items-center justify-between gap-2">

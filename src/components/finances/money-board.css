@@ -103,6 +103,13 @@
 .money-board__sub .is-green { color: var(--mb-green); }
 .money-board__sub .is-red { color: var(--mb-red); }
 
+/* plain: the Leaderboard total is a normal scoreboard number (DESIGN.md Display: 700, 32px phone / 40px from 640px),
+   in the foreground colour, with no gradient fill, glow, pulse or looping shine. */
+.money-board--plain::after { animation: none; }
+.money-board--plain .money-board__number { font-size: 2rem; line-height: 1; font-weight: 700; letter-spacing: -.02em; color: hsl(var(--foreground)); }
+.money-board--plain .money-board__figure { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: inherit; filter: none; animation: none; }
+@media (min-width: 640px) { .money-board--plain .money-board__number { font-size: 2.5rem; } }
+
 /* ---------- chart ---------- */
 .money-chart { margin-top: 1.1rem; }
 .money-chart__readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .9rem; min-height: 1.5rem; font-size: .875rem; color: var(--mb-dim); }

@@ -97,7 +97,7 @@ function ConsumerImportWorkspace({ userId }: { userId: string }) {
 
   return <div className="space-y-6 p-4 md:p-6 max-w-7xl mx-auto">
     <Button variant="ghost" size="sm" asChild><Link to="/dashboard/lead-manager">Back to Lead Manager</Link></Button>
-    <PageHeader title="Consumer intake" subtitle="Bring policy-owner and mortgage files into the lead workflow with source history and a review receipt."/>
+    <PageHeader title="Consumer intake" subtitle="Bring policy-owner and mortgage files into leads."/>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,1fr)]">
       <Card><CardHeader><CardTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5"/>Review a source</CardTitle></CardHeader><CardContent className="space-y-4">
         <div className="space-y-2"><Label htmlFor="consumer-source">Source layout</Label><Select value={layout} onValueChange={selectLayout} disabled={busy}><SelectTrigger id="consumer-source"><SelectValue/></SelectTrigger><SelectContent>{Object.entries(CONSUMER_IMPORT_SOURCES).map(([key,s])=><SelectItem key={key} value={key}>{s.label}</SelectItem>)}</SelectContent></Select></div>

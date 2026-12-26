@@ -13,9 +13,11 @@ const feed = vi.hoisted(() => ({
   isError: false, isPending: false, refetch: vi.fn(),
 }));
 vi.mock("@/hooks/useAgentMomentum", () => ({ useAgentMomentum: () => feed }));
+const burst = vi.hoisted(() => vi.fn(async (_kind: string, _origin?: unknown) => undefined));
+vi.mock("@/lib/celebrate", async (orig) => ({ ...(await orig<typeof import("@/lib/celebrate")>()), celebrate: burst }));
 const empty = leadsWaitingSummary([]);
 const leads = { ...empty, open: 8, toCall: 5, callbacks: 2, neverCalled: 3 };
-beforeEach(() => { feed.isError = false; });
+beforeEach(() => { feed.isError = false; burst.mockClear(); window.localStorage.clear(); });
 
 describe("Daily production plan", () => {
   it("prioritizes promised calls and shows the actual gap to the higher standard", () => {
@@ -86,3 +88,60 @@ describe("Comparable production", () => {
     expect(screen.getByText("+$0.01 vs May")).toBeInTheDocument();
   });
 });
+
+describe("earned beats on the day plan (only from the goals already loaded)", () => {
+  const withData = (patch: Partial<typeof feed.data>, run: () => void) => {
+    const saved = { ...feed.data };
+    Object.assign(feed.data, patch);
+    try { run(); } finally { Object.assign(feed.data, saved); }
+  };
+
+  it("marks the first deal of the day once, then stays calm on the next visit", () => {
+    withData({ deals_today: 1, ap_today: 400 }, () => {
+      const first = render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+      expect(burst).toHaveBeenCalledTimes(1);
+      expect(burst.mock.calls[0][0]).toBe("save");
+      expect(screen.getByText("First deal of the day is on the board.")).toHaveClass("apex-pop");
+      first.unmount();
+      render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+      expect(burst).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("First deal of the day is on the board.")).toBeNull();
+    });
+  });
+
+  it("hitting the premium target fires one win, not a second burst for the first deal", () => {
+    withData({ deals_today: 2, ap_today: 1000 }, () => {
+      render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+      expect(burst).toHaveBeenCalledTimes(1);
+      expect(burst.mock.calls[0][0]).toBe("win");
+      expect(screen.getByText("Today's premium target is hit.")).toBeInTheDocument();
+    });
+  });
+
+  it("fires nothing before the first deal or when the goals did not load", () => {
+    withData({ deals_today: 0, ap_today: 0 }, () => {
+      render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+    });
+    feed.isError = true;
+    render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+    expect(burst).not.toHaveBeenCalled();
+  });
+
+  it("shows the real premium at first paint instead of counting up from zero", () => {
+    withData({ deals_today: 1, ap_today: 750.01 }, () => {
+      render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+      expect(screen.getByText("$750.01")).toBeInTheDocument();
+    });
+  });
+});
+
+describe("the day plan header", () => {
+  it("drops the ready and due counter when both are zero, and keeps it otherwise", () => {
+    const view = render(<MemoryRouter><AgentDayPlan waiting={empty} pos={0} /></MemoryRouter>);
+    expect(view.container.textContent).not.toMatch(/0 ready/);
+    view.unmount();
+    render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+    expect(screen.getByText(/5 ready · 2 due/)).toBeInTheDocument();
+  });
+});
+

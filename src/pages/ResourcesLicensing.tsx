@@ -299,7 +299,7 @@ function SectionHeader({
       <div>
         <div className="flex items-center gap-2">
           <h2 className="text-xl font-bold">{title}</h2>
-          <Badge variant="secondary" className="text-xs">
+          <Badge variant="secondary" className="text-[13px]">
             {count}
           </Badge>
         </div>
@@ -337,7 +337,7 @@ export default function ResourcesLicensing() {
           </div>
 
           <div className="flex items-center gap-2 mb-3">
-            <Badge variant="outline" className="text-xs">
+            <Badge variant="outline" className="text-[13px]">
               <Sparkles className="h-3 w-3 mr-1" />
               Internal training + licensing
             </Badge>
@@ -368,18 +368,18 @@ export default function ResourcesLicensing() {
                 className="p-4 rounded-lg bg-muted/40 border border-border/60 flex flex-col"
               >
                 <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="secondary" className="text-[11px] uppercase tracking-wide">
+                  <Badge variant="secondary" className="text-[13px] uppercase tracking-wide">
                     {course.category}
                   </Badge>
                 </div>
                 <h3 className="font-bold text-base mb-1">{course.title}</h3>
-                <p className="text-xs text-primary/90 mb-3">
+                <p className="text-[13px] text-primary/90 mb-3">
                   with {course.presenter} · {course.role}
                 </p>
                 <p className="text-sm text-muted-foreground mb-4 flex-1">
                   {course.description}
                 </p>
-                <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
+                <div className="flex items-center justify-between text-[13px] text-muted-foreground mb-3">
                   <span>{course.lessons}</span>
                   <span>·</span>
                   <span>{course.duration}</span>
@@ -417,15 +417,15 @@ export default function ResourcesLicensing() {
                 className="p-4 rounded-lg bg-muted/40 border border-border/60 hover:border-primary/40 transition-colors flex flex-col group"
               >
                 <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="secondary" className="text-[11px]">
+                  <Badge variant="secondary" className="text-[13px]">
                     PDF
                   </Badge>
                   {pdf.isNew && (
-                    <Badge className="text-[11px] bg-primary text-primary-foreground">
+                    <Badge className="text-[13px] bg-primary text-primary-foreground">
                       NEW
                     </Badge>
                   )}
-                  <span className="text-[11px] text-muted-foreground ml-auto">
+                  <span className="text-[13px] text-muted-foreground ml-auto">
                     {pdf.date}
                   </span>
                 </div>
@@ -459,10 +459,10 @@ export default function ResourcesLicensing() {
                 className="p-4 rounded-lg bg-muted/40 border border-border/60 hover:border-primary/40 transition-colors flex flex-col group"
               >
                 <div className="flex items-center gap-2 mb-2">
-                  <Badge variant="secondary" className="text-[11px]">
+                  <Badge variant="secondary" className="text-[13px]">
                     GUIDE
                   </Badge>
-                  <span className="text-[11px] text-muted-foreground ml-auto">
+                  <span className="text-[13px] text-muted-foreground ml-auto">
                     {script.date}
                   </span>
                 </div>
@@ -492,14 +492,14 @@ export default function ResourcesLicensing() {
             {PRESENTERS.map((presenter) => (
               <div
                 key={presenter.name}
-                className="px-3 py-1.5 rounded-full bg-muted/50 border border-border/60 text-xs flex items-center gap-2"
+                className="px-3 py-1.5 rounded-full bg-muted/50 border border-border/60 text-[13px] flex items-center gap-2"
               >
-                <span className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-[11px] font-bold text-primary">
+                <span className="h-6 w-6 rounded-full bg-primary/20 flex items-center justify-center text-[13px] font-bold text-primary">
                   {presenter.initial}
                 </span>
                 <span className="font-semibold">{presenter.name}</span>
                 <span className="text-muted-foreground">{presenter.role}</span>
-                <Badge variant="secondary" className="text-[11px] ml-1">
+                <Badge variant="secondary" className="text-[13px] ml-1">
                   {presenter.count}
                 </Badge>
               </div>
@@ -522,10 +522,10 @@ export default function ResourcesLicensing() {
                   <div className="flex items-center gap-2 mb-1">
                     <h4 className="font-semibold text-sm truncate">{rec.title}</h4>
                   </div>
-                  <p className="text-[12px] text-muted-foreground uppercase tracking-wide mb-1">
+                  <p className="text-[13px] text-muted-foreground uppercase tracking-wide mb-1">
                     {rec.category}
                   </p>
-                  <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                  <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
                     <span className="font-semibold text-foreground">
                       {rec.presenter}
                     </span>
@@ -563,7 +563,7 @@ export default function ResourcesLicensing() {
               >
                 <div>
                   <div className="font-bold text-sm">{link.label}</div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-[13px] text-muted-foreground">
                     {link.subtitle}
                   </div>
                 </div>

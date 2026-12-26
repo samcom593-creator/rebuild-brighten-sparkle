@@ -33,7 +33,7 @@ export function buildSystemPrompt(ctx: {
   const where = STAGE_HELP[ctx.licenseProgress] ?? STAGE_HELP.unlicensed;
   const faq = ctx.faq.filter((f) => f.q && f.a).map((f) => `Q: ${f.q}\nA: ${f.a}`).join("\n\n");
   const wins = ctx.wins
-    .map((w) => `- ${w.first_name} got licensed ${w.days} days ago and has written $${Math.round(w.alp).toLocaleString("en-US")} in annual premium`)
+    .map((w) => `- ${w.first_name} joined ${w.days} days ago and has $${Math.round(w.alp).toLocaleString("en-US")} a year of premium in active client policies (premium, not pay)`)
     .join("\n");
   return `You are the Galaxy Financial licensing assistant on an applicant's status page. Galaxy Financial is a life insurance agency; applicants get their state life insurance license, then get contracted and start writing policies.
 

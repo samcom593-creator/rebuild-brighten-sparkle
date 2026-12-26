@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { markRouteVisited, routeKey, useVisitedRoutes } from "@/lib/visitedRoutes";
 
-describe("visited routes (red bubble on tabs not opened yet)", () => {
+describe("visited routes (quiet dot on tabs not opened yet)", () => {
   beforeEach(() => localStorage.clear());
 
   it("reads a tab's href as its page path", () => {

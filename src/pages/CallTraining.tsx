@@ -192,7 +192,7 @@ export default function CallTraining() {
       <PageHeader
         actions={practiceLink}
         title="Call Training"
-        subtitle="Every transcribed dialer call graded on one rubric. Great calls first; play them for the team."
+        subtitle="Every dialer call graded on one rubric."
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

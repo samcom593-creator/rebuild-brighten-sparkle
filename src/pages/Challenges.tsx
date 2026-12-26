@@ -116,7 +116,7 @@ export default function Challenges() {
         subtitle={
           unlockedSet.size > 0
             ? `${unlockedSet.size} of ${challenges.data?.length ?? 0} unlocked · ${totalRewards} credits earned`
-            : "Unlock badges by hitting production milestones. Each unlock credits your wallet."
+            : "Unlock badges by hitting production milestones."
         }
         accent="primary"
       />

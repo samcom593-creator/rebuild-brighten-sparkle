@@ -284,6 +284,18 @@
         "raw": "p_intake_id uuid, p_comp_level text"
       }
     ],
+    "agency_day_off": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
     "agency_record_badges": [
       {
         "all": [

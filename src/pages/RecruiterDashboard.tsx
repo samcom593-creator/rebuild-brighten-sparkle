@@ -904,6 +904,9 @@ const LeadCard = memo(function LeadCard({
   );
 });
 
+/** Lead rows drawn at once, and how many more each "Show more" tap adds. */
+const RECRUITER_ROWS_STEP = 100;
+
 // ─── Main page ─────────────────────────────────────────────────────────────────
 export default function RecruiterDashboard() {
   const { user, isAdmin, isManager, effectiveMode } = useAuth();
@@ -1085,6 +1088,13 @@ function RecruiterDashboardInner() {
       return `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`);
     });
   }, [leads, search, filterStage, sortMode, focusMode, myDirectsOnly, agentId]);
+
+  // Draw RECRUITER_ROWS_STEP rows at a time. Each row carries about ten controls, and drawing every lead at once
+  // (about 10,000 controls on the full list) froze phones. A new search, filter or sort starts from the top again.
+  const [shownCount, setShownCount] = useState(RECRUITER_ROWS_STEP);
+  useEffect(() => { setShownCount(RECRUITER_ROWS_STEP); }, [search, filterStage, sortMode, focusMode, myDirectsOnly]);
+  const shown = useMemo(() => filtered.slice(0, shownCount), [filtered, shownCount]);
+  const hiddenCount = filtered.length - shown.length;
 
   // Group by column
   const columnLeads = useMemo(() => {
@@ -1408,7 +1418,7 @@ function RecruiterDashboardInner() {
               <p className="text-sm mt-1">Try adjusting your filters</p>
             </div>
           ) : (
-            filtered.map((lead) => (
+            shown.map((lead) => (
               <LeadCard
                 key={lead.id}
                 lead={lead}
@@ -1447,7 +1457,7 @@ function RecruiterDashboardInner() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((lead) => {
+                shown.map((lead) => {
                   const score = computeLeadScore(lead);
                   const badge = getScoreBadge(score);
                   const cColor = contactBadgeColor(lead);
@@ -1606,6 +1616,17 @@ function RecruiterDashboardInner() {
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {hiddenCount > 0 && (
+        <div className="flex flex-col items-center gap-2 py-3 text-sm" data-testid="recruiter-show-more">
+          <span className="text-muted-foreground" role="status">
+            Showing {shown.length.toLocaleString()} of {filtered.length.toLocaleString()} leads
+          </span>
+          <Button type="button" variant="outline" className="min-h-11" onClick={() => setShownCount((n) => n + RECRUITER_ROWS_STEP)}>
+            Show {Math.min(RECRUITER_ROWS_STEP, hiddenCount).toLocaleString()} more
+          </Button>
         </div>
       )}
 

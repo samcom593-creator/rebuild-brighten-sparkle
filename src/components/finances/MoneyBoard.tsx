@@ -309,11 +309,12 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
   const spreadOnNew = Math.max(agent.pctUsed - 60, 0);
   const selectedKey = view === "day" ? anchor : view === "year" ? null : monthStart(anchor);
   const comparisonLabel = `${m.prior.label}${m.period.partial && view !== "hour" ? " to date" : ""}`;
+  // Worked out from posted premium, so it is never "you made" (2026-12-23: a video read this number as take-home pay).
   const heroLabel = referral
     ? `Referral money · ${m.period.label}`
     : view === "hour"
-      ? `${activeMode === "net" ? "After chargebacks, you make per hour" : "You make per hour"} · ${m.rate.label}`
-      : `${activeMode === "net" ? "After chargebacks" : "You made"} · ${m.period.label}${m.period.partial ? " so far" : ""}`;
+      ? `${activeMode === "net" ? "Expected per hour after chargebacks" : "Expected per hour"} · ${m.rate.label}`
+      : `${activeMode === "net" ? "Expected after chargebacks" : "Expected commission"} · ${m.period.label}${m.period.partial ? " so far" : ""}`;
   const left = Math.max(m.totals.wouldPay - m.totals.referral - m.totals.referralPending, 0);
   const recent = moreRecent ? data.recent : data.recent.slice(0, 8);
   const save = extras ? extras.deals.pending + extras.deals.at_risk + extras.at_risk.lapse_pending : 0;
@@ -362,6 +363,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
             <MoneyComparison hero current={m.hero} previous={m.heroBefore} label={comparisonLabel} hourly={view === "hour"} />
           </p>
           {!referral && <p className="money-advance money-advance--hero" data-testid="money-hero-advance">{advanceText(m.advHero)}{view === "hour" ? " / hour" : ""}</p>}
+          {!referral && <p className="money-board__sub" data-testid="money-hero-basis">Full first-year commission if every policy stays paid. Not cash received.</p>}
           <p className="money-board__sub">
             {referral ? (
               <>{plural(Math.round((m.totals.referral + m.totals.referralPending) / 100), "deal")} at <b>$100</b> each · <b className="is-green">{usd(m.totals.referral)} paid out</b> · <b className="is-gold">{usd(m.totals.referralPending)} pending payout</b></>
@@ -377,7 +379,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
             When earnings grew, say so; when a policy needs attention, give the one action that fixes it. */}
         {activeMode === "net" && view !== "hour" && (movement.net > 0 || (onViewPolicies && m.totals.chargebacks > 0)) && (
           <section aria-label="Your money this period" className="mt-4 rounded-xl border border-current/15 bg-black/5 p-4">
-            {movement.net > 0 && <p className="text-sm font-bold tabular-nums">Net earnings up {signed(movement.net)} vs {comparisonLabel}</p>}
+            {movement.net > 0 && <p className="text-sm font-bold tabular-nums">Expected commission after chargebacks up {signed(movement.net)} vs {comparisonLabel}</p>}
             {onViewPolicies && m.totals.chargebacks > 0 && <>
               <p className="mt-1 text-sm">Some policies need a payment check. Saving them protects your earnings.</p>
               <button type="button" className="money-link money-link--solid mt-3" onClick={onViewPolicies}>Review policies</button>
@@ -388,7 +390,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
         {!referral && (
           <div className="money-board__controls">
             <div className="money-seg money-seg--net" role="group" aria-label="Chart shows">
-              <button type="button" aria-pressed={mode === "gross"} onClick={() => setMode("gross")}>Earned</button>
+              <button type="button" aria-pressed={mode === "gross"} onClick={() => setMode("gross")}>Expected</button>
               <button type="button" aria-pressed={mode === "net"} onClick={() => setMode("net")}>After chargebacks</button>
             </div>
           </div>
@@ -419,7 +421,7 @@ export function MoneyBoardView({ data, extras, onViewPolicies }: {
                 format={(v) => (Math.round(v) === 0 ? "$0" : usd(v))} hint={m.totals.chargebacks > 0 ? "Policies shown lost in this period" : "Nothing lost in this period"} />
               <Tile label="After chargebacks" tone="plain" icon={<ShieldCheck className="size-3.5" aria-hidden />} value={m.totals.net} advance={m.advTotals.net}
                 on={mode === "net"} onClick={() => setMode(mode === "net" ? "gross" : "net")}
-                hint={mode === "net" ? "Showing after chargebacks. Tap for earned" : "Tap to see the chart after chargebacks"} />
+                hint={mode === "net" ? "Showing after chargebacks. Tap for expected" : "Tap to see the chart after chargebacks"} />
             </>
           )}
         </div>

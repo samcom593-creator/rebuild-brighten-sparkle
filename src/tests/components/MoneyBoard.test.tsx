@@ -68,6 +68,19 @@ describe("money board for an agent", () => {
     expect(screen.getByTestId("money-pace-advance")).toHaveTextContent(/^Advance \$/);
   });
 
+  it("calls the number expected commission, never money already made, on every view", () => {
+    mount(board({}, AGENT_ROWS, AGENT_RECENT));
+    for (const mode of ["Expected", "After chargebacks"]) {
+      fireEvent.click(screen.getByRole("button", { name: mode }));
+      for (const view of ["Per hour", "Day", "Year", "Month"]) {
+        fireEvent.click(screen.getByRole("button", { name: view }));
+        expect(page()).not.toMatch(/you made|you make|\bearned\b/i);
+        expect(page()).toMatch(/Expected (commission|per hour|after chargebacks)/);
+        expect(screen.getByTestId("money-hero-basis")).toHaveTextContent("Not cash received");
+      }
+    }
+  });
+
   it("says how a deal pays without a formula, and marks later-month money as from earlier deals", () => {
     mount(board({}, AGENT_ROWS, AGENT_RECENT));
     const how = within(screen.getByRole("region", { name: "How you get paid" }));
@@ -193,7 +206,7 @@ describe("on pace for", () => {
     expect(pace.getByTestId("money-pace-advance")).toHaveTextContent("Advance $4,998");
   });
 
-  it("follows the Earned / After chargebacks switch and reads out any day", () => {
+  it("follows the Expected / After chargebacks switch and reads out any day", () => {
     mount(board({}, [...AGENT_ROWS, ["2026-12-04", "cb_direct", "a", null, 1, 1200, 80, 240]], AGENT_RECENT));
     const pace = within(screen.getByRole("region", { name: "On pace for" }));
     expect(pace.getByText("in December 2026")).toBeInTheDocument();

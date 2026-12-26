@@ -51,4 +51,22 @@ describe("Who else should we help?", () => {
     expect(await screen.findByText("Referrals were not saved. Add them in your pipeline.")).toBeVisible();
     expect(screen.getByLabelText("Referral 1 first name")).toHaveValue("Dana");
   });
+
+  it("takes a pasted +1 number, and keeps an unfinished row on screen instead of erasing it", async () => {
+    rpc.mockResolvedValue({ data: { ok: true, added: 1, skipped: 0 }, error: null });
+    render(<DealReferralRows dealId="deal-3" />);
+    fireEvent.change(screen.getByLabelText("Referral 1 first name"), { target: { value: "Dana" } });
+    fireEvent.change(screen.getByLabelText("Referral 1 phone"), { target: { value: "+1 (602) 555-0142" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add another/ }));
+    fireEvent.change(screen.getByLabelText("Referral 2 first name"), { target: { value: "Lee" } });
+    fireEvent.change(screen.getByLabelText("Referral 2 phone"), { target: { value: "555-0143" } });
+    expect(screen.getByText("Each referral needs a first name and a 10-digit phone number.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save to my pipeline" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("deal_add_referrals", {
+      p_deal_id: "deal-3", p_people: [{ first_name: "Dana", phone: "6025550142" }],
+    }));
+    expect(await screen.findByText("1 saved to your pipeline.")).toBeVisible();
+    expect(screen.getByLabelText("Referral 1 first name")).toHaveValue("Lee");
+    expect(screen.getByLabelText("Referral 1 phone")).toHaveValue("555-0143");
+  });
 });

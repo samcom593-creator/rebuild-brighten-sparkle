@@ -3,7 +3,7 @@ import { Plus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { MAX_REFERRALS, validReferrals, type ReferralRow } from "@/lib/dealReferrals";
+import { MAX_REFERRALS, unfinishedReferrals, validReferrals, type ReferralRow } from "@/lib/dealReferrals";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const db = supabase as unknown as { rpc: Rpc };
@@ -22,6 +22,7 @@ export function DealReferralRows({ dealId }: { dealId: string }) {
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const ready = validReferrals(rows);
+  const unfinished = unfinishedReferrals(rows);
 
   const change = (index: number, patch: Partial<ReferralRow>) => {
     setNote(null);
@@ -43,7 +44,7 @@ export function DealReferralRows({ dealId }: { dealId: string }) {
         ok: true,
         text: added > 0 ? `${added} saved to your pipeline.` : "Already in your pipeline or on the do-not-call list. Nothing added.",
       });
-      if (added > 0) setRows([blank()]);
+      if (added > 0) setRows(unfinished.length > 0 ? unfinished : [blank()]);
     } catch {
       setNote({ ok: false, text: "Referrals were not saved. Add them in your pipeline." });
     } finally {
@@ -81,6 +82,9 @@ export function DealReferralRows({ dealId }: { dealId: string }) {
           </Button>
         )}
       </div>
+      {unfinished.some((row) => row.phone.trim() !== "") && (
+        <p className="mt-2 text-sm text-muted-foreground">Each referral needs a first name and a 10-digit phone number.</p>
+      )}
       {note && <p role="status" className={`mt-2 text-sm ${note.ok ? "text-emerald-500" : "text-destructive"}`}>{note.text}</p>}
     </section>
   );

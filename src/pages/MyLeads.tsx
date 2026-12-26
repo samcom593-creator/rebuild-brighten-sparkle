@@ -635,10 +635,11 @@ export default function MyLeads() {
         subtitle="Leads given to you. Call, then record the result."
         primaryAction={
           <div className="my-leads-header-actions flex min-w-0 flex-wrap items-center gap-2">
-            <Button type="button" className="my-leads-header-primary" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
+            {/* An empty, loaded list draws no "(0)" call button: the empty state below says what comes next. */}
+            {q.isSuccess && !dialable.length && (manualOnly || !assignedQueue?.items.length) ? null : <Button type="button" className="my-leads-header-primary" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
               <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
               {manualOnly ? `Call assigned leads (${dialable.length})` : assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
-            </Button>
+            </Button>}
             <Button type="button" variant="outline" disabled={q.isFetching}
               onClick={() => void q.refetch({ cancelRefetch: false })}>
               <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />

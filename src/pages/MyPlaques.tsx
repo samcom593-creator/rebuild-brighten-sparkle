@@ -214,7 +214,7 @@ export default function MyPlaques() {
         eyebrow="Production · Recognition"
         eyebrowIcon={<Award className="h-3 w-3" />}
         title="Award history"
-        subtitle="Production awards and milestone plaques in one place."
+        subtitle="Production awards and milestone plaques."
         primaryAction={<Button asChild variant="outline"><Link to="/dashboard/awards">Win wall</Link></Button>}
         viewControls={
           canViewAll && (

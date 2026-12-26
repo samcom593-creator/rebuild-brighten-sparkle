@@ -99,6 +99,12 @@ Deno.serve(async (req) => {
     }
     const today = chicago.date;
 
+    // No "log your numbers" on Thanksgiving, Christmas or New Year's Day. If the check fails, it is a normal day.
+    const { data: dayOff } = await sb.rpc("agency_day_off", { p_day: today });
+    if (dayOff === true && !requestPayload.force && !dryRun) {
+      return json({ ok: true, skipped: "agency_day_off" });
+    }
+
     // ── 1. Agents who already logged today ──────────────────────────────
     const { data: logged } = await sb
       .from("daily_production")

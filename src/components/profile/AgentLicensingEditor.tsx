@@ -247,14 +247,14 @@ export function AgentLicensingEditor({ agentId }: { agentId?: string | null }) {
                 </Badge>
               )}
             </p>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-[13px] text-muted-foreground mt-1">
               {data.is_admin_view
                 ? "Changes are audited under your admin login."
                 : "This is your record. Keep your NPN and license details current so contracting and carrier appointments are not held up."}
             </p>
           </div>
           {data.email && (
-            <p className="text-xs text-muted-foreground">{data.email}</p>
+            <p className="text-[13px] text-muted-foreground">{data.email}</p>
           )}
         </div>
 
@@ -270,7 +270,7 @@ export function AgentLicensingEditor({ agentId }: { agentId?: string | null }) {
               value={form.nipr_number}
               onChange={(e) => set("nipr_number")(e.target.value)}
             />
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-[13px] text-muted-foreground">
               Your NPN is the key carriers use to appoint you. It must match NIPR exactly.
             </p>
           </div>
@@ -328,7 +328,7 @@ export function AgentLicensingEditor({ agentId }: { agentId?: string | null }) {
                 <Badge variant="outline" className="capitalize">
                   {data.license_status ?? "unknown"}
                 </Badge>
-                <span className="text-[12px] text-muted-foreground ml-2">
+                <span className="text-[13px] text-muted-foreground ml-2">
                   set by your manager
                 </span>
               </div>
@@ -386,7 +386,7 @@ export function AgentLicensingEditor({ agentId }: { agentId?: string | null }) {
         </div>
 
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <p className="text-[12px] text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             {dirtyKeys.length === 0
               ? "No unsaved changes"
               : `Unsaved: ${dirtyKeys.map((k) => FIELD_LABELS[k]).join(", ")}`}

@@ -122,7 +122,12 @@ function renderPage(path = "/dashboard/leaderboard") {
 const list = () => screen.getByRole("list");
 const rowOf = (name: string) => within(list()).getByText(name).closest("li") as HTMLElement;
 
+const viewport = { phone: false };
+const realMatchMedia = window.matchMedia;
+
 beforeEach(() => {
+  viewport.phone = false;
+  window.matchMedia = ((query: string) => ({ matches: viewport.phone && query.includes("max-width"), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-29T18:00:00Z"));
   db.board = payload();
@@ -138,9 +143,26 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  window.matchMedia = realMatchMedia;
 });
 
 describe("Leaderboard", () => {
+  it("on a phone the window switch comes after the ranks, on a desktop before them", async () => {
+    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const first = renderPage();
+    await screen.findByText("Jontay Taylor");
+    expect(before(screen.getByRole("radiogroup", { name: "Time window" }), list())).toBe(true);
+    first.unmount();
+    viewport.phone = true;
+    const width = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
+    renderPage();
+    await screen.findByText("Jontay Taylor");
+    expect(screen.getAllByRole("radiogroup", { name: "Time window" })).toHaveLength(1);
+    expect(before(list(), screen.getByRole("radiogroup", { name: "Time window" }))).toBe(true);
+    Object.defineProperty(window, "innerWidth", { value: width, configurable: true });
+  });
+
   it("states the $5,000 rule on the board and shows no lead spend anywhere", async () => {
     renderPage();
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
@@ -248,6 +270,16 @@ describe("Leaderboard", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Only agents on the board can be cheered")));
     expect(celebrate).not.toHaveBeenCalled();
     expect(within(rowOf("Edwin Ac-lumor")).getByRole("button", { name: "Cheer Edwin Ac-lumor" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("fires no confetti and plays no fanfare when the board loads", async () => {
+    renderPage();
+    await screen.findByText("Jontay Taylor");
+    expect(screen.getByRole("region", { name: /podium/i })).toBeInTheDocument();
+    // The old champion reveal fired after a 650ms timer (0ms under reduced motion), once per leader per session.
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(celebrate).not.toHaveBeenCalled();
+    expect(Object.keys(window.sessionStorage).filter((key) => key.startsWith("galaxy-champion:"))).toEqual([]);
   });
 
   it("shows a failed read as an error with Retry, never as an empty board", async () => {

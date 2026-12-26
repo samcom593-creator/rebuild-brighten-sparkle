@@ -227,7 +227,7 @@ export default function RecruiterHome() {
         eyebrow="Recruiter · Command Center"
         eyebrowIcon={<Briefcase className="h-3 w-3" />}
         title="My recruits"
-        subtitle={agentId ? "Your funnel, your follow-ups, your link. Nothing here depends on production." : "No recruiter record is linked to this login yet — ask an admin to set your account mode."}
+        subtitle={agentId ? "Your funnel, follow-ups and link." : "No recruiter record is linked to this login yet."}
         actions={(
           <Button asChild size="sm">
             <Link to="/dashboard/recruiting">Open pipeline</Link>

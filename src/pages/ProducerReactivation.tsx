@@ -117,7 +117,7 @@ export default function ProducerReactivation() {
     <div className="page-enter mx-auto w-full max-w-6xl space-y-5 px-4 pb-24 sm:px-6">
       <PageHeader
         title="Producer Reactivation"
-        subtitle="Agents who already proved they can sell, then went quiet. Cheaper to call than to replace."
+        subtitle="Agents who proved they can sell, then went quiet."
         actions={
           <Button
             variant="outline"

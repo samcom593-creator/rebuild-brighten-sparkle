@@ -208,7 +208,7 @@ export default function HiringManagerAssignments() {
           eyebrow="Admin · Routing"
           eyebrowIcon={<UserCog className="h-3 w-3" />}
           title="Hiring Manager Routing"
-          subtitle="Assign who handles each type of incoming hire — by licensed/unlicensed, state, lead source, or carrier."
+          subtitle="Assign who handles each type of incoming hire."
         />
         <QueryState
           status="error"
@@ -227,7 +227,7 @@ export default function HiringManagerAssignments() {
         eyebrow="Admin · Routing"
         eyebrowIcon={<UserCog className="h-3 w-3" />}
         title="Hiring Manager Routing"
-        subtitle="Assign who handles each type of incoming hire — by licensed/unlicensed, state, lead source, or carrier."
+        subtitle="Assign who handles each type of incoming hire."
       />
       <div className="flex items-center justify-end flex-wrap gap-3">
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

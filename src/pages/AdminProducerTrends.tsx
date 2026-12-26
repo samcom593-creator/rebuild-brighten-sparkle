@@ -706,7 +706,7 @@ export default function AdminProducerTrends() {
           eyebrow="Producers · Trend Surface"
           eyebrowIcon={<TrendingDown className="h-3 w-3" />}
           title="Producer Trends"
-          subtitle="Weekly ALP trends, activation gaps, and production drop alerts. Nobody dips silently."
+          subtitle="Weekly ALP trends and production drop alerts."
           actions={
             <>
               {/* Manager filter */}

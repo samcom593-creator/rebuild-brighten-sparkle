@@ -55,7 +55,7 @@ function CarrierFact({ label, value, tone, notes }: { label: string; value: stri
       <p className="text-sm font-bold text-muted-foreground">{label}</p>
       <p className={`galaxy-stat row-span-2 text-xl font-black tabular-nums sm:mt-3 sm:break-words sm:text-3xl ${tone ?? ""}`}>{value}</p>
       <div className="min-w-0">
-        {notes.filter(Boolean).map(note => <p key={String(note)} className="mt-1 text-xs text-muted-foreground sm:mt-2 sm:text-sm">{note}</p>)}
+        {notes.filter(Boolean).map(note => <p key={String(note)} className="mt-1 text-[13px] text-muted-foreground sm:mt-2 sm:text-sm">{note}</p>)}
       </div>
     </div>
   );
@@ -148,9 +148,9 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {metrics.map(metric => <div key={metric.label} className="min-w-0 rounded-xl border-2 border-border bg-card p-3 sm:p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">{metric.label}</p>
+          <p className="text-[13px] font-bold uppercase tracking-wide text-muted-foreground sm:text-sm">{metric.label}</p>
           <p className={`galaxy-stat mt-2 break-words text-2xl font-black italic tabular-nums sm:mt-3 sm:text-4xl ${metric.color}`}>{metric.value}</p>
-          <p className="mt-2 text-xs text-muted-foreground sm:mt-3 sm:text-sm">{metric.detail}</p>
+          <p className="mt-2 text-[13px] text-muted-foreground sm:mt-3 sm:text-sm">{metric.detail}</p>
         </div>)}
       </div>
       <PolicyFinancialEvidence book={book} />
@@ -158,7 +158,7 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
         {carriers.map(name => {
           const source = book.carrierSources.find(item => item.carrier === name);
           const count = book.policies.filter(policy => policy.carrier === name).length;
-          return <Button key={name} variant={carrier === name ? "default" : "outline"} type="button" aria-pressed={carrier === name} onClick={() => { setCarrier(carrier === name ? "all" : name); setVisibleCount(INITIAL_ROWS); }} className="h-auto min-h-11 flex-wrap gap-x-2 py-2"><span>{name} · {count.toLocaleString()}</span>{source?.lastSeenOn && <span className="text-xs opacity-75">read {dayText(source.lastSeenOn) ?? source.lastSeenOn}</span>}</Button>;
+          return <Button key={name} variant={carrier === name ? "default" : "outline"} type="button" aria-pressed={carrier === name} onClick={() => { setCarrier(carrier === name ? "all" : name); setVisibleCount(INITIAL_ROWS); }} className="h-auto min-h-11 flex-wrap gap-x-2 py-2"><span>{name} · {count.toLocaleString()}</span>{source?.lastSeenOn && <span className="text-[13px] opacity-75">read {dayText(source.lastSeenOn) ?? source.lastSeenOn}</span>}</Button>;
         })}
       </div>
       {book.policies.length > 0 && <section className="rounded-xl border border-border bg-card p-5" aria-label="Carrier coverage distribution">
@@ -215,7 +215,7 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
             </p>
             {policy.closeReason && <p className="text-muted-foreground">{policy.closeReason}</p>}
             {policy.chargeback !== null && <p className="font-semibold tabular-nums">Recorded chargeback: {currency(policy.chargeback)}</p>}
-            {codeNote(policy) && <p className="text-xs text-muted-foreground">{codeNote(policy)}</p>}
+            {codeNote(policy) && <p className="text-[13px] text-muted-foreground">{codeNote(policy)}</p>}
             {repeated.has(policy.key) && <p className="font-semibold">Review same-name coverage with this carrier</p>}
             <PolicyContact policyKey={policy.key} />
           </li>)}
@@ -226,7 +226,7 @@ export function PolicyBookView({ book, onViewPayments }: { book: FinancePolicyBo
             <tbody>{filtered.slice(0, visibleCount).map(policy => <tr key={policy.key} className="border-t border-border align-top">
               <td className="max-w-64 px-4 py-4"><p className="break-words text-base font-bold">{policy.product ?? "Product not reported"}</p><p className="mt-1 break-words font-semibold">{policy.policyNumber ?? "Policy number not reported"}</p><p className="mt-1 break-words text-muted-foreground">{policy.client ?? "Client not reported"}</p>{codeNote(policy) && <p className="mt-1 text-sm text-muted-foreground">{codeNote(policy)}</p>}{repeated.has(policy.key) && <p className="mt-1 text-sm font-semibold">Review same-name coverage with this carrier</p>}<PolicyContact policyKey={policy.key} /></td>
               <td className="px-4 py-4"><p className="font-semibold">{policy.carrier}</p>{policy.underwriter && <p className="mt-1 text-muted-foreground">{policy.underwriter}</p>}</td>
-              <td className="max-w-64 px-4 py-4"><p className={`font-semibold ${policy.statusConflict ? "text-amber-700 dark:text-amber-300" : ""}`}>{policy.statusLabel}</p><Badge variant="outline" className="mt-2 text-sm">{POLICY_COVERAGE_LABELS[policy.coverage]}</Badge><p className="mt-2 text-sm text-muted-foreground">{policy.paymentLabel}</p><p className="mt-2 text-xs text-muted-foreground">Carrier: <span>{policy.rawStatus ?? policy.preStatus ?? "Not reported"}</span></p>{policy.closeReason && <p className="mt-2 text-muted-foreground">{policy.closeReason}</p>}{policy.changedOn && <p className="mt-2 text-muted-foreground">Changed {policy.changedOn}</p>}</td>
+              <td className="max-w-64 px-4 py-4"><p className={`font-semibold ${policy.statusConflict ? "text-amber-700 dark:text-amber-300" : ""}`}>{policy.statusLabel}</p><Badge variant="outline" className="mt-2 text-sm">{POLICY_COVERAGE_LABELS[policy.coverage]}</Badge><p className="mt-2 text-sm text-muted-foreground">{policy.paymentLabel}</p><p className="mt-2 text-[13px] text-muted-foreground">Carrier: <span>{policy.rawStatus ?? policy.preStatus ?? "Not reported"}</span></p>{policy.closeReason && <p className="mt-2 text-muted-foreground">{policy.closeReason}</p>}{policy.changedOn && <p className="mt-2 text-muted-foreground">Changed {policy.changedOn}</p>}</td>
               <td className="px-4 py-4"><p className="font-bold tabular-nums">{currency(policy.annualPremium)}</p><p className="mt-2 text-muted-foreground">Face amount: {currency(policy.faceAmount)}</p></td>
               <td className="px-4 py-4"><p className="font-semibold tabular-nums">{policy.effectiveOn ?? "Not reported"}</p>{policy.soldOn && <p className="mt-2 text-muted-foreground">Sold {policy.soldOn}</p>}</td>
               <td className="px-4 py-4 font-semibold tabular-nums">{policy.chargeback === null ? "Not recorded" : currency(policy.chargeback)}</td>
@@ -272,7 +272,7 @@ export function PersonalPolicyBook({ onViewPayments }: { onViewPayments?: () => 
         <div><h2 className="text-2xl font-bold">Your policy book</h2><p className="mt-1 text-sm text-muted-foreground">Every policy the carriers have for you, and where each one stands.</p></div>
         <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="h-4 w-4" aria-hidden /> Refresh policies</Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3"><label htmlFor="finance-cohort-month" className="text-sm font-semibold">Posted in</label><Input id="finance-cohort-month" type="month" className="h-10 w-auto" value={selectedMonth ?? today.slice(0, 7)} max={today.slice(0, 7)} onChange={event => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value) && event.target.value <= today.slice(0, 7)) setSelectedMonth(event.target.value); }} /></div>
+      <div className="flex flex-wrap items-center gap-3"><label htmlFor="finance-cohort-month" className="text-sm font-semibold">Posted in</label><Input id="finance-cohort-month" type="month" className="h-11 w-auto dark:[color-scheme:dark]" value={selectedMonth ?? today.slice(0, 7)} max={today.slice(0, 7)} onChange={event => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value) && event.target.value <= today.slice(0, 7)) setSelectedMonth(event.target.value); }} /></div>
       <CarrierPolicyCohortCard key={`${user!.id}:${agentId}`} agentId={agentId} start={cohortStart} endExclusive={cohortEnd} />
       <QueryState {...describeQuery({ ...query, isEmpty: query.data?.policies.length === 0 && !query.data?.ethosPortal && !query.data?.chargebacks?.count && !query.data?.chargebacks?.outstandingDebt })} label="your policy book" onRetry={() => void query.refetch()} asOf={query.dataUpdatedAt} title="No carrier policies on file" body={notOnFileLine(query.data?.postedNotOnFile ?? null) ?? "No carrier policy records were returned for your linked agent record."}>
         {query.data && <PolicyBookView key={`${user!.id}:${agentId}`} book={query.data} onViewPayments={onViewPayments} />}

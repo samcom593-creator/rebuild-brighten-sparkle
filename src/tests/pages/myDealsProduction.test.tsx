@@ -506,7 +506,7 @@ describe("Book of Business", () => {
     // An agent's counts and rows are their own: the same agent list goes to both.
     expect(rpcCalls().find((c) => c.fn === "book_of_business_counts")?.args).toEqual({ p_agent_ids: ["agent-1"] });
     expect(lastListRead()?.ins).toEqual([["agent_id", ["agent-1"]]]);
-    expect(screen.getByText(/Who is on the books and who is not, for your clients\./)).toBeInTheDocument();
+    expect(screen.getByText(/Who is on the books, for your clients\./)).toBeInTheDocument();
   });
 
   it("matches each row to its own client: the lookup carries the client name, since policy numbers are shared", async () => {
@@ -631,7 +631,7 @@ describe("Book of Business for a manager (not an admin)", () => {
   it("counts the tiles over the team with the list's own agent list, and says the book is the team's", async () => {
     downline.current = { ids: ["agent-2", "agent-3"], isWaiting: false, isError: false, error: null, refetch: vi.fn(), source: "root" } satisfies ResolvedDownline;
     renderPage();
-    expect(await screen.findByText(/Who is on the books and who is not, on your team\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Who is on the books, on your team\./)).toBeInTheDocument();
     await waitFor(() => expect(rpcCalls().some((c) => c.fn === "book_of_business_counts")).toBe(true));
     const team = ["agent-2", "agent-3", "agent-1"];
     expect(rpcCalls().find((c) => c.fn === "book_of_business_counts")?.args).toEqual({ p_agent_ids: team });

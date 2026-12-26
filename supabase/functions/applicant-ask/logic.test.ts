@@ -23,7 +23,7 @@ Deno.test("system prompt carries stage, facts and wins, and forbids income promi
   });
   assert(p.includes("book the state exam"));
   assert(p.includes("3 to 6 weeks."));
-  assert(p.includes("Cari got licensed 84 days ago and has written $21,484"));
+  assert(p.includes("Cari joined 84 days ago and has $21,484 a year of premium in active client policies"));
   assert(p.includes("Never promise or estimate income"));
 });
 

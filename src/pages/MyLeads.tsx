@@ -7,7 +7,7 @@ import { ClientAge } from "@/components/ClientAge";
 // good, and the number never goes into another bundle.
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowDown, ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,14 +25,14 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
-import { RaceMeter } from "@/components/competition/RaceMeter";
+import { LeadResultStrip } from "@/components/leads/LeadResultStrip";
 import { dispositionLabel } from "@/lib/readymodeDispositions";
 import { POS_POLICY_AGE_OPTIONS, LEAD_STATUS_BUTTONS, canDial, isOpenLead, leadStatusLabel } from "@/lib/leadBundles";
 import { HIDDEN_DETAIL_KEYS, HIDDEN_SOURCE_KEYS, cleanPackName, leadFactChips, leadHistoryNote, type LeadFactChip } from "@/lib/leadCardFacts";
 import { CallScriptSheet } from "@/components/scripts/CallScriptSheet";
 import { recordDialTap } from "@/lib/leadDialTap";
 import { looseSupabase } from "@/lib/looseSupabase";
-import { holdLabels } from "@/lib/leadManagerFilters";
+import { contactHoldLabel } from "@/lib/leadResultProgress";
 import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadHasPhone, assignedPosSource } from "@/lib/myLeads";
 import { cn } from "@/lib/utils";
 import { CallCenterVoiceRecorder } from "@/components/callcenter/CallCenterVoiceRecorder";
@@ -72,12 +72,16 @@ interface MyLead {
 }
 // A lead is workable unless the server says its calling hours are closed. An older server
 // that does not send the flag leaves every lead workable, exactly as before.
-const heldReason = (r: Pick<MyLead, "attrs" | "status">): string => {
-  if (r.status === "do_not_call") return "Do not call";
-  const flags = r.attrs ?? {};
-  const labels = holdLabels({ true_dnc: flags.true_dnc, dnc: flags.dnc, current_client: flags.current_client, import_review_required: flags.import_review_required, invalid_number: flags.invalid_number });
-  return labels.join(" · ") || (flags.blocked === true ? "Contact held" : "");
-};
+// The server refuses a new number while the last one opened has no result, and names that lead in `hint`.
+function resultOwedHint(error: unknown): string | null {
+  const e = error as { code?: string; hint?: string; message?: string } | null;
+  return e?.code === "P0001" && !!e.hint && !!e.message?.startsWith("Log a result for ") ? e.hint : null;
+}
+
+// The contact-hold words live with the result count (src/lib/leadResultProgress.ts), so the list and the strip over
+// it can never disagree about which leads are held.
+const heldReason = (r: Pick<MyLead, "attrs" | "status">): string =>
+  r.status === "do_not_call" ? "Do not call" : contactHoldLabel(r.attrs);
 const callableNow = (r: Pick<MyLead, "callable_now" | "attrs" | "status">) => r.callable_now !== false && !heldReason(r);
 function opensLabel(iso: string | null | undefined): string {
   if (!iso) return "tomorrow morning";
@@ -257,6 +261,13 @@ export default function MyLeads() {
   // work), "" = the agent closed it. Every other lead is a single line until it is opened or its number is tapped.
   const [activeId, setActiveId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<{ item: string; phone: string; grantAt: string | null } | null>(null);
+  // The lead the server is waiting on before it opens another number. 2026-12-25: in 7 days agents
+  // tapped a blocked "Retry number reveal" 200+ times (one agent 43 times in 8 minutes) because the
+  // way forward was a 12px link under the button. The page now goes to that lead by itself.
+  const [owedResult, setOwedResult] = useState<{ item: string; name: string } | null>(null);
+  // Results saved on this page this visit. The strip over the list celebrates a clear only after one of these.
+  const [resultSaves, setResultSaves] = useState(0);
+  const countResultSave = () => setResultSaves((n) => n + 1);
   const reveal = useMutation({
     mutationKey: ["my-leads", "reveal"],
     meta: { silent: true },
@@ -267,6 +278,7 @@ export default function MyLeads() {
       return { item: item.item_id, phone: data.phone, grantAt: item.granted_at };
     },
     onSuccess: (result) => {
+      setOwedResult(null);
       setRevealed(result);
       setDetailOpen(new Set([result.item]));
       void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
@@ -392,6 +404,8 @@ export default function MyLeads() {
     },
     onSuccess: (_r, v) => {
       toast.success(`Marked ${leadStatusLabel(v.status).toLowerCase()}.`);
+      countResultSave();
+      setOwedResult((current) => current?.item === v.item ? null : current);
       setSchedule((current) => current?.item === v.item ? null : current);
       setNotes((n) => ({ ...n, [v.item]: "" }));
       setRecordingFor((cur) => (cur === v.item ? null : cur));
@@ -406,6 +420,7 @@ export default function MyLeads() {
   });
   const rows = q.data ?? [];
   const mySold = rows.filter((r) => r.status === "sold").length;
+  // Leads closed out (sold, not interested, bad number, do not call). The strip over the list counts any result.
   const myWorked = rows.filter((r) => !isOpenLead(r.status)).length;
   // Sam (2026-12-23): "make sure you can see all of his calls, including his scheduled calls". Leads stay on
   // every list outside calling hours; only the Call button waits until their hours open.
@@ -459,8 +474,7 @@ export default function MyLeads() {
     const unlocking = reveal.isPending && reveal.variables?.item_id === lead.item_id;
     const failure = reveal.isError && reveal.variables?.item_id === lead.item_id ? reveal.error : null;
     const blocked = failure as { code?: string; hint?: string; message?: string } | null;
-    const previous = blocked?.code === "P0001" && blocked.message?.startsWith("Log a result for ")
-      ? rows.find(row => row.item_id === blocked.hint) : undefined;
+    const owed = !!failure && !!resultOwedHint(failure);
     const timedOut = failure && ((typeof failure === "object" && "code" in failure && failure.code === "57014")
       || /timeout|timed out/i.test(typeof failure === "string" ? failure : failure.message));
     return (
@@ -471,13 +485,12 @@ export default function MyLeads() {
           disabled={reveal.isPending}
           onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
           data-testid={workMode ? "work-mode-reveal-number" : "lead-reveal-number"}>
-          <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : failure ? "Retry number reveal" : "Reveal number to call"}
+          <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : owed ? "Finding your last lead…" : failure ? "Retry number reveal" : "Reveal number to call"}
         </Button>
-        {failure && <span role="alert" className="text-xs text-destructive">
-          {previous ? <button type="button" className="min-h-11 font-semibold underline" onClick={() => {
-            setWorkBundle(null); resetFilters(); setShow("all"); setActiveId(previous.item_id);
-            setFocusLeadId(previous.item_id); reveal.reset();
-          }}>Log a result for {previous.first_name || "your previous lead"} first. Open lead</button>
+        {failure && <span role="alert" className="text-sm text-destructive">
+          {owed ? (owedMissing && !q.isFetching
+              ? "Log a result on your last lead first. Tap Refresh leads if it is not in your list."
+              : "Log a result on your last lead first. Opening it now.")
             : blocked?.code === "23514" ? "Calling unavailable. Refresh My Leads to check availability."
             : blocked?.code === "42501" ? "Lead access changed. Refresh My Leads."
             : timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
@@ -552,6 +565,30 @@ export default function MyLeads() {
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
   const filtersActive = !!(policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
   const resetFilters = () => { setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
+  const owedHint = reveal.isError ? resultOwedHint(reveal.error) : null;
+  const owedRow = owedHint ? rows.find(row => row.item_id === owedHint) : undefined;
+  const owedMissing = !!owedHint && !owedRow;
+  const refetchLeads = q.refetch;
+  const resetReveal = reveal.reset;
+  useEffect(() => {
+    if (!owedHint) return;
+    if (!owedRow) {
+      // The list on screen is older than the server's answer. Load it once; this effect runs again with the row.
+      if (!q.isFetching) void refetchLeads();
+      return;
+    }
+    setWorkBundle(null);
+    setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter("");
+    setSearchParams(params => { const next = new URLSearchParams(params); next.delete("category"); return next; }, { replace: true });
+    setPosSourceFilter(""); setPosPolicyAge(""); setPosDepartedOnly(false);
+    setShow("all");
+    setActiveId(owedRow.item_id);
+    setFocusLeadId(owedRow.item_id);
+    setOwedResult({ item: owedRow.item_id, name: owedRow.first_name?.trim() || "this lead" });
+    resetReveal();
+    // q.isFetching is read, not watched: a finished refetch changes `rows`, which re-runs this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owedHint, owedRow, refetchLeads, resetReveal, setSearchParams]);
   const openIndex = visible.findIndex((r) => r.item_id === openId);
   const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
   nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
@@ -590,15 +627,19 @@ export default function MyLeads() {
   });
   return (
     <div className="space-y-6">
+      {/* my-leads-header: on phones the call button runs full width, then Refresh leads and More share one row at
+          equal width (src/styles/lead-phone-reveal.css). From 640px up the toolbar is PageHeader's own. */}
       <PageHeader
+        className="my-leads-header"
         title="My Leads"
-        subtitle="Leads given to you to work. Call, then record what happened."
+        subtitle="Leads given to you. Call, then record the result."
         primaryAction={
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Button type="button" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
+          <div className="my-leads-header-actions flex min-w-0 flex-wrap items-center gap-2">
+            {/* An empty, loaded list draws no "(0)" call button: the empty state below says what comes next. */}
+            {q.isSuccess && !dialable.length && (manualOnly || !assignedQueue?.items.length) ? null : <Button type="button" className="my-leads-header-primary" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
               <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
               {manualOnly ? `Call assigned leads (${dialable.length})` : assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
-            </Button>
+            </Button>}
             <Button type="button" variant="outline" disabled={q.isFetching}
               onClick={() => void q.refetch({ cancelRefetch: false })}>
               <RefreshCw className={cn("mr-2 h-4 w-4", q.isFetching && "motion-safe:animate-spin")} aria-hidden />
@@ -638,8 +679,6 @@ export default function MyLeads() {
           </span>
         </div>
       )}
-      {q.isSuccess && rows.length > 0 && <RaceMeter title="My lead progress" tone="blue" value={myWorked} target={rows.length}
-        detail="Assigned leads with a completed outcome" />}
       {heldCount > 0 && <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="lead-holds">
         {heldCount} lead{heldCount === 1 ? " is" : "s are"} held from contact. Open Held to review the reason; calling and pipeline actions are disabled.
       </div>}
@@ -694,6 +733,9 @@ export default function MyLeads() {
             </div>
             <p className="text-sm text-muted-foreground" role="status">{visible.length.toLocaleString()} matching lead{visible.length === 1 ? "" : "s"} · {rows.length.toLocaleString()} assigned</p>
           </section>
+          {/* The strip counts the whole list, whatever the filters show, and sits 12px over the first pack. */}
+          <div className="space-y-3">
+          <LeadResultStrip rows={rows} resultSaves={resultSaves} />
           {groups.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border p-6 text-center">
               <p className="font-medium">{search.trim() ? `No lead in this view matches “${search.trim()}”.` : posOnly && posRows.length === 0 ? "No POS leads are assigned to you." : "No leads match this view."}</p>
@@ -701,7 +743,8 @@ export default function MyLeads() {
               <Button type="button" variant="outline" className="mt-3 h-11" onClick={() => { resetFilters(); setShow("all"); }}>Show all assigned leads</Button>
             </div>
           ) : (
-            groups.map((g) => (
+            <div className="space-y-6">
+            {groups.map((g) => (
               <GlassCard key={`${g.id}:${g.leads[0].item_id}`} className="p-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                   <div>
@@ -778,8 +821,14 @@ export default function MyLeads() {
                           </div>
                         )}
                         <LeadFacts lead={l} />
+                        {owedResult?.item === l.item_id && (
+                          <p role="status" data-testid="lead-result-owed" className="my-lead-owed">
+                            <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span><strong>Tap what happened with {owedResult.name}.</strong> Your next lead opens right after.</span>
+                          </p>
+                        )}
                         <div className="space-y-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className={cn("flex flex-wrap items-center gap-2", owedResult?.item === l.item_id && "my-lead-owed-actions")}>
                             {LEAD_STATUS_BUTTONS.map((b) => (
                               <Button key={b.key} type="button" size="sm" variant={l.status === b.key ? "default" : "outline"} disabled={set.isPending || (!!heldReason(l) && b.key !== "do_not_call")} onClick={() => logOutcome(l.item_id, b.key)}>{b.label}</Button>
                             ))}
@@ -799,7 +848,7 @@ export default function MyLeads() {
                             <CallCenterVoiceRecorder key={l.item_id} {...recorderProps(l.item_id)} className="rounded-lg border border-border/60 p-3" />
                           )}
                         </div>
-                        {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} context={l.attrs} />}
+                        {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} context={l.attrs} onSaved={countResultSave} />}
                         </div>
                         )}
                       </li>
@@ -807,8 +856,10 @@ export default function MyLeads() {
                   })}
                 </ul>
               </GlassCard>
-            ))
+            ))}
+            </div>
           )}
+          </div>
           <LeadPagination {...pagination} onPageChange={(page) => { setActiveId(null); pagination.setPage(page); }} label="Assigned leads" />
         </>
       )}
@@ -860,7 +911,7 @@ export default function MyLeads() {
                     <GlassCard className="p-4">
                       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>
                       {clientFile(cur)}
-                      <LeadFollowUp key={cur.item_id} itemId={cur.item_id} context={cur.attrs} />
+                      <LeadFollowUp key={cur.item_id} itemId={cur.item_id} context={cur.attrs} onSaved={countResultSave} />
                     </GlassCard>
                     <div className="space-y-2">
                       <p className="text-sm font-medium">What happened? <span className="font-normal text-muted-foreground">(required — this is what moves you to the next lead)</span></p>
@@ -1000,7 +1051,8 @@ function ScheduleLeadOutcome({ status, pending, onCancel, onSave }: {
   );
 }
 
-function LeadFollowUp({ itemId, context }: { itemId: string; context: Record<string, unknown> | null }) {
+// onSaved: a follow-up saved with a callback time is a result (the lead becomes a Callback).
+function LeadFollowUp({ itemId, context, onSaved }: { itemId: string; context: Record<string, unknown> | null; onSaved?: () => void }) {
   const qc = useQueryClient();
   const [callback, setCallback] = useState(() => {
     if (typeof context?.callback_at !== "string") return "";
@@ -1019,7 +1071,7 @@ function LeadFollowUp({ itemId, context }: { itemId: string; context: Record<str
       if (error) throw new Error(error.message);
       if ((data as { ok?: boolean } | null)?.ok !== true) throw new Error("Follow-up could not be confirmed. Refresh before retrying.");
     },
-    onSuccess: () => { toast.success("Follow-up saved"); qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY }); },
+    onSuccess: () => { toast.success("Follow-up saved"); onSaved?.(); qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY }); },
     onError: () => toast.error("Follow-up could not be confirmed. Check your calendar before retrying."),
   });
   return <section className="space-y-2 border-t pt-3">

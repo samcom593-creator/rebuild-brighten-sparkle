@@ -77,6 +77,12 @@ interface DealForm {
   calculationNeedsReview: boolean;
   communityCaption: string;
   notes: string;
+  /** Optional, POS sales only. An email here means the sale replaces an old policy: the saved post
+   *  carries these and the client is emailed the steps to cash the old policy out. */
+  replacesOldPolicy: boolean;
+  clientEmail: string;
+  replacedCompany: string;
+  replacedPolicyNumber: string;
   beneficiaries: BeneficiaryForm[];
 }
 
@@ -200,6 +206,10 @@ const EMPTY_FORM: DealForm = {
   calculationNeedsReview: false,
   communityCaption: "",
   notes: "",
+  replacesOldPolicy: false,
+  clientEmail: "",
+  replacedCompany: "",
+  replacedPolicyNumber: "",
   beneficiaries: [],
 };
 
@@ -675,6 +685,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     }
     if (index === 2) {
       if (!form.leadSource.trim()) return "Tap the lead type: POS, Veteran, FEX, Mortgage, Aged, Referral or Other.";
+      if (form.leadSource === "POS" && (form.clientEmail ?? "").trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test((form.clientEmail ?? "").trim())) return "Check the client’s email, or clear it.";
       if (safeNumber(form.modalPremium) <= 0) return "Modal premium must be greater than zero.";
       if (calculatedAnnualPaid <= 0) return "Annualized paid premium must be greater than zero.";
       if (calculatedAlp <= 0) return "Annualized commissionable premium must be greater than zero.";
@@ -698,6 +709,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     policyNumber: normalizePolicyNumber(form.policyNumber),
     // Posting without a number ended on 2026-12-08. A draft saved before then may still carry the flag.
     policyNumberPending: false,
+    // Only a POS sale with a client email asks for the cash-out steps email.
+    replacesOldPolicy: form.leadSource === "POS" && (form.clientEmail ?? "").trim() !== "",
+    clientEmail: form.leadSource === "POS" ? (form.clientEmail ?? "").trim() : "",
+    replacedCompany: form.leadSource === "POS" ? (form.replacedCompany ?? "").trim() : "",
+    replacedPolicyNumber: form.leadSource === "POS" ? (form.replacedPolicyNumber ?? "").trim() : "",
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
@@ -1512,6 +1528,17 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     ))}
                   </div>
                 </div>
+                {form.leadSource === "POS" && (
+                  <div className="mt-4 space-y-2 rounded-lg border border-border p-3" role="group" aria-labelledby="deal-replaced-policy-label">
+                    <p id="deal-replaced-policy-label" className="text-sm font-semibold text-foreground">Replacing an old policy? (optional)</p>
+                    <p className="text-sm text-muted-foreground">Enter the client’s email and they get the steps to cash out the old policy as soon as you post. Leave blank if this is not a replacement.</p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <div className="space-y-1.5"><Label htmlFor="deal-client-email">Client email</Label><Input id="deal-client-email" type="email" inputMode="email" autoComplete="off" value={form.clientEmail ?? ""} onChange={(event) => update("clientEmail", event.target.value)} maxLength={254} /></div>
+                      <div className="space-y-1.5"><Label htmlFor="deal-replaced-company">Old company</Label><Input id="deal-replaced-company" value={form.replacedCompany ?? ""} onChange={(event) => update("replacedCompany", event.target.value)} maxLength={80} placeholder="Senior Life" /></div>
+                      <div className="space-y-1.5"><Label htmlFor="deal-replaced-policy-number">Old policy number</Label><Input id="deal-replaced-policy-number" value={form.replacedPolicyNumber ?? ""} onChange={(event) => update("replacedPolicyNumber", event.target.value)} maxLength={40} /></div>
+                    </div>
+                  </div>
+                )}
                 <p className="win-policy-total mt-4 text-sm text-muted-foreground">
                   Annual premium <strong className="text-base text-foreground">{formatMoney(calculatedAnnualPaid)}</strong> / year
                 </p>

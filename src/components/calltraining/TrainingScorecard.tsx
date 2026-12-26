@@ -161,19 +161,64 @@ function Benchmarks({ row, benchmark }: { row: ScorecardRow; benchmark: Scorecar
   );
 }
 
-function Coaching({ row, benchmark }: { row: ScorecardRow; benchmark: ScorecardBenchmark | null }) {
+const missingResult = (value: string) => /^(not available|no result logged|unknown|n\/a|unavailable|)$/i.test(value.trim());
+
+function evidenceGap(row: ScorecardRow, team = false) {
+  const missing = (row.results ?? []).reduce((n, r) => n + (missingResult(r.result) ? r.presentations : 0), 0);
+  if (missing || (!team && !row.results?.length && row.presentations > row.presentation_sales)) return "Check presentation results";
+  if (row.calls && (row.unknown_duration + row.rounded_five) / row.calls >= 0.1) return "Check call timing";
+  return null;
+}
+
+// leader: admin, manager or call-access grant. An agent sees this card only when the recent week is up, and never a
+// week with no presentations (no "0 of N", no 0% bar). A leader also sees a flat or lower week (Sam 2026-12-18).
+function PracticeTrend({ row, start, end, leader }: { row: ScorecardRow; start: string; end: string; leader: boolean }) {
+  const day = 86400000;
+  const until = Date.parse(end);
+  if (!(until - Date.parse(start) >= 14 * day)) return null;
+  const weeks = [14, 7].map(offset => {
+    const begin = until - offset * day;
+    const days = (row.days ?? []).filter(d => Date.parse(d.day) >= begin && Date.parse(d.day) < begin + 7 * day);
+    const calls = days.reduce((n, d) => n + d.calls, 0);
+    const presentations = days.reduce((n, d) => n + d.presentations, 0);
+    return { calls, presentations, label: dayLabel(new Date(begin).toISOString().slice(0, 10)) };
+  });
+  if (weeks.some(w => w.calls < 30)) return null;
+  const [before, recent] = weeks;
+  const gain = 100 * (recent.presentations / recent.calls - before.presentations / before.calls);
+  if (!leader && gain < 0.1) return null;
+  return <section className="rounded-xl border p-4 text-sm">
+    <h3 className="font-bold">Calls to presentations · Two complete weeks</h3>
+    {weeks.filter(w => leader || w.presentations > 0).map(w => <div className="mt-2" key={w.label}>
+      <p>From {w.label} · {w.presentations} of {w.calls} calls · {percent(w.presentations, w.calls)}</p>
+      <div className="mt-1 h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width: (100 * w.presentations / w.calls) + "%"}} /></div>
+    </div>)}
+    <p className="mt-3">{gain >= 0.1 ? "Up " + show(gain) + " percentage points. Save the opening that worked." : "Compare lead mix and try one opening for the next block."}</p>
+    <Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to="/dashboard/training/library?tab=calls">Review a call and save a takeaway</Link>
+  </section>;
+}
+
+function Coaching({ row, benchmark, leader }: { row: ScorecardRow; benchmark: ScorecardBenchmark | null; leader: boolean }) {
   const dailyGap = Math.max(0, Math.round((benchmark?.calls_per_day ?? 0) - row.calls_per_day));
   const presentationGap = Math.max(0, (benchmark?.presentations_per_day ?? 0) - row.presentations_per_day);
   const enoughPresentations = row.presentations >= 10;
   const openPresentations = row.presentations - row.presentation_sales;
-  const lossResults = (row.results ?? []).filter((r) => r.presentations > 0 && r.result.toLowerCase() !== "completed sale")
+  const lossResults = (row.results ?? []).filter((r) => r.presentations > 0 && !missingResult(r.result) && r.result.toLowerCase() !== "completed sale")
     .sort((a, b) => b.presentations - a.presentations).slice(0, 4);
   const closeGap = enoughPresentations && (row.presentation_sales === 0
     || (row.close_pct != null && benchmark?.close_pct != null && row.close_pct < benchmark.close_pct));
   const enoughCalls = row.calls >= 30;
   const conversionGap = row.presentations === 0 || (presentationGap > 0 && benchmark && benchmark.calls_per_day > 0
     && row.presentations / row.calls < benchmark.presentations_per_day / benchmark.calls_per_day);
-  const focus = closeGap
+  const gap = evidenceGap(row);
+  // A leader gets the data check. An agent gets the one move that fixes missing results, framed as the next step;
+  // call timing comes from the import, which an agent cannot change, so it never becomes an agent's coaching action.
+  const agentResults = !leader && gap === "Check presentation results";
+  const focus = gap && leader
+    ? { title: gap, detail: "Verify the recording and disposition before assessing conversion. Save one observation from a confirmed call.", link: "Review my calls", path: "/dashboard/training/library?tab=calls" }
+    : agentResults
+    ? { title: "Log the result after every call", detail: "Pick the result that matches each conversation before you dial the next number. Then play a top call and write down one move to use on your next presentation.", link: "Watch top calls", path: "/dashboard/training/library?tab=calls" }
+    : closeGap
     ? { title: "Improve the close", detail: `You closed ${show(row.presentation_sales)} of ${show(row.presentations)} presentations. Review two calls that reached the offer. Practice the first objection and ask for one clear next step.`, link: "Practice objections", path: "/dashboard/training/library?tab=objections" }
     : enoughCalls && conversionGap
       ? { title: "Turn more calls into presentations", detail: `You logged ${show(row.presentations_per_day)} presentations per dialing day. Check reach and lead mix, then listen to one strong opening and practice the move into discovery.`, link: "Watch top calls", path: "/dashboard/training/library?tab=calls" }
@@ -189,7 +234,7 @@ function Coaching({ row, benchmark }: { row: ScorecardRow; benchmark: ScorecardB
       <p className="mt-1 text-sm text-muted-foreground">{focus.detail}</p>
       {row.presentations > 0 && !enoughPresentations && <p className="mt-2 text-xs text-muted-foreground">You have {row.presentations} presentations in this period. Use the close rate as an early signal.</p>}
       <Link className="mt-2 inline-block text-sm font-medium text-primary underline" to={focus.path}>{focus.link}</Link>
-      {lossResults.length > 0 && (
+      {!gap && lossResults.length > 0 && (
         <div className="mt-4 border-t pt-3">
           <h4 className="text-sm font-semibold">Common results on presentations without a sale</h4>
           <ul className="mt-2 space-y-2">
@@ -265,8 +310,12 @@ function TeamComparison({ rows }: { rows: ScorecardRow[] }) {
   );
 }
 
-export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay }: {
-  rows: ScorecardRow[]; team: boolean; benchmark: ScorecardBenchmark | null; fromDay: string; throughDay: string;
+/**
+ * leader: admin, manager or call-access grant. delayed: no call has imported in over 24 hours; the caller only sets it
+ * for a leader, because the newest import also goes quiet on weekends and holidays when nobody dials.
+ */
+export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, delayed = false, leader = false }: {
+  delayed?: boolean; leader?: boolean; rows: ScorecardRow[]; team: boolean; benchmark: ScorecardBenchmark | null; fromDay: string; throughDay: string;
 }) {
   const sum = (key: "calls" | "calls_today" | "presentations" | "presentations_today" | "sales" | "presentation_sales") =>
     rows.reduce((total, row) => total + row[key], 0);
@@ -296,9 +345,17 @@ export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay }
         <ConversionFunnel calls={calls} presentations={presentations} sold={sold} />
         {team ? <TeamComparison rows={rows} /> : <DailyTrend days={personal?.days ?? []} fromDay={fromDay} throughDay={throughDay} />}
       </div>
-      {personal && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
-      {personal && <Coaching row={personal} benchmark={benchmark} />}
-      {personal && <PresentationScenario row={personal} />}
+      {delayed && <p role="status" className="rounded-xl border p-4 text-sm">No new calls have imported in over 24 hours. Coaching and projections are paused until calls import again.</p>}
+      {team && !delayed && <details className="rounded-xl border p-4 text-sm">
+        <summary className="cursor-pointer font-bold">Coaching priorities</summary>
+        {rows.filter(r => r.agent_id).map(r => <p key={r.agent_id} className="mt-2 border-t pt-2">
+          <strong>{r.agent_name} ·</strong> {evidenceGap(r, true) ?? (r.presentations >= 10 && r.presentation_sales === 0 ? "Verify results, then review the offer" : r.calls >= 30 && !r.presentations ? "Check reach and opening" : "Review a sample together")}
+        </p>)}
+      </details>}
+      {personal && !delayed && !evidenceGap(personal) && <PracticeTrend row={personal} start={fromDay} end={throughDay} leader={leader} />}
+      {personal && leader && !delayed && !evidenceGap(personal) && benchmark && <Benchmarks row={personal} benchmark={benchmark} />}
+      {personal && !delayed && <Coaching row={personal} benchmark={benchmark} leader={leader} />}
+      {personal && !delayed && !evidenceGap(personal) && <PresentationScenario row={personal} />}
       {timingGaps > 0 && <p className="text-xs text-muted-foreground">{show(timingGaps)} calls have ambiguous or missing duration. Galaxy leaves them out of the presentation count.</p>}
     </div>
   );

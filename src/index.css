@@ -2387,7 +2387,7 @@ select:focus {
 .galaxy-dialer__headline {
   margin: 0;
   font-size: clamp(2.1rem, 4.6vw, 5.5rem);
-  font-style: italic;
+  font-style: normal;
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.02em;

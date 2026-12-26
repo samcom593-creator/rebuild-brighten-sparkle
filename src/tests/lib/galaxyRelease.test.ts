@@ -27,6 +27,20 @@ describe("nighttime Galaxy promotion", () => {
     const decoy = { context: "Vercel – rebuild-brighten-sparkle", state: "FAILURE" };
     expect(() => validateCandidate({ ...candidate, statusCheckRollup: [...checks, decoy] }, sha)).not.toThrow();
   });
+  const unnamed = {
+    context: "Vercel", state: "SUCCESS",
+    targetUrl: "https://vercel.com/samcom593-creators-projects/apex-financial/9MsgDyEK9mXhVjk5iech3fxF5Lw6",
+  };
+  it("accepts the unnamed check when it links to the live project", () => {
+    expect(() => validateCandidate({ ...candidate, statusCheckRollup: [checks[0], unnamed] }, sha)).not.toThrow();
+  });
+  it.each([
+    { state: "FAILURE" }, { state: "PENDING" }, { targetUrl: null },
+    { targetUrl: "https://vercel.com/samcom593-creators-projects/rebuild-brighten-sparkle/abc" },
+    { targetUrl: "https://example.com/samcom593-creators-projects/apex-financial/abc" },
+  ])("rejects the unnamed check when it fails or is not the live project %#", (change) => {
+    expect(() => validateCandidate({ ...candidate, statusCheckRollup: [checks[0], { ...unnamed, ...change }] }, sha)).toThrow();
+  });
   it.each([
     { state: "CLOSED" }, { isDraft: true }, { baseRefName: "other" },
     { headRefOid: "2".repeat(40) }, { headRepositoryOwner: { login: "another-org" } },
@@ -36,7 +50,7 @@ describe("nighttime Galaxy promotion", () => {
     { statusCheckRollup: [{ ...checks[0], workflowName: "different workflow" }, checks[1]] },
     { statusCheckRollup: [checks[0], { ...checks[1], state: "PENDING" }] },
     // Only the live project's preview proves the release builds: the unlinked second project and the
-    // pre-2026-12-18 unnamed check do not.
+    // unnamed check without a link to the live project do not.
     { statusCheckRollup: [checks[0], { context: "Vercel – rebuild-brighten-sparkle", state: "SUCCESS" }] },
     { statusCheckRollup: [checks[0], { context: "Vercel", state: "SUCCESS" }] },
     { statusCheckRollup: [checks[0], checks[1], { ...checks[1], state: "FAILURE" }] },

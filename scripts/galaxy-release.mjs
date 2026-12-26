@@ -4,6 +4,14 @@ import { pathToFileURL } from "node:url";
 
 const repo = "samcom593-creator/rebuild-brighten-sparkle";
 export const LIVE_PREVIEW_CHECK = "Vercel – apex-financial";
+// Vercel drops the project name from the check when only one project is linked to the repo. That happened on
+// 2026-12-25, when rebuild-brighten-sparkle was unlinked. The bare name counts only when its link opens a
+// deployment of the live project.
+const livePreviewLink = /^https:\/\/vercel\.com\/[^/]+\/apex-financial\/[^/]+$/;
+export function isLivePreview(check) {
+  return check.context === LIVE_PREVIEW_CHECK ||
+    (check.context === "Vercel" && livePreviewLink.test(check.targetUrl || ""));
+}
 const readyContext = "galaxy/night-ready";
 const gateContext = "galaxy/release-window";
 const site = "https://galaxyfinancial.org";
@@ -57,9 +65,9 @@ export function validateCandidate(pr, sha) {
   const verify = pr.statusCheckRollup.filter(c => c.name === "verify" && c.workflowName === "Verify core checks");
   // The preview that counts is the live site's own Vercel project, apex-financial (it owns galaxyfinancial.org and
   // has the env vars). Since 2026-12-18 Vercel names checks "Vercel – <project>". The second project linked to
-  // this repo, rebuild-brighten-sparkle, serves no domain, and its builds are being switched off because every
-  // push built twice (2026-12-19: build minutes were 97% of the Vercel bill). Do not gate on it.
-  const preview = pr.statusCheckRollup.filter(c => c.context === LIVE_PREVIEW_CHECK);
+  // this repo, rebuild-brighten-sparkle, served no domain and was unlinked on 2026-12-25 because every push built
+  // twice (2026-12-19: build minutes were 97% of the Vercel bill). Do not gate on it.
+  const preview = pr.statusCheckRollup.filter(isLivePreview);
   if (!verify.length || verify.some(c => c.conclusion !== "SUCCESS") || !preview.length || preview.some(c => c.state !== "SUCCESS")) {
     throw new Error("The required test suite and Vercel preview must both pass on this commit.");
   }

@@ -122,7 +122,7 @@ describe("DashboardToday", () => {
       { id: 2, title: "Approved piece", hook: null, platform: "youtube", status: "approved" },
     ]));
     results.set("social_bot_blockers", ok([{ id: 1, title: "IG token expired", description: null, severity: "high", dollar_impact: 2500 }]));
-    results.set("v_cfo_snapshot", ok([{ ghost_ap_at_risk: 15000, dup_charges_open: 2, ica_paid_stuck: null, as_of: "2026-10-14T19:00:00Z" }]));
+    results.set("v_cfo_snapshot", ok([{ ghost_ap_at_risk: 15000, dup_charges_open: 2, ica_paid_stuck: 27, as_of: "2026-10-14T19:00:00Z" }]));
 
     renderPage();
 
@@ -156,7 +156,9 @@ describe("DashboardToday", () => {
     expect(await screen.findByText("IG token expired")).toBeInTheDocument();
     expect(screen.getByText("high · $2,500 impact")).toBeInTheDocument();
     expect(await screen.findByText("$15,000 at risk")).toBeInTheDocument();
-    expect(screen.getByText("2 duplicate-charge flags · Unknown paid-and-stuck")).toBeInTheDocument();
+    // ica_paid_at is a hire stamp, not a payment: the card must not count it as money.
+    expect(screen.getByText("2 duplicate-charge flags")).toBeInTheDocument();
+    expect(screen.queryByText(/paid-and-stuck/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

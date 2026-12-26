@@ -56,7 +56,6 @@ interface Blocker {
 interface FinanceSnapshot {
   ghost_ap_at_risk: number | string | null;
   dup_charges_open: number | null;
-  ica_paid_stuck: number | null;
   as_of: string | null;
 }
 
@@ -228,7 +227,7 @@ export default function DashboardToday() {
       // login. No row is reported as "no snapshot", never as $0 at risk.
       const { data, error } = await supabase
         .from("v_cfo_snapshot")
-        .select("ghost_ap_at_risk,dup_charges_open,ica_paid_stuck,as_of")
+        .select("ghost_ap_at_risk,dup_charges_open,as_of")
         .limit(1);
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("The finance snapshot read returned no result set.");
@@ -468,7 +467,7 @@ function FinanceCard({ snapshot }: { snapshot: FinanceSnapshot }) {
     <ActionCard
       href="/dashboard/finances"
       title={atRisk}
-      detail={`${countLabel(snapshot.dup_charges_open)} duplicate-charge flags · ${countLabel(snapshot.ica_paid_stuck)} paid-and-stuck`}
+      detail={`${countLabel(snapshot.dup_charges_open)} duplicate-charge flags`}
     />
   );
 }

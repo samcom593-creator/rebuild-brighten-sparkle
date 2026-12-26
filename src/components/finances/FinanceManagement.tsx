@@ -22,7 +22,6 @@ import { cn } from "@/lib/utils";
 
 interface CfoSnapshot {
   ghost_ap_at_risk: string | number;
-  ica_paid_stuck: number;
   lapsed_walked_commission: string | number;
   dup_charges_open: number;
   idle_active_agents: number;
@@ -38,14 +37,6 @@ interface DupCharge {
   total_charge?: number;
   charge_count?: number;
   first_charge_at?: string;
-  [k: string]: any;
-}
-
-interface StuckPaid {
-  applicant_name?: string;
-  application_id?: string;
-  days_stuck?: number;
-  ica_amount?: number;
   [k: string]: any;
 }
 
@@ -532,8 +523,8 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
     refetchInterval: 300_000,
   });
 
-  // These three CFO views each return ONE aggregate row whose detail lives in a
-  // JSON array column (anomalies / stuck_list / idle_agents). They were being read
+  // These two CFO views each return ONE aggregate row whose detail lives in a
+  // JSON array column (anomalies / idle_agents). They were being read
   // as if they were row-lists, so the Anomalies tab rendered blank junk. Pull the
   // single row and hand back its array.
   const dups = useQuery({
@@ -542,15 +533,6 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
       const { data, error } = await supabase.from("v_cfo_dup_charge_watch" as any).select("anomalies").maybeSingle();
       if (error) throw error;
       return financeAggregateRows(data, "anomalies", "Duplicate charges");
-    },
-  });
-
-  const stuck = useQuery({
-    queryKey: ["cfo-stuck-paid", viewerId],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("v_cfo_ica_paid_stuck" as any).select("stuck_list").maybeSingle();
-      if (error) throw error;
-      return financeAggregateRows(data, "stuck_list", "Paid-applicant review");
     },
   });
 
@@ -593,12 +575,12 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
   });
 
   const refreshAll = () => {
-    snapshot.refetch(); dups.refetch(); stuck.refetch(); idle.refetch();
+    snapshot.refetch(); dups.refetch(); idle.refetch();
     commissions.refetch(); approvals.refetch();
   };
 
   const snap = snapshot.data;
-  const reads = [snapshot, dups, stuck, idle, commissions, approvals];
+  const reads = [snapshot, dups, idle, commissions, approvals];
   const failedRead = reads.find(read => read.isError && read.data === undefined);
   if (failedRead) return <QueryState status="error" label="finance reconciliation" error={failedRead.error} onRetry={refreshAll} />;
   if (reads.some(read => read.isPending)) return <QueryState status="loading" label="finance reconciliation" />;
@@ -619,7 +601,7 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
       {/* KPI stat row — the money numbers lead */}
       {snapshot.isLoading ? (
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 7 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={/* stable-key-allow:skeleton-static-array */ i} className="h-24 rounded-md" />
           ))}
         </div>
@@ -630,7 +612,6 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
             <StatTile icon={TrendingDown} label="Walked commission" value={fmtUsd(snap.lapsed_walked_commission)} tone="danger" sub="lapsed / withdrawn" />
             <StatTile icon={TrendingUp} label="Mentorship revenue" value={fmtUsd(snap.mentorship_revenue_usd)} tone="success" />
             <StatTile icon={CheckCircle2} label="Mentorship paid" value={snap.mentorship_paid_total} tone="success" sub="lifetime payments" />
-            <StatTile icon={Clock} label="Course bought · stuck" value={snap.ica_paid_stuck} tone="warning" sub="paid for prelicensing · not advancing" />
             <StatTile icon={ShieldAlert} label="Open dup charges" value={snap.dup_charges_open} tone="warning" />
             <StatTile icon={Users} label="Idle active agents" value={snap.idle_active_agents} tone="warning" sub="no deal in 30d" />
           </div>
@@ -677,7 +658,7 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
                   <p className="text-sm font-semibold flex items-center gap-1.5">
                     <ShieldAlert className="h-3.5 w-3.5 text-warning" /> Anomalies
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">Duplicate charges, stuck-paid applicants, and idle active agents.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Duplicate charges and idle active agents.</p>
                 </div>
                 <div className="rounded-md border border-border bg-muted/30 p-3">
                   <p className="text-sm font-semibold flex items-center gap-1.5">
@@ -697,7 +678,7 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
         </TabsContent>
 
         <TabsContent value="anomalies" className="mt-5">
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-1.5 text-sm">
@@ -715,28 +696,6 @@ function ReconciliationTab({ viewerId }: { viewerId: string }) {
                   ))}
                   {(dups.data ?? []).length === 0 && (
                     <p className="px-4 py-8 text-center text-sm text-muted-foreground">Clean — no duplicate-charge anomalies flagged.</p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-1.5 text-sm">
-                  <Clock className="h-4 w-4 text-destructive" /> Course Bought · Stuck
-                  <Badge variant="outline" className="ml-auto">{stuck.data?.length ?? 0}</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="divide-y divide-border max-h-72 overflow-auto">
-                  {(stuck.data ?? []).slice(0, 50).map((s, i) => (
-                    <div key={`stuck|${s.email ?? s.name ?? "?"}|${i}`} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                      <span className="truncate">{s.name ?? "—"}</span>
-                      <Badge variant="outline" className="bg-destructive/15 text-destructive border-destructive/30 shrink-0">{s.status ?? "—"}</Badge>
-                    </div>
-                  ))}
-                  {(stuck.data ?? []).length === 0 && (
-                    <p className="px-4 py-8 text-center text-sm text-muted-foreground">Nothing stuck — every paid applicant is advancing.</p>
                   )}
                 </div>
               </CardContent>

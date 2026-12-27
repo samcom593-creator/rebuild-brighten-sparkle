@@ -147,7 +147,7 @@ afterEach(() => {
 });
 
 describe("Leaderboard", () => {
-  it("on a phone the window switch comes after the ranks, on a desktop before them", async () => {
+  it("on a phone the controls are one row of selects above the ranks, on a desktop the segmented switch is before them", async () => {
     const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const first = renderPage();
     await screen.findByText("Jontay Taylor");
@@ -158,8 +158,10 @@ describe("Leaderboard", () => {
     Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
     renderPage();
     await screen.findByText("Jontay Taylor");
-    expect(screen.getAllByRole("radiogroup", { name: "Time window" })).toHaveLength(1);
-    expect(before(list(), screen.getByRole("radiogroup", { name: "Time window" }))).toBe(true);
+    expect(screen.queryByRole("radiogroup", { name: "Time window" })).toBeNull();
+    const windowSelect = screen.getByRole("combobox", { name: "Time window" });
+    expect(before(windowSelect, list())).toBe(true);
+    expect(screen.queryByRole("tablist", { name: "Board" })).toBeNull();
     Object.defineProperty(window, "innerWidth", { value: width, configurable: true });
   });
 
@@ -366,6 +368,24 @@ describe("Leaderboard", () => {
     expect(screen.getByText("1 moving forward")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Reps" })).toHaveAttribute("data-state", "active");
     expect(screen.getByRole("tab", { name: "Recruiting referrals" })).toBeInTheDocument();
+  });
+
+  it("on a phone leaders pick the board from a select above the ranks", async () => {
+    auth.effectiveMode = "manager";
+    db.apps = [{ referral_recruiter_id: "sam-id", status: "interview", license_status: "unlicensed", contracted_at: "2026-10-10" }];
+    viewport.phone = true;
+    const width = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
+    try {
+      renderPage("/dashboard/leaderboard?board=recruiting");
+      expect(await screen.findByText("Sam Owner")).toBeInTheDocument();
+      const boardSelect = screen.getByRole("combobox", { name: "Board" });
+      expect(boardSelect).toHaveValue("recruiting");
+      expect(Boolean(boardSelect.compareDocumentPosition(list()) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+      expect(screen.queryByRole("tab", { name: "Reps" })).toBeNull();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: width, configurable: true });
+    }
   });
 
   it("shows ranked agency growth using recorded hires, downlines and client referrals", async () => {

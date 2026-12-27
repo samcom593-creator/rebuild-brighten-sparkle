@@ -152,7 +152,7 @@ export default function Announcements() {
         eyebrow="Community · Feed"
         eyebrowIcon={<Megaphone className="h-3 w-3" />}
         title="Announcements + News Feed"
-        subtitle="Active company announcements + live celebrations stream."
+        subtitle="Company announcements and live celebrations."
         // F38: the slots are declared, not inferred. Add Deal is the primary and stays visible at every width; the
         // legacy ranking promoted Refresh in production, because the minified dialog has no name to rank by.
         primaryAction={

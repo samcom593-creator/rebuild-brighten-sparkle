@@ -48,7 +48,10 @@ const PARTNER_URL    = "https://kingofsales-brand.vercel.app/#f-collab";
 import { describeNtfyRefusal } from "../_shared/ntfy-post.ts";
 import { AGENT_SUPPORT_RE, BOT_CHECK_RE, LANE_REPLIES, NEED_HELP_RE, VENDOR_RE, WINBACK_RE } from "../_shared/brain-lanes.ts";
 import { escapeLikePattern } from "../_shared/like-escape.ts";
-const YOUTUBE_ASK_REPLY = "apply here and i\u2019ll get you going 📩 https://apex-financial.org/apply";
+// apex-financial.org registration ends 2027-01-10; the reply must name the live domain.
+// URLs in Shorts comments are not tappable (support.google.com/youtube/answer/13748639) and
+// youtube-comments posts this on Shorts too, so it also points at the channel's profile link.
+const YOUTUBE_ASK_REPLY = "apply here and i\u2019ll get you going 📩 https://galaxyfinancial.org/apply (on shorts, tap my name, then \"Apply to work with me\")";
 
 const NTFY_TOPIC = "https://ntfy.sh/sams-agent-yrkv9kbqp9e987nb";
 

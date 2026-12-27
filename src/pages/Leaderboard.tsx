@@ -271,7 +271,7 @@ function SalesRow({
         // Rank, then the name with its facts and who cheered, then the amount. On phones the Cheer
         // button sits under the amount; from sm it sits to the amount's left.
         "standing-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-3.5 sm:items-center sm:gap-x-4 sm:px-5",
-        row.isViewer && "bg-tone-gold/8",
+        row.isViewer && "bg-tone-gold/8 !border-l-primary",
       )}
     >
       <div className="flex items-center gap-3">

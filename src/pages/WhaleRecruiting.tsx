@@ -175,7 +175,7 @@ export default function WhaleRecruiting() {
         eyebrow="Agency · Recruiting"
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Whale Recruiting"
-        subtitle="High-value recruits in your pipeline — where they are, who to chase, what's next."
+        subtitle="High-value recruits in your pipeline."
         accent="primary"
       />
 

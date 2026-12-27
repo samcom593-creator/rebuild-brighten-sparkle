@@ -115,7 +115,7 @@ export default function CallRecordings() {
         icon={view === "team" ? <Users className="h-5 w-5" aria-hidden /> : <Mic className="h-5 w-5" aria-hidden />}
         eyebrow="Learn"
         title={view === "team" ? "Team recordings" : "My recordings"}
-        subtitle="Find a call by date or length. Open it to listen, jump to a transcript line, or review coaching."
+        subtitle="Find a call, listen, or review coaching."
       />
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Recordings" className="flex rounded-lg border border-primary/40 bg-black p-0.5">

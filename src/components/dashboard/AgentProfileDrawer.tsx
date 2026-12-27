@@ -1394,7 +1394,7 @@ const qnum = (v: number | string | null | undefined): number | null => {
             {/* Credentials (admin only — the existing AgentCredentialsPanel
                 already hides itself for non-admins). */}
             {isAdmin && (
-              <AgentCredentialsPanel agentId={agent.id} agentName={name} agentEmail={email ?? ""} />
+              <AgentCredentialsPanel agentId={agent.id} agentName={name} agentEmail={email ?? ""} agentUserId={agent.user_id ?? null} />
             )}
 
             {/* Notes */}

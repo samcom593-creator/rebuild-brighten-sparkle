@@ -41,4 +41,16 @@ describe("dialer line held above every page", () => {
     engine().askHeadset();
     expect(engine().headsetAsk).toBe(2);
   });
+
+  it("sends a line back to Start with a note saying why, cleared by the next Start or restart (finding 12)", () => {
+    engine().start("u1", "GXPOOL");
+    engine().bounce("Could not verify your line. Press Start dialing to try again.");
+    expect(engine().run).toBeNull();
+    expect(engine().startNote).toBe("Could not verify your line. Press Start dialing to try again.");
+    engine().start("u1", "GXPOOL");
+    expect(engine().startNote).toBeNull();
+    engine().bounce("Your line assignment changed. Select a current lead type and press Start dialing again.");
+    engine().restart();
+    expect(engine().startNote).toBeNull();
+  });
 });

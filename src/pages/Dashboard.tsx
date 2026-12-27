@@ -958,7 +958,7 @@ function DashboardContent() {
     return (
       <Suspense fallback={<PageLoadingSkeleton />}>
         {isPreviewing && (
-          <div className="px-4 pt-4 sm:px-6">
+          <div className="sm:px-6 sm:pt-4">
             <Badge variant="outline">Previewing VA View from {actualRole}</Badge>
           </div>
         )}
@@ -972,7 +972,7 @@ function DashboardContent() {
     return (
       <div className="space-y-5">
         {isPreviewing && (
-          <div className="px-4 pt-4 sm:px-6">
+          <div className="sm:px-6 sm:pt-4">
             <Badge variant="outline">Previewing Recruiter View from {actualRole}</Badge>
           </div>
         )}
@@ -1004,11 +1004,11 @@ function DashboardContent() {
     return (
       <div className="space-y-5">
         {isPreviewing && (
-          <div className="px-4 pt-4 sm:px-6">
+          <div className="sm:px-6 sm:pt-4">
             <Badge variant="outline">Previewing Agent View from {actualRole}</Badge>
           </div>
         )}
-        <div className="space-y-4 px-4 pt-4 sm:px-6">
+        <div className="space-y-4 sm:px-6 sm:pt-4">
           <LeadsWaitingCard withPlan />
           <LeadTrainingCheckIn />
           <ResourcesLink />
@@ -1021,7 +1021,7 @@ function DashboardContent() {
         <Suspense fallback={<PageLoadingSkeleton />}>
           <AgentCommandDashboard />
         </Suspense>
-        <div className="space-y-4 px-4 pb-10 sm:px-6">
+        <div className="space-y-4 pb-10 sm:px-6">
           <ScopedProductionScoreboard />
           <DealCarrierStatusCard />
         </div>
@@ -1036,11 +1036,11 @@ function DashboardContent() {
     return (
       <div className="space-y-5">
         {isPreviewing && (
-          <div className="px-4 pt-4 sm:px-6">
+          <div className="sm:px-6 sm:pt-4">
             <Badge variant="outline">Previewing Agency Owner View from {actualRole}</Badge>
           </div>
         )}
-        <div className="space-y-4 px-4 pt-4 sm:px-6">
+        <div className="space-y-4 sm:px-6 sm:pt-4">
           <LeadTrainingCheckIn />
           <ResourcesLink />
           <LicensingStepPrompt />
@@ -1061,11 +1061,11 @@ function DashboardContent() {
     return (
       <div className="space-y-5">
         {isPreviewing && (
-          <div className="px-4 pt-4 sm:px-6">
+          <div className="sm:px-6 sm:pt-4">
             <Badge variant="outline">Previewing Manager View from {actualRole}</Badge>
           </div>
         )}
-        <div className="space-y-4 px-4 pt-4 sm:px-6">
+        <div className="space-y-4 sm:px-6 sm:pt-4">
           <LeadTrainingCheckIn />
           <ResourcesLink />
           <LicensingStepPrompt />
@@ -1093,11 +1093,11 @@ function DashboardContent() {
   return (
     <>
       {isPreviewing && (
-        <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
+        <div className="mx-auto w-full max-w-6xl sm:px-6 sm:pt-4">
           <Badge variant="outline">Previewing {effectiveRole} dashboard from {actualRole}</Badge>
         </div>
       )}
-      <div className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6">
+      <div className="mx-auto w-full max-w-6xl sm:px-6 sm:pt-4">
         <AgentSpotlightCard />
       </div>
       <ExecutiveDashboard

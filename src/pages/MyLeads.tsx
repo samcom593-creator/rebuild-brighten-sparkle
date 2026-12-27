@@ -512,7 +512,7 @@ export default function MyLeads() {
 
   const inView = (r: MyLead, s: Show) => s === "all" || (s === "held" ? !!heldReason(r)
     : s === "scheduled" ? !heldReason(r) && ["scheduled", "overdue", "followup_unplanned"].includes(leadResponsePriority(r, clock).kind)
-    : s === "open" ? isOpenLead(r.status) && !heldReason(r) && (callableNow(r) || assignedPosSource(r) !== null) && leadResponsePriority(r, clock).kind !== "scheduled"
+    : s === "open" ? isOpenLead(r.status) && !heldReason(r) && leadResponsePriority(r, clock).kind !== "scheduled"
     : !isOpenLead(r.status));
   const posRows = rows.map(assignedPosSource).filter((source): source is string => source !== null);
   const posSources = [...new Set(posRows)].sort();

@@ -9,6 +9,7 @@ import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu
 import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
+import { GalaxyPolicyholderReview } from "@/components/dialer/GalaxyPolicyholderReview";
 import { GalaxyLiveFloor, loadCanSupervise } from "@/components/dialer/GalaxyLiveFloor";
 import { GalaxyDialPulse } from "@/components/dialer/GalaxyDialPulse";
 import { GalaxyTypeSwitch } from "@/components/dialer/GalaxyTypeSwitch";
@@ -392,6 +393,7 @@ export default function GalaxyDialer() {
             {startMessage || startNote ? <p className="galaxy-dialer__leads" role="status">{startMessage || startNote}</p> : null}
             <GalaxyDialerDues />
             {showInventory ? <GalaxyMyNumbers /> : null}
+            {user?.id && (isSamEmail(user.email) || user.id === "811fc5f4-05f4-446e-a916-445ce7fd051f") ? <GalaxyPolicyholderReview userId={user.id} /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
               {types.length > 0 ? (

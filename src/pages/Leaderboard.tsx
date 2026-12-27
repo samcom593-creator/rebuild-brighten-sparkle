@@ -34,6 +34,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery, errorMessage } from "@/components/ui/query-state";
 import { TonePill, ToneBubble } from "@/components/ui/delight/ToneBubble";
 import { LiveRankMovement, ProductionTrack, RankMovement } from "@/components/leaderboard/Standing";
+import { Podium } from "@/components/leaderboard/Podium";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { RevealList } from "@/components/ui/delight/Reveal";
 import { GrowScoreboard, type ScoreTile } from "@/components/recruiting/GrowScoreboard";
@@ -403,7 +404,7 @@ function SalesBoardBody({
     <div className="space-y-4">
       <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board plain />
       <OwnerReportedPendingDeals start={board.windowStart} end={board.windowEnd} />
-      <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
+      <Podium rows={board.rows} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 
       {board.minimum > 0 && <div className="flex items-start gap-3 rounded-xl border border-tone-gold/35 bg-card px-4 py-3">

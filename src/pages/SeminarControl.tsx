@@ -226,8 +226,8 @@ export default function SeminarControl() {
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Group interview pipeline"
         subtitle={metrics?.next_seminar_date
-          ? `Next seminar: ${format(new Date(metrics.next_seminar_date), "EEE, MMM d")} · track each registrant from attendance to production.`
-          : "Track every registrant from group interview attendance to production."
+          ? `Next seminar: ${format(new Date(metrics.next_seminar_date), "EEE, MMM d")}.`
+          : "Registrants from attendance to production."
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">

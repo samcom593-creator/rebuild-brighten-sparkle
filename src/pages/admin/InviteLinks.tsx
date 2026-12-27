@@ -56,7 +56,7 @@ export default function InviteLinksAdmin() {
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 pb-24">
       <PageHeader
         title="Invite an agent"
-        subtitle="Choose an application link or a personal hiring invitation."
+        subtitle="Pick an application link or an invitation."
         icon={<UserPlus />}
         tone="royal"
       />

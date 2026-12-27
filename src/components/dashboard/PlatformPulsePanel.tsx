@@ -260,7 +260,9 @@ export function PlatformPulsePanel({ viewerId }: { viewerId: string }) {
               )}
             </section>
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            {/* grid-cols-1 is minmax(0, 1fr): without it the implicit column grew to the widest screen row and
+                pushed the page 13px past a 390px window. */}
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <section aria-labelledby="pulse-daily" className="space-y-2">
                 <h3 id="pulse-daily" className="flex items-center gap-1.5 text-sm font-semibold"><Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Agents in the app, per day</h3>
                 {data.daily.length > 0 && <DailyStrip daily={data.daily} />}
@@ -284,7 +286,7 @@ export function PlatformPulsePanel({ viewerId }: { viewerId: string }) {
               </section>
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <section aria-labelledby="pulse-screens" className="space-y-2">
                 <h3 id="pulse-screens" className="flex items-center gap-1.5 text-sm font-semibold"><Smartphone className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Screens people open, 30 days</h3>
                 <ul className="space-y-1.5">

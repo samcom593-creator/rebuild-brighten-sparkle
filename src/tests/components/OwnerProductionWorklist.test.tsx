@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HireFollowUpRoster } from "@/components/dashboard/HireFollowUpRoster";
 import { OwnerProductionWorklist } from "@/components/dashboard/OwnerProductionWorklist";
 import { useOwnerProductionWorklist } from "@/hooks/useOwnerProductionWorklist";
+import { productionPriorities } from "@/lib/ownerProductionWorklist";
 import type { OwnerProductionWorklist as Worklist, ProductionHire } from "@/lib/ownerProductionWorklist";
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
@@ -132,4 +133,15 @@ describe("Owner production worklist", () => {
     expect(screen.getByText(/First commission Nov 26 · Commission ledger/)).toBeVisible();
     expect(screen.queryByText(/no confirmed payments|no recent deal posts/i)).not.toBeInTheDocument();
   });
+});
+
+
+it("keeps late checkpoints open after scheduling and excludes exits", () => {
+  const priorities = productionPriorities({
+    today: "2026-11-29", deals_goal: 1, licensed_hires_today: 0, producers_at_goal_today: 0,
+    production_degraded: false, has_verified_payouts: false, producers: [],
+    hires: [{ ...hire, follow_up_on: "2026-12-04" }, { ...hire, agent_id: "two", manager_name: null },
+      { ...hire, agent_id: "three", inactive_reason: "Exited" }],
+  });
+  expect(priorities.map(p => p.lane).sort()).toEqual(["Act today", "Needs ownership"]);
 });

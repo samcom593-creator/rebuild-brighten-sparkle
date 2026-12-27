@@ -74,7 +74,7 @@ export function AccountRoleControl({ agentId, agentName }: { agentId: string; ag
 
   if (!isAdmin) {
     return isManagerLike ? (
-      <Badge variant="outline" className="border-primary/40 bg-primary/10 text-[11px] font-bold uppercase tracking-wide text-primary">
+      <Badge variant="outline" className="border-primary/40 bg-primary/10 text-[13px] font-bold uppercase tracking-wide text-primary">
         <Shield className="mr-1 h-3 w-3" /> {ACCOUNT_MODE_LABELS[current ?? "manager"] ?? "Manager"}
       </Badge>
     ) : null;
@@ -83,17 +83,17 @@ export function AccountRoleControl({ agentId, agentName }: { agentId: string; ag
   return (
     <div className="flex items-center gap-2">
       {isManagerLike && (
-        <Badge variant="outline" className="border-primary/40 bg-primary/10 text-[11px] font-bold uppercase tracking-wide text-primary">
+        <Badge variant="outline" className="border-primary/40 bg-primary/10 text-[13px] font-bold uppercase tracking-wide text-primary">
           <Shield className="mr-1 h-3 w-3" /> {ACCOUNT_MODE_LABELS[current ?? "manager"] ?? "Manager"}
         </Badge>
       )}
       <Select value={current ?? "agent"} onValueChange={change}>
-        <SelectTrigger aria-label="Account role" className={cn("h-8 w-[160px] text-xs")}>
+        <SelectTrigger aria-label="Account role" className={cn("h-8 w-[160px] text-[13px]")}>
           <SelectValue placeholder="Role" />
         </SelectTrigger>
         <SelectContent>
           {MODE_ORDER.map((m) => (
-            <SelectItem key={m} value={m} className="text-xs">{ACCOUNT_MODE_LABELS[m]}</SelectItem>
+            <SelectItem key={m} value={m} className="text-[13px]">{ACCOUNT_MODE_LABELS[m]}</SelectItem>
           ))}
         </SelectContent>
       </Select>

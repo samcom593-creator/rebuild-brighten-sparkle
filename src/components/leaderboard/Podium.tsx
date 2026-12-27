@@ -5,7 +5,7 @@ import { personInitials } from "@/lib/personInitials";
 import { formatPostedAP, type TeamBoardRow } from "@/lib/leaderboardBoard";
 import { cn } from "@/lib/utils";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Gold, silver and bronze as small accents only, from the tokens the board rows already use. */
 const MEDAL_VAR: Record<number, string> = { 1: "--amber", 2: "--silver", 3: "--bronze" };

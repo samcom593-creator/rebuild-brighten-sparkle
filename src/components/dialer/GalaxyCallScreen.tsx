@@ -51,6 +51,7 @@ import {
   type PendingMove,
   type SoldLead,
   type LeadsNote } from "@/lib/galaxyDialer";
+import { outcomeStep, screenBaseline } from "@/lib/galaxyDialerLine";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { typedPhone10 } from "@/lib/galaxyDialPad";
 
@@ -260,7 +261,11 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     runAt !== undefined && Date.parse(rawState.session_started_at) >= runAt - 2_000;
   const rawStatus = !feed.stale && (initialLoginPause || (baseline !== undefined && rawState?.updated_at !== baseline)) ? rawState?.status ?? null : null;
   useEffect(() => { useDialerEngine.getState().setCallStatus(rawStatus, initialLoginPause); }, [rawStatus, initialLoginPause]);
-  const view = baseline === undefined ? "connecting" : callView(state, pending, now, baseline, feed.statusSeenAt);
+  // The first row this screen read can already be the sign-in (a slow first read). A sign-in that came on the live
+  // channel happened after this screen subscribed, so it is this line's and the screen moves on. A snapshot read can
+  // only be dated with this browser's clock, so it keeps waiting for the next change, or Try again.
+  const loginSeenLive = initialLoginPause && rawState?.event === "logged_in";
+  const view = baseline === undefined ? "connecting" : callView(state, pending, now, screenBaseline(baseline, loginSeenLive), feed.statusSeenAt);
   const lead = state?.lead ?? null;
   const contactNotes = dialerContactNotes(lead?.comments);
   const callKey = state?.lead_id ? `${state.lead_id}|${state.call_started_at ?? ""}` : null;
@@ -453,11 +458,17 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     setSavedOutcome({ label: outcome.label, at: Date.now(), call: callKey });
     setPending({ to: "saved", at: Date.now(), then: pos || breakAfter || isSale || assignedResult || assignedHere ? "paused" : "ready" });
     setCallbackOpen(false);
-    if (state?.status === "dispo" && Date.now() - feed.statusSeenAt > OUTCOME_SETTLE_MS) {
+    const next = outcomeStep({ status: state?.status ?? null, fresh: !feed.stale, sinceStatusMs: Date.now() - feed.statusSeenAt, settleMs: OUTCOME_SETTLE_MS });
+    if (next === "send") {
       void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined });
-    } else {
-      setQueued({ outcome, callbackAt: when, call: callKey });
+      return;
     }
+    // Still "dead": the automatic hang-up did not take, and the dialer opens its outcome step only after one does.
+    if (next === "hang-up-then-wait") {
+      if (callKey) hungUpFor.current = callKey;
+      void send({ fn: "hangup" });
+    }
+    setQueued({ outcome, callbackAt: when, call: callKey });
   };
   const quickOutcome = (code: string) => {
     const o = CALL_OUTCOMES.find((x) => x.code === code);

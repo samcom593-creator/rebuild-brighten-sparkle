@@ -101,8 +101,19 @@ describe("lead access", () => {
     rpc.mockResolvedValue({ data: state({ allowed: false, workspace_eligible: false }), error: null });
     fireEvent.click(screen.getByRole("button", { name: "Retry access check" }));
     expect(await screen.findByText(/account is not cleared for Leads/)).toBeVisible();
+    // MP-316: a working next step instead of "ask your manager".
+    expect(screen.getByRole("link", { name: "Ask for Leads access" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=leads-access");
+    expect(document.body.textContent).not.toMatch(/ask your manager/i);
     noTrainingWall();
     expect(inventory).not.toHaveBeenCalled();
+  });
+
+  it("offers no request button while the check is pending or has failed", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "Service unavailable" } });
+    open();
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("link", { name: "Ask for Leads access" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Message Sam" })).toBeNull();
   });
 });
 
@@ -112,6 +123,8 @@ describe("owner pause", () => {
     open();
     expect(await screen.findByRole("heading", { name: "Your leads are paused" })).toBeVisible();
     expect(screen.getByText(/Get on camera in the Discord room and message Sam/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Message Sam" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=leads-paused");
+    expect(screen.queryByRole("link", { name: "Ask for Leads access" })).toBeNull();
     noTrainingWall();
     expect(inventory).not.toHaveBeenCalled();
   });

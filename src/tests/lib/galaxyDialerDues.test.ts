@@ -20,6 +20,8 @@ describe("Galaxy Dialer dues", () => {
     expect(duesLine({ seat: true, free_reason: "new", free_until: "2026-12-22", amount_cents: 18500 })).toBe("Free until Dec 22 (your first 30 days). Then $185 a week.");
     expect(duesLine({ seat: true, paid: "claimed" })).toMatch(/Waiting for Sam/);
     expect(stopText("seven_days_no_sale")).toBe("7 dialing days with no sale.");
+    expect(stopText("no_sale_yesterday")).toBe("A dialing day with no sale after your first 20 days. Your next posted sale turns it back on.");
+    expect(stopText("no_sale_yesterday")).not.toMatch(/Sam switched/);
   });
   it("gives the owner one line per seat", () => {
     const base = { user_id: "u", name: "A", on: true, off_reason: null, day_n: 40, free_reason: null, free_until: null, ip_30d: 0, activation: 0, last_sale_on: null, streak: 2, week_start: "2026-12-07", due_at: "2026-12-08T07:00:00+00:00", block: null } as const;

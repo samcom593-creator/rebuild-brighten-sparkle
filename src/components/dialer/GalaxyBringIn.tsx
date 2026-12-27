@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, PhoneForwarded, PhoneOff, Search, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { HELPERS_KEY, matchHelpers, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
+import { HELPERS_KEY, matchHelpers, normalizeHelpers, type Helper, type HelperOnCall, type HelperRow } from "@/lib/galaxyDialerHelpers";
 import "@/styles/galaxy-dialer-more.css";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
@@ -34,7 +34,7 @@ export function GalaxyBringIn({ helper, onBringIn, onDrop, onHandOff, onClose, a
     queryFn: async () => {
       const { data, error } = await client.rpc("galaxy_dialer_helpers");
       if (error) throw new Error(error.message);
-      return (data as Helper[]) ?? [];
+      return normalizeHelpers(data as HelperRow[] | null);
     },
   });
   const shown = useMemo(() => matchHelpers(helpers.data ?? [], q).slice(0, 12), [helpers.data, q]);

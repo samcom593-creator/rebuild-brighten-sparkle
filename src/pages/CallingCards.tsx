@@ -84,7 +84,7 @@ export default function CallingCards() {
         eyebrow="Account"
         eyebrowIcon={<CreditCard className="h-3 w-3" />}
         title="Calling Cards"
-        subtitle="Your digital business card. Share via link, QR code, or screenshot. Profile data pulls from /dashboard/profile."
+        subtitle="Your digital business card. Share by link or QR."
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link to="/dashboard/profile">Edit Profile →</Link>

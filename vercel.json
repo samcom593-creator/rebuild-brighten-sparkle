@@ -1,5 +1,5 @@
 {
-  "buildCommand": "vite build",
+  "buildCommand": "vite build && node scripts/carry-forward-assets.mjs",
   "outputDirectory": "dist",
   "framework": "vite",
   "redirects": [
@@ -24,6 +24,10 @@
     {
       "source": "/api/:path*",
       "destination": "/api/:path*"
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "/api/missing-asset"
     },
     {
       "source": "/((?!api/|assets/|fonts/|img/).*)",

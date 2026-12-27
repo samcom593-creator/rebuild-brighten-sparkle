@@ -1334,7 +1334,7 @@ export default function BookOfBusiness() {
         eyebrow="Production · Book of Business"
         eyebrowIcon={<Book className="h-3 w-3" />}
         title="Book of Business"
-        subtitle="Every policy record across the agency: deals posted in-app, Ethos policies, and historical AgentLink imports."
+        subtitle="Every policy record across the agency."
         actions={
           <>
             <Button asChild variant="outline" size="sm"><Link to="/client-service?intent=policy&source=book">Review invitation form</Link></Button>

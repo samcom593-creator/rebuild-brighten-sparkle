@@ -9,6 +9,7 @@ import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu
 import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
+import { GalaxyPolicyholderReview } from "@/components/dialer/GalaxyPolicyholderReview";
 import { GalaxyLiveFloor, loadCanSupervise } from "@/components/dialer/GalaxyLiveFloor";
 import { GalaxyDialPulse } from "@/components/dialer/GalaxyDialPulse";
 import { GalaxyTypeSwitch } from "@/components/dialer/GalaxyTypeSwitch";
@@ -90,6 +91,8 @@ export default function GalaxyDialer() {
     refetchOnMount: "always", retry: 1 });
   const [starting, setStarting] = useState(false);
   const [startMessage, setStartMessage] = useState("");
+  // Why the line came back to Start without the agent asking (the line's own seat check), until the next Start.
+  const startNote = useDialerEngine((s) => s.startNote);
   const movedAway = useDialerEngine((s) => s.movedAway);
   const headsetAsk = useDialerEngine((s) => s.headsetAsk);
   const { start, restart, showEngine, setSlot } = useDialerEngine.getState();
@@ -265,7 +268,7 @@ export default function GalaxyDialer() {
       <header className="galaxy-dialer__bar">
         {live ? null : <GalaxyLogo className="h-8 w-auto shrink-0" alt="Galaxy Financial" />}
         <h1 className="galaxy-dialer__title">Galaxy <span>Dialer</span></h1>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="galaxy-dialer__tools ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />{pos ? "POS · Policyholders" : "On the phones"}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
           <Link to="/dashboard/recordings" className="galaxy-dialer__pill galaxy-dialer__pill--btn"><PlayCircle className="size-3.5" aria-hidden />My calls</Link>
@@ -336,7 +339,8 @@ export default function GalaxyDialer() {
       <div className="galaxy-dialer__hero">
         <p className="galaxy-dialer__headline">{data?.ok ? "No lead line on your seat yet." : "Your dialer seat is not on."}</p>
         <p className="galaxy-dialer__sub">
-          {data?.ok ? "Ask your manager to add one" : "Ask your manager to switch it on"}, or <Link className="underline" to="/dashboard/help?tab=desk">open a ticket in Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
+          {/* MP-316: seats and lead lines are set by Sam (owner_switch), not a manager. Point at the button that reaches him. */}
+          {data?.ok ? "Tap Request dialer access below and Sam adds one" : "Tap Request dialer access below. Sam switches seats on"}. Follow your request in <Link className="underline" to="/dashboard/help?tab=desk">Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
         </p>
         <GalaxyDialerDues />
         <div className="flex flex-wrap justify-center gap-2">
@@ -386,9 +390,10 @@ export default function GalaxyDialer() {
                 <button type="button" className="galaxy-dialer__calls-link" onClick={() => setMenuOpen(true)}>View team queues</button>
               </div>
             ) : note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
-            {startMessage && <p className="galaxy-dialer__leads" role="status">{startMessage}</p>}
+            {startMessage || startNote ? <p className="galaxy-dialer__leads" role="status">{startMessage || startNote}</p> : null}
             <GalaxyDialerDues />
             {showInventory ? <GalaxyMyNumbers /> : null}
+            {user?.id && (isSamEmail(user.email) || user.id === "811fc5f4-05f4-446e-a916-445ce7fd051f") ? <GalaxyPolicyholderReview userId={user.id} /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
               {types.length > 0 ? (

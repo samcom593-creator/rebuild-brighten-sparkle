@@ -704,7 +704,7 @@ function SamHQContent({ userId }: { userId: string }) {
         eyebrow="Sam · HQ"
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Sam HQ"
-        subtitle="One command surface. Today's must-do, this week, what shipped, what leaks. Edits sync across devices every five minutes."
+        subtitle="One command surface. Today, this week, what leaks."
       />
 
       <TelegramStatusTile userId={userId} isCurrent={isCurrent} />

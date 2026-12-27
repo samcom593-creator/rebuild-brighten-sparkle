@@ -26,6 +26,7 @@ import { LEAD_TYPES } from "@/lib/leadTypes";
 import { FIRST_RETRY_DELAY_MS, IN_PROGRESS_RETRY_MS, enqueue, isInFlight, isOffline, isTransportError, markInFlight } from "@/lib/offlineQueue";
 import { TeamLookupError } from "@/components/shared/TeamLookupError";
 import { COVERAGE_REVIEW_QUERY_KEY, readCoverageHold, type CoverageHold } from "@/lib/dealCoverageReview";
+import { DealReferralRows } from "@/components/deals/DealReferralRows";
 
 type PremiumMode = "annual" | "semiannual" | "quarterly" | "monthly" | "single_pay" | "other";
 type PaymentMethod = "" | "bank_draft" | "credit_card" | "debit_card" | "direct_express" | "check" | "social_security";
@@ -1204,6 +1205,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                 <ReviewItem label="Correlation" value={receipt.correlationId} />
               </dl>
               {isEthos && <EthosPolicyReview key={receipt.dealId} dealId={receipt.dealId} />}
+              {receipt.status !== "shared_recorded" && <DealReferralRows key={`ref-${receipt.dealId}`} dealId={receipt.dealId} />}
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Button asChild className="h-11 sm:h-10">
                   <Link to={`/dashboard/production?deal=${encodeURIComponent(receipt.status === "shared_recorded" ? "shared-deal:" + receipt.dealId : receipt.dealId)}`} onClick={() => setOpen(false)}>

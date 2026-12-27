@@ -1,6 +1,6 @@
 {
  "_generated_by": "scripts/refresh-enum-catalog.sh (bot_sql -> pg_enum + pg_attribute.atttypid)",
- "_generated_at": "2026-11-30T03:41:38Z",
+ "_generated_at": "2026-12-26T22:25:59Z",
  "_project_ref": "xrzweoneiieddzxogewk",
  "_why": "A repo guard cannot query prod. This is a snapshot of every enum-typed column in the public schema and the exact member list Postgres will accept for it, so scripts/check-enum-filter-literals.mjs can decide whether a filter or write literal will survive PostgREST's coercion. Enum types are SCHEMA-QUALIFIED because this database has more than one type sharing a bare name. Views are included: a bad literal in a filter against a view column raises the same 22P02 as one against a table. apex-doctor Check #29 re-queries pg_enum weekly and goes red when this snapshot drifts from the live catalog.",
  "_ambiguous_bare_names": {
@@ -11,6 +11,7 @@
  },
  "relation_kind": {
   "agent_attendance": "r",
+  "agent_attendance_events": "r",
   "agent_strikes": "r",
   "agents": "r",
   "agents_phantom_backup": "r",
@@ -453,6 +454,7 @@
  "column_enum": {
   "agent_attendance.attendance_type": "public.attendance_type",
   "agent_attendance.status": "public.attendance_mark",
+  "agent_attendance_events.attendance_type": "public.attendance_type",
   "agent_strikes.reason_code": "public.strike_reason_code",
   "agent_strikes.severity": "public.strike_severity",
   "agent_strikes.status": "public.strike_status",
@@ -602,6 +604,8 @@
  "_check_vocab_why": "Text columns whose CHECK constraint is a pure value list. Postgres refuses any other value with 23514 on INSERT/UPDATE, and a read filter carrying a non-member matches nothing at all \u2014 the silent-empty this guard exists for. Only single-column, VALIDATED, pure-vocabulary CHECKs are here; everything else is listed in _check_vocab_skipped and graded by nobody.",
  "_check_vocab_skipped": [
   "contracting_stalled_checkpoints.checkpoint: column is smallint, not a string vocabulary",
+  "lead_payment_tracking.lead_type: constraint is NOT VALID \u2014 existing rows may hold non-members",
+  "lead_payment_tracking.payment_status: constraint is NOT VALID \u2014 existing rows may hold non-members",
   "license_renewal_alerts.days_out: column is integer, not a string vocabulary",
   "manual_interview_entries.called_outcome: CHECK is not a pure vocabulary (manual_interview_entries_called_outcome_chk)"
  ],
@@ -753,6 +757,25 @@
    ],
    "constraint": "agent_documents_status_check"
   },
+  "agent_ethos_contract_status.matched_by": {
+   "members": [
+    "npn",
+    "email",
+    "name"
+   ],
+   "constraint": "agent_ethos_contract_status_matched_by_check"
+  },
+  "agent_ethos_contract_status.state": {
+   "members": [
+    "submitted",
+    "needs_reparenting",
+    "not_sent",
+    "in_ethos",
+    "missing",
+    "owner"
+   ],
+   "constraint": "agent_ethos_contract_status_state_check"
+  },
   "agent_inbox.list": {
    "members": [
     "APEX-Daily",
@@ -872,6 +895,14 @@
     "rescheduled"
    ],
    "constraint": "agent_start_plans_start_outcome_check"
+  },
+  "agent_state_replies.channel": {
+   "members": [
+    "email",
+    "slack",
+    "site"
+   ],
+   "constraint": "agent_state_replies_channel_check"
   },
   "agent_touches.touch_type": {
    "members": [
@@ -1363,6 +1394,40 @@
    ],
    "constraint": "client_pipeline_stage_check"
   },
+  "client_service_cases.intent": {
+   "members": [
+    "policy",
+    "application",
+    "coverage"
+   ],
+   "constraint": "client_service_cases_intent_check"
+  },
+  "client_service_cases.source": {
+   "members": [
+    "callback",
+    "calendly",
+    "deal"
+   ],
+   "constraint": "client_service_cases_source_check"
+  },
+  "client_service_cases.status": {
+   "members": [
+    "open",
+    "waiting_client",
+    "waiting_carrier",
+    "resolved",
+    "paid_active",
+    "closed"
+   ],
+   "constraint": "client_service_cases_status_check"
+  },
+  "combined_policy_archive.source": {
+   "members": [
+    "carrier",
+    "galaxy"
+   ],
+   "constraint": "combined_policy_archive_source_check"
+  },
   "commission_ledger.status": {
    "members": [
     "pending",
@@ -1493,7 +1558,8 @@
     "youtube_sync",
     "board",
     "vidiq",
-    "instagram_graph"
+    "instagram_graph",
+    "tiktok_public"
    ],
    "constraint": "content_posts_source_check_v2"
   },
@@ -1797,6 +1863,14 @@
    ],
    "constraint": "deal_drafts_status_check"
   },
+  "deal_policy_number_merges.outcome": {
+   "members": [
+    "filled",
+    "corrected",
+    "blocked"
+   ],
+   "constraint": "deal_policy_number_merges_outcome_check"
+  },
   "deals.payment_method": {
    "members": [
     "bank_draft",
@@ -1846,6 +1920,58 @@
     "permanent_failure"
    ],
    "constraint": "delivery_attempts_status_check"
+  },
+  "dialer_agent_state.status": {
+   "members": [
+    "offline",
+    "paused",
+    "ready",
+    "incall",
+    "dead",
+    "dispo",
+    "saved",
+    "problem"
+   ],
+   "constraint": "dialer_agent_state_status_check"
+  },
+  "dialer_agent_state.wrap_next": {
+   "members": [
+    "ready",
+    "paused"
+   ],
+   "constraint": "dialer_agent_state_wrap_next_check"
+  },
+  "dialer_call_first.done_how": {
+   "members": [
+    "dialed",
+    "gone",
+    "expired"
+   ],
+   "constraint": "dialer_call_first_done_how_check"
+  },
+  "dialer_call_first.kind": {
+   "members": [
+    "callback",
+    "warm",
+    "policyholder"
+   ],
+   "constraint": "dialer_call_first_kind_check"
+  },
+  "dialer_merge_asks.status": {
+   "members": [
+    "asked",
+    "joining",
+    "declined",
+    "cancelled"
+   ],
+   "constraint": "dialer_merge_asks_status_check"
+  },
+  "dialer_sale_dismissals.reason": {
+   "members": [
+    "not_a_sale",
+    "posted"
+   ],
+   "constraint": "dialer_sale_dismissals_reason_check"
   },
   "dialer_weekly_payments.paid_status": {
    "members": [
@@ -1937,6 +2063,56 @@
    ],
    "constraint": "ethos_consumer_license_scope_license_status_check"
   },
+  "ethos_contract_sheet_rows.tab": {
+   "members": [
+    "new_agents",
+    "needs_reparenting"
+   ],
+   "constraint": "ethos_contract_sheet_rows_tab_check"
+  },
+  "ethos_deal_review_notes.reported_status": {
+   "members": [
+    "Application started",
+    "Submitted",
+    "In review",
+    "Underwriting",
+    "Needs information",
+    "Pending",
+    "Approved",
+    "Awaiting issue",
+    "Awaiting initial premium",
+    "Active",
+    "Premium paying",
+    "At risk",
+    "Lapsed",
+    "Cancelled",
+    "Declined",
+    "Not taken",
+    "Withdrawn",
+    "Postponed",
+    "Other status"
+   ],
+   "constraint": "ethos_deal_review_notes_reported_status_check"
+  },
+  "ethos_deal_review_notes.source": {
+   "members": [
+    "WhatsApp",
+    "Carrier portal",
+    "Phone",
+    "Other"
+   ],
+   "constraint": "ethos_deal_review_notes_source_check"
+  },
+  "ethos_sheet_notices.kind": {
+   "members": [
+    "contract_submitted",
+    "comp_upgrade",
+    "comp_lowered",
+    "hierarchy_change",
+    "transfer_complete"
+   ],
+   "constraint": "ethos_sheet_notices_kind_check"
+  },
   "ethos_sheet_snapshots.status": {
    "members": [
     "pending",
@@ -1970,6 +2146,14 @@
    ],
    "constraint": "free_leads_weekly_delivery_log_status_check"
   },
+  "galaxy_dialer_payments.status": {
+   "members": [
+    "claimed",
+    "verified",
+    "rejected"
+   ],
+   "constraint": "galaxy_dialer_payments_status_check"
+  },
   "hire_lane_email_outbox.kind": {
    "members": [
     "starter_pack",
@@ -1977,7 +2161,10 @@
     "recruit_page",
     "recruit_digest",
     "morning_leads",
-    "license_state_ask"
+    "license_state_ask",
+    "recruit_license_owner",
+    "recruit_license_call",
+    "recruit_license_contracting"
    ],
    "constraint": "hire_lane_email_outbox_kind_check"
   },
@@ -2610,6 +2797,32 @@
    ],
    "constraint": "outreach_templates_channel_check"
   },
+  "owner_priority_items.callback_source": {
+   "members": [
+    "Application",
+    "Instagram",
+    "TikTok",
+    "YouTube",
+    "Snapchat"
+   ],
+   "constraint": "owner_priority_items_callback_source_check"
+  },
+  "owner_priority_items.kind": {
+   "members": [
+    "pos",
+    "recruit"
+   ],
+   "constraint": "owner_priority_items_kind_check"
+  },
+  "owner_state_licenses.status": {
+   "members": [
+    "active",
+    "unconfirmed",
+    "applied",
+    "lapsed"
+   ],
+   "constraint": "owner_state_licenses_status_check"
+  },
   "owner_subscriptions.billing_frequency": {
    "members": [
     "monthly",
@@ -2795,6 +3008,22 @@
    ],
    "constraint": "readymode_call_insights_approval_status_check"
   },
+  "readymode_commands.kind": {
+   "members": [
+    "create_login",
+    "assign_states",
+    "check_activity"
+   ],
+   "constraint": "readymode_commands_kind_check"
+  },
+  "readymode_commands.status": {
+   "members": [
+    "pending",
+    "verified",
+    "canceled"
+   ],
+   "constraint": "readymode_commands_status_check"
+  },
   "readymode_grade_feedback.verdict": {
    "members": [
     "agree",
@@ -2806,7 +3035,8 @@
   "readymode_seat_actions.action": {
    "members": [
     "signout_inactive",
-    "lock_banned_account"
+    "lock_banned_account",
+    "signout_locked_account"
    ],
    "constraint": "readymode_seat_actions_action_check"
   },

@@ -43,6 +43,7 @@ import { useSoundEffects } from "@/hooks/useSoundEffects";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveBrand } from "@/config/brand";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
+import { helpRequestHref } from "@/lib/helpRequest";
 import { cn } from "@/lib/utils";
 
 type LessonTab = "video" | "transcript" | "quiz";
@@ -157,7 +158,7 @@ function CourseLessons({ requiredIds }: { requiredIds: string[] }) {
         setAgentNotFound(true);
       } else {
         setIdentityError(identity.status === "ambiguous"
-          ? "More than one agent record matches your login. Ask your manager to resolve your training account."
+          ? "More than one agent record matches your login. Send a help request and the team will fix your training account."
           : identity.message);
       }
       setIdentityLoading(false);
@@ -315,7 +316,11 @@ function CourseLessons({ requiredIds }: { requiredIds: string[] }) {
   if (identityError) {
     return <div className="mx-auto max-w-4xl space-y-4 p-6"><TrainingWorkspaceNav />
       <div role="alert" className="space-y-3 rounded-lg border border-destructive/40 p-5">
-        <p>{identityError}</p><Button onClick={() => setIdentityAttempt(attempt => attempt + 1)}>Retry account</Button>
+        <p>{identityError}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setIdentityAttempt(attempt => attempt + 1)}>Retry account</Button>
+          <Button asChild variant="outline"><Link to={helpRequestHref("training-account")}>Send a help request</Link></Button>
+        </div>
       </div></div>;
   }
   if (identityLoading || licenseCheckLoading) {

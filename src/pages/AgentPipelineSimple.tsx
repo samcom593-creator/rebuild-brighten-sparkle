@@ -220,7 +220,7 @@ export default function AgentPipelineSimple() {
         accent="rose"
         eyebrow="Pipeline · Simple"
         title="Agent Pipeline (Simple)"
-        subtitle="Lightweight pipeline view — use /dashboard/agent-pipeline for the full client servicing experience."
+        subtitle="Lightweight pipeline view."
         actions={
           <>
             {switchRequests.length > 0 && (isAdmin || isManager) && (

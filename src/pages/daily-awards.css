@@ -25,3 +25,12 @@
 
 .daily-awards__check { display:flex; align-items:center; gap:.55rem; min-height:44px; margin-top:.5rem; font-size:.95rem; cursor:pointer; }
 .daily-awards__check input { width:1.15rem; height:1.15rem; accent-color:hsl(var(--primary)); }
+
+/* Period switch (Daily / Weekly / Monthly / Monday overview): the Leaderboard's segmented control, not bare links.
+   Phones show two even rows of two, so there is no ragged gap; from 768px it is one inline row. */
+.daily-awards nav.daily-awards__periods { margin:0 0 1rem; padding:.25rem; gap:.25rem; }
+.daily-awards nav.daily-awards__periods a { flex:1 1 40%; justify-content:center; text-decoration:none; }
+@media (min-width: 768px) {
+  .daily-awards nav.daily-awards__periods { display:inline-flex; flex-wrap:nowrap; }
+  .daily-awards nav.daily-awards__periods a { flex:none; }
+}

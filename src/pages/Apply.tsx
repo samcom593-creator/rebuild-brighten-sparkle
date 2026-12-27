@@ -572,6 +572,9 @@ export default function Apply() {
           firstLandingUrl: attribution.firstLandingUrl,
           firstReferrer: attribution.firstReferrer,
           landingUrl: attribution.landingUrl,
+          // The recovery email rebuilds the link from this row; without the slug the
+          // agent who shared the link loses the recruit.
+          refSlug,
         },
         user_agent: navigator.userAgent,
       };

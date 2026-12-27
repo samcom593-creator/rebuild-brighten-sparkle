@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SupportDesk } from "@/components/support/SupportDesk";
+import { helpRequestPrefill } from "@/lib/helpRequest";
 import { cn } from "@/lib/utils";
 
 interface FaqItem {
@@ -68,13 +69,14 @@ const FAQ: FaqItem[] = [
 
   // Tools
   { category: "Tools", q: "How do I use the dialer?",
-    a: "Open Galaxy Dialer from the menu. It runs inside Galaxy, so there is no second login. If it says your seat is not on, ask your manager to switch it on or tap Get a Dialer in My Leads.",
-    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }, { label: "Open My Leads", to: "/dashboard/my-leads" }] },
+    a: "Open Galaxy Dialer from the menu. It runs inside Galaxy, so there is no second login. If it says your seat is not on, tap Request dialer access on that page. Sam switches seats on, and you can follow your request here in Support Desk.",
+    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }, { label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Track my dialer request", to: "/dashboard/help?tab=desk" }] },
   { category: "Tools", q: "How do I request a lead pack?",
     a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
   { category: "Tools", q: "Where's the AI assistant?",
-    a: "There is no in-app AI chat right now. Open the Support Desk tab on this page or message your manager, and we will answer." },
+    a: "There is no in-app AI chat right now. Open the Support Desk tab on this page and we will answer.",
+    links: [{ label: "Open Support Desk", to: "/dashboard/help?tab=desk" }] },
   { category: "Tools", q: "How do I share a Galaxy win on social?",
     a: "Tap 'Add a Deal' in the sidebar or mobile Actions, enter the deal details, and save. The deal celebration appears after the saved record is confirmed." },
 
@@ -82,7 +84,8 @@ const FAQ: FaqItem[] = [
   { category: "Brand + Culture", q: "What's the Galaxy Standard?",
     a: "Hold the Standard. Average is the disease. Read the full brand voice script under Scripts → Brand once your required training is complete. We don't chase low-rated carriers, we don't compromise client coverage for commission, and we don't work with agents who do." },
   { category: "Brand + Culture", q: "I want to post content but I'm new — what's safe to say?",
-    a: "Talk about what you're learning, who you're protecting, and what you're discovering about the industry. Avoid: client names, claim amounts, anything that could be construed as advice without a license, and lying about ratings. When in doubt: ask your manager." },
+    a: "Talk about what you're learning, who you're protecting, and what you're discovering about the industry. Avoid: client names, claim amounts, anything that could be construed as advice without a license, and lying about ratings. When in doubt, ask in Support Desk before you post.",
+    links: [{ label: "Ask before I post", to: "/dashboard/help?tab=desk" }] },
 ];
 
 const CATEGORIES = Array.from(new Set(FAQ.map((f) => f.category)));
@@ -123,7 +126,7 @@ export default function HelpCenter() {
           </div>
         }
       />
-      {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} bugReport={isBugReport} /> : (
+      {activeTab === "desk" ? <SupportDesk key={`${searchParams.get("topic") ?? "general"}:${searchParams.get("need") ?? ""}`} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} bugReport={isBugReport} prefill={helpRequestPrefill(searchParams.get("need"))} /> : (
         <>
         <Link to="/dashboard/resources" className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-primary/50 bg-primary/10 px-4 py-3 font-semibold hover:bg-primary/20">
           Newest answers and the training videos are in Resources. Start there. <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />

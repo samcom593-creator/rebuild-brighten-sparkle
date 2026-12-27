@@ -260,7 +260,7 @@ export default function LicensingTracker() {
         eyebrow="Admin · Licensing"
         eyebrowIcon={<GraduationCap className="h-3 w-3" />}
         title="Licensing Tracker"
-        subtitle="8-stage pipeline from Enrolled → Quit. Auto-enrolls on application paid. Per-student exam-readiness rollup lights up Monday when the course player ships (see /business-ops/apex-os-week/specs/PRELICENSING-NEXT-WEEK.md)."
+        subtitle="8-stage pipeline from Enrolled to Quit."
       />
 
       <Card className="border-amber-500/30 bg-amber-500/5">

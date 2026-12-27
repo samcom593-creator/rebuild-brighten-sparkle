@@ -28,7 +28,7 @@ export function PolicyMentor({ age, monthly, state }: { age?: number | null; mon
           <option value="final">Final expenses</option><option value="permanent">Lifelong coverage and cash value</option><option value="accident">Accident-only gap</option>
         </select>
       </label>
-      <a className="underline" href="https://agents.ethoslife.com/" target="_blank" rel="noreferrer">Open Ethos to check availability and quote</a>
+      <a className="underline" href="https://agents.ethoslife.com/" target="_blank" rel="noopener noreferrer">Open Ethos to check availability and quote</a>
       <div className="grid grid-cols-2 gap-2">{[
         {label:"Current $/month", value:current, setter:setCurrent},
         {label:"Quoted $/month", value:quote, setter:setQuote},

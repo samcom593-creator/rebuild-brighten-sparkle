@@ -18,6 +18,7 @@ import { useNavigationGuard } from "@/hooks/useNavigationGuard";
 import { cn } from "@/lib/utils";
 import { useBrand } from "@/hooks/useBrand";
 import { useUIStore } from "@/shared/store/uiStore";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { SoundToggle } from "@/components/ui/delight/SoundToggle";
 import { DecemberWorkspaceDate } from "./DecemberWorkspaceDate";
@@ -113,7 +114,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
               <GalaxyLogo markOnly alt="" className="size-10 rounded-lg object-contain" />
             </Link>
             <nav aria-label="Current page" className="min-w-0 flex-1 leading-tight">
-              {sectionLabel && <span className="block truncate text-xs text-muted-foreground">{sectionLabel}</span>}
+              {sectionLabel && <span className="block truncate text-[13px] text-muted-foreground">{sectionLabel}</span>}
               <span aria-current="page" title={workspaceLabel} className="block truncate text-base font-semibold tracking-tight text-foreground">{workspaceLabel}</span>
             </nav>
             <div className="flex shrink-0 items-center">
@@ -133,6 +134,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         <SheetContent side="left" aria-describedby={undefined}
           className="h-dvh w-[min(90vw,320px)] overflow-hidden p-0 sm:max-w-[320px] lg:hidden [&>button]:z-20">
           <SheetTitle className="sr-only">Navigation and quick actions</SheetTitle>
+          <ErrorBoundary silent>
           <Suspense fallback={<span role="status" className="p-3">Loading menu…</span>}>
             <GlobalSidebar
               mobile
@@ -146,10 +148,12 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
               </>}
             />
           </Suspense>
+          </ErrorBoundary>
         </SheetContent>
       </Sheet>
 
       {isDesktop && (
+        <ErrorBoundary silent>
         <Suspense fallback={null}>
           <GlobalSidebar
             isOpen={isOpen}
@@ -158,6 +162,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
             onFullscreenToggle={toggleFullscreen}
           />
         </Suspense>
+        </ErrorBoundary>
       )}
 
       {/* Main Content - CSS transitions only, no framer-motion */}
@@ -174,10 +179,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         <AmbientBubbles />
         {isDesktop && <TopBar />}
         <div className="apex-content-frame px-3 py-3 sm:p-4 lg:p-5">
-          {location.pathname !== "/dashboard/lead-manager" && <>
-            <DecemberWorkspaceDate />
-            <CompetitionNav />
-          </>}
+          {location.pathname !== "/dashboard/lead-manager" && <CompetitionNav lead={<DecemberWorkspaceDate />} />}
           <PageContent showPhoneBanner={showPhoneBanner}>
             {children}
           </PageContent>

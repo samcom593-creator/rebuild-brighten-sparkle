@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Headphones, Loader2, Mic, PhoneOff, Power, RefreshCw, Send, Wifi, Wrench, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { probeDialer, sendDialerCommand, type DialerSession } from "@/lib/galaxyDialer";
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
+import { reloadAdvice } from "@/lib/galaxyDialerLine";
 import { GalaxyAudioDevices } from "@/components/dialer/GalaxyAudioDevices";
 import "@/styles/galaxy-dialer-more.css";
 
@@ -13,7 +16,8 @@ type Props = { session: DialerSession | undefined; live: boolean; onRestart: () 
 /**
  * Fix my dialer (Sam, 2026-12-10: "allow them to adjust and fix their dialer"). Every repair an agent can do
  * without the office: restart the line, clear a stuck call, sign the line out, test the connection and the
- * microphone, reload, and tell the office when none of that works.
+ * microphone, reload, and tell the office when none of that works. It opens on top of the call screen (which lives
+ * on the page body, above the page), so it is drawn there too. Escape closes it and focus goes back to the button.
  */
 export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, audioFirst = false }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -23,6 +27,27 @@ export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, a
   const [note, setNote] = useState("");
   const stop = useRef<() => void>(() => undefined);
   useEffect(() => () => stop.current(), []);
+  const callStatus = useDialerEngine((s) => s.callStatus);
+  const reload = reloadAdvice({ lineRunning: live, callStatus });
+  const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    panel?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      stop.current();
+      closeRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (opener?.isConnected && (!document.activeElement || document.activeElement === document.body || panel?.contains(document.activeElement))) opener.focus();
+    };
+  }, []);
 
   const ok = session?.ok ? session : null;
   const run = async (what: string, job: () => Promise<boolean | void>, done: string) => {
@@ -68,8 +93,8 @@ export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, a
     }, "Sent. The office sees it on the floor channel.");
   };
 
-  return (
-    <aside className="gfx" role="dialog" aria-label={audioFirst ? "Headset" : "Fix my dialer"}>
+  return createPortal(
+    <aside ref={panelRef} tabIndex={-1} className="gfx" role="dialog" aria-label={audioFirst ? "Headset" : "Fix my dialer"}>
       <div className="gfx__head">
         {audioFirst ? <Headphones className="size-4" aria-hidden /> : <Wrench className="size-4" aria-hidden />}<b>{audioFirst ? "Headset" : "Fix my dialer"}</b>
         <button type="button" className="gfx__x" onClick={() => { stop.current(); onClose(); }} aria-label="Close"><X className="size-4" aria-hidden /></button>
@@ -97,8 +122,8 @@ export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, a
           </small>
           {mic.state === "live" ? <i className="gfx__meter" aria-hidden><span style={{ width: `${mic.level}%` }} /></i> : null}
         </button>
-        <button type="button" className="gfx__btn" onClick={() => window.location.reload()}>
-          <RefreshCw className="size-5" aria-hidden /><b>Reload the whole page</b><small>When the page itself looks wrong. Your line signs back in after.</small>
+        <button type="button" className="gfx__btn" disabled={reload.disabled} onClick={() => window.location.reload()}>
+          <RefreshCw className="size-5" aria-hidden /><b>Reload the whole page</b><small>{reload.text}</small>
         </button>
       </div>
       {audioFirst ? null : <GalaxyAudioDevices onShowPhone={onShowPhone} />}
@@ -108,6 +133,7 @@ export function GalaxyFixKit({ session, live, onRestart, onClose, onShowPhone, a
         <button type="button" className="gfx__send" disabled={!note.trim() || busy === "tell"} onClick={() => void tell()}>{busy === "tell" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}Send to the office</button>
       </div>
       {said ? <p className="gfx__said" role="status">{said}</p> : null}
-    </aside>
+    </aside>,
+    document.body,
   );
 }

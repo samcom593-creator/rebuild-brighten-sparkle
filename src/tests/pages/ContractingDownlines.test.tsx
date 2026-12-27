@@ -1,16 +1,16 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), downlines: vi.fn(), rpc: vi.fn(), auth: { user: { id: "owner-one" } } }));
+const mocks = vi.hoisted(() => ({ actor: vi.fn(), downlines: vi.fn(), update: vi.fn(), rpc: vi.fn(), auth: { user: { id: "owner-one" } } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => mocks.auth }));
 vi.mock("@/hooks/usePageTitle", () => ({ usePageTitle: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: mocks.rpc } }));
 vi.mock("@/components/ui/email-typo-hint", () => ({ EmailTypoHint: () => null }));
 vi.mock("@/lib/contractingDownlines", async (original) => ({
   ...await original<typeof import("@/lib/contractingDownlines")>(),
-  contractingDownlines: { actor: mocks.actor, downlines: mocks.downlines },
+  contractingDownlines: { actor: mocks.actor, downlines: mocks.downlines, update: mocks.update },
 }));
 import ContractingDownlines from "@/pages/ContractingDownlines";
 
@@ -68,5 +68,20 @@ describe("Grow my team workflow", () => {
     expect(screen.getByText("80%")).toBeVisible();
     expect(screen.getByText("Level 16")).toBeVisible();
     expect(screen.getByText("Latest agent update · Delivered to MGN")).toBeVisible();
+  });
+  it("offers a licensed hire's application NPN for checking and saves it only when the manager does", async () => {
+    mocks.downlines.mockResolvedValue({ data: { ok: true, rows: [{ agent_id: "agent-2", display_name: "Licensed Hire", email: "hire@example.com", npn: null, application_npn: "21000002", licensed_once: true, agent_status: "active", on_sheet: false, ethos_state: null, comp_pct: 60 }] }, error: null });
+    mocks.update.mockResolvedValue({ data: { ok: true, queued: false, message: "NPN saved.", changes: ["npn"] }, error: null });
+    mount();
+    expect(await screen.findByText("Licensed, NPN missing")).toBeVisible();
+    expect(screen.queryByText("Getting licensed")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add to sheet" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add NPN for Licensed Hire" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("NPN")).toHaveValue("21000002");
+    expect(within(dialog).getByText(/Check it at nipr.com before you save/)).toBeVisible();
+    expect(mocks.update).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: /save|send|update/i }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ agent_id: "agent-2", npn: "21000002" }));
   });
 });

@@ -40,6 +40,7 @@ const SessionWarningDialog = React.lazy(() =>
   })),
 );
 import { setTelemetryUser, track } from "@/shared/telemetry/track";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 interface Profile {
   id: string;
@@ -579,17 +580,23 @@ function IdleSessionGate({ enabled, onTimeout, onSignOut }: {
   // actually needs to be shown. open=false on radix AlertDialog still mounts
   // and ships JS — gating on showWarning fully defers the chunk.
   if (!showWarning) return null;
+  // Contained: this gate sits above the whole app, so a dialog that fails to load would take every page
+  // and a live dialer call down with it. Moving the mouse still keeps the session.
   return React.createElement(
-    React.Suspense,
-    { fallback: null },
-    React.createElement(SessionWarningDialog, {
-      open: true,
-      secondsRemaining,
-      onStay: extendSession,
-      onSignOut: () => {
-        void onSignOut();
-      },
-    }),
+    ErrorBoundary,
+    { silent: true },
+    React.createElement(
+      React.Suspense,
+      { fallback: null },
+      React.createElement(SessionWarningDialog, {
+        open: true,
+        secondsRemaining,
+        onStay: extendSession,
+        onSignOut: () => {
+          void onSignOut();
+        },
+      }),
+    ),
   );
 }
 

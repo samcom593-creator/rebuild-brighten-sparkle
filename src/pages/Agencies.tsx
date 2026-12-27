@@ -118,7 +118,7 @@ export default function Agencies() {
       <PageHeader
         eyebrow="Owner" eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Agencies under you"
-        subtitle="Every agency in your IMO and every producer inside it — keyed on production, so agents who never log in here still show. Unattributed agency totals are listed on their own line, never mixed into a producer."
+        subtitle="Every agency in your IMO and its producers."
         accent="primary"
       />
 

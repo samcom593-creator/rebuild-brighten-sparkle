@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Crown, Instagram, Video, Users, Sparkles, ArrowRight, Loader2, CheckCircle2, X, Dumbbell, Heart, Youtube, Ghost } from "lucide-react";
+import { Video, Users, Sparkles, ArrowRight, Loader2, CheckCircle2, X, Dumbbell, Heart, Youtube, Ghost } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { z } from "zod";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 
 const waitlistSchema = z.object({
   firstName: z.string().trim().min(2, "First name required").max(50),
@@ -21,9 +22,10 @@ const waitlistSchema = z.object({
 });
 
 // 2026-09-28: @theprincejamez is dead; the live handles are the ones the DM
-// assistant hands out (system_settings.social_*). Keep these four in sync with it.
+// assistant hands out (system_settings.social_*). Keep these in sync with it.
+// 2026-12-05: Meta disabled @sell4daddy on Instagram, so it is off this page and out of
+// index.html sameAs. check-index-brand.mjs blocks it until Sam has a working account.
 const socialLinks = [
-  { icon: Instagram, label: "Instagram", href: "https://instagram.com/sell4daddy", gradient: "from-pink-500 to-purple-600", hoverGlow: "hover:" },
   { icon: Video, label: "TikTok", href: "https://tiktok.com/@sellfordaddy", gradient: "from-info to-pink-500", hoverGlow: "hover:" },
   { icon: Youtube, label: "YouTube", href: "https://youtube.com/@sell4daddy", gradient: "from-red-500 to-rose-600", hoverGlow: "hover:" },
   { icon: Ghost, label: "Snapchat", href: "https://www.snapchat.com/add/samueljameshq", gradient: "from-yellow-400 to-amber-500", hoverGlow: "hover:" },
@@ -113,9 +115,7 @@ export default function LinksPage() {
       <div className="relative z-10 flex flex-col items-center px-4 py-12 max-w-md mx-auto min-h-screen">
         {/* Avatar / Brand */}
         <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.5 }} className="mb-6 text-center">
-          <div className="w-24 h-24 rounded-full bg-white dark:bg-card mx-auto mb-4 flex items-center justify-center shadow-lg glow-teal">
-            <Crown className="h-12 w-12 text-primary-foreground" />
-          </div>
+          <GalaxyLogo markOnly alt="" className="mx-auto mb-4 h-24 w-24 rounded-full shadow-lg" />
           <h1 className="text-2xl font-bold gradient-text">Galaxy Financial</h1>
           <p className="text-sm text-muted-foreground mt-1">Where winning agencies are built.</p>
         </motion.div>
@@ -138,7 +138,7 @@ export default function LinksPage() {
 
         {/* Offer Pathway Cards */}
         <div className="w-full space-y-3 mb-6">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-widest text-center mb-2">What Are You Looking For?</p>
+          <p className="text-[13px] text-muted-foreground uppercase tracking-widest text-center mb-2">What Are You Looking For?</p>
           {offerCards.map((card, i) => {
             const content = (
               <motion.div
@@ -164,7 +164,7 @@ export default function LinksPage() {
                 </div>
                 <div>
                   <span className="font-bold text-foreground block">{card.title}</span>
-                  <span className="text-xs text-muted-foreground">{card.subtitle}</span>
+                  <span className="text-[13px] text-muted-foreground">{card.subtitle}</span>
                 </div>
                 <ArrowRight className={`h-4 w-4 ml-auto ${card.accentColor} group-hover:translate-x-1 transition-base ${card.action === "waitlist" && showEliteForm ? "rotate-90" : ""}`} />
               </motion.div>
@@ -209,28 +209,28 @@ export default function LinksPage() {
                     <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="ec-fn" className="text-xs">First Name *</Label>
+                          <Label htmlFor="ec-fn" className="text-[13px]">First Name *</Label>
                           <Input id="ec-fn" value={form.firstName} onChange={e => setForm({ ...form, firstName: e.target.value })} placeholder="First" className="bg-input" autoComplete="given-name" />
-                          {errors.firstName && <p className="text-xs text-destructive">{errors.firstName}</p>}
+                          {errors.firstName && <p className="text-[13px] text-destructive">{errors.firstName}</p>}
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="ec-ln" className="text-xs">Last Name *</Label>
+                          <Label htmlFor="ec-ln" className="text-[13px]">Last Name *</Label>
                           <Input id="ec-ln" value={form.lastName} onChange={e => setForm({ ...form, lastName: e.target.value })} placeholder="Last" className="bg-input" autoComplete="family-name" />
-                          {errors.lastName && <p className="text-xs text-destructive">{errors.lastName}</p>}
+                          {errors.lastName && <p className="text-[13px] text-destructive">{errors.lastName}</p>}
                         </div>
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ec-email" className="text-xs">Email *</Label>
+                        <Label htmlFor="ec-email" className="text-[13px]">Email *</Label>
                         <Input id="ec-email" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="you@email.com" className="bg-input" autoComplete="email" />
-                        {errors.email && <p className="text-xs text-destructive">{errors.email}</p>}
+                        {errors.email && <p className="text-[13px] text-destructive">{errors.email}</p>}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ec-phone" className="text-xs">Phone *</Label>
+                        <Label htmlFor="ec-phone" className="text-[13px]">Phone *</Label>
                         <Input id="ec-phone" type="tel" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="(555) 123-4567" className="bg-input" autoComplete="tel" />
-                        {errors.phone && <p className="text-xs text-destructive">{errors.phone}</p>}
+                        {errors.phone && <p className="text-[13px] text-destructive">{errors.phone}</p>}
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ec-motivation" className="text-xs">What's your biggest goal? (optional)</Label>
+                        <Label htmlFor="ec-motivation" className="text-[13px]">What's your biggest goal? (optional)</Label>
                         <Textarea id="ec-motivation" value={form.motivation} onChange={e => setForm({ ...form, motivation: e.target.value })} placeholder="Financial freedom, fitness transformation..." className="bg-input min-h-[80px]" maxLength={1000} />
                       </div>
                       <GradientButton onClick={handleSubmit} disabled={isSubmitting} className="w-full">
@@ -246,7 +246,7 @@ export default function LinksPage() {
 
         {/* Footer */}
         <div className="mt-auto pt-8 text-center">
-          <p className="text-[11px] text-muted-foreground/60 uppercase tracking-widest">
+          <p className="text-[13px] text-muted-foreground/60 uppercase tracking-widest">
             Powered by <span className="text-primary/70 font-semibold">Galaxy Financial</span>
           </p>
         </div>

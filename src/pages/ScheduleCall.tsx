@@ -94,7 +94,7 @@ export default function ScheduleCall() {
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
               <GlassCard className="p-8 text-center">
                 <div className="h-16 w-16 mx-auto rounded-full bg-white dark:bg-card flex items-center justify-center mb-4 animate-pulse-glow">
-                  <Calendar className="h-8 w-8 text-primary-foreground" />
+                  <Calendar className="h-8 w-8 text-primary" />
                 </div>
                 <h1 className="text-2xl font-bold mb-3">Choose your call type</h1>
                 <p className="text-muted-foreground mb-6">
@@ -187,7 +187,7 @@ export default function ScheduleCall() {
             <GlassCard className="p-8 text-center">
               <div className="mb-6">
                 <div className="h-16 w-16 mx-auto rounded-full bg-white dark:bg-card flex items-center justify-center mb-4 animate-pulse-glow">
-                  <Calendar className="h-8 w-8 text-primary-foreground" />
+                  <Calendar className="h-8 w-8 text-primary" />
                 </div>
                 <h1 className="text-2xl font-bold mb-2">Schedule Your Call</h1>
                 <p className="text-muted-foreground">One quick question before we connect you with the right team member</p>

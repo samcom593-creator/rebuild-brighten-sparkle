@@ -1,4 +1,4 @@
-import { Flame, Shield, TrendingDown, TrendingUp } from "lucide-react";
+import { Flame, Shield, TrendingUp } from "lucide-react";
 import { GoldTrendChart, type GoldTrendPoint } from "@/components/charts/GoldTrendChart";
 import { rollingAverage } from "@/lib/rollingAverage";
 import { CountUp } from "@/components/ui/delight/CountUp";
@@ -69,7 +69,7 @@ export function HomeAnalyticsPanel({ trend, lifetime, policyStatus, todayKey }: 
   return (
     <div className="space-y-5">
       {/* PRODUCTION TREND */}
-      <section className={cn("money-board", !up && "money-board--down")} aria-label="Production trend, 12 months">
+      <section className="money-board" aria-label="Production trend, 12 months">
         <div className="money-board__top">
           <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Production trend · 12 months</p>
           <span className="money-chip money-chip--gold">{money(total)} in 12 months</span>
@@ -78,10 +78,12 @@ export function HomeAnalyticsPanel({ trend, lifetime, policyStatus, todayKey }: 
           <p className="money-board__label">{latest ? `${monthShort(latest.m)} so far` : "This month"}</p>
           <p className="money-board__number">
             <span className="money-board__figure"><CountUp value={latest?.ap ?? 0} format={money} /></span>
-            {delta !== null && (
-              <span className={cn("money-chip money-board__delta", up ? "money-chip--up" : "money-chip--down")}>
-                {up ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
-                {running ? `On pace for ${money(pace)} · ` : ""}{up ? "+" : "-"}{Math.abs(delta).toFixed(0)}% vs {prior ? monthShort(prior.m) : "last month"}
+            {/* Positive-only (Sam 2026-12-18): the comparison shows only when this month is ahead. */}
+            {delta !== null && delta >= 0.1 && (
+              <span className="money-chip money-board__delta money-chip--up">
+                <TrendingUp className="size-4" aria-hidden />
+                {running ? `On pace for ${money(pace)} · ` : ""}
+                {delta.toFixed(1)}% above {prior ? monthShort(prior.m) : "last month"}
               </span>
             )}
           </p>

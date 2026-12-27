@@ -131,7 +131,7 @@ export default function CareersIndex() {
             <GlassCard key={s.label} variant="subtle" className="p-4 text-center">
               <s.icon className="h-6 w-6 text-emerald-400 mx-auto mb-2" />
               <p className="text-2xl font-bold tabular-nums">{s.value}</p>
-              <p className="text-xs uppercase tracking-wider text-muted-foreground mt-1">{s.label}</p>
+              <p className="text-[13px] uppercase tracking-wider text-muted-foreground mt-1">{s.label}</p>
             </GlassCard>
           ))}
         </div>
@@ -150,14 +150,14 @@ export default function CareersIndex() {
                   <MapPin className="h-4 w-4 text-emerald-400 shrink-0" />
                   {s.name}
                 </span>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
                   {s.region}
                   <ArrowRight className="h-4 w-4" />
                 </span>
               </Link>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground mt-4">
+          <p className="text-[13px] text-muted-foreground mt-4">
             Don't see your state? We contract nationwide — apply and we'll map the cleanest path for
             where you live.
           </p>

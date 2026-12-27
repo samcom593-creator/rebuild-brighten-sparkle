@@ -1,11 +1,10 @@
 // LicensingProofStep — the ONE unlicensed path (WP2, onboarding audit 2026-11-10).
 //
 // Rendered on /apply/success, /status/:id (ApplicationConfirmationV2) and the logged-in
-// ApplicantHome, so every surface shows the same four steps in the same order:
+// ApplicantHome, so every surface shows the same three steps in the same order:
 //   1. Watch the 5-min video (new tab, so the applicant stays on this page)
 //   2. Get the course
 //   3. Upload your receipt (image or PDF) -> submit-licensing-proof
-//   4. Book your licensing call (unlocks after the upload)
 // plus a "Not ready to buy? Ask us first" human path that is ALWAYS visible, including
 // when the upload errors. Before this, the confirmation page stacked two different
 // numbered lists, accepted no PDF, told people elsewhere to post receipts in Slack, and
@@ -15,31 +14,19 @@
 // PKG3 2026-11-12 (N1 decided: the applicant buys the course at the partner price): below the steps,
 // StateLicensingCosts shows the applicant's own state fees with an as-of date, and nothing when the
 // state is unknown. Still no reimbursement promise and no claim that anyone else pays.
-// After the receipt is in, the applicant can self-report exam booked / passed / NPN
+// Applicants can self-report exam booked / passed / NPN
 // (submit-licensing-milestone). Those are labelled self-reported server-side and never set
 // license_status.
 
 import { useEffect, useState } from "react";
-import { Calendar, CheckCircle2, Lock, MessageSquare, PlayCircle, Sparkles, Upload } from "lucide-react";
+import { CheckCircle2, MessageSquare, PlayCircle, Sparkles, Upload } from "lucide-react";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  buildBookingUrl,
   LICENSING_COST,
   LICENSING_COURSE_URL,
-  SCHEDULING_LINKS,
 } from "@/lib/apexConfig";
-import { formatPhoneDisplay } from "@/lib/phone";
 import { StateLicensingCosts } from "@/components/landing/StateLicensingCosts";
-
-export interface OwnerContact {
-  name: string;
-  phone?: string | null;
-  email?: string | null;
-}
-
-/** Galaxy's own line, already published across the site (Footer, CalendlyEmbed, ApplicantHome). */
-const GALAXY_LINE: OwnerContact = { name: "Sam", phone: "+14697676068" };
 
 /** Images (incl. HEIC from iPhones) and PDF receipts. Kept in sync with submit-licensing-proof EXT. */
 const PROOF_ACCEPT = "image/png,image/jpeg,image/webp,image/heic,application/pdf";
@@ -49,24 +36,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 type ProofState = "checking" | "idle" | "uploading" | "submitted" | "error";
 
 /** The human path. Always rendered: before purchase, after an upload error, after upload. */
-export function AskUsFirst({
-  owner,
-  applicationId,
-  firstName,
-  lastName,
-}: {
-  owner?: OwnerContact | null;
-  applicationId?: string | null;
-  firstName?: string | null;
-  lastName?: string | null;
-}) {
-  // utm_content=<application id> lets calendly-webhook attach the booking to this exact
-  // application, which is what moves the person to "Call Booked" on the ladder.
-  const questionsUrl = SCHEDULING_LINKS.questions
-    ? buildBookingUrl(SCHEDULING_LINKS.questions, { applicationId, firstName, lastName })
-    : null;
-  const contact = owner && (owner.phone || owner.email) ? owner : GALAXY_LINE;
-  const phoneDigits = contact.phone ? contact.phone.replace(/[^\d+]/g, "") : "";
+function AskUsFirst({ applicationId }: { applicationId: string | null }) {
   return (
     <div className="rounded-md border border-border/50 bg-background/40 p-3 text-sm" data-testid="ask-us-first">
       <p className="flex items-center gap-2 font-semibold text-foreground">
@@ -74,35 +44,15 @@ export function AskUsFirst({
       </p>
       <p className="mt-1 text-muted-foreground">{LICENSING_COST.short}</p>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-        {questionsUrl ? (
-          <a className="font-semibold text-primary underline-offset-2 hover:underline" href={questionsUrl} target="_blank" rel="noopener noreferrer" data-testid="questions-call-link">
-            Book a 10-minute questions call
-          </a>
-        ) : null}
-        {phoneDigits ? (
-          <>
-            {/* contact-scheme-allow: an applicant reaching their own recruiter or Galaxy's published line from their own status page, native handoff is correct */}
-            <a className="font-semibold text-primary underline-offset-2 hover:underline" href={`sms:${phoneDigits}`}>
-              Text {contact.name} {formatPhoneDisplay(contact.phone)}
-            </a>
-            {/* contact-scheme-allow: an applicant reaching their own recruiter or Galaxy's published line from their own status page, native handoff is correct */}
-            <a className="text-primary underline-offset-2 hover:underline" href={`tel:${phoneDigits}`}>
-              Call
-            </a>
-          </>
-        ) : null}
-        {contact.email ? (
-          // contact-scheme-allow: an applicant emailing their own recruiter from their own status page, native handoff is correct
-          <a className="text-primary underline-offset-2 hover:underline" href={`mailto:${contact.email}`}>
-            Email {contact.name}
-          </a>
-        ) : null}
+        <a className="font-semibold text-primary underline-offset-2 hover:underline" href={applicationId ? `/status/${applicationId}#ask` : "/get-licensed"}>
+          Get written licensing help
+        </a>
       </div>
     </div>
   );
 }
 
-function StepRow({ n, title, done, locked, children }: { n: number; title: string; done?: boolean; locked?: boolean; children?: React.ReactNode }) {
+function StepRow({ n, title, done, children }: { n: number; title: string; done?: boolean; children?: React.ReactNode }) {
   return (
     <li className="flex items-start gap-3">
       <span
@@ -113,7 +63,7 @@ function StepRow({ n, title, done, locked, children }: { n: number; title: strin
         }
         aria-hidden="true"
       >
-        {done ? <CheckCircle2 className="h-4 w-4" /> : locked ? <Lock className="h-3.5 w-3.5" /> : n}
+        {done ? <CheckCircle2 className="h-4 w-4" /> : n}
       </span>
       <div className="min-w-0 flex-1 space-y-2">
         <p className="text-sm font-semibold text-foreground">
@@ -128,17 +78,11 @@ function StepRow({ n, title, done, locked, children }: { n: number; title: strin
 
 export function LicensingProofStep({
   applicationId,
-  firstName,
-  lastName,
   videoHref = "/get-licensed#licensing-video",
-  owner,
   intro,
 }: {
   applicationId: string | null;
-  firstName?: string | null;
-  lastName?: string | null;
   videoHref?: string;
-  owner?: OwnerContact | null;
   intro?: string;
 }) {
   const [state, setState] = useState<ProofState>(applicationId ? "checking" : "idle");
@@ -205,8 +149,6 @@ export function LicensingProofStep({
   };
 
   // Without an application id there is nothing to attach a receipt to, so the call is open.
-  const callUnlocked = state === "submitted" || !applicationId;
-  const bookingUrl = buildBookingUrl(SCHEDULING_LINKS.licensing, { applicationId, firstName, lastName });
 
   return (
     <section className="space-y-4 rounded-md border border-border/40 bg-muted/20 p-4 sm:p-5" aria-labelledby="licensing-path-title">
@@ -271,26 +213,15 @@ export function LicensingProofStep({
           )}
         </StepRow>
 
-        <StepRow n={4} title="Book your licensing call" locked={!callUnlocked}>
-          {callUnlocked ? (
-            <GradientButton asChild className="h-14 w-full text-base" size="lg">
-              <a href={bookingUrl} target="_blank" rel="noopener noreferrer" className="block">
-                <Calendar className="mr-2 h-5 w-5" /> Book your licensing call
-              </a>
-            </GradientButton>
-          ) : (
-            <p className="text-xs text-muted-foreground">Unlocks the moment your receipt is in.</p>
-          )}
-        </StepRow>
       </ol>
 
       {/* PKG3 (N1): the applicant's own state fees, from official sources with an as-of date. Renders
           nothing when the state is unknown or not in licensing_state_requirements. */}
       {applicationId ? <StateLicensingCosts applicationId={applicationId} /> : null}
 
-      <AskUsFirst owner={owner} applicationId={applicationId} firstName={firstName} lastName={lastName} />
+      <AskUsFirst applicationId={applicationId} />
 
-      {state === "submitted" && applicationId ? <LicensingSelfReport applicationId={applicationId} /> : null}
+      {applicationId ? <LicensingSelfReport applicationId={applicationId} /> : null}
     </section>
   );
 }
@@ -315,10 +246,10 @@ export function LicensingSelfReport({ applicationId }: { applicationId: string }
       const { data, error } = await supabase.functions.invoke("submit-licensing-milestone", { body });
       const apiError = (data as { error?: { message?: string } } | null)?.error;
       if (error || apiError) {
-        setMessage(apiError?.message ?? "That didn't save. Try again, or text us.");
+        setMessage(apiError?.message ?? "That didn't save. Try again, or use written licensing help.");
       } else {
         setDone((d) => ({ ...d, [kind]: true }));
-        setMessage("Saved. The team can see it.");
+        setMessage("Saved. The recruiting team can see your update.");
       }
     } catch {
       setMessage("That didn't save. Check your connection and try again.");
@@ -329,7 +260,8 @@ export function LicensingSelfReport({ applicationId }: { applicationId: string }
 
   return (
     <div className="space-y-3 rounded-md border border-border/50 bg-background/40 p-3" data-testid="licensing-self-report">
-      <p className="text-sm font-semibold text-foreground">After your call: tell us when things move</p>
+      <p className="text-sm font-semibold text-foreground">Update your licensing progress</p>
+      <p className="text-xs text-muted-foreground">Passed your exam? Report it here so recruiting can confirm the next step and help arrange a call.</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-muted-foreground">
           Exam date

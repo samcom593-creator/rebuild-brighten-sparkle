@@ -172,7 +172,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const [editBusy, setEditBusy] = useState(false);
   const [editProblem, setEditProblem] = useState<{ field: string; text: string; suggestion?: string } | null>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
-  const openEdit = (r: BoardRow, mode: "comp" | "request", trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditMode(mode); setEditing(r); setEditProblem(null); setEdit({ first_name: r.first_name ?? "", last_name: r.last_name ?? "", email: r.email ?? "", phone: r.phone ? maskUsPhoneInput(formatPhoneDisplay(r.phone)) : "", npn: r.npn ?? "", comp_pct: r.comp_pct != null ? String(r.comp_pct) : "", reason: "" }); };
+  const openEdit = (r: BoardRow, mode: "comp" | "request", trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditMode(mode); setEditing(r); setEditProblem(null); setEdit({ first_name: r.first_name ?? "", last_name: r.last_name ?? "", email: r.email ?? "", phone: r.phone ? maskUsPhoneInput(formatPhoneDisplay(r.phone)) : "", npn: r.npn ?? r.application_npn ?? "", comp_pct: r.comp_pct != null ? String(r.comp_pct) : "", reason: "" }); };
   const compChanged = Boolean(edit.comp_pct && Number(edit.comp_pct) !== editing?.comp_pct);
   const saveEdit = async () => {
     if (!editing?.agent_id) return;
@@ -235,7 +235,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const query = agentSearch.trim().toLowerCase();
   const board = rows.filter((row) =>
     (!contracts || !exceptionsOnly || needsCheck(row)) &&
-    [row.display_name, row.npn, row.email].some((value) => value?.toLowerCase().includes(query))
+    [row.display_name, row.npn, row.application_npn, row.email].some((value) => value?.toLowerCase().includes(query))
   );
 
   return (
@@ -437,6 +437,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
                           <Button type="button" size="sm" className="h-9" onClick={() => setConfirmAdd(r.agent_id)}>Add to sheet</Button>
                         )
                       ) : null}
+                      {st.key === "npn_missing" && r.agent_id ? <Button type="button" size="sm" className="min-h-11" aria-label={`Add NPN for ${r.display_name}`} onClick={(event) => openEdit(r, "request", event.currentTarget)}>Add NPN</Button> : null}
                       {r.agent_id ? <><Button asChild type="button" size="sm" variant="outline" className="min-h-11"><Link to={`/dashboard/team?view=contracting&review=${r.agent_id}`}>Review agent</Link></Button><Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={(event) => openEdit(r, "request", event.currentTarget)}>Edit request</Button></> : <Button asChild type="button" size="sm" variant="outline" className="min-h-11"><Link to="/dashboard/team">Resolve account setup</Link></Button>}
                       </div>
                     </td>
@@ -464,7 +465,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
               <div className="space-y-1"><Label htmlFor="e-last">Legal last name</Label><Input id="e-last" className="h-11" value={edit.last_name} onChange={(e) => setEdit((s) => ({ ...s, last_name: e.target.value }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-email">Email</Label><Input id="e-email" type="email" className="h-11" value={edit.email} onChange={(e) => setEdit((s) => ({ ...s, email: e.target.value }))} /><EmailTypoHint value={edit.email} onAccept={(n) => setEdit((s) => ({ ...s, email: n }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-phone">Mobile</Label><Input id="e-phone" type="tel" className="h-11" value={edit.phone} onChange={(e) => setEdit((s) => ({ ...s, phone: maskUsPhoneInput(e.target.value) }))} /></div>
-              <div className="space-y-1"><Label htmlFor="e-npn">NPN</Label><Input id="e-npn" inputMode="numeric" className="h-11" value={edit.npn} onChange={(e) => setEdit((s) => ({ ...s, npn: e.target.value.replace(/[^0-9]/g, "").slice(0, 10) }))} /></div>
+              <div className="space-y-1"><Label htmlFor="e-npn">NPN</Label><Input id="e-npn" inputMode="numeric" className="h-11" value={edit.npn} aria-describedby={editing.application_npn ? "e-npn-source" : undefined} onChange={(e) => setEdit((s) => ({ ...s, npn: e.target.value.replace(/[^0-9]/g, "").slice(0, 10) }))} />{editing.application_npn && <p id="e-npn-source" className="text-xs text-muted-foreground">From their application. Check it at nipr.com before you save.</p>}</div>
               </>}
               <div className="space-y-1"><Label htmlFor="e-comp">New Ethos comp</Label><select id="e-comp" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={edit.comp_pct} onChange={(e) => setEdit((s) => ({ ...s, comp_pct: e.target.value }))}><option value="">Keep {editing.comp_pct != null ? `${editing.comp_pct}%` : "(not set)"}</option>{options.map((o) => <option key={o.pct} value={o.pct}>{o.label}</option>)}</select></div>
               <div className="space-y-1 sm:col-span-2"><Label htmlFor="e-reason">Reason</Label><Input id="e-reason" className="h-11" placeholder="Required for a comp change" aria-required={compChanged} value={edit.reason} onChange={(e) => setEdit((s) => ({ ...s, reason: e.target.value }))} /></div>

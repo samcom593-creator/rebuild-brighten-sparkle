@@ -143,9 +143,10 @@ function draw(ctx: Ctx, spec: ProductionCardSpec) {
   ctx.restore();
 
   let y = numberTop + size + 26;
-  if (spec.trendPct !== null && Number.isFinite(spec.trendPct)) {
+  // Shared publicly: the trend line appears only when production is up (Sam 2026-12-18).
+  if (spec.trendPct !== null && Number.isFinite(spec.trendPct) && spec.trendPct >= 0.05) {
     const up = spec.trendPct >= 0;
-    const label = `${up ? "▲ +" : "▼ -"}${Math.abs(spec.trendPct).toFixed(0)}% VS LAST MONTH`;
+    const label = `${up ? "▲ +" : "−"}${Math.abs(spec.trendPct).toFixed(1)}% · 7 FULL DAYS VS PRIOR 7`;
     ctx.font = `900 30px ${CARD_FONT}`;
     const w = ctx.measureText(label).width + 44;
     ctx.fillStyle = up ? "rgba(123, 245, 168, 0.14)" : "rgba(241, 57, 69, 0.16)";

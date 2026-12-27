@@ -615,7 +615,7 @@ export default function DashboardCommandCenter() {
             eyebrow="Admin · Command"
             eyebrowIcon={<Crown className="h-3 w-3" />}
             title="Command Center"
-            subtitle="Full agency control. Every metric live, every agent within reach, zero spreadsheets."
+            subtitle="Every metric live, every agent within reach."
             actions={
               <>
                 <HiddenCardsManager catalog={HIDEABLE_CARDS} />
@@ -855,7 +855,7 @@ export default function DashboardCommandCenter() {
                   <div className="space-y-2 overflow-y-auto scrollbar-custom px-6 pb-6 max-h-none lg:max-h-[70vh]">
                     {filteredAgents.slice(0, visibleCount).map((agent, index) => (
                       <motion.div
-                        key={agent.id}
+                        key={`${agent.id}:${index}`}
                         whileHover={{ y: -2 }}
                         transition={{ duration: 0.16 }}
                         onClick={() => setSelectedAgent(agent)}

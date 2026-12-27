@@ -1,9 +1,11 @@
 import { PolicyOrder, comparePolicies, type Order } from "./PolicyOrder";
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
@@ -77,7 +79,107 @@ type CallRow = {
   paidThrough: string | null;
 };
 
+type Revealed = { onFile: boolean; ssn?: string | null; routing?: string | null; account?: string | null; bankName?: string | null; accountType?: string | null };
+
+const formatSsn = (value: string) => value.replace(/^(\d{3})(\d{2})(\d{4})$/, "$1-$2-$3");
+const HIDE_AFTER_MS = 2 * 60 * 1000;
+
+/** Sam 12-23: type a client's Social Security and bank in, and pull the full numbers back up. Owner only, encrypted, logged. */
+function ClientIdentityPanel({ policyNumber, onSaved }: { policyNumber: string; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [revealing, setRevealing] = useState(false);
+  const [revealed, setRevealed] = useState<Revealed | null>(null);
+  const [form, setForm] = useState({ ssn: "", routing: "", account: "", bankName: "", accountType: "" });
+
+  useEffect(() => {
+    if (!revealed) return;
+    const timer = window.setTimeout(() => setRevealed(null), HIDE_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
+
+  const reveal = async () => {
+    setRevealing(true);
+    const { data, error } = await supabase.rpc("combined_client_identity_reveal", { p_policy_number: policyNumber });
+    setRevealing(false);
+    if (error) { toast.error(error.message); return; }
+    setRevealed((data ?? { onFile: false }) as Revealed);
+  };
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const args: { p_policy_number: string; p_ssn?: string; p_routing?: string; p_account?: string; p_bank_name?: string; p_account_type?: string } = { p_policy_number: policyNumber };
+    if (form.ssn.trim()) args.p_ssn = form.ssn;
+    if (form.routing.trim()) args.p_routing = form.routing;
+    if (form.account.trim()) args.p_account = form.account;
+    if (form.bankName.trim()) args.p_bank_name = form.bankName;
+    if (form.accountType) args.p_account_type = form.accountType;
+    if (Object.keys(args).length === 1) { toast.error("Type at least one number to save."); return; }
+    setSaving(true);
+    const { error } = await supabase.rpc("combined_client_identity_save", args);
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Saved. Only you can see it.");
+    setForm({ ssn: "", routing: "", account: "", bankName: "", accountType: "" });
+    setEditing(false);
+    setRevealed(null);
+    onSaved();
+  };
+
+  const field = (key: keyof typeof form, label: string, extra: Record<string, unknown> = {}) => (
+    <label className="grid gap-1 text-sm">
+      {label}
+      <Input value={form[key]} autoComplete="off" spellCheck={false} inputMode="numeric"
+        onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} {...extra} />
+    </label>
+  );
+
+  return (
+    <section aria-label="Social Security and bank" className="space-y-3 rounded-md border bg-background/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Social Security and bank</h3>
+        <div className="flex flex-wrap gap-2">
+          {revealed ? <Button type="button" variant="outline" onClick={() => setRevealed(null)}>Hide numbers</Button>
+            : <Button type="button" variant="outline" disabled={revealing} onClick={() => void reveal()}>{revealing ? "Pulling up…" : "Show full numbers"}</Button>}
+          <Button type="button" variant={editing ? "ghost" : "default"} onClick={() => setEditing(current => !current)}>
+            {editing ? "Cancel" : "Add or change"}
+          </Button>
+        </div>
+      </div>
+      {revealed && (revealed.onFile ? (
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div><dt className="text-muted-foreground">Social Security</dt><dd className="font-mono text-base">{revealed.ssn ? formatSsn(revealed.ssn) : "Not on file"}</dd></div>
+          <div><dt className="text-muted-foreground">Routing number</dt><dd className="font-mono text-base">{revealed.routing ?? "Not on file"}</dd></div>
+          <div><dt className="text-muted-foreground">Account number</dt><dd className="font-mono text-base">{revealed.account ?? "Not on file"}</dd></div>
+          <div><dt className="text-muted-foreground">Bank</dt><dd>{[revealed.bankName, revealed.accountType].filter(Boolean).join(" · ") || "Not on file"}</dd></div>
+          <p className="text-xs text-muted-foreground sm:col-span-3">Hides itself in 2 minutes. Every look is logged.</p>
+        </dl>
+      ) : <p className="text-muted-foreground">Nothing saved for this client yet. Tap Add or change.</p>)}
+      {editing && (
+        <form onSubmit={event => void save(event)} className="grid gap-3 sm:grid-cols-2">
+          {field("ssn", "Social Security number", { placeholder: "123-45-6789", maxLength: 11 })}
+          {field("bankName", "Bank name", { inputMode: "text", placeholder: "Chase", maxLength: 80 })}
+          {field("routing", "Routing number", { placeholder: "9 digits", maxLength: 9 })}
+          {field("account", "Account number", { placeholder: "4 to 17 digits", maxLength: 17 })}
+          <label className="grid gap-1 text-sm">
+            Account type
+            <select className="h-10 rounded-md border bg-background px-2" value={form.accountType}
+              onChange={event => setForm(current => ({ ...current, accountType: event.target.value }))}>
+              <option value="">Keep as is</option>
+              <option value="Checking">Checking</option>
+              <option value="Savings">Savings</option>
+            </select>
+          </label>
+          <p className="self-end text-xs text-muted-foreground">Leave a box empty to keep what is saved.</p>
+          <Button type="submit" disabled={saving} className="sm:col-span-2">{saving ? "Saving…" : "Save"}</Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
 function PolicyDetails({ policyNumber, userId }: { policyNumber: string; userId: string | undefined }) {
+  const queryClient = useQueryClient();
   const details = useQuery({
     queryKey: ["combined-service-policy-detail", userId, policyNumber],
     enabled: Boolean(userId),
@@ -122,6 +224,8 @@ function PolicyDetails({ policyNumber, userId }: { policyNumber: string; userId:
           </div>
         ))}
       </dl>
+      <ClientIdentityPanel policyNumber={policyNumber}
+        onSaved={() => void queryClient.invalidateQueries({ queryKey: ["combined-service-policy-detail", userId, policyNumber] })} />
     </div>
   );
 }

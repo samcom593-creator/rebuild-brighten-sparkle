@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { queryClient, serializeQueryKey } from "@/shared/api/queryClient";
+import { queryClient, serializeQueryKey, isExpectedRefusal } from "@/shared/api/queryClient";
 
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
@@ -134,6 +134,32 @@ describe("QueryClient error handling", () => {
     mocks.insert.mockRejectedValueOnce(new Error("log unavailable"));
     await failQuery(new Error("original"));
     expect(mocks.insert).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    new Error("Your leads are paused. Message Sam to get them resumed."),
+    new Error("Your leads are paused. Get on camera in the Discord room and message Sam."),
+    { code: "P0001", message: "Your leads are paused. Get on camera in the Discord room and message Sam." },
+    { code: "22023", message: "No assignable leads remain for these filters. Refresh the preview." },
+  ])("does not log expected refusals as errors", async (error) => {
+    await expect(queryClient.fetchQuery({
+      queryKey: ["lead-pool", "marketing"], retry: false,
+      queryFn: async () => { throw error; },
+    })).rejects.toBe(error);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("still logs a different lead error", async () => {
+    await failQuery(new Error("statement timeout while counting leads"));
+    expect(mocks.insert).toHaveBeenCalledOnce();
+  });
+
+  it("matches only the stable start of a refusal", () => {
+    expect(isExpectedRefusal("Your leads are paused. anything")).toBe(true);
+    expect(isExpectedRefusal("P0001 | No assignable leads remain for these filters.")).toBe(true);
+    expect(isExpectedRefusal("Error: Your leads are paused")).toBe(false);
+    expect(isExpectedRefusal("New leads are paused for review.")).toBe(false);
   });
 
   it("skips anonymous telemetry writes", async () => {

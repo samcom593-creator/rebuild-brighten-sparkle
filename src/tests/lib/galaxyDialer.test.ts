@@ -312,28 +312,17 @@ describe("galaxyDialer lead card and script steps", () => {
 describe("galaxyDialer leads and seats", () => {
   const fresh = (campaigns: { id: string; on: boolean; leads: number; ready: number }[]) => ({ ok: true as const, taken_at: "2026-12-09T23:00:00Z", fresh: true, campaigns });
 
-  it("says plainly when a campaign has nothing to dial", () => {
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), "GXAZ")).toEqual({ empty: true, text: "No leads are loaded in Arizona yet, so nothing will ring." });
-    expect(leadsNote(fresh([{ id: "GXAZVET", on: false, leads: 900, ready: 0 }]), "GXAZVET")?.text).toBe("Arizona · Veterans is switched off right now, so nothing will ring. Pick another state or lead type.");
-    expect(leadsNote(fresh([{ id: "GXTEST", on: true, leads: 1, ready: 0 }]), "GXTEST", true)).toEqual({ empty: true, heading: "Leads loaded · none callable yet", text: "1 lead is loaded in Test line. None can be dialed right now. Check local calling hours or your other assigned queues." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH", true)?.text).toBe("1,400 leads are loaded in Ohio. None can be dialed right now. Check local calling hours or your other assigned queues.");
+  it("keeps inventory and state out of the call screen", () => {
+    const row = { id: "GXWIVET", on: true, leads: 907, ready: 100 };
+    expect(leadsNote(fresh([row]), row.id)).toBeNull();
+    for (const c of [{ ...row, on: false }, { ...row, ready: 0 }, { ...row, ready: 0, leads: 0 }]) {
+      const note = leadsNote(fresh([c]), c.id);
+      expect(note?.empty).toBe(true);
+      expect(note?.text).not.toMatch(/Wisconsin|Veterans|loaded|queued|\d/i);
+    }
   });
 
-  it("never shows agents a lead count (Sam 12-12)", () => {
-    const cases = [
-      { id: "GXAZ", on: true, leads: 907, ready: 1250 },
-      { id: "GXOH", on: true, leads: 1400, ready: 0 },
-      { id: "GXTEST", on: true, leads: 1, ready: 0 },
-      { id: "GXAZ", on: true, leads: 0, ready: 0 },
-    ];
-    for (const c of cases) expect(leadsNote(fresh([c]), c.id)?.text).not.toMatch(/\d/);
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ")).toEqual({ empty: false, text: "Leads are loaded in Arizona and queued to ring." });
-    expect(leadsNote(fresh([{ id: "GXOH", on: true, leads: 1400, ready: 0 }]), "GXOH")).toEqual({ empty: true, heading: "Leads loaded · none callable yet", text: "Leads are loaded in Ohio. None can be dialed right now. Check local calling hours or your other assigned queues." });
-  });
-
-  it("counts the leads that are ready and stays quiet when the count is old or missing", () => {
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 907, ready: 1250 }]), "GXAZ", true)).toEqual({ empty: false, text: "907 leads loaded in Arizona · 1,250 queued to ring next." });
-    expect(leadsNote(fresh([{ id: "GXAZ", on: true, leads: 5, ready: 1 }]), "GXAZ", true)?.text).toBe("5 leads loaded in Arizona · 1 queued to ring next.");
+  it("stays quiet when availability is old or missing", () => {
     expect(leadsNote({ ...fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), fresh: false }, "GXAZ")).toBeNull();
     expect(leadsNote(fresh([]), "GXAZ")).toBeNull();
     expect(leadsNote({ ok: false }, "GXAZ")).toBeNull();

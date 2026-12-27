@@ -15,7 +15,7 @@ import { STATE_CODES } from "@/lib/leadStates";
 
 export type PoolKey = "marketing" | "dialer" | "rewrite" | "winback";
 const POOL_KEYS: ReadonlySet<string> = new Set(["marketing", "dialer", "rewrite", "winback"]);
-const SORT_KEYS: ReadonlySet<string> = new Set(["tier", "chargeback", "departed", "oldest"]);
+const SORT_KEYS: ReadonlySet<string> = new Set(["tier", "chargeback", "departed", "premium", "oldest"]);
 
 /** The tier chips each pool shows on the form. */
 export const POOL_TIERS: Record<PoolKey, { v: string; label: string }[]> = {
@@ -129,6 +129,7 @@ export function parseRecipe(raw: unknown): DropRecipe | null {
   if (tiers.some((tier) => !POOL_TIERS[pool].some((option) => option.v === tier))) return null;
   if (flags.some((flag) => !formShowsFlag(pool, flag, flags))) return null;
   if (sort === "departed" && !flags.includes("pos_inventory")) return null;
+  if (sort === "premium" && !flags.includes("pos_inventory")) return null;
   if (f.vantage_only === true && pool !== "winback") return null;
   if (f.states !== undefined && (!Array.isArray(f.states) || stateList(f.states).length !== f.states.length)) return null;
   if (f.vantage_only !== undefined && typeof f.vantage_only !== "boolean") return null;
@@ -186,7 +187,7 @@ const tierWord = (pool: PoolKey, tier: string) => {
   const label = POOL_TIERS[pool].find((option) => option.v === tier)?.label;
   return label && label !== tier ? label : undefined;
 };
-const SORT_WORDS: Record<string, string> = { chargeback: "younger leads first", departed: "departed agents first", oldest: "oldest first" };
+const SORT_WORDS: Record<string, string> = { chargeback: "younger leads first", departed: "departed agents first", premium: "highest premium first", oldest: "oldest first" };
 
 function flagWord(flag: string): string {
   if (flag.startsWith("pos_carrier:")) return flag.slice("pos_carrier:".length).replace(/_/g, " ");

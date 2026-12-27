@@ -452,7 +452,7 @@ export default function AgentCommandDashboard() {
       : { to: "/dashboard/my-leads", label: "Work my leads" };
 
   return (
-    <div className="page-enter px-4 sm:px-6 pb-6 space-y-5">
+    <div className="page-enter sm:px-6 pb-6 space-y-5">
       {/* ── HERO ─────────────────────────────────────────────── */}
       <PageHeader
         eyebrow={[stats?.agent_code?.trim(), stats?.license_status ?? meAgent?.license_status ?? "Status pending"].filter(Boolean).join(" · ")}
@@ -3187,7 +3187,7 @@ function AgencyCommandView() {
             <h3 className="text-14 font-bold text-slate-100">Leaderboard · Top 5 · {periodBounds.label}</h3>
           </div>
           <Button asChild variant="ghost" size="sm">
-            <Link to="/leaderboard" className="text-11">Full leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
+            <Link to="/dashboard/leaderboard" className="text-11">Full leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
           </Button>
         </div>
         {periodSummary.producers.length === 0 ? (

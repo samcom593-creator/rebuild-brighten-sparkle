@@ -381,7 +381,7 @@ export function RecruitingWorklist() {
           or in the person panel beside the list (desktop). */}
       <PageHeader
         title="Call list"
-        subtitle="Call people, record what happened, set the next step."
+        subtitle="Call, record the result, set the next step."
         icon={<Phone />}
         tone="gold"
         primaryAction={null}

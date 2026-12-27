@@ -1648,10 +1648,10 @@ export default function CallCenter() {
         title="Call Center"
         subtitle={
           <span className="tabular-nums">
-            {totalLeads - processedCount} leads remaining · {processedCount} processed
-            {queueLoad.kind === "ready"
-              ? ` · ${coverageLabel(combinedCoverage, countedAt ? formatAsOf(countedAt) : null)}`
-              : ""}
+            {totalLeads - processedCount} left · {processedCount} processed
+            {queueLoad.kind === "ready" && (
+              <span className="hidden sm:inline">{` · ${coverageLabel(combinedCoverage, countedAt ? formatAsOf(countedAt) : null)}`}</span>
+            )}
           </span>
         }
         actions={

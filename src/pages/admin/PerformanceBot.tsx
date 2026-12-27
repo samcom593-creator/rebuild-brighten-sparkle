@@ -117,7 +117,7 @@ export default function PerformanceBot() {
         icon={<Gauge />}
         tone="gold"
         title="Performance bot"
-        subtitle="Every licensed agent at $20,000 a month in production. The target is $25,000."
+        subtitle="Every licensed agent at $20,000 a month."
         secondaryActions={<Button variant="outline" className="h-11" onClick={() => void qc.invalidateQueries({ queryKey: ["perf-bot"] })} aria-label="Refresh"><RefreshCw className="h-4 w-4" aria-hidden /></Button>}
       />
 

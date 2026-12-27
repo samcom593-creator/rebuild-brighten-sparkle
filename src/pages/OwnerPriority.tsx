@@ -40,9 +40,12 @@ export function PriorityBanner() {
   if (!allowed || (!items.data?.length && !items.error)) return null;
   const callbacks = licensedCallbacks(items.data ?? []);
   const first = callbacks[0];
-  return <div role="alert" className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-400 bg-red-950 px-4 py-3 text-white">
+  // Sticks just under the fixed header (at top-0 it slid behind it and showed half a link), keeps the link's 44px
+  // target with the words centred in it instead of an empty band under them, and leaves the chrome's 8px below it
+  // on every page, so no page's first card touches it.
+  return <div role="alert" className="sticky top-[calc(3.75rem+env(safe-area-inset-top,0px))] z-40 mb-2 flex flex-wrap items-center justify-between gap-x-3 rounded-md border border-red-400 bg-red-950 px-4 pt-1.5 text-white sm:py-1 lg:top-[60px]">
     <strong>{items.error ? "Priority inbox needs a connection" : first ? `${callbacks.length} licensed ${callbacks.length === 1 ? "callback" : "callbacks"} · ${first.person}` : `${items.data!.length} open priority reviews`}</strong>
-    <Link className="font-semibold underline" to="/dashboard/priority">{first ? "Open licensed callbacks" : "Review and take action"}</Link>
+    <Link className="inline-flex min-h-11 items-center font-semibold underline" to="/dashboard/priority">{first ? "Open licensed callbacks" : "Review and take action"}</Link>
   </div>;
 }
 function Review({ item }: { item: Item }) {

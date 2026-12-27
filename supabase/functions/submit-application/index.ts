@@ -5,7 +5,7 @@ import { gateResend } from "../_shared/resend-gate.ts";
 import { z } from "https://deno.land/x/zod@v3.22.4/mod.ts";
 import { BRAND_FROM, RECRUIT_REPLY_TO } from "../_shared/email.ts";
 import { emailTypoSuggestion, licensedNpnIssue, REAPPLY_LIVE_AFTER_DAYS, shouldSendWelcomeSms, type WelcomeOutcome } from "./policy.ts";
-import { buildApplicantWelcome } from "./welcome.ts";
+import { buildApplicantWelcome, recruitRoomLink } from "./welcome.ts";
 import { emailPattern } from "../_shared/like-escape.ts";
 
 const corsHeaders = {
@@ -572,9 +572,7 @@ async function sendManagerNotification(
   }
 }
 
-// Send email notifications. Resolves to what happened to the applicant's day-0 welcome, so the
-// welcome SMS ("your next step is in your email") goes only when that email really went out
-// and only to someone who is not suspended (MP-ONBOARD-ANCHOR-PKG1, policy.ts).
+// Return suspension clearance and the configured recruit room for the consented SMS.
 async function sendEmailNotifications(data: SubmitApplicationRequest, applicationId: string): Promise<WelcomeOutcome> {
   const outcome: WelcomeOutcome = { recipientSuspended: null, welcomeSent: false };
   if (!resend) {
@@ -846,7 +844,11 @@ async function sendEmailNotifications(data: SubmitApplicationRequest, applicatio
     // MP-ONBOARD-ANCHOR-PKG1 (2026-11-12): the day-0 welcome. One primary button, at most
     // one secondary line, no income claims, no promised manager call (0 of 29 applicants in
     // 30 days got one). Built by ./welcome.ts, which welcome.test.ts holds to those rules.
+    const { data: inviteSetting } = await supabaseAdmin.from("system_settings")
+      .select("value").eq("key", "discord_invite_url").maybeSingle();
+    outcome.invite = recruitRoomLink(inviteSetting?.value);
     const welcome = buildApplicantWelcome({
+      discordUrl: outcome.invite,
       applicationId,
       firstName: data.firstName,
       lastName: data.lastName,
@@ -948,9 +950,6 @@ async function sendLeaderboardNotification(data: SubmitApplicationRequest, appli
 }
 
 function dispatchFullSubmissionSideEffects(data: SubmitApplicationRequest, applicationId: string): void {
-  // Send email notifications in background (pass the application ID). The welcome SMS below
-  // waits on this outcome: no text to a suspended login, and no "next step is in your email"
-  // text when that email did not go out.
   const welcomeOutcome: Promise<WelcomeOutcome> = sendEmailNotifications(data, applicationId).catch((err) => {
     console.error("Background email notification failed:", err);
     return { recipientSuspended: null, welcomeSent: false };
@@ -982,17 +981,15 @@ function dispatchFullSubmissionSideEffects(data: SubmitApplicationRequest, appli
     console.error("Background leaderboard notification failed:", err);
   });
 
-  // Auto opt-in: Send welcome notification via all channels (push + SMS + email)
-  (async () => {
+  // Keep the welcome and consented SMS alive after the HTTP response.
+  const delivery = (async () => {
     try {
-      // SMS welcome via auto-detect (applicant likely doesn't have an account yet).
-      // WP2: only with an explicit SMS opt-in on the form (consent is opt-in since 2026-05-24).
-      // MP-ONBOARD-ANCHOR-PKG1: and only when the welcome email went out to someone whose
-      // login is not suspended or banned (send-sms-auto-detect has no suspension filter, and
-      // Kirsten, suspended, applied on 2026-11-02). A failed suspension lookup sends no text.
       const outcome = await welcomeOutcome;
+      if (outcome.recipientSuspended === null && data.consent?.smsConsentGiven) {
+        outcome.recipientSuspended = await emailIsSuspended(data.email);
+      }
       if (shouldSendWelcomeSms(data.phone, data.consent, outcome)) {
-        await fetch(`${supabaseUrl}/functions/v1/send-sms-auto-detect`, {
+        const response = await fetch(`${supabaseUrl}/functions/v1/send-sms-auto-detect`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -1001,16 +998,19 @@ function dispatchFullSubmissionSideEffects(data: SubmitApplicationRequest, appli
           body: JSON.stringify({
             phone: data.phone,
             // MP-ONBOARD-ANCHOR-PKG1: plain copy, no emoji, no exclamation.
-            message: `Galaxy Financial: ${data.firstName}, your application is in. Your next step is in your email.`.substring(0, 160),
+            message: `Galaxy Financial: Your application is in. Join our Discord recruit room: ${recruitRoomLink(outcome.invite)} Reply STOP to opt out.`,
             applicationId,
           }),
         });
-        console.log("Welcome SMS dispatched for application:", applicationId);
+        const receipt = await response.json();
+        if (!response.ok || receipt.outcome !== "sent") console.error("Welcome SMS unavailable:", applicationId, receipt.outcome ?? response.status);
       }
     } catch (err) {
       console.error("Welcome notification failed:", err);
     }
   })();
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  runtime?.waitUntil(delivery);
 }
 
 async function handleQuickQualify(data: QuickQualifyRequest, clientIP: string): Promise<Response> {

@@ -31,6 +31,20 @@ vi.mock("@/integrations/supabase/client", () => {
     db.calls.push({ fn, args: args ?? {} });
     const ok = (data: unknown) => Promise.resolve({ data, error: null });
     switch (fn) {
+      case "combined_service_call_list":
+        return ok([
+          { key: "P-1", name: "Fixture Active", address: "123 Fixture Lane, Phoenix, AZ 85001", email: "fixture@example.org", addressSource: "Bookings", status: "In-Force", source: "carrier", product: "Fixture Product", phone: "6025550100", doNotCall: false, asOf: "2026-12-21", lastDraft: "12/15/2026", canViewDetails: true, monthlyPremium: "84.12", annualPremium: "$1,009.44" },
+          { key: "P-2", name: "Fixture Held", address: "Private street", email: "private@example.org", status: "Lapsed", source: "carrier", phone: null, doNotCall: true, monthlyPremium: "99.99", annualPremium: "1199.88", asOf: "2026-12-21" },
+          { key: "P-3", name: "Fixture Pending", status: "Issued, Not Paid", source: "galaxy", phone: null, canViewDetails: true, asOf: "2026-12-21" },
+        ]);
+      case "combined_service_policy_detail":
+        return ok({ "Writing agent": "Fixture Writer", "Issue date": "12/20/2026", "Beneficiary (Galaxy)": "Fixture Beneficiary", "Scheduled draft day (Galaxy)": 12, "Bank account (Galaxy)": "Ending in 1234", "Client recording call ID": "fixture-call" });
+      case "combined_client_identity_reveal":
+        return ok({ onFile: true, ssn: "123456789", routing: "021000021", account: "0012345678", bankName: "Fixture Bank", accountType: "Checking" });
+      case "combined_client_identity_save":
+        return ok({ saved: ["ssn", "routing", "account"] });
+      case "lead_manager_contact_inventory":
+        return ok([{ contact_key: "contact-1", first_name: "Fixture", last_name: "Client", phone: "5555550100", email: null, city: null, state: null, sources: ["Combined book"], policy_number: "HIDDEN", annual_premium: 88 }]);
       case "lead_pool_tiles":
         return ok({ marketing: { total: 195000, by_tier: { A: 70000, B: 39000, C: 65000, D: 20000 } }, dialer: { total: 380000, by_tier: { pos: 427, A: 1300, B: 430, F: 220000, C: 120000, D: 38000 } }, rewrite: { total: 213, by_tier: { S: 157 } }, winback: { total: 190, by_tier: { A: 62 } } });
       case "lead_pool_counts":
@@ -175,6 +189,75 @@ describe("Lead Manager pools", () => {
     })));
   });
 
+  it("uses the visible policy-standing filter in the exact preview", async () => {
+    renderPage();
+    fireEvent.change(screen.getByRole("combobox", { name: "Policy standing" }), { target: { value: "current_client" } });
+    loadPreview();
+    await waitFor(() => expect(lastCounts()?.args.p_filters).toMatchObject({
+      policy_standing: "current_client", hold: "current_client",
+    }));
+    expect(screen.getByText("Matching records")).toBeInTheDocument();
+  });
+
+  it("filters Combined servicing calls and suppresses the call link for DNC", async () => {
+    db.isAdmin = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("link", { name: "Combined Calls" }));
+    expect(await screen.findByText("Fixture Active")).toBeVisible();
+    expect(screen.getByText("12/15/2026")).toBeVisible();
+    expect(screen.getByText(/123 Fixture Lane/)).toBeVisible();
+    expect(screen.getByText("Matched from Bookings")).toBeVisible();
+    expect(screen.getByText("fixture@example.org")).toBeVisible();
+    expect(screen.queryByText(/Private street|private@example.org/)).toBeNull();
+    expect(screen.getByText("Street address unavailable")).toBeVisible();
+    expect(screen.getByText("$84.12")).toBeVisible();
+    expect(screen.getByText("$1,009.44")).toBeVisible();
+    expect(screen.queryByText("$99.99")).toBeNull();
+    const pendingRow = screen.getByText("Fixture Pending").closest("li")!;
+    expect(within(pendingRow).getAllByText("Unavailable", { exact: true })).toHaveLength(3);
+    expect(screen.getByText("0 policy call links opened this session")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Call .*0100/ })).toHaveAttribute("href", expect.stringContaining("16025550100"));
+    expect(db.calls.some(call => call.fn === "combined_service_policy_detail")).toBe(false);
+    fireEvent.click(within(screen.getByText("Fixture Active").closest("li")!).getByRole("button", { name: "Policy details" }));
+    expect(await screen.findByText("Fixture Writer")).toBeVisible();
+    expect(screen.getByText("Fixture Beneficiary")).toBeVisible();
+    expect(screen.getByText("Ending in 1234")).toBeVisible();
+    expect(screen.getByText("No verified match")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open client call transcript" })).toHaveAttribute("href", "/dashboard/recordings?view=team&call=fixture-call");
+    expect(db.calls).toContainEqual({ fn: "combined_service_policy_detail", args: { p_policy_number: "P-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lapsed (1)" }));
+    expect(screen.getByText("Fixture Held")).toBeVisible();
+    expect(screen.getByText("Do not call")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Call .*0100/ })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Record source" }), { target: { value: "galaxy" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Policy status" }), { target: { value: "Issued, Not Paid" } });
+    expect(screen.getByText("Fixture Pending")).toBeVisible();
+    expect(screen.queryByText("Fixture Held")).toBeNull();
+  });
+
+  it("lets the owner type in a client's Social Security and bank, then pull the full numbers back up", async () => {
+    db.isAdmin = true;
+    renderPage();
+    fireEvent.click(screen.getByRole("link", { name: "Combined Calls" }));
+    fireEvent.click(within((await screen.findByText("Fixture Active")).closest("li")!).getByRole("button", { name: "Policy details" }));
+    const panel = await screen.findByRole("region", { name: "Social Security and bank" });
+    expect(screen.queryByText("123-45-6789")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Add or change" }));
+    fireEvent.change(within(panel).getByLabelText("Social Security number"), { target: { value: "123-45-6789" } });
+    fireEvent.change(within(panel).getByLabelText("Routing number"), { target: { value: "021000021" } });
+    fireEvent.change(within(panel).getByLabelText("Account number"), { target: { value: "0012345678" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(db.calls).toContainEqual({ fn: "combined_client_identity_save", args: { p_policy_number: "P-1", p_ssn: "123-45-6789", p_routing: "021000021", p_account: "0012345678" } }));
+    await waitFor(() => expect(within(panel).queryByLabelText("Social Security number")).toBeNull());
+    fireEvent.click(within(panel).getByRole("button", { name: "Show full numbers" }));
+    expect(await within(panel).findByText("123-45-6789")).toBeVisible();
+    expect(within(panel).getByText("021000021")).toBeVisible();
+    expect(within(panel).getByText("0012345678")).toBeVisible();
+    expect(within(panel).getByText("Fixture Bank · Checking")).toBeVisible();
+    fireEvent.click(within(panel).getByRole("button", { name: "Hide numbers" }));
+    expect(within(panel).queryByText("123-45-6789")).toBeNull();
+  });
+
   it("shows definitions on demand for the pool on screen", async () => {
     renderPage();
     fireEvent.click(screen.getByText("What the tiers mean"));
@@ -286,6 +369,15 @@ describe("Lead Manager pools", () => {
     expect(signal.aborted).toBe(true);
   });
 
+  it("says how many leads a drop took back from packs nobody called", async () => {
+    db.assignment.mockReturnValue(Promise.resolve({ data: { bundle_id: "00000000-0000-4000-8000-000000000001", items: 100, reclaimed: 60, agent_user_id: "u-chudi", agent: "Chudi" }, error: null }));
+    renderPage();
+    loadPreview();
+    await pickChudi();
+    fireEvent.click(await screen.findByRole("button", { name: /Drop up to 100 into Chudi/ }));
+    await screen.findByText("100 leads delivered to Chudi’s My Leads. 60 came from packs where nobody had called them.");
+  });
+
   it("delivers a partial pack with a failed preview and keeps rapid taps to one write", async () => {
     db.preview.mockResolvedValue({ data: null, error: { message: "Count timed out" } });
     let finish!: (result: unknown) => void;
@@ -358,11 +450,16 @@ describe("Lead Manager pools", () => {
     expect(db.preview).not.toHaveBeenCalled();
   });
 
-  it("gives an admin a contextual route to policy review leads", async () => {
+  it("shows admins searchable contact information without policy details", async () => {
     db.isAdmin = true;
     renderPage();
     fireEvent.click(screen.getByRole("link", { name: "Inventory" }));
-    expect(await screen.findByRole("link", { name: "Policy review leads" })).toHaveAttribute("href", "/admin/policy-leads");
+    expect(await screen.findByText("Fixture Client")).toBeVisible();
+    expect(screen.getByText("1 contact")).toBeVisible();
+    expect(screen.queryByText(/HIDDEN|annual premium|face amount/i)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Policy review leads" })).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search inventory contacts" }), { target: { value: "missing" } });
+    expect(screen.getByText("No matching contacts.")).toBeVisible();
   });
 
   it("blocks assignment for invalid ranges and restores the default preview with Reset filters", async () => {

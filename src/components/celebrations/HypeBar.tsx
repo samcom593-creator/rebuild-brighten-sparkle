@@ -93,10 +93,12 @@ export default function HypeBar() {
           Today: {compactMoney(data.mine.ap)} · {data.mine.referrals} ref · {data.mine.hires} hire{data.mine.hires === 1 ? "" : "s"}
         </span>
       )}
-      <div className="hype-bar__goal" aria-label={`Team ${compactMoney(data.progress)} of ${compactMoney(data.goal)} today`}>
-        <span className="hype-bar__amount">{compactMoney(data.progress)}<small> / {compactMoney(data.goal)}</small></span>
-        <span className="hype-bar__track"><span className="hype-bar__fill" style={{ width: `${pct}%` }} /></span>
-      </div>
+      {data.progress !== null && data.goal !== null && (
+        <div className="hype-bar__goal" aria-label={`Team ${compactMoney(data.progress)} of ${compactMoney(data.goal)} today`}>
+          <span className="hype-bar__amount">{compactMoney(data.progress)}<small> / {compactMoney(data.goal)}</small></span>
+          <span className="hype-bar__track"><span className="hype-bar__fill" style={{ width: `${pct}%` }} /></span>
+        </div>
+      )}
       {phase === "urgent" && <span className="hype-bar__flag hype-bar__flag--end" aria-hidden="true">🏁</span>}
     </div>
   );

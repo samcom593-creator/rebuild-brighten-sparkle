@@ -231,7 +231,7 @@ export default function SystemHealth() {
         eyebrow="Admin · Operations"
         eyebrowIcon={<Shield className="h-3 w-3" />}
         title="System Health"
-        subtitle="Self-healing monitoring & diagnostics across every sync, cron, and integration."
+        subtitle="Monitoring across every sync, cron and integration."
         actions={
           <Badge
             variant={criticalCount > 0 ? "destructive" : warningCount > 0 ? "default" : "outline"}

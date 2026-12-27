@@ -33,7 +33,7 @@ export default function SocialDashboard() {
   });
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-4 sm:px-6">
-      <PageHeader title="Social analytics" eyebrow="Grow" subtitle="Saved account observations. Each number keeps its source and date." actions={<Button variant="outline" onClick={() => void snapshots.refetch()} disabled={snapshots.isFetching}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>} />
+      <PageHeader title="Social analytics" eyebrow="Grow" subtitle="Saved observations, each with source and date." actions={<Button variant="outline" onClick={() => void snapshots.refetch()} disabled={snapshots.isFetching}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>} />
       <ContentWorkspaceNav />
       <p className="text-sm text-muted-foreground">An imported snapshot does not confirm that an account is connected now. Recruiting outcomes live in Social Command.</p>
       {snapshots.isLoading ? <p role="status">Loading account observations…</p> : snapshots.isError ? (

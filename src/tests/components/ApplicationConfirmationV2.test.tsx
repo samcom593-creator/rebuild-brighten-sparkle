@@ -148,3 +148,9 @@ describe("ApplicationConfirmationV2 reads the status snapshot from the query res
     expect(invoke.mock.calls[0][1].signal.aborted).toBe(true);
   });
 });
+
+it.each(["licensed", "pending", "unlicensed"])("shows the recruit room for %s applicants", async license_status => {
+  status.data = { first_name: "Jordan", license_status };
+  renderPage();
+  expect(await screen.findByRole("link", { name: /Join the Galaxy Discord/ })).toHaveAttribute("href", "https://discord.gg/JpUWA73UZX");
+});

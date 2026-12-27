@@ -12,18 +12,28 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
+  seat: {ok:true, fresh:true, campaigns:[{id:"GXAZVET",on:true}]} as Record<string, unknown>,
   revealTimeout: false,
   revealError: null as unknown,
   leads: [] as Array<Record<string, unknown>>,
   logged: [] as Array<{ item: string; status: string }>,
+  fetches: 0,
 }));
+// The list-cleared moment: which celebrations fired, and whether the test asks for reduced motion.
+const fx = vi.hoisted(() => ({ celebrated: [] as string[], reduced: false }));
 
+vi.mock("@/lib/celebrate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/celebrate")>()),
+  celebrate: async (kind: string) => { fx.celebrated.push(kind); },
+  prefersReducedMotion: () => fx.reduced,
+}));
 vi.mock("@/components/callcenter/CallCenterVoiceRecorder", () => ({ CallCenterVoiceRecorder: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
-      if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
+      if (fn === "galaxy_my_dialer_leads") return Promise.resolve({ data: db.seat, error:null });
+      if (fn === "my_lead_bundles") { db.fetches += 1; return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null }); }
       if (fn === "my_lead_reveal_phone") {
         if (db.revealError) return Promise.reject(db.revealError);
         return Promise.resolve(db.revealTimeout
@@ -47,6 +57,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+vi.mock("@/hooks/useAuth", () => ({useOptionalAuth: () => ({user:{id:"fixture-agent"}})}));
+import { useAssignedDialQueue } from "@/lib/assignedDialQueue";
 import MyLeads from "@/pages/MyLeads";
 
 const lead = (n: number, over: Record<string, unknown> = {}) => ({
@@ -73,15 +85,90 @@ const openRows = () => screen.getAllByTestId("lead-row").filter((r) => r.getAttr
 describe("My Leads work list", () => {
   beforeEach(() => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-27T18:00:00Z"));
+    useAssignedDialQueue.getState().clear();
     db.logged.length = 0;
+    db.fetches = 0;
+    fx.celebrated = [];
+    fx.reduced = false;
+    db.seat = {ok:true, fresh:true, campaigns:[{id:"GXAZVET",on:true}]};
     db.leads = [lead(1), lead(2), lead(3)];
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("queues only filtered, callable assigned leads, in policy sort order", async () => {
+    db.leads = [
+      lead(1,{attrs:{chargeback:true,policy_monthly_premium:80}}),
+      lead(2,{attrs:{chargeback:true,policy_monthly_premium:160}}),
+      lead(3,{attrs:{chargeback:true,policy_monthly_premium:200},callable_now:false}),
+      lead(4,{attrs:{chargeback:true,policy_monthly_premium:300},status:"sold"}),
+      lead(5,{attrs:{policy_monthly_premium:400}}),
+    ];
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Sort policies"),{target:{value:"premium"}});
+    fireEvent.change(screen.getByLabelText("Lead category"),{target:{value:"chargebacks"}});
+    fireEvent.click(screen.getByRole("button",{name:"Dial these leads (2)"}));
+    expect(useAssignedDialQueue.getState().queue).toMatchObject({userId:"fixture-agent",total:2,items:[{item_id:"item-2"},{item_id:"item-1"}]});
+    expect(db.logged).toEqual([]);
+  });
+
+  it.each([{ok:false},{ok:true,fresh:true,campaigns:[]}])("keeps callable assigned leads available when the native line is unavailable", async (seat) => {
+    db.seat=seat;
+    db.leads=[lead(1,{callable_now:false}),lead(2),lead(3,{status:"do_not_call"})];
+    renderPage();
+    const call=await screen.findByRole("button",{name:"Call assigned leads (1)"});
+    fireEvent.click(call);
+    await waitFor(()=>expect(openRows()).toHaveLength(1));
+    expect(openRows()[0]).toHaveTextContent("Lead2");
+    expect(useAssignedDialQueue.getState().queue).toBeNull();
+    expect(db.logged).toEqual([]);
+    expect(within(openRows()[0]).getByRole("button",{name:"Reveal number to call"})).toBeEnabled();
+  });
+
+  it("orders assigned policies and isolates documented chargebacks", async () => {
+    db.leads = [lead(1),lead(2,{attrs:{chargeback:true,policy_monthly_premium:90,policy_date:"2026-01-01"}}),
+      lead(3,{attrs:{policy_monthly_premium:210,policy_date:"2026-09-20"}})];
+    renderPage();
+    const sort = await screen.findByLabelText("Sort policies");
+    fireEvent.change(sort,{target:{value:"premium"}});
+    expect(rowNames()).toEqual(["Lead3","Lead2","Lead1"]);
+    fireEvent.change(sort,{target:{value:"old"}});
+    expect(rowNames()).toEqual(["Lead2","Lead3","Lead1"]);
+    fireEvent.change(screen.getByLabelText("Lead category"),{target:{value:"chargebacks"}});
+    expect(rowNames()).toEqual(["Lead2"]);
+  });
+
+  it("goes to the required prior lead by itself, says what to tap, and invents no result", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      // No second tap: the blocked reveal opens the lead the server is waiting on.
+      await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead3"));
+      expect(await screen.findByTestId("lead-result-owed")).toHaveTextContent("Tap what happened with Lead3. Your next lead opens right after.");
+      // A blocked reveal must never leave a button that repeats the refused request.
+      expect(screen.queryByText("Retry number reveal")).not.toBeInTheDocument();
+      expect(db.logged).toEqual([]);
+    } finally { db.revealError = null; }
+  });
+
+  it("clears the instruction once that lead has a result", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      await screen.findByTestId("lead-result-owed");
+      db.revealError = null;
+      fireEvent.click(screen.getByRole("button", { name: "No answer" }));
+      await waitFor(() => expect(screen.queryByTestId("lead-result-owed")).not.toBeInTheDocument());
+    } finally { db.revealError = null; }
+  });
 
   it("shows a newly dropped pack after refreshing an already-open empty inbox", async () => {
     db.leads = [];
     renderPage();
     await screen.findByText("No leads assigned to you yet.");
+    // an empty, loaded list draws no "(0)" call button
+    expect(screen.queryByRole("button", { name: /\(0\)/ })).toBeNull();
     db.leads = [lead(4, { bundle_name: "Fresh pack" })];
     fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
     const row = await screen.findByTestId("lead-row");
@@ -192,9 +279,21 @@ describe("My Leads work list", () => {
     expect(screen.getByTestId("callbacks-due")).toHaveTextContent("2 follow-ups due");
     expect(screen.getByTestId("lead-next-action")).toHaveTextContent("Review coverage options");
     expect(screen.getByLabelText("Callback time")).toBeInTheDocument();
+    // Sam 12-23: every scheduled call shows under Scheduled, due ones first, future ones after.
+    fireEvent.click(screen.getByRole("button", { name: "Scheduled (3)" }));
+    expect(rowNames()).toEqual(["Lead3", "Lead5", "Lead2"]);
+  });
+
+  it("keeps after-hours leads and their scheduled calls on the list, with the call held until hours open", async () => {
+    db.leads = [lead(1, { callable_now: false, callable_at: "2026-12-24T13:00:00Z" }),
+      lead(2, { status: "callback", callable_now: false, callable_at: "2026-12-24T13:00:00Z", attrs: { callback_at: "2026-11-20T12:00:00Z" } }),
+      lead(3)];
+    renderPage(); await screen.findAllByTestId("lead-row");
+    expect(rowNames()).toEqual(["Lead3", "Lead2", "Lead1"]);
+    expect(screen.getByTestId("calling-hours-closed")).toHaveTextContent("2 leads are on your list but can't be called yet");
+    expect(screen.getByTestId("calling-hours-closed")).toHaveTextContent("8 AM to 9 PM");
     fireEvent.click(screen.getByRole("button", { name: "Scheduled (1)" }));
     expect(rowNames()).toEqual(["Lead2"]);
-    expect(screen.getByTestId("lead-response-state")).toHaveTextContent("Follow-up scheduled");
   });
 
   it("Work next lead resets filters and pagination and focuses the actual highest priority candidate", async () => {
@@ -355,5 +454,111 @@ describe("My Leads work list", () => {
     fireEvent.change(box, { target: { value: "nobody-here" } });
     expect(screen.queryByTestId("lead-row")).toBeNull();
     expect(screen.getByText(/No lead in this view matches/)).toBeTruthy();
+  });
+
+  // 2026-12-25: the header on phones and the result strip over the list.
+  const strip = () => screen.getByTestId("lead-result-strip");
+  const settled = async () => {
+    await waitFor(() => expect(db.fetches).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh leads" })).toBeEnabled());
+  };
+
+  it("keeps every header action's name and groups the call and refresh buttons for the phone layout", async () => {
+    db.seat = { ok: false };
+    renderPage();
+    const call = await screen.findByRole("button", { name: "Call assigned leads (3)" });
+    const refresh = screen.getByRole("button", { name: "Refresh leads" });
+    expect(call.closest("header")).toHaveClass("my-leads-header");
+    expect(call).toHaveClass("my-leads-header-primary");
+    expect(call.parentElement).toHaveClass("my-leads-header-actions");
+    expect(refresh.parentElement).toBe(call.parentElement);
+    const more = screen.getByRole("button", { name: "More (2)" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: "Fewer" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Request a lead pack" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get a Dialer" })).toBeInTheDocument();
+  });
+
+  it("counts the whole list's saved results over the first pack, leaving held leads with no result out", async () => {
+    db.leads = [lead(1), lead(2, { status: "no_answer" }), lead(3, { status: "sold" }), lead(4, { attrs: { true_dnc: true } })];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    expect(strip()).toHaveTextContent("2 of 3 leads have a result · 1 held");
+    const bar = within(strip()).getByRole("progressbar", { name: "Leads with a result" });
+    expect(bar).toHaveAttribute("aria-valuenow", "2");
+    expect(bar).toHaveAttribute("aria-valuemin", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "3");
+    expect(bar).toHaveAttribute("aria-valuetext", "2 of 3 leads have a result · 1 held");
+    expect(strip().compareDocumentPosition(screen.getAllByTestId("lead-row")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // A filter changes the rows on screen, never the count of the list.
+    fireEvent.click(screen.getByRole("button", { name: /^Done/ }));
+    expect(strip()).toHaveTextContent("2 of 3 leads have a result · 1 held");
+    expect(screen.queryByText("My lead progress")).toBeNull();
+  });
+
+  it("shows no strip when nothing is assigned or every lead is held with no result", async () => {
+    db.leads = [];
+    const empty = renderPage();
+    await screen.findByText("No leads assigned to you yet.");
+    expect(screen.queryByTestId("lead-result-strip")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    empty.unmount();
+    db.leads = [lead(1, { attrs: { true_dnc: true } }), lead(2, { attrs: { invalid_number: true } })];
+    renderPage();
+    await screen.findByTestId("lead-holds");
+    expect(screen.queryByTestId("lead-result-strip")).toBeNull();
+  });
+
+  it("celebrates once when the last lead gets its result on this visit, never again on a refresh or another save", async () => {
+    db.leads = [lead(1), lead(2, { status: "no_answer" })];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    expect(strip()).toHaveTextContent("1 of 2 leads has a result");
+    expect(strip()).toHaveAttribute("data-state", "open");
+    expect(fx.celebrated).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "No answer" }));
+    await waitFor(() => expect(fx.celebrated).toEqual(["booked"]));
+    expect(strip()).toHaveTextContent("List cleared · all 2 leads have a result");
+    expect(strip()).toHaveAttribute("data-state", "complete");
+    expect(strip()).toHaveAttribute("data-motion", "motion");
+    expect(strip().querySelector(".apex-pop")).not.toBeNull();
+    expect(screen.getByText("List cleared. All 2 leads have a result.")).toHaveAttribute("role", "status");
+    expect(within(strip()).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+    // Another result on the cleared list and a manual refresh are not a second clear.
+    await waitFor(() => expect(openRows()[0]).toHaveTextContent("Lead2"));
+    fireEvent.click(screen.getByRole("button", { name: "No answer" }));
+    await waitFor(() => expect(db.logged).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
+    await settled();
+    expect(fx.celebrated).toEqual(["booked"]);
+    expect(strip()).toHaveTextContent("List cleared");
+  });
+
+  it("does not celebrate a list that was already complete when the page opened", async () => {
+    db.leads = [lead(1, { status: "no_answer" }), lead(2, { status: "sold" })];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    expect(strip()).toHaveTextContent("All 2 leads have a result");
+    expect(strip()).not.toHaveTextContent("List cleared");
+    fireEvent.click(screen.getByRole("button", { name: "No answer" }));
+    await waitFor(() => expect(db.logged).toEqual([{ item: "item-1", status: "no_answer" }]));
+    await settled();
+    expect(fx.celebrated).toEqual([]);
+    expect(strip()).not.toHaveTextContent("List cleared");
+  });
+
+  it("shows a still List cleared under reduced motion", async () => {
+    fx.reduced = true;
+    db.leads = [lead(1)];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    expect(strip()).toHaveTextContent("0 of 1 lead has a result");
+    fireEvent.click(screen.getByRole("button", { name: "Sold" }));
+    await waitFor(() => expect(strip()).toHaveTextContent("List cleared · your 1 lead has a result"));
+    expect(strip()).toHaveAttribute("data-motion", "static");
+    expect(strip().querySelector(".apex-pop")).toBeNull();
+    // celebrate() draws nothing under reduced motion; its chime follows the separate sound toggle.
+    expect(fx.celebrated).toEqual(["booked"]);
   });
 });

@@ -171,7 +171,7 @@ export default function Setup() {
         eyebrow="Admin · Setup"
         eyebrowIcon={<Wrench className="h-3 w-3" />}
         title="System Setup"
-        subtitle="Runs every health check required by the master prompt. Green = healthy, amber = degraded, red = blocker."
+        subtitle="Runs every health check. Green, amber or red."
         actions={
           <Button onClick={run} variant="outline" size="sm" disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" />}

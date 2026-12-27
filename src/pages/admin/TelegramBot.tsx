@@ -297,7 +297,7 @@ export default function TelegramBot() {
           eyebrow="Admin · Telegram"
           eyebrowIcon={<Send className="h-3 w-3" />}
           title="Galaxy Telegram Bot"
-          subtitle="Pre-hire + onboarding + licensing operating layer. Discord owns active production; this owns everything before it."
+          subtitle="Pre-hire, onboarding and licensing layer."
           actions={
             <Button variant="outline" size="sm" onClick={refreshAll}>
               <RefreshCw className="h-4 w-4 mr-2" /> Refresh

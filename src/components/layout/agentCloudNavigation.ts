@@ -503,6 +503,8 @@ const ROUTE_CRUMBS: Record<string, string[]> = {
   "/dashboard/settings": ["Settings", "Account"],
   "/dashboard/settings/agency": ["Settings", "Agency"],
   "/dashboard/settings/notifications": ["Settings", "Notifications"],
+  // The path ends in "mine", which the title-case fallback printed as the page's name in the phone top bar.
+  "/dashboard/notifications/mine": ["Notifications"],
   "/dashboard/settings/security": ["Settings", "Security"],
   "/dashboard/settings/billing": ["Settings", "Billing"],
   "/dashboard/settings/nova-pro": ["Settings", "Assistant"],

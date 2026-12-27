@@ -488,7 +488,7 @@ export default function AwardsGallery() {
         eyebrow="Earned recognition"
         eyebrowIcon={<Trophy className="h-4 w-4" />}
         title="The win wall."
-        subtitle="Earned milestones. Big moments. Copy the recognition."
+        subtitle="Earned milestones. Copy the recognition."
         primaryAction={
           <Button size="sm" variant="outline" className="gap-2" onClick={() => void awards.refetch()} disabled={awards.isFetching}>
             <RefreshCw className={cn("h-4 w-4", awards.isFetching && "animate-spin")} aria-hidden="true" />

@@ -18,7 +18,7 @@ const db = supabase as unknown as { rpc: Rpc };
 const REASONS: Record<string, string> = {
   do_not_call: "That number asked not to be called. It cannot be dialed.",
   not_a_number: "That is not a full US number. Type all 10 digits.",
-  no_seat: "Your dialer seat is off. Ask your upline.",
+  no_seat: "Your dialer seat is off. Reload this page and tap Request dialer access.",
 };
 
 type Props = {

@@ -100,7 +100,7 @@ export default function LeadTraining() {
 
   const data = board.data;
   return <div className="mx-auto w-full max-w-5xl space-y-5 px-4 py-6">
-    <PageHeader title="Lead training" subtitle="Who checked in today and who needs leads. Agents check in from their Home." />
+    <PageHeader title="Lead training" subtitle="Who checked in today and who needs leads." />
     <Button asChild variant="outline" className="min-h-11"><Link to="/dashboard/lead-manager">Back to Lead Manager</Link></Button>
     {board.isPending ? <p role="status">Loading today's check-ins…</p>
       : board.isError || !data ? <div className="space-y-2"><p role="alert">Today's check-ins didn't load.</p>

@@ -1387,7 +1387,6 @@ function AgencyCommandView() {
       const { data } = await supabase.from("v_cfo_snapshot").select("*").maybeSingle();
       return data as unknown as {
         ghost_ap_at_risk: string | number;
-        ica_paid_stuck: number;
         lapsed_walked_commission: string | number;
         dup_charges_open: number;
         idle_active_agents: number;

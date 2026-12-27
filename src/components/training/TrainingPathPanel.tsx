@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
+import { helpRequestHref } from "@/lib/helpRequest";
 import { cn } from "@/lib/utils";
 
 /**
@@ -126,31 +127,38 @@ export function TrainingPathPanel() {
   }
 
   // A failed read is NOT "0 modules complete". Say so, and offer the retry.
-  if (agentQ.identity?.status === "history_review") return <EmptyCard title="Your training history needs review" body={agentQ.identity.message} />;
+  if (agentQ.identity?.status === "history_review") return <EmptyCard title="Your training history needs review" body={agentQ.identity.message}
+    action={<Button asChild className="min-h-11"><Link to={helpRequestHref("training-account")}>Send a help request</Link></Button>} />;
   if (failed) {
     return (
       <EmptyCard
         title="Couldn't load your training path"
         body={agentQ.identity?.status === "error" ? agentQ.identity.message : "Your progress could not be loaded. Retry to check it; saved results have not been reset."}
         action={
-          <Button
-            className="gap-2"
-            onClick={() => {
-              void agentQ.refetch();
-              void modulesQ.refetch();
-              void progressQ.refetch();
-            }}
-          >
-            <RefreshCw className="h-4 w-4" />
-            Retry
-          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button
+              className="gap-2"
+              onClick={() => {
+                void agentQ.refetch();
+                void modulesQ.refetch();
+                void progressQ.refetch();
+              }}
+            >
+              <RefreshCw className="h-4 w-4" />
+              Retry
+            </Button>
+            {agentQ.identity?.status === "error" && (
+              <Button asChild variant="outline"><Link to={helpRequestHref("training-account")}>Send a help request</Link></Button>
+            )}
+          </div>
         }
       />
     );
   }
 
   if (agentQ.identity?.status === "ambiguous") {
-    return <EmptyCard title="Your training account needs review" body="More than one agent record matches your login. Ask your manager to resolve the account before continuing." />;
+    return <EmptyCard title="Your training account needs review" body="More than one agent record matches your login. Send a help request and the team will fix it. Your saved progress is safe."
+      action={<Button asChild className="min-h-11"><Link to={helpRequestHref("training-account")}>Send a help request</Link></Button>} />;
   }
 
   if (!agentId) {

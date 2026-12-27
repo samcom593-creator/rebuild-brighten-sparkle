@@ -15,6 +15,10 @@ import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 import { isSamEmail } from "@/lib/samOnly";
 import { useAuth } from "@/hooks/useAuth";
 import { useAgentProfileDrawer } from "@/stores/agentProfileDrawer";
+import { typedPhone10 } from "@/lib/galaxyDialPad";
+import { formatPhoneDisplay } from "@/lib/phone";
+import type { LeadCard } from "@/lib/galaxyDialer";
+import { LeadLookupCard, type LeadLookupHit } from "@/components/command/LeadLookupCard";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { useNavGrants } from "@/hooks/useNavGrants";
 import { AGENT_CLOUD_ACCOUNT_NAV, AGENT_CLOUD_PRIMARY_NAV, APPLICANT_NAV, filterAgentCloudNav, flattenAgentCloudNav, isApplicantViewer } from "@/components/layout/agentCloudNavigation";
@@ -33,6 +37,7 @@ import {
   UserPlus,
   ShoppingCart,
   Trash2,
+  PhoneIncoming,
 } from "lucide-react";
 
 interface AgentResult {
@@ -191,6 +196,38 @@ export function CommandPalette() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [query, open, canOpenRecruiting, authLoading, user?.id, retry]);
 
+  // A lead's phone number opens their lead card (Sam 12-23: a lead called Aisha back and she could not see
+  // who it was). Any signed-in seller, not only managers; the server opens only a lead the caller had before.
+  const phone10 = typedPhone10(query);
+  const [leadHit, setLeadHit] = useState<LeadLookupHit | null>(null);
+  const [leadState, setLeadState] = useState<"idle" | "loading" | "found" | "none" | "error">("idle");
+  const [openLead, setOpenLead] = useState<LeadLookupHit | null>(null);
+  const [leadRetry, setLeadRetry] = useState(0);
+  useEffect(() => {
+    if (!open || authLoading || !user || !phone10) { setLeadHit(null); setLeadState("idle"); return; }
+    let cancelled = false;
+    setLeadHit(null);
+    setLeadState("loading");
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.rpc("galaxy_lead_card_lookup" as never, { p_phone: phone10 } as never);
+        if (cancelled) return;
+        const r = data as unknown as { ok?: boolean; phone10?: string; name?: string | null; card?: LeadCard | null } | null;
+        if (error) { setLeadState("error"); return; }
+        if (!r?.ok || !r.phone10) { setLeadState("none"); return; }
+        const hit = { phone10: r.phone10, name: r.name ?? null, card: r.card ?? null };
+        setLeadHit(hit);
+        setLeadState("found");
+        // The whole number typed and it is one of theirs: the card opens at once.
+        setOpen(false);
+        setOpenLead(hit);
+      } catch {
+        if (!cancelled) setLeadState("error");
+      }
+    }, 120);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [phone10, open, authLoading, user, leadRetry, setOpen]);
+
   useEffect(() => { if (!open) setQuery(""); }, [open]);
 
   const filteredRoutes = useMemo(() => {
@@ -210,10 +247,12 @@ export function CommandPalette() {
   };
 
   return (
+    <>
+    <LeadLookupCard hit={openLead} onClose={() => setOpenLead(null)} />
     <CommandDialog open={open} onOpenChange={setOpen} commandProps={{ shouldFilter: false, value: selectedValue, onValueChange: setSelectedValue }}>
       <CommandInput
         aria-label="Search people and pages"
-        placeholder={canOpenRecruiting ? "Search pages or people by name, email, phone or code" : "Search pages"}
+        placeholder={canOpenRecruiting ? "Search pages, people, or a lead's phone number" : "Search pages or a lead's phone number"}
         value={query}
         onValueChange={setQuery}
       />
@@ -225,9 +264,28 @@ export function CommandPalette() {
             <button type="button" className="min-h-11 rounded-md px-3 font-medium text-primary hover:bg-accent" onClick={() => setRetry((n) => n + 1)}>Try again</button>
           </div>
         )}
+        {leadState === "loading" && <p role="status" className="px-4 py-3 text-sm text-muted-foreground">Finding that lead…</p>}
+        {leadState === "none" && <p className="px-4 py-3 text-sm">No lead of yours has called from {formatPhoneDisplay(phone10 ?? "")}.</p>}
+        {leadState === "error" && (
+          <div role="alert" className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+            <span>That lead could not load.</span>
+            <button type="button" className="min-h-11 rounded-md px-3 font-medium text-primary hover:bg-accent" onClick={() => setLeadRetry((n) => n + 1)}>Try again</button>
+          </div>
+        )}
+        {leadHit && (
+          <CommandGroup heading="Lead">
+            <CommandItem value={`lead-${leadHit.phone10}`} onSelect={() => { setOpen(false); setOpenLead(leadHit); }}>
+              <PhoneIncoming className="mr-2 h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{leadHit.name || "Name not on file"}</span>
+                <span className="block truncate text-xs text-muted-foreground">{formatPhoneDisplay(leadHit.phone10)} · open lead card</span>
+              </span>
+            </CommandItem>
+          </CommandGroup>
+        )}
         {canOpenRecruiting && query.trim().length === 1 && <p className="px-4 py-3 text-sm text-muted-foreground">Type at least two characters to find someone.</p>}
         {!query.trim() && canOpenRecruiting && searchState === "ok" && <p className="px-4 pt-3 text-xs text-muted-foreground">Recently added people · search to find anyone you can access</p>}
-        <CommandEmpty>{searchState === "loading" || searchState === "error" || query.trim().length === 1 ? null : (canOpenRecruiting ? "No matches. Try a page name or another part of the person’s name, email or phone." : "No matching pages. Try a shorter page name.")}</CommandEmpty>
+        <CommandEmpty>{searchState === "loading" || searchState === "error" || query.trim().length === 1 || leadState !== "idle" ? null : (canOpenRecruiting ? "No matches. Try a page name or another part of the person’s name, email or phone." : "No matching pages. Try a shorter page name.")}</CommandEmpty>
 
 
         {canOpenRecruiting && agents.length > 0 && (
@@ -295,5 +353,6 @@ export function CommandPalette() {
 
       </CommandList>
     </CommandDialog>
+    </>
   );
 }

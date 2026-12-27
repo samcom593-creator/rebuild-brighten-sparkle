@@ -452,7 +452,7 @@ export default function AgentCommandDashboard() {
       : { to: "/dashboard/my-leads", label: "Work my leads" };
 
   return (
-    <div className="page-enter px-4 sm:px-6 pb-6 space-y-5">
+    <div className="page-enter sm:px-6 pb-6 space-y-5">
       {/* ── HERO ─────────────────────────────────────────────── */}
       <PageHeader
         eyebrow={[stats?.agent_code?.trim(), stats?.license_status ?? meAgent?.license_status ?? "Status pending"].filter(Boolean).join(" · ")}

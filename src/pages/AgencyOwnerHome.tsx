@@ -238,8 +238,8 @@ export default function AgencyOwnerHome() {
           downline.isLoading
             ? "Loading your hierarchy…"
             : downlineIds.length <= 1
-              ? "No agents in your hierarchy yet. Invite your first agent to start building."
-              : `${downlineIds.length - 1} agents in your hierarchy · production above is scoped to you + your downline`
+              ? "No agents in your hierarchy yet."
+              : `${downlineIds.length - 1} agents in your hierarchy`
         }
         actions={(
           <Button asChild size="sm">

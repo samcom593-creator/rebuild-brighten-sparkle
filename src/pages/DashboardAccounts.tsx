@@ -649,7 +649,7 @@ export default function DashboardAccounts() {
         eyebrow="Admin · Accounts"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="Accounts"
-        subtitle="Manage every manager and agent account — roles, contact info, presenter flags, and license state."
+        subtitle="Every manager and agent account."
         actions={
           <Button
             variant="outline"

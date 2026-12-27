@@ -207943,6 +207943,18 @@ export type Database = {
     Functions: {
       combined_service_call_list: { Args: never; Returns: Json }
       combined_service_policy_detail: { Args: { p_policy_number: string }; Returns: Json }
+      combined_client_identity_reveal: { Args: { p_policy_number: string }; Returns: Json }
+      combined_client_identity_save: {
+        Args: {
+          p_policy_number: string
+          p_ssn?: string
+          p_routing?: string
+          p_account?: string
+          p_bank_name?: string
+          p_account_type?: string
+        }
+        Returns: Json
+      }
       lead_manager_contact_inventory: {
         Args: never
         Returns: {

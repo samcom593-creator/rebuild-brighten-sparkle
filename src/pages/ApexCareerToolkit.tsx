@@ -344,7 +344,7 @@ export default function ApexCareerToolkit() {
         eyebrow={`Recruiting · ${trainingLabel}`}
         eyebrowIcon={<Route className="h-4 w-4" />}
         title={trainingLabel}
-        subtitle={`Move every recruit from licensing through ${trainingLabel}, certification, launch readiness, and first sale. Every completed milestone is saved.`}
+        subtitle="Move every recruit from licensing to first sale."
         accent="primary"
         actions={(
           <>

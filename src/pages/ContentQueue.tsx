@@ -355,7 +355,7 @@ export default function ContentQueue({ embedded = false }: { embedded?: boolean 
           eyebrow="Content"
           eyebrowIcon={<Clapperboard className="h-3.5 w-3.5" aria-hidden />}
           title="Content Queue"
-          subtitle="Review the synced clip, copy and flags. Approval records your review; publishing needs a recorded post URL."
+          subtitle="Review the synced clip, copy and flags."
         />
       )}
 

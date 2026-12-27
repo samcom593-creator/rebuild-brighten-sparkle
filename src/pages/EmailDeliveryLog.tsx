@@ -142,7 +142,7 @@ export default function EmailDeliveryLog() {
         eyebrow="Admin · Notifications"
         eyebrowIcon={<Mail className="h-3 w-3" />}
         title="Email Delivery Log"
-        subtitle="Search recorded email deliveries by recipient, subject, template or error."
+        subtitle="Search email deliveries by recipient or subject."
         actions={
           <Button
             size="sm"

@@ -35,6 +35,7 @@ import { QueryState, describeQuery, errorMessage } from "@/components/ui/query-s
 import { TonePill, ToneBubble } from "@/components/ui/delight/ToneBubble";
 import { LiveRankMovement, ProductionTrack, RankMovement } from "@/components/leaderboard/Standing";
 import { Podium } from "@/components/leaderboard/Podium";
+import { YourPositionCard } from "@/components/leaderboard/YourPositionCard";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { RevealList } from "@/components/ui/delight/Reveal";
 import { GrowScoreboard, type ScoreTile } from "@/components/recruiting/GrowScoreboard";
@@ -404,6 +405,7 @@ function SalesBoardBody({
     <div className="space-y-4">
       <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board plain />
       <OwnerReportedPendingDeals start={board.windowStart} end={board.windowEnd} />
+      <YourPositionCard rows={board.rows} />
       <Podium rows={board.rows} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 

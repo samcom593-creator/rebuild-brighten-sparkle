@@ -143,7 +143,7 @@ export default function Quoter() {
         eyebrow="Tools"
         eyebrowIcon={<Calculator className="h-3 w-3" />}
         title="Quoter"
-        subtitle="Quick illustrative premium estimates. Use it live with clients — confirm with carrier's actual rate engine before binding."
+        subtitle="Quick illustrative premium estimates for clients."
         actions={
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={reset}>

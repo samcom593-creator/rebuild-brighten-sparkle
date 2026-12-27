@@ -212,7 +212,7 @@ export default function HallOfFame() {
         eyebrow="Production · Hall of Fame"
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Hall of Fame"
-        subtitle="Every plaque earned at Galaxy. Personal closers, team builders, and the recruiters who built producing teams — all part of the empire."
+        subtitle="Every plaque earned at Galaxy."
       />
 
       {/* ── Stats strip ───────────────────────────────────────────── */}

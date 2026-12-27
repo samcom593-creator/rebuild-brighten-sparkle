@@ -12,8 +12,14 @@ import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
 import { formatDistanceToNow } from "date-fns";
 import { myNotificationsKey, useMyNotifications } from "@/hooks/useUnreadNotifications";
 
+/** "new_applicant" reads as "New applicant": the type is a machine key, the tag is for people. */
+function notificationTypeLabel(type: string): string {
+  const words = type.replace(/[_-]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default function MyNotifications() {
-  usePageTitle("My Notifications · Galaxy");
+  usePageTitle("Notifications · Galaxy");
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -41,9 +47,9 @@ export default function MyNotifications() {
     <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-4">
       <PageHeader
         accent="primary"
-        eyebrow="Notifications"
+        eyebrow="For you"
         eyebrowIcon={<Bell className="h-3 w-3" />}
-        title="My Notifications"
+        title="Notifications"
         subtitle={
           isError ? "Inbox unavailable" : unreadCount > 0
             ? `${data?.length ?? 0} total · ${unreadCount} unread`
@@ -81,7 +87,7 @@ export default function MyNotifications() {
                     {n.priority === "high" && (
                       <Badge variant="destructive" className="text-[11px]">high</Badge>
                     )}
-                    {n.type && <Badge variant="outline" className="text-[11px]">{n.type}</Badge>}
+                    {n.type && <Badge variant="outline" className="text-[11px]">{notificationTypeLabel(n.type)}</Badge>}
                   </div>
                   {n.body && (
                     <p className="text-sm text-muted-foreground mt-1">{n.body}</p>
@@ -91,7 +97,7 @@ export default function MyNotifications() {
                   </p>
                 </div>
                 {n.link && (
-                  <Button asChild size="sm" variant="ghost">
+                  <Button asChild size="sm" variant="outline" className="min-h-11 shrink-0">
                     <a href={n.link}>Open</a>
                   </Button>
                 )}

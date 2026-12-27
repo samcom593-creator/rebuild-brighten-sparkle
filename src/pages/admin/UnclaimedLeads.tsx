@@ -147,7 +147,7 @@ export default function UnclaimedLeads() {
           eyebrow="Admin · Unclaimed"
           eyebrowIcon={<AlertOctagon className="h-3 w-3" />}
           title="Unclaimed Leads"
-          subtitle="Every applicant currently in stage=new. The longer they sit cold, the deader the lead. Reassign in one click."
+          subtitle="Every applicant in stage=new. Reassign in one click."
         />
         <Card className="border-rose-500/30 bg-rose-500/5">
           <CardContent className="p-6 flex items-start gap-3">
@@ -174,7 +174,7 @@ export default function UnclaimedLeads() {
         eyebrow="Admin · Unclaimed"
         eyebrowIcon={<AlertOctagon className="h-3 w-3" />}
         title="Unclaimed Leads"
-        subtitle="Every applicant currently in stage=new. The longer they sit cold, the deader the lead. Reassign in one click."
+        subtitle="Every applicant in stage=new. Reassign in one click."
       />
 
       {/* Secondary owner-name feed down: counts/rows below are the live stage=new

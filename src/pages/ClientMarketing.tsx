@@ -151,7 +151,7 @@ function RecruitingFunnelPanel({ viewerId, accessKey, onClients }: { viewerId: s
     { label: "Licensed", value: records.licensed, description: "License milestone recorded" },
   ] : [];
   return <div className="page-enter space-y-5 px-4 pb-24 sm:px-6">
-    <PageHeader eyebrow="Recruiting" eyebrowIcon={<Users className="h-4 w-4" />} title="Recruiting Funnels" subtitle="Recorded milestones across the applications you can access." actions={<Button asChild size="sm"><Link to="/dashboard/recruiting">Open pipeline <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} />
+    <PageHeader eyebrow="Recruiting" eyebrowIcon={<Users className="h-4 w-4" />} title="Recruiting Funnels" subtitle="Milestones across applications you can access." actions={<Button asChild size="sm"><Link to="/dashboard/recruiting">Open pipeline <ArrowRight className="ml-1 h-4 w-4" /></Link></Button>} />
     <MarketingTabs view="funnels" canUseFunnels onChange={value => { if (value === "clients") onClients(); }} />
     <QueryState {...describeQuery({ ...funnelQ, isEmpty: records?.applications === 0 })} label="recruiting funnel counts" onRetry={() => void funnelQ.refetch()} asOf={funnelQ.dataUpdatedAt} title="No applications in your scope" body="The exact count returned no nonduplicate applications visible to this login.">
       <div className="grid gap-3 md:grid-cols-4">{stages.map((stage, index) => {
@@ -224,7 +224,7 @@ function ClientMarketingWorkspace({ viewerId, canUseFunnels, accessKey }: { view
         eyebrow="Client"
         eyebrowIcon={<Heart className="h-3 w-3" />}
         title="Client Marketing"
-        subtitle="Pre-written DM/SMS/email templates to send your clients post-sale. Pre-appointment confirms, onboarding, referrals, holidays. Click to copy."
+        subtitle="Post-sale DM, SMS and email templates to copy."
         actions={<Badge variant="outline" className="text-11">{TEMPLATES.length} templates</Badge>}
       />
       <MarketingTabs view="clients" canUseFunnels={canUseFunnels} onChange={value => { if (value === "clients" || canUseFunnels) setView(value); }} />

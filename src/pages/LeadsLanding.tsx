@@ -39,11 +39,11 @@ export default function LeadsLanding() {
             </h1>
             
             <p className="text-xl text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed">
-              Already with Galaxy? See your lead assignments or request dialer access. If you are shopping for leads, compare subscription plans.
+              Already with Galaxy? See your lead assignments, ask for a lead pack or request dialer access. New here? Apply at the bottom of this page.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center pt-8">
-              <Button asChild size="lg" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white border-0">
+              <Button asChild size="lg">
                 <Link to="/dashboard/my-leads" className="gap-2">
                   Open My Leads <ArrowRight className="h-5 w-5" />
                 </Link>
@@ -71,10 +71,10 @@ export default function LeadsLanding() {
 
           <div className="grid md:grid-cols-2 gap-8">
             {benefits.map((benefit) => (
-              <Card key={benefit.title} className="bg-slate-700/50 border-slate-600 hover:border-teal-500/50 transition-colors">
+              <Card key={benefit.title} className="bg-slate-700/50 border-slate-600 hover:border-primary/50 transition-colors">
                 <CardHeader>
                   <div className="flex items-start gap-4">
-                    <div className="p-3 rounded-lg bg-teal-500/20 text-teal-400">
+                    <div className="p-3 rounded-lg bg-primary/15 text-primary">
                       <benefit.icon className="h-6 w-6" />
                     </div>
                     <CardTitle className="text-xl text-foreground">{benefit.title}</CardTitle>
@@ -103,7 +103,7 @@ export default function LeadsLanding() {
               <div className="space-y-4">
                 {features.slice(0, 5).map((feature) => (
                   <div key={feature.title} className="flex gap-3 items-start">
-                    <Check className="h-6 w-6 text-teal-400 flex-shrink-0 mt-1" />
+                    <Check className="h-6 w-6 text-primary flex-shrink-0 mt-1" />
                     <div>
                       <h3 className="font-semibold text-foreground">{feature.title}</h3>
                       <p className="text-muted-foreground text-sm">{feature.desc}</p>
@@ -114,7 +114,7 @@ export default function LeadsLanding() {
               <div className="space-y-4">
                 {features.slice(5).map((feature) => (
                   <div key={feature.title} className="flex gap-3 items-start">
-                    <Check className="h-6 w-6 text-info flex-shrink-0 mt-1" />
+                    <Check className="h-6 w-6 text-primary flex-shrink-0 mt-1" />
                     <div>
                       <h3 className="font-semibold text-foreground">{feature.title}</h3>
                       <p className="text-muted-foreground text-sm">{feature.desc}</p>
@@ -160,7 +160,7 @@ export default function LeadsLanding() {
           <p className="text-xl text-slate-600 dark:text-slate-300 mb-8">
             Apply to join the team. We have separate onboarding paths for licensed agents and applicants working toward a license.
           </p>
-          <Button asChild size="lg" className="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white border-0">
+          <Button asChild size="lg">
             <Link to="/apply" className="gap-2">
               Apply Now <ArrowRight className="h-5 w-5" />
             </Link>
@@ -180,23 +180,23 @@ export default function LeadsLanding() {
             <div>
               <h4 className="font-semibold text-foreground mb-4">Product</h4>
               <ul className="space-y-2 text-muted-foreground text-sm">
-                <li><Link to="/leads" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Leads</Link></li>
-                <li><Link to="/dashboard" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Dashboard</Link></li>
-                <li><Link to="/dashboard/my-leads" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Dialer Access</Link></li>
+                <li><Link to="/leads" className="inline-flex min-h-6 items-center hover:text-primary transition">Leads</Link></li>
+                <li><Link to="/dashboard" className="inline-flex min-h-6 items-center hover:text-primary transition">Dashboard</Link></li>
+                <li><Link to="/dashboard/my-leads" className="inline-flex min-h-6 items-center hover:text-primary transition">Dialer Access</Link></li>
               </ul>
             </div>
             <div>
               <h4 className="font-semibold text-foreground mb-4">Company</h4>
               <ul className="space-y-2 text-muted-foreground text-sm">
-                <li><Link to="/" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">About</Link></li>
-                <li><Link to="/contact" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Contact</Link></li>
+                <li><Link to="/" className="inline-flex min-h-6 items-center hover:text-primary transition">About</Link></li>
+                <li><Link to="/contact" className="inline-flex min-h-6 items-center hover:text-primary transition">Contact</Link></li>
               </ul>
             </div>
             <div>
               <h4 className="font-semibold text-foreground mb-4">Legal</h4>
               <ul className="space-y-2 text-muted-foreground text-sm">
-                <li><a href="https://galaxyfinancial.org/privacy" rel="noopener noreferrer" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Privacy</a></li>
-                <li><a href="https://galaxyfinancial.org/terms" rel="noopener noreferrer" className="inline-flex min-h-6 items-center hover:text-teal-400 transition">Terms</a></li>
+                <li><a href="https://galaxyfinancial.org/privacy" rel="noopener noreferrer" className="inline-flex min-h-6 items-center hover:text-primary transition">Privacy</a></li>
+                <li><a href="https://galaxyfinancial.org/terms" rel="noopener noreferrer" className="inline-flex min-h-6 items-center hover:text-primary transition">Terms</a></li>
               </ul>
             </div>
           </div>
@@ -254,8 +254,8 @@ const faqs = [
     a: "No. We provide complete training, scripts, and mentorship. Some of our top earners started with no experience. What matters is your commitment.",
   },
   {
-    q: "Are lead plans paid?",
-    a: "The storefront lists paid subscriptions and their weekly prices. Your existing Galaxy assignments are shown separately in My Leads.",
+    q: "How do I get a lead pack?",
+    a: "Sign in and send a lead pack request to Support Desk. The leads already assigned to you are in My Leads.",
   },
   {
     q: "When do I get paid?",

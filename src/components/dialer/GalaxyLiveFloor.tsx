@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Ear, Headphones, Loader2, Mic, MicOff, PhoneForwarded, PhoneOff, Search, ShieldAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { HELPERS_KEY, matchHelpers, type Helper } from "@/lib/galaxyDialerHelpers";
+import { HELPERS_KEY, matchHelpers, normalizeHelpers, type HelperRow } from "@/lib/galaxyDialerHelpers";
 import {
   dropRep,
   handOffToRep,
@@ -91,7 +91,7 @@ export function GalaxyLiveFloor() {
     queryFn: async () => {
       const { data, error } = await client.rpc("galaxy_dialer_helpers");
       if (error) throw new Error(error.message);
-      return (data as Helper[]) ?? [];
+      return normalizeHelpers(data as HelperRow[] | null);
     },
   });
   const reps = useMemo(() => matchHelpers((helpers.data ?? []).filter((h) => h.phone), q).slice(0, 10), [helpers.data, q]);

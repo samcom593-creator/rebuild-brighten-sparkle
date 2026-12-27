@@ -68,6 +68,19 @@ describe("money board for an agent", () => {
     expect(screen.getByTestId("money-pace-advance")).toHaveTextContent(/^Advance \$/);
   });
 
+  it("calls the number expected commission, never money already made, on every view", () => {
+    mount(board({}, AGENT_ROWS, AGENT_RECENT));
+    for (const mode of ["Expected", "After chargebacks"]) {
+      fireEvent.click(screen.getByRole("button", { name: mode }));
+      for (const view of ["Per hour", "Day", "Year", "Month"]) {
+        fireEvent.click(screen.getByRole("button", { name: view }));
+        expect(page()).not.toMatch(/you made|you make|\bearned\b/i);
+        expect(page()).toMatch(/Expected (commission|per hour|after chargebacks)/);
+        expect(screen.getByTestId("money-hero-basis")).toHaveTextContent("Not cash received");
+      }
+    }
+  });
+
   it("says how a deal pays without a formula, and marks later-month money as from earlier deals", () => {
     mount(board({}, AGENT_ROWS, AGENT_RECENT));
     const how = within(screen.getByRole("region", { name: "How you get paid" }));
@@ -193,7 +206,7 @@ describe("on pace for", () => {
     expect(pace.getByTestId("money-pace-advance")).toHaveTextContent("Advance $4,998");
   });
 
-  it("follows the Earned / After chargebacks switch and reads out any day", () => {
+  it("follows the Expected / After chargebacks switch and reads out any day", () => {
     mount(board({}, [...AGENT_ROWS, ["2026-12-04", "cb_direct", "a", null, 1, 1200, 80, 240]], AGENT_RECENT));
     const pace = within(screen.getByRole("region", { name: "On pace for" }));
     expect(pace.getByText("in December 2026")).toBeInTheDocument();
@@ -214,5 +227,23 @@ describe("on pace for", () => {
     mount(board({}, []));
     expect(screen.queryByRole("region", { name: "On pace for" })).not.toBeInTheDocument();
     expect(screen.getByText("Best month")).toBeInTheDocument();
+  });
+});
+
+describe("protect your money", () => {
+  const extras = (outstanding: number | null) => ({
+    ok: true, chargebacks: { outstanding, outstanding_count: 0, covered: 0, covered_count: 0, read_on: "2026-12-22" },
+    at_risk: { lapse_pending: 0, exposure: 0 }, deals: { pending: 0, at_risk: 0, active: 3, lapsed: 0, pending_ap: 0 },
+  });
+  const show = (outstanding: number | null) =>
+    render(<MemoryRouter><MoneyBoardView data={board({}, AGENT_ROWS)} extras={extras(outstanding)} /></MemoryRouter>);
+
+  it("shows what the agent owes Ethos with the date, and never Clear without a figure", () => {
+    const first = show(922.74);
+    expect(page()).toContain("You owe Ethos this as of Dec 22");
+    first.unmount();
+    show(null);
+    expect(screen.getByText("Chargeback balance").closest(".money-tile")?.textContent).toMatch(/—.*Ethos lists no chargeback balance/);
+    expect(page()).not.toMatch(/Clear as of/);
   });
 });

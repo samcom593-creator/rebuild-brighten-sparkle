@@ -447,6 +447,19 @@ export default function Apply() {
     });
   }
 
+  // A Select, checkbox or button stores its value with setValue(), which the
+  // watch subscription sees with no `type`, so the tracker above skips it (that
+  // skip is what keeps the sessionStorage restore from inventing engagement).
+  // Result before 12-20: a visitor who only picked their State, Carrier,
+  // license status or a consent box read as "never started" -- and Instagram-app
+  // sessions that only tapped button#state / button#carrier counted as bounces.
+  // Every value the VISITOR picks goes through pickValue; the restore and
+  // prefill loops above keep calling setValue directly and stay silent.
+  const pickValue: typeof setValue = (name, value, options) => {
+    setValue(name, value, options);
+    fieldProgressRef.current?.({ name, type: "change" });
+  };
+
   // Persist form data to sessionStorage (debounced).
   //
   // MP-541: this debounce never debounced. react-hook-form DISCARDS whatever a
@@ -1178,7 +1191,7 @@ export default function Apply() {
                     size="sm"
                     disabled={isSubmitting}
                     onClick={() => {
-                      setValue("email", emailTypoSuggestion, { shouldValidate: true, shouldDirty: true });
+                      pickValue("email", emailTypoSuggestion, { shouldValidate: true, shouldDirty: true });
                       setEmailTypoSuggestion(null);
                       void handleSubmit(onSubmit)();
                     }}
@@ -1223,7 +1236,7 @@ export default function Apply() {
                       emailError={errors.email}
                       phoneError={errors.phone}
                       licenseStatus={licenseStatus}
-                      onLicenseStatusChange={(value) => setValue("licenseStatus", value, { shouldValidate: true })}
+                      onLicenseStatusChange={(value) => pickValue("licenseStatus", value, { shouldValidate: true })}
                     />
                   )}
 
@@ -1272,7 +1285,7 @@ export default function Apply() {
                           placeholder="john@example.com"
                           className="bg-input"
                         />
-                        <EmailTypoHint value={watch("email") ?? ""} onAccept={(next) => setValue("email", next, { shouldValidate: true, shouldDirty: true })} />
+                        <EmailTypoHint value={watch("email") ?? ""} onAccept={(next) => pickValue("email", next, { shouldValidate: true, shouldDirty: true })} />
                         {errors.email && (
                           <p className="text-sm text-destructive">{errors.email.message}</p>
                         )}
@@ -1311,7 +1324,7 @@ export default function Apply() {
                           <ApplySelect
                             id="state"
                             value={watch("state") || undefined}
-                            onValueChange={(value) => setValue("state", value, { shouldValidate: true })}
+                            onValueChange={(value) => pickValue("state", value, { shouldValidate: true })}
                             placeholder="Select state"
                             options={US_STATES}
                           />
@@ -1347,7 +1360,7 @@ export default function Apply() {
                         <ApplySelect
                           id="carrier"
                           value={watch("carrier") || undefined}
-                          onValueChange={(value) => setValue("carrier", value)}
+                          onValueChange={(value) => pickValue("carrier", value)}
                           placeholder="Select your carrier"
                           options={CARRIER_OPTIONS}
                         />
@@ -1370,7 +1383,7 @@ export default function Apply() {
                         <ApplyCheckbox
                           id="hasExperience"
                           checked={hasExperience}
-                          onCheckedChange={(checked) => setValue("hasInsuranceExperience", checked === true)}
+                          onCheckedChange={(checked) => pickValue("hasInsuranceExperience", checked === true)}
                         />
                         <Label htmlFor="hasExperience" className="cursor-pointer">
                           I have previous insurance industry experience
@@ -1443,7 +1456,7 @@ export default function Apply() {
                         <ApplySelect
                           ariaLabel="Current license status"
                           value={licenseStatus}
-                          onValueChange={(value) => setValue("licenseStatus", value as "licensed" | "unlicensed" | "pending")}
+                          onValueChange={(value) => pickValue("licenseStatus", value as "licensed" | "unlicensed" | "pending")}
                           placeholder="Select status"
                           options={[
                             { value: "licensed", label: "Currently Licensed" },
@@ -1515,7 +1528,7 @@ export default function Apply() {
                         <ApplySelect
                           ariaLabel="Availability"
                           value={watch("availability") || undefined}
-                          onValueChange={(value) => setValue("availability", value, { shouldValidate: true })}
+                          onValueChange={(value) => pickValue("availability", value, { shouldValidate: true })}
                           placeholder="Select availability"
                           options={AVAILABILITY_OPTIONS}
                         />
@@ -1555,7 +1568,7 @@ export default function Apply() {
                         <ApplySelect
                           ariaLabel="Where did you find Galaxy?"
                           value={watch("referralSource") || undefined}
-                          onValueChange={(value) => setValue("referralSource", value, { shouldValidate: true })}
+                          onValueChange={(value) => pickValue("referralSource", value, { shouldValidate: true })}
                           placeholder="Select source"
                           options={REFERRAL_SOURCES}
                         />
@@ -1623,7 +1636,7 @@ export default function Apply() {
                               id="smsConsent"
                               checked={watch("smsConsent") || false}
                               onCheckedChange={(checked) => 
-                                setValue("smsConsent", checked === true, { shouldValidate: true })
+                                pickValue("smsConsent", checked === true, { shouldValidate: true })
                               }
                               className="mt-0.5"
                             />
@@ -1648,7 +1661,7 @@ export default function Apply() {
                               id="emailConsent"
                               checked={watch("emailConsent") || false}
                               onCheckedChange={(checked) => 
-                                setValue("emailConsent", checked === true)
+                                pickValue("emailConsent", checked === true)
                               }
                               className="mt-0.5"
                             />

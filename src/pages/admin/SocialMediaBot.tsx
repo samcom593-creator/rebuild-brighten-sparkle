@@ -303,7 +303,7 @@ export default function SocialMediaBot() {
         eyebrow="Content engine"
         eyebrowIcon={<Sparkles className="h-3 w-3" />}
         title="Social Media Bot"
-        subtitle="Galaxy Standard content engine — daemon + chat-session intel · auto-refresh every 30s"
+        subtitle="Content engine. Auto-refreshes every 30s."
         accent="amber"
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>

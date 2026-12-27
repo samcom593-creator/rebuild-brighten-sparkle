@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { POS_POLICY_AGE_OPTIONS, TIER_STYLE, flagBadges, tierLegendFor } from "@/lib/leadBundles";
 import { EMPTY_WORK_FILTERS, LEAD_PACK_COLUMNS, OUTCOME_OPTIONS, holdLabels, leadFilterProblems, workFilterParams, type LeadPackRow, type LeadWorkFilters } from "@/lib/leadManagerFilters";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
+import { ChargebackCards } from "@/components/leads/ChargebackCards";
 import { CombinedServiceCalls } from "@/components/leads/CombinedServiceCalls";
 import { LeadContactInventory } from "@/components/leads/LeadContactInventory";
 import { AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
@@ -397,6 +398,7 @@ type Report = "Recent drops" | "Top closers" | "Call recordings";
 const LEAD_MANAGER_PATH = "/dashboard/lead-manager";
 const LEAD_VIEWS = [
   { value: "assign", label: "Drop leads" },
+  { value: "chargebacks", label: "Chargebacks" },
   { value: "combined-calls", label: "Combined Calls" },
   { value: "work", label: "Follow-up" },
   { value: "access", label: "Access" },
@@ -424,6 +426,7 @@ export default function LeadManager() {
       {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
       {view === "access" && <AccessSwitchboard initialFilter="on" />}
+      {view === "chargebacks" && <ChargebackCards />}
       {view === "combined-calls" && <CombinedServiceCalls />}
       {view === "inventory" && (
         <div className="space-y-4">
@@ -692,7 +695,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
   }).filter((family) => family.names.length > 0);
   const familyOn = (names: string[]) => pool === "dialer" && campaigns.size === names.length && names.every((name) => campaigns.has(name));
   const pickFamily = (names: string[]) => { selectPool("dialer"); setCampaigns(new Set(names)); };
-  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); setSort("tier"); };
+  const pickCarrier = (value: string) => { selectPos("marketing"); setFlags(new Set(["pos_inventory", `pos_carrier:${value}`])); setSort("premium"); };
   const facets = facetsQuery.data ?? { states: [], no_state: 0, campaigns: [] };
   const toggleIn = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (k: string) =>
     setter((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -749,7 +752,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
         }
         throw new UnconfirmedDrop(request.agent.display_name);
       }
-      const receipt = result.data as { bundle_id?: string; agent_user_id?: string; agent?: string; items?: number } | null;
+      const receipt = result.data as { bundle_id?: string; agent_user_id?: string; agent?: string; items?: number; reclaimed?: number } | null;
       const sameAgent = receipt?.agent_user_id === undefined
         ? receipt?.agent === request.agent.display_name
         : receipt.agent_user_id === request.agent.user_id;
@@ -757,7 +760,9 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           || !sameAgent || typeof receipt.items !== "number" || !Number.isInteger(receipt.items) || receipt.items < 1 || receipt.items > request.limit) {
         throw new UnconfirmedDrop(request.agent.display_name);
       }
-      return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.`;
+      const reclaimed = typeof receipt.reclaimed === "number" && receipt.reclaimed > 0
+        ? ` ${receipt.reclaimed.toLocaleString()} came from packs where nobody had called them.` : "";
+      return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.${reclaimed}`;
     },
     onSuccess: () => {
       setSelectedAgentId(null); setNote(""); setPreviewFilters(null);
@@ -942,13 +947,14 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
           );
         })}
       </div>
-      <details className="rounded-lg border border-border/70 px-3">
+      <details className="rounded-lg border border-border/70 px-3" open>
         <summary className="lm-disclosure">Lead type shortcuts</summary>
         <div className="flex flex-wrap gap-2 pb-2">
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
         </div>
         <div className="lm-types w-full pb-3" role="group" aria-label="Lead types">
+          <Button variant="outline" asChild><Link to="?view=chargebacks">Chargeback policies</Link></Button>
           {posCarriers.data?.map((carrier) => (
             <Button key={carrier.value} type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers && carrierFlag === `pos_carrier:${carrier.value}`}
               onClick={() => pickCarrier(carrier.value)}>{carrier.label} policyholders</Button>
@@ -1144,6 +1150,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
                 <SelectContent>
                   <SelectItem value="tier">Best tier first</SelectItem>
                   <SelectItem value="chargeback">Younger leads first</SelectItem>
+                    {showPosCarriers && <SelectItem value="premium">Highest premium first</SelectItem>}
                     {showPosCarriers && <SelectItem value="departed">Departed agents first</SelectItem>}
                   <SelectItem value="oldest">Oldest first</SelectItem>
                 </SelectContent>

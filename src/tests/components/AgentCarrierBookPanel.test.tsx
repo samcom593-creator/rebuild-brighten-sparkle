@@ -124,10 +124,11 @@ it("opens the linked failed premium only on tap and orders sales with unknown da
     select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
   });
-  const carrier = fixture({ agent_id: "agent", site_match: "policy_number", policy_number: "P1", site_deal_id: "exact" });
-  const deal = fixture({ policy_number: "P1", client_phone: "13145550123", client_first_name: "Test", seller: { display_name: "Sale Agent" }, writer: { display_name: "Writer Agent" } });
+  const carrier = fixture({ client_name: "Test S", agent_id: "agent", site_match: "policy_number", policy_number: "P1", site_deal_id: "exact" });
+  const deal = fixture({ issuer: {name:"Ethos"}, client_last_name:"Sample", policy_number: "P1", client_phone: "13145550123", client_first_name: "Test", seller: { display_name: "Sale Agent" }, writer: { display_name: "Writer Agent" } });
   read.mockReturnValueOnce(carrier as never).mockReturnValueOnce(deal as never)
-    .mockReturnValueOnce(fixture({ client_email: "test@example.org", client_address: "101 Sample St, Phoenix, AZ 85001" }) as never);
+    .mockReturnValueOnce({select:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),limit:vi.fn().mockResolvedValue({data:[],error:null})} as never)
+    .mockReturnValueOnce(fixture({ client_first_name:"Test",client_last_name:"Sample", client_email: "test@example.org", client_address: "101 Sample St, Phoenix, AZ 85001" }) as never);
   mount();
   await screen.findByText("Synthetic early");
   const clients = () => screen.getAllByText(/^Synthetic /).map(n => n.textContent);

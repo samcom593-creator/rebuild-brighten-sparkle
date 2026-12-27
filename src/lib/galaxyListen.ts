@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { UA } from "jssip/lib/UA";
 import type { RTCSession } from "jssip/lib/RTCSession";
 import { supabase } from "@/integrations/supabase/client";
+import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
 import { PHONE_HOST, PHONE_SOCKET } from "@/lib/galaxyPhone";
 
 /**
@@ -29,6 +30,13 @@ type ListenState = {
 const initial: ListenState = { status: "off", mode: null, target: null, tookOver: false, rep: null, muted: false, error: null };
 export const useGalaxyListen = create<ListenState>(() => ({ ...initial }));
 const set = (patch: Partial<ListenState>) => useGalaxyListen.setState(patch);
+
+// A site update or missing-chunk recovery must never reload the page while the supervisor is joining or on a call: after
+// a take over that reload hangs up on the customer. Same guard the agent's own line uses.
+blockDeploymentRefreshWhile(() => {
+  const { status } = useGalaxyListen.getState();
+  return status === "starting" || status === "ringing" || status === "on";
+});
 
 type Action = "phone" | "listen" | "talk" | "take_over" | "ring_rep" | "remove_agent" | "drop_rep";
 type Answer = { ok: boolean; message?: string; ext?: string; secret?: string; fresh?: boolean; ringing?: string };

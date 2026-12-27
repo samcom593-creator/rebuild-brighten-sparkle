@@ -7,7 +7,7 @@ export function TapWalkthroughVideo({ film, className = "" }: { film: TapFilm; c
   const [failed, setFailed] = useState(false);
   return (
     <section aria-label={`Watch first: ${film.title}`} className={`rounded-2xl border border-primary/40 bg-card p-4 text-foreground ${className}`}>
-      <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Watch first: what to tap</p>
+      <p className="text-[13px] font-bold uppercase tracking-[0.14em] text-primary">Watch first: what to tap</p>
       <h2 className="mt-1 text-lg font-bold leading-tight">{film.title}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{film.durationLabel} · the real Galaxy screens, every tap circled in red.</p>
       <video controls playsInline preload="metadata" poster={film.poster} aria-label={film.title}

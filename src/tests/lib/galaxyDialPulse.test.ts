@@ -114,3 +114,18 @@ it("only advances an empty owner queue to a stocked assigned line in the same st
   expect(moveTarget({ ...args, campaign: "GXHIBEN", lines: [L("GXHIBEN", { ready: 0 }), L("GXHIFEX")] })).toBe("GXHIFEX");
   expect(moveTarget({ ...args, campaign: "GXHIFEX", lines: [L("GXHIFEX", { ready: 0 }), L("GXHIVET")] })).toBeNull();
 });
+
+it("recovers a stalled line without returning to tried or dropped queues", () => {
+  const lines = [L("GXWIFEX"), L("GXOHFEX"), L("GXILFEX", {drops: 1}), L("GXTXVET")];
+  const args = {campaign: "GXWIFEX", lines, now: 60_000, readySince: 0, tried: []};
+  expect(moveTarget({...args, now: 59_999})).toBeNull();
+  expect(moveTarget(args)).toBe("GXOHFEX");
+  expect(moveTarget({...args, tried: ["GXOHFEX"]})).toBeNull();
+});
+
+it("prefers a line reaching people recently over a larger quiet queue", () => {
+  const quiet = L("GXWIVET", {dials: 100, live: 8, dialed10: 30, live10: 0});
+  const better = L("GXOHVET", {dials: 100, live: 6, dialed10: 20, live10: 3, ready: 90});
+  expect(pickLine("VET", [quiet, better])).toBe(better.id);
+  expect(pickLine("VET", [quiet, {...better, drops: 1}])).toBe(quiet.id);
+});

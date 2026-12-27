@@ -10,6 +10,8 @@ vi.mock("@/hooks/useAgentMomentum", () => ({ useAgentMomentum: () => ({
   data: { has_agent: true, deals_today: 1, goal: 2, personal_deal_goal: 2, ap_today: 700, ap_target: 1000, review_goal: 1, reviews_today: 0 },
   refetch: vi.fn(),
 }) }));
+// The day plan marks a first deal with a burst; jsdom has no canvas for it.
+vi.mock("@/lib/celebrate", async (orig) => ({ ...(await orig<typeof import("@/lib/celebrate")>()), celebrate: async () => undefined }));
 vi.mock("@/hooks/useLeadAccess", () => ({ useLeadAccess: () => ({ data: { allowed: access.allowed }, isPending: access.isPending, isError: access.isError }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { db.rpc(...args); return Promise.resolve(db.reply); } } }));
 
@@ -48,7 +50,8 @@ describe("LeadsWaitingCard", () => {
     renderCard(undefined, true);
     expect(await screen.findByText("Sharpen the close")).toBeInTheDocument();
     expect(screen.queryByText("Work my leads")).toBeNull();
-    expect(screen.getByText(/0 ready/)).toBeInTheDocument();
+    // nothing counts as ready or due, so the header draws no counter at all
+    expect(screen.queryByText(/\d+ ready/)).toBeNull();
   });
 
   it("keeps a cached plan hidden if the access check fails", () => {

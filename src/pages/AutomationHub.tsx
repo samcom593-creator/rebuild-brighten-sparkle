@@ -96,7 +96,7 @@ export default function AutomationHub() {
         eyebrow="Admin · Automation"
         eyebrowIcon={<Zap className="h-3 w-3" />}
         title="Automation Hub"
-        subtitle="Self-running workflows that keep your team on track — leads routing, follow-up nudges, daily reports."
+        subtitle="Workflows that route leads, nudge and report."
         actions={
           <Button variant="outline" size="sm" onClick={fetchAutomations} disabled={loading}>
             <RefreshCw className={cn("h-4 w-4 mr-2", loading && "animate-spin")} /> Refresh
@@ -150,7 +150,7 @@ export default function AutomationHub() {
                 <Zap className={cn("h-4 w-4", auto.enabled ? "text-primary" : "text-muted-foreground")} />
                 <h3 className="font-semibold text-sm" style={{ fontFamily: "'Hanken Grotesk', sans-serif" }}>{auto.name}</h3>
               </div>
-              <button onClick={() => toggleEnabled(auto.id, auto.enabled)} className="text-muted-foreground hover:text-foreground transition-colors">
+              <button type="button" role="switch" aria-checked={auto.enabled} aria-label={`${auto.enabled ? "Turn off" : "Turn on"} ${auto.name}`} onClick={() => toggleEnabled(auto.id, auto.enabled)} className="text-muted-foreground hover:text-foreground transition-colors">
                 {auto.enabled ? <ToggleRight className="h-6 w-6 text-primary" /> : <ToggleLeft className="h-6 w-6" />}
               </button>
             </div>
@@ -180,6 +180,7 @@ export default function AutomationHub() {
               size="sm"
               className="w-full text-xs"
               disabled={running === auto.id || !auto.enabled}
+              aria-label={`Run ${auto.name} now`}
               onClick={() => runNow(auto)}
             >
               {running === auto.id ? (

@@ -15,7 +15,7 @@ export interface MyLeadRow extends LeadResponseRow {
   status: string;
   format?: string | null;
   quality_tier?: string | null;
-  /** Server verdict: 8 AM to 7 PM in the lead's own time zone. An older server that omits it leaves the lead workable. */
+  /** Server verdict: 8 AM to 9 PM (stricter where state law says) in the lead's own time zone. An older server that omits it leaves the lead workable. */
   callable_now?: boolean | null;
   callable_at?: string | null;
   phone10?: string | null;

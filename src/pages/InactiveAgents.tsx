@@ -425,7 +425,7 @@ export default function InactiveAgents({
       eyebrow="Admin · Recovery"
       eyebrowIcon={<UserX className="h-3 w-3" />}
       title="Inactive Agent Recovery"
-      subtitle="Review recorded activity, contact agents, and record recovery outcomes. Use the agent profile for manager or account changes."
+      subtitle="Review activity, contact agents, record outcomes."
       actions={scanButton}
     />
   );

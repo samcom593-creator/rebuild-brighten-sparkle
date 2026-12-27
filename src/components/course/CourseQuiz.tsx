@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Link } from "react-router-dom";
 import { CheckCircle, XCircle, ArrowRight, RotateCcw, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,6 +8,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { helpRequestHref } from "@/lib/helpRequest";
 import { OnboardingQuestion, MAX_QUIZ_ATTEMPTS } from "@/hooks/useOnboardingCourse";
 import { ConfettiCelebration } from "@/components/dashboard/ConfettiCelebration";
 
@@ -175,8 +177,11 @@ export function CourseQuiz({
                 <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
                   <p className="font-medium mb-1">You've used all {maxAttempts} attempts</p>
                   <p className="text-sm text-muted-foreground">
-                    Ask your manager to reset this module so you can take it again.
+                    A reset lets you take this module again. Tap Ask for a reset and the team gets your request.
                   </p>
+                  <Button asChild variant="outline" className="mt-3 min-h-11">
+                    <Link to={helpRequestHref("quiz-reset")}>Ask for a reset</Link>
+                  </Button>
                 </div>
               )
             )}

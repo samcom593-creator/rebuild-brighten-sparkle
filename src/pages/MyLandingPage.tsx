@@ -87,7 +87,7 @@ export default function MyLandingPage() {
         eyebrow="Account"
         eyebrowIcon={<Globe className="h-3 w-3" />}
         title="My Landing Page"
-        subtitle="Your personal public landing page. Share with prospects. Profile fields drive the content."
+        subtitle="Your public landing page. Share it with prospects."
         actions={
           <div className="flex gap-2">
             <Button variant="outline" size="sm" asChild>

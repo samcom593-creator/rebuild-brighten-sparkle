@@ -38,7 +38,7 @@ describe("Daily production plan", () => {
   });
   it("falls back to review or pipeline with no callable leads", () => {
     for (const w of [empty, { ...empty, held: 3 }, { ...empty, scheduled: 4 }, { ...empty, closedHours: 1 }]) {
-      expect(nextPlay(w, 1).to).toBe("/dashboard/training/library?tab=audit");
+      expect(nextPlay(w, 1).to).toBe("/dashboard/training/library?tab=calls");
       expect(nextPlay(w, 0).to).toBe("/dashboard/agent-pipeline");
     }
   });
@@ -134,3 +134,14 @@ describe("earned beats on the day plan (only from the goals already loaded)", ()
     });
   });
 });
+
+describe("the day plan header", () => {
+  it("drops the ready and due counter when both are zero, and keeps it otherwise", () => {
+    const view = render(<MemoryRouter><AgentDayPlan waiting={empty} pos={0} /></MemoryRouter>);
+    expect(view.container.textContent).not.toMatch(/0 ready/);
+    view.unmount();
+    render(<MemoryRouter><AgentDayPlan waiting={leads} pos={0} /></MemoryRouter>);
+    expect(screen.getByText(/5 ready · 2 due/)).toBeInTheDocument();
+  });
+});
+

@@ -95,6 +95,19 @@ describe("My Leads work list", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("shows reported policy leverage even outside calling hours without enabling a call", async () => {
+    db.leads = [lead(1, { callable_now: false, callable_at: "2026-11-28T15:00:00Z",
+      attrs: { pool: "marketing", pos_source: "Americo", policy_monthly_premium: 49.99,
+        policy_face_amount: null, policy_product: "Whole life" } })];
+    renderPage();
+    const row = await screen.findByTestId("lead-row");
+    expect(row).toHaveTextContent("Reported policy · Americo");
+    expect(row).toHaveTextContent("$49.99/mo");
+    expect(row).toHaveTextContent("Face amount not on file");
+    expect(row).toHaveTextContent("Calling hours closed");
+    expect(screen.queryByTestId("lead-reveal-number")).not.toBeInTheDocument();
+  });
+
   it("queues only filtered, callable assigned leads, in policy sort order", async () => {
     db.leads = [
       lead(1,{attrs:{chargeback:true,policy_monthly_premium:80}}),
@@ -167,6 +180,8 @@ describe("My Leads work list", () => {
     db.leads = [];
     renderPage();
     await screen.findByText("No leads assigned to you yet.");
+    // an empty, loaded list draws no "(0)" call button
+    expect(screen.queryByRole("button", { name: /\(0\)/ })).toBeNull();
     db.leads = [lead(4, { bundle_name: "Fresh pack" })];
     fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
     const row = await screen.findByTestId("lead-row");

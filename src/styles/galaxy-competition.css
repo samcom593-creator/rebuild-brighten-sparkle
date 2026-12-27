@@ -90,6 +90,17 @@
 @media (max-width: 374px) { .galaxy-circuit__bar svg { display:none; } }
 /* Phones: the four 44px links keep their height; the bar loses its spare padding and sits 8px above the page. */
 @media (max-width: 639px) { .galaxy-circuit { margin-bottom: .5rem; } .galaxy-circuit__bar { padding: 1px; } }
+/* Phones: the date chip and the four links share one scrolling row, so the strip costs one 48px bar plus the 8px step below it. */
+@media (max-width: 430px) {
+  .galaxy-circuit__row { display: flex; align-items: center; gap: .4rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .galaxy-circuit__row::-webkit-scrollbar { display: none; }
+  .galaxy-circuit__row > * { flex: none; }
+  .galaxy-circuit__row .galaxy-december-date { margin: 0; min-height: 2rem; }
+  .galaxy-circuit__row .galaxy-december-stripes, .galaxy-circuit__row .galaxy-december-date__full { display: none; }
+  .galaxy-circuit__row .galaxy-december-date__short { display: inline; }
+  .galaxy-circuit__bar { display: flex; }
+  .galaxy-circuit__bar :is(button,a) { padding: 0 .85rem; white-space: nowrap; }
+}
 @media (max-width: 430px) { .galaxy-circuit__bar :is(button,a) { gap:.2rem; font-size:.8125rem; } .galaxy-map__branches { grid-template-columns:repeat(2,minmax(0,1fr)); } .galaxy-map__branches .galaxy-map__face { width:1.7rem; height:1.7rem; } }
 @media (prefers-reduced-motion: no-preference) {
   .galaxy-podium__place, .galaxy-map__focus { animation: galaxy-podium-rise .55s cubic-bezier(.2,.7,.2,1) both; }

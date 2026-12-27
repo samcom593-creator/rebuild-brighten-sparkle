@@ -179,10 +179,7 @@ export function SidebarLayout({ children, showPhoneBanner = true }: SidebarLayou
         <AmbientBubbles />
         {isDesktop && <TopBar />}
         <div className="apex-content-frame px-3 py-3 sm:p-4 lg:p-5">
-          {location.pathname !== "/dashboard/lead-manager" && <>
-            <DecemberWorkspaceDate />
-            <CompetitionNav />
-          </>}
+          {location.pathname !== "/dashboard/lead-manager" && <CompetitionNav lead={<DecemberWorkspaceDate />} />}
           <PageContent showPhoneBanner={showPhoneBanner}>
             {children}
           </PageContent>

@@ -28,6 +28,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Building2, ChevronRight, DollarSign, PartyPopper, Target, TrendingUp, Trophy, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery, errorMessage } from "@/components/ui/query-state";
@@ -609,6 +610,11 @@ export default function Leaderboard() {
     : `Top sellers ${when}.`;
 
   const customError = window === "custom" && !customOk ? customRangeError(customStart, customEnd) : null;
+  // On phones the ranks come first: the window switch and the range picker move below the board.
+  const phone = useIsMobile();
+  const rangePicker = window === "custom"
+    ? <CustomRangePicker start={customStart ?? ""} end={customEnd ?? ""} max={todayKey} error={customError} onChange={setCustomDate} />
+    : null;
 
   return (
     <div className="competition-screen mx-auto w-full max-w-5xl space-y-5 pb-28">
@@ -619,29 +625,32 @@ export default function Leaderboard() {
         subtitle={subtitle}
         primaryAction={<Button asChild variant="outline"><Link to={window === "week" ? "/dashboard/awards?period=weekly" : "/dashboard/awards"}>{window === "week" ? "Weekly awards" : "Wins & Awards"}</Link></Button>}
         secondaryActions={<Button asChild variant="outline"><Link to="/dashboard/hall-of-fame">Hall of Fame</Link></Button>}
-        viewControls={<WindowSwitch value={window} onChange={pickWindow} />}
+        viewControls={phone ? undefined : <WindowSwitch value={window} onChange={pickWindow} />}
       />
 
-      {window === "custom" ? (
-        <CustomRangePicker start={customStart ?? ""} end={customEnd ?? ""} max={todayKey} error={customError} onChange={setCustomDate} />
-      ) : null}
+      {phone ? null : rangePicker}
 
       {window === "custom" && !customOk ? null : leads ? (
-        <Tabs value={board} onValueChange={(value) => update("board", value, "sales")}>
-          <TabsList aria-label="Board" className="grid h-auto w-full grid-cols-2 sm:inline-grid sm:w-auto sm:grid-cols-4">
+        <Tabs value={board} onValueChange={(value) => update("board", value, "sales")} className="flex flex-col">
+          {/* Phones: the ranks come first and the board tabs follow them (flex order only; the DOM and tab order stay the same). */}
+          <TabsList aria-label="Board" className="order-last mt-5 grid h-auto w-full grid-cols-2 sm:order-none sm:mt-0 sm:inline-grid sm:w-auto sm:grid-cols-4 sm:self-start">
             <TabsTrigger value="sales" className="min-h-11 gap-2"><DollarSign className="h-4 w-4" aria-hidden="true" />Sales</TabsTrigger>
             <TabsTrigger value="recruiting" className="min-h-11 gap-2"><UserPlus className="h-4 w-4" aria-hidden="true" />Reps</TabsTrigger>
             <TabsTrigger value="agency" className="min-h-11 gap-2"><Building2 className="h-4 w-4" aria-hidden="true" />Agency</TabsTrigger>
             <TabsTrigger value="referrals" className="min-h-11 gap-2"><Users className="h-4 w-4" aria-hidden="true" />Recruiting referrals</TabsTrigger>
           </TabsList>
-          <TabsContent value="sales" className="mt-5">{board === "sales" ? <SalesBoard window={window} customRange={customRange} when={when} /> : null}</TabsContent>
-          <TabsContent value="recruiting" className="mt-5">{board === "recruiting" ? <RecruitingBoardView kind="recruiting" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
-          <TabsContent value="agency" className="mt-5">{board === "agency" ? <AgencyGrowthBoardView window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
-          <TabsContent value="referrals" className="mt-5">{board === "referrals" ? <RecruitingBoardView kind="referrals" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
+          <TabsContent value="sales" className="mt-0 sm:mt-5">{board === "sales" ? <SalesBoard window={window} customRange={customRange} when={when} /> : null}</TabsContent>
+          <TabsContent value="recruiting" className="mt-0 sm:mt-5">{board === "recruiting" ? <RecruitingBoardView kind="recruiting" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
+          <TabsContent value="agency" className="mt-0 sm:mt-5">{board === "agency" ? <AgencyGrowthBoardView window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
+          <TabsContent value="referrals" className="mt-0 sm:mt-5">{board === "referrals" ? <RecruitingBoardView kind="referrals" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
         </Tabs>
       ) : (
         <SalesBoard window={window} customRange={customRange} when={when} />
       )}
+      {phone ? <div className="space-y-3">
+        <WindowSwitch value={window} onChange={pickWindow} />
+        {rangePicker}
+      </div> : null}
       <ReferralPrompt />
     </div>
   );

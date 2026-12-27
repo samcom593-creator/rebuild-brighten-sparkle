@@ -50,7 +50,8 @@ describe("LeadsWaitingCard", () => {
     renderCard(undefined, true);
     expect(await screen.findByText("Sharpen the close")).toBeInTheDocument();
     expect(screen.queryByText("Work my leads")).toBeNull();
-    expect(screen.getByText(/0 ready/)).toBeInTheDocument();
+    // nothing counts as ready or due, so the header draws no counter at all
+    expect(screen.queryByText(/\d+ ready/)).toBeNull();
   });
 
   it("keeps a cached plan hidden if the access check fails", () => {

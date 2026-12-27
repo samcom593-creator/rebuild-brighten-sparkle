@@ -256,6 +256,7 @@
 @media (max-width: 639px) {
   .galaxy-december-date { min-height: 1.5rem; margin-bottom: .5rem; padding: .15rem .6rem; }
 }
+.galaxy-december-date__short { display: none; }
 .galaxy-december-stripes {
   flex: 0 0 1.75rem;
   height: 0.375rem;

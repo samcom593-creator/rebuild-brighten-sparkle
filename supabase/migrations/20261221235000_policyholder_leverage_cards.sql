@@ -56,6 +56,13 @@ end $$;
 -- The existing in-call RPC already scopes the phone to the active caller. Add
 -- policy data only from that caller's currently granted exact lead, or the
 -- explicitly selected private POS list. Never fetch policy data by arbitrary input.
+-- 2026-12-26: this file reaches main after 20261222152500 and 20261222164500, which carry newer bodies of
+-- this function. It was applied by hand on 12-21 and is not recorded, so the deploy runs it again. Create the
+-- 12-21 body only where the function does not exist yet. Never put it back over a newer one.
+do $guard$
+begin
+  if to_regprocedure('galaxy_operations.dialer_assigned_policy_context(text)') is null then
+    execute $ctx$
 create or replace function galaxy_operations.dialer_assigned_policy_context(p_phone text)
 returns jsonb language sql stable security definer set search_path = '' as $$
   with seat as (
@@ -84,7 +91,10 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'monthly_premium',policy_monthly_premium,'annual_premium',policy_annual_premium,
     'face_amount',policy_face_amount,'policy_date',policy_date,'policy_number',policy_number,'original_agent',original_agent,'standing','Supplier-reported; verify with client')
   from candidates where (select count(*) from candidates)=1
-$$;
+$$
+$ctx$;
+  end if;
+end $guard$;
 revoke all on function galaxy_operations.dialer_assigned_policy_context(text) from public, anon, authenticated;
 
 -- Keep the exact installed card implementation, including DOB fixes, call history,
@@ -97,6 +107,14 @@ begin
     revoke all on function public.galaxy_my_dialer_lead_card_base_20261221() from public, anon, authenticated;
   end if;
 end $$;
+-- 2026-12-26: same reason. The fourth file of this change already patched the live wrapper. Create it only
+-- where the card is not yet the wrapper, so a replay leaves production as it is.
+do $guard$
+begin
+  if to_regprocedure('public.galaxy_my_dialer_lead_card()') is null
+     or strpos(pg_get_functiondef(to_regprocedure('public.galaxy_my_dialer_lead_card()')),
+               'galaxy_my_dialer_lead_card_base_20261221()') = 0 then
+    execute $card$
 create or replace function public.galaxy_my_dialer_lead_card()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare card jsonb; policy jsonb; line text; profile jsonb;
@@ -117,6 +135,9 @@ begin
   profile := jsonb_set(profile,'{notes}',jsonb_build_array(jsonb_build_object('kind','lead_context','text',line))
     || coalesce(profile->'notes','[]'::jsonb),true);
   return card || jsonb_build_object('policy',policy,'profile',profile);
-end $$;
+end $$
+$card$;
+  end if;
+end $guard$;
 revoke all on function public.galaxy_my_dialer_lead_card() from public, anon;
 grant execute on function public.galaxy_my_dialer_lead_card() to authenticated;

@@ -1,7 +1,15 @@
 -- POS is a deliberate owner worklist, never a shared predictive hopper.
 set local lock_timeout='3s';
-alter table public.dialer_call_first drop constraint if exists dialer_call_first_kind_check;
-alter table public.dialer_call_first add constraint dialer_call_first_kind_check check(kind in ('callback','warm','policyholder'));
+-- 2026-12-26: the constraint is already in place in production. Swap it only where 'policyholder' is still
+-- missing, so a replay takes no lock on the table agents dial from.
+do $guard$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'dialer_call_first_kind_check'
+      and conrelid = 'public.dialer_call_first'::regclass and pg_get_constraintdef(oid) like '%policyholder%') then
+    alter table public.dialer_call_first drop constraint if exists dialer_call_first_kind_check;
+    alter table public.dialer_call_first add constraint dialer_call_first_kind_check check(kind in ('callback','warm','policyholder'));
+  end if;
+end $guard$;
 
 create or replace function galaxy_operations.private_pos_seat()
 returns boolean language sql stable security definer set search_path='' as $$

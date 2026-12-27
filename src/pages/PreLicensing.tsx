@@ -249,9 +249,9 @@ export default function PreLicensing() {
         title="Pre-Licensing Course Progress"
         subtitle={
           <>
-            Daily snapshot from <span className="text-foreground font-medium">XCEL Solutions</span>.
-            {report?.report_date && <> Last report: <span className="text-foreground font-medium">{format(parseISO(report.report_date), "PPP")}</span></>}
-            {report?.received_at && <> · ingested {format(parseISO(report.received_at), "h:mm a")}</>}
+            <span className="text-foreground font-medium">XCEL</span> daily snapshot.
+            {report?.report_date && <> Last report: <span className="text-foreground font-medium">{format(parseISO(report.report_date), "PP")}</span></>}
+            {report?.received_at && <span className="hidden sm:inline"> · ingested {format(parseISO(report.received_at), "h:mm a")}</span>}
           </>
         }
         accent="purple"

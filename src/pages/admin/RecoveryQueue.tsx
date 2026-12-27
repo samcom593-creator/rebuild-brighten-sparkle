@@ -1076,7 +1076,7 @@ export default function RecoveryQueue() {
           eyebrow="License Recovery"
           eyebrowIcon={<Flame className="h-3 w-3" />}
           title="License Push"
-          subtitle="Prioritized recovery queue for applicants closest to licensing and production."
+          subtitle="Recovery queue for applicants closest to licensing."
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button

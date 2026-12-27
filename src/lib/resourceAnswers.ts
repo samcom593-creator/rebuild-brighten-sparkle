@@ -42,6 +42,10 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
   { topic: "Selling", q: "I closed a deal. How do I post it?",
     a: "Tap Add a Deal (in the menu, or Actions on your phone), enter the deal and save. It counts on the board once it saves.",
     links: [{ label: "Open Book of Business", to: "/dashboard/production" }] },
+  // Sam 2026-12-24: a licensed agent without the carrier's contract can share a sale with the contracted writer.
+  { topic: "Selling", q: "I'm licensed but not contracted yet. Can I post a sale?",
+    a: "Yes, when a contracted agent wrote it through their carrier portal. In Post a Deal, check \"Comp split with another agent\" and pick that agent. The sale shows on both books with your share. Not licensed yet? Use Flip deal in My Pipeline.",
+    links: [{ label: "Open Book of Business", to: "/dashboard/production" }, { label: "Open My Pipeline", to: "/dashboard/agent-pipeline" }] },
 
   { topic: "Licensing + contracting", q: "How do I get licensed?",
     a: "Follow the licensing steps: sign up for the course, pass the state exam, get your license number. The steps and the video are on the licensing page.",

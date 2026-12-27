@@ -341,8 +341,8 @@ export function ControlTerminal() {
                 No operator actions yet. Run a sync, open a workflow, or queue a website change prompt.
               </div>
             ) : (
-              history.map((item) => (
-                <div key={`${item.createdAt}-${item.command}`} className="rounded-md border border-border/40 bg-background/40 p-4">
+              history.map((item, itemIndex) => (
+                <div key={`${item.createdAt}-${item.command}-${itemIndex}`} className="rounded-md border border-border/40 bg-background/40 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{item.executionType}</Badge>
                     {item.taskId && <Badge variant="secondary">Task {item.taskId}</Badge>}

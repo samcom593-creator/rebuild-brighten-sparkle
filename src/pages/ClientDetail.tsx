@@ -319,7 +319,7 @@ export default function ClientDetail() {
       </div>
     </div>
   );
-  if (!c) return <div className="page-enter space-y-4 px-4 pb-24 sm:px-6"><PageHeader eyebrow="Client not found" title="No client at this ID" subtitle="The client may have been deleted or you may not have access." /><Button asChild variant="outline"><Link to={backTo}><ArrowLeft className="mr-1.5 h-4 w-4" /> Back to pipeline</Link></Button></div>;
+  if (!c) return <div className="page-enter space-y-4 px-4 pb-24 sm:px-6"><PageHeader eyebrow="Client not found" title="No client at this ID" subtitle="The client may be deleted, or you lack access." /><Button asChild variant="outline"><Link to={backTo}><ArrowLeft className="mr-1.5 h-4 w-4" /> Back to pipeline</Link></Button></div>;
 
   const displayName = [c.first_name, c.last_name].filter(Boolean).join(" ") || "—";
   const stage = c.pipeline_stage ?? "NEW_INITIAL";

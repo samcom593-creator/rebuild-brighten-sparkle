@@ -597,7 +597,7 @@ export default function UnlicensedAll() {
         eyebrow="License Recovery"
         eyebrowIcon={<Sparkles className="h-4 w-4" />}
         title="Unlicensed Queue"
-        subtitle="Every applicant without a license. Route to a VA, work the ghosted 30d+ pile daily."
+        subtitle="Every applicant without a license."
       />
 
       {isError ? (

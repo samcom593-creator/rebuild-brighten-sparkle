@@ -33,7 +33,7 @@ describe("manager recruiting links", () => {
     expect(screen.getByRole("link", { name: "Grow my team" })).toHaveAttribute("href", "/dashboard/grow");
     expect(screen.getByRole("link", { name: "Review applicants" })).toHaveAttribute("href", "/dashboard/recruiting");
     expect(screen.getByRole("link", { name: "Personal hiring invitation" })).toHaveAttribute("href", "/admin/invite-links");
-    expect(screen.getByText(/Review and hire the applicant to create their agent account/)).toBeInTheDocument();
+    expect(screen.getByText(/Applications are credited to the link.s owner/)).toBeInTheDocument();
     expect(decodeURIComponent(screen.getByRole("link", { name: "Text Pat's application link" }).getAttribute("href") ?? "")).toContain("https://galaxyfinancial.org/r/a%20b%2Fc");
   });
 

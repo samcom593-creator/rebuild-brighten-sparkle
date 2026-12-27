@@ -9,8 +9,12 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 // portal since they can't be worked at that moment." 7 PM in the LEAD's time zone — 7 PM in
 // Phoenix is 9 PM in Florida. Window boundaries are proven live in the migration's own test run
 // (6:59 vs 7:00 PM, FL panhandle opens an hour after Miami, area-code fallback, unknown = strictest).
+// Sam 2026-12-23: "stop limiting people's calling hours" and "make sure you can see all of his calls, including
+// his scheduled calls". Now the legal max (8 AM-9 PM, stricter state law kept) and leads stay listed after hours;
+// only the Call button and work mode wait for the client's hours.
 describe("calling hours in the agent portal", () => {
   const sql = read("supabase/migrations/20261111010000_lead_calling_hours.sql");
+  const legalMax = read("supabase/migrations/20261224010000_calling_hours_legal_max.sql");
   const revealSql = read("supabase/migrations/20261130092000_my_leads_phone_gate.sql");
   const page = read("src/pages/MyLeads.tsx");
 
@@ -23,8 +27,15 @@ describe("calling hours in the agent portal", () => {
     expect(sql).toContain("callable_now boolean, callable_at timestamptz");
   });
 
-  it("closed leads leave To call, the pack's Work button, and work mode", () => {
-    expect(page).toContain('s === "open" ? isOpenLead(r.status) && callableNow(r)');
+  it("the legal max: 9 PM close, 8 PM or earlier where state law says, never later than 9 PM", () => {
+    expect(legalMax).toContain("else time '21:00'");
+    expect(legalMax).toContain("('AL', 'CT', 'FL', 'IN', 'LA', 'MD', 'MA', 'MS', 'NV', 'OK', 'UT', 'WA', 'WY') then time '20:00'");
+    expect(legalMax).not.toMatch(/time '2[2-3]:/);
+  });
+
+  it("closed leads stay on To call, but leave the pack's Work button and work mode", () => {
+    expect(page).toContain('s === "open" ? isOpenLead(r.status) && !heldReason(r)');
+    expect(page).toContain('const dialable = visible.filter(r => inView(r, "open") && callableNow(r) && leadHasPhone(r));');
     // Both the button snapshot and the live work-mode queue must reapply the
     // server hours/hold gate. Additional priority and valid-phone checks are
     // intentional, and must not replace callableNow.

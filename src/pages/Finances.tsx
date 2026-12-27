@@ -37,7 +37,7 @@ export function FinanceWorkspaceView({ tab, onTabChange, canManage, children, to
   ];
   return (
     <div className="page-enter mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6">
-      <PageHeader title="Finances" subtitle="Your money: direct commission, overrides, chargebacks and what every deal pays."
+      <PageHeader title="Finances" subtitle="Commission, overrides and chargebacks."
         accent="amber" tone="warm" icon={<Flame className="size-4" aria-hidden />} />
       {top}
       <Tabs value={visibleTab} onValueChange={value => {

@@ -274,7 +274,7 @@ export default function ApexControl() {
         <PageHeader
           eyebrow="Admin control room"
           title="Galaxy Control"
-          subtitle="One clean place for credits, tasks, status, and the prompts Sam actually needs."
+          subtitle="Credits, tasks, status and the prompts Sam needs."
         />
 
         <div className="mt-6">

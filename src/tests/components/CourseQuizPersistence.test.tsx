@@ -1,5 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CourseQuiz } from "@/components/course/CourseQuiz";
 
@@ -45,5 +46,19 @@ describe("CourseQuiz persistence", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retry saving" })); });
     expect(onSubmit.mock.calls).toEqual([[[0], 100, true], [[0], 100, true]]);
     expect(screen.getByText(/Congratulations/)).toBeInTheDocument();
+  });
+});
+
+describe("CourseQuiz out of attempts (MP-316)", () => {
+  it("gives a failed learner with no tries left a request to tap, not a manager to find", async () => {
+    vi.useFakeTimers();
+    const onSubmit = vi.fn().mockResolvedValue(true);
+    render(<MemoryRouter><CourseQuiz questions={questions} passThreshold={80} attempts={3} maxAttempts={4} onSubmit={onSubmit} onRetry={vi.fn()} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole("radio", { name: "Incorrect" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish Quiz" }));
+    await act(async () => { vi.advanceTimersByTime(1500); });
+    expect(screen.getByText("You've used all 4 attempts")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ask for a reset" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=quiz-reset");
+    expect(document.body.textContent).not.toMatch(/ask your manager/i);
   });
 });

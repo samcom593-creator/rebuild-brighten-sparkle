@@ -198,7 +198,7 @@ export default function ReferralPipeline() {
         eyebrow="Referrals · Pipeline"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="Referrals"
-        subtitle={`${data.length} active referral${data.length === 1 ? "" : "s"} across your team's pipeline.`}
+        subtitle={`${data.length} active referral${data.length === 1 ? "" : "s"} on your team.`}
         actions={
           <Button asChild size="sm">
             <Link to="/dashboard/referrals/new">Submit a referral</Link>

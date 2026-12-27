@@ -105,15 +105,15 @@ export function OwnerMoneyLeadersView({ data, range, onRange, compact = false }:
             {RANGES.map((r) => <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => onRange(r.id)}>{r.label}</button>)}
           </div>
           <div className="money-seg money-seg--net" role="group" aria-label="Top earners amounts">
-            <button type="button" aria-pressed={!net} onClick={() => setNet(false)}>Earned</button>
+            <button type="button" aria-pressed={!net} onClick={() => setNet(false)}>Expected</button>
             <button type="button" aria-pressed={net} onClick={() => setNet(true)}>After chargebacks</button>
           </div>
         </div>
       </div>
 
       <div className="money-leaders__strip">
-        <div className="money-tile money-tile--gold"><p className="money-tile__label">Paid to the team</p><p className="money-tile__value">{usd((t.paid_to_team_full ?? t.paid_to_team) - (net ? t.chargebacks_full ?? t.chargebacks : 0))}</p><p className="money-advance">{advanceText(t.paid_to_team - (net ? t.chargebacks : 0))}</p><p className="money-tile__hint">{data.totals.earners} {data.totals.earners === 1 ? "agent" : "agents"} earning {noun}</p></div>
-        <div className="money-tile money-tile--green"><p className="money-tile__label">Your money</p><p className="money-tile__value">{usd(net ? t.owner_net_full ?? t.owner_net : t.owner_gross_full ?? t.owner_gross)}</p><p className="money-advance">{advanceText(net ? t.owner_net : t.owner_gross)}</p><p className="money-tile__hint">Your deals plus overrides on the agency</p></div>
+        <div className="money-tile money-tile--gold"><p className="money-tile__label">Team expected commission</p><p className="money-tile__value">{usd((t.paid_to_team_full ?? t.paid_to_team) - (net ? t.chargebacks_full ?? t.chargebacks : 0))}</p><p className="money-advance">{advanceText(t.paid_to_team - (net ? t.chargebacks : 0))}</p><p className="money-tile__hint">{data.totals.earners} {data.totals.earners === 1 ? "agent" : "agents"} earning {noun}</p></div>
+        <div className="money-tile money-tile--green"><p className="money-tile__label">Your expected commission</p><p className="money-tile__value">{usd(net ? t.owner_net_full ?? t.owner_net : t.owner_gross_full ?? t.owner_gross)}</p><p className="money-advance">{advanceText(net ? t.owner_net : t.owner_gross)}</p><p className="money-tile__hint">Your deals plus overrides on the agency</p></div>
         <div className="money-tile money-tile--red"><p className="money-tile__label">Chargebacks</p><p className="money-tile__value">{(t.chargebacks_full ?? t.chargebacks) > 0 ? `-${usd(t.chargebacks_full ?? t.chargebacks)}` : "$0"}</p>{t.chargebacks > 0 && <p className="money-advance">{advanceText(-t.chargebacks)}</p>}<p className="money-tile__hint">Team policies shown lost {noun}</p></div>
         <div className="money-tile money-tile--red"><p className="money-tile__label">Not earning</p><p className="money-tile__value">{data.totals.not_earning}</p><p className="money-tile__hint">of {data.totals.licensed_active} licensed active agents made $0 {noun}</p></div>
       </div>

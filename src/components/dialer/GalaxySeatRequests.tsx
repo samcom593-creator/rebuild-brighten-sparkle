@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import "@/styles/galaxy-dialer-more.css";
 
 type Request = { id: string; name: string; action: string; off_reason: string | null; created_at: string };
 const key = ["galaxy-dialer", "seat-requests"];
@@ -17,7 +18,12 @@ export function GalaxySeatRequests({ ownerId }: {ownerId: string}) {
   const client = useQueryClient();
   const list = useQuery({queryKey: [...key, ownerId], queryFn: () => requests(), refetchInterval: 30_000, retry: 1});
   const approve = useMutation({mutationFn: requests, onSettled: () => client.invalidateQueries({queryKey: ["galaxy-dialer"]})});
-  if (list.isError) return <Link className="underline" to="/dashboard/help?tab=desk">Review requests in Support Desk</Link>;
+  if (list.isError) return (
+    <div className="gsr-alert" role="status">
+      <span>Dialer requests did not load here.</span>
+      <Link className="gsr-alert__link" to="/dashboard/help?tab=desk">Review requests in Support Desk</Link>
+    </div>
+  );
   if (!list.data?.length) return null;
   const rows = [...list.data].sort((a,b) => Number(b.action === "Enable") - Number(a.action === "Enable"));
   return <details className="rounded-xl border border-white/25 bg-black/50 p-3 text-base text-white">

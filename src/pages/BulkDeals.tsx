@@ -267,7 +267,7 @@ export default function BulkDeals() {
                 eyebrow="Admin · Import"
         eyebrowIcon={<Upload className="h-3 w-3" />}
         title="Bulk Deal Import"
-        subtitle="Paste raw deal text, fill in each insured's date of birth and phone, then Insert. The deals guard refuses a row without a carrier match, a full insured name, a birth date and a 10-digit phone, so those rows are held here with the reason and never sent. Rows whose policy number already exists are SKIPPED and a re-paste will not update them."
+        subtitle="Paste raw deal text, fix each row, then Insert."
       />
 
       <GlassCard className="p-4 space-y-3">

@@ -221,7 +221,7 @@ export default function BrandCommand() {
         icon={<Crown />}
         tone="gold"
         title={review ? "Weekly review" : "Brand Command"}
-        subtitle={review ? "This week against last, account against account, then the two rules." : "Condition the man. Build the income. Every lane against its weekly target."}
+        subtitle={review ? "This week against last, account by account." : "Every lane against its weekly target."}
         primaryAction={<Button className="h-11" onClick={() => setEntryOpen(true)}><Plus className="h-4 w-4" aria-hidden /> Log a number</Button>}
         secondaryActions={
           <>

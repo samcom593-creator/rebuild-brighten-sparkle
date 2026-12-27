@@ -154,7 +154,7 @@ export default function AgentDuplicates() {
     <div className="container mx-auto px-4 py-6 space-y-6">
       <PageHeader
         title="Agent Duplicates"
-        subtitle="Two agent rows, one real person. Pick the real one and production stops splitting."
+        subtitle="Two agent rows, one real person."
       />
 
       {isError && (

@@ -203,7 +203,7 @@ export default function RecruitFunnel() {
     <div className="page-enter mx-auto w-full max-w-6xl space-y-6 pb-24">
       <PageHeader
         title="Recruit funnel"
-        subtitle="Each month's applicants, followed to their first deal."
+        subtitle="Applicants by month, followed to first deal."
         icon={<Filter />}
         tone="gold"
       />

@@ -7,6 +7,8 @@
  *
  * Pure: no React, no Supabase. src/hooks/useKeepCard.ts makes the call.
  */
+import { addDaysKey, phoenixDay } from "@/lib/brand";
+
 export const KEEP_CARD_QUERY_KEY = ["keep-card"] as const;
 
 export type KeepNextKind = "slack" | "pick_state" | "link" | "wait" | "help";
@@ -128,3 +130,9 @@ export function parseKeepCard(raw: unknown): KeepCardData | null {
 /** The 50 states and DC, for "Pick your state". */
 export const KEEP_STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS",
   "MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"] as const;
+
+/** The exam days public.keep_self_report() accepts: today in Phoenix through 365 days out, as YYYY-MM-DD. */
+export function keepExamDateRange(now: Date = new Date()): { min: string; max: string } {
+  const min = phoenixDay(now);
+  return { min, max: addDaysKey(min, 365) };
+}

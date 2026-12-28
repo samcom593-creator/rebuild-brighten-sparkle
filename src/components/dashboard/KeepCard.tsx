@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { useKeepCard } from "@/hooks/useKeepCard";
-import { KEEP_CARD_QUERY_KEY, KEEP_STATES, type KeepCardData } from "@/lib/keepCard";
+import { KEEP_CARD_QUERY_KEY, KEEP_STATES, keepExamDateRange, type KeepCardData } from "@/lib/keepCard";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { parseTeamHuddle, TEAM_HUDDLE_DEFAULT, teamHuddleSentence } from "@/lib/teamHuddle";
 
@@ -32,6 +32,93 @@ async function fileHelp(category: string, subject: string, details: string): Pro
     p_category: category, p_subject: subject, p_details: details, p_priority: "normal",
   });
   if (error) throw error;
+}
+
+type SelfReport = { kind: string; date?: string; npn?: string };
+
+/** The hire's own licensing taps for the step they are on. Unlicensed hires only; the server checks every one. */
+function SelfReportTaps({ stepKey, line }: { stepKey: string; line: string }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [examDate, setExamDate] = useState("");
+  const [npn, setNpn] = useState("");
+
+  const report = useMutation({
+    mutationFn: async ({ kind, date, npn: number }: SelfReport) => {
+      const { error } = await looseSupabase.rpc("keep_self_report", { p_kind: kind, p_date: date ?? null, p_npn: number ?? null });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Saved.");
+      setOpen(false);
+      setExamDate("");
+      setNpn("");
+      void queryClient.invalidateQueries({ queryKey: KEEP_CARD_QUERY_KEY });
+    },
+    onError: () => toast.error("That did not save. Try again."),
+  });
+
+  const tap = (label: string, onClick: () => void, disabled = false) => (
+    <Button type="button" variant="outline" className="min-h-11" disabled={disabled || report.isPending} onClick={onClick}>{label}</Button>
+  );
+  const send = (kind: string) => () => report.mutate({ kind });
+  const toggle = () => setOpen((o) => !o);
+
+  switch (stepKey) {
+    case "course":
+      return (
+        <div className="flex flex-wrap gap-2">
+          {line.startsWith("Start") && tap("I started the course", send("course_started"))}
+          {tap("I finished the course", send("course_finished"))}
+        </div>
+      );
+    case "exam": {
+      const { min, max } = keepExamDateRange();
+      return (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {tap("I booked my exam", toggle)}
+            {tap("I passed", send("exam_passed"))}
+            {tap("I did not pass", send("exam_failed"))}
+          </div>
+          {open && (
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="space-y-1">
+                <label className="block text-sm font-medium" htmlFor="keep-exam-date">What day is your exam?</label>
+                <input id="keep-exam-date" type="date" min={min} max={max} value={examDate} onChange={(e) => setExamDate(e.target.value)}
+                  className="min-h-11 rounded-md border border-input bg-background px-3 text-base" />
+              </div>
+              {tap("Save my exam date", () => report.mutate({ kind: "exam_scheduled", date: examDate }), !examDate || examDate < min || examDate > max)}
+            </div>
+          )}
+        </div>
+      );
+    }
+    case "fingerprints":
+      return <div className="flex flex-wrap gap-2">{tap("I got fingerprinted", send("fingerprinted"))}</div>;
+    case "application":
+      return <div className="flex flex-wrap gap-2">{tap("I applied", send("applied"))}</div>;
+    case "license":
+      return (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">{tap("I got my license", toggle)}</div>
+          {open && (
+            <div className="space-y-1">
+              <label className="block text-sm font-medium" htmlFor="keep-npn">Your NPN</label>
+              <div className="flex flex-wrap gap-2">
+                <input id="keep-npn" type="text" inputMode="numeric" autoComplete="off" aria-describedby="keep-npn-help" value={npn}
+                  onChange={(e) => setNpn(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  className="min-h-11 w-40 rounded-md border border-input bg-background px-3 text-base" />
+                {tap("Send", () => report.mutate({ kind: "npn", npn }), npn.length < 5)}
+              </div>
+              <p id="keep-npn-help" className="text-xs text-muted-foreground">NPN is your National Producer Number. Free lookup at nipr.com.</p>
+            </div>
+          )}
+        </div>
+      );
+    default:
+      return null;
+  }
 }
 
 export function KeepCard() {
@@ -138,6 +225,7 @@ function KeepCardBody({ card }: { card: KeepCardData }) {
                 </Button>
               )}
             </div>
+            {!card.licensed && <SelfReportTaps key={next.key} stepKey={next.key} line={next.line} />}
           </>
         ) : (
           <h2 className="text-lg font-semibold leading-snug">Every step here is done.</h2>

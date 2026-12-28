@@ -65,6 +65,7 @@ declare
   v_state text;
   v_has_row boolean := false;
   v_lp text;
+  v_exam_date date;
   v_app_first boolean;
   v_fp_required boolean;
   v_course_required boolean;
@@ -152,6 +153,9 @@ begin
   v_state := coalesce(case when v_app.state ~ '^[A-Z]{2}$' then v_app.state end,
                       case when upper(v_agent.metadata->>'keep_state') ~ '^[A-Z]{2}$' then upper(v_agent.metadata->>'keep_state') end);
   v_lp := coalesce(v_app.lp, v_agent.license_progress::text, 'unlicensed');
+  -- With no application the booked date is kept on their own row (keep_self_report writes it).
+  v_exam_date := case when v_app.id is not null then v_app.test_scheduled_date
+                      when v_agent.metadata->>'keep_exam_date' ~ '^\d{4}-\d{2}-\d{2}$' then (v_agent.metadata->>'keep_exam_date')::date end;
 
   -- ---------------------------------------------------------------- unlicensed steps
   if not v_licensed then
@@ -243,8 +247,8 @@ begin
       'url', coalesce((select nullif(trim(r.course_url), '') from public.licensing_state_requirements r where r.state = v_state and r.is_active), v_course_url))
     when 'exam' then jsonb_build_object('key', 'exam', 'kind', 'link',
       'line', case when v_lp = 'failed_test' then 'Book your exam again.'
-                   when v_lp = 'test_scheduled' and v_app.test_scheduled_date is not null
-                     then 'Your exam is booked for ' || trim(to_char(v_app.test_scheduled_date, 'Mon')) || ' ' || extract(day from v_app.test_scheduled_date)::int || '.'
+                   when v_lp = 'test_scheduled' and v_exam_date is not null
+                     then 'Your exam is booked for ' || trim(to_char(v_exam_date, 'Mon')) || ' ' || extract(day from v_exam_date)::int || '.'
                    else 'Book your state exam.' end,
       'button', 'Open exam booking',
       'url', (select nullif(trim(r.exam_schedule_url), '') from public.licensing_state_requirements r where r.state = v_state and r.is_active))

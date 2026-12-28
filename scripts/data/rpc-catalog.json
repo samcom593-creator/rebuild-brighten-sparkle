@@ -11508,6 +11508,20 @@
         "raw": ""
       }
     ],
+    "keep_self_report": [
+      {
+        "all": [
+          "p_kind",
+          "p_date",
+          "p_npn"
+        ],
+        "required": [
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_kind text, p_date date DEFAULT NULL::date, p_npn text DEFAULT NULL::text"
+      }
+    ],
     "kj_seminar_metrics": [
       {
         "all": [],

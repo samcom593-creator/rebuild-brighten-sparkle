@@ -366,6 +366,9 @@ export function withTimeout<T>(work: Promise<T>, ms: number, label = "timed out"
  * the dialer's own report (the state row) is the proof. Resolves false only when the request could not leave.
  */
 export async function sendDialerCommand(session: { login: string; pass: string }, cmd: DialerCommand): Promise<boolean> {
+  // A command past its limit is cancelled, not only given up on. The screen then says "press it again", so a request
+  // still waiting on a dead network must not reach the dialer later, on top of the second press.
+  const cancel = new AbortController();
   try {
     await withTimeout(fetch(DIALER_API_URL, {
       method: "POST",
@@ -375,9 +378,11 @@ export async function sendDialerCommand(session: { login: string; pass: string }
       referrerPolicy: "no-referrer",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(dialerCommandFields(session, cmd)).toString(),
+      signal: cancel.signal,
     }), DIALER_COMMAND_TIMEOUT_MS, "The dialer did not answer in time.");
     return true;
   } catch {
+    cancel.abort();
     return false;
   }
 }

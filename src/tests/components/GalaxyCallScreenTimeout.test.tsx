@@ -79,11 +79,19 @@ describe("command timeout on the call screen", () => {
     m.step("dispo", "t2", Date.now());
     await act(async () => { vi.advanceTimersByTime(600); });
 
+    const requests = vi.mocked(fetch).mock.calls;
+    const before = requests.length;
     fireEvent.click(screen.getByRole("button", { name: /Not interested/ }));
     expect(screen.queryAllByText(/did not reach the dialer/)).toHaveLength(0);
+    // The tap sent exactly one request, and it is still allowed to finish.
+    expect(requests.length).toBe(before + 1);
+    const signal = (requests[before][1] as RequestInit).signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
 
     await act(async () => { vi.advanceTimersByTime(15_000); });
     await act(async () => { vi.advanceTimersByTime(500); });
     expect(screen.getAllByText(/did not reach the dialer/).length).toBeGreaterThan(0);
+    // Past the limit the request is cancelled, so it cannot land late on top of the agent's second press.
+    expect(signal.aborted).toBe(true);
   });
 });

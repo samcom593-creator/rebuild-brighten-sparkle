@@ -209164,6 +209164,7 @@ export type Database = {
         Args: {
           p_carrier_exceptions?: Json
           p_expires_hours?: number
+          p_has_team_or_downline?: boolean
           p_kind?: string
           p_license_status?: string
           p_notes?: string

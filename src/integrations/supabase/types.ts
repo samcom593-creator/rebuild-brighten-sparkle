@@ -114679,6 +114679,48 @@ export type Database = {
         }
         Relationships: []
       }
+      owner_bulk_senders: {
+        Row: {
+          finished_at: string | null
+          last_received_at: string | null
+          messages_30d: number
+          one_click: boolean
+          opened_30d: number
+          requested_at: string | null
+          result: string | null
+          scanned_at: string
+          sender: string
+          sender_name: string | null
+          status: string
+        }
+        Insert: {
+          finished_at?: string | null
+          last_received_at?: string | null
+          messages_30d?: number
+          one_click?: boolean
+          opened_30d?: number
+          requested_at?: string | null
+          result?: string | null
+          scanned_at?: string
+          sender: string
+          sender_name?: string | null
+          status?: string
+        }
+        Update: {
+          finished_at?: string | null
+          last_received_at?: string | null
+          messages_30d?: number
+          one_click?: boolean
+          opened_30d?: number
+          requested_at?: string | null
+          result?: string | null
+          scanned_at?: string
+          sender?: string
+          sender_name?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       owner_priority_items: {
         Row: {
           callback_source: string | null
@@ -207972,6 +208014,11 @@ export type Database = {
       galaxy_require_workspace: { Args: never; Returns: undefined }
       record_owner_recruit_call: { Args: { p_id: string }; Returns: string }
       sync_owner_recruit_callbacks: { Args: { p_checked_at: string; p_rows: Json }; Returns: boolean }
+      owner_unsubscribe_request: {
+        Args: { p_senders: string[] }
+        Returns: Json
+      }
+      galaxy_my_quarter: { Args: never; Returns: Json }
       owner_priority_resolve: { Args: { p_id: string; p_note: string; p_outcome: string }; Returns: boolean }
       owner_carrier_debt: { Args: never; Returns: Json }
       owner_pos_transcripts: { Args: { p_id: string }; Returns: { source: string; call_at: string; transcript: string }[] }

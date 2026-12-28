@@ -13506,6 +13506,18 @@
         "raw": "p_start date, p_end date"
       }
     ],
+    "owner_unsubscribe_request": [
+      {
+        "all": [
+          "p_senders"
+        ],
+        "required": [
+          "p_senders"
+        ],
+        "unnamed": false,
+        "raw": "p_senders text[]"
+      }
+    ],
     "owner_record_first_commission": [
       {
         "all": [

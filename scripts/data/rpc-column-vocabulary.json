@@ -1023,6 +1023,7 @@
   "owner_overview_settings": "jsonb",
   "owner_priority_resolve": "boolean",
   "owner_production_worklist": "jsonb",
+  "owner_unsubscribe_request": "jsonb",
   "owner_record_first_commission": "void",
   "owner_record_lead_economics": "void",
   "owner_record_production_followup": "void",

@@ -1,6 +1,6 @@
 import type { ElementType } from "react";
 import { resolveBrand } from "@/config/brand";
-import {
+import { MailX,
   Activity,
   Instagram,
   BarChart3,
@@ -285,6 +285,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     icon: Building2,
     items: [
       { label: "Money Inbox", href: "/dashboard/money-inbox", icon: MessageSquareDollar, adminOnly: true, samOnly: true },
+      { label: "Unsubscribe", href: "/dashboard/unsubscribe", icon: MailX, adminOnly: true, samOnly: true },
       { label: "Launch Board", href: "/dashboard/launch-board", icon: Megaphone, adminOnly: true, samOnly: true }, // camera library: Sam only
       { label: "Accounts", href: "/dashboard/accounts", icon: IdCard, adminOnly: true },
       { label: "Brand Command", href: "/dashboard/admin/brand-command", icon: Crown, adminOnly: true },

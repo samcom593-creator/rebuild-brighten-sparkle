@@ -34,7 +34,7 @@ it("says on each card why it can or cannot be dropped",async()=>{
   vi.mocked(supabase.from).mockReturnValueOnce({...base,range:vi.fn().mockResolvedValue({data:numbers.map(policy_number=>({carrier:"Ethos",policy_number,chargeback_on:"2026-10-15",last_seen_on:"2026-10-19"}))})} as never)
     .mockReturnValueOnce({...base,in:vi.fn().mockResolvedValue({data:[]})} as never);
   vi.mocked(supabase.rpc).mockResolvedValueOnce({data:numbers.map((policy_number,i)=>({carrier:"Ethos",policy_number,status:statuses[i]})),error:null} as never);
-  render(<QueryClientProvider client={new QueryClient()}><ChargebackCards action={<a href="/drop">Drop chargebacks</a>}/></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><ChargebackCards action={<a href="/dashboard/lead-manager?drop=chargebacks">Drop chargebacks</a>}/></QueryClientProvider>);
   expect(await screen.findByText("1 of 7 can be dropped now. Each card says why the rest cannot.")).toBeVisible();
   for (const text of words) expect(screen.getByText(text)).toBeVisible();
   expect(screen.getByRole("link",{name:"Drop chargebacks"})).toBeVisible();

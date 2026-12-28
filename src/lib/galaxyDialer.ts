@@ -303,7 +303,7 @@ export const policyholderRows = (items: CallFirstItem[] = []) =>
 /** The name to show (empty when unknown; the screen shows the number then) and why this person is first. */
 export function callFirstLine(i: CallFirstItem): { name: string; why: string } {
   const reason = (i.reason ?? "").trim().slice(0, 90);
-  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || "Talked with us before";
+  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || (i.kind === "policyholder" ? "Reported policyholder" : "Talked with us before");
   return { name: nameCase(i.first_name), why };
 }
 

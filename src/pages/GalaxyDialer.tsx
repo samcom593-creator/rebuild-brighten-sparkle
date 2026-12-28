@@ -9,6 +9,7 @@ import { GalaxyDialerOwnerMenu } from "@/components/dialer/GalaxyDialerOwnerMenu
 import { GalaxyDialerDues } from "@/components/dialer/GalaxyDialerDues";
 import { GalaxyFixKit } from "@/components/dialer/GalaxyFixKit";
 import { GalaxyMyNumbers } from "@/components/dialer/GalaxyMyNumbers";
+import { GalaxyPolicyholderReview } from "@/components/dialer/GalaxyPolicyholderReview";
 import { GalaxyLiveFloor, loadCanSupervise } from "@/components/dialer/GalaxyLiveFloor";
 import { GalaxyDialPulse } from "@/components/dialer/GalaxyDialPulse";
 import { GalaxyTypeSwitch } from "@/components/dialer/GalaxyTypeSwitch";
@@ -257,7 +258,7 @@ export default function GalaxyDialer() {
     void startCurrentLine();
   }, [run, starting, reach, data?.ok, chosen, assignedQueue]); // Start once from the explicit My Leads button.
   const live = !!run && !!data?.ok;
-  const shell = (body: ReactNode) => (
+  const shell = (body: ReactNode, status?: ReactNode) => (
     <section
       ref={shellRef}
       className={`galaxy-dialer${live ? " galaxy-dialer--live" : ""}${fullscreen ? " galaxy-dialer--full" : ""}`}
@@ -267,6 +268,7 @@ export default function GalaxyDialer() {
       <header className="galaxy-dialer__bar">
         {live ? null : <GalaxyLogo className="h-8 w-auto shrink-0" alt="Galaxy Financial" />}
         <h1 className="galaxy-dialer__title">Galaxy <span>Dialer</span></h1>
+        {status}
         <div className="galaxy-dialer__tools ml-auto flex flex-wrap items-center justify-end gap-2">
           {live ? <span className="galaxy-dialer__pill galaxy-dialer__pill--live"><i aria-hidden />{pos ? "POS · Policyholders" : "On the phones"}</span> : null}
           <span className="galaxy-dialer__pill"><ShieldCheck className="size-3.5" aria-hidden />Recorded line</span>
@@ -338,7 +340,8 @@ export default function GalaxyDialer() {
       <div className="galaxy-dialer__hero">
         <p className="galaxy-dialer__headline">{data?.ok ? "No lead line on your seat yet." : "Your dialer seat is not on."}</p>
         <p className="galaxy-dialer__sub">
-          {data?.ok ? "Ask your manager to add one" : "Ask your manager to switch it on"}, or <Link className="underline" to="/dashboard/help?tab=desk">open a ticket in Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
+          {/* MP-316: seats and lead lines are set by Sam (owner_switch), not a manager. Point at the button that reaches him. */}
+          {data?.ok ? "Tap Request dialer access below and Sam adds one" : "Tap Request dialer access below. Sam switches seats on"}. Follow your request in <Link className="underline" to="/dashboard/help?tab=desk">Support Desk</Link>. You can still call your assigned leads from <Link className="underline" to="/dashboard/my-leads">My Leads</Link>.
         </p>
         <GalaxyDialerDues />
         <div className="flex flex-wrap justify-center gap-2">
@@ -369,10 +372,6 @@ export default function GalaxyDialer() {
           </div>
         ) : (
           <>
-            <p className={reach === "ok" ? "galaxy-dialer__pill galaxy-dialer__pill--live" : "galaxy-dialer__pill"}>
-              {reach === "ok" ? <i aria-hidden /> : null}
-              {reach === "ok" ? "Line ready" : "Connecting"}
-            </p>
             <p className="galaxy-dialer__headline galaxy-dialer__headline--hero">Ready to dial?</p>
             <p className="galaxy-dialer__sub">{data.referral_only ? "No carrier contract on file yet. Licensed: post the sale as a comp split with the contracted agent who wrote it. Not licensed: use Flip deal." : "Galaxy Dialer runs right here. No second login, nothing to install."}</p>
             {data.referral_only && <Link className="galaxy-dialer__calls-link" to="/dashboard/agent-pipeline">Open My Pipeline to flip a deal</Link>}
@@ -391,6 +390,7 @@ export default function GalaxyDialer() {
             {startMessage || startNote ? <p className="galaxy-dialer__leads" role="status">{startMessage || startNote}</p> : null}
             <GalaxyDialerDues />
             {showInventory ? <GalaxyMyNumbers /> : null}
+            {user?.id && (isSamEmail(user.email) || user.id === "811fc5f4-05f4-446e-a916-445ce7fd051f") ? <GalaxyPolicyholderReview userId={user.id} /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
               {types.length > 0 ? (
@@ -429,5 +429,11 @@ export default function GalaxyDialer() {
         <li>Chrome on a computer, headset on, microphone allowed.</li>
       </ul>
     </>,
+    reach === "blocked" ? undefined : (
+      <p className={reach === "ok" ? "galaxy-dialer__pill galaxy-dialer__pill--live" : "galaxy-dialer__pill"} role="status">
+        {reach === "ok" ? <i aria-hidden /> : null}
+        {reach === "ok" ? "Line ready" : "Connecting"}
+      </p>
+    ),
   );
 }

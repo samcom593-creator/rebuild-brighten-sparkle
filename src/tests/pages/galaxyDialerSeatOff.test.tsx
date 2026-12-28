@@ -30,10 +30,14 @@ const open = () => render(
 );
 beforeEach(() => { session.admin = false; session.value = { ok: false }; session.request.mockReset(); });
 
-it("tells an agent whose seat is off who to ask, and never to dial somewhere else", async () => {
+it("tells an agent whose seat is off what to tap, and never to dial somewhere else", async () => {
   open();
   expect(await screen.findByText("Your dialer seat is not on.")).toBeVisible();
-  expect(screen.getByRole("link", { name: "open a ticket in Support Desk" })).toHaveAttribute("href", "/dashboard/help?tab=desk");
+  // MP-316: the button on this page, not a manager with nothing to tap. Only Sam switches seats on.
+  expect(document.body.textContent).toContain("Tap Request dialer access below. Sam switches seats on.");
+  expect(document.body.textContent).not.toMatch(/ask your manager/i);
+  expect(screen.getByRole("button", { name: "Request dialer access" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Support Desk" })).toHaveAttribute("href", "/dashboard/help?tab=desk");
   expect(screen.getByRole("link", { name: "My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
   expect(document.body.textContent).not.toMatch(/where you dial today|readymode/i);
 });
@@ -42,6 +46,7 @@ it("says a seat that is on but has no lead line needs a line, not a seat", async
   session.value = { ok: true, campaigns: [] };
   open();
   expect(await screen.findByText("No lead line on your seat yet.")).toBeVisible();
+  expect(document.body.textContent).toContain("Tap Request dialer access below and Sam adds one.");
 });
 
 it("requests native access directly and leaves the assigned calling route available", async () => {
@@ -111,4 +116,16 @@ it("starts only the authenticated agent's POS item IDs", async () => {
   await waitFor(() => expect(useAssignedDialQueue.getState().queue?.items[0].item_id).toBe("fixture-item"));
   expect(useDialerEngine.getState().posRunning).toBe(false);
   act(() => { useAssignedDialQueue.getState().clear(); useDialerEngine.getState().restart(); });
+});
+
+it("shows the line status in the top bar before the header buttons, and no italic headline", async () => {
+  session.value = { ok: true, login: "fixture", campaigns: ["GXWIVET"] };
+  const { container } = open();
+  await screen.findByRole("radio", { name: /Veterans/ });
+  const bar = container.querySelector(".galaxy-dialer__bar") as HTMLElement;
+  const pill = bar.querySelector(".galaxy-dialer__pill:not(.galaxy-dialer__pill--btn)") as HTMLElement;
+  const firstButton = bar.querySelector(".galaxy-dialer__tools") as HTMLElement;
+  expect(pill.textContent).toMatch(/Line ready|Connecting/);
+  expect(Boolean(pill.compareDocumentPosition(firstButton) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  expect(container.querySelectorAll(".galaxy-dialer__hero .galaxy-dialer__pill:not(.galaxy-dialer__pill--btn)")).toHaveLength(0);
 });

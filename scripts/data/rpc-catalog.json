@@ -11480,6 +11480,14 @@
         "raw": "p_job_name text"
       }
     ],
+    "keep_scoreboard": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "kj_seminar_metrics": [
       {
         "all": [],
@@ -11821,6 +11829,32 @@
         "required": [],
         "unnamed": false,
         "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
+      }
+    ],
+    "lead_calling_holiday": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
+    "lead_calling_hours": [
+      {
+        "all": [
+          "p_dow",
+          "p_state"
+        ],
+        "required": [
+          "p_dow",
+          "p_state"
+        ],
+        "unnamed": false,
+        "raw": "p_state text, p_dow integer"
       }
     ],
     "lead_calling_window": [

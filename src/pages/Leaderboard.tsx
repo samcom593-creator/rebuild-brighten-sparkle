@@ -99,6 +99,43 @@ const formatRank = (n: number) => `#${n.toLocaleString("en-US")}`;
  * Today · This week · This month · Last month, as one radio group: Tab lands on the picked
  * window, the arrow keys move the pick the way native radios do.
  */
+/** Phones: one 44px control row above the ranks, a Board select and a Time window select side by side. */
+const BOARD_CHOICES: ReadonlyArray<{ key: string; label: string }> = [
+  { key: "sales", label: "Sales" },
+  { key: "recruiting", label: "Reps" },
+  { key: "agency", label: "Agency" },
+  { key: "referrals", label: "Recruiting referrals" },
+];
+
+function PhoneControls({
+  window: windowValue,
+  onWindow,
+  board,
+  onBoard,
+  showBoard,
+}: {
+  window: BoardWindow;
+  onWindow: (w: BoardWindow) => void;
+  board: string;
+  onBoard: (value: string) => void;
+  showBoard: boolean;
+}) {
+  const selectClass =
+    "min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]";
+  return (
+    <div className="flex gap-2">
+      {showBoard ? (
+        <select aria-label="Board" value={board} onChange={(e) => onBoard(e.target.value)} className={selectClass}>
+          {BOARD_CHOICES.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+        </select>
+      ) : null}
+      <select aria-label="Time window" value={windowValue} onChange={(e) => onWindow(e.target.value as BoardWindow)} className={selectClass}>
+        {BOARD_WINDOWS.map((w) => <option key={w.key} value={w.key}>{w.label}</option>)}
+      </select>
+    </div>
+  );
+}
+
 function WindowSwitch({ value, onChange }: { value: BoardWindow; onChange: (w: BoardWindow) => void }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (from: number, step: number) => {
@@ -610,7 +647,7 @@ export default function Leaderboard() {
     : `Top sellers ${when}.`;
 
   const customError = window === "custom" && !customOk ? customRangeError(customStart, customEnd) : null;
-  // On phones the ranks come first: the window switch and the range picker move below the board.
+  // On phones one compact control row (board and window selects) sits above the ranks.
   const phone = useIsMobile();
   const rangePicker = window === "custom"
     ? <CustomRangePicker start={customStart ?? ""} end={customEnd ?? ""} max={todayKey} error={customError} onChange={setCustomDate} />
@@ -628,17 +665,22 @@ export default function Leaderboard() {
         viewControls={phone ? undefined : <WindowSwitch value={window} onChange={pickWindow} />}
       />
 
-      {phone ? null : rangePicker}
+      {phone ? (
+        <div className="space-y-3">
+          <PhoneControls window={window} onWindow={pickWindow} board={board} onBoard={(value) => update("board", value, "sales")} showBoard={Boolean(leads)} />
+          {rangePicker}
+        </div>
+      ) : rangePicker}
 
       {window === "custom" && !customOk ? null : leads ? (
         <Tabs value={board} onValueChange={(value) => update("board", value, "sales")} className="flex flex-col">
-          {/* Phones: the ranks come first and the board tabs follow them (flex order only; the DOM and tab order stay the same). */}
-          <TabsList aria-label="Board" className="order-last mt-5 grid h-auto w-full grid-cols-2 sm:order-none sm:mt-0 sm:inline-grid sm:w-auto sm:grid-cols-4 sm:self-start">
+          {/* Phones use the Board select in the control row above; the tab strip is for wider screens. */}
+          {phone ? null : <TabsList aria-label="Board" className="grid h-auto w-full grid-cols-2 sm:inline-grid sm:w-auto sm:grid-cols-4 sm:self-start">
             <TabsTrigger value="sales" className="min-h-11 gap-2"><DollarSign className="h-4 w-4" aria-hidden="true" />Sales</TabsTrigger>
             <TabsTrigger value="recruiting" className="min-h-11 gap-2"><UserPlus className="h-4 w-4" aria-hidden="true" />Reps</TabsTrigger>
             <TabsTrigger value="agency" className="min-h-11 gap-2"><Building2 className="h-4 w-4" aria-hidden="true" />Agency</TabsTrigger>
             <TabsTrigger value="referrals" className="min-h-11 gap-2"><Users className="h-4 w-4" aria-hidden="true" />Recruiting referrals</TabsTrigger>
-          </TabsList>
+          </TabsList>}
           <TabsContent value="sales" className="mt-0 sm:mt-5">{board === "sales" ? <SalesBoard window={window} customRange={customRange} when={when} /> : null}</TabsContent>
           <TabsContent value="recruiting" className="mt-0 sm:mt-5">{board === "recruiting" ? <RecruitingBoardView kind="recruiting" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
           <TabsContent value="agency" className="mt-0 sm:mt-5">{board === "agency" ? <AgencyGrowthBoardView window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
@@ -647,10 +689,6 @@ export default function Leaderboard() {
       ) : (
         <SalesBoard window={window} customRange={customRange} when={when} />
       )}
-      {phone ? <div className="space-y-3">
-        <WindowSwitch value={window} onChange={pickWindow} />
-        {rangePicker}
-      </div> : null}
       <ReferralPrompt />
     </div>
   );

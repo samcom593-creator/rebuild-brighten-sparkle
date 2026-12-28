@@ -3071,6 +3071,7 @@
         "all": [
           "p_carrier_exceptions",
           "p_expires_hours",
+          "p_has_team_or_downline",
           "p_kind",
           "p_license_status",
           "p_notes",
@@ -3084,7 +3085,7 @@
         ],
         "required": [],
         "unnamed": false,
-        "raw": "p_kind text DEFAULT 'hire'::text, p_target_role text DEFAULT 'hired_unlicensed'::text, p_target_manager_id uuid DEFAULT NULL::uuid, p_recipient_email text DEFAULT NULL::text, p_recipient_name text DEFAULT NULL::text, p_recipient_phone text DEFAULT NULL::text, p_license_status text DEFAULT NULL::text, p_offered_comp_pct numeric DEFAULT NULL::numeric, p_carrier_exceptions jsonb DEFAULT '[]'::jsonb, p_expires_hours integer DEFAULT 168, p_notes text DEFAULT NULL::text, p_permanent boolean DEFAULT false"
+        "raw": "p_kind text DEFAULT 'hire'::text, p_target_role text DEFAULT 'hired_unlicensed'::text, p_target_manager_id uuid DEFAULT NULL::uuid, p_recipient_email text DEFAULT NULL::text, p_recipient_name text DEFAULT NULL::text, p_recipient_phone text DEFAULT NULL::text, p_license_status text DEFAULT NULL::text, p_offered_comp_pct numeric DEFAULT NULL::numeric, p_carrier_exceptions jsonb DEFAULT '[]'::jsonb, p_expires_hours integer DEFAULT 168, p_notes text DEFAULT NULL::text, p_permanent boolean DEFAULT false, p_has_team_or_downline boolean DEFAULT NULL::boolean"
       }
     ],
     "crm_agent_activity": [
@@ -10089,6 +10090,14 @@
       }
     ],
     "galaxy_my_dialer_user": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_quarter": [
       {
         "all": [],
         "required": [],

@@ -787,6 +787,7 @@
   "galaxy_my_dialer_user": "text",
   "galaxy_my_money_extras": "jsonb",
   "galaxy_my_policyholder_queue_review": "jsonb",
+  "galaxy_my_quarter": "jsonb",
   "galaxy_my_unposted_dialer_sales": "jsonb",
   "galaxy_orientation_checkpoint": "jsonb",
   "galaxy_orientation_status": "jsonb",

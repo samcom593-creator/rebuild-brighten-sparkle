@@ -1,5 +1,5 @@
 // Data door for the Command Center screen. The page asks for data when it
-// opens, when the tab regains focus and every 5 minutes. No setInterval:
+// opens, when the tab regains focus and every 5 minutes. No timer of its own:
 // react-query's refetchInterval owns the cadence.
 import { useQuery } from "@tanstack/react-query";
 import { looseSupabase } from "@/lib/looseSupabase";

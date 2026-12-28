@@ -167,7 +167,7 @@ export default function OwnerOnboarding() {
             <p className="mt-2 text-sm text-muted-foreground">Verify the NPN and link the existing agent in Galaxy before creating a second record.</p>
             <ul className="mt-3 divide-y">
               {unmatched.map((row, index) => <li key={`${row.source}-${row.row_no ?? index}-${row.name}`} className="py-2 text-sm">
-                {row.name} · {row.source}{row.row_no ? ` row ${row.row_no}` : ""}{row.comp ? ` · Comp ${row.comp}` : ""}
+                {row.name} · {row.source}{row.row_no ? ` row ${row.row_no}` : ""}
                 {row.state ? ` · ${row.source === "MGN" ? `Sent to Ethos: ${row.state}` : row.state}` : ""}
               </li>)}
             </ul>
@@ -198,7 +198,7 @@ export default function OwnerOnboarding() {
         </details>
         <details className="rounded-xl border bg-card p-4">
           <summary className="cursor-pointer text-base font-semibold">Owner and leg map</summary>
-          <p className="mt-2 text-sm text-muted-foreground">Galaxy reporting lines and identified Ethos heads establish legs. Comp shows the recorded rate. Selecting an owner also scopes the metrics and queues.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Galaxy reporting lines and identified Ethos heads establish legs. Selecting an owner also scopes the metrics and queues.</p>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {owners.filter((group) => group.legs > 0 || group.rows.some((row) => row.id === group.id && row.leader)).map((group) => {
               const active = group.rows.filter((row) => row.active);
@@ -211,7 +211,7 @@ export default function OwnerOnboarding() {
                 className="rounded-lg border p-3 text-left hover:bg-muted/60 aria-pressed:border-primary aria-pressed:bg-primary/10">
                 <span className="block font-medium">{group.name}</span>
                 <span className="block text-sm text-muted-foreground">{group.legs} {group.legs === 1 ? "active leg" : "active legs"} · {pending} onboarding · {producing} producing</span>
-                <span className="block text-sm text-muted-foreground">Comp {group.comp === null ? "unrecorded" : `${group.comp}%`} · {formatMoney(active.reduce((total, row) => total + row.ap_30d, 0))} AP (30d)</span>
+                <span className="block text-sm text-muted-foreground">{formatMoney(active.reduce((total, row) => total + row.ap_30d, 0))} AP (30d)</span>
                 {thinLegs.size > 0 && <span className="block text-sm font-medium">{thinLegs.size} producing {thinLegs.size === 1 ? "leg has" : "legs have"} no active onboarding</span>}
               </button>;
             })}
@@ -265,7 +265,7 @@ function AgentRow({ agent, data, action, due }: {agent: OnboardingAgent; data: O
       <summary className="cursor-pointer border-t px-4 py-2 text-sm text-muted-foreground">Onboarding evidence</summary>
       <div className="space-y-3 p-4 pt-2">
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
-        <Fact label="Manager and comp" value={`${agent.manager_name ?? "Unassigned"} · ${agent.comp === null ? "Comp unrecorded" : `${agent.comp}%`}`} />
+        <Fact label="Manager" value={agent.manager_name ?? "Unassigned"} />
         <Fact label="License" value={`${agent.license || "Unknown"}${agent.license_step ? ` · ${humanize(agent.license_step)}` : ""}${agent.has_states ? " · States on file" : ""}`} />
         <Fact label="Ethos hierarchy" value={`${agent.ethos_agency ?? "No sub-agency recorded"}${agent.on_ethos ? " · Portal or hierarchy verified" : ""}${agent.hierarchy_conflict || agent.hierarchy_gap ? " · Check reporting line" : ""}`} />
         <Fact label="Intake and handoff" value={`${agent.intake_status ? humanize(agent.intake_status) : "No intake recorded"}${agent.intake_at ? ` · ${phoenixDay(agent.intake_at)}` : ""}${agent.delivery_state ? ` · ${humanize(agent.delivery_state)}` : ""}${agent.delivery_at ? ` ${phoenixDay(agent.delivery_at)}` : ""}`} />
@@ -329,7 +329,6 @@ function mgnEvidence(agent: OnboardingAgent, snapshot: string | null) {
   return [
     `${agent.mgn_rows} matched ${agent.mgn_rows === 1 ? "row" : "rows"}`,
     agent.mgn_conflict ? "Conflicting rows" : agent.mgn_sent ? "Sent to Ethos" : agent.mgn_unknown ? "Send status needs review" : "No send flag",
-    agent.mgn_comp ? `Comp ${agent.mgn_comp}` : null,
     agent.mgn_upline_differs ? "Upline differs from Galaxy" : null,
     agent.mgn_comp_differs ? "Comp differs from Galaxy" : null,
     agent.mgn_updates ? `${agent.mgn_updates} update requests` : null,

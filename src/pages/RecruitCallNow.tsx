@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -25,6 +25,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { AccessDeniedPanel } from "@/components/AccessDeniedPanel";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SoundToggle } from "@/components/ui/delight/SoundToggle";
@@ -58,8 +59,10 @@ import {
   planForTap,
   quickTimes,
   readStreak,
+  speedToLeadLine,
   tapDefinition,
   type CallTap,
+  type SpeedToLead,
   type StreakState,
 } from "@/lib/recruitCallNow";
 import "./recruit-call-now.css";
@@ -141,6 +144,28 @@ function useMonthlyAgents(enabled: boolean) {
   });
 }
 
+/** Owner only: how fast applicants from the last 7 days got a first human contact. */
+function SpeedToLeadLine() {
+  const speed = useQuery({
+    queryKey: ["recruit-call-now", "speed-to-lead", 7],
+    staleTime: 5 * 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<SpeedToLead | null> => {
+      const { data, error } = await supabase.rpc("owner_speed_to_lead", { p_days: 7 }).abortSignal(signal);
+      if (error) throw error;
+      return (data as unknown as SpeedToLead | null) ?? null;
+    },
+  });
+  const line = speedToLeadLine(speed.data);
+  if (!line) return null;
+  return (
+    <span className="block text-sm text-muted-foreground">
+      <span className="font-semibold text-foreground">Speed to lead, last 7 days:</span> {line}
+    </span>
+  );
+}
+
 function loadStreak(): StreakState {
   try {
     return readStreak(window.localStorage.getItem(STREAK_STORAGE_KEY), new Date());
@@ -167,14 +192,21 @@ function licenceChip(row: WorklistRow) {
 }
 
 export default function RecruitCallNow() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isManager, isVaManager, isVa, isRecruiter, isLoading: authLoading, profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  // "My agents" reads owner-only data, so the lane exists for the owner alone.
-  const lane: "applicants" | "team" = isAdmin && searchParams.get("lane") === "team" ? "team" : "applicants";
-  const worklist = useRecruitingWorklist(Boolean(user?.id));
-  const team = useTeamCallNow(user?.id, Boolean(isAdmin));
+  const location = useLocation();
+  // Applicants are for the owner and recruiting staff, as they always were. A team lead with no
+  // staff role gets the My agents lane on its own; anyone else is told who the screen is for.
+  const staff = Boolean(isAdmin || isManager || isVaManager || isVa || isRecruiter);
+  const worklist = useRecruitingWorklist(Boolean(user?.id) && staff);
+  // The owner's lane holds every agent. Anyone else is asked once whether they lead a team:
+  // a team lead gets the same lane limited to their own downline, everyone else gets no lane.
+  const team = useTeamCallNow(user?.id, Boolean(user?.id) && !authLoading, isAdmin ? "owner" : "team");
+  const canTeam = Boolean(isAdmin) || team.lead;
+  const lane: "applicants" | "team" = !staff || (canTeam && searchParams.get("lane") === "team") ? "team" : "applicants";
+  const callerName = isAdmin ? "Sam" : profile?.full_name?.trim().split(/\s+/)[0] || "your team lead";
   // The owner's bar is agents selling; anyone else, or the owner if that read fails, gets new agents this month.
-  const monthly = useMonthlyAgents(Boolean(user?.id) && (!isAdmin || Boolean(team.error)));
+  const monthly = useMonthlyAgents(Boolean(user?.id) && staff && (!isAdmin || Boolean(team.error)));
 
   const [streak, setStreak] = useState<StreakState>(loadStreak);
   const streakRef = useRef(streak);
@@ -211,15 +243,31 @@ export default function RecruitCallNow() {
     setSearchParams(params, { replace: true });
   };
 
-  const goal = team.counts
+  const goal = isAdmin && team.counts
     ? <GoalBar label="Agents selling" value={team.counts.selling} target={SELLING_AGENT_GOAL} detail="a posted deal in the last 30 days" />
     : monthly.data
       ? <GoalBar label="New agents this month" value={monthly.data.total} target={MONTHLY_AGENT_GOAL} detail={`${monthly.data.licensed} licensed`} />
       : null;
 
+  if (!staff && !canTeam) {
+    // The team question is still out: say nothing yet, so a team lead never sees a refusal flash.
+    if (authLoading || team.loading) {
+      return <span role="status" className="block px-4 py-10 text-sm text-muted-foreground">Loading your team…</span>;
+    }
+    if (team.error) {
+      return (
+        <div role="alert" className="space-y-3 px-4 py-10">
+          <span className="block text-sm text-foreground">Your team did not load. Nothing was changed.</span>
+          <Button type="button" variant="outline" className="h-11" onClick={team.refetch}>Try again</Button>
+        </div>
+      );
+    }
+    return <AccessDeniedPanel pathname={location.pathname} requirement="a recruiting or team lead account" homeHref="/dashboard" />;
+  }
+
   return (
     <div className="page-enter call-now w-full space-y-4 pb-24">
-      <RecruitingWorkspaceNav />
+      {staff && <RecruitingWorkspaceNav />}
 
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -227,12 +275,12 @@ export default function RecruitCallNow() {
             <PhoneCall className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
             Call now
           </h1>
-          <span className="block text-sm text-muted-foreground">Licensed first. One tap marks the call.</span>
+          <span className="block text-sm text-muted-foreground">{staff ? "Licensed first. One tap marks the call." : "Your agents who are not selling yet. One tap marks the call."}</span>
         </div>
         <SoundToggle />
       </header>
 
-      {isAdmin && (
+      {staff && canTeam && (
         <div role="group" aria-label="Who to call" className="grid grid-cols-2 gap-2">
           {([
             { key: "applicants", label: "Applicants", detail: "Applied", icon: UserPlus, count: applicantsWaiting },
@@ -260,7 +308,7 @@ export default function RecruitCallNow() {
       )}
 
       {lane === "team" ? (
-        <TeamCallLane team={team} streak={streak} bumpStreak={bump} breakStreak={breakIt} now={now} />
+        <TeamCallLane team={team} callerName={callerName} streak={streak} bumpStreak={bump} breakStreak={breakIt} now={now} />
       ) : (
         <ApplicantLane
           userId={user?.id}
@@ -270,7 +318,7 @@ export default function RecruitCallNow() {
           streak={streak}
           bumpStreak={bump}
           breakStreak={breakIt}
-          goal={goal}
+          goal={<>{goal}{isAdmin && <SpeedToLeadLine />}</>}
         />
       )}
     </div>

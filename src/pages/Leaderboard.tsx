@@ -1,4 +1,5 @@
 import { TeamRecognitionTotal } from "@/components/leaderboard/TeamRecognitionTotal";
+import { OwnerReportedPendingDeals } from "@/components/leaderboard/OwnerReportedPendingDeals";
 import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
 /**
  * Leaderboard (/dashboard/leaderboard, OVERHAUL-leaderboards 2026-10-29).
@@ -27,6 +28,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Building2, ChevronRight, DollarSign, PartyPopper, Target, TrendingUp, Trophy, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/ui/page-header";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery, errorMessage } from "@/components/ui/query-state";
@@ -97,6 +99,43 @@ const formatRank = (n: number) => `#${n.toLocaleString("en-US")}`;
  * Today · This week · This month · Last month, as one radio group: Tab lands on the picked
  * window, the arrow keys move the pick the way native radios do.
  */
+/** Phones: one 44px control row above the ranks, a Board select and a Time window select side by side. */
+const BOARD_CHOICES: ReadonlyArray<{ key: string; label: string }> = [
+  { key: "sales", label: "Sales" },
+  { key: "recruiting", label: "Reps" },
+  { key: "agency", label: "Agency" },
+  { key: "referrals", label: "Recruiting referrals" },
+];
+
+function PhoneControls({
+  window: windowValue,
+  onWindow,
+  board,
+  onBoard,
+  showBoard,
+}: {
+  window: BoardWindow;
+  onWindow: (w: BoardWindow) => void;
+  board: string;
+  onBoard: (value: string) => void;
+  showBoard: boolean;
+}) {
+  const selectClass =
+    "min-h-11 w-full min-w-0 rounded-lg border border-border bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]";
+  return (
+    <div className="flex gap-2">
+      {showBoard ? (
+        <select aria-label="Board" value={board} onChange={(e) => onBoard(e.target.value)} className={selectClass}>
+          {BOARD_CHOICES.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+        </select>
+      ) : null}
+      <select aria-label="Time window" value={windowValue} onChange={(e) => onWindow(e.target.value as BoardWindow)} className={selectClass}>
+        {BOARD_WINDOWS.map((w) => <option key={w.key} value={w.key}>{w.label}</option>)}
+      </select>
+    </div>
+  );
+}
+
 function WindowSwitch({ value, onChange }: { value: BoardWindow; onChange: (w: BoardWindow) => void }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (from: number, step: number) => {
@@ -114,7 +153,8 @@ function WindowSwitch({ value, onChange }: { value: BoardWindow; onChange: (w: B
     }
   };
   return (
-    <div role="radiogroup" aria-label="Time window" className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 md:inline-grid md:w-auto md:grid-cols-5">
+    // Phones: every row is filled (three, then two), so the last row is never a ragged half; from 768px, one row.
+    <div role="radiogroup" aria-label="Time window" className="flex w-full flex-wrap gap-1 rounded-xl border border-border bg-card p-1 md:inline-grid md:w-auto md:grid-cols-5">
       {BOARD_WINDOWS.map((w, index) => {
         const checked = w.key === value;
         return (
@@ -128,7 +168,7 @@ function WindowSwitch({ value, onChange }: { value: BoardWindow; onChange: (w: B
             onKeyDown={(event) => onKeyDown(event, index)}
             onClick={() => onChange(w.key)}
             className={cn(
-              "min-h-11 select-none whitespace-nowrap rounded-lg px-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:px-3 sm:text-[15px] md:min-h-10",
+              "min-h-11 flex-[1_1_30%] select-none whitespace-nowrap rounded-lg px-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:px-3 sm:text-[15px] md:min-h-10",
               checked ? cn(TONE_CLASS.gold.soft, "text-foreground") : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
             )}
           >
@@ -213,7 +253,7 @@ function SalesRow({
   pending: boolean;
   onCheer: (row: TeamBoardRow, cheer: boolean, from: HTMLElement) => void;
 }) {
-  const facts = rowFacts(board.incomeBasis ? row : { ...row, estEarnings: null }, todayKey).filter((fact) => fact !== "First day");
+  const facts = rowFacts(row, todayKey).filter((fact) => fact !== "First day");
   const cheers = cheerLine(row);
   const can = canCheer(board, row);
   const shownName = row.name ?? "this agent";
@@ -357,12 +397,12 @@ function SalesBoardBody({
     format: t.kind === "count" ? (n: number) => n.toLocaleString("en-US") : t.kind === "rank" ? formatRank : formatTileMoney,
   }));
   const empty = emptyBoardText(board, window, todayKey);
-  const anyEstimate = Boolean(board.incomeBasis) && board.rows.some((r) => r.estEarnings !== null);
   const below = board.fullReader && board.belowBarAp !== null && board.belowBarAp > 0 ? board.belowBarAp : null;
 
   return (
     <div className="space-y-4">
-      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board />
+      <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board plain />
+      <OwnerReportedPendingDeals start={board.windowStart} end={board.windowEnd} />
       <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 
@@ -401,7 +441,7 @@ function SalesBoardBody({
           </ul>
         </details>
       )}
-      {below !== null || board.agencyGap.length > 0 || anyEstimate ? (
+      {below !== null || board.agencyGap.length > 0 ? (
         <div className="space-y-1.5 px-1 text-sm leading-5 text-muted-foreground">
           {below !== null ? (
             <p>
@@ -415,13 +455,6 @@ function SalesBoardBody({
               {g.agency}: {formatMoney(g.ap)} from {plural(g.deals, "deal")} the agency reported that is not matched to a seller yet. Not ranked.
             </p>
           ))}
-          {anyEstimate ? (
-            <p>
-              {board.incomeBasis === "contract"
-                ? "Estimated income uses recorded contract rates and excludes chargebacks, advances, renewals and overrides."
-                : "Estimated income uses 80% of posted annual premium for every producer on this board."}
-            </p>
-          ) : null}
         </div>
       ) : null}
     </div>
@@ -608,12 +641,17 @@ export default function Leaderboard() {
   };
 
   const subtitle =
-    board === "recruiting" ? `Reps ranked by recruits ${when}.`
+    board === "recruiting" ? `Recruits by rep ${when}.`
     : board === "agency" ? `Agency growth ${when}.`
     : board === "referrals" ? `Whose referrals applied ${when}.`
-    : `Top sellers ${when}. Cheer your team on.`;
+    : `Top sellers ${when}.`;
 
   const customError = window === "custom" && !customOk ? customRangeError(customStart, customEnd) : null;
+  // On phones one compact control row (board and window selects) sits above the ranks.
+  const phone = useIsMobile();
+  const rangePicker = window === "custom"
+    ? <CustomRangePicker start={customStart ?? ""} end={customEnd ?? ""} max={todayKey} error={customError} onChange={setCustomDate} />
+    : null;
 
   return (
     <div className="competition-screen mx-auto w-full max-w-5xl space-y-5 pb-28">
@@ -624,25 +662,29 @@ export default function Leaderboard() {
         subtitle={subtitle}
         primaryAction={<Button asChild variant="outline"><Link to={window === "week" ? "/dashboard/awards?period=weekly" : "/dashboard/awards"}>{window === "week" ? "Weekly awards" : "Wins & Awards"}</Link></Button>}
         secondaryActions={<Button asChild variant="outline"><Link to="/dashboard/hall-of-fame">Hall of Fame</Link></Button>}
-        viewControls={<WindowSwitch value={window} onChange={pickWindow} />}
+        viewControls={phone ? undefined : <WindowSwitch value={window} onChange={pickWindow} />}
       />
 
-      {window === "custom" ? (
-        <CustomRangePicker start={customStart ?? ""} end={customEnd ?? ""} max={todayKey} error={customError} onChange={setCustomDate} />
-      ) : null}
+      {phone ? (
+        <div className="space-y-3">
+          <PhoneControls window={window} onWindow={pickWindow} board={board} onBoard={(value) => update("board", value, "sales")} showBoard={Boolean(leads)} />
+          {rangePicker}
+        </div>
+      ) : rangePicker}
 
       {window === "custom" && !customOk ? null : leads ? (
-        <Tabs value={board} onValueChange={(value) => update("board", value, "sales")}>
-          <TabsList aria-label="Board" className="grid h-auto w-full grid-cols-2 sm:inline-grid sm:w-auto sm:grid-cols-4">
+        <Tabs value={board} onValueChange={(value) => update("board", value, "sales")} className="flex flex-col">
+          {/* Phones use the Board select in the control row above; the tab strip is for wider screens. */}
+          {phone ? null : <TabsList aria-label="Board" className="grid h-auto w-full grid-cols-2 sm:inline-grid sm:w-auto sm:grid-cols-4 sm:self-start">
             <TabsTrigger value="sales" className="min-h-11 gap-2"><DollarSign className="h-4 w-4" aria-hidden="true" />Sales</TabsTrigger>
             <TabsTrigger value="recruiting" className="min-h-11 gap-2"><UserPlus className="h-4 w-4" aria-hidden="true" />Reps</TabsTrigger>
             <TabsTrigger value="agency" className="min-h-11 gap-2"><Building2 className="h-4 w-4" aria-hidden="true" />Agency</TabsTrigger>
             <TabsTrigger value="referrals" className="min-h-11 gap-2"><Users className="h-4 w-4" aria-hidden="true" />Recruiting referrals</TabsTrigger>
-          </TabsList>
-          <TabsContent value="sales" className="mt-5">{board === "sales" ? <SalesBoard window={window} customRange={customRange} when={when} /> : null}</TabsContent>
-          <TabsContent value="recruiting" className="mt-5">{board === "recruiting" ? <RecruitingBoardView kind="recruiting" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
-          <TabsContent value="agency" className="mt-5">{board === "agency" ? <AgencyGrowthBoardView window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
-          <TabsContent value="referrals" className="mt-5">{board === "referrals" ? <RecruitingBoardView kind="referrals" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
+          </TabsList>}
+          <TabsContent value="sales" className="mt-0 sm:mt-5">{board === "sales" ? <SalesBoard window={window} customRange={customRange} when={when} /> : null}</TabsContent>
+          <TabsContent value="recruiting" className="mt-0 sm:mt-5">{board === "recruiting" ? <RecruitingBoardView kind="recruiting" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
+          <TabsContent value="agency" className="mt-0 sm:mt-5">{board === "agency" ? <AgencyGrowthBoardView window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
+          <TabsContent value="referrals" className="mt-0 sm:mt-5">{board === "referrals" ? <RecruitingBoardView kind="referrals" window={window} when={when} customInstants={customInstants} /> : null}</TabsContent>
         </Tabs>
       ) : (
         <SalesBoard window={window} customRange={customRange} when={when} />

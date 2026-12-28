@@ -6,6 +6,7 @@ import {
   BarChart3,
   BookOpen,
   BookOpenCheck,
+  Clapperboard,
   Building2,
   ShieldCheck,
   CalendarDays,
@@ -32,6 +33,7 @@ import {
   Trophy,
   UserPlus,
   Users,
+  Mic,
   WalletCards,
   Milestone,
   Send,
@@ -63,7 +65,7 @@ const LEADERS: AccountMode[] = ["manager", "agency_owner"];
 const RECRUITING: AccountMode[] = ["agent", "manager", "agency_owner", "recruiter", "va", "va_manager"];
 
 /** A per-person permission the database checks, beyond account mode (see useNavGrants). */
-export type AgentCloudNavGrant = "sold_calls";
+export type AgentCloudNavGrant = "sold_calls" | "team_recordings";
 
 export interface AgentCloudNavItem {
   label: string;
@@ -168,8 +170,9 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "My Pipeline", href: "/dashboard/agent-pipeline", icon: FolderKanban, modes: PRODUCERS },
       { label: "Call Center", href: "/dashboard/call-center", icon: ContactRound },
-      // MP-311 pilot: owner-only in the menu until the pilot opens. The page itself admits only users with a dialer seat.
-      { label: "Galaxy Dialer", href: "/dashboard/dialer", icon: PhoneCall, adminOnly: true },
+      // Open to every producer (Sam 12-10: "people can't see dialer"). The page itself admits only users with a dialer seat
+      // and tells a switched-off seat so.
+      { label: "Galaxy Dialer", href: "/dashboard/dialer", icon: PhoneCall, modes: PRODUCERS },
       // One Calendar entry for producers and the owner; recruiting staff have their role-specific entry below.
       { label: "Calendar", href: "/dashboard/calendar", icon: CalendarDays, modes: PRODUCERS },
     ],
@@ -236,6 +239,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // portal; resale ledger stops a lead going out twice. Supersedes the old dialer-only Lead Bundles page,
       // whose /dashboard/lead-bundles URL now redirects here.
       { label: "Lead Manager", href: "/dashboard/lead-manager", icon: Layers, grant: "sold_calls" },
+      { label: "Lead training", href: "/dashboard/lead-training", icon: Layers, grant: "sold_calls" },
       // The leads given to you to work (MP-310 wave 3). Every producer.
       { label: "My Leads", href: "/dashboard/my-leads", icon: Inbox },
       { label: "Finances", href: "/dashboard/finances", icon: WalletCards },
@@ -249,6 +253,11 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     modes: PRODUCERS,
     items: [
       { label: "Training", href: "/dashboard/training/library", icon: BookOpenCheck },
+      { label: "Resources", href: "/dashboard/resources", icon: Clapperboard },
+      // Every dialer call is recorded and transcribed (Sam, 2026-12-09). The database scopes the rows:
+      // own calls; a leader's downline; the owner sees all.
+      { label: "My recordings", href: "/dashboard/recordings", icon: Mic, matchParams: ["view"] },
+      { label: "Team recordings", href: "/dashboard/recordings?view=team", icon: Users, grant: "team_recordings", matchParams: ["view"] },
     ],
   },
 
@@ -277,6 +286,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "Money Inbox", href: "/dashboard/money-inbox", icon: MessageSquareDollar, adminOnly: true, samOnly: true },
       { label: "Launch Board", href: "/dashboard/launch-board", icon: Megaphone, adminOnly: true, samOnly: true }, // camera library: Sam only
+      { label: "Accounts", href: "/dashboard/accounts", icon: IdCard, adminOnly: true },
       { label: "Brand Command", href: "/dashboard/admin/brand-command", icon: Crown, adminOnly: true },
       // Two-carrier daily pull (MP-CARRIER-DAILY): Ethos + Chubb book, chargebacks, and the
       // policies in a carrier portal the site has not recorded. Owner-only (carrier_command() is is_owner()).
@@ -493,6 +503,8 @@ const ROUTE_CRUMBS: Record<string, string[]> = {
   "/dashboard/settings": ["Settings", "Account"],
   "/dashboard/settings/agency": ["Settings", "Agency"],
   "/dashboard/settings/notifications": ["Settings", "Notifications"],
+  // The path ends in "mine", which the title-case fallback printed as the page's name in the phone top bar.
+  "/dashboard/notifications/mine": ["Notifications"],
   "/dashboard/settings/security": ["Settings", "Security"],
   "/dashboard/settings/billing": ["Settings", "Billing"],
   "/dashboard/settings/nova-pro": ["Settings", "Assistant"],
@@ -525,6 +537,9 @@ export function agentCloudBreadcrumb(pathname: string, search = ""): string[] {
   const params = new URLSearchParams(search);
   if (pathname === "/dashboard/team" && params.get("view") === "contracting") {
     return ["Team", "Contracting review"];
+  }
+  if (pathname === "/dashboard/recordings" && params.get("view") === "team") {
+    return ["Learn", "Team recordings"];
   }
   if (pathname === "/dashboard/help" && params.get("tab") === "desk") {
     return ["Support", "Support desk"];
@@ -601,8 +616,10 @@ export function filterAgentCloudNav(entries: AgentCloudNavEntry[], viewer: Agent
   const notDuplicateForOwner = (item: { hideWhenSeesAll?: boolean }) => !(viewer.seesAll && item.hideWhenSeesAll);
   // Every sold_calls destination currently has requireAdmin + allowManagers in App.tsx.
   // A data grant alone cannot admit a plain producer through that route gate.
-  const grantAllows = (item: { grant?: AgentCloudNavGrant }) => !item.grant || viewer.seesAll
-    || (viewer.isManager === true && Boolean(viewer.grants?.has(item.grant)));
+  const grantAllows = (item: { grant?: AgentCloudNavGrant }) => {
+    if (item.grant === "team_recordings") return (viewer.isSam && viewer.seesAll) || viewer.grants?.has(item.grant) === true;
+    return !item.grant || viewer.seesAll || (viewer.isManager === true && Boolean(viewer.grants?.has(item.grant)));
+  };
   return entries
     .filter((entry) => !(!isAgentCloudGroup(entry) && entry.adminOnly && !viewer.seesAll))
     .filter((entry) => isAgentCloudGroup(entry) || (!entry.samOnly || viewer.isSam))

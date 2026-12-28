@@ -288,7 +288,7 @@ export default function SoldCalls() {
       <PageHeader
         eyebrow="My Business"
         title="Sold Calls"
-        subtitle="Every ReadyMode sale and every caller who balked at bank or SSN, with what they said that matters. Call, mark it, resell it."
+        subtitle="Every ReadyMode sale and every caller who balked."
         accent="amber"
       />
 

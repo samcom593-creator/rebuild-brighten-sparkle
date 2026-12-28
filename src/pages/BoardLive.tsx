@@ -38,7 +38,6 @@ export default function BoardLive() {
   const query = useTeamBoard(window);
   const board = query.data ?? null;
   const rows = board?.rows ?? [];
-  const showEstimate = Boolean(board?.incomeBasis) && rows.some((r) => r.estEarnings !== null);
   const leader = rows[0] ?? null;
   const milestone = leader ? nextMilestone(leader.ap) : 0;
   const pct = leader && milestone ? Math.min(100, (leader.ap / milestone) * 100) : 0;
@@ -129,7 +128,7 @@ export default function BoardLive() {
                     >
                       {/* One number sits beside the name at every width; with the income column the two
                           numbers get their own line on phones so neither is squeezed. */}
-                      <div className={cn("flex gap-3", showEstimate ? "flex-col sm:flex-row sm:items-center sm:gap-5" : "flex-row items-center gap-4 sm:gap-5")}>
+                      <div className="flex flex-row items-center gap-4 sm:gap-5">
                         <div className="flex min-w-0 items-center gap-3 sm:flex-1">
                           <span
                             className={cn(
@@ -165,23 +164,11 @@ export default function BoardLive() {
                             </div>
                           </div>
                         </div>
-                        <dl
-                          className={cn(
-                            showEstimate
-                              ? "grid grid-cols-2 gap-2 border-t border-border pt-3 sm:flex sm:shrink-0 sm:items-center sm:gap-8 sm:border-0 sm:pt-0"
-                              : "shrink-0 text-right",
-                          )}
-                        >
+                        <dl className="shrink-0 text-right">
                           <div className="sm:text-right">
                             <dt className="text-[13px] font-semibold text-muted-foreground">Production</dt>
                             <dd className="text-lg font-bold tabular-nums text-foreground sm:text-2xl"><CountUp value={r.ap} format={formatPostedAP} /> <small className="text-xs">AP</small></dd>
                           </div>
-                          {showEstimate ? (
-                            <div className="sm:text-right">
-                              <dt className="text-[13px] font-semibold text-muted-foreground">Est. income</dt>
-                              <dd className="text-lg font-bold tabular-nums text-tone-good sm:text-2xl">{r.estEarnings === null ? "Rate unavailable" : <CountUp value={r.estEarnings} format={formatMoney} />}</dd>
-                            </div>
-                          ) : null}
                         </dl>
                       </div>
                       <ProductionTrack premium={r.ap} leader={leader?.ap ?? 0} />
@@ -194,13 +181,6 @@ export default function BoardLive() {
         ) : null}
       </QueryState>
 
-      {showEstimate && (
-        <p className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
-          {board?.incomeBasis === "contract"
-            ? "Estimated income uses recorded contract rates."
-            : "Estimated income uses 80% of posted annual premium."}
-        </p>
-      )}
     </div>
   );
 }

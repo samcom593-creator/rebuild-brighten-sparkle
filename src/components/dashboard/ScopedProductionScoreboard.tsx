@@ -44,6 +44,7 @@ import { suppressDealCelebrations } from "@/lib/dealCelebrations";
 import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
 import { MonthPaceChart, ProductionMixChart } from "@/components/dashboard/ProductionVisuals";
 import { MoneyMiniTrend } from "@/components/finances/MoneyMiniTrend";
+import { advanceText } from "@/lib/moneyBoard";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -99,6 +100,8 @@ export interface ScoreboardAgentRow {
   seller_pct_provenance: string;
   override_pct_for_viewer: number;
   est_override: number;
+  /** Full first year of the same deals (2026-12-09). Missing on a payload cached before it existed. */
+  est_override_full?: number;
   is_self: boolean;
   first_hop_id: string | null;
   first_hop_name: string | null;
@@ -181,6 +184,7 @@ interface ExternalGapOverride {
   agency_head_pct_provenance: string;
   override_pct: number | null;
   est: number | null;
+  est_full?: number | null;
   basis: string;
 }
 
@@ -212,6 +216,11 @@ export interface ScoreboardData {
     direct: number;
     override: number;
     team_estimated: number;
+    /** Full first year of the same deals; the fields above are the advance. Missing on an older cached payload. */
+    estimated_full?: number;
+    direct_full?: number;
+    override_full?: number;
+    team_estimated_full?: number;
     basis: string;
     external_gap_override: ExternalGapOverride | null;
   };
@@ -424,17 +433,18 @@ export interface ScoreboardDateControl {
 
 /** Canonical first-hop identity keeps separate teams distinct even when their names match. */
 export function groupScoreboardAgents(rows: ScoreboardAgentRow[]) {
-  const groups = new Map<string, { id: string; label: string; rows: ScoreboardAgentRow[]; policies: number; ap: number; est: number }>();
+  const groups = new Map<string, { id: string; label: string; rows: ScoreboardAgentRow[]; policies: number; ap: number; est: number; estFull: number }>();
   for (const row of rows) {
     const vantage = /vantage/i.test(row.agency);
     const firstHop = row.first_hop_name && row.first_hop_id && row.first_hop_id !== row.agent_id && !row.is_self;
     const id = vantage ? "agency:vantage" : firstHop ? `hierarchy:${row.first_hop_id}` : "agency:direct";
     const label = vantage ? "Vantage Financial" : firstHop ? row.first_hop_name! : `${BRAND.shortName} — direct`;
-    const group = groups.get(id) ?? { id, label, rows: [], policies: 0, ap: 0, est: 0 };
+    const group = groups.get(id) ?? { id, label, rows: [], policies: 0, ap: 0, est: 0, estFull: 0 };
     group.rows.push(row);
     group.policies += row.policies;
     group.ap += row.ap;
     group.est += row.est_override;
+    group.estFull += row.est_override_full ?? row.est_override;
     groups.set(id, group);
   }
   return Array.from(groups.values()).sort((a, b) => b.ap - a.ap || a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
@@ -887,18 +897,19 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                 </div>
                 <div className="money-mini mt-2">
                   <p className="money-board__label">Selected dates · your deals plus overrides</p>
-                  <p className="money-mini__number is-gold"><Reveal on={blur.earnings}>{money(data.earnings.estimated)}</Reveal></p>
+                  <p className="money-mini__number is-gold"><Reveal on={blur.earnings}>{money(data.earnings.estimated_full ?? data.earnings.estimated)}</Reveal></p>
+                  {data.earnings.estimated_full !== undefined && <p className="money-advance" data-testid="home-earnings-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.estimated)}</Reveal></p>}
                   <dl className="money-mini__split">
-                    <div><dt>Direct</dt><dd className="is-gold"><Reveal on={blur.earnings}>{money(data.earnings.direct)}</Reveal></dd></div>
-                    <div><dt>Overrides</dt><dd className="is-green"><Reveal on={blur.earnings}>{money(data.earnings.override)}</Reveal></dd></div>
+                    <div><dt>Direct</dt><dd className="is-gold"><Reveal on={blur.earnings}>{money(data.earnings.direct_full ?? data.earnings.direct)}</Reveal>{data.earnings.direct_full !== undefined && <small className="money-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.direct)}</Reveal></small>}</dd></div>
+                    <div><dt>Overrides</dt><dd className="is-green"><Reveal on={blur.earnings}>{money(data.earnings.override_full ?? data.earnings.override)}</Reveal>{data.earnings.override_full !== undefined && <small className="money-advance"><Reveal on={blur.earnings}>{advanceText(data.earnings.override)}</Reveal></small>}</dd></div>
                     {data.earnings.external_gap_override
-                      ? <div><dt>External agency</dt><dd><Reveal on={blur.earnings}>{data.earnings.external_gap_override.est != null && Number.isFinite(data.earnings.external_gap_override.est) ? money(data.earnings.external_gap_override.est) : "—"}</Reveal></dd></div>
+                      ? <div><dt>External agency</dt><dd><Reveal on={blur.earnings}>{(() => { const g = data.earnings.external_gap_override; const v = g.est_full ?? g.est; return v != null && Number.isFinite(v) ? money(v) : "—"; })()}</Reveal></dd></div>
                       : <div><dt>Deals / overrides %</dt><dd>{data.earnings.estimated > 0 ? `${Math.round((data.earnings.direct / data.earnings.estimated) * 100)} / ${Math.round((data.earnings.override / data.earnings.estimated) * 100)}` : "—"}</dd></div>}
                   </dl>
                   <MoneyMiniTrend hidden={blur.earnings} />
                 </div>
                 <FinePrint>
-                  <p>Estimated gross commission, not paid cash. Direct is your own policies; overrides are layered through your first hop.</p>
+                  <p>Estimated gross commission, not paid cash. The big figure is the full first year of these deals; the small Advance line is what they pay up front. Direct is your own policies; overrides are layered through your first hop.</p>
                   <p>{data.earnings.basis}</p>
                 </FinePrint>
                 {unknownLevels > 0 && (
@@ -1000,7 +1011,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                         </div>
                         <div className="who-sold__figures">
                           {showGroupSubtotals && <p className="who-sold__team-ap">{money(group.ap)}</p>}
-                          <p className="who-sold__meta">Est. override {money(group.est)}</p>
+                          <p className="who-sold__meta">Est. override {money(group.estFull)}<span className="money-advance block">{advanceText(group.est)}</span></p>
                         </div>
                         <button type="button" className="who-sold__toggle" aria-expanded={!collapsed}
                           aria-label={`${collapsed ? "Show" : "Hide"} producers, group ${groupIndex + 1}`} onClick={toggle}>
@@ -1020,7 +1031,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
                               <p className="who-sold__meta">{policies(row.policies)}{row.assists ? ` · ${row.assists} assisted` : ""}{row.last_sale_date ? ` · last sale ${saleDay(row.last_sale_date, businessToday)}` : ""}</p>
                             </div>
                             <span className="who-sold__bar" aria-hidden="true"><span style={{ width: `${row.ap > 0 ? Math.max(row.ap / whoSoldTop * 100, 1.5) : 0}%` }} /></span>
-                            <p className="who-sold__override"><span>Est. override</span>{money(row.est_override)}</p>
+                            <p className="who-sold__override"><span>Est. override</span>{money(row.est_override_full ?? row.est_override)}<small className="money-advance block">{advanceText(row.est_override)}</small></p>
                             <p className="who-sold__ap">{money(row.ap)}</p>
                           </li>
                         ))}
@@ -1037,7 +1048,7 @@ export function ScopedProductionScoreboard({ control }: { control?: ScoreboardDa
         {data?.has_producer_profile && (
           <div className="flex flex-col gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Team estimated gross commission: <strong className="font-semibold text-foreground"><Reveal on={blur.earnings}>{money(data.earnings.team_estimated)}</Reveal></strong>
+              Team estimated gross commission: <strong className="font-semibold text-foreground"><Reveal on={blur.earnings}>{money(data.earnings.team_estimated_full ?? data.earnings.team_estimated)}</Reveal></strong>{data.earnings.team_estimated_full !== undefined && <> <Reveal on={blur.earnings}>({advanceText(data.earnings.team_estimated).toLowerCase()})</Reveal></>}
             </span>
             <Link className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" to="/dashboard/finances">
               Commission breakdown <ArrowRight className="h-3.5 w-3.5" />

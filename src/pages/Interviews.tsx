@@ -26,7 +26,7 @@ import { RecruitingCommandHero } from "@/components/recruiting/RecruitingCommand
 import { PromoteApplicantButton } from "@/components/applicants/PromoteApplicantButton";
 import { phoneHref, smsHref, contactLinkProps } from "@/lib/phone";
 import { instagramProfileLink } from "@/lib/instagram";
-import { promoteApplicationToAgent } from "@/lib/hireToOnboarding";
+import { confirmHireStart, nextPhoenixMonday, promoteApplicationToAgent } from "@/lib/hireToOnboarding";
 import { resolveBrand } from "@/config/brand";
 import { publicShareUrl } from "@/lib/recruitLinks";
 import { HireLaunchBoard } from "@/components/hires/HireLaunchBoard";
@@ -40,7 +40,7 @@ const BRAND = resolveBrand();
 type InterviewAction =
   | "confirm" | "qualified" | "follow_up" | "hire" | "not_hired"
   | "unqualified" | "no_show" | "reschedule" | "cancel" | "reopen";
-type PendingAction = InterviewAction | "promote";
+type PendingAction = InterviewAction | "promote" | "hire_monday";
 type Applicant = {
   id: string; name: string | null; phone: string | null; email: string | null;
   instagram: string | null; company: string | null; appointment_at: string | null;
@@ -96,7 +96,7 @@ const STAGE_META: Record<string, { label: string }> = {
 };
 const OPEN = ["appointment_set", "confirmed", "rescheduled", "no_show", "interview_complete"];
 const LEGAL_BY_STAGE: Record<string, InterviewAction[]> = {
-  appointment_set: ["confirm", "no_show", "reschedule", "cancel"],
+  appointment_set: ["confirm", "no_show", "reschedule", "cancel", "hire"],
   confirmed: ["qualified", "follow_up", "hire", "not_hired", "unqualified", "no_show", "reschedule"],
   rescheduled: ["confirm", "qualified", "follow_up", "hire", "not_hired", "unqualified", "no_show", "cancel"],
   interview_complete: ["hire", "not_hired", "follow_up", "unqualified"],
@@ -112,6 +112,7 @@ const ACTION_LABEL: Record<InterviewAction, string> = {
 const PENDING_ACTION_LABEL: Record<PendingAction, string> = {
   ...ACTION_LABEL,
   promote: "Start onboarding",
+  hire_monday: "Hired and starting Monday",
 };
 
 function initials(name: string | null) {
@@ -141,7 +142,9 @@ function availableActions(row: Applicant, role: ActorRole | undefined) {
   // A terminal hire without an application cannot create the canonical agent
   // account. Keep the interview actionable, but never offer a half-hire that
   // strands onboarding. Staff can repair the identity/application link first.
-  const actions = (LEGAL_BY_STAGE[row.stage] ?? []).filter((action) => action !== "hire" || Boolean(row.application_id));
+  const appointmentHeld = row.appointment_at && Date.parse(row.appointment_at) <= Date.now();
+  const canHire = row.application_id && (row.stage !== "appointment_set" || appointmentHeld);
+  const actions = (LEGAL_BY_STAGE[row.stage] ?? []).filter((action) => action !== "hire" || canHire);
   return role === "va" ? actions.filter((action) => VA_ACTIONS.has(action)) : actions;
 }
 
@@ -375,7 +378,7 @@ export default function Interviews() {
     window.history.replaceState(null, "", url.toString());
   };
 
-  const chooseAction = (row: Applicant, action: InterviewAction) => {
+  const chooseAction = (row: Applicant, action: Exclude<PendingAction, "promote">) => {
     setPending({ row, action });
     setAppointmentAt("");
     setReason("");
@@ -397,6 +400,19 @@ export default function Interviews() {
         const hire = await promoteApplicationToAgent(selected.row.application_id, { npn: hireNpn });
         if (hire.partial) toast.warning(hire.message);
         else toast.success("Agent account created · onboarding started");
+        setPending(null);
+        await pipeline.refetch();
+        return;
+      }
+      if (selected.action === "hire_monday") {
+        if (!selected.row.application_id) throw new Error("Link the application before hiring.");
+        const startDate = nextPhoenixMonday();
+        const hire = await promoteApplicationToAgent(selected.row.application_id, { npn: hireNpn, startDate });
+        await confirmHireStart(hire.agentId, startDate);
+        const result = await invokeAction(selected.row, "hire", "", "");
+        if (hire.partial) toast.warning(hire.message);
+        if (result.receipt.warning) toast.warning(result.receipt.warning);
+        toast.success(`Hired · starts ${startDate}`);
         setPending(null);
         await pipeline.refetch();
         return;
@@ -672,26 +688,26 @@ export default function Interviews() {
       />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
-      <aside aria-label="Interview tools" className="order-1 space-y-4 xl:order-2 xl:sticky xl:top-4">
+      <aside aria-label="Interview tools" className="order-1 min-w-0 space-y-4 xl:order-2 xl:sticky xl:top-4">
       {priorityCandidate && tab !== "hired" && tab !== "onboarding" && (
-        <section aria-labelledby="priority-candidate" className="overflow-hidden rounded-2xl border border-[#C9A961]/35 bg-card text-foreground dark:bg-[#0A0A0A] dark:text-white shadow-[0_20px_55px_rgba(0,0,0,0.2)]">
+        <section aria-labelledby="priority-candidate" className="overflow-hidden rounded-2xl border border-primary/35 bg-card text-foreground dark:bg-[#0A0A0A] dark:text-white shadow-[0_20px_55px_rgba(0,0,0,0.2)]">
           <div className="p-5">
             <div className="flex items-center justify-between gap-3">
-              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#C9A961]"><Zap className="h-3.5 w-3.5 fill-[#C9A961]" /> Work next</p>
+              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-primary"><Zap className="h-3.5 w-3.5 fill-primary" /> Work next</p>
               {priorityPool.length > 1 && <div className="flex items-center gap-1"><span className="mr-1 text-[11px] text-white/35">{safeFocusIndex + 1}/{priorityPool.length}</span><Button size="icon" variant="ghost" className="h-8 w-8 text-foreground hover:bg-white/10 hover:text-white" aria-label="Previous priority candidate" onClick={() => setFocusIndex((safeFocusIndex - 1 + priorityPool.length) % priorityPool.length)}><ArrowLeft className="h-4 w-4" /></Button><Button size="icon" variant="ghost" className="h-8 w-8 text-foreground hover:bg-white/10 hover:text-white" aria-label="Next priority candidate" onClick={() => setFocusIndex((safeFocusIndex + 1) % priorityPool.length)}><ArrowRight className="h-4 w-4" /></Button></div>}
             </div>
             <div className="mt-4 flex min-w-0 items-center gap-3">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#C9A961]/30 bg-[#C9A961]/10 text-base font-black text-[#C9A961]">{initials(priorityCandidate.name)}</span>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/30 bg-primary/10 text-base font-black text-primary">{initials(priorityCandidate.name)}</span>
               <div className="min-w-0"><h2 id="priority-candidate" className="truncate text-lg font-black">{priorityCandidate.name || "Unnamed candidate"}</h2><p className="mt-0.5 truncate text-xs text-white/45">{priorityCandidate.phone || priorityCandidate.email || "Contact details missing"}</p></div>
             </div>
             <div className="mt-4 rounded-xl border border-border bg-white/[0.04] p-3">
               <p className="text-xs font-bold">{statusOf(priorityCandidate, now).label}</p><p className="mt-0.5 text-[12px] text-white/45">{statusOf(priorityCandidate, now).timing}</p>
               <div className="mt-3 grid grid-cols-4 gap-1" aria-label={`Interview progress: ${INTERVIEW_RAIL[interviewRailStep(priorityCandidate)]}`}>
-                {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1 rounded-full ${index <= interviewRailStep(priorityCandidate) ? "bg-[#C9A961]" : "bg-foreground/10"}`} /><p className={`mt-1 truncate text-[8px] font-bold uppercase ${index <= interviewRailStep(priorityCandidate) ? "text-foreground/65" : "text-foreground/20"}`}>{label}</p></div>)}
+                {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1 rounded-full ${index <= interviewRailStep(priorityCandidate) ? "bg-primary" : "bg-foreground/10"}`} /><p className={`mt-1 truncate text-[8px] font-bold uppercase ${index <= interviewRailStep(priorityCandidate) ? "text-foreground/65" : "text-foreground/20"}`}>{label}</p></div>)}
               </div>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              {phoneHref(priorityCandidate.phone) && <Button asChild className="h-11 bg-[#C9A961] font-bold text-black hover:bg-[#C9A961]/90"><a href={phoneHref(priorityCandidate.phone)!} {...contactLinkProps(phoneHref(priorityCandidate.phone))}><Phone className="h-4 w-4" /> Call</a></Button>}
+              {phoneHref(priorityCandidate.phone) && <Button asChild className="h-11 bg-primary font-bold text-primary-foreground hover:bg-primary/90"><a href={phoneHref(priorityCandidate.phone)!} {...contactLinkProps(phoneHref(priorityCandidate.phone))}><Phone className="h-4 w-4" /> Call</a></Button>}
               {smsHref(priorityCandidate.phone) && <Button asChild variant="outline" className="h-11 border-border bg-foreground/5 text-foreground hover:bg-white/10 hover:text-white"><a href={smsHref(priorityCandidate.phone)!} {...contactLinkProps(smsHref(priorityCandidate.phone))}><MessageSquare className="h-4 w-4" /> Text</a></Button>}
               {availableActions(priorityCandidate, pipeline.data?.role).length > 0 && <Button className="col-span-2 h-11 bg-card font-bold text-foreground hover:bg-white/90" onClick={() => chooseAction(priorityCandidate, availableActions(priorityCandidate, pipeline.data?.role)[0])}>{ACTION_LABEL[availableActions(priorityCandidate, pipeline.data?.role)[0]]} <ArrowRight className="h-4 w-4" /></Button>}
             </div>
@@ -806,8 +822,8 @@ export default function Interviews() {
                     && (LEGAL_BY_STAGE[row.stage] ?? []).includes("hire");
                   const railStep = interviewRailStep(row);
                   return (
-                    <article key={row.id} className={`group overflow-hidden rounded-2xl border bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-xl ${group.danger ? "border-destructive/25 hover:border-destructive/45" : "border-border/80 hover:border-[#C9A961]/35"}`}>
-                      <div className={`h-1 ${group.danger ? "bg-gradient-to-r from-destructive via-destructive/60 to-transparent" : "bg-gradient-to-r from-[#C9A961] via-[#C9A961]/70 to-transparent"}`} />
+                    <article key={row.id} className={`group overflow-hidden rounded-2xl border bg-card shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-xl ${group.danger ? "border-destructive/25 hover:border-destructive/45" : "border-border/80 hover:border-primary/35"}`}>
+                      <div className={`h-1 ${group.danger ? "bg-gradient-to-r from-destructive via-destructive/60 to-transparent" : "bg-gradient-to-r from-primary via-primary/70 to-transparent"}`} />
                       <div className="p-4 sm:p-5">
                       <div className="flex min-w-0 items-start gap-3">
                         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-sm font-black ${group.danger ? "border-destructive/20 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/10 text-primary"}`}>{initials(row.name)}</span>
@@ -830,7 +846,7 @@ export default function Interviews() {
                       <div className="mt-4 rounded-xl border border-border/70 bg-muted/20 p-3">
                         <div className="flex items-center justify-between gap-3"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Current mission</p><p className={`text-xs font-bold ${status.tone}`}>{status.timing}</p></div>
                         <div className="mt-3 grid grid-cols-4 gap-1.5" aria-label={`Interview progress: ${INTERVIEW_RAIL[railStep]}`}>
-                          {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1.5 rounded-full ${index <= railStep ? group.danger ? "bg-destructive" : "bg-[#C9A961]" : "bg-muted"}`} /><p className={`mt-1.5 truncate text-[10px] font-bold uppercase tracking-wide ${index <= railStep ? "text-foreground" : "text-muted-foreground/55"}`}>{label}</p></div>)}
+                          {INTERVIEW_RAIL.map((label, index) => <div key={label}><div className={`h-1.5 rounded-full ${index <= railStep ? group.danger ? "bg-destructive" : "bg-primary" : "bg-muted"}`} /><p className={`mt-1.5 truncate text-[10px] font-bold uppercase tracking-wide ${index <= railStep ? "text-foreground" : "text-muted-foreground/55"}`}>{label}</p></div>)}
                         </div>
                       </div>
 
@@ -851,6 +867,7 @@ export default function Interviews() {
                             <DropdownMenuTrigger asChild><Button className="h-11 min-w-[138px] gap-1.5 font-bold sm:h-9">{actionPrompt(row)} <ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {actions.map((action) => <DropdownMenuItem key={action} onSelect={() => chooseAction(row, action)}>{ACTION_LABEL[action]}</DropdownMenuItem>)}
+                              {actions.includes("hire") && <DropdownMenuItem onSelect={() => chooseAction(row, "hire_monday")}>{PENDING_ACTION_LABEL.hire_monday}</DropdownMenuItem>}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         ) : null}
@@ -885,12 +902,12 @@ export default function Interviews() {
           </DialogHeader>
           {pending?.action === "reschedule" && <div className="space-y-2"><Label htmlFor="interview-reschedule-at">New appointment time</Label><Input id="interview-reschedule-at" type="datetime-local" min={format(new Date(), "yyyy-MM-dd'T'HH:mm")} value={appointmentAt} onChange={(event) => setAppointmentAt(event.target.value)} /></div>}
           {pending?.action === "unqualified" && <div className="space-y-2"><Label htmlFor="interview-unqualified-reason">Reason</Label><Textarea id="interview-unqualified-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why this candidate is not qualified" /></div>}
-          {(pending?.action === "hire" || pending?.action === "promote") && <div className="space-y-3 rounded-lg border border-success/30 bg-success/5 p-3 text-sm"><div><p className="flex items-center gap-2 font-semibold text-success"><UserCheck className="h-4 w-4" /> {pending.action === "hire" ? "Hire and start onboarding" : "Start onboarding"}</p><p className="mt-1 text-muted-foreground">Saving creates the agent account and automatically starts the correct contracting or licensing path.</p></div>{pending.row.application_license_status === "licensed" && <div className="space-y-1.5"><Label htmlFor="interview-hire-npn">NPN *</Label><Input id="interview-hire-npn" inputMode="numeric" maxLength={10} value={hireNpn} onChange={(event) => setHireNpn(event.target.value.replace(/\D+/g, "").slice(0, 10))} placeholder="5–10 digit NPN" /><p className="text-xs text-muted-foreground">Format is checked here; registry verification remains a separate NIPR receipt.</p></div>}</div>}
+          {(pending?.action === "hire" || pending?.action === "promote" || pending?.action === "hire_monday") && <div className="space-y-3 rounded-lg border border-success/30 bg-success/5 p-3 text-sm"><div><p className="flex items-center gap-2 font-semibold text-success"><UserCheck className="h-4 w-4" /> {pending.action === "hire_monday" ? `Confirmed start · ${nextPhoenixMonday()}` : pending.action === "hire" ? "Hire and start onboarding" : "Start onboarding"}</p><p className="mt-1 text-muted-foreground">Saving creates the agent account and automatically starts the correct contracting or licensing path.</p></div>{pending.row.application_license_status === "licensed" && <div className="space-y-1.5"><Label htmlFor="interview-hire-npn">NPN *</Label><Input id="interview-hire-npn" inputMode="numeric" maxLength={10} value={hireNpn} onChange={(event) => setHireNpn(event.target.value.replace(/\D+/g, "").slice(0, 10))} placeholder="5–10 digit NPN" /><p className="text-xs text-muted-foreground">Format is checked here; registry verification remains a separate NIPR receipt.</p></div>}</div>}
           {pending?.action === "not_hired" && <p className="flex items-center gap-2 text-sm text-muted-foreground"><UserX className="h-4 w-4" /> The candidate remains in history and can be reopened.</p>}
           {pending?.action === "reopen" && <p className="flex items-center gap-2 text-sm text-muted-foreground"><RotateCcw className="h-4 w-4" /> This returns the interview to Confirmed with its outcome pending.</p>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)} disabled={saving}>Cancel</Button>
-            <Button onClick={() => void saveAction()} disabled={saving || (pending?.action === "reschedule" && (!appointmentAt || new Date(appointmentAt).getTime() <= Date.now())) || (pending?.action === "unqualified" && !reason.trim()) || ((pending?.action === "hire" || pending?.action === "promote") && pending.row.application_license_status === "licensed" && !/^\d{5,10}$/.test(hireNpn))}>
+            <Button onClick={() => void saveAction()} disabled={saving || (pending?.action === "reschedule" && (!appointmentAt || new Date(appointmentAt).getTime() <= Date.now())) || (pending?.action === "unqualified" && !reason.trim()) || ((pending?.action === "hire" || pending?.action === "promote" || pending?.action === "hire_monday") && pending.row.application_license_status === "licensed" && !/^\d{5,10}$/.test(hireNpn))}>
               {saving ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />} Save with receipt
             </Button>
           </DialogFooter>

@@ -6,16 +6,50 @@ import { toast } from "@/shared/ui/lazyToast";
 // used inside the error-handler path (logClientError). Lazy-loading at the
 // error site means vendor-supabase no longer gets preloaded via this edge.
 
+function httpStatus(error: unknown) {
+  const e = error as { status?: unknown; statusCode?: unknown } | null;
+  return e?.status ?? e?.statusCode;
+}
+
+// The server message can contain policy details or database diagnostics.
+// Give the operator a safe next step even if the write outcome is uncertain.
+function actionGuidance(error: unknown): string {
+  switch (httpStatus(error)) {
+    case 401: return "Sign in again, then check whether the change was saved.";
+    case 403: return "Your account does not have access to this action. Contact your manager.";
+    case 409: return "Refresh the record and check for changes before trying again.";
+    case 429: return "Wait a moment, then check the record before trying again.";
+    default: return "We couldn’t confirm the change. Check the record before trying again.";
+  }
+}
+
 /**
- * Smart retry: never retry on 4xx (client errors), retry up to 2x on 5xx/network.
+ * Smart retry: skip 4xx except rate limits, retry up to 2x on 5xx/network.
  */
 function smartRetry(failureCount: number, error: unknown): boolean {
   if (failureCount >= 2) return false;
-  const status = (error as any)?.status ?? (error as any)?.statusCode;
+  const status = httpStatus(error);
   // 429 (rate-limited) is transient — retry it instead of blanking a KPI.
   if (status === 429) return true;
   if (typeof status === "number" && status >= 400 && status < 500) return false;
   return true;
+}
+
+/**
+ * Normal answers from the server, not failures. The lead-pause guard and the
+ * lead-drop preview both answer with a raised message the UI already shows, so
+ * logging them to function_errors only buries real errors. Matched on the
+ * stable start of the message (after an optional "<code> | " prefix that the
+ * plain-object serializer adds), never on the tail, which has varied.
+ */
+const EXPECTED_REFUSAL_PREFIXES = [
+  "Your leads are paused",
+  "No assignable leads remain",
+];
+
+export function isExpectedRefusal(message: string): boolean {
+  const body = message.replace(/^[A-Za-z0-9_]{1,12} \| /, "").trimStart();
+  return EXPECTED_REFUSAL_PREFIXES.some((prefix) => body.startsWith(prefix));
 }
 
 /**
@@ -35,6 +69,7 @@ async function logClientError(scope: "query" | "mutation", key: string, error: u
           if (parts.length) return parts.join(" | ").slice(0, 500);
           try { return JSON.stringify(error).slice(0, 500); } catch { return String(error); }
         })();
+    if (isExpectedRefusal(message)) return;
     const stack = error instanceof Error ? error.stack : undefined;
     const { supabase } = await import("@/integrations/supabase/client");
     // function_errors is not anon-writable (RLS). On public pages (hall-of-fame,
@@ -102,8 +137,7 @@ export const queryClient = new QueryClient({
       void logClientError("mutation", key, error);
       // Global toast unless the mutation opts out via meta.silent
       if (!mutation.meta?.silent) {
-        const message = error instanceof Error ? error.message : "Something went wrong";
-        toast.error("Action failed", { description: message });
+        toast.error("Action failed", { description: actionGuidance(error) });
       }
     },
   }),

@@ -40,6 +40,7 @@ const SessionWarningDialog = React.lazy(() =>
   })),
 );
 import { setTelemetryUser, track } from "@/shared/telemetry/track";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 interface Profile {
   id: string;
@@ -120,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isCurrentUserRequest = useCallback((userId: string | null, generation: number) =>
     currentUserIdRef.current === userId && requestGenerationRef.current === generation, []);
 
-  const fetchProfile = useCallback(async (userId: string, authEmail?: string, generation = requestGenerationRef.current) => {
+  const fetchProfile = useCallback(async (userId: string, generation = requestGenerationRef.current) => {
     const supabase = await getSupabase();
     if (!isCurrentUserRequest(userId, generation)) return;
     const { data } = await supabase
@@ -130,24 +131,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .maybeSingle();
     if (!isCurrentUserRequest(userId, generation)) return;
 
-    if (data && authEmail && data.email !== authEmail) {
-      if (import.meta.env.DEV) console.log("Syncing profile email with auth email:", authEmail);
-      await supabase
-        .from("profiles")
-        .update({ email: authEmail })
-        .eq("user_id", userId);
-      if (!isCurrentUserRequest(userId, generation)) return;
-
-      const { data: updatedData } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (isCurrentUserRequest(userId, generation)) setProfile(updatedData);
-    } else {
-      setProfile(data);
-    }
+    // Auth owns email synchronization. A cached session can still carry the
+    // old address after confirmation on another device.
+    setProfile(data);
   }, [isCurrentUserRequest]);
 
   const fetchAccess = useCallback(async (userId: string, generation = requestGenerationRef.current) => {
@@ -298,7 +284,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       lastFetchedUserId.current = newUserId;
 
       // Profile fields can fill in after the access checks have opened the workspace.
-      void fetchProfile(newUserId, newSession!.user.email, generation).catch(() => {
+      void fetchProfile(newUserId, generation).catch(() => {
         if (isCurrentUserRequest(newUserId, generation)) console.warn("Profile could not be loaded.");
       });
       await fetchAccess(newUserId, generation);
@@ -594,17 +580,23 @@ function IdleSessionGate({ enabled, onTimeout, onSignOut }: {
   // actually needs to be shown. open=false on radix AlertDialog still mounts
   // and ships JS — gating on showWarning fully defers the chunk.
   if (!showWarning) return null;
+  // Contained: this gate sits above the whole app, so a dialog that fails to load would take every page
+  // and a live dialer call down with it. Moving the mouse still keeps the session.
   return React.createElement(
-    React.Suspense,
-    { fallback: null },
-    React.createElement(SessionWarningDialog, {
-      open: true,
-      secondsRemaining,
-      onStay: extendSession,
-      onSignOut: () => {
-        void onSignOut();
-      },
-    }),
+    ErrorBoundary,
+    { silent: true },
+    React.createElement(
+      React.Suspense,
+      { fallback: null },
+      React.createElement(SessionWarningDialog, {
+        open: true,
+        secondsRemaining,
+        onStay: extendSession,
+        onSignOut: () => {
+          void onSignOut();
+        },
+      }),
+    ),
   );
 }
 

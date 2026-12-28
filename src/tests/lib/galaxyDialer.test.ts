@@ -5,6 +5,17 @@ import {
   CALL_OUTCOMES, DIALER_AGENT_URL, DIALER_API_URL, DIALER_FRAME_ALLOW, DIALER_ORIGIN, PENDING_MS, callView, campaignLabel, dialerCommandFields,
   dialerDateTime, dialerLoginFields, fillScript, formatCallClock, leadAge, leadName, plainAlert, postDialerLogin, scriptForScreen, sendDialerCommand, spokenName,
   type DialerState, type DialerStatus,
+  campaignStanding,
+  campaignStates,
+  dropUntypedCampaigns,
+  countAge,
+  leadsNote,
+  noRealLeads,
+  seatNow,
+  talkToday,
+} from "@/lib/galaxyDialer";
+import {
+  approvedScriptSteps, birthDateIso, birthDateLabel, heardObjections, leadHistoryLine, leadLocalTime, dialerStateName, leadTypeLabel, objectionLabel, objectionsForStep, pastObjections, scriptSteps,
 } from "@/lib/galaxyDialer";
 
 describe("galaxyDialer", () => {
@@ -14,6 +25,11 @@ describe("galaxyDialer", () => {
     expect(campaignLabel("GXAZ")).toBe("Arizona");
     expect(campaignLabel("GXSC")).toBe("South Carolina");
     expect(campaignLabel("GXTEST")).toBe("Test line");
+    expect(campaignLabel("GXTXVET")).toBe("Texas · Veterans");
+    expect(campaignLabel("GXTXZZZ")).toBe("Texas");
+    expect(campaignLabel("GXQQ")).toBe("GXQQ");
+    expect(dropUntypedCampaigns(["GXTX", "GXTXVET", "GXFL", "GXTEST"])).toEqual(["GXTXVET", "GXFL", "GXTEST"]);
+    expect(campaignStates(["GXTXVET", "GXTXFEX", "GXFL", "GXTEST"])).toEqual(["TX", "FL"]);
     expect(campaignLabel("OTHER")).toBe("OTHER");
   });
 
@@ -41,7 +57,7 @@ describe("galaxyDialer", () => {
     const policies = vercel.headers.flatMap((h) => h.headers).filter((h) => h.key === "Permissions-Policy").map((h) => h.value);
     expect(policies.length).toBeGreaterThan(0);
     for (const value of policies) expect(value).toMatch(new RegExp(`microphone=\\(self "${DIALER_ORIGIN.replace(/[.]/g, "\\.")}"\\)`));
-    expect(DIALER_FRAME_ALLOW).toBe(`microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}`);
+    expect(DIALER_FRAME_ALLOW).toBe(`microphone ${DIALER_ORIGIN}; autoplay ${DIALER_ORIGIN}; speaker-selection ${DIALER_ORIGIN}`);
   });
 
   describe("call screen", () => {
@@ -95,6 +111,8 @@ describe("galaxyDialer", () => {
       const me = { login: "a1", pass: "secret-pass" };
       expect(dialerCommandFields(me, { fn: "resume" })).toEqual({ source: "galaxy", user: "a1", pass: "secret-pass", agent_user: "a1", function: "external_pause", value: "RESUME" });
       expect(dialerCommandFields(me, { fn: "pause" }).value).toBe("PAUSE");
+      // Galaxy phone: the dialer rings the agent's own phone into their session only when asked.
+      expect(dialerCommandFields(me, { fn: "ring_phone" })).toMatchObject({ agent_user: "a1", function: "call_agent", value: "CALL" });
       expect(dialerCommandFields(me, { fn: "hangup" })).toMatchObject({ function: "external_hangup", value: "1" });
       expect(dialerCommandFields(me, { fn: "logout" })).toMatchObject({ function: "logout", value: "LOGOUT" });
       expect(dialerCommandFields(me, { fn: "outcome", code: "NI" })).toMatchObject({ function: "external_status", value: "NI" });
@@ -104,8 +122,13 @@ describe("galaxyDialer", () => {
     });
 
     it("sends a call back with its time in the dialer's own format, for this agent only", () => {
-      const when = new Date(2026, 11, 10, 14, 30, 45);
+      // 19:30:45 UTC = 2:30 PM Eastern, the dialer's clock, whatever zone the agent's browser is in.
+      const when = new Date(Date.UTC(2026, 11, 10, 19, 30, 45));
       expect(dialerDateTime(when)).toBe("2026-12-10+14:30:00");
+      // 12-11: an Arizona agent's 1 PM call-back (8 PM UTC) is 3 PM on the dialer, not 1 PM (two hours early).
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 11, 20, 0, 0)))).toBe("2026-12-11+15:00:00");
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 12, 4, 59, 0)))).toBe("2026-12-11+23:59:00");
+      expect(dialerDateTime(new Date(Date.UTC(2026, 11, 12, 5, 0, 0)))).toBe("2026-12-12+00:00:00");
       expect(dialerCommandFields({ login: "a1", pass: "p" }, { fn: "outcome", code: "CALLBK", callbackAt: when, note: "after lunch" })).toMatchObject({
         function: "external_status", value: "CALLBK", callback_datetime: "2026-12-10+14:30:00", callback_type: "USERONLY", callback_comments: "after lunch",
       });
@@ -191,4 +214,156 @@ describe("galaxyDialer", () => {
       expect(plainAlert("Something new")).toBe("Something new");
     });
   });
+});
+
+describe("galaxyDialer lead card and script steps", () => {
+  const body = "VET SCRIPT\nSource: a doc\n\n═══ INTRO ═══\nHey [Client Name],\nthis is (Agent name).\n\n═══ SOCIAL (stay slow and calm) ═══\nWhat is your Social?\n\n═══ GETTING BANK ═══\nWhich bank?\n\n═══ REFERRAL GENERATION — BUILD YOUR BOOK ═══\nWho else?";
+  const objections = [
+    { id: "a", title: "Objection — I need to talk to my spouse", body: "x", tags: ["objection", "step:carrier", "step:bank", "heard:spouse", "heard:my wife"] },
+    { id: "b", title: "Objection — Why do you need my Social?", body: "y", tags: ["step:social", "heard:social"] },
+    { id: "c", title: "Objection — untagged", body: "z", tags: null },
+  ];
+
+  it("cuts the script at its section lines", () => {
+    const steps = scriptSteps(body);
+    expect(steps.map((s) => s.short)).toEqual(["Intro", "Social", "Getting bank", "Referral generation"]);
+    expect(steps[1].title).toBe("Social (stay slow and calm)");
+    expect(steps[3].title).toBe("Referral generation: build your book");
+    expect(steps[0].text).toContain("Hey [Client Name]");
+    expect(steps.every((s) => !s.text.includes("═"))).toBe(true);
+    expect(new Set(steps.map((s) => s.key)).size).toBe(4);
+    expect(scriptSteps("Just one block of words.")).toEqual([{ key: "script", short: "Script", title: "Script", text: "Just one block of words." }]);
+  });
+
+  it("shows each step its own pushback", () => {
+    const steps = scriptSteps(body);
+    expect(objectionsForStep(steps[1], objections).map((o) => o.id)).toEqual(["b"]);
+    expect(objectionsForStep(steps[2], objections).map((o) => o.id)).toEqual(["a"]);
+    expect(objectionsForStep(steps[0], objections)).toEqual([]);
+    expect(objectionsForStep(null, objections)).toEqual([]);
+    expect(objectionLabel(objections[0].title)).toBe("I need to talk to my spouse");
+  });
+
+  it("spots an objection in the agent's notes by whole words", () => {
+    expect(heardObjections("wants to ask my wife first", objections).map((o) => o.id)).toEqual(["a"]);
+    expect(heardObjections("Spouse. Also won't give SOCIAL", objections).map((o) => o.id)).toEqual(["a", "b"]);
+    expect(heardObjections("socialite, responsible", objections)).toEqual([]);
+    expect(heardObjections("", objections)).toEqual([]);
+  });
+
+  it("tells the agent what time it is for the lead", () => {
+    const at = new Date("2026-12-09T19:00:00Z");
+    expect(leadLocalTime("AZ", at)).toBe("12:00 PM");
+    expect(dialerStateName(" hi ")).toBe("Hawaii");
+    expect(leadLocalTime("HI", new Date("2026-12-13T23:00:00Z"))).toBe("1:00 PM");
+    expect(leadLocalTime("oh", at)).toBe("2:00 PM");
+    expect(leadLocalTime("ZZ", at)).toBeNull();
+    expect(leadLocalTime(null, at)).toBeNull();
+  });
+
+  it("reads birth dates the way lead files write them", () => {
+    expect(birthDateIso("1959-03-04")).toBe("1959-03-04");
+    expect(birthDateIso("3/4/1959")).toBe("1959-03-04");
+    expect(birthDateIso("03-04-1959")).toBe("1959-03-04");
+    expect(birthDateIso("unknown")).toBeNull();
+    expect(birthDateLabel("1959-03-04")).toBe("Mar 4, 1959");
+    expect(birthDateLabel(null)).toBeNull();
+  });
+
+  it("names the kind of lead in plain words", () => {
+    expect(leadTypeLabel("Veterans-B")).toBe("Veteran");
+    expect(leadTypeLabel("A-List vets, 50–81")).toBe("Veteran");
+    expect(leadTypeLabel("FEX-A")).toBe("Final expense");
+    expect(leadTypeLabel("Mortgage")).toBe("Mortgage protection");
+    expect(leadTypeLabel("Policyholders-OutBook")).toBe("Existing policyholder");
+    expect(leadTypeLabel("General-C")).toBe("General");
+    expect(leadTypeLabel("")).toBeNull();
+  });
+
+  it("sums up earlier calls on the number", () => {
+    expect(leadHistoryLine(null)).toEqual({ head: "First call", detail: "No earlier calls on this number", flag: null });
+    expect(leadHistoryLine({ history: { calls: 3, last_at: "2026-11-30T18:00:00Z", last_result: "Not Available" }, galaxy: { calls: 1, last_at: "2026-12-09T20:00:00Z", last_result: "NI" } }))
+      .toEqual({ head: "Called 4 times before", detail: "Last Dec 9 · not interested", flag: null });
+    expect(leadHistoryLine({ history: { calls: 1, last_at: "2026-11-30T18:00:00Z", last_result: "&rArr; Appointments" } }))
+      .toEqual({ head: "Called 1 time before", detail: "Last Nov 30 · appointments", flag: null });
+  });
+
+  it("warns when the person asked not to be called, or already bought", () => {
+    const dnc = leadHistoryLine({ history: { calls: 2, last_at: "2026-11-30T18:00:00Z", last_result: "Do Not Call", dnc_at: "2026-11-30T18:00:00Z", sold_at: "2026-10-02T18:00:00Z" } });
+    expect(dnc.flag).toEqual({ kind: "dnc", text: "Asked not to be called on Nov 30. End the call politely and tap Do not call." });
+    expect(leadHistoryLine({ history: { calls: 1 }, galaxy: { calls: 1, dnc_at: "2026-12-09T20:00:00Z" } }).flag?.kind).toBe("dnc");
+    expect(leadHistoryLine({ history: { calls: 5, last_at: "2026-10-02T18:00:00Z", last_result: "Completed Sale", sold_at: "2026-10-02T18:00:00Z" } }).flag)
+      .toEqual({ kind: "sold", text: "A sale was closed on this number on Oct 2. Ask about that policy first." });
+  });
+
+  it("brings up the objection that ended an earlier call", () => {
+    const rows = [
+      { id: "s", title: "Objection — Why do you need my Social?", body: "", tags: ["step:social", "past:social"] },
+      { id: "b", title: "Objection — bank", body: "", tags: ["past:bank"] },
+      { id: "x", title: "Objection — other", body: "", tags: ["step:intro"] },
+    ];
+    expect(pastObjections({ history: { calls: 2, objections: ["Social Objection"] } }, rows).map((o) => o.id)).toEqual(["s"]);
+    expect(pastObjections({ history: { calls: 2, objections: ["Bank Objection", "Social Objection"] } }, rows).map((o) => o.id)).toEqual(["s", "b"]);
+    expect(pastObjections({ history: { calls: 2, objections: [] } }, rows)).toEqual([]);
+    expect(pastObjections(null, rows)).toEqual([]);
+  });
+});
+
+describe("galaxyDialer leads and seats", () => {
+  const fresh = (campaigns: { id: string; on: boolean; leads: number; ready: number }[]) => ({ ok: true as const, taken_at: "2026-12-09T23:00:00Z", fresh: true, campaigns });
+
+  it("keeps inventory and state out of the call screen", () => {
+    const row = { id: "GXWIVET", on: true, leads: 907, ready: 100 };
+    expect(leadsNote(fresh([row]), row.id)).toBeNull();
+    for (const c of [{ ...row, on: false }, { ...row, ready: 0 }, { ...row, ready: 0, leads: 0 }]) {
+      const note = leadsNote(fresh([c]), c.id);
+      expect(note?.empty).toBe(true);
+      expect(note?.text).not.toMatch(/Wisconsin|Veterans|loaded|queued|\d/i);
+    }
+  });
+
+  it("stays quiet when availability is old or missing", () => {
+    expect(leadsNote({ ...fresh([{ id: "GXAZ", on: true, leads: 0, ready: 0 }]), fresh: false }, "GXAZ")).toBeNull();
+    expect(leadsNote(fresh([]), "GXAZ")).toBeNull();
+    expect(leadsNote({ ok: false }, "GXAZ")).toBeNull();
+    expect(leadsNote(undefined, "GXAZ")).toBeNull();
+  });
+
+  it("describes each state for the owner and knows when no real leads exist", () => {
+    expect(campaignStanding({ id: "GXAZ", active: true, total: 900, dialable: 640 })).toEqual({ tone: "live", text: "On. 640 ready to call" });
+    expect(campaignStanding({ id: "GXAZ", active: true, total: 900, dialable: 0 })).toEqual({ tone: "idle", text: "On. None left to call (900 loaded)" });
+    expect(campaignStanding({ id: "GXAZ", active: false, total: 900, dialable: 0 }).text).toBe("Off. 900 loaded, not switched on");
+    expect(campaignStanding({ id: "GXAZ", active: false, total: 0, dialable: 0 })).toEqual({ tone: "off", text: "Off. No leads loaded" });
+    const empty = { taken_at: null, fresh: true, seats: [], campaigns: [{ id: "GXAZ", active: false, total: 0, dialable: 0 }, { id: "GXTEST", active: true, total: 1, dialable: 0 }] };
+    expect(noRealLeads(empty)).toBe(true);
+    expect(noRealLeads({ ...empty, campaigns: [{ id: "GXAZ", active: false, total: 12, dialable: 0 }] })).toBe(false);
+    expect(noRealLeads({ ...empty, campaigns: [{ id: "GXTEST", active: true, total: 1, dialable: 0 }] })).toBe(false);
+  });
+
+  it("puts what an agent is doing into words", () => {
+    const at = new Date("2026-12-09T23:00:00Z").getTime();
+    const seat = { user_id: "u", name: "Jontay Taylor", mine: false, dialer_user: "jtaylor", on: true, can_switch: true, campaigns: ["GXAZ"], states: ["AZ"], status: "incall", status_at: "2026-12-09T22:57:47Z", calls_today: 9, talk_today: 1500, access_sent_at: null };
+    expect(seatNow(seat, at)).toEqual({ tone: "live", text: "On a call 2:13" });
+    expect(seatNow({ ...seat, status: "ready", status_at: "2026-12-09T22:59:30Z" }, at).text).toBe("Waiting for a call 0:30");
+    expect(seatNow({ ...seat, status: "paused" }, at)).toEqual({ tone: "idle", text: "Signed in, paused" });
+    expect(seatNow({ ...seat, status: "paused", status_at: "2026-12-09T20:00:00Z" }, at).text).toBe("Seat on. Not signed in");
+    expect(seatNow({ ...seat, status: "offline" }, at).text).toBe("Seat on. Not signed in");
+    expect(seatNow({ ...seat, status: "offline", campaigns: [] }, at).text).toBe("Seat on. Opens when their state has leads");
+    expect(seatNow({ ...seat, on: false }, at)).toEqual({ tone: "off", text: "Seat off" });
+    expect(talkToday(0)).toBe("0m");
+    expect(talkToday(2520)).toBe("42m");
+    expect(talkToday(3900)).toBe("1h 05m");
+    expect(countAge("2026-12-09T22:59:30Z", at)).toBe("counted just now");
+    expect(countAge("2026-12-09T22:48:00Z", at)).toBe("counted 12 min ago");
+    expect(countAge(null, at)).toBe("not counted yet");
+  });
+});
+
+
+it("keeps all approved script characters across steps and preserves literal prompts", () => {
+  const body = "INTRO \nHey [Client Name]??\n(Agent name) (state) Veterans\n\nNeeds Analysis \nA  B\vC\nMEDICAL\n\n";
+  const parts = approvedScriptSteps(body);
+  expect(parts).toHaveLength(3);
+  expect(parts.map(p => p.text).join("")).toBe(body);
+  expect(approvedScriptSteps("text  \n")[0].text).toBe("text  \n");
 });

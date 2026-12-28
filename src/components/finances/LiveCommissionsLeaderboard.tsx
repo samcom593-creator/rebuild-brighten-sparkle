@@ -103,7 +103,7 @@ export function LiveCommissionsLeaderboard() {
             const isPodium = i < 3;
             return (
               <div
-                key={r.agent_id}
+                key={`${r.agent_id}:${i}`}
                 className={cn(
                   "flex items-center gap-3 p-3 rounded-lg border border-transparent transition-all",
                   r.isYou

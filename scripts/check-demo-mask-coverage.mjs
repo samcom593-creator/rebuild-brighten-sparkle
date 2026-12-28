@@ -41,7 +41,6 @@ const EXEMPT = new Map([
   ["src/pages/admin/BrandCommand.tsx", "builds the brand-metrics-ingest address for a copy button; never fetches it"],
   ["src/pages/HireLink.tsx", "comment describing the submit path"],
   ["src/lib/callLab/providers.ts", "call-lab transport base URL; session audio, not book data"],
-  ["src/components/dashboard/ProfileSettings.tsx", "write: update-user-email, returns a status not a row"],
   ["src/pages/DashboardAccounts.tsx", "write: update-user-email, returns a status not a row"],
   ["src/pages/AssistantInterviewForm.tsx", "write: submits an interview, returns a status"],
   ["src/pages/Unsubscribe.tsx", "write: one-click opt-out POST, reads only {ok}; the only address shown is URL-derived and maskEmail-masked, never a row"],

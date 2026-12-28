@@ -14,6 +14,7 @@ export type ProofDeal = {
 };
 export type ProofPayload = {
   days: number;
+  unmatched_dialer_sales?: { seat: string; calls: number }[];
   totals: { deals: number; on_record: number; talked: number; no_proof: number; waiting: number; no_proof_ap: number; posted_ap: number };
   agents: ProofAgent[];
   deals: ProofDeal[];
@@ -21,6 +22,7 @@ export type ProofPayload = {
 
 const WHY: Record<string, string> = {
   not_listed: "the carrier does not list it",
+  undisclosed_writer: "the carrier shows a different writing code from the one disclosed; review the deal",
   no_writing_code: "no writing code of theirs on file, and no other code lists it",
   no_feed: "a carrier we cannot read",
   no_policy_number: "no valid policy number",

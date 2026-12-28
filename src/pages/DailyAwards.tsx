@@ -7,6 +7,8 @@ import { teamScore } from "@/lib/teamScore";
 import { ProducerHighlight } from "@/components/awards/ProducerHighlight";
 import { phoenixDay } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { TONE_CLASS } from "@/lib/tones";
 import { supabase } from "@/integrations/supabase/client";
 import { PosterHeadlineEditor } from "@/components/awards/PosterHeadlineEditor";
 import { type HeadlineBox, isHeadlineBox, withPosterEdits, posterDollars } from "@/lib/productionPosterImage";
@@ -189,9 +191,14 @@ function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
         {days.data?.map(({ day: d }) => <option key={d} value={d}>{formatDay(d)}</option>)}
       </select></label>}
     </header>
-    <nav aria-label="Award periods">
-      <Link to={base}>Daily</Link><Link to={base + "?period=weekly"}>Weekly</Link>
-      <Link to={base + "?period=monthly"}>Monthly</Link><Link to={base + "?view=monday"}>Galaxy Monday Overview</Link>
+    {/* The same segmented control as the Leaderboard's time window, as links: the open period is marked. */}
+    <nav aria-label="Award periods" className="daily-awards__periods rounded-xl border border-border bg-card p-1">
+      {([["daily", base, "Daily"], ["weekly", base + "?period=weekly", "Weekly"], ["monthly", base + "?period=monthly", "Monthly"], ["monday", base + "?view=monday", "Monday overview"]] as const).map(([key, to, text]) => {
+        const open = monday ? key === "monday" : key === period;
+        return <Link key={key} to={to} aria-current={open ? "page" : undefined}
+          className={cn("min-h-11 select-none whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:text-[15px]",
+            open ? cn(TONE_CLASS.gold.soft, "text-foreground") : "text-muted-foreground hover:bg-muted/50 hover:text-foreground")}>{text}</Link>;
+      })}
     </nav>
     {days.isError || edition.isError ? <div role="alert">Daily posters could not be loaded. <Button size="sm" variant="outline" onClick={() => void (days.isError ? days.refetch() : edition.refetch())}>Try again</Button></div>
       : days.isPending || (day && edition.isPending) ? <p role="status">Loading daily posters…</p>

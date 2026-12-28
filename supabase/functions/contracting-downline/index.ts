@@ -39,7 +39,7 @@ const USER_ACTIONS = new Set(["actor", "verdict", "submit", "update", "mgn_link"
 type Row = Record<string, unknown>;
 type Verdict = Record<string, unknown> & { ok?: boolean; verdict?: string };
 
-const FIELD_KEYS = ["first_name", "last_name", "email", "phone", "npn", "request_type", "comp_pct", "reason", "upline_agent_id", "roster_agent_id", "row_key"] as const;
+const FIELD_KEYS = ["first_name", "last_name", "email", "phone", "npn", "request_type", "comp_pct", "reason", "upline_agent_id", "roster_agent_id", "row_key", "note"] as const;
 
 /** The only keys a row may carry into the database, each as a trimmed string (numbers for comp). */
 function pickRow(raw: unknown): Row {

@@ -82,6 +82,14 @@ describe("interview recovery handoffs", () => {
     expect(save.mock.calls.map(([args]) => args.id)).toEqual(["A", "A"]);
   });
 
+  it("saves the Monday hire from the queue and advances to the next interview", async () => {
+    renderPage();
+    await startCatchUp();
+    fireEvent.click(screen.getByRole("button", { name: "Hired and starting Monday — Candidate A" }));
+    await screen.findByRole("heading", { level: 1, name: "Candidate B" });
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: "A", outcome: "hired_starting_monday" }));
+  });
+
   it("holds the selected identity when polling changes priority order", async () => {
     const client = renderPage();
     await startCatchUp();
@@ -102,6 +110,7 @@ describe("interview recovery handoffs", () => {
     expect(target.searchParams.get("queue")).toBe("all_open");
     expect(target.searchParams.get("q")).toBe("jordan+prospect@example.test");
     expect(screen.getByRole("button", { name: "Hired — Candidate A" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Hired and starting Monday — Candidate A" })).toBeDisabled();
     expect(save).not.toHaveBeenCalled();
   });
 });

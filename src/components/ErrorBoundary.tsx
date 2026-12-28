@@ -9,9 +9,13 @@ import { canRecoverFromChunkError, isChunkLoadError, isChunkRecoveryReloading, r
 // The error UI fires <1/1000 sessions; styling stays Tailwind-only.
 
 interface Props {
-  children: ReactNode;
+  children?: ReactNode;
   fallback?: ReactNode;
   onReload?: () => void;
+  /** For a background widget: on failure show nothing, so the page (and a live dialer line) carries on. */
+  silent?: boolean;
+  /** When this changes (the page's path), a failed page is cleared and the next one gets a fresh try. */
+  resetKey?: string;
 }
 
 interface State {
@@ -41,15 +45,23 @@ export class ErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("ErrorBoundary caught an error:", error, errorInfo);
 
+    // A stale-chunk error is logged either way, but tagged by what the person
+    // actually saw: "[chunk-recovering]" means this tab reloaded itself and
+    // showed the loading screen; "[chunk-crash]" means the 2-minute recovery
+    // cooldown refused a second reload and "Something went wrong" was shown.
+    // Untagged, 406 rows over 2026-12-05..19 read as 406 crashes when 104 were.
+    const chunk = isChunkLoadError(error);
+    const recovering = chunk && (canRecoverFromChunkError() || isChunkRecoveryReloading());
+
     // Fire-and-forget error logging
-    this.logErrorToDb(error, errorInfo);
+    this.logErrorToDb(error, errorInfo, chunk ? (recovering ? "[chunk-recovering] " : "[chunk-crash] ") : "");
     // Kept for the bug report form, which attaches it so the person never has to describe it.
     rememberError(error.message);
 
     // A normal React retry cannot repair a route chunk whose old content hash
     // disappeared during a deployment. The global recovery clears the stale
     // PWA shell and reloads once, preserving the current route and auth state.
-    if (isChunkLoadError(error)) {
+    if (chunk) {
       void recoverFromChunkError(error);
       return;
     }
@@ -66,13 +78,19 @@ export class ErrorBoundary extends Component<Props, State> {
     }
   }
 
-  private async logErrorToDb(error: Error, errorInfo: ErrorInfo) {
+  public componentDidUpdate(prev: Props) {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null, retryCount: 0, recovering: false });
+    }
+  }
+
+  private async logErrorToDb(error: Error, errorInfo: ErrorInfo, tag = "") {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: { user } } = await supabase.auth.getUser();
       await supabase.from("error_logs" as any).insert({
         user_id: user?.id || null,
-        error_message: error.message?.slice(0, 2000) || "Unknown error",
+        error_message: `${tag}${error.message || "Unknown error"}`.slice(0, 2000),
         component_stack: errorInfo.componentStack?.slice(0, 4000) || null,
         url: window.location.href,
       });
@@ -95,13 +113,14 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
+      if (this.props.silent) return null;
       if (this.state.recovering) {
         return (
           <div className="min-h-[50vh] bg-background flex items-center justify-center p-4">
             <div className="max-w-md w-full text-center space-y-4" role="status" aria-live="polite">
               <RefreshCw className="mx-auto h-8 w-8 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
               <h1 className="text-xl font-semibold text-foreground">Loading the latest version</h1>
-              <p className="text-muted-foreground">The app will reload when any active save finishes.</p>
+              <p className="text-muted-foreground">The app will reload when your dialer session or any active save ends.</p>
               <button
                 type="button"
                 onClick={() => window.location.reload()}

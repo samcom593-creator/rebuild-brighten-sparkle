@@ -5,9 +5,10 @@
  * The roster itself is unchanged: nobody is deactivated or removed here. This module only decides
  * what the team list and the team map show by default.
  *
- *   active  sold, signed in or used the site in the last 60 days (crm_agent_activity)
+ *   active  a sale in the last 60 days, or on the site in the last 14 (crm_agent_activity; tightened
+ *           the same day: a sign-in weeks ago no longer counts as being on the team)
  *   new     added in the last 60 days and has not started
- *   quiet   nothing in 60 days
+ *   quiet   the rest
  */
 import type { RosterRow } from "@/lib/teamRoster";
 
@@ -90,4 +91,39 @@ export function activeDirectCounts(rows: readonly RosterRow[], stateById: Readon
     counts.set(parent, (counts.get(parent) ?? 0) + 1);
   }
   return counts;
+}
+
+export interface LegTotal { people: number; active: number; alp: number }
+
+/**
+ * Each person's whole leg: themselves plus everyone under them, at any depth (owner, 2026-12-09:
+ * "so I can start to see how my legs are building out"). `alp` adds up month-to-date posted premium.
+ * A loop in manager_id is cut where it closes, so a bad row cannot hang the page.
+ */
+export function legTotals(rows: readonly RosterRow[], stateById?: ReadonlyMap<string, ActivityState>): Map<string, LegTotal> {
+  const ids = new Set(rows.map((row) => row.agent_id));
+  const children = new Map<string, RosterRow[]>();
+  for (const row of rows) {
+    const parent = row.manager_id;
+    if (!parent || parent === row.agent_id || !ids.has(parent)) continue;
+    children.set(parent, [...(children.get(parent) ?? []), row]);
+  }
+  const out = new Map<string, LegTotal>();
+  const visit = (row: RosterRow, path: Set<string>): LegTotal => {
+    const done = out.get(row.agent_id);
+    if (done) return done;
+    const alp = Number(row.mtd_alp);
+    const total: LegTotal = { people: 1, active: stateById?.get(row.agent_id) === "active" ? 1 : 0, alp: Number.isFinite(alp) ? alp : 0 };
+    path.add(row.agent_id);
+    for (const child of children.get(row.agent_id) ?? []) {
+      if (path.has(child.agent_id)) continue;
+      const leg = visit(child, path);
+      total.people += leg.people; total.active += leg.active; total.alp += leg.alp;
+    }
+    path.delete(row.agent_id);
+    out.set(row.agent_id, total);
+    return total;
+  };
+  for (const row of rows) visit(row, new Set());
+  return out;
 }

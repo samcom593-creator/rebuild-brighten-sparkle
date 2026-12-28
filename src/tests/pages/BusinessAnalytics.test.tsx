@@ -20,7 +20,7 @@ let failedSource: string | null = null;
 const keys = [
   "business-analytics-summary", "business-analytics-carriers", "business-analytics-insights",
   "sales-challenges", "trophy-cabinet", "agents-needs-attention", "agents-learn-from",
-  "agents-inactive-summary", "admin-platform-pulse", "admin-dialer-seats",
+  "agents-inactive-summary", "admin-platform-pulse",
 ];
 
 function fixture(source: string, viewer: string): unknown {
@@ -33,8 +33,7 @@ function fixture(source: string, viewer: string): unknown {
     case "v_sales_challenges":
     case "v_agents_needs_attention":
     case "v_agents_learn_from": return [];
-    case "admin_platform_pulse":
-    case "admin_dialer_seats": return null;
+    case "admin_platform_pulse": return null;
     default: throw new Error(`Unexpected test source: ${source}`);
   }
 }
@@ -92,18 +91,17 @@ describe("Reports account and role isolation", () => {
     expect(reads).toEqual([]);
     expect(view.client.getQueryCache().getAll()).toHaveLength(0);
     expect(screen.queryByTestId("platform-pulse")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("dialer-seats")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Performance goals" })).not.toBeInTheDocument();
   });
 
-  it("loads all ten real-admin sources under the viewer identity without adding a separate goals category", async () => {
+  it("loads all nine real-admin sources under the viewer identity without adding a separate goals category", async () => {
     const view = mount();
     expect(await screen.findByText("Carrier admin-a")).toBeInTheDocument();
-    await waitFor(() => expect(reads).toHaveLength(10));
+    await waitFor(() => expect(reads).toHaveLength(9));
     expect(screen.getByText("$43,127")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Performance goals" })).not.toBeInTheDocument();
     expect(view.client.getQueryCache().getAll().map(query => query.queryKey)).toEqual(expect.arrayContaining(keys.map(key => [key, "admin-a"])));
-    expect(view.client.getQueryCache().getAll()).toHaveLength(10);
+    expect(view.client.getQueryCache().getAll()).toHaveLength(9);
     expect(reads.filter(read => read.source.startsWith("v_")).every(read => read.signal instanceof AbortSignal)).toBe(true);
   });
 
@@ -117,8 +115,7 @@ describe("Reports account and role isolation", () => {
     expect(screen.queryByText("Carrier admin-a")).not.toBeInTheDocument();
     expect(screen.queryByText("$43,127")).not.toBeInTheDocument();
     expect(screen.queryByTestId("platform-pulse")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("dialer-seats")).not.toBeInTheDocument();
-    expect(reads).toHaveLength(10);
+    expect(reads).toHaveLength(9);
   });
 
   it("does not reuse cached figures or nested admin panels while a second admin's reads are pending", async () => {
@@ -129,8 +126,8 @@ describe("Reports account and role isolation", () => {
     view.rerender(view.node());
     expect(screen.queryByText("Carrier admin-a")).not.toBeInTheDocument();
     expect(screen.queryByText("$43,127")).not.toBeInTheDocument();
-    await waitFor(() => expect(reads).toHaveLength(20));
-    expect(view.client.getQueryCache().getAll().filter(query => query.queryKey[1] === "admin-b")).toHaveLength(10);
+    await waitFor(() => expect(reads).toHaveLength(18));
+    expect(view.client.getQueryCache().getAll().filter(query => query.queryKey[1] === "admin-b")).toHaveLength(9);
     await act(async () => finish());
     expect(await screen.findByText("Carrier admin-b")).toBeInTheDocument();
     expect(screen.getByText("$8,765")).toBeInTheDocument();
@@ -140,7 +137,7 @@ describe("Reports account and role isolation", () => {
   it("cancels old table reads and ignores their late result after switching accounts", async () => {
     const finish = delay("admin-a");
     const view = mount();
-    await waitFor(() => expect(reads).toHaveLength(10));
+    await waitFor(() => expect(reads).toHaveLength(9));
     const oldSignals = reads.filter(read => read.signal).map(read => read.signal!);
     state.auth.user = { id: "admin-b" };
     view.rerender(view.node());

@@ -357,6 +357,15 @@ export function money(value: number | null | undefined, digits = 0): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/**
+ * The full first year of an estimate (Sam, 2026-12-09: the full year is the headline, the advance the smaller
+ * line). est is what the deal pays when it posts; its full year is premium x the contract rate. null stays null.
+ */
+export function fullEst(ap: number | null | undefined, est: number | null, rate: number | null): number | null {
+  if (est === null || rate === null || ap === null || ap === undefined || !Number.isFinite(ap)) return est;
+  return (ap * rate) / 100;
+}
+
 /** An estimate figure, or the honest word when the rate is not on file. */
 export function estText(value: number | null, rateOnFile: boolean): string {
   if (!rateOnFile) return "Rate not on file";
@@ -391,9 +400,10 @@ export function rateSentence(agent: Pick<CommissionsDashboardData["agent"], "rat
   }
   // An estimate is what the deal pays when it posts (the server applies the advance). Managers read the second
   // line for their team, so neither names the advance or its length.
-  if (own) return `You are on a ${agent.rate_pct}% contract. Each estimate is what the deal pays you when it posts, before the carrier pays, adjusts or charges back.`;
+  // Full-year headline (2026-12-09): the big figure is premium x rate; the smaller Advance line is the estimate.
+  if (own) return `You are on a ${agent.rate_pct}% contract. Each figure is the deal's full first year; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.`;
   const source = agent.rate_provenance && agent.rate_provenance !== "unknown" ? ` (${agent.rate_provenance.replace(/_/g, " ")})` : "";
-  return `Contract rate ${agent.rate_pct}%${source}. Estimates are what each deal pays when it posts, before carrier payment, adjustments or chargebacks.`;
+  return `Contract rate ${agent.rate_pct}%${source}. Figures are each deal's full first year; the smaller Advance line is what it pays when it posts, before carrier payment, adjustments or chargebacks.`;
 }
 
 export function bookFreshnessSentence(feed: CarrierFeed): string {

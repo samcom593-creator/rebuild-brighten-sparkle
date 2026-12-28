@@ -17,7 +17,6 @@
  *
  * NOT YET TESTED (integration-level, need full Supabase mock fidelity):
  *   ❌ signIn / signUp / signOut flows
- *   ❌ Email sync (when profile.email !== auth email)
  *   ❌ IdleSessionGate integration
  *
  * LATENT BUG: PASSWORD_RECOVERY sets window.location.href but test env
@@ -137,14 +136,19 @@ it("closes an already-open admin workspace when its renewed server admission req
   mountAuth();
   await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"));
   vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: false, error: null }) } as never);
-  window.dispatchEvent(new Event("focus"));
-  await waitFor(() => expect(screen.getByTestId("training-pending")).toHaveTextContent("yes"));
+  // The recheck starts listening one render after the roles land, and its first read loads the client on demand.
+  // On a busy runner one focus event could be lost, or the answer could take longer than the default second
+  // (this failed on main and on an unrelated branch on 2026-12-09). Come back to the tab until it takes.
+  await waitFor(() => {
+    if (screen.getByTestId("training-pending").textContent !== "yes") window.dispatchEvent(new Event("focus"));
+    expect(screen.getByTestId("training-pending")).toHaveTextContent("yes");
+  }, { timeout: 5_000 });
   expect(screen.getByTestId("isAdmin")).toHaveTextContent("no");
   vi.mocked(supabase.rpc).mockReturnValue({ abortSignal: () => Promise.resolve({ data: true, error: null }) } as never);
   window.dispatchEvent(new StorageEvent("storage", { key: "galaxy-training-finished" }));
-  await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"));
+  await waitFor(() => expect(screen.getByTestId("isAdmin")).toHaveTextContent("yes"), { timeout: 5_000 });
   expect(screen.getByTestId("training-pending")).toHaveTextContent("no");
-});
+}, 15_000);
 
 describe("useAuth — provider guard", () => {
   it("throws descriptive error when used outside AuthProvider", () => {
@@ -154,6 +158,16 @@ describe("useAuth — provider guard", () => {
       "useAuth must be used within an AuthProvider"
     );
     spy.mockRestore();
+  });
+});
+
+describe("useAuth — confirmed email", () => {
+  it("keeps the confirmed profile when a cached session carries the previous email", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: makeSession("agent", "old@example.test") }, error: null } as never);
+    const calls = mockIdentityReads(async (table, userId) => identityReply(table, userId));
+    mountAuth();
+    await waitFor(() => expect(screen.getByTestId("profile")).toHaveTextContent("Profile agent"));
+    expect(calls.filter(({ table }) => table === "profiles")).toHaveLength(1);
   });
 });
 

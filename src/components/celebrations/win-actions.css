@@ -10,14 +10,14 @@
 .galaxy-button.win-action[data-win-action="hire"] {
   color: hsl(var(--foreground));
   border-color: hsl(var(--foreground) / .29);
-  background: linear-gradient(135deg, hsl(var(--foreground) / .09), transparent 75%), hsl(var(--card));
+  background: linear-gradient(135deg, hsl(356 75% 62% / .09), transparent 75%), hsl(var(--card));
 }
 .win-action-icon, .win-path-icon {
   display: grid; place-items: center; flex: none;
   width: 1.85rem; height: 1.85rem; border-radius: 50%;
   border: 1px solid currentColor;
   background: radial-gradient(ellipse at 32% 15%, hsl(0 0% 100% / .43), transparent 45%),
-    linear-gradient(150deg, hsl(0 0% 100% / .1), transparent 65%);
+    linear-gradient(150deg, hsl(356 75% 62% / .1), transparent 65%);
   box-shadow: inset 0 1px hsl(0 0% 100% / .4);
 }
 .win-action-label { font-weight: 720; }
@@ -48,7 +48,7 @@
 .win-form-nav button {
   display: inline-flex; min-height: 44px; align-items: center; gap: .4rem;
   border-radius: 2rem; padding-inline: .85rem; border: 1px solid hsl(0 0% 100% / .38);
-  background: linear-gradient(135deg, hsl(0 0% 100% / .15), transparent); font-size: .8125rem; font-weight: 650;
+  background: linear-gradient(135deg, hsl(356 75% 62% / .15), transparent); font-size: .8125rem; font-weight: 650;
 }
 .win-form-nav button[data-complete="true"] { background-color: hsl(350 85% 33%); }
 .win-form-nav svg { width: 1rem; }
@@ -64,7 +64,7 @@
 .win-path {
   display: grid; grid-template-columns: auto 1fr auto; align-items: center; text-align: start; gap: .85rem;
   padding: 1.05rem; min-width: 0; border-radius: .85rem; border: 1px solid hsl(var(--border));
-  background: linear-gradient(120deg, hsl(var(--foreground) / .065), transparent), hsl(var(--card));
+  background: linear-gradient(120deg, hsl(356 75% 62% / .065), transparent), hsl(var(--card));
 }
 .win-path:first-child { border-color: hsl(var(--primary) / .5); background: linear-gradient(120deg, hsl(var(--primary) / .15), transparent), hsl(var(--card)); }
 .win-path strong, .win-path small { display: block; }

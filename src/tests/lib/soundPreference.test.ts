@@ -48,7 +48,10 @@ describe("sound preference", () => {
 
   it("honors mute when storage is readable but refuses writes", () => {
     localStorage.setItem("apex_sound_enabled", "true");
-    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("quota exceeded"); });
+    // Node 20/22 run jsdom's Storage (setItem on the prototype); Node 26 runs setup.ts's stand-in, whose setItem is
+    // its own property, so a prototype spy never fired there and the "refused" write went through.
+    const owner = (Object.prototype.hasOwnProperty.call(localStorage, "setItem") ? localStorage : Storage.prototype) as Storage;
+    const set = vi.spyOn(owner, "setItem").mockImplementation(() => { throw new Error("quota exceeded"); });
     const onChange = vi.fn(() => isSoundEnabled());
     const unsubscribe = subscribeSoundPreference(onChange);
     setSoundEnabled(false);

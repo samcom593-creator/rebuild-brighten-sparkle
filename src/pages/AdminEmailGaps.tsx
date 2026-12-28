@@ -136,7 +136,7 @@ export default function AdminEmailGaps() {
     <div className="p-4 sm:p-6 space-y-5 max-w-5xl mx-auto">
       <PageHeader
         title="Email Gaps"
-        subtitle="Licensed agents whose course email never went out. Tap to resend, or bulk-send all gaps."
+        subtitle="Licensed agents whose course email never went out."
         accent="rose"
       />
 

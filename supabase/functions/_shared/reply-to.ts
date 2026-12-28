@@ -1,21 +1,27 @@
-// Where a recruit's reply lands (MP-ONBOARD-ANCHOR-PKG1, 2026-11-12).
+// Where a recruit's reply lands (MP-ONBOARD-ANCHOR-PKG1, 2026-11-12; Galaxy inbox 2026-12-10).
 //
-// Measured 2026-11-11 with an SMTP RCPT probe that sends no message: sam@,
-// notifications@, hello@, alerts@ and unsubscribe@galaxyfinancial.org all return
-// 550 5.1.1 "account does not exist" at Google's MX, while info@kingofsales.net
-// returns 250. A reply to any apex-financial.org address bounces back to the
-// recruit and leaves no trace on our side. info@kingofsales.net is the only
-// mailbox that exists, so it is the Reply-To on every recruit and hire email.
+// 2026-11-11: every galaxyfinancial.org / apex-financial.org mailbox returned 550,
+// so replies went to info@kingofsales.net, the only inbox that existed.
+// 2026-12-10: galaxyfinancial.org got real Neo mail. samuel@ is the inbox; a
+// catch-all routes every other address (sam@, notifications@, alerts@, hello@,
+// applications@ ...) into it, and samuel@ forwards a copy to info@kingofsales.net
+// so the inbox bots (neo-core/neo-monitor) still see every reply. Verified end to
+// end: a send to sam@galaxyfinancial.org reached info@kingofsales.net in ~5s.
+// So the Reply-To is now sam@galaxyfinancial.org, the same address the mail is From.
+// apex-financial.org still has no mailboxes (its MX points at a canceled Google
+// Workspace), so it stays refused.
 //
 // resolveReplyTo() is the one rule: a caller (or the EMAIL_REPLY_TO secret) may
-// name another inbox, but never an empty value and never an address on the
-// sending domain, which has no mailboxes. Pure, no remote imports, so
-// reply-to.test.ts runs offline.
+// name another inbox, but never an empty value and never an address on a domain
+// that receives no mail. Pure, no remote imports, so reply-to.test.ts runs offline.
 
-export const RECRUIT_REPLY_TO = "info@kingofsales.net";
+export const RECRUIT_REPLY_TO = "sam@galaxyfinancial.org";
+
+/** Sam's working inbox, read by the inbox bots; owner alerts still go straight here. */
+export const OWNER_INBOX = "info@kingofsales.net";
 
 /** Domains that send mail but receive none (every mailbox probed returned 550). */
-export const NO_MAILBOX_DOMAINS: readonly string[] = ["apex-financial.org", "galaxyfinancial.org"];
+export const NO_MAILBOX_DOMAINS: readonly string[] = ["apex-financial.org"];
 
 /** "Name <a@b.com>" or "a@b.com" -> "a@b.com" (lower-cased); "" when there is no address. */
 export function replyAddress(value: unknown): string {

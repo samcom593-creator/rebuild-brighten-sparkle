@@ -114,7 +114,7 @@ describe("Lead Manager remembers each agent", () => {
     expect(screen.getByTestId("agent-holding")).toHaveTextContent("Holding 1,027 not called yet of 1,175");
     expect(screen.getByTestId("agent-drop-brief")).toHaveTextContent("License file: HI, IL, KY, LA, OH, SC.");
     expect(screen.getByTestId("drop-line")).toHaveTextContent("Marketing · KY, SC, IL");
-    expect(screen.getByTestId("drop-recipient")).toHaveTextContent("To Myles Benavides.");
+    expect(screen.getByTestId("drop-recipient")).toHaveTextContent("To Myles Benavides");
     drop();
     expect(await lastDrop()).toMatchObject({
       p_source: "marketing", p_agent_user_id: "u-myles", p_limit: 100,
@@ -172,7 +172,7 @@ describe("Lead Manager remembers each agent", () => {
   it("puts the agent's usual states back when the pool is changed", async () => {
     renderPage();
     await tapRecent(/Myles Benavides/);
-    fireEvent.click(screen.getByRole("button", { name: /Dialer.*Every ReadyMode lead/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Dialer/ }));
     expect(pressed("Myles")).toEqual(["KY", "SC", "IL"]);
     drop();
     expect(await lastDrop()).toMatchObject({ p_source: "dialer", p_filters: { states: ["KY", "SC", "IL"] } });
@@ -233,7 +233,7 @@ describe("Lead Manager remembers each agent", () => {
     await recent();
     fireEvent.click(screen.getByRole("combobox", { name: /Pick an agent/ }));
     fireEvent.change(screen.getByPlaceholderText("Search all agents…"), { target: { value: "KY" } });
-    await waitFor(() => expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Myles BenavidesKY, SC, IL"]));
+    await waitFor(() => expect(within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent)).toEqual(["Myles BenavidesKY, SC, IL"]));
   });
 
   it("still drops by hand when the memory cannot be read, and says so", async () => {

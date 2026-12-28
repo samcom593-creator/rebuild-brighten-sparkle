@@ -23,8 +23,10 @@ describe("new-agent onboarding video placement", () => {
 
   it("releases the canonical hosted media", () => {
     const media = read("src/lib/onboardingMedia.ts");
-    expect(media).toContain("new-agent-welcome.mp4");
-    expect(media).toContain("new-agent-welcome.jpg");
+    // 2026-12-09: the briefing-format onboarding video is the canonical file; the old clip is only the fallback.
+    expect(media).toContain("galaxy-onboarding.mp4");
+    expect(media).toContain("galaxy-onboarding.jpg");
+    expect(media).toContain('backupSrc: "/media/agent-training/2026-12-02/new-agent-welcome.mp4"');
     expect(media).toMatch(/ready:\s*true/);
   });
 

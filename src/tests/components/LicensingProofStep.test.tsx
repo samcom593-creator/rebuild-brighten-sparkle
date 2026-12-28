@@ -1,6 +1,3 @@
-// WP2: the unlicensed path must always leave a human reachable, accept PDF receipts, and keep
-// the licensing call locked until a receipt is in (unless there is no application to attach
-// one to). Synthetic applicant only.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -28,30 +25,22 @@ function bookingLink() {
 }
 
 describe("LicensingProofStep", () => {
-  it("renders one ordered 4-step list and always shows the ask-first human path", async () => {
-    render(<LicensingProofStep applicationId={APP} firstName="Jordan" />);
+  it("renders one ordered three-step list and always shows the ask-first human path", async () => {
+    render(<LicensingProofStep applicationId={APP} />);
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     const items = screen.getAllByRole("listitem");
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(3);
     expect(items[0].textContent).toMatch(/Watch the 5-min licensing video/);
     expect(items[1].textContent).toMatch(/Get the pre-licensing course/);
     expect(items[2].textContent).toMatch(/Upload your receipt/);
-    expect(items[3].textContent).toMatch(/Book your licensing call/);
     expect(screen.getByTestId("ask-us-first").textContent).toMatch(/Not ready to buy\? Ask us first/);
   });
 
-  it("offers the questions call before any purchase, tagged with the application id", async () => {
-    render(<LicensingProofStep applicationId={APP} firstName="Jordan" lastName="Lee" />);
+  it("routes questions to written support on the application page", async () => {
+    render(<LicensingProofStep applicationId={APP} />);
     await waitFor(() => expect(rpc).toHaveBeenCalled());
-    const link = screen.getByTestId("questions-call-link") as HTMLAnchorElement;
-    expect(link.textContent).toMatch(/Book a 10-minute questions call/);
-    const url = new URL(link.href);
-    expect(url.pathname).toBe("/booking/licensing-questions");
-    // utm_content is what calendly-webhook matches first; without it the booking
-    // attaches by fuzzy email/phone and the ladder may not move the person.
-    expect(url.searchParams.get("utm_content")).toBe(APP);
-    expect(url.searchParams.get("name")).toBe("Jordan Lee");
-    // the licensing call itself stays locked until a receipt is in
+    expect(screen.getByRole("link", { name: "Get written licensing help" }).getAttribute("href"))
+      .toBe(`/status/${APP}#ask`);
     expect(bookingLink()).toBeNull();
   });
 
@@ -62,11 +51,11 @@ describe("LicensingProofStep", () => {
     expect(video.getAttribute("target")).toBe("_blank");
   });
 
-  it("keeps the licensing call locked until a receipt is in", async () => {
+  it("does not offer booking before a receipt", async () => {
     render(<LicensingProofStep applicationId={APP} />);
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     expect(bookingLink()).toBeNull();
-    expect(screen.getByText(/Unlocks the moment your receipt is in/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "I passed" })).toBeTruthy();
   });
 
   it("accepts PDF receipts, not only images", async () => {
@@ -77,21 +66,17 @@ describe("LicensingProofStep", () => {
     expect(input.accept).toContain("image/heic");
   });
 
-  it("uploads a PDF, unlocks the call with prefill + utm, and offers the self-report", async () => {
+  it("uploads a PDF and offers the self-report without opening booking", async () => {
     invoke.mockResolvedValue({ data: { ok: true }, error: null });
-    const { container } = render(<LicensingProofStep applicationId={APP} firstName="Jordan" lastName="Lee" />);
+    const { container } = render(<LicensingProofStep applicationId={APP} />);
     await waitFor(() => expect((container.querySelector('input[type="file"]') as HTMLInputElement).disabled).toBe(false));
     const file = new File(["%PDF-1.4"], "receipt.pdf", { type: "application/pdf" });
     fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
-    await waitFor(() => expect(bookingLink()).not.toBeNull());
+    await waitFor(() => expect(screen.getByText(/Receipt received/)).toBeTruthy());
+    expect(bookingLink()).toBeNull();
     const [fn, opts] = invoke.mock.calls[0] as [string, { body: { content_type: string; application_id: string } }];
     expect(fn).toBe("submit-licensing-proof");
     expect(opts.body.content_type).toBe("application/pdf");
-    const href = new URL(bookingLink()!.getAttribute("href")!);
-    expect(href.pathname).toBe("/booking/licensing-call");
-    expect(href.searchParams.get("utm_content")).toBe(APP);
-    expect(href.searchParams.get("name")).toBe("Jordan Lee");
-    expect(screen.getByTestId("licensing-self-report")).toBeTruthy();
   });
 
   it("an upload error still shows a human path and does not unlock the call", async () => {
@@ -103,25 +88,19 @@ describe("LicensingProofStep", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/storage down/));
     expect(bookingLink()).toBeNull();
     expect(screen.getByTestId("ask-us-first")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Text Sam/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Get written licensing help" })).toBeTruthy();
   });
 
-  it("a returning applicant with a receipt on file sees the call unlocked", async () => {
+  it("a returning applicant can update milestones", async () => {
     rpc.mockResolvedValue({ data: { submitted: true }, error: null });
     render(<LicensingProofStep applicationId={APP} />);
-    await waitFor(() => expect(bookingLink()).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId("licensing-self-report")).toBeTruthy());
+    expect(bookingLink()).toBeNull();
   });
 
-  it("the ask-first path uses the applicant's recruiter when the snapshot has one", async () => {
-    render(<LicensingProofStep applicationId={APP} owner={{ name: "Aisha", phone: "+15555550123", email: "recruiter@example.com" }} />);
-    await waitFor(() => expect(rpc).toHaveBeenCalled());
-    expect(screen.getByRole("link", { name: /Text Aisha/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Email Aisha/ }).getAttribute("href")).toBe("mailto:recruiter@example.com");
-  });
-
-  it("without an application id the call is open (nothing to attach a receipt to)", () => {
+  it("without an application id the licensing guide is available", () => {
     render(<LicensingProofStep applicationId={null} />);
-    expect(bookingLink()).not.toBeNull();
+    expect(bookingLink()).toBeNull();
   });
 
   it("makes no claim about who pays", async () => {

@@ -34,3 +34,20 @@ Deno.test("identity query errors retry rather than guessing a recipient", async 
   await assertRejects(() => policySlackTarget(database(null, new Error("database down")),
     "policy.chargeback", p, "workspace", "manager_ops", "C_OPS"), Error, "database down");
 });
+
+Deno.test("issued and paid notices use only the deal's verified submitter", async () => {
+  for (const kind of ["deal.policy_issued", "deal.commission_paid"]) {
+    for (const recipient of ["U123456789", null, "C123456789"]) {
+      const db = { rpc(name: string, args: Record<string, string>) {
+        assertEquals(name, "private_deal_slack_recipient");
+        assertEquals(args, { p_deal: "deal", p_kind: kind, p_installation: "workspace" });
+        return Promise.resolve({ data: recipient, error: null });
+      } };
+      assertEquals(await policySlackTarget(db, kind, p, "workspace", "manager_ops", "C_OPS", "deal"),
+        recipient === "U123456789" ? recipient : null);
+    }
+    assertEquals(await policySlackTarget(null, kind, p, "workspace", "sales_wins", "C_TEAM", "deal"), null);
+  }
+  assertEquals(await policySlackTarget(null, "policy.status_changed", { ...p, toBucket: "active" },
+    "workspace", "manager_ops", "C_OPS"), null);
+});

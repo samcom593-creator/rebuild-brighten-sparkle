@@ -33,6 +33,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { StateLicensingCosts } from "@/components/landing/StateLicensingCosts";
 import { VideoPlaybackError } from "@/components/media/VideoPlaybackError";
 import { useNativeVideoRecovery } from "@/hooks/useNativeVideoRecovery";
+import { helpRequestHref, type HelpNeed } from "@/lib/helpRequest";
 
 // Existing partner/course/document URLs (previously hard-coded in this page).
 // Kept identical so no live behavior regresses for applicants clicking through.
@@ -147,6 +148,8 @@ const TRUST_CARDS: Array<{
   detail: string;
   tint: string;
   iconClass: string;
+  /** MP-316: a card that promises help opens a tracked help request instead of naming a person with no number. */
+  help?: { need: HelpNeed; label: string };
 }> = [
   {
     icon: DollarSign,
@@ -160,8 +163,8 @@ const TRUST_CARDS: Array<{
     icon: Clock,
     title: "2–4 Week Timeline",
     detail: "From enrollment to license issued.",
-    tint: "border-teal-500/25 bg-teal-500/[0.03]",
-    iconClass: "text-teal-400",
+    tint: "border-primary/25 bg-primary/[0.03]",
+    iconClass: "text-primary",
   },
   {
     icon: BookOpen,
@@ -180,9 +183,10 @@ const TRUST_CARDS: Array<{
   {
     icon: LifeBuoy,
     title: "Support Through Exam",
-    detail: "Text your manager anytime.",
+    detail: "Stuck at any step? Send us a help request.",
     tint: "border-purple-500/25 bg-purple-500/[0.03]",
     iconClass: "text-purple-400",
+    help: { need: "licensing", label: "Get help" },
   },
 ];
 
@@ -198,6 +202,9 @@ export default function GetLicensed() {
   const [searchParams] = useSearchParams();
   const applicationId = searchParams.get("applicationId");
   const email = searchParams.get("email");
+  // MP-316: an applicant (link from their application) asks on their status page, where recruiting staff
+  // answer (ApplicantAskBot). A signed-in team member opens a tracked Support Desk request.
+  const helpHref = (need: HelpNeed) => applicationId ? `/status/${encodeURIComponent(applicationId)}#ask` : helpRequestHref(need);
   const [progress, setProgress] = useState<ApplicantProgress | null>(null);
   const [loading, setLoading] = useState<boolean>(!!(applicationId || email));
   const onboardingVideoRef = useRef<HTMLVideoElement>(null);
@@ -287,7 +294,7 @@ export default function GetLicensed() {
             steps. Galaxy keeps the whole path in one place.
           </p>
           {isLicensed ? (
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[13px] font-semibold text-emerald-300">
               <CheckCircle2 className="h-3.5 w-3.5" />
               License on file — jump to Once Licensed below
             </div>
@@ -304,7 +311,7 @@ export default function GetLicensed() {
           <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.45fr)] lg:gap-7">
             <div>
               <div className="mb-4 flex items-center gap-3">
-                <span className="font-mono text-xs tracking-wider text-primary/80">01</span>
+                <span className="font-mono text-[13px] tracking-wider text-primary/80">01</span>
                 <span className="h-px flex-1 bg-border/40" />
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15">
                   <PlayCircle className="h-5 w-5 text-primary" />
@@ -325,8 +332,8 @@ export default function GetLicensed() {
                 {LICENSING_VIDEO.description}
               </p>
               <div className="mt-5 rounded-lg border border-border/40 bg-muted/15 p-3">
-                <p className="text-xs font-semibold text-foreground">Your order after watching</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                <p className="text-[13px] font-semibold text-foreground">Your order after watching</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
                   Check your state’s requirements for education, the exam, fingerprints and the application. Follow its order, then verify your active license.
                 </p>
               </div>
@@ -344,7 +351,7 @@ export default function GetLicensed() {
           <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.45fr)] lg:gap-7">
             <div>
               <div className="mb-4 flex items-center gap-3">
-                <span className="font-mono text-xs tracking-wider text-primary/80">02</span>
+                <span className="font-mono text-[13px] tracking-wider text-primary/80">02</span>
                 <span className="h-px flex-1 bg-border/40" />
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15">
                   <Crown className="h-5 w-5 text-primary" />
@@ -365,9 +372,9 @@ export default function GetLicensed() {
                 {ONBOARDING_VIDEO.description}
               </p>
               <div className="mt-5 rounded-lg border border-border/40 bg-muted/15 p-3">
-                <p className="text-xs font-semibold text-foreground">What this locks in</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Your course login, licensing milestones and the Monday team meeting.
+                <p className="text-[13px] font-semibold text-foreground">What this covers</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+                  Where to sign in, when to show up, your first week and where the training lives.
                 </p>
               </div>
             </div>
@@ -401,7 +408,7 @@ export default function GetLicensed() {
           {/* Step 3 — Licensing Guide */}
           <GlassCard className="p-5 sm:p-6 flex flex-col">
             <div className="flex items-center gap-3 mb-3">
-              <span className="text-xs font-mono tracking-wider text-primary/80">
+              <span className="text-[13px] font-mono tracking-wider text-primary/80">
                 03
               </span>
               <span className="h-px flex-1 bg-border/40" />
@@ -433,7 +440,7 @@ export default function GetLicensed() {
                 href={LICENSING_DOCUMENT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-6 items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
               >
                 <Download className="h-3 w-3" />
                 Or download a copy
@@ -447,7 +454,7 @@ export default function GetLicensed() {
                 return (
                   <li
                     key={item.key}
-                    className="flex items-start gap-2 text-xs"
+                    className="flex items-start gap-2 text-[13px]"
                     data-testid={`checklist-${item.key}`}
                   >
                     {done ? (
@@ -469,8 +476,8 @@ export default function GetLicensed() {
                         <span
                           className={
                             done
-                              ? "text-[11px] text-emerald-400/70 uppercase tracking-wider"
-                              : "text-[11px] text-muted-foreground uppercase tracking-wider"
+                              ? "text-[13px] text-emerald-400/70 uppercase tracking-wider"
+                              : "text-[13px] text-muted-foreground uppercase tracking-wider"
                           }
                         >
                           {loading
@@ -481,11 +488,11 @@ export default function GetLicensed() {
                         </span>
                       </div>
                       {done && ts ? (
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                        <p className="text-[13px] text-muted-foreground mt-0.5">
                           {new Date(ts).toLocaleDateString()}
                         </p>
                       ) : (
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                        <p className="text-[13px] text-muted-foreground mt-0.5">
                           {item.hint}
                         </p>
                       )}
@@ -499,7 +506,7 @@ export default function GetLicensed() {
           {/* Step 4 — Course */}
           <GlassCard className="p-5 sm:p-6 flex flex-col">
             <div className="flex items-center gap-3 mb-3">
-              <span className="text-xs font-mono tracking-wider text-primary/80">
+              <span className="text-[13px] font-mono tracking-wider text-primary/80">
                 04
               </span>
               <span className="h-px flex-1 bg-border/40" />
@@ -515,7 +522,9 @@ export default function GetLicensed() {
             </p>
             <p className="mb-4 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm text-foreground" role="note">
               XCEL emails your course login within minutes of enrolling. Not there? Check Spam, Junk and Promotions and search
-              for XCEL. Still nothing after 10 minutes, text or email your manager and we will resend it.
+              for XCEL. Still nothing after 10 minutes?{" "}
+              <Link className="font-semibold underline" to={helpHref("course-login")}>Send a help request</Link>
+              {" "}and we will resend it.
             </p>
 
             {/* PKG3 (N1): the applicant's state fees with an as-of date; nothing without an application id. */}
@@ -534,10 +543,10 @@ export default function GetLicensed() {
                 </a>
               </GradientButton>
               <div className="rounded-md border border-border/40 bg-muted/20 p-3">
-                <p className="text-[12px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
+                <p className="text-[13px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">
                   Included
                 </p>
-                <ul className="text-xs text-muted-foreground space-y-1">
+                <ul className="text-[13px] text-muted-foreground space-y-1">
                   <li className="flex items-center gap-1.5">
                     <CheckCircle2 className="h-3 w-3 text-emerald-400" />
                     Partner price on the course
@@ -573,12 +582,17 @@ export default function GetLicensed() {
                   <Icon className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-semibold leading-tight">
+                  <p className="text-[13px] sm:text-sm font-semibold leading-tight">
                     {card.title}
                   </p>
-                  <p className="text-[12px] text-muted-foreground mt-1 leading-snug">
+                  <p className="text-[13px] text-muted-foreground mt-1 leading-snug">
                     {card.detail}
                   </p>
+                  {card.help ? (
+                    <Link className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold underline" to={helpHref(card.help.need)}>
+                      {card.help.label}
+                    </Link>
+                  ) : null}
                 </div>
               </div>
             );
@@ -611,7 +625,7 @@ export default function GetLicensed() {
               </div>
               <p className="text-sm text-muted-foreground">
                 {isLicensed
-                  ? "You're cleared. Book your onboarding call — contracting starts the same day."
+                  ? "You're cleared. Watch your onboarding video, then start contracting the same day."
                   : "Preview of the activation path once your license is issued."}
               </p>
             </div>
@@ -639,23 +653,23 @@ export default function GetLicensed() {
                 key={step.title}
                 className="flex-1 rounded-md border border-border/40 bg-muted/10 p-3 flex md:flex-col items-start gap-3 md:gap-2"
               >
-                <span className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                <span className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-[13px] font-bold text-primary shrink-0">
                   {i + 1}
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{step.title}</p>
-                  <p className="text-xs text-muted-foreground">{step.detail}</p>
+                  <p className="text-[13px] text-muted-foreground">{step.detail}</p>
                 </div>
               </li>
             ))}
             <li className="flex-1 rounded-md border-2 border-primary/40 bg-primary/5 p-3 flex md:flex-col items-start gap-3 md:gap-2">
-              <span className="h-7 w-7 rounded-full bg-primary flex items-center justify-center text-xs font-bold text-primary-foreground shrink-0">
+              <span className="h-7 w-7 rounded-full bg-primary flex items-center justify-center text-[13px] font-bold text-primary-foreground shrink-0">
                 5
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">Book Onboarding Call</p>
-                <p className="text-xs text-muted-foreground">
-                  Get contracted
+                <p className="text-sm font-semibold">Watch Onboarding Video</p>
+                <p className="text-[13px] text-muted-foreground">
+                  Five minutes
                 </p>
               </div>
             </li>
@@ -664,7 +678,7 @@ export default function GetLicensed() {
           <GradientButton asChild className="w-full h-12 sm:h-14 text-sm sm:text-base" size="lg">
             <a href={onboardingCallUrl} target="_blank" rel="noopener noreferrer">
               <Calendar className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
-              Book Your Onboarding Call
+              Watch Your Onboarding Video
               <ArrowRight className="h-4 w-4 ml-auto" />
             </a>
           </GradientButton>
@@ -688,7 +702,7 @@ export default function GetLicensed() {
                   <h3 className="font-bold text-sm mb-0.5">
                     Full training resources
                   </h3>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[13px] text-muted-foreground">
                     Scripts, playbooks, PDFs, and recorded closes from the Galaxy
                     training team.
                   </p>
@@ -699,7 +713,7 @@ export default function GetLicensed() {
           </Link>
         </motion.div>
 
-        <p className="text-center text-xs italic text-muted-foreground mt-8">
+        <p className="text-center text-[13px] italic text-muted-foreground mt-8">
           Hold the Standard. Average is the disease.
         </p>
       </motion.div>

@@ -168,7 +168,7 @@ const OVERFLOW_TOLERANCE_PX = 2; // sub-pixel rounding is not a defect
 // SITEMAP too — the only indexable paths it still omits are the 8 non-sampled
 // /careers/<state> pages (templated StateCareerLanding, 2 sampled + the
 // careers-state-consistency guard covers all 10).
-const ROUTES = (process.env.ROUTES || "/,/apply,/vsl,/schedule-call,/get-licensed,/storefront,/links,/unlicensed-overview,/leads,/get-leads,/contact,/careers,/careers/florida,/careers/texas,/privacy,/terms,/disclosures,/data-deletion")
+const ROUTES = (process.env.ROUTES || "/,/apply,/vsl,/schedule-call,/get-licensed,/storefront,/links,/unlicensed-overview,/agency,/leads,/get-leads,/contact,/careers,/careers/florida,/careers/texas,/privacy,/terms,/disclosures,/data-deletion")
   .split(",").map((r) => r.trim()).filter(Boolean)
   .map((r) => (r === "/" ? "/" : "/" + r.replace(/^\/+|\/+$/g, "")));
 

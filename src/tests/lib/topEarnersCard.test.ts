@@ -3,7 +3,7 @@ import {
   clampPosition, movePosition, parsePosterPrefs, pickPodium, podiumAlt, podiumDates, podiumFilename, podiumInitials,
 } from "@/lib/topEarnersCard";
 
-const earner = (id: string, gross: number, extra: Partial<{ name: string | null; is_owner: boolean; deals: number }> = {}) =>
+const earner = (id: string, gross: number, extra: Partial<{ name: string | null; is_owner: boolean; deals: number; full_gross: number }> = {}) =>
   ({ id, name: `Agent ${id}`, is_owner: false, deals: 1, gross, ...extra });
 
 describe("top earners podium", () => {
@@ -58,5 +58,18 @@ describe("where the card sits", () => {
     expect(parsePosterPrefs("{not json")).toEqual({ position: 0, range: "month", showAmounts: true });
     expect(parsePosterPrefs(JSON.stringify({ position: 2.9, range: "year", showAmounts: false }))).toEqual({ position: 2, range: "year", showAmounts: false });
     expect(parsePosterPrefs(JSON.stringify({ position: -1, range: "decade", showAmounts: "no" }))).toEqual({ position: 0, range: "month", showAmounts: true });
+  });
+});
+
+describe("top earners podium: full first year", () => {
+  it("prints and ranks by the full first year, with the advance kept for the small line", () => {
+    // b is paid less up front (a longer advance) but makes more in the year: the year decides the order.
+    const podium = pickPodium([earner("a", 600, { full_gross: 1_200 }), earner("b", 500, { full_gross: 1_500 })]);
+    expect(podium.map((e) => [e.id, e.amount, e.advance])).toEqual([["b", 1_500, 500], ["a", 1_200, 600]]);
+    expect(podiumAlt({ range: "month", start: "2026-12-01", end: "2026-12-09", earners: podium, showAmounts: true }))
+      .toContain("1st: Agent b, $1,500 (advance $500)");
+  });
+  it("falls back to the advance alone when the server sent no full year", () => {
+    expect(pickPodium([earner("a", 600)])[0]).toEqual({ id: "a", name: "Agent a", amount: 600, deals: 1 });
   });
 });

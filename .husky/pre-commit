@@ -798,6 +798,19 @@ if match '^(src/.*\.(tsx|jsx)$|scripts/check-hex-in-jsx-style\.mjs$)'; then
   node scripts/check-hex-in-jsx-style.mjs
 fi
 
+# ---------- check-retired-gold-literals ----------
+# Trigger: any src/ ts|tsx|js|jsx or the script itself. Closes the blind spot
+# the two hex guards above leave open: a retired Apex gold hex (#c9a961 accent /
+# #8a7340 deep) assigned to a `const`/array and consumed through a VARIABLE is
+# invisible to both the Tailwind-bracket and the JSX-style-attribute scanners,
+# yet still drives live color (it shipped on NextStepFunnelStrip + the public
+# DealsTicker). Galaxy accent is hsl(var(--primary)) (red); these two literals
+# are a hard zero tree-wide, opt-out only via retired-gold-allow:<reason>.
+if match '^(src/.*\.(tsx?|jsx?)$|scripts/check-retired-gold-literals\.mjs$)'; then
+  echo "[pre-commit] src change — running check:retired-gold-literals…"
+  node scripts/check-retired-gold-literals.mjs
+fi
+
 # ---------- check-stale-key-in-list (wave-28, 2026-07-08) ----------
 # Trigger: any src/ tsx|jsx or the script itself. Class-of-fix Round 11 —
 # index-as-key ratchet. React uses `key` for reconciliation; `key={i}` on
@@ -1023,6 +1036,13 @@ if git diff --cached --name-only | grep -qE '^(src/.*\.tsx?|scripts/check-brand-
   npm run --silent check:brand-literals || exit 1
   echo "[pre-commit] src/ file staged — running check:theme-literals…"
   npm run --silent check:theme-literals || exit 1
+fi
+
+# Glass ratchet (Sam 2026-12-10, "remove the ugly gray"): white mixed into black is grey.
+# Background rules whose only colours are white/grey may fall, never rise.
+if git diff --cached --name-only | grep -qE '^(src/.*\.css|scripts/check-glass-white-tint\.mjs|scripts/data/glass-white-tint-baseline\.txt)$'; then
+  echo "[pre-commit] CSS staged — running check:glass-white-tint…"
+  npm run --silent check:glass-white-tint || exit 1
 fi
 
 # Link-share card: og:image must be the rendered SVG and say brand.ts legalName.

@@ -40,6 +40,7 @@ import { nanpTenDigits, nanpRefusalReason } from "../_shared/nanp-phone.ts";
 import { postNtfyGraded } from "../_shared/ntfy-post.ts";
 import { isDepartedAgent } from "../_shared/departed.ts";
 import { emailPattern } from "../_shared/like-escape.ts";
+import { provisionOnboarding } from "../_shared/provision-onboarding.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -292,6 +293,37 @@ serve(async (req) => {
       return json({ ok: false, error: (joinDone as { error?: string } | null)?.error ?? "invite_already_used" }, 409);
     }
 
+    // Sam 2026-12-09: "People must be able to get on." A join link from a team member put the recruit
+    // in applications only (no agent row), so the workspace gate refused them and Jontay kept minting
+    // new links. Now the recruit lands on that member's team the same way a hire link does: login +
+    // agent row under the link owner, then a one-tap sign-in. Non-fatal: the application is already
+    // saved, so a provisioning failure falls back to the old status page and pings Sam.
+    let joinAgentId: string | null = null;
+    let joinMagic: string | null = null;
+    if (targetManager?.id) {
+      try {
+        const out = await provisionOnboarding(
+          admin,
+          { first_name, last_name, email, phone: phone_digits, npn: nipr_number ?? "" },
+          licensedJoin ? "licensed" : "unlicensed",
+          { managerId: targetManager.id, createdByPath: "consume-invite-token:join", userSource: "magic_join_link" },
+        );
+        joinAgentId = out.agentId;
+        const raw = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+        const { error: magicErr } = await admin.from("magic_login_tokens").insert({
+          agent_id: joinAgentId,
+          email,
+          token: raw,
+          destination: "portal",
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        });
+        if (!magicErr) joinMagic = raw;
+      } catch (e) {
+        console.error("join_provision_failed", e);
+        ntfyPush("Join link: recruit NOT on team", `application ${appRow.id} · provisioning failed, add by hand`);
+      }
+    }
+
     ntfyPush(
       licensedJoin ? "LICENSED prospect via join link" : "New prospect via join link",
       `${full_name} · ${email} · ${licensedJoin ? "licensed" : "unlicensed"} · token …${token.slice(-4)}`,
@@ -301,8 +333,9 @@ serve(async (req) => {
       ok: true,
       kind: "join",
       application_id: appRow.id,
+      agent_id: joinAgentId,
       licensed: licensedJoin,
-      redirect_url: `/status/${appRow.id}`,
+      redirect_url: joinMagic ? `/magic-login?token=${joinMagic}` : `/status/${appRow.id}`,
     });
   }
 

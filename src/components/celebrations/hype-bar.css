@@ -26,7 +26,7 @@
 .hype-bar--urgent { --hype-bg: linear-gradient(90deg, #5c0418, #a10a2c 50%, #5c0418); --hype-accent: #ffd34d; }
 .hype-bar--urgent::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; will-change: transform;
-  background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / .16) 50%, transparent 60%);
+  background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / .16) 50%, transparent 60%); /* glass-ok: shine/lift on the red hype bar */
   animation: hype-shimmer 3.2s linear infinite;
 }
 .hype-bar__lane { position: relative; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; }
@@ -40,13 +40,13 @@
 .hype-bar--lunch .hype-bar__name--lead { color: #8c0d2e; }
 .hype-bar__mine {
   flex: none; padding: .2rem .5rem; border-radius: 999px;
-  background: rgb(255 255 255 / .1); font-weight: 700; white-space: nowrap;
+  background: rgb(255 255 255 / .1); font-weight: 700; white-space: nowrap; /* glass-ok: shine/lift on the red hype bar */
 }
 .hype-bar--lunch .hype-bar__mine { background: rgb(0 0 0 / .1); }
 .hype-bar__goal { flex: none; display: flex; align-items: center; gap: .5rem; }
 .hype-bar__amount { font-variant-numeric: tabular-nums; font-weight: 800; }
 .hype-bar__amount small { font-weight: 600; opacity: .7; font-size: .7rem; }
-.hype-bar__track { width: 120px; height: 6px; border-radius: 999px; background: rgb(255 255 255 / .16); overflow: hidden; }
+.hype-bar__track { width: 120px; height: 6px; border-radius: 999px; background: rgb(0 0 0 / .3); overflow: hidden; }
 .hype-bar--lunch .hype-bar__track { background: rgb(0 0 0 / .15); }
 .hype-bar__fill {
   display: block; height: 100%; border-radius: inherit; background: var(--hype-accent);

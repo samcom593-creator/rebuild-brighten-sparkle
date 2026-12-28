@@ -30,7 +30,7 @@ interface SupportRequest {
 }
 
 const CATEGORIES = [
-  ["website", "Website / UI"], ["contracting", "Contracting"], ["readymode", "ReadyMode"],
+  ["website", "Website / UI"], ["contracting", "Contracting"], ["readymode", "Dialer"],
   ["recruiting", "Recruiting / interviews"], ["licensing_training", "Licensing / training"],
   ["sales_deals", "Sales / post a deal"], ["account_access", "Account / password"], ["other", "Other"],
 ] as const;
@@ -65,12 +65,17 @@ function SupportReply({
   );
 }
 
-export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false, bugReport = false }: { leadPackRequest?: boolean; caseDesignRequest?: boolean; bugReport?: boolean }) {
+export function SupportDesk({ leadPackRequest = false, caseDesignRequest = false, bugReport = false, prefill = null }: {
+  leadPackRequest?: boolean; caseDesignRequest?: boolean; bugReport?: boolean;
+  /** MP-316: the area and subject a "Get help" link opened the form with (src/lib/helpRequest.ts). */
+  prefill?: { category: string; subject: string } | null;
+}) {
   const { user, isAdmin } = useAuth();
   const brand = useBrand();
   const queryClient = useQueryClient();
-  const initialSubject = leadPackRequest ? LEAD_PACK_SUBJECT : caseDesignRequest ? "Case design help" : "";
-  const [category, setCategory] = useState(leadPackRequest ? "other" : caseDesignRequest ? "sales_deals" : "website");
+  const start = prefill && CATEGORIES.some(([value]) => value === prefill.category) ? prefill : null;
+  const initialSubject = leadPackRequest ? LEAD_PACK_SUBJECT : caseDesignRequest ? "Case design help" : start?.subject ?? "";
+  const [category, setCategory] = useState(leadPackRequest ? "other" : caseDesignRequest ? "sales_deals" : start?.category ?? "website");
   const [priority, setPriority] = useState(bugReport ? "high" : "normal");
   // Read once: the page they came from, their device and the build, attached to a bug report for them.
   const [bugContext] = useState(readBugReportContext);

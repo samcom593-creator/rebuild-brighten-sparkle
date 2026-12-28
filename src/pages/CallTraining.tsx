@@ -181,7 +181,10 @@ export default function CallTraining() {
   };
 
   // Agents get the team library: training calls with muted audio, no client data, no coaching notes.
-  const practiceLink = <Button asChild variant="outline"><Link to="/dashboard/call-lab">Practice an objection in Call Lab</Link></Button>;
+  const practiceLink = <div className="flex flex-wrap gap-2">
+    <Button asChild><Link to="/dashboard/recordings">Review my recordings</Link></Button>
+    <Button asChild variant="outline"><Link to="/dashboard/call-lab">Practice an objection in Call Lab</Link></Button>
+  </div>;
   if (!canView) return <TrainingLibrary top={<>{practiceLink}<MyCallsPanel /></>} />;
 
   return (
@@ -189,7 +192,7 @@ export default function CallTraining() {
       <PageHeader
         actions={practiceLink}
         title="Call Training"
-        subtitle="Every transcribed dialer call graded on one rubric. Great calls first; play them for the team."
+        subtitle="Every dialer call graded on one rubric."
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -68,7 +68,10 @@ describe("native recruiting interview contract", () => {
 
   it("never exposes a hire action that cannot create onboarding", () => {
     const page = read("src/pages/Interviews.tsx");
-    expect(page).toContain('action !== "hire" || Boolean(row.application_id)');
+    expect(page).toContain('const canHire = row.application_id && (row.stage !== "appointment_set" || appointmentHeld)');
+    expect(page).toContain('action !== "hire" || canHire');
+    const edge = read("supabase/functions/interviews-pipeline/index.ts");
+    expect(edge).toContain('current.stage === "appointment_set" && !(current.appointment_at && Date.parse(current.appointment_at) <= Date.now())');
     expect(page).toContain("Application link needed to hire");
     expect(page).toContain('selected.action === "promote"');
     expect(page).toContain("Link the ${BRAND.shortName} application");

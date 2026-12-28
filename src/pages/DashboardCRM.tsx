@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ClipboardCheck, Clock, Network, Download, KeyRound, Link2, Mail, MoreHorizontal, Phone, RefreshCw, Send, ShieldCheck, Undo2, UserPlus, Users } from "lucide-react";
+import { ChevronDown, ClipboardCheck, Clock, Network, Download, KeyRound, Link2, Mail, MoreHorizontal, Phone, PhoneCall, RefreshCw, Send, ShieldCheck, Undo2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -356,7 +356,7 @@ export default function DashboardCRM() {
 
   const seesOthers = isAdmin || isManager || isVa || isVaManager;
   // One line on a 390px phone, where the header clamps the subtitle to one line.
-  const subtitle = "Call, coach and follow through from hire to first sale.";
+  const subtitle = "Call, coach and follow through.";
   const currentView = views.find((v) => v.key === mode) ?? views[0];
   const CurrentViewIcon = currentView.icon;
   // The page's less frequent actions. Icon-only on a phone so it shares the list's control row; named from 640px.
@@ -392,6 +392,10 @@ export default function DashboardCRM() {
     <Button asChild variant="outline" className="h-11"><Link to="/dashboard/referrals/new"><Send className="h-4 w-4" aria-hidden /> Refer a recruit</Link></Button>
   ) : undefined;
 
+  // A team lead works their agents who are not selling yet on Call now. Anyone with a direct report is a
+  // team lead to the database, whatever menu their account mode gives them, so the way in lives here.
+  const leadsAgents = !isAdmin && Boolean(myAgentId) && rows.some((row) => row.manager_id === myAgentId && row.agent_id !== myAgentId);
+
   const rosterStatus = rosterQuery.data !== undefined ? "ready" : rosterQuery.isError ? "error" : "loading";
   const staleSince = rosterQuery.data !== undefined && rosterQuery.isError ? rosterQuery.dataUpdatedAt : null;
 
@@ -405,6 +409,18 @@ export default function DashboardCRM() {
           title="My Team"
           subtitle={subtitle}
         />
+
+        {leadsAgents ? (
+          <Button asChild variant="outline" className="h-12 w-full justify-between bg-card px-4 text-[15px]">
+            <Link to="/dashboard/recruiting/call-now?lane=team">
+              <span className="inline-flex items-center gap-2">
+                <PhoneCall className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                Call my team
+              </span>
+              <span className="truncate text-sm font-normal text-muted-foreground">Agents not selling yet</span>
+            </Link>
+          </Button>
+        ) : null}
 
         {team.contractingEnabled ? (
           // On a phone the views are one menu, so the list starts on the first screen; from 640px they are tabs.
@@ -457,7 +473,7 @@ export default function DashboardCRM() {
             {([
               ["active", `Active (${activity.counts.active})`],
               ["new", `New, not started (${activity.counts.new})`],
-              ["quiet", `Quiet 60+ days (${activity.counts.quiet})`],
+              ["quiet", `Quiet (${activity.counts.quiet})`],
               ["all", `Everyone (${rows.length})`],
             ] as const).map(([key, label]) => (
               <Button key={key} type="button" size="sm" variant={shownFilter === key ? "default" : "outline"}
@@ -465,10 +481,10 @@ export default function DashboardCRM() {
                 {label}
               </Button>
             ))}
-            <p className="basis-full text-sm text-foreground/80">Active means sold or signed in during the last 60 days. Nobody is removed: the others are one tap away.</p>
+            <p className="basis-full text-sm text-foreground/80">Active means a sale in the last 60 days or on the site in the last 14. Nobody is removed: the others are one tap away.</p>
           </div>
         )}
-        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={mapRows} onOpen={team.openPerson} stateById={activity?.stateById} />
+        {mode === "map" && (rosterStatus === "ready" ? <TeamMap rows={mapRows} onOpen={team.openPerson} stateById={activity?.stateById} homeId={myAgentId} />
           : rosterStatus === "error" ? <p role="alert">The team map could not load. <Button variant="outline" onClick={() => void rosterQuery.refetch()}>Retry</Button></p>
           : <p role="status">Loading team hierarchy…</p>)}
         {mode === "team" ? (

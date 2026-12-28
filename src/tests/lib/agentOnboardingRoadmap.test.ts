@@ -30,7 +30,8 @@ describe("agent onboarding roadmap", () => {
   it("puts the live roadmap on the real post-login agent dashboard", () => {
     expect(app).toContain('path="/agent-portal/legacy" element={<LegacyWorkspaceRedirect to="/agent-portal" />}');
     expect(command).toContain("<AgentOnboardingStepper agentId={agentId}");
-    expect(roadmap).toContain("Nothing skipped. You always know what happens next.");
+    expect(roadmap).toContain("Your next steps");
+    expect(roadmap).not.toContain("launch progress");
     expect(roadmap).toContain('table: "messaging_identity_links"');
     expect(roadmap).toContain('table: "interview_events"');
     expect(roadmap).toContain('table: "onboarding_progress"');
@@ -49,10 +50,10 @@ describe("agent onboarding roadmap", () => {
       "Confirm your account and profile",
       "Finish licensing and confirm your NPN",
       "Contracting profile",
-      "Book your onboarding call",
+      "Watch your onboarding video",
       "Carrier contracting",
       "Complete every onboarding module",
-      "Get ReadyMode field-ready",
+      "Get dialer-ready",
       "Post your first deal",
     ]) {
       expect(roadmap).toContain(step);
@@ -79,11 +80,13 @@ describe("agent onboarding roadmap", () => {
     expect(homeForRoles(["agent"])).toBe("agent-portal");
   });
 
-  it("makes Slack and the onboarding call the first post-hire contacts, with no staff name", () => {
+  it("makes Slack and the onboarding video the first post-hire contacts, with no staff name and no booking link", () => {
     expect(welcome).toContain("Join the Galaxy Slack");
-    expect(welcome).toContain("Book Your Onboarding Call");
+    expect(welcome).toContain("Watch Your Onboarding Video");
+    expect(welcome).not.toContain("Book Your Onboarding Call");
     expect(welcome).not.toContain("Milver");
-    expect(welcome).toContain("SCHEDULING_LINKS.onboarding");
+    expect(welcome).toContain("ONBOARDING_VIDEO_URL");
+    expect(welcome).not.toContain("SCHEDULING_LINKS.onboarding");
     expect(welcome).not.toContain("Join Our Team Discord");
   });
 

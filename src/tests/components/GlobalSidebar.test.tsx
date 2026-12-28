@@ -26,6 +26,7 @@ const authState = {
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ ...authState }) }));
 // useCanViewSoldCalls runs a useQuery against the live grant table (MP-CALL-ACCESS);
 // these renders have no QueryClientProvider, so mirror the pre-grant behaviour: admins see it.
+vi.mock("@/hooks/useCanReviewTeamRecordings", () => ({ useCanReviewTeamRecordings: () => false }));
 vi.mock("@/hooks/useSoldCallKeys", () => ({ useCanViewSoldCalls: () => ({ canView: !!authState.isAdmin, ready: true }) }));
 vi.mock("@/hooks/useBrand", () => ({
   useBrand: () => ({ legalName: "APEX Financial", shortName: "APEX" }),
@@ -172,6 +173,7 @@ describe("GlobalSidebar · AgentCloud application navigation", () => {
     expect(link("My Commissions")).toBeNull();
     expect(group("Owner")).toBeNull();
     expect(link("Reports")).toBeNull();
+    expect(link("Accounts")).toBeNull();
   });
 
   it("keeps the complete grouped admin map visible", () => {
@@ -187,6 +189,7 @@ describe("GlobalSidebar · AgentCloud application navigation", () => {
     expect(link("Nova Pro")).toBeNull();
     expect(link("My Day")).toBeNull(); // An admin account is not automatically Sam.
     expect(link("Account settings")?.getAttribute("href")).toBe("/dashboard/settings");
+    expect(link("Accounts")?.getAttribute("href")).toBe("/dashboard/accounts");
   });
 
   // MP-332 — mode-tailored nav. A Pure Recruiter sees recruiting, never the

@@ -254,7 +254,7 @@ export default function PrelicensingManager() {
       "Hey,\n\nTo move forward with Galaxy you need your life insurance license. Here's the path:\n\n" +
       "1. Start your pre-licensing course (we'll send the link).\n" +
       "2. Finish the course and pass the state exam.\n" +
-      "3. Book your onboarding call once you're licensed.\n\n" +
+      "3. Watch your onboarding video once you're licensed: https://galaxyfinancial.org/welcome\n\n" +
       "Reply here if you're stuck on any step and we'll help.\n\nGalaxy Financial"
     );
     window.location.href = `mailto:?bcc=${emails}&subject=${subject}&body=${body}`;
@@ -304,7 +304,7 @@ export default function PrelicensingManager() {
         eyebrow="Recruiting · Licensing"
         eyebrowIcon={<GraduationCap className="h-3 w-3" />}
         title="Pre-Licensing"
-        subtitle={`${apps.length} agent${apps.length === 1 ? "" : "s"} in the pipeline — track, nudge, advance.`}
+        subtitle={`${apps.length} agent${apps.length === 1 ? "" : "s"} in the pipeline.`}
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => refetch()}>

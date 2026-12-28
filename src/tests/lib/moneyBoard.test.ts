@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addMonths, averageFor, bucketValue, canShift, changePct, changeText, overridesByReport, overridesBySeller, paceFor, paceSeries, parseMoneyBoard, perHour, periodFor,
+  addMonths, advanceText, averageFor, fullYearRows, bucketValue, canShift, changePct, changeText, overridesByReport, overridesBySeller, paceFor, paceSeries, parseMoneyBoard, perHour, periodFor,
   priorPeriod, rateFor, seriesFor, shiftAnchor, shortClient, totalsBetween, usdCompact, workDays, type MoneyRow,
 } from "@/lib/moneyBoard";
 
@@ -243,5 +243,26 @@ describe("wording", () => {
     expect(usdCompact(1_240_000)).toBe("$1.2M");
     expect(usdCompact(48_300)).toBe("$48.3K");
     expect(usdCompact(950)).toBe("$950");
+  });
+});
+
+describe("full first year (Sam, 2026-12-09)", () => {
+  const rows: MoneyRow[] = [
+    { d: "2026-12-01", kind: "direct", seller: "a", via: null, n: 1, ap: 1200, rate: 80, amount: 480 },
+    { d: "2026-12-02", kind: "override", seller: "s", via: "r", n: 1, ap: 2000, rate: 20, amount: 200 },
+    { d: "2026-12-03", kind: "direct_trail", seller: "a", via: null, n: 1, ap: 1200, rate: 80, amount: 80 },
+    { d: "2026-12-04", kind: "cb_direct", seller: "a", via: null, n: 1, ap: 600, rate: 80, amount: 240 },
+    { d: "2026-12-05", kind: "referral", seller: "a", via: null, n: 1, ap: 900, rate: 100, amount: 100 },
+  ];
+  it("prices every line at premium x rate, drops later months (already in the year) and leaves referrals alone", () => {
+    const full = fullYearRows(rows);
+    expect(full.map((r) => [r.kind, r.amount])).toEqual([["direct", 960], ["override", 400], ["cb_direct", 480], ["referral", 100]]);
+    const t = totalsBetween(full, "2026-12-01", "2026-12-31");
+    expect([t.direct, t.override, t.chargebacks, t.referral, t.deals]).toEqual([960, 400, 480, 100, 2]);
+  });
+  it("labels the advance without its length unless the owner's panel passes one", () => {
+    expect(advanceText(760)).toBe("Advance $760");
+    expect(advanceText(-240)).toBe("Advance -$240");
+    expect(advanceText(1125, 9)).toBe("9-mo advance $1,125");
   });
 });

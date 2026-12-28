@@ -465,7 +465,7 @@ export default function GettingStarted() {
                 eyebrow="Onboarding · Getting Started"
         eyebrowIcon={<Rocket className="h-3 w-3" />}
         title="Getting Started Tracker"
-        subtitle="Post-signup onboarding progress for every agent — from signed-up through field-training and into producing."
+        subtitle="Post-signup onboarding progress for every agent."
       />
 
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">

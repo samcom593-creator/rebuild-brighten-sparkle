@@ -48684,6 +48684,69 @@ export type Database = {
           },
         ]
       }
+      combined_contract_archive: {
+        Row: {
+          agent_name: string
+          contract_id: string
+          observed_on: string
+          status: string | null
+          upline: string | null
+          writing_code: string | null
+        }
+        Insert: {
+          agent_name: string
+          contract_id: string
+          observed_on: string
+          status?: string | null
+          upline?: string | null
+          writing_code?: string | null
+        }
+        Update: {
+          agent_name?: string
+          contract_id?: string
+          observed_on?: string
+          status?: string | null
+          upline?: string | null
+          writing_code?: string | null
+        }
+        Relationships: []
+      }
+      combined_policy_archive: {
+        Row: {
+          details: Json
+          effective_date: string | null
+          insured: string
+          observed_on: string
+          policy_number: string
+          product: string | null
+          source: string
+          status: string
+          writing_agent: string | null
+        }
+        Insert: {
+          details?: Json
+          effective_date?: string | null
+          insured: string
+          observed_on: string
+          policy_number: string
+          product?: string | null
+          source: string
+          status: string
+          writing_agent?: string | null
+        }
+        Update: {
+          details?: Json
+          effective_date?: string | null
+          insured?: string
+          observed_on?: string
+          policy_number?: string
+          product?: string | null
+          source?: string
+          status?: string
+          writing_agent?: string | null
+        }
+        Relationships: []
+      }
       carrier_book_policies: {
         Row: {
           agent_id: string | null
@@ -75382,6 +75445,57 @@ export type Database = {
             referencedColumns: ["outbox_event_id"]
           },
         ]
+      }
+      dialer_listen_phones: {
+        Row: {
+          created_at: string
+          ext: string
+          secret: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          ext: string
+          secret: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          ext?: string
+          secret?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      dialer_supervise_log: {
+        Row: {
+          action: string
+          at: string
+          detail: string | null
+          dialer_user: string | null
+          id: number
+          ok: boolean
+          user_id: string
+        }
+        Insert: {
+          action: string
+          at?: string
+          detail?: string | null
+          dialer_user?: string | null
+          id?: number
+          ok: boolean
+          user_id: string
+        }
+        Update: {
+          action?: string
+          at?: string
+          detail?: string | null
+          dialer_user?: string | null
+          id?: number
+          ok?: boolean
+          user_id?: string
+        }
+        Relationships: []
       }
       dialer_weekly_payments: {
         Row: {
@@ -207827,6 +207941,33 @@ export type Database = {
       }
     }
     Functions: {
+      combined_service_call_list: { Args: never; Returns: Json }
+      combined_service_policy_detail: { Args: { p_policy_number: string }; Returns: Json }
+      combined_client_identity_reveal: { Args: { p_policy_number: string }; Returns: Json }
+      combined_client_identity_save: {
+        Args: {
+          p_policy_number: string
+          p_ssn?: string
+          p_routing?: string
+          p_account?: string
+          p_bank_name?: string
+          p_account_type?: string
+        }
+        Returns: Json
+      }
+      lead_manager_contact_inventory: {
+        Args: never
+        Returns: {
+          city: string | null
+          contact_key: string
+          email: string | null
+          first_name: string | null
+          last_name: string | null
+          phone: string | null
+          sources: string[]
+          state: string | null
+        }[]
+      }
       galaxy_workspace_admitted: { Args: never; Returns: boolean }
       galaxy_require_workspace: { Args: never; Returns: undefined }
       record_owner_recruit_call: { Args: { p_id: string }; Returns: string }
@@ -210265,6 +210406,7 @@ export type Database = {
         Args: { p_pause?: boolean; p_user: string }
         Returns: Json
       }
+      lead_pull_back_all: { Args: { p_pause?: boolean }; Returns: Json }
       lead_recordings_recent: { Args: { p_limit?: number }; Returns: Json }
       lead_resale_pool_counts: { Args: { p_filters?: Json }; Returns: Json }
       lead_state_yield: {
@@ -210642,6 +210784,11 @@ export type Database = {
         Args: { p_agent_ids: string[] }
         Returns: { agent_id: string; phone: string | null; state: string | null; source: string | null; has_login: boolean | null }[]
       }
+      owner_speed_to_lead: { Args: { p_days?: number }; Returns: Json }
+      team_agent_call_contacts: { Args: { p_agent_ids: string[] }; Returns: { agent_id: string; phone: string | null; state: string | null; source: string | null; has_login: boolean | null }[] }
+      team_call_floor: { Args: never; Returns: Json }
+      team_issue_agent_login_link: { Args: { p_agent_id: string }; Returns: Json }
+      team_log_onboarding_contact: { Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }; Returns: undefined }
       owner_log_onboarding_contact: {
         Args: { p_agent_id: string; p_channel: string; p_event_id: string; p_note: string; p_outcome: string }
         Returns: undefined
@@ -211296,7 +211443,9 @@ export type Database = {
         }
         Returns: Json
       }
+      my_team_name_status: { Args: Record<PropertyKey, never>; Returns: Json }
       set_my_mgn_link: { Args: { p_url: string }; Returns: Json }
+      set_my_team_name: { Args: { p_name: string }; Returns: Json }
       set_owner_overview_settings: {
         Args: {
           p_enabled?: boolean

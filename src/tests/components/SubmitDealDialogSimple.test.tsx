@@ -148,7 +148,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
 
     fireEvent.click(split);
     expect(screen.getByLabelText("Find split partner")).toBeInTheDocument();
-    const share = screen.getByLabelText("Your agreed production share (%)");
+    const share = screen.getByLabelText("Your agreed production share (%) (optional)");
     const partnerPortal = screen.getByRole("checkbox", { name: /partner’s carrier portal/ });
     fireEvent.change(share, { target: { value: "40" } });
     fireEvent.click(partnerPortal);
@@ -156,7 +156,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
 
     fireEvent.click(split);
     fireEvent.click(split);
-    expect(screen.getByLabelText("Your agreed production share (%)")).toHaveValue(null);
+    expect(screen.getByLabelText("Your agreed production share (%) (optional)")).toHaveValue(null);
     expect(screen.getByRole("checkbox", { name: /partner’s carrier portal/ })).not.toBeChecked();
   });
 
@@ -191,6 +191,8 @@ describe("Post a Deal is one short form with the optional fields folded away", (
       expect(screen.queryByRole("button", { name: "This was a comp split" })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: /Post Deal/ }));
       expect(await screen.findByText(/already on another active agent’s book/)).toBeInTheDocument();
+      expect(screen.getByText(/Your draft is saved. No deal was posted/)).toBeInTheDocument();
+      expect(screen.getByRole("link", {name:"request a policy review in Support Desk"})).toHaveAttribute("href","/dashboard/help?tab=desk");
     }
     fireEvent.click(await screen.findByRole("button", { name: "This was a comp split" }));
     expect(screen.getByRole("checkbox", { name: "Comp split with another agent" })).toBeChecked();
@@ -276,5 +278,49 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     expect(CODE).toContain("onBlur={() => { void checkPolicyNumber(); }}");
     // The positive pins above prove CODE is the real file, so the negative pin is not vacuous.
     expect(SOURCE.length).toBeGreaterThan(1000);
+  });
+});
+
+// Sold on the Galaxy Dialer (Sam 12-10): the form opens by itself with the person from the call and the lead type.
+describe("Post a Deal opened from Sold on the dialer", () => {
+  it("opens by itself with the call's name, phone, birth date and lead type filled, and reports open and close", async () => {
+    const changes: Array<[boolean, boolean]> = [];
+    renderDialog(
+      <SubmitDealDialog
+        trigger={<button type="button">Post the deal</button>}
+        initialClient={{ firstName: "Daniel", lastName: "Rogers", phone: "(414) 555-0127", dob: "1959-03-04" }}
+        initialDeal={{ leadSource: "Veteran" }}
+        title="Post the deal for Daniel"
+        autoOpen
+        onOpenChange={(open, how) => changes.push([open, how.saved])}
+      />,
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Post the deal for Daniel");
+    expect(screen.getByLabelText("First name")).toHaveValue("Daniel");
+    expect(screen.getByLabelText("Last name")).toHaveValue("Rogers");
+    expect(screen.getByLabelText("Phone number")).toHaveValue("(414) 555-0127");
+    expect(screen.getByLabelText("Date of birth")).toHaveValue("1959-03-04");
+    expect(screen.getByRole("button", { name: "Veteran" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(changes).toEqual([[true, false]]));
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(changes).toEqual([[true, false], [false, false]]);
+  });
+
+  it("ignores a lead type the form does not offer", async () => {
+    renderDialog(
+      <SubmitDealDialog
+        trigger={<button type="button">Post the deal</button>}
+        initialClient={{ firstName: "Ann", lastName: "Lee", phone: "", dob: "" }}
+        initialDeal={{ leadSource: "General" }}
+        autoOpen
+      />,
+    );
+    await screen.findByRole("dialog");
+    for (const label of ["POS", "Veteran", "FEX", "Mortgage", "Aged", "Referral", "Other"]) {
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "false");
+    }
   });
 });

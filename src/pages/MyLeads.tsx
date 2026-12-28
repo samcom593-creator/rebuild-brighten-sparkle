@@ -211,7 +211,7 @@ function LeadBaseDetailGrid({ itemId, age }: { itemId: string; age: number | nul
   if (q.isLoading) return <div className="grid gap-1.5 sm:grid-cols-2">{[1, 2, 3, 4].map((n) => <Skeleton key={`detail-sk-${n}`} className="h-5 w-full" />)}</div>;
   if (q.isError) return <p className="text-xs text-destructive">Client details did not load. Refresh to try again.</p>;
   const entries = Object.entries(q.data?.detail ?? {}).filter(([k, v]) => k !== "date_of_birth" && k !== "age" && !HIDDEN_DETAIL_KEYS.has(k) && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0));
-  const policy = entries.filter(([k])=>k.startsWith("existing_policy_") || ["original_agent","policy_status","policy_number","annual_premium","monthly_premium","carrier","effective_date","face_amount","product"].includes(k));
+  const policy = entries.filter(([k])=>k.startsWith("existing_policy_") || ["original_agent","chargeback_date","policy_status","policy_number","annual_premium","monthly_premium","carrier","effective_date","face_amount","product"].includes(k));
   return <>
     {policy.length > 0 && <section className="mb-3 rounded-xl border bg-muted/30 p-3">
       <h3 className="mb-2 font-semibold">Policyholder details</h3>

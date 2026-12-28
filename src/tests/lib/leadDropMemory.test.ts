@@ -36,6 +36,10 @@ describe("remembered packs", () => {
     expect(parseRecipe(recipe({ pool: "marketing" }, { tiers: [], sort: "departed", require_flags: ["pos_inventory", "pos_carrier:americo"] }))).not.toBeNull();
     expect(parseRecipe(recipe({ pool: "marketing" }, { tiers: [], sort: "premium" }))).toBeNull();
     expect(parseRecipe(recipe({ pool: "marketing" }, { tiers: [], sort: "premium", require_flags: ["pos_inventory", "pos_carrier:americo"] }))?.filters.sort).toBe("premium");
+    // chargebacks are one marketing choice of their own, never mixed with the POS queue
+    expect(parseRecipe(recipe({ pool: "marketing" }, { tiers: [], require_flags: ["chargeback"] }))?.filters.flags).toEqual(["chargeback"]);
+    expect(parseRecipe(recipe({ pool: "dialer" }, { tiers: [], require_flags: ["chargeback"] }))).toBeNull();
+    expect(parseRecipe(recipe({ pool: "marketing" }, { tiers: [], require_flags: ["chargeback", "pos_inventory"] }))).toBeNull();
     // malformed values
     expect(parseRecipe(recipe({ limit: 0 }))).toBeNull();
     expect(parseRecipe(recipe({ limit: 5001 }))).toBeNull();
@@ -55,6 +59,7 @@ describe("remembered packs", () => {
     expect(describeDrop("marketing", "Marketing", { ...filters, flags: ["veteran"], states: ["HI"] })).toBe("Marketing · Veteran · HI");
     expect(describeDrop("marketing", "Marketing", { ...filters, flags: ["pos_inventory", "pos_carrier:mutual_of_omaha", "pos_age:under_9mo"], sort: "departed" }))
       .toBe("Marketing · POS · mutual of omaha · policy under 9 months · departed agents first");
+    expect(describeDrop("marketing", "Marketing", { ...filters, flags: ["chargeback"] })).toBe("Marketing · Chargebacks");
     expect(describeDrop("marketing", "Marketing", { ...filters, flags: ["pos_inventory", "pos_carrier:americo"], sort: "premium" }))
       .toBe("Marketing · POS · americo · highest premium first");
     expect(describeDrop("winback", "Win-back", { ...filters, tiers: ["A"], vantageOnly: true, minAge: "50" })).toBe("Win-back · Lapsed · Vantage only · age 50 and up");

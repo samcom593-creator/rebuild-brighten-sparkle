@@ -189,6 +189,32 @@ describe("Lead Manager pools", () => {
     })));
   });
 
+  it("drops chargeback policyholders from their own choice, with the ready count on screen", async () => {
+    renderPage();
+    await pickChudi();
+    fireEvent.click(screen.getByRole("button", { name: "Chargebacks" }));
+    expect(screen.getByRole("button", { name: "Chargebacks" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Policy-info POS" })).toHaveAttribute("aria-pressed", "false");
+    // The count loads by itself: no preview button to press.
+    await waitFor(() => expect(lastCounts()?.args).toMatchObject({ p_source: "marketing", p_filters: { require_flags: ["chargeback"] } }));
+    expect(await screen.findByText("1,234 chargeback policyholders ready to drop.")).toBeVisible();
+    const before = db.calls.filter((c) => c.fn === "lead_pool_counts").length;
+    fireEvent.click(screen.getByRole("button", { name: /Drop up to 100 into Chudi/ }));
+    await waitFor(() => expect(db.calls.find((c) => c.fn === "lead_pool_assign")?.args).toMatchObject({
+      p_source: "marketing", p_filters: { require_flags: ["chargeback"] }, p_agent_user_id: "u-chudi",
+    }));
+    await waitFor(() => expect(db.calls.filter((c) => c.fn === "lead_pool_counts").length).toBeGreaterThan(before));
+    fireEvent.click(screen.getByRole("button", { name: "Policy-info POS" }));
+    expect(screen.queryByText(/chargeback policyholders ready/)).toBeNull();
+  });
+
+  it("jumps from the chargeback cards to the chargeback drop", async () => {
+    renderPage("/dashboard/lead-manager?view=chargebacks");
+    fireEvent.click(await screen.findByRole("link", { name: "Drop chargebacks" }));
+    expect(await screen.findByRole("button", { name: "Chargebacks" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(lastCounts()?.args.p_filters).toMatchObject({ require_flags: ["chargeback"] }));
+  });
+
   it("uses the visible policy-standing filter in the exact preview", async () => {
     renderPage();
     fireEvent.change(screen.getByRole("combobox", { name: "Policy standing" }), { target: { value: "current_client" } });

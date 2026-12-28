@@ -30,7 +30,7 @@ import { AccessSwitchboard } from "@/components/leads/AccessSwitchboard";
 import { AgentDropBrief } from "@/components/leads/AgentDropBrief";
 import "@/components/leads/lead-manager.css";
 import {
-  PACK_SIZE_CHOICES, POOL_FLAGS, POOL_TIERS, describeDrop, parseDropRoster, recentRecipients,
+  CHARGEBACK_FLAG, PACK_SIZE_CHOICES, POOL_FLAGS, POOL_TIERS, describeDrop, parseDropRoster, recentRecipients,
   type AgentDropMemory, type DropRecipe, type PoolKey,
 } from "@/lib/leadDropMemory";
 import { LeadUseReview } from "@/components/leads/LeadUseReview";
@@ -423,10 +423,12 @@ export default function LeadManager() {
             aria-current={view === value ? "page" : undefined}>{label}</Link>
         ))}
       </nav>
-      {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
+      {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} startWithChargebacks={params.get("drop") === "chargebacks"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
       {view === "access" && <AccessSwitchboard initialFilter="on" />}
-      {view === "chargebacks" && <ChargebackCards />}
+      {view === "chargebacks" && <ChargebackCards action={
+        <Button asChild className="h-11"><Link to={`${LEAD_MANAGER_PATH}?drop=chargebacks`}><Send className="mr-1.5 h-4 w-4" />Drop chargebacks</Link></Button>
+      } />}
       {view === "combined-calls" && <CombinedServiceCalls />}
       {view === "inventory" && (
         <div className="space-y-4">
@@ -472,14 +474,14 @@ function LeadWorkQueue({ section }: { section: string | null }) {
   );
 }
 
-function LeadAssignmentWorkspace({ history }: { history: boolean }) {
+function LeadAssignmentWorkspace({ history, startWithChargebacks }: { history: boolean; startWithChargebacks: boolean }) {
   const { isAdmin } = useAuth();
   const queryClient = useQueryClient();
   const [pool, setPool] = useState<PoolKey>("marketing");
 
   // filter state (shared object; controls shown depend on pool)
   const [tiers, setTiers] = useState<Set<string>>(new Set());
-  const [flags, setFlags] = useState<Set<string>>(new Set());
+  const [flags, setFlags] = useState<Set<string>>(() => new Set(startWithChargebacks ? [CHARGEBACK_FLAG] : []));
   const [states, setStates] = useState<Set<string>>(new Set());
   const [campaigns, setCampaigns] = useState<Set<string>>(new Set());
   const [minAge, setMinAge] = useState("");
@@ -591,6 +593,8 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
     setAdvancedOpen(true);
   };
 
+  const selectChargebacks = () => { selectPool("marketing"); setFlags(new Set([CHARGEBACK_FLAG])); };
+
   const filters = useMemo(() => {
     const f: Record<string, unknown> = { ...workFilterParams(workFilters), sort };
     if (workFilters.policyStanding === "current_client" && !workFilters.hold) f.hold = "current_client";
@@ -608,6 +612,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
   }, [tiers, flags, states, campaigns, minAge, maxAge, vantageOnly, workFilters, sort]);
 
   const showPosCarriers = pool === "marketing" && flags.has("pos_inventory");
+  const showChargebacks = pool === "marketing" && flags.has(CHARGEBACK_FLAG);
   const carrierFlag = [...flags].find(flag => flag.startsWith("pos_carrier:")) ?? "";
   const policyAgeFlag = [...flags].find(flag => flag.startsWith("pos_age:")) ?? "";
   const setPosFlag = (prefix: string, value: string) => setFlags(previous => {
@@ -650,7 +655,8 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
   const totals = totalsQuery.data ?? {};
 
   // A preview is optional and describes exactly the filters selected when it was requested.
-  const shouldPreview = previewFilters === filters && filterProblems.length === 0;
+  // The chargeback list is short, so its count is always shown.
+  const shouldPreview = (showChargebacks || previewFilters === filters) && filterProblems.length === 0;
   const countsQuery = useQuery<PoolCounts>({
     queryKey: ["lead-pool", pool, filters],
     enabled: !history && shouldPreview,
@@ -764,11 +770,15 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
         ? ` ${receipt.reclaimed.toLocaleString()} came from packs where nobody had called them.` : "";
       return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.${reclaimed}`;
     },
-    onSuccess: () => {
+    onSuccess: (_message, request) => {
       setSelectedAgentId(null); setNote(""); setPreviewFilters(null);
       void queryClient.invalidateQueries({ queryKey: ["lead-bundles-recent"] });
       void queryClient.invalidateQueries({ queryKey: ["lead-drop-roster"] });
       void queryClient.invalidateQueries({ queryKey: ["lead-pool"], refetchType: "none" });
+      // The chargeback count stays on screen, so read it again after a drop.
+      if ((request.filters.require_flags as string[] | undefined)?.includes(CHARGEBACK_FLAG)) {
+        void queryClient.invalidateQueries({ queryKey: ["lead-pool", request.pool, request.filters], exact: true });
+      }
     },
     onError: (error: Error, request: DropRequest) => {
       if (error instanceof EmptyDrop) {
@@ -952,6 +962,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
         <div className="flex flex-wrap gap-2 pb-2">
           <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
+          <Button type="button" variant="outline" className="h-11" aria-pressed={showChargebacks} onClick={selectChargebacks}>Chargebacks</Button>
         </div>
         <div className="lm-types w-full pb-3" role="group" aria-label="Lead types">
           <Button variant="outline" asChild><Link to="?view=chargebacks">Chargeback policies</Link></Button>
@@ -1015,6 +1026,9 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
             {assign.isPending ? "Dropping…"
               : agent && validSize ? `Drop up to ${limit.toLocaleString()} into ${agent.display_name}'s portal` : "Drop leads"}
           </Button>
+          {showChargebacks && previewCurrent && counts.total > 0 && <p role="status" className="text-sm">
+            {counts.total.toLocaleString()} chargeback policyholder{counts.total === 1 ? "" : "s"} ready to drop.
+          </p>}
           {assign.isSuccess && <p role="status" className="text-sm font-medium">{assign.data}</p>}
           {emptyInventory && <div className="space-y-1 text-sm" role="status">
             <p>No leads are ready for these filters.{previewCurrent && !!counts.review_excluded &&

@@ -40,9 +40,14 @@ export const POOL_FLAGS: Record<PoolKey, { key: string; label: string }[]> = {
   winback: [],
 };
 
+/** Policyholders with a recorded chargeback, picked with the Chargebacks button (lead_pool_assign, marketing pool). */
+export const CHARGEBACK_FLAG = "chargeback";
+
 /** Whether the form has a control that shows this filter for this pool. */
 function formShowsFlag(pool: PoolKey, flag: string, all: readonly string[]): boolean {
   if (POOL_FLAGS[pool].some((option) => option.key === flag)) return true;
+  // The chargeback list is its own choice: never mixed with the POS queue.
+  if (flag === CHARGEBACK_FLAG) return pool === "marketing" && !all.includes("pos_inventory");
   // The policy-info POS queue and the controls it opens (carrier, policy age, departed agents).
   if (pool !== "marketing" || !all.includes("pos_inventory")) return false;
   return flag === "pos_inventory" || flag === "pos_departed_producer" || flag.startsWith("pos_carrier:") || flag.startsWith("pos_age:");
@@ -180,7 +185,7 @@ export function sameStates(a: Iterable<string>, b: Iterable<string>): boolean {
 
 const FLAG_WORDS: Record<string, string> = {
   ...Object.fromEntries(Object.values(POOL_FLAGS).flat().map((option) => [option.key, option.label])),
-  pos_inventory: "POS", pos_departed_producer: "Departed agents",
+  pos_inventory: "POS", pos_departed_producer: "Departed agents", [CHARGEBACK_FLAG]: "Chargebacks",
 };
 /** A tier's chip label when it is a word ("Fresh", "Lapsed"), undefined when it is the plain letter. */
 const tierWord = (pool: PoolKey, tier: string) => {

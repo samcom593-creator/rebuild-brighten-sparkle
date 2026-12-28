@@ -74,6 +74,7 @@ import { RecruiterBountyCard } from "@/components/dashboard/RecruiterBountyCard"
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { AgentOnboardingStepper } from "@/components/dashboard/AgentOnboardingStepper";
 import { FirstLoginGuide } from "@/components/dashboard/FirstLoginGuide";
+import { useKeepCard } from "@/hooks/useKeepCard";
 import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuidance";
 // v26 audit fix: AgentLinkBookTruthCard + CarrierBreakdownCard + BookTrendCard
 // imports removed. They lived in the deleted whole-book footer. KPIs now
@@ -165,6 +166,8 @@ export default function AgentCommandDashboard() {
   const { previewRole } = useRolePreview();
   const isAdmin = actualAdmin && previewRole !== "agent";
   const queryClient = useQueryClient();
+  // MP-316 part 1: a Keep card holder gets one next step on Home, so the older onboarding blocks step aside.
+  const hasKeepCard = useKeepCard().card !== null;
   const momentum = useAgentMomentum(!isAdmin);
 
   // ── Resolve current agent id ────────────────────────────────────────────
@@ -657,14 +660,14 @@ export default function AgentCommandDashboard() {
           roadmap here—not only on the retired legacy portal—so every new
           producer sees the next required action before production widgets. */}
       {/* First login: welcome + the ONE next action, before the full stepper. */}
-      {agentId && <FirstLoginGuide agentId={agentId} />}
+      {agentId && !hasKeepCard && <FirstLoginGuide agentId={agentId} />}
 
-      {agentId && <JoinYourTeam agentId={agentId} />}
+      {agentId && !hasKeepCard && <JoinYourTeam agentId={agentId} />}
 
-      {agentId && <AgentOnboardingStepper agentId={agentId} />}
+      {agentId && !hasKeepCard && <AgentOnboardingStepper agentId={agentId} />}
 
       {/* ── NEXT STEP CARD — what's the next concrete move ───── */}
-      {agentId && <NextStepCard agent_id={agentId} />}
+      {agentId && !hasKeepCard && <NextStepCard agent_id={agentId} />}
 
       <MyDailyStandard />
 
@@ -684,7 +687,7 @@ export default function AgentCommandDashboard() {
         </GlassCard>
       )}
 
-      {agentId && meAgent?.license_status !== "licensed" ? (
+      {agentId && !hasKeepCard && meAgent?.license_status !== "licensed" ? (
         <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-bold">Update your licensing roadmap</p>

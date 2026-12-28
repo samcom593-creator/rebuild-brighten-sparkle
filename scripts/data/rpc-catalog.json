@@ -11480,6 +11480,26 @@
         "raw": "p_job_name text"
       }
     ],
+    "keep_card": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "keep_pick_state": [
+      {
+        "all": [
+          "p_state"
+        ],
+        "required": [
+          "p_state"
+        ],
+        "unnamed": false,
+        "raw": "p_state text"
+      }
+    ],
     "keep_scoreboard": [
       {
         "all": [],

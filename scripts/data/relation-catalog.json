@@ -576,6 +576,7 @@
     "public.rpc_result_cache",
     "public.sales_scripts",
     "public.sam_daily_tasks",
+    "public.sam_gallery_files",
     "public.sam_todo_dismissed",
     "public.sam_todo_manual_items",
     "public.sam_todo_push_log",

@@ -7387,6 +7387,25 @@
       "task_text",
       "updated_at"
     ],
+    "sam_gallery_files": [
+      "bitrate",
+      "bytes",
+      "camera",
+      "card_id",
+      "dropbox_ok",
+      "dropbox_path",
+      "duration_s",
+      "ext",
+      "height",
+      "ingested_at",
+      "kind",
+      "path",
+      "sha256",
+      "shoot_day",
+      "shot_at",
+      "synced_at",
+      "width"
+    ],
     "sam_todo_dismissed": [
       "dismissed_at",
       "dismissed_by",

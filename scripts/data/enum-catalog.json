@@ -3128,7 +3128,15 @@
     "skipped"
    ],
    "constraint": "sam_daily_tasks_status_check"
+  },  "sam_gallery_files.kind": {
+   "members": [
+    "audio",
+    "photo",
+    "video"
+   ],
+   "constraint": "sam_gallery_files_kind_check"
   },
+
   "slack_placement_ledger.lookup_state": {
    "members": [
     "found",

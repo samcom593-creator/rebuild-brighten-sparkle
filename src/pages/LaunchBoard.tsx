@@ -51,6 +51,7 @@ import { FilmingPackSheet } from "@/components/content/FilmingPackSheet";
 import { WinnersPanel } from "@/components/content/WinnersPanel";
 import { LaunchBoardList, VideoStageMark } from "@/components/content/LaunchBoardList";
 import { WeekPlan } from "@/components/content/WeekPlan";
+import { dropboxUrl } from "@/lib/gallery";
 import { BANK_IDEAS } from "@/data/contentIdeaBank";
 import { ideaFromInsight, usedMarkers, type IdeaEdits, type PickIdea } from "@/lib/contentPicks";
 import {
@@ -82,11 +83,12 @@ import {
 
 // The content-ops approval queue + invite list (formerly /dashboard/content) renders as the Queue tab.
 const LaunchPlanner = lazy(() => import("@/components/content/LaunchPlanner").then((m) => ({ default: m.LaunchPlanner })));
+const GalleryPanel = lazy(() => import("@/components/content/GalleryPanel").then((m) => ({ default: m.GalleryPanel })));
 const ContentQueue = lazy(() => import("./ContentQueue"));
 const AccountsAnalytics = lazy(() => import("@/components/content/AccountsAnalytics"));
 
 type Job = "REACH" | "AUTHORITY" | "PROOF" | "CONVERT";
-type Tab = "plan" | "today" | "board" | "week" | "library" | "queue" | "analytics";
+type Tab = "plan" | "today" | "board" | "week" | "library" | "gallery" | "queue" | "analytics";
 
 interface Card {
   id: string; title: string; brand: string; content_type: string; job: string; hook: string; caption: string;
@@ -123,9 +125,9 @@ const JOBS: { k: Job; label: string }[] = [
 // The views. Videos is the default (?tab=board, the old Board tab, opens it too). Queue is hidden from the bar while
 // its Mac mini feed is offline (it showed 14 empty "Nothing slated" boxes); ?tab=queue and /dashboard/content open it.
 const VIEWS: { k: Tab; label: string }[] = [
-  { k: "plan", label: "Plan" }, { k: "today", label: "Videos" }, { k: "week", label: "Week" }, { k: "library", label: "Library" }, { k: "analytics", label: "Analytics" },
+  { k: "plan", label: "Plan" }, { k: "today", label: "Videos" }, { k: "week", label: "Week" }, { k: "library", label: "Library" }, { k: "gallery", label: "My gallery" }, { k: "analytics", label: "Analytics" },
 ];
-const TAB_KEYS = new Set<Tab>(["plan", "today", "board", "week", "library", "analytics", "queue"]);
+const TAB_KEYS = new Set<Tab>(["plan", "today", "board", "week", "library", "gallery", "analytics", "queue"]);
 
 // Library footage filters — a way to find clips in the archive, not a grading system. A clip's
 // category is read off its existing AI tags / title / description, so nothing needs re-tagging.
@@ -157,10 +159,6 @@ const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(
 // Direct CDN link to the original file, minted on the mini every 3h (4h validity). Falls back to the Dropbox page.
 const directUrl = (k: { download_url?: string | null; download_expires_at?: string | null; path: string }) =>
   k.download_url && k.download_expires_at && new Date(k.download_expires_at).getTime() > Date.now() + 60_000 ? k.download_url : null;
-const dropboxUrl = (path: string) => {
-  const parts = path.split("/"); const name = parts.pop() ?? "";
-  return `https://www.dropbox.com/home/${parts.map(encodeURIComponent).join("/")}?preview=${encodeURIComponent(name)}`;
-};
 /** A filter chip: gold hairline and tint when on, a quiet card when off. */
 const chipClass = (on: boolean) => cn(
   "inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]",
@@ -854,6 +852,9 @@ export default function LaunchBoard() {
           onMove={(c, day) => { void patch(c.id, { day, planned_week: day ? phoenixWeekStart() : null }).then((ok) => { if (ok) toast.success(day ? `Moved to ${DAY_THEMES[day].name}` : "Moved to Not planned yet"); }); }}
           onAdd={(d) => { const long = DAY_THEMES[d].longTarget > 0; setDraft({ ...emptyDraft, day: d, brand: long ? "YT" : "SH", content_type: long ? "long" : "short" }); setEditing(null); setEditorOpen(true); }} />
       )}
+
+      {/* Sam's own footage index, owner only in the database too (sam_gallery_files). */}
+      {view === "gallery" && <Suspense fallback={<PageSkeleton />}><GalleryPanel /></Suspense>}
 
       {view === "library" && (
         <div className="space-y-4">

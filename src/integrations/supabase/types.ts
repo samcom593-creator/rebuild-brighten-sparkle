@@ -128674,6 +128674,66 @@ export type Database = {
         }
         Relationships: []
       }
+      sam_gallery_files: {
+        Row: {
+          bitrate: number | null
+          bytes: number | null
+          camera: string | null
+          card_id: string | null
+          dropbox_ok: boolean
+          dropbox_path: string | null
+          duration_s: number | null
+          ext: string | null
+          height: number | null
+          ingested_at: string | null
+          kind: string
+          path: string
+          sha256: string
+          shoot_day: string | null
+          shot_at: string | null
+          synced_at: string
+          width: number | null
+        }
+        Insert: {
+          bitrate?: number | null
+          bytes?: number | null
+          camera?: string | null
+          card_id?: string | null
+          dropbox_ok?: boolean
+          dropbox_path?: string | null
+          duration_s?: number | null
+          ext?: string | null
+          height?: number | null
+          ingested_at?: string | null
+          kind: string
+          path: string
+          sha256: string
+          shoot_day?: never
+          shot_at?: string | null
+          synced_at?: string
+          width?: number | null
+        }
+        Update: {
+          bitrate?: number | null
+          bytes?: number | null
+          camera?: string | null
+          card_id?: string | null
+          dropbox_ok?: boolean
+          dropbox_path?: string | null
+          duration_s?: number | null
+          ext?: string | null
+          height?: number | null
+          ingested_at?: string | null
+          kind?: string
+          path?: string
+          sha256?: string
+          shoot_day?: never
+          shot_at?: string | null
+          synced_at?: string
+          width?: number | null
+        }
+        Relationships: []
+      }
       sam_todo_dismissed: {
         Row: {
           dismissed_at: string

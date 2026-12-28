@@ -1,4 +1,3 @@
-import { useSamPrivateAccess } from "@/hooks/useSamPrivateAccess";
 import { ClientAge } from "@/components/ClientAge";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";

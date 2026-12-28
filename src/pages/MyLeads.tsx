@@ -761,7 +761,7 @@ export default function MyLeads() {
                   <div>
                     <div className="text-sm font-semibold">
                       {cleanPackName(g.name)}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">{g.leads.length} lead{g.leads.length === 1 ? "" : "s"}</span>
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">{(() => { const n = visible.filter((r) => r.bundle_id === g.id).length; return `${n} lead${n === 1 ? "" : "s"}`; })()}</span>
                     </div>
                     {g.note && <p className="mt-1 text-xs italic text-amber-300/90">“{g.note}”</p>}
                   </div>

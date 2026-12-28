@@ -54,7 +54,7 @@ function nextAction(a: any): { text: string; urgency: "cold" | "warm" | "hot" } 
     return { text: "Provision first lead + portal login", urgency: "hot" };
   if (prog === "fingerprints_done" || prog === "waiting_on_license")
     return { text: "State processing — stay warm, plan first deal", urgency: "cold" };
-  if (prog === "passed_test")
+  if (prog === "passed_test" || prog === "waiting_fingerprints")
     return { text: "Push fingerprints — send NIPR link today", urgency: "hot" };
   if (prog === "test_scheduled") {
     const testDate = a.test_scheduled_date ? new Date(a.test_scheduled_date) : null;

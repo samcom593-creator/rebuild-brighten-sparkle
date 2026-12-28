@@ -213,7 +213,7 @@ function resolvePipelineStage(app: Application): PipelineStageKey {
   const lp = String((app as any).license_progress ?? "");
   if (app.contracted_at || (app as any).ica_paid) return "contracted";
   if (lp === "licensed" || (app as any).licensed_at || app.license_status === "licensed") return "licensed";
-  if (lp === "passed_test" || lp === "waiting_on_license" || (app as any).exam_passed_at) return "passed_test";
+  if (lp === "passed_test" || lp === "waiting_fingerprints" || lp === "fingerprints_done" || lp === "waiting_on_license" || (app as any).exam_passed_at) return "passed_test";
   if (lp === "test_scheduled" || (app as any).exam_scheduled_at) return "test_scheduled";
   if (lp === "finished_course") return "finished_course";
   if (lp === "course_purchased" || app.course_purchased_at) return "course";
@@ -824,7 +824,7 @@ export default function ApplicantsClassicView() {
         in_course: ["course_purchased", "in_course", "studying"],
         exam_scheduled: ["test_scheduled", "exam_scheduled"],
         passed: ["passed_test", "exam_passed", "test_passed"],
-        pending_state: ["fingerprints_done", "waiting_on_license", "pending_state"],
+        pending_state: ["waiting_fingerprints", "fingerprints_done", "waiting_on_license", "pending_state"],
       };
       const allowed = map[stageFilter] || [];
       if (stageFilter === "pre_course") {

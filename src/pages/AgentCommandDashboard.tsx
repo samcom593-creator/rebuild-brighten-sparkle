@@ -654,7 +654,7 @@ export default function AgentCommandDashboard() {
         </GlassCard>
       </div>
 
-      {agentId && <SalesTrainingGuidance agentId={agentId} />}
+      {agentId && <SalesTrainingGuidance agentId={agentId} hideFirstSale={hasKeepCard} />}
 
       {/* This is the real post-login destination. Keep the complete launch
           roadmap here—not only on the retired legacy portal—so every new
@@ -696,6 +696,7 @@ export default function AgentCommandDashboard() {
             </p>
           </div>
           <LicenseProgressSelector
+            ownRow={!actualAdmin}
             agentId={agentId}
             currentProgress={(meAgent.license_progress || "unlicensed") as any}
             onProgressUpdated={() => {

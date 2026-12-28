@@ -40,6 +40,7 @@ const LICENSE_PROGRESS_LABELS: Record<string, string> = {
   finished_course: "Finished Course",
   test_scheduled: "Test Scheduled",
   passed_test: "Passed Test",
+  waiting_fingerprints: "Applied, Needs Fingerprints",
   fingerprints_done: "Fingerprints Done",
   waiting_on_license: "Waiting on License",
   licensed: "Licensed",

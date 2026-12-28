@@ -85,7 +85,7 @@ export const PROGRESS_COLUMNS = [
     id: "final_steps",
     label: "Final Steps",
     emoji: "🏁",
-    values: ["fingerprints_done", "waiting_on_license"],
+    values: ["waiting_fingerprints", "fingerprints_done", "waiting_on_license"],
     color: "border-amber-500/30 bg-amber-500/5",
     headerColor: "text-amber-400",
   },

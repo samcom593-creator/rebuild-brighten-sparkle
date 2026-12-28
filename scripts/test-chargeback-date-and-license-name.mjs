@@ -25,6 +25,9 @@ const db = new PGlite();
 
 const MIGRATIONS = new URL('../supabase/migrations/', import.meta.url);
 const FIX = '20261203032700_keep_supplied_chargeback_date_and_name_license_alerts.sql';
+// The newest definition of fn_recruit_license_handoff. It carries the FIX rule forward and adds one early return for
+// Keep hires (MP-316). The check near the end replays every alert scenario on it.
+const HANDOFF_LATEST = '20261228200000_keep_card_self_reports.sql';
 const STAMP_ORIGIN = '20261202221000_protect_active_book.sql';
 const HANDOFF_ORIGIN = '20261130110000_recruit_license_handoff.sql';
 const PROOF = new URL('./proofs/chargeback-date-and-license-name-readonly.sql', import.meta.url);
@@ -382,13 +385,27 @@ try {
     await db.exec(bookingMigration);
     assert.equal(await body(), before, 'fresh replay and already-deployed-main upgrade converge');
   });
+  if (!WITHOUT_FIX) await check(`the newest handoff (${HANDOFF_LATEST}) sends exactly what the fix sends while the Keep card is off`, async () => {
+    const latest = (await read(HANDOFF_LATEST)).match(/create or replace function public\.fn_recruit_license_handoff\([\s\S]*?\bas (\$\w*\$)[\s\S]*?\1\s*;/i)?.[0];
+    assert(latest, `${HANDOFF_LATEST} no longer defines fn_recruit_license_handoff`);
+    const gate = answer => db.exec(`create schema if not exists galaxy_operations;
+      create or replace function galaxy_operations.keep_no_call_ask(uuid, uuid) returns boolean language sql stable as $k$select ${answer}$k$;`);
+    await gate(false);
+    await db.exec(latest);
+    assert.deepEqual(await alerts(100), alertsAfter);
+    // Control: with the gate on, the owner alert stays and the applicant's email does not go.
+    await gate(true);
+    const gated = await alerts(100);
+    assert.deepEqual(gated.applicantOnly.map(r => r.kind), ['recruit_license_owner']);
+    assert.deepEqual(gated.applicantVerifiedHire.map(r => r.kind), ['recruit_license_owner']);
+    await gate(false);
+  });
   await check('this test runs against the newest definition of both functions', async () => {
-    const later = (await readdir(MIGRATIONS)).filter(name => name.endsWith('.sql') && name > FIX).sort();
-    for (const name of later) {
-      const sql = await read(name);
-      for (const fn of ['stamp_policy_repost_chargeback', 'fn_recruit_license_handoff']) {
-        assert(!new RegExp(`create\\s+(or\\s+replace\\s+)?function\\s+public\\.${fn}\\s*\\(`, 'i').test(sql),
-          `${name} redefines public.${fn}. Carry the rule forward and point FIX in this test at that migration, so the checks above keep running against what is live. Statement 1 of the production proof recognises the bodies of ${FIX} by md5: update or retire it in the same change.`);
+    const files = (await readdir(MIGRATIONS)).filter(name => name.endsWith('.sql')).sort();
+    for (const [fn, newest] of [['stamp_policy_repost_chargeback', FIX], ['fn_recruit_license_handoff', HANDOFF_LATEST]]) {
+      for (const name of files.filter(f => f > newest)) {
+        assert(!new RegExp(`create\\s+(or\\s+replace\\s+)?function\\s+public\\.${fn}\\s*\\(`, 'i').test(await read(name)),
+          `${name} redefines public.${fn}. Carry the rule forward and point this test at that migration, so the checks above keep running against what is live. Statement 1 of the production proof recognises the bodies of ${FIX} by md5: update or retire it in the same change.`);
       }
     }
   });

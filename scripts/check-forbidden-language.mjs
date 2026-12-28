@@ -78,6 +78,18 @@ export const FORBIDDEN = [
   // already skipped; 'lorem' has zero substring hits in English UI copy).
   ["lorem", "placeholder marker must never ship (partner to 'lorem ipsum'; catches split placeholder text)"],
   ["john doe", "fake-name placeholder must never ship as visible copy (safe as <Input placeholder=> hint — that context is auto-skipped)"],
+  // MP-316: no income, commission or lead-cost promise to a hire. Each had zero uses in shipped copy when added.
+  ["unlimited income", "income promise"],
+  ["unlimited earning", "income promise"],
+  ["passive income", "income promise"],
+  ["guaranteed commission", "income promise"],
+  ["you will earn", "income promise"],
+  ["you'll make $", "income promise"],
+  ["earn up to", "income promise"],
+  ["make up to $", "income promise"],
+  ["quit your job", "income promise"],
+  ["cheap leads", "lead-cost promise"],
+  ["cost per lead", "lead-cost talk: hires never read it"],
   ["jane doe", "fake-name placeholder must never ship as visible copy (safe as <Input placeholder=> hint — that context is auto-skipped)"],
 ];
 
@@ -88,6 +100,15 @@ export const FORBIDDEN_REGEX = [
   [/\bTBD\b/, "TBD placeholder must never ship as visible copy (case-sensitive: covers 'TBD' but not 'outbid' etc)"],
   [/\bREPLACE[_ ]?ME\b/i, "REPLACE_ME / 'replace me' placeholder must never ship (word-bounded: 'replacement' is safe)"],
   [/\[placeholder\]/i, "bracketed [placeholder] annotation must never ship in user-facing copy"],
+];
+
+// MP-316 "The Keep": what a new hire reads on the Keep card never mentions pay or what a lead costs. These words are
+// fine elsewhere (the deal desk talks commission all day), so they are banned in the Keep files only, SQL included.
+const KEEP_FILE = /(^|\/)(Keep[A-Z]\w*\.tsx|useKeep\w*\.ts|keep[A-Z]\w*\.ts|\d+_keep_card\w*\.sql)$/;
+export const KEEP_FORBIDDEN_REGEX = [
+  [/\b(income|commissions?|earn(s|ed|ings?)?|salary|paychecks?|payouts?|six[- ]figures?)\b/i, "Keep copy makes no income promise"],
+  [/\$\d/, "Keep copy carries no dollar amount"],
+  [/\b(free|cheap|paid) leads?\b|\bleads? (cost|price)s?\b|\bper lead\b/i, "Keep copy says nothing about what leads cost"],
 ];
 
 // RENDER-SAFE SUBSET (Website Integrity Bot, MP-WIB-RENDER-AITELL 2026-11-14):
@@ -170,6 +191,9 @@ function walk(dir, acc = []) {
 
 function runCheck() {
 const files = walk(repoRoot);
+const migrations = path.join(repoRoot, "supabase/migrations");
+for (const name of fs.readdirSync(migrations)) if (KEEP_FILE.test(name)) files.push(path.join(migrations, name));
+if (!files.some((f) => /keepCard\.ts$/.test(f))) { console.error("check-forbidden-language: the Keep copy files were not found, so nothing checked them."); process.exit(1); }
 const violations = [];
 
 for (const file of files) {
@@ -192,7 +216,7 @@ for (const file of files) {
         });
       }
     }
-    for (const [pattern, reason] of FORBIDDEN_REGEX) {
+    for (const [pattern, reason] of KEEP_FILE.test(rel) && !/^\s*--/.test(line) ? [...FORBIDDEN_REGEX, ...KEEP_FORBIDDEN_REGEX] : FORBIDDEN_REGEX) {
       const m = line.match(pattern);
       if (m) {
         violations.push({

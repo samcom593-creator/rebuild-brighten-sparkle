@@ -18,14 +18,17 @@ function PodiumFace({ row, medal }: { row: TeamBoardRow; medal: string }) {
   const [broken, setBroken] = useState(false);
   const ring = { borderColor: `hsl(var(${medal}))`, boxShadow: `0 0 0 3px hsl(var(${medal}) / .14)` };
   if (row.avatarUrl && !broken) {
+    // The ring belongs on the round photo itself: on the wrapper it drew a square glow and left the photo's
+    // border in the default colour.
     return (
-      <span className="relative inline-flex" style={ring}>
+      <span className="relative inline-flex rounded-full">
         <img
           src={row.avatarUrl}
           alt=""
           loading="lazy"
           onError={() => setBroken(true)}
           className="h-12 w-12 rounded-full border-2 object-cover sm:h-14 sm:w-14"
+          style={ring}
         />
         <PlaceBadge rank={row.rank} medal={medal} />
       </span>
@@ -47,7 +50,7 @@ function PodiumFace({ row, medal }: { row: TeamBoardRow; medal: string }) {
 function PlaceBadge({ rank, medal }: { rank: number; medal: string }) {
   return (
     <span
-      className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border bg-card px-1.5 text-[13px] font-bold leading-5 tabular-nums"
+      className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-card px-1.5 text-[13px] font-bold leading-5 tabular-nums"
       style={{ borderColor: `hsl(var(${medal}))`, color: `hsl(var(${medal}))` }}
     >
       <span className="sr-only">Place </span>
@@ -79,7 +82,7 @@ export function Podium({ rows }: { rows: TeamBoardRow[] }) {
           const body = (
             <>
               <PodiumFace row={row} medal={medal} />
-              <span className="mt-2.5 block w-full truncate text-center text-[13px] font-semibold leading-4 text-foreground">
+              <span className="mt-4 block w-full truncate text-center text-[13px] font-semibold leading-4 text-foreground">
                 {row.name ?? "—"}
               </span>
               <span className="mt-0.5 block text-center text-sm font-bold leading-5 tabular-nums text-foreground">

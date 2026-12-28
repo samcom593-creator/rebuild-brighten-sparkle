@@ -62,7 +62,7 @@ async function readNudgeCutoff(): Promise<string | null> {
 const ADMIN_EMAIL = "info@kingofsales.net";
 
 // Calendly URLs
-const UNLICENSED_CALENDLY = SCHEDULING_LINKS.unlicensed;
+const LICENSING_GUIDE_URL = "https://galaxyfinancial.org/get-licensed";
 const LICENSED_CALENDLY = SCHEDULING_LINKS.licensed;
 
 async function getManagerEmailForApp(appId: string): Promise<string | null> {
@@ -149,15 +149,15 @@ async function sendUnlicensedFollowup(app: {
             </ul>
 
             <p style="color: #4b5563; line-height: 1.6; font-size: 16px; font-weight: 600;">
-              Book a quick call with us and we'll walk you through everything step-by-step!
+              Open the licensing guide or reply with the step you need help with.
             </p>
             
             <div style="text-align: center; margin: 30px 0;">
               <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 auto;">
                 <tr>
                   <td align="center" bgcolor="#059669" style="border-radius:8px;">
-                    <a href="${UNLICENSED_CALENDLY}" style="display:inline-block;color:#ffffff;padding:16px 32px;text-decoration:none;font-weight:bold;font-size:16px;">
-                      📞 Schedule a Licensing Help Call
+                    <a href="${LICENSING_GUIDE_URL}" style="display:inline-block;color:#ffffff;padding:16px 32px;text-decoration:none;font-weight:bold;font-size:16px;">
+                      Open the licensing guide
                     </a>
                   </td>
                 </tr>
@@ -259,15 +259,15 @@ async function sendUnlicensedFollowup2(app: {
 
             <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
               <p style="margin: 0; color: #92400e; font-weight: 500;">
-                💡 Need help? Schedule a quick call and we'll walk you through the process step-by-step!
+                Need help? Reply with the step you are working on.
               </p>
             </div>
             
             <div style="text-align: center; margin: 25px 0;">
-              <a href="${UNLICENSED_CALENDLY}" 
+              <a href="${LICENSING_GUIDE_URL}"
                  style="display: inline-block; background: #f59e0b; color: white; 
                          padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px; max-width:100%; box-sizing:border-box;">
-                 📞 I Need Help Getting Licensed
+                 Open the licensing guide
               </a>
             </div>
 
@@ -398,7 +398,7 @@ async function sendDay1Nudge(app: { id: string; first_name: string | null; email
           <p style="text-align: center; margin: 28px 0;">
             <a href="${nextStep}" style="display:inline-block;background:#111827;color:#ffffff;padding:14px 28px;text-decoration:none;font-weight:bold;border-radius:8px;">Open my next step</a>
           </p>
-          <p style="font-size: 16px; line-height: 1.6;">Questions before you start? Book a quick call: <a href="${UNLICENSED_CALENDLY}">pick a time</a>.</p>
+          <p style="font-size: 16px; line-height: 1.6;">For questions before you start, <a href="https://galaxyfinancial.org/status/${encodeURIComponent(app.id)}#ask">ask recruiting on your status page</a>.</p>
           <p style="font-size: 16px; line-height: 1.6;">Sam<br/>Galaxy Financial</p>
         </div>
       `,

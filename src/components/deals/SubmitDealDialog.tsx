@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { PREMIUM_VS_FACE_ERROR, premiumCoversFace } from "@/lib/dealAmounts";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
@@ -25,6 +26,7 @@ import { LEAD_TYPES } from "@/lib/leadTypes";
 import { FIRST_RETRY_DELAY_MS, IN_PROGRESS_RETRY_MS, enqueue, isInFlight, isOffline, isTransportError, markInFlight } from "@/lib/offlineQueue";
 import { TeamLookupError } from "@/components/shared/TeamLookupError";
 import { COVERAGE_REVIEW_QUERY_KEY, readCoverageHold, type CoverageHold } from "@/lib/dealCoverageReview";
+import { DealReferralRows } from "@/components/deals/DealReferralRows";
 
 type PremiumMode = "annual" | "semiannual" | "quarterly" | "monthly" | "single_pay" | "other";
 type PaymentMethod = "" | "bank_draft" | "credit_card" | "debit_card" | "direct_express" | "check" | "social_security";
@@ -75,6 +77,12 @@ interface DealForm {
   calculationNeedsReview: boolean;
   communityCaption: string;
   notes: string;
+  /** Optional, POS sales only. An email here means the sale replaces an old policy: the saved post
+   *  carries these and the client is emailed the steps to cash the old policy out. */
+  replacesOldPolicy: boolean;
+  clientEmail: string;
+  replacedCompany: string;
+  replacedPolicyNumber: string;
   beneficiaries: BeneficiaryForm[];
 }
 
@@ -198,6 +206,10 @@ const EMPTY_FORM: DealForm = {
   calculationNeedsReview: false,
   communityCaption: "",
   notes: "",
+  replacesOldPolicy: false,
+  clientEmail: "",
+  replacedCompany: "",
+  replacedPolicyNumber: "",
   beneficiaries: [],
 };
 
@@ -673,10 +685,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     }
     if (index === 2) {
       if (!form.leadSource.trim()) return "Tap the lead type: POS, Veteran, FEX, Mortgage, Aged, Referral or Other.";
+      if (form.leadSource === "POS" && (form.clientEmail ?? "").trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test((form.clientEmail ?? "").trim())) return "Check the client’s email, or clear it.";
       if (safeNumber(form.modalPremium) <= 0) return "Modal premium must be greater than zero.";
       if (calculatedAnnualPaid <= 0) return "Annualized paid premium must be greater than zero.";
       if (calculatedAlp <= 0) return "Annualized commissionable premium must be greater than zero.";
       if (safeNumber(form.faceAmount) <= 0) return "Face amount must be greater than zero.";
+      if (form.premiumMode !== "single_pay" && premiumCoversFace(calculatedAnnualPaid, safeNumber(form.faceAmount))) return PREMIUM_VS_FACE_ERROR;
       if (form.draftDay && (!/^\d{1,2}$/.test(form.draftDay) || Number(form.draftDay) < 1 || Number(form.draftDay) > 28)) return "Draft day must be between 1 and 28.";
       for (const beneficiary of form.beneficiaries) {
         if (!beneficiary.firstName.trim() || !beneficiary.lastName.trim()) return "Every beneficiary needs a first and last name.";
@@ -695,6 +709,11 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     policyNumber: normalizePolicyNumber(form.policyNumber),
     // Posting without a number ended on 2026-12-08. A draft saved before then may still carry the flag.
     policyNumberPending: false,
+    // Only a POS sale with a client email asks for the cash-out steps email.
+    replacesOldPolicy: form.leadSource === "POS" && (form.clientEmail ?? "").trim() !== "",
+    clientEmail: form.leadSource === "POS" ? (form.clientEmail ?? "").trim() : "",
+    replacedCompany: form.leadSource === "POS" ? (form.replacedCompany ?? "").trim() : "",
+    replacedPolicyNumber: form.leadSource === "POS" ? (form.replacedPolicyNumber ?? "").trim() : "",
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
@@ -1027,6 +1046,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           if (!splitOpen && message.toLowerCase().includes("belongs to an active agent")) {
             ++policyLookup.current;
             setPolicyCheck({ state: "shared", message: "This client or policy is already on another active agent’s book." });
+            setPostError("Your draft is saved. No deal was posted. If this is new coverage (not a shared sale), have Support Desk review the existing policy before retrying.");
             requestAnimationFrame(() => document.getElementById("deal-split-guidance")?.focus());
           } else {
             if (message.toLowerCase().includes("different agent than the one you selected")) {
@@ -1201,6 +1221,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                 <ReviewItem label="Correlation" value={receipt.correlationId} />
               </dl>
               {isEthos && <EthosPolicyReview key={receipt.dealId} dealId={receipt.dealId} />}
+              {receipt.status !== "shared_recorded" && <DealReferralRows key={`ref-${receipt.dealId}`} dealId={receipt.dealId} />}
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Button asChild className="h-11 sm:h-10">
                   <Link to={`/dashboard/production?deal=${encodeURIComponent(receipt.status === "shared_recorded" ? "shared-deal:" + receipt.dealId : receipt.dealId)}`} onClick={() => setOpen(false)}>
@@ -1396,7 +1417,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     <p className="mt-1 text-sm text-muted-foreground">Required. If the policy number is not issued yet, enter the application number.</p>
                     {policyCheck.state === "shared" ? !splitOpen && (
                       <div role="alert" className="mt-2 space-y-1 text-sm">
-                        <p>{policyCheck.message} If you closed it together, select the agent who posted it to track the same policy.</p>
+                        <p>{policyCheck.message} Only select a comp split if this is the same sale and you closed it together. For new coverage, keep the draft and <Link className="underline" to="/dashboard/help?tab=desk">request a policy review in Support Desk</Link>.</p>
                         <Button id="deal-split-guidance" type="button" variant="outline" size="sm" onClick={() => {
                           setSplitOpen(true);
                           requestAnimationFrame(() => document.getElementById("deal-split-partner")?.focus());
@@ -1470,7 +1491,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                           ))}
                         </div>
                       )}
-                      <Field label="Your agreed production share (%)" placeholder="Leave blank if pending" id="deal-split-share" value={form.splitSharePercent}
+                      <Field label="Your agreed production share (%) (optional)" placeholder="Blank means an even split, confirmed by the writing agent" id="deal-split-share" value={form.splitSharePercent}
                         onChange={(value) => update("splitSharePercent", value)} type="number" min="0.01" max="99.99"
                         step="0.01" inputMode="decimal" />
                       <label className="flex min-h-8 items-center gap-2 text-sm">
@@ -1507,6 +1528,17 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     ))}
                   </div>
                 </div>
+                {form.leadSource === "POS" && (
+                  <div className="mt-4 space-y-2 rounded-lg border border-border p-3" role="group" aria-labelledby="deal-replaced-policy-label">
+                    <p id="deal-replaced-policy-label" className="text-sm font-semibold text-foreground">Replacing an old policy? (optional)</p>
+                    <p className="text-sm text-muted-foreground">Enter the client’s email and they get the steps to cash out the old policy as soon as you post. Leave blank if this is not a replacement.</p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <div className="space-y-1.5"><Label htmlFor="deal-client-email">Client email</Label><Input id="deal-client-email" type="email" inputMode="email" autoComplete="off" value={form.clientEmail ?? ""} onChange={(event) => update("clientEmail", event.target.value)} maxLength={254} /></div>
+                      <div className="space-y-1.5"><Label htmlFor="deal-replaced-company">Old company</Label><Input id="deal-replaced-company" value={form.replacedCompany ?? ""} onChange={(event) => update("replacedCompany", event.target.value)} maxLength={80} placeholder="Senior Life" /></div>
+                      <div className="space-y-1.5"><Label htmlFor="deal-replaced-policy-number">Old policy number</Label><Input id="deal-replaced-policy-number" value={form.replacedPolicyNumber ?? ""} onChange={(event) => update("replacedPolicyNumber", event.target.value)} maxLength={40} /></div>
+                    </div>
+                  </div>
+                )}
                 <p className="win-policy-total mt-4 text-sm text-muted-foreground">
                   Annual premium <strong className="text-base text-foreground">{formatMoney(calculatedAnnualPaid)}</strong> / year
                 </p>

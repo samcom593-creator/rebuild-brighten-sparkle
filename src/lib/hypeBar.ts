@@ -6,8 +6,10 @@
 export type HypePhase = "off" | "morning" | "lunch" | "push" | "urgent";
 export type HypeEvent = { k: "deal" | "hire" | "lead"; name: string; n: number; at: string | null };
 export type HypeBarData = {
-  progress: number;
-  goal: number;
+  /** The agency meter. Sent only to the owner's login (Sam 12-19: no agent sees an agency-wide total);
+   * everyone else gets null and the strip shows the win names and their own goals without the meter. */
+  progress: number | null;
+  goal: number | null;
   deals: number;
   events: HypeEvent[];
   mine: { ap: number; referrals: number; hires: number } | null;
@@ -65,7 +67,7 @@ export function compactMoney(value: number): string {
 }
 
 export function progressPct(data: Pick<HypeBarData, "progress" | "goal"> | null | undefined): number {
-  if (!data || !(data.goal > 0)) return 0;
+  if (!data || data.goal === null || data.progress === null || !(data.goal > 0)) return 0;
   return Math.max(0, Math.min(100, (data.progress / data.goal) * 100));
 }
 
@@ -73,8 +75,9 @@ export function progressPct(data: Pick<HypeBarData, "progress" | "goal"> | null 
 export function readHypeBar(raw: unknown): HypeBarData | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const progress = Number(r.progress), goal = Number(r.goal), deals = Number(r.deals ?? 0);
-  if (!Number.isFinite(progress) || !Number.isFinite(goal) || goal <= 0) return null;
+  const meter = r.goal !== null && r.goal !== undefined;
+  const progress = meter ? Number(r.progress) : null, goal = meter ? Number(r.goal) : null, deals = Number(r.deals ?? 0);
+  if (meter && (!Number.isFinite(progress) || !Number.isFinite(goal) || (goal ?? 0) <= 0)) return null;
   const events = Array.isArray(r.events) ? r.events.flatMap((e): HypeEvent[] => {
     if (!e || typeof e !== "object") return [];
     const x = e as Record<string, unknown>;

@@ -100,6 +100,14 @@ export function isDeclared(target, routes) {
   return null;
 }
 
+/** Declared, but built for signed-out prospects and keyed by auth user id. Staff
+ *  code has an agents.id or an applications.id, so an in-app link here resolves
+ *  to a real route and still renders "not available" every time. Found
+ *  2026-12-17: the XCEL card on /dashboard passed an application id and
+ *  /dashboard/builders an agent id. Sharing the page goes through
+ *  publicShareUrl(), which none of the link patterns below match. */
+export const SHARE_ONLY_ROUTES = new Set(["/agent/:userId"]);
+
 const LINK_PATTERNS = [
   /\bto="(\/[^"]*)"/g,
   /\bhref="(\/[^"]*)"/g,
@@ -136,7 +144,12 @@ export function scanFile(file, src, routes, { loose = true } = {}) {
         if (t !== "/") t = t.replace(/[.,;:]+$/, "").replace(/\/$/, "");
         const asset = interpolated ? null : assetVerdict(t);
         if (asset === "ok") continue;
-        if (isDeclared(t, routes)) continue;
+        const route = isDeclared(t, routes);
+        if (route && re !== ORIGIN_PATTERN && SHARE_ONLY_ROUTES.has(route)) {
+          dead.push({ file, line: idx + 1, raw, why: `${route} is the public share page; staff profiles are /dashboard/agent/:id, applicants /dashboard/recruiting?person=` });
+          continue;
+        }
+        if (route) continue;
         if (asset === "missing") { dead.push({ file, line: idx + 1, raw, why: `no such file in ${PUBLIC_DIR}/` }); continue; }
         (interpolated ? unprovable : dead).push({ file, line: idx + 1, raw });
       }
@@ -197,8 +210,8 @@ function main() {
     for (const u of unprovable) console.log(`    ${u.file}:${u.line}  ${u.raw}`);
   }
   if (dead.length) {
-    console.error(`\n❌ ${dead.length} internal link(s) point at a path the router does not declare.`);
-    console.error(`   A user clicking these gets the 404 page. Nothing else in this repo can see it:`);
+    console.error(`\n❌ ${dead.length} internal link(s) go to the wrong place: an undeclared path, a missing file, or a public share page.`);
+    console.error(`   A user clicking these gets a 404 or a "not available" page. Nothing else in this repo can see it:`);
     console.error(`   vercel.json 200s every URL, route-smoke walks a fixed list, and tsc sees only a string.\n`);
     for (const d of dead) console.error(`    ${d.file}:${d.line}  ->  ${d.raw}${d.why ? `   (${d.why})` : ""}`);
     console.error(`\n   Fix the target, or add the route to ${ROUTER}.`);

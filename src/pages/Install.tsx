@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Download, Smartphone, Check, Share, Plus, MoreVertical, Crown, Mail, Loader2 } from "lucide-react";
+import { Download, Smartphone, Check, Share, Plus, MoreVertical, Mail, Loader2 } from "lucide-react";
+import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -172,9 +173,7 @@ export default function Install() {
         <Card className="glass border-border">
           <CardHeader className="text-center pb-2">
             <div className="flex justify-center mb-4">
-              <div className="w-20 h-20 rounded-md bg-white dark:bg-card flex items-center justify-center shadow-lg">
-                <Crown className="w-10 h-10 text-primary-foreground" />
-              </div>
+              <GalaxyLogo markOnly alt="" className="h-20 w-20 rounded-md shadow-lg" />
             </div>
             <h1 className="text-2xl font-bold gradient-text">Galaxy Financial OS</h1>
             <CardDescription>

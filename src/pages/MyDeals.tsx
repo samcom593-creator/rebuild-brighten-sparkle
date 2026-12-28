@@ -1,3 +1,4 @@
+import { RecoveryList, CarrierContactDetail } from "@/components/deals/PolicyContact";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -6,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useFullBookReader } from "@/hooks/useFullBookReader";
 import { useResolvedDownline } from "@/hooks/useResolvedDownline";
+import { FixDealAmounts } from "@/components/deals/FixDealAmounts";
 import { AddPostedDealPartner, PendingSharedDeals, SharedDealDetails } from "@/components/deals/PostedDealPartners";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { postedDealId } from "@/lib/productionBook";
@@ -82,6 +84,8 @@ type DealRow = {
   /** How the state is known: "on_file" (client record, sold call, lead list) or "area_code" (the phone's area code, likely). */
   client_state_source?: string | null;
 };
+
+type BookPartnerNames = { deal_id: string; writer_name: string; partner_name: string };
 
 /** One server page of the book, with the server's exact count of rows matching from its cursor on. */
 type DealsPage = { rows: DealRow[]; next: DealsCursor | null };
@@ -175,8 +179,11 @@ function DealRowItem({
   clientFailed = false,
   hasSoldCall,
   canWork = false,
+  canFixAny = false,
+  startFix = false,
   selfAgentId,
   calls = null,
+  splitNames,
 }: {
   d: DealRow;
   isOpen: boolean;
@@ -190,9 +197,14 @@ function DealRowItem({
   hasSoldCall?: (phone?: string | null, first?: string | null, last?: string | null) => boolean;
   /** Admin or manager: may log call outcomes (book_flip_set enforces the same rule). */
   canWork?: boolean;
+  /** Admin: may fix the amounts on any deal posted here. An agent may fix their own. */
+  canFixAny?: boolean;
+  /** ?deal=<id>&fix=1 opens the amounts ready to edit. */
+  startFix?: boolean;
   selfAgentId?: string | null;
   /** MP-310: what the dialer knows about this client; null without sold-call access or without a match. */
   calls?: CallSummary | null;
+  splitNames?: BookPartnerNames;
 }) {
   const { firstName, lastName } = splitClientName(d.client_name);
   // A client-level row: something a person can be called about and resold. Aggregate rows
@@ -214,13 +226,18 @@ function DealRowItem({
           {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </span>
         <div className="min-w-0">
-          <p className="font-medium text-sm [overflow-wrap:anywhere]">{d.client_name || "Client not on file"}</p>
+          <p className="font-medium text-sm [overflow-wrap:anywhere]">{d.client_name || (d.origin === "shared_deal" ? "Shared deal" : "Client not on file")}</p>
           <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
             {d.carrier || "—"} · {d.product || "Product not on file"} · {d.policy_number ? `#${d.policy_number}` : "No policy number yet"}
           </p>
           {teamView && (
             <p className="text-xs text-muted-foreground">
-              Writing agent: {d.agent_name || "Unassigned"}
+              {d.origin === "shared_deal" ? "Credited agent" : "Writing agent"}: {d.agent_name || "Unassigned"}
+            </p>
+          )}
+          {splitNames && (
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              Shared with {d.origin === "shared_deal" ? splitNames.writer_name : splitNames.partner_name}
             </p>
           )}
         </div>
@@ -292,6 +309,11 @@ function DealRowItem({
       )}
       {isOpen && (
         <>
+          {((d.origin === "carrier_book" && d.row_key.startsWith("external-deal:carrier_")) ||
+            (d.origin === "apex_native" && postedDealId(d.row_key))) &&
+            <div className="px-4 pb-3"><CarrierContactDetail
+              restrictContact={Boolean(client?.do_not_call || ["do_not_call", "bad_number", "resold", "not_interested"].includes(client?.flip_status ?? ""))}
+              policyKey={d.origin === "carrier_book" ? d.row_key.split(":").slice(2).join(":") : "posted:" + d.row_key} /></div>}
           <div className="px-4 pb-4 pt-1 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs bg-muted/10">
             <div>
               <p className="text-xs text-muted-foreground">Producer</p>
@@ -322,6 +344,9 @@ function DealRowItem({
               <p className="font-semibold line-clamp-2 [overflow-wrap:anywhere]">{d.row_key}</p>
             </div>
           </div>
+          {d.origin === "apex_native" && (canFixAny || (selfAgentId && d.agent_id === selfAgentId && d.standing !== "active")) && (
+            <div className="px-4 pb-4"><FixDealAmounts key={`fix-${d.row_key}`} dealId={d.row_key} clientName={d.client_name} startOpen={isFocus && startFix} /></div>
+          )}
           {selfAgentId && d.agent_id === selfAgentId && d.origin === "apex_native" && (
             <div className="px-4 pb-4"><AddPostedDealPartner key={d.row_key} dealId={d.row_key} writerId={selfAgentId} /></div>
           )}
@@ -396,6 +421,7 @@ export default function MyDeals() {
   const teamListReady = !isTeamManager || downline.ids !== undefined;
   const scopeReady = fullBook || (!identityLoading && teamListReady && scopedAgentIds.length > 0);
   const enabled = Boolean(user?.id) && scopeReady;
+  const [oldest, setOldest] = useState(false);
   const filterKey = `${standing ?? "everyone"}:${statusKey ?? "all"}:${stateFilter ?? "any-state"}`;
 
   // One source for the whole book: v_book_of_business is every row of the
@@ -407,14 +433,14 @@ export default function MyDeals() {
   // One extra row proves there is another page. Exact totals come from the scoped counts below.
   // Dated ties and undated policies continue after the last displayed (posted_date, row_key).
   const dealsQuery = useInfiniteQuery({
-    queryKey: ["deals", scopeKey, filterKey],
+    queryKey: ["deals", scopeKey, filterKey, oldest],
     enabled,
     initialPageParam: null as DealsCursor | null,
     queryFn: async ({ pageParam }): Promise<DealsPage> => {
       let query = supabase
         .from("v_book_of_business")
         .select("*")
-        .order("posted_date", { ascending: false, nullsFirst: false })
+        .order("posted_date", { ascending: oldest, nullsFirst: false })
         .order("row_key", { ascending: true })
         .limit(DEALS_PAGE_SIZE + 1);
       if (!fullBook) query = query.in("agent_id", scopedAgentIds);
@@ -423,7 +449,7 @@ export default function MyDeals() {
       if (statusKey) query = query.eq("status_key", statusKey);
       if (stateFilter === STATE_NOT_KNOWN) query = query.is("client_state", null);
       else if (stateFilter) query = query.eq("client_state", stateFilter);
-      if (pageParam) query = query.or(dealsPageCursorFilter(pageParam));
+      if (pageParam) query = query.or(oldest ? dealsPageCursorFilter(pageParam, true) : dealsPageCursorFilter(pageParam));
       const { data, error } = await query;
       if (error) throw error;
       if (!Array.isArray(data)) throw new Error("The book read returned no result set.");
@@ -723,6 +749,30 @@ export default function MyDeals() {
     return c.has_great_call;
   };
   const visibleDeals = dialerChip === "all" ? deals : deals.filter(dialerMatch);
+  const splitIds = [...new Set(
+    [...visibleDeals.slice(0, visible), ...(focusRow ? [focusRow] : [])]
+      .filter(row => row.origin === "apex_native" || row.origin === "shared_deal")
+      .map(row => postedDealId(row.row_key))
+      .filter((id): id is string => id !== null),
+  )].sort();
+  const splitNamesQuery = useQuery({
+    queryKey: ["book-deal-partner-names", user?.id, splitIds],
+    enabled: Boolean(user?.id && splitIds.length),
+    queryFn: async () => {
+      const batches: string[][] = [];
+      for (let start = 0; start < splitIds.length; start += 100) {
+        batches.push(splitIds.slice(start, start + 100));
+      }
+      const rows = await Promise.all(batches.map(async ids => {
+        const { data, error } = await looseSupabase.rpc<BookPartnerNames[]>("book_deal_partner_names", { p_deal_ids: ids });
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error("The partner lookup returned no result set.");
+        return data;
+      }));
+      return new Map(rows.flat().map(row => [row.deal_id, row]));
+    },
+  });
+
   // The dialer filter is for the people who can read the calls, once there are rows to filter
   // (or one is already chosen, so it can always be turned back off).
   const showDialerFilter = Boolean(canViewCalls && callSummaries && (deals.length > 0 || dialerChip !== "all"));
@@ -810,7 +860,7 @@ export default function MyDeals() {
         icon={<BookOpen />}
         tone="good"
         title="Book of Business"
-        subtitle={`Who is on the books and who is not, ${scopeWords}. Tap a number to see them.`}
+        subtitle={`Who is on the books, ${scopeWords}.`}
         primaryAction={
           <SubmitDealDialog
             trigger={(
@@ -826,6 +876,7 @@ export default function MyDeals() {
       {/* The per-deal lookup checks access itself and can answer while the full book is loading. */}
       {focusedPostedId && <EthosPolicyReview key={focusedPostedId} dealId={focusedPostedId} />}
       {user?.id && selfAgentId && <PendingSharedDeals userId={user.id} />}
+      {enabled && <RecoveryList />}
       <PendingPolicyNumbers />
       <DealCoverageReviewQueue />
 
@@ -885,6 +936,7 @@ export default function MyDeals() {
                     <div className="rounded-md border border-border bg-card">
                       <DealRowItem
                         d={focusRow}
+                        splitNames={splitNamesQuery.data?.get(postedDealId(focusRow.row_key) ?? "")}
                         isOpen={expandedId === focusRow.row_key}
                         isFocus
                         teamView={teamView}
@@ -895,6 +947,8 @@ export default function MyDeals() {
                         hasSoldCall={soldKeys.has}
                         selfAgentId={selfAgentId}
                         canWork={canWorkBook}
+                        canFixAny={isAdmin}
+                        startFix={searchParams.get("fix") === "1"}
                         calls={callsFor(callSummaries, focusRow, clientDetails.byKey.get(focusRow.row_key))}
                       />
                     </div>
@@ -911,6 +965,12 @@ export default function MyDeals() {
         </div>
       )}
 
+      {splitNamesQuery.isError && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          Deal partners could not load.{" "}
+          <button type="button" className="underline" onClick={() => void splitNamesQuery.refetch()}>Retry</button>
+        </p>
+      )}
       <Card ref={listRef} className="scroll-mt-20">
         <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -928,6 +988,11 @@ export default function MyDeals() {
                 </div>
               )}
             </div>
+            <select aria-label="Sort by posted date" className="min-h-11 rounded-md border bg-background px-3 text-sm"
+              value={oldest ? "old" : "new"} onChange={e => { setOldest(e.target.value === "old"); setVisible(PAGE); setExpandedId(null); }}>
+              <option value="new">Newest first · posted</option>
+              <option value="old">Oldest first · posted</option>
+            </select>
             {(standing || stateFilter || showDialerFilter) && (
               <div className="flex flex-wrap items-center gap-2">
                 {showDialerFilter && (
@@ -1054,6 +1119,7 @@ export default function MyDeals() {
                     <DealRowItem
                       key={d.row_key}
                       d={d}
+                      splitNames={splitNamesQuery.data?.get(postedDealId(d.row_key) ?? "")}
                       isOpen={expandedId === d.row_key}
                       isFocus={focusDealId === d.row_key}
                       teamView={teamView}
@@ -1065,6 +1131,8 @@ export default function MyDeals() {
                       hasSoldCall={soldKeys.has}
                       selfAgentId={selfAgentId}
                       canWork={canWorkBook}
+                      canFixAny={isAdmin}
+                      startFix={searchParams.get("fix") === "1"}
                       calls={callsFor(callSummaries, d, clientDetails.byKey.get(d.row_key))}
                     />
                   ))}

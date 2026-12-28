@@ -1,10 +1,14 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isChunkLoadError, recoverFromChunkError } from "@/lib/chunkRecovery";
+import { deploymentRefreshBlocked } from "@/lib/deploymentRefresh";
 
 interface Props {
   children: ReactNode;
   name?: string;
+  /** When this changes (the page's path), a failed page is cleared and the next one gets a fresh try. */
+  resetKey?: string;
 }
 
 interface State {
@@ -36,6 +40,12 @@ export class ComponentErrorBoundary extends Component<Props, State> {
     // Fire-and-forget error log to database
     this.logErrorToDb(error, errorInfo);
 
+    // React keeps a failed page download failed, so a retry cannot fix it. Ask for the new version instead.
+    if (isChunkLoadError(error)) {
+      void recoverFromChunkError(error);
+      return;
+    }
+
     // Auto-retry up to MAX_RETRIES
     if (this.state.retryCount < MAX_RETRIES) {
       setTimeout(() => {
@@ -46,6 +56,10 @@ export class ComponentErrorBoundary extends Component<Props, State> {
         }));
       }, 500 * (this.state.retryCount + 1)); // backoff: 500ms, 1000ms
     }
+  }
+
+  public componentDidUpdate(prev: Props) {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) this.handleRetry();
   }
 
   private async logErrorToDb(error: Error, errorInfo: ErrorInfo) {
@@ -68,18 +82,26 @@ export class ComponentErrorBoundary extends Component<Props, State> {
   };
 
   public render() {
-    if (this.state.hasError && this.state.retryCount >= MAX_RETRIES) {
+    if (this.state.hasError) {
+      const updated = isChunkLoadError(this.state.error);
+      // Show nothing while a retry is due. Rendering the children here threw again inside this boundary, so React
+      // passed the error up and the root boundary replaced the whole app: no section was ever contained.
+      if (!updated && this.state.retryCount < MAX_RETRIES) return null;
       return (
         <div className="flex flex-col items-center justify-center p-6 text-center gap-3 min-h-[120px]">
           <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">
             <AlertTriangle className="w-5 h-5 text-destructive" />
           </div>
           <p className="text-sm text-muted-foreground">
-            This section encountered an error
+            {!updated
+              ? "This section encountered an error"
+              : deploymentRefreshBlocked()
+                ? "This page was updated. Finish your call or save first, then reload."
+                : "This page was updated. Reload to open it."}
           </p>
-          <Button size="sm" variant="outline" onClick={this.handleRetry} className="gap-1.5">
+          <Button size="sm" variant="outline" onClick={updated ? () => window.location.reload() : this.handleRetry} className="gap-1.5">
             <RefreshCw className="w-3.5 h-3.5" />
-            Retry
+            {updated ? "Reload" : "Retry"}
           </Button>
         </div>
       );

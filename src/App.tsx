@@ -441,16 +441,22 @@ function QueryShell() {
   }, [dashboardHome, policyBook, user]);
   return (
     <LazyQueryRoot>
-      <Outlet />
+      {/* The dialer line below must outlive everything else here: unmounting it hangs up the call. A page that
+          fails stays inside this boundary, and each background widget fails on its own. */}
+      <ErrorBoundary resetKey={pathname}>
+        <Outlet />
+      </ErrorBoundary>
       {/* Global agent profile drawer — any surface in the app can call
           openAgentProfile(agentId) and the deep profile slides in over
           whatever page Sam is on. 2026-06-15 directive. */}
-      <AgentProfileDrawerHost />
+      <ErrorBoundary silent><AgentProfileDrawerHost /></ErrorBoundary>
       <DialerLineHost />
       {user ? (
-        <Suspense fallback={null}>
-          <GalaxyMergeAskListener userId={user.id} />
-        </Suspense>
+        <ErrorBoundary silent>
+          <Suspense fallback={null}>
+            <GalaxyMergeAskListener userId={user.id} />
+          </Suspense>
+        </ErrorBoundary>
       ) : null}
     </LazyQueryRoot>
   );
@@ -466,7 +472,7 @@ const App = () => (
     <MotionConfig reducedMotion="user">
     <AuthProvider>
       <SidebarProvider>
-        <DeferredToasters />
+        <ErrorBoundary silent><DeferredToasters /></ErrorBoundary>
           <DemoModeBanner />
           <AuroraBackground />
           <ConfirmProvider>
@@ -481,9 +487,11 @@ const App = () => (
                 is fixed / -z-10 / pointer-events-none, and Suspense,
                 ConfirmProvider and BrowserRouter each render no DOM node), so
                 the sticky banner still sits directly under DemoModeBanner. */}
-            <Suspense fallback={null}>
-              <SupabaseHealthBanner />
-            </Suspense>
+            <ErrorBoundary silent>
+              <Suspense fallback={null}>
+                <SupabaseHealthBanner />
+              </Suspense>
+            </ErrorBoundary>
             <ScrollToTop />
             <RouteTelemetry />
             {/* Self-referencing canonical per route. index.html ships one static

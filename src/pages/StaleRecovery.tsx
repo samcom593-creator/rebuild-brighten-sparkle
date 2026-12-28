@@ -531,7 +531,7 @@ export default function StaleRecovery() {
     <div className="page-enter mx-auto w-full max-w-6xl space-y-5 px-4 pb-24 sm:px-6">
       <PageHeader
         title="Stale Applicant Recovery"
-        subtitle="Applicants who applied >24h ago and no one has contacted yet. Reach out, reassign, or dismiss."
+        subtitle="Applicants not contacted in over 24 hours."
         actions={
           <Button variant="outline" size="sm" className="h-10 w-full sm:h-9 sm:w-auto" onClick={refreshAll}>
             <RefreshCw className="mr-1.5 h-4 w-4" /> Refresh

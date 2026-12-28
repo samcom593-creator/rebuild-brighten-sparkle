@@ -53,23 +53,19 @@ export const REAPPLY_LIVE_AFTER_DAYS = 30;
 
 /** What happened to the applicant's day-0 welcome email (index.ts sendEmailNotifications). */
 export interface WelcomeOutcome {
+  invite?: string;
   /** fn_email_is_suspended for the applicant's address: true, false, or null (could not look) */
   recipientSuspended: boolean | null;
   /** Resend accepted the day-0 welcome email (it returned a message id) */
   welcomeSent: boolean;
 }
 
-/**
- * The welcome SMS goes only to an applicant who opted in to SMS on the form, whose login is
- * known NOT to be suspended or banned (a failed lookup sends no text: the SMS is optional,
- * DECISIONS.md "Banned people"), and whose welcome email actually went out (the text says
- * "Your next step is in your email"). MP-ONBOARD-ANCHOR-PKG1.
- */
+// The Discord text stands on its own if the welcome email fails. Require consent and an explicit suspension clearance.
 export function shouldSendWelcomeSms(
   phone: string | null | undefined,
   consent: { smsConsentGiven?: boolean | null } | null | undefined,
   welcome: WelcomeOutcome | null | undefined,
 ): boolean {
   return Boolean(phone) && consent?.smsConsentGiven === true
-    && welcome?.recipientSuspended === false && welcome?.welcomeSent === true;
+    && welcome?.recipientSuspended === false;
 }

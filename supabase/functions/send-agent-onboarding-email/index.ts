@@ -67,6 +67,7 @@ interface QueueRow {
 interface Settings {
   resend_api_key: string | null;
   community_invite_url: string | null;
+  // Sam 2026-11-26: the Discord invite is part of the hired first steps. Slack stays the primary hub.
   discord_invite_url: string | null;
   from_address: string;
   // Lane 3 (2026-08-26): onboarding-call booking link.
@@ -207,7 +208,7 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   const roadmapUrl = "https://galaxyfinancial.org/agent-portal";
   const slackUrl = settings.community_invite_url;
   const discordUrl = settings.discord_invite_url;
-  const subject = "Your first steps at Galaxy: training videos, Slack, Discord, your onboarding video";
+  const subject = "Your first steps at Galaxy: training, Slack, Discord and your onboarding video";
 
   const linkOrAsk = (url: string | null, what: string) =>
     url ? url : `(reply to this email and I'll send you the ${what} link)`;
@@ -220,9 +221,9 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
     `You're on the team. Here is every first step with its link, in order. Do these today:`,
     ``,
     `Step 1 — Watch the training videos: ${trainingUrl}`,
-    `   Sign in with this email address. Go in order: onboarding, scripts, objections, ReadyMode, pipeline, deal posting, underwriting.`,
+    `   Sign in with this email address. Go in order: onboarding, scripts, objections, dialing, pipeline, deal posting, underwriting.`,
     `Step 2 — Join the team Slack: ${linkOrAsk(slackUrl, "Slack")}`,
-    `   Questions, contracting help and sales wins live there.`,
+    `   Ask for your onboarding lead in Slack if you have not met them yet. They can help with contracting and your first calling block.`,
     `Step 3 — Join the Discord: ${linkOrAsk(discordUrl, "Discord")}`,
     `Step 4 — Watch your onboarding video: ${ONBOARDING_VIDEO_URL}`,
     `   Five minutes: where to sign in, when to show up and your first week.`,
@@ -247,10 +248,10 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   <p>You're on the team. Here is every first step with its link, in order. Do these today:</p>
   <p style="margin-top:20px;"><strong>Step 1. Watch the training videos.</strong><br/>
   ${btn(trainingUrl, "Open the training videos", "#0a0a0a")}<br/>
-  <span style="color:#444;font-size:14px;">Sign in with this email address. Go in order: onboarding, scripts, objections, ReadyMode, pipeline, deal posting, underwriting.</span></p>
+  <span style="color:#444;font-size:14px;">Sign in with this email address. Go in order: onboarding, scripts, objections, dialing, pipeline, deal posting, underwriting.</span></p>
   <p style="margin-top:20px;"><strong>Step 2. Join the team Slack.</strong><br/>
   ${slackUrl ? btn(slackUrl, "Join the Galaxy Slack", "#4A154B") : ask("Slack")}<br/>
-  <span style="color:#444;font-size:14px;">Questions, contracting help and sales wins live there.</span></p>
+  <span style="color:#444;font-size:14px;">Ask for your onboarding lead in Slack if you have not met them yet. They can help with contracting and your first calling block.</span></p>
   <p style="margin-top:20px;"><strong>Step 3. Join the Discord.</strong><br/>
   ${discordUrl ? btn(discordUrl, "Join the Discord", "#5865F2") : ask("Discord")}</p>
   <p style="margin-top:20px;"><strong>Step 4. Watch your onboarding video.</strong><br/>
@@ -357,8 +358,8 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
     ``,
     `Then do three things today:`,
     `1. Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.`,
-    `2. Join the team Slack and the Discord.`,
-    `3. Be in the Meeting room on Discord Monday at 10:00 AM Central.`,
+    `2. Join the team Slack for onboarding help, and the Galaxy Discord.`,
+    `3. Join the Monday huddle in Slack #general at 10:00 AM Central.`,
     ``,
     `— Sam`,
     `Galaxy Financial`,
@@ -373,8 +374,8 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
   <p>Then do three things today:</p>
   <ol>
     <li>Sign in and add your profile photo. Agents with a photo are in the running for the daily Agent Spotlight.</li>
-    <li>Join the team Slack and the Discord.</li>
-    <li>Be in the Meeting room on Discord Monday at 10:00 AM Central.</li>
+    <li>Join the team Slack for onboarding help, and the Galaxy Discord.</li>
+    <li>Join the Monday huddle in Slack #general at 10:00 AM Central.</li>
   </ol>
   <p style="margin-top:24px;">— Sam<br/>Galaxy Financial</p>
 </body></html>`.trim();

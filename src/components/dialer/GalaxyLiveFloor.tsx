@@ -1,8 +1,9 @@
+import { byActivityToday, dialerStateName, talkToday } from "@/lib/galaxyDialer";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Ear, Headphones, Loader2, Mic, MicOff, PhoneForwarded, PhoneOff, Search, ShieldAlert, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { HELPERS_KEY, matchHelpers, type Helper } from "@/lib/galaxyDialerHelpers";
+import { HELPERS_KEY, matchHelpers, normalizeHelpers, type HelperRow } from "@/lib/galaxyDialerHelpers";
 import {
   dropRep,
   handOffToRep,
@@ -30,6 +31,8 @@ export type FloorSeat = {
   lead_first: string | null;
   lead_city: string | null;
   campaign: string | null;
+  calls_today?: number;
+  talk_today?: number;
 };
 type Floor = { can_supervise: boolean; owner: boolean; seats: FloorSeat[] };
 
@@ -88,12 +91,13 @@ export function GalaxyLiveFloor() {
     queryFn: async () => {
       const { data, error } = await client.rpc("galaxy_dialer_helpers");
       if (error) throw new Error(error.message);
-      return (data as Helper[]) ?? [];
+      return normalizeHelpers(data as HelperRow[] | null);
     },
   });
   const reps = useMemo(() => matchHelpers((helpers.data ?? []).filter((h) => h.phone), q).slice(0, 10), [helpers.data, q]);
 
-  const seats = floor.data?.seats ?? [];
+  // Most active today first, so the top of the list is whoever is really calling (Sam 12-17).
+  const seats = useMemo(() => [...(floor.data?.seats ?? [])].sort(byActivityToday), [floor.data]);
   const live = seats.filter(onCall);
   const target = (s: FloorSeat): ListenTarget => ({ dialerUser: s.dialer_user, name: s.name, state: callState(s) });
   const busy = listen.status === "starting" || listen.status === "ringing";
@@ -114,7 +118,7 @@ export function GalaxyLiveFloor() {
           <span className="glf__bar-who">
             {listen.status === "on" ? <i aria-hidden /> : <Loader2 className="size-4 animate-spin" aria-hidden />}
             {listen.status === "failed" ? "Could not join" : listen.status === "on" ? (listen.mode === "takeover" ? (listen.tookOver ? "You have the call" : "Taking over") : listen.mode === "talk" ? "Talking into" : "Listening to") : "Ringing you in to"}
-            {" "}{listen.target.name}{listen.target.state ? <b className="glf__state glf__state--sm">{listen.target.state}</b> : null}
+            {" "}{listen.target.name}{listen.target.state ? <b className="glf__state glf__state--sm">{dialerStateName(listen.target.state)}</b> : null}
           </span>
           <span className="glf__bar-acts">
             {listen.status === "on" && listen.mode !== "listen" ? (
@@ -139,7 +143,7 @@ export function GalaxyLiveFloor() {
 
       {listen.rep && repCall && listen.status === "off" ? (
         <div className="glf__bar glf__bar--on" role="status">
-          <span className="glf__bar-who"><i aria-hidden />{listen.rep} is ringing into {repCall.name}'s call{repCall.state ? <b className="glf__state glf__state--sm">{repCall.state}</b> : null}</span>
+          <span className="glf__bar-who"><i aria-hidden />{listen.rep} is ringing into {repCall.name}'s call{repCall.state ? <b className="glf__state glf__state--sm">{dialerStateName(repCall.state)}</b> : null}</span>
           <span className="glf__bar-acts">
             <button type="button" className="glf__btn glf__btn--go" onClick={async () => { if (await handOffToRep(repCall)) setRepCall(null); }}><PhoneForwarded className="size-4" aria-hidden />Hand off to {listen.rep.split(" ")[0]}</button>
             <button type="button" className="glf__btn" onClick={async () => { if (await dropRep(repCall)) setRepCall(null); }}><PhoneOff className="size-4" aria-hidden />Drop {listen.rep.split(" ")[0]}</button>
@@ -164,9 +168,10 @@ export function GalaxyLiveFloor() {
               <div className="glf__who">
                 <b>{s.name}</b>
                 <small>{statusWord(s.status)}{calling && s.call_started_at ? ` · ${callClock(s.call_started_at, now)}` : ""}</small>
+                {s.calls_today !== undefined ? <small>{s.calls_today} {s.calls_today === 1 ? "call" : "calls"} · {talkToday(s.talk_today ?? 0)} talk today</small> : null}
                 {calling && (s.lead_first || s.lead_city) ? <small>With {[s.lead_first, s.lead_city].filter(Boolean).join(" in ")}</small> : null}
               </div>
-              {st ? <b className="glf__state" title="State of the lead on this call">{st}</b> : null}
+              {st ? <b className="glf__state" title="State of the lead on this call">{dialerStateName(st)}</b> : null}
               {calling ? (
                 <div className="glf__acts">
                   <button type="button" className="glf__btn" disabled={busy} onClick={() => start(s, "listen")}><Ear className="size-4" aria-hidden />Listen</button>

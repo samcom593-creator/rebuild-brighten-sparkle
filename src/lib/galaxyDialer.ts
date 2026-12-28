@@ -17,7 +17,7 @@ export const DIALER_FRAME_ALLOW = `microphone ${DIALER_ORIGIN}; autoplay ${DIALE
 
 export type DialerSession =
   // phone: the seat is on the Galaxy phone (in-site phone with a real mute); null while it uses the dialer's own phone.
-  | { ok: true; login: string; pass: string; campaigns: string[]; referral_only?: boolean; phone?: { ext: string; secret: string } | null }
+  | { ok: true; pos_access?: "private" | "assigned" | null; login: string; pass: string; campaigns: string[]; referral_only?: boolean; phone?: { ext: string; secret: string } | null }
   | { ok: false; reason: string };
 
 const STATE_NAMES: Record<string, string> = {
@@ -30,6 +30,12 @@ const STATE_NAMES: Record<string, string> = {
   RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
   VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
+
+/** The state name shown to agents, using the dialer's state code. */
+export function dialerStateName(state?: string | null): string {
+  const value = (state ?? "").trim();
+  return STATE_NAMES[value.toUpperCase()] ?? value;
+}
 
 /** Every state the dialer can hold a campaign for, in code order. */
 export const STATE_CODES: readonly string[] = Object.keys(STATE_NAMES);
@@ -176,10 +182,17 @@ export type DialerLead = {
   phone_number?: string; date_of_birth?: string; comments?: string; vendor_lead_code?: string; campaign?: string;
 };
 
+/** Keep contact notes while hiding the metadata prefix added by the list importer. */
+export function dialerContactNotes(comments?: string): string {
+  return (comments ?? "").replace(/^tier [ABCDF](?:; age \d+)?(?:; lead age days \d+)?(?=\s*(?:[;\r\n]|$))[;\s]*/i, "").trim();
+}
+
 export type DialerState = {
   dialer_user: string;
   status: DialerStatus;
   status_at: string;
+  /** Present on the live database feed. The snapshot RPC omits it. */
+  event?: string | null;
   lead_id: string | null;
   lead: DialerLead | null;
   call_started_at: string | null;
@@ -280,14 +293,17 @@ export function dialerDateTime(d: Date): string {
  * (somebody already talked to them; Sam 12-11: leads with client data go to the agents who close the most).
  */
 export type CallFirstItem = {
-  id: string; kind: "callback" | "warm"; phone10: string;
+  id: string; kind: "callback" | "warm" | "policyholder"; phone10: string;
   first_name?: string | null; state?: string | null; reason?: string | null; due_at?: string | null;
 };
+
+export const policyholderRows = (items: CallFirstItem[] = []) =>
+  items.filter(item => item.kind === "policyholder" || (item.kind === "warm" && /^POS(?:$| · )/.test(item.reason ?? "")));
 
 /** The name to show (empty when unknown; the screen shows the number then) and why this person is first. */
 export function callFirstLine(i: CallFirstItem): { name: string; why: string } {
   const reason = (i.reason ?? "").trim().slice(0, 90);
-  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || "Talked with us before";
+  const why = i.kind === "callback" ? (reason ? `Your call-back: ${reason}` : "Your call-back is due") : reason || (i.kind === "policyholder" ? "Reported policyholder" : "Talked with us before");
   return { name: nameCase(i.first_name), why };
 }
 
@@ -419,10 +435,11 @@ export function plainAlert(alert: string | null): string | null {
  * and the script cut into its steps, so each step can show the pushback that belongs to it.
  */
 export type LeadCard = {
+  policy?: { client_name?: string | null } | null;
   phone10?: string;
   lead?: {
     address?: string | null; city?: string | null; state?: string | null; zip?: string | null; age?: number | null;
-    date_of_birth?: string | null; lead_type?: string | null; first_seen_at?: string | null;
+    date_of_birth?: string | null; email?: string | null; lead_type?: string | null; first_seen_at?: string | null;
   } | null;
   /** Calls on this number in the old dialer: how the last one ended, and whether one ended in "do not call", a sale or a named objection. */
   history?: {
@@ -449,7 +466,7 @@ export type LeadProfile = {
   existing_coverage?: string | null; beneficiary?: string | null; address?: string | null; age?: string | null; health?: string | null;
   budget?: string | null; best_time?: string | null; wants?: string | null;
   other_opportunities?: string[] | null; pushback?: string[] | null;
-  notes?: { at?: string | null; text?: string | null }[] | null;
+  notes?: { at?: string | null; text?: string | null; kind?: "lead_context" }[] | null;
 };
 
 /** The zone most of each state keeps. Enough to tell an agent what time it is for the person they are talking to. */
@@ -541,6 +558,18 @@ export type ScriptStep = { key: string; short: string; title: string; text: stri
 
 const sentenceCase = (s: string) => { const t = s.trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : t; };
 
+/** Navigation only. Every character, including the heading and whitespace, stays in the source slice. */
+export function approvedScriptSteps(body: string): ScriptStep[] {
+  const headings = /^(?:INTRO|Needs Analysis|IF NO \(Still Open\):|\( IF YES prospect Already Has Coverage\)|< 2 YEARS .*|> 2 YEARS .*|FINAL EXPENSE INFLATION PITCH|TERM CONVERSION PITCH|MEDICAL|DEEP DIVE:|SOCIAL \(stay slow and calm\)|BENEFICIARIES|PICKING THE CARRIER|GETTING BANK|Solidification|Referral Generation .*)[ \t]*$/gm;
+  const matches = Array.from(body.matchAll(headings));
+  if (!matches.length) return [{ key: "script", short: "Script", title: "Script", text: body }];
+  return matches.map((m, i) => {
+    const title = m[0].trim();
+    const short = title.replace(/^\(\s*/, "").split(/ \(| – | prospect | \(IF/i)[0].replace(/:$/, "");
+    return { key: String(i), short, title, text: body.slice(i === 0 ? 0 : m.index, matches[i + 1]?.index) };
+  });
+}
+
 /** Cut a published script at its "═══ SECTION ═══" lines. A script with no sections is one step. */
 export function scriptSteps(body: string): ScriptStep[] {
   const steps: ScriptStep[] = [];
@@ -608,26 +637,16 @@ export function heardObjections(notes: string, objections: ObjectionRow[]): Obje
 /** Leads in one of the caller's campaigns. `ready` = the dialer could call them right now. */
 export type CampaignLeads = { id: string; on: boolean; leads: number; ready: number };
 export type MyDialerLeads = { ok: false } | { ok: true; taken_at: string | null; fresh: boolean; campaigns: CampaignLeads[] };
-export type LeadsNote = { empty: boolean; text: string };
+export type LeadsNote = { empty: boolean; text: string; heading?: string };
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-/**
- * What to tell someone about the leads in the campaign they picked. Null while the count is unknown or too old to trust.
- * Sam 12-12: "dont show lead counts to agents". Only the owner (`showCounts`) sees numbers; agents get the same
- * meaning in words.
- */
-export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string, showCounts = false): LeadsNote | null {
-  if (!leads || !leads.ok || !leads.fresh) return null;
-  const row = leads.campaigns.find((c) => c.id === campaign);
-  if (!row) return null;
-  const where = campaignLabel(campaign);
-  if (!row.on) return { empty: true, text: `${where} is switched off right now, so nothing will ring. Pick another state or lead type.` };
-  if (row.ready > 0) return { empty: false, text: showCounts ? `${count(row.leads)} ${row.leads === 1 ? "lead" : "leads"} loaded in ${where} · ${count(row.ready)} queued to ring next.` : `Leads are loaded in ${where} and queued to ring.` };
-  if (row.leads === 0) return { empty: true, text: `No leads are loaded in ${where} yet, so nothing will ring.` };
-  if (row.leads === 1 && showCounts) return { empty: true, text: `The only lead in ${where} has already been called, so nothing will ring.` };
-  const loaded = showCounts ? `${count(row.leads)} leads loaded in ${where}, ready to go.` : `Leads are loaded in ${where}, ready to go.`;
-  return { empty: true, text: `${loaded} Calls ring 8 AM to 7 PM in the lead's own time zone, and the queue refills as each state's day opens.` };
+/** Only surface actionable problems. Inventory belongs in the owner tools. */
+export function leadsNote(leads: MyDialerLeads | null | undefined, campaign: string): LeadsNote | null {
+  if (!leads?.ok || !leads.fresh) return null;
+  const row = leads.campaigns.find(c => c.id === campaign);
+  if (!row || (row.on && row.ready > 0)) return null;
+  return { empty: true, heading: "No calls available", text: "Try another lead type or wait for availability." };
 }
 
 export type FloorCampaign = { id: string; name?: string; active: boolean; total: number; dialable: number; agents_on?: number; pending?: boolean | null };
@@ -636,7 +655,7 @@ export type FloorSeat = {
   campaigns: string[]; states: string[]; states_by_owner?: boolean; types?: string[] | null; status: string; status_at: string | null;
   calls_today: number; talk_today: number; access_sent_at: string | null;
   /** Today's call log: talks of a minute or more, sales, call-backs set, calls cut off with no outcome. */
-  talks_today?: number; sales_today?: number; callbacks_today?: number; cut_today?: number;
+  talks_today?: number; talks_5m_today?: number; apps_today?: number; sales_today?: number; callbacks_today?: number; cut_today?: number;
   /** The dialer's own split of today, in seconds (floor-snapshot.py, refreshed each minute). */
   time_today?: SeatTime | null;
 };
@@ -674,7 +693,18 @@ export function seatDay(seat: FloorSeat): { perHour: number | null; signedIn: nu
   }
   return { perHour, signedIn, split, chips };
 }
-export type DialerFloor = { taken_at: string | null; fresh: boolean; campaigns: FloorCampaign[]; seats: FloorSeat[] };
+export type UnseatedDialerAgent = { agent_id: string; name: string; apps_today: number; has_portal_login: boolean };
+export type PickupCounts = { attempts?: number; live?: number; vm?: number; na?: number; bad?: number; drop?: number; other?: number };
+export type PickupDay = { day: string; total: PickupCounts; hours: Record<string, PickupCounts>; queues: Record<string, PickupCounts> };
+export type DialerFloor = {
+  taken_at: string | null;
+  fresh: boolean;
+  campaigns: FloorCampaign[];
+  seats: FloorSeat[];
+  attempts?: { dialed: number; veterans: number } | null;
+  pickup?: Record<string, PickupDay> | null;
+  unseated_agents?: UnseatedDialerAgent[];
+};
 
 /** One state's line in the owner's menu. */
 export function campaignStanding(c: FloorCampaign): { tone: "live" | "idle" | "off"; text: string } {
@@ -693,18 +723,23 @@ export function noRealLeads(floor: DialerFloor | null | undefined): boolean {
 }
 
 /** What one agent is doing right now, in words. */
-export function seatNow(seat: FloorSeat, now: number): { tone: "live" | "idle" | "off"; text: string } {
+export function seatNow(seat: FloorSeat, now: number, freshFloor = false): { tone: "live" | "idle" | "off"; text: string } {
   if (!seat.on) return { tone: "off", text: "Seat off" };
   const since = seat.status_at ? Math.max(0, Math.floor((now - new Date(seat.status_at).getTime()) / 1000)) : null;
   const clock = since === null ? "" : ` ${formatCallClock(since)}`;
   // A status the agent page stopped refreshing (closed laptop, lost tab) is not a live seat.
-  const stale = since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
+  const stale = !freshFloor && since !== null && since > (seat.status === "incall" ? 45 : 20) * 60;
   if (!stale && seat.status === "incall") return { tone: "live", text: `On a call${clock}` };
   if (!stale && (seat.status === "dead" || seat.status === "dispo" || seat.status === "saved")) return { tone: "live", text: "Wrapping up a call" };
   if (!stale && seat.status === "ready") return { tone: "live", text: `Waiting for a call${clock}` };
   if (!stale && seat.status === "paused") return { tone: "idle", text: "Signed in, paused" };
   if (seat.campaigns.length === 0) return { tone: "idle", text: "Seat on. Opens when their state has leads" };
   return { tone: "idle", text: "Seat on. Not signed in" };
+}
+
+/** Most calls today first, then the most talk time. One order for every list of people on the dialer. */
+export function byActivityToday(x: { calls_today?: number | null; talk_today?: number | null }, y: { calls_today?: number | null; talk_today?: number | null }): number {
+  return (y.calls_today ?? 0) - (x.calls_today ?? 0) || (y.talk_today ?? 0) - (x.talk_today ?? 0);
 }
 
 export type LiveGroup = "call" | "wrap" | "wait" | "paused";
@@ -714,7 +749,8 @@ export const LIVE_LABEL: Record<LiveGroup, string> = { call: "On a call", wrap: 
 
 /**
  * Who is signed in right now, for the owner's Live floor (Sam 12-10: "very cluttered, make tracking agents easy").
- * Busiest first: on a call, saving an outcome, waiting for a call, paused; inside a group the longest in it first.
+ * Most active today first (Sam 12-17: "in order by activity for that day, so I can see who's actively calling"): calls,
+ * then talk time. Level on both: on a call, saving an outcome, waiting, paused, the longest in it first.
  * When the dialer's count is fresh the floor already marks signed-out seats offline, so a long pause still shows
  * (that is what the owner wants to see). When it is not fresh, the same stale rule as seatNow leaves old rows out.
  */
@@ -730,7 +766,7 @@ export function liveFloor(seats: FloorSeat[], now: number, fresh: boolean): Live
     if (!fresh && since !== null && since > (group === "call" ? 45 : 20) * 60) continue;
     rows.push({ seat, group, since });
   }
-  return rows.sort((x, y) => LIVE_ORDER[x.group] - LIVE_ORDER[y.group] || (y.since ?? -1) - (x.since ?? -1) || x.seat.name.localeCompare(y.seat.name));
+  return rows.sort((x, y) => byActivityToday(x.seat, y.seat) || LIVE_ORDER[x.group] - LIVE_ORDER[y.group] || (y.since ?? -1) - (x.since ?? -1) || x.seat.name.localeCompare(y.seat.name));
 }
 
 /** A row the owner should look at: paused 10+ minutes, or stuck on the outcome step 2+ minutes. */
@@ -793,6 +829,7 @@ export function profileFacts(p: LeadProfile | null | undefined): { label: string
 /** The newest call summaries (up to three), each with the day it was said. */
 export function profileNotes(p: LeadProfile | null | undefined): { when: string; text: string }[] {
   return (p?.notes ?? [])
+    .filter(n => n?.kind !== "lead_context")
     .map((n) => ({ at: n?.at ? new Date(n.at) : null, text: (n?.text ?? "").trim() }))
     .filter((n) => n.text)
     .slice(0, 3)

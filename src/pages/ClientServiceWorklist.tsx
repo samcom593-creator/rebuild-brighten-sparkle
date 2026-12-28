@@ -74,8 +74,30 @@ function dueNow(item: Case, now: number) {
   return Date.parse(item.due_at) <= now && !upcoming(item, now);
 }
 
+// Notes the one-tap buttons write. They record a call to the client, so they never count as the carrier check.
+const callNotes = {
+  no_answer: "Called, no answer.",
+  reached: "Reached the client by phone.",
+  fixed_deal: "Client fixed it on the call. Waiting on the carrier to confirm.",
+  fixed: "Handled on the call.",
+} as const;
+const CALL_NOTES: ReadonlySet<string> = new Set(Object.values(callNotes));
+
 function needsCarrier(item: Case) {
-  return item.source === "deal" && !item.evidence_at;
+  return item.source === "deal" && (!item.evidence_at || CALL_NOTES.has(item.evidence ?? ""));
+}
+
+// One tap after a call (Sam, 2026-12-23: 118 cases were opened and none was ever touched because every
+// update needed a typed note and a date). A deal case is never called fixed here: the carrier confirms that.
+type QuickOutcome = "reached" | "no_answer" | "fixed";
+const DAY_MS = 86_400_000;
+function quickOutcome(item: Pick<Case, "status" | "source">, kind: QuickOutcome, now = Date.now()) {
+  const due = (days: number) => new Date(now + days * DAY_MS).toISOString();
+  if (kind === "no_answer") return { status: item.status, evidence: callNotes.no_answer, due_at: due(1) };
+  if (kind === "reached") return { status: "waiting_client" as const, evidence: callNotes.reached, due_at: due(2) };
+  return item.source === "deal"
+    ? { status: "waiting_carrier" as const, evidence: callNotes.fixed_deal, due_at: due(3) }
+    : { status: "resolved" as const, evidence: callNotes.fixed, due_at: due(0) };
 }
 
 function compareCases(left: Case, right: Case, now: number) {
@@ -201,9 +223,17 @@ export default function ClientServiceWorklist() {
                     <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>Cancel edit</Button>
                   </div>
                 </form>
-                : <div><Button type="button" variant="outline" onClick={() => setEditing(item.id)}>
-                  {needsCarrier(item) ? "Record carrier check" : "Update case"}
-                </Button></div>}
+                : <div className="flex flex-wrap gap-2" role="group" aria-label={`After the call: ${item.first_name || labels[item.intent]}`}>
+                  {(["reached", "no_answer", "fixed"] as const).map((kind) => (
+                    <Button key={kind} type="button" variant={kind === "reached" ? "default" : "outline"} className="h-11" disabled={mutation.isPending}
+                      onClick={() => mutation.mutate({ action: "update", id: item.id, ...quickOutcome(item, kind) })}>
+                      {kind === "reached" ? "Reached" : kind === "no_answer" ? "No answer" : "Fixed"}
+                    </Button>
+                  ))}
+                  <Button type="button" variant="outline" className="h-11" onClick={() => setEditing(item.id)}>
+                    {needsCarrier(item) ? "Record carrier check" : "Update case"}
+                  </Button>
+                </div>}
             </article>
           ))}
         </section>}

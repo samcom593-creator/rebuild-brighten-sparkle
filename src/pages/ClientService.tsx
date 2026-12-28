@@ -5,6 +5,7 @@ import { CalendlyEmbed } from "@/components/landing/CalendlyEmbed";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const choices = {
   policy: { title: "Review my current policy", description: "Get help with your coverage, beneficiaries, payments, or policy documents.", icon: ShieldCheck },
@@ -21,6 +22,7 @@ const reasons: Record<Intent, Record<string, string>> = {
 };
 
 export default function ClientService() {
+  usePageTitle("Life Insurance Client Service · Galaxy Financial");
   const [params, setParams] = useSearchParams();
   const requested = params.get("intent");
   const intent: Intent = requested === "application" || requested === "coverage" ? requested : "policy";

@@ -196,7 +196,7 @@ describe("StateLicensingCosts (data loading)", () => {
 });
 
 describe("LicensingProofStep shows the state block", () => {
-  it("renders the fee block under the four steps when the state is seeded", async () => {
+  it("renders the fee block under the three steps when the state is seeded", async () => {
     rpc.mockImplementation((fn: string) =>
       Promise.resolve(
         fn === "get_licensing_requirements_for_application"
@@ -204,10 +204,10 @@ describe("LicensingProofStep shows the state block", () => {
           : { data: { submitted: false }, error: null },
       ),
     );
-    render(<LicensingProofStep applicationId={APP} firstName="Jordan" />);
+    render(<LicensingProofStep applicationId={APP} />);
     await waitFor(() => expect(screen.getByTestId("state-licensing-costs")).toBeTruthy());
     // still exactly the four ordered steps: the fee block is a description list, not a fifth step
-    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
     expect(screen.getByTestId("ask-us-first")).toBeTruthy();
   });
 

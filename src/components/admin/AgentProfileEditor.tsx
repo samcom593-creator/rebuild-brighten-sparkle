@@ -24,6 +24,7 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { advanceHireStage } from "@/components/hires/HireStageControl";
 import { cn } from "@/lib/utils";
+import { requestPasswordReset } from "@/lib/accountRecovery";
 
 interface AgentWithStats {
   id: string;
@@ -241,12 +242,20 @@ export function AgentProfileEditor({ agent, open, onClose, onUpdate }: AgentProf
       if (!email) {
         throw new Error("Agent must have an email for password reset");
       }
+      if (!agentDetails) {
+        throw new Error("Still loading this agent. Try again in a moment.");
+      }
+      if (!agentDetails.user_id) {
+        throw new Error("This agent has no sign-in account yet, so there is no password to reset.");
+      }
 
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/settings`,
-      });
-
-      if (error) throw error;
+      // Galaxy-branded Resend email via send-password-reset. Supabase's default
+      // reset email (bare template, supabase.co link) lands in Gmail spam.
+      // This editor is admin-only (/dashboard/admin), so pass the account id:
+      // the function then checks the email is this account's sign-in email and
+      // only answers success once Resend accepted the email. Without it the
+      // public path answers "sent" for every outcome.
+      await requestPasswordReset(email.trim(), agentDetails.user_id);
     },
     onSuccess: () => {
       toast("Password reset sent", { description: `Reset link sent to ${email}` });

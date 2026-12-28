@@ -4,7 +4,7 @@ import { FilePlus2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
-import { soldLeadsToPost, type SoldLead, type UnpostedSale } from "@/lib/galaxyDialer";
+import { dialerStateName, soldLeadsToPost, type SoldLead, type UnpostedSale } from "@/lib/galaxyDialer";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const db = supabase as unknown as { rpc: Rpc };
@@ -103,7 +103,7 @@ export function DialerSoldDeals({ fresh, autoOpenKey, onAutoOpened, onDone, comp
         return (
           <div key={s.key} className="gcs-sold__row">
             <p className="gcs-sold__text">
-              <b>Sold: {name}{s.state ? ` · ${s.state}` : ""}</b>
+              <b>Sold: {name}{s.state ? ` · ${dialerStateName(s.state)}` : ""}</b>
               <span>Post the deal so it counts.</span>
             </p>
             <div className="gcs-sold__actions">

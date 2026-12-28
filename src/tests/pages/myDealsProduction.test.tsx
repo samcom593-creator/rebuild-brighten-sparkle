@@ -243,6 +243,30 @@ beforeEach(() => {
 });
 
 describe("Book of Business", () => {
+  it("shows policy status and the other agent on a collapsed Book row", async () => {
+    auth.current = { user: { id: "user-1" }, isAdmin: false, isManager: false };
+    const dealId = "89e7b53f-ae68-45a9-9e1c-14b174a13e04";
+    const written = { ...deal(5), origin: "apex_native", row_key: dealId };
+    const shared = { ...deal(1), origin: "shared_deal", row_key: `shared-deal:${dealId}`, client_name: null };
+    rpcOverride = (fn) => fn === "book_deal_partner_names"
+      ? Promise.resolve({ data: [{ deal_id: dealId, writer_name: "Alex Writer", partner_name: "Taylor Partner" }], error: null })
+      : undefined;
+
+    for (const [row, name, status] of [
+      [written, "Taylor Partner", "Issued, Not Paid"],
+      [shared, "Alex Writer", "Lapse Pending"],
+    ] as const) {
+      respond = bookResponder({ pages: () => ({ data: [row, deal(0)] }) });
+      const view = renderPage();
+      const button = await screen.findByRole("button", { name: new RegExp(`Shared with ${name}`) });
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(within(button).getByText(new RegExp(`^${status}$`, "i"))).toBeInTheDocument();
+      expect(screen.getAllByText(/^Shared with /)).toHaveLength(1);
+      view.unmount();
+    }
+    expect(rpcCalls()).toContainEqual({ fn: "book_deal_partner_names", args: { p_deal_ids: [dealId] } });
+  });
+
   it("shows 60 policies from one bounded mobile or desktop list read and resumes after the 60th row", async () => {
     const policies = Array.from({ length: 65 }, (_, i) => deal(i));
     rpcOverride = fn => fn === "book_of_business_counts" ? Promise.resolve({ data: countsOf(policies), error: null }) : undefined;
@@ -482,7 +506,7 @@ describe("Book of Business", () => {
     // An agent's counts and rows are their own: the same agent list goes to both.
     expect(rpcCalls().find((c) => c.fn === "book_of_business_counts")?.args).toEqual({ p_agent_ids: ["agent-1"] });
     expect(lastListRead()?.ins).toEqual([["agent_id", ["agent-1"]]]);
-    expect(screen.getByText(/Who is on the books and who is not, for your clients\./)).toBeInTheDocument();
+    expect(screen.getByText(/Who is on the books, for your clients\./)).toBeInTheDocument();
   });
 
   it("matches each row to its own client: the lookup carries the client name, since policy numbers are shared", async () => {
@@ -607,7 +631,7 @@ describe("Book of Business for a manager (not an admin)", () => {
   it("counts the tiles over the team with the list's own agent list, and says the book is the team's", async () => {
     downline.current = { ids: ["agent-2", "agent-3"], isWaiting: false, isError: false, error: null, refetch: vi.fn(), source: "root" } satisfies ResolvedDownline;
     renderPage();
-    expect(await screen.findByText(/Who is on the books and who is not, on your team\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Who is on the books, on your team\./)).toBeInTheDocument();
     await waitFor(() => expect(rpcCalls().some((c) => c.fn === "book_of_business_counts")).toBe(true));
     const team = ["agent-2", "agent-3", "agent-1"];
     expect(rpcCalls().find((c) => c.fn === "book_of_business_counts")?.args).toEqual({ p_agent_ids: team });

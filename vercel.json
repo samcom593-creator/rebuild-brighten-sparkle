@@ -1,5 +1,5 @@
 {
-  "buildCommand": "vite build",
+  "buildCommand": "vite build && node scripts/carry-forward-assets.mjs",
   "outputDirectory": "dist",
   "framework": "vite",
   "redirects": [
@@ -26,11 +26,21 @@
       "destination": "/api/:path*"
     },
     {
+      "source": "/assets/:path*",
+      "destination": "/api/missing-asset"
+    },
+    {
       "source": "/((?!api/|assets/|fonts/|img/).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { loadPulse, pulseKey } from "@/lib/galaxyDialerQueries";
-import { campaignLabel } from "@/lib/galaxyDialer";
 import { useDialerEngine } from "@/lib/galaxyDialerEngine";
-import { PULSE_LABEL, QUIET_MOVE_MS, pulseSummary, quietFor, readySinceOf } from "@/lib/galaxyDialPulse";
+import { PULSE_LABEL, QUIET_MOVE_MS, pulseSummary, quietFor, readySinceOf, voicemailSummary } from "@/lib/galaxyDialPulse";
+import { pulseNote, pulseWaitingText } from "@/lib/galaxyDialerLine";
 import "@/styles/galaxy-dialer-more.css";
 
 /** How long a move note stays on the strip. */
@@ -14,7 +14,9 @@ const MOVE_NOTE_MS = 3 * 60_000;
  * live person), newest first, so a quiet minute reads as "it is working" and not "it is broken". Fixed height, so the
  * line under it never jumps when results arrive. Says so when the dialer moved them to another state (Sam 12-11).
  */
-export function GalaxyDialPulse({ campaign }: { campaign: string }) {
+export function GalaxyDialPulse({ campaign, showCounts = false, noCallable = false }: {
+  campaign: string; showCounts?: boolean; noCallable?: boolean;
+}) {
   const run = useDialerEngine((s) => s.run);
   const pulse = useQuery({ queryKey: [...pulseKey(campaign), run?.userId], queryFn: () => loadPulse(campaign), refetchInterval: 20_000, staleTime: 15_000, retry: 1 });
   const status = useDialerEngine((s) => s.callStatus);
@@ -25,24 +27,32 @@ export function GalaxyDialPulse({ campaign }: { campaign: string }) {
   const d = pulse.data;
   const quiet = quietFor(d, now);
   const recent = (d?.ok ? d.recent ?? [] : []).slice(0, 10);
+  const lastVoicemail = recent.find((event) => event.k === "vm");
   const stuck = !!run && status === "ready" && now - readySinceOf(run.at, statusAt, d?.recent) >= QUIET_MOVE_MS;
-  const note = moveNote && now - moveNote.at < MOVE_NOTE_MS
-    ? moveNote.text
-    : stuck
-      ? `You’ve been ready for 30 seconds on ${campaignLabel(campaign)}. You’re still in line for the next call.`
-      : quiet !== null && quiet > 180
-        ? "Nothing dialed in the last 3 minutes. If you are on Ready, tap Fix my dialer."
-        : "Voicemails are hung up for you, so you only hear real people. Stay on Ready: the next call comes in by itself.";
+  const activeMoveNote = moveNote && now - moveNote.at < MOVE_NOTE_MS;
+  const attempts = d?.ok && d.campaign === campaign ? d.dialed ?? 0 : null;
+  const summary = showCounts && attempts
+    ? pulseSummary(d)
+    : attempts !== null ? `${attempts} ${attempts === 1 ? "attempt" : "attempts"} on this queue · ${voicemailSummary(d)}`
+    : pulseWaitingText(d, pulse.isError);
+  const note = pulseNote({ noCallable, moveNote: activeMoveNote ? moveNote.text : null, stuck, quietSec: quiet });
+  if (status === "incall" || status === "dispo" || status === "dead") return null;
   return (
     <div className="gpl" role="status" aria-live="polite">
-      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{pulseSummary(d)}</p>
-      <ol className="gpl__row" aria-label="Last calls the dialer made for you, newest first">
+      <p className="gpl__sum"><i className="gpl__dot" aria-hidden />{summary}</p>
+      {showCounts ? <ol className="gpl__row" aria-label="Last calls the dialer made for you, newest first">
         {recent.map((e) => (
           <li key={`${e.at}-${e.k}`} className={`gpl__chip gpl__chip--${e.k}`}>{PULSE_LABEL[e.k] ?? e.k}</li>
         ))}
-        {recent.length === 0 ? <li className="gpl__chip gpl__chip--na">Dialing…</li> : null}
-      </ol>
-      <p className={moveNote && now - moveNote.at < MOVE_NOTE_MS ? "gpl__note gpl__note--moved" : "gpl__note"} title={note}>{note}</p>
+        {recent.length === 0 && attempts === 0 ? <li className="gpl__chip gpl__chip--na">No recent attempts</li> : null}
+      </ol> : lastVoicemail ? (
+        <div className="gpl__row">
+          <span key={lastVoicemail.at} className="gpl__chip gpl__chip--vm">
+            {status === "ready" ? "Voicemail skipped · dialing continues" : "Voicemail skipped automatically"}
+          </span>
+        </div>
+      ) : null}
+      <p className={!noCallable && activeMoveNote ? "gpl__note gpl__note--moved" : "gpl__note"} title={note}>{note}</p>
     </div>
   );
 }

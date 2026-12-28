@@ -10,20 +10,27 @@
 //
 // Rules this file holds (Sam's voice, DECISIONS.md "Day-0 email"):
 //   - three short sentences at most, the secondary line included, signed "Sam";
-//   - ONE primary button and at most ONE secondary line;
+//   - one next-step button, the status link and the recruit room invite;
 //   - nothing the page cannot deliver (the pending page asks for a receipt first; the NPN
 //     field appears only after that upload, so the email does not promise it);
 //   - no income or earnings claims, no unverifiable numbers, no promised call-back;
-//   - unlicensed keeps peer e5's questions-call line (SCHEDULING_LINKS.questions);
 //   - licensed keeps the licensed call with utm_content = application id;
 //   - every variant keeps the status-page link (it also replaces the login email's job).
 
 import { SCHEDULING_LINKS, buildBookingUrl, statusPageUrl } from "../_shared/scheduling-links.ts";
 
+export const RECRUIT_ROOM = "https://discord.gg/JpUWA73UZX";
+
+export function recruitRoomLink(value: unknown): string {
+  const url = typeof value === "string" ? value.trim() : "";
+  return /^https:\/\/(?:discord\.gg\/|discord\.com\/invite\/)[a-zA-Z0-9_-]{2,40}$/.test(url) ? url : RECRUIT_ROOM;
+}
+
 export type WelcomeVariant = "licensed" | "pending" | "unlicensed";
 
 export interface WelcomeInput {
   applicationId: string;
+  discordUrl?: string;
   firstName?: string | null;
   lastName?: string | null;
   email?: string | null;
@@ -44,8 +51,6 @@ export interface WelcomeEmail {
 }
 
 /** The line peer e5 shipped into the unlicensed welcome on 2026-11-11; kept verbatim. */
-export const QUESTIONS_CALL_LINE = "Want to talk it through before you buy anything?";
-export const QUESTIONS_CALL_LABEL = "Book a 10-minute questions call";
 
 function escapeHtml(s: string): string {
   return s
@@ -84,8 +89,6 @@ function parts(input: WelcomeInput, variant: WelcomeVariant, name: string): Part
     email: input.email ?? null,
   };
   const statusUrl = statusPageUrl(input.applicationId);
-  const questionsUrl = SCHEDULING_LINKS.questions ? buildBookingUrl(SCHEDULING_LINKS.questions, prefill) : null;
-  const questions = questionsUrl ? { lead: QUESTIONS_CALL_LINE, label: QUESTIONS_CALL_LABEL, url: questionsUrl } : null;
 
   if (variant === "licensed") {
     return {
@@ -106,26 +109,25 @@ function parts(input: WelcomeInput, variant: WelcomeVariant, name: string): Part
       subject: `${name}, your Galaxy application is in`,
       lines: [
         `${name}, I got your application.`,
-        "While your license is pending, upload your course receipt or certificate on your page to unlock your licensing call.",
+        "While your license is pending, upload your course receipt or certificate on your page. If you passed your exam, report it there.",
       ],
       primary: { label: "Open my page", url: statusUrl },
-      secondary: questionsUrl
-        ? { lead: "Questions while you wait on the state?", label: "Book a 10-minute call", url: questionsUrl }
-        : null,
+      secondary: null,
     };
   }
   return {
     subject: `${name}, your Galaxy application is in`,
     lines: [
       `${name}, I got your application.`,
-      "Start with the licensing video on your page, and reply if you get stuck.",
+      "Start with the licensing video on your page. Reply if you get stuck.",
     ],
     primary: { label: "Start my licensing steps", url: statusUrl },
-    secondary: questions,
+    secondary: null,
   };
 }
 
 export function buildApplicantWelcome(input: WelcomeInput): WelcomeEmail {
+  const invite = recruitRoomLink(input.discordUrl);
   const variant = welcomeVariant(input.licenseStatus);
   const name = subjectName(input.firstName);
   const p = parts(input, variant, name);
@@ -136,6 +138,7 @@ export function buildApplicantWelcome(input: WelcomeInput): WelcomeEmail {
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111827;max-width:560px">
     ${lines}
     <p style="margin:18px 0"><a href="${escapeHtml(p.primary.url)}" style="display:inline-block;background:#111827;color:#ffffff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(p.primary.label)}</a></p>
+    <p style="margin:0 0 14px"><a href="${invite}" style="color:#1d4ed8;font-weight:600">Join the Galaxy Discord recruit room</a> for team meetings and onboarding help.</p>
     ${secondaryHtml}
     <p style="margin:0 0 14px">Sam</p>
     <p style="margin:24px 0 0;font-size:12px;color:#6b7280">Galaxy Financial · galaxyfinancial.org</p>
@@ -144,6 +147,8 @@ export function buildApplicantWelcome(input: WelcomeInput): WelcomeEmail {
     ...p.lines,
     "",
     `${p.primary.label}: ${p.primary.url}`,
+    "",
+    `Join the Galaxy Discord recruit room for team meetings and onboarding help: ${invite}`,
     ...(p.secondary ? ["", `${p.secondary.lead} ${p.secondary.label}: ${p.secondary.url}`] : []),
     "",
     "Sam",

@@ -84,7 +84,7 @@ export default function XcelPipeline() {
         eyebrow="Recruiting · Pre-Licensing"
         eyebrowIcon={<GraduationCap className="h-3 w-3" />}
         title="Xcel Pipeline"
-        subtitle="Every paid pre-licensing student. State derived from XCEL last-login. Sync runs daily."
+        subtitle="Every paid pre-licensing student."
         actions={
           <Button onClick={() => refetch()} variant="outline" size="sm" disabled={isFetching}>
             <RefreshCw className={cn("h-4 w-4 mr-1.5", isFetching && "animate-spin")} />

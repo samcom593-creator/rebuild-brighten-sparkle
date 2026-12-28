@@ -245,7 +245,7 @@ export default function AwardGraphics() {
         eyebrow="Marketing · Graphics"
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Award Graphics"
-        subtitle="Generate Instagram-ready award graphics from live leaderboard data."
+        subtitle="Award graphics from live leaderboard data."
         actions={
           <Button
             variant={showProfiles ? "default" : "outline"}

@@ -2387,7 +2387,7 @@ select:focus {
 .galaxy-dialer__headline {
   margin: 0;
   font-size: clamp(2.1rem, 4.6vw, 5.5rem);
-  font-style: italic;
+  font-style: normal;
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.02em;
@@ -2427,7 +2427,7 @@ select:focus {
 .galaxy-dialer__pill--menu:hover, .galaxy-dialer__pill--menu:focus-visible { background: hsl(var(--gx-red) / 0.4); }
 
 /* The owner's Team and leads menu. Red, green and white on black. */
-.gdm-dialog { --gx-red: 0 78% 46%; max-width: min(56rem, calc(100vw - 1rem)); border: 1px solid hsl(var(--gx-red) / 0.5); background: #0a0305; color: #fff; }
+.gdm-dialog { --gx-red: 0 78% 46%; --gx-green: 145 72% 45%; max-width: min(56rem, calc(100vw - 1rem)); border: 1px solid hsl(var(--gx-red) / 0.5); background: #0a0305; color: #fff; }
 .gdm__title { margin: 0; font-size: 1.5rem; font-style: italic; font-weight: 900; text-transform: uppercase; color: #fff; }
 .gdm { display: grid; gap: 1.1rem; }
 .gdm section { display: grid; gap: 0.5rem; }
@@ -2667,7 +2667,10 @@ select:focus {
   .gcs__btn, .gcs__outcome { transition: none; }
 }
 @media (max-width: 1023px) {
+  /* The console grows past the window here, so the rows over the call screen keep their height instead of collapsing. */
+  .galaxy-dialer--live { height: auto; }
   .galaxy-dialer__stage { min-height: 75vh; }
+  .galaxy-dialer--full .galaxy-dialer__stage { min-height: 0; }
   /* One column that scrolls as a whole. Plain blocks, so each part keeps its full height instead of sharing the frame. */
   .gcs__call { display: block; overflow-y: auto; }
   .gcs__person, .gcs__personscroll, .gcs__scriptbody { overflow: visible; }

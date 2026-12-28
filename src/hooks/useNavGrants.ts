@@ -7,12 +7,19 @@
 // Role preview drops the grant so a preview shows what that role sees.
 import { useMemo } from "react";
 import { useRolePreview } from "@/hooks/useRolePreview";
+import { useCanReviewTeamRecordings } from "@/hooks/useCanReviewTeamRecordings";
 import { useCanViewSoldCalls } from "@/hooks/useSoldCallKeys";
 import type { AgentCloudNavGrant } from "@/components/layout/agentCloudNavigation";
 
 export function useNavGrants(): ReadonlySet<AgentCloudNavGrant> {
   const { isPreviewing } = useRolePreview();
   const { canView } = useCanViewSoldCalls();
-  const soldCalls = !isPreviewing && canView;
-  return useMemo(() => new Set<AgentCloudNavGrant>(soldCalls ? ["sold_calls"] : []), [soldCalls]);
+  const canReviewTeam = useCanReviewTeamRecordings();
+  return useMemo(() => {
+    const grants = new Set<AgentCloudNavGrant>();
+    if (isPreviewing) return grants;
+    if (canView) grants.add("sold_calls");
+    if (canReviewTeam) grants.add("team_recordings");
+    return grants;
+  }, [isPreviewing, canView, canReviewTeam]);
 }

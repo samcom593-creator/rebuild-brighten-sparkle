@@ -44,7 +44,7 @@ const ACTIONS = new Set<InterviewAction>([
   "unqualified", "no_show", "reschedule", "cancel", "reopen",
 ]);
 const LEGAL_BY_STAGE: Record<string, InterviewAction[]> = {
-  appointment_set: ["confirm", "no_show", "reschedule", "cancel"],
+  appointment_set: ["confirm", "no_show", "reschedule", "cancel", "hire"],
   confirmed: ["qualified", "follow_up", "hire", "not_hired", "unqualified", "no_show", "reschedule"],
   rescheduled: ["confirm", "qualified", "follow_up", "hire", "not_hired", "unqualified", "no_show", "cancel"],
   interview_complete: ["hire", "not_hired", "follow_up", "unqualified"],
@@ -172,6 +172,9 @@ async function updateApplicant(req: Request, actor: Actor, body: Record<string, 
     return json({ error: `${action.replace(/_/g, " ")} is not available from ${current.stage.replace(/_/g, " ")}` }, 422);
   }
   if (action === "hire") {
+    if (current.stage === "appointment_set" && !(current.appointment_at && Date.parse(current.appointment_at) <= Date.now())) {
+      return json({ error: "The booked interview has not started yet." }, 422);
+    }
     const identity = resolveApplicationIdentity(current, buildIdentityMaps(await fetchApplications()));
     if (!identity.applicationId) {
       return json({

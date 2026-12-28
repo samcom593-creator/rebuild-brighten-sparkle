@@ -185,7 +185,7 @@ const handler = async (req: Request): Promise<Response> => {
 
       <div class="step">
         <h3><span class="step-number">${isLicensed ? '6' : '4'}</span> ${isLicensed ? 'Complete Online Training' : 'Complete the Licensing Roadmap'}</h3>
-        <p>${isLicensed ? 'Finish the onboarding, script, objections, ReadyMode, pipeline, deal-posting, and underwriting walkthroughs before launch.' : 'Update course, exam, fingerprints, and license milestones as they happen. After your license posts, add your NPN and book onboarding.'}</p>
+        <p>${isLicensed ? 'Finish the onboarding, script, objections, dialer, pipeline, deal-posting, and underwriting walkthroughs before launch.' : 'Update course, exam, fingerprints, and license milestones as they happen. After your license posts, add your NPN and book onboarding.'}</p>
         <a href="${isLicensed ? finalCourseLink : PORTAL_LINK}" class="button">${isLicensed ? 'Start Training' : 'Open My Roadmap'} →</a>
       </div>
       

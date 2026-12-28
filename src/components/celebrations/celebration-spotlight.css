@@ -442,3 +442,58 @@ body:has(.deal-celebration):has(.hire-celebration) .celebration-spotlight-card {
   16%, 86% { opacity: .9; transform: none; }
   100% { opacity: 0; visibility: hidden; }
 }
+
+/* ------------------------------------------------------------------
+   DEAL HIT (Sam, 2026-12-23): "make the animation even stronger and
+   longer for posted deals." Deals only: 18 s on screen (hires and shared
+   deals keep 10 s), a harder slam, three shakes, slashes every 1.6 s, a
+   red flash at 0 s / 6 s / 12 s and a heartbeat to the end. Still only
+   transform, scale, translate and opacity; off under reduced motion.
+   ------------------------------------------------------------------ */
+.celebration-spotlight.celebration-takeover.deal-celebration { animation: takeover-out 18s linear both; }
+@media (prefers-reduced-motion: no-preference) {
+  .celebration-takeover.deal-celebration .celebration-takeover-slam {
+    animation: deal-slam .7s cubic-bezier(.2, 1.5, .3, 1) .1s both, takeover-shake .3s linear .7s 3,
+      deal-heartbeat 1s ease-in-out 1.6s 16;
+  }
+  .celebration-takeover.deal-celebration .celebration-takeover-slashes i:nth-child(1) { animation: takeover-slash .45s cubic-bezier(.7, 0, .2, 1) .05s both, takeover-slash-loop 1.6s cubic-bezier(.7, 0, .2, 1) 1.1s 10; }
+  .celebration-takeover.deal-celebration .celebration-takeover-slashes i:nth-child(2) { animation: takeover-slash-back .45s cubic-bezier(.7, 0, .2, 1) .12s both, takeover-slash-loop-back 1.6s cubic-bezier(.7, 0, .2, 1) 1.6s 10; }
+  .celebration-takeover.deal-celebration .celebration-takeover-slashes i:nth-child(3) { animation: takeover-slash .45s cubic-bezier(.7, 0, .2, 1) .2s both, takeover-slash-loop 1.6s cubic-bezier(.7, 0, .2, 1) 2.1s 10; }
+  .celebration-takeover.deal-celebration .celebration-spotlight-card {
+    animation: takeover-card .7s cubic-bezier(.16, 1, .3, 1) .3s both, deal-card-hit .45s cubic-bezier(.2, 1.6, .3, 1) 1s 1,
+      takeover-float 2.2s ease-in-out 1.5s 7 alternate;
+  }
+  .celebration-takeover.deal-celebration .celebration-spotlight-emblem { animation: celebration-emblem-in 1s cubic-bezier(.16, 1, .3, 1) both, takeover-pulse 1.1s ease-in-out 1.2s 14; }
+  .celebration-takeover.deal-celebration .celebration-takeover-powerup { animation: takeover-powerup .5s cubic-bezier(.2, 1.6, .3, 1) .85s both, deal-pulse .9s ease-in-out 1.4s 18; }
+  .celebration-takeover.deal-celebration .celebration-spotlight-sparks span { animation-iteration-count: 5; }
+  .celebration-screen-burst.celebration-screen-burst--deal { animation: deal-screen-hold 18s ease-out both; }
+  .celebration-screen-burst--deal span { animation-iteration-count: 5; }
+  .celebration-takeover.deal-celebration .celebration-takeover-backdrop::after { animation: takeover-breathe 1.2s ease-in-out .6s 14 alternate both; }
+  .celebration-takeover.deal-celebration .celebration-takeover-backdrop::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at 50% 45%, hsl(352 100% 55% / .55), transparent 70%);
+    animation: deal-strobe 18s linear both;
+  }
+  .celebration-takeover.deal-celebration .celebration-takeover-timer { animation-duration: 18s; }
+}
+@keyframes deal-slam { 0% { opacity: 0; transform: scale(3.4) rotate(-6deg); } 55% { opacity: 1; transform: scale(.9) rotate(1deg); } 75% { transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes deal-heartbeat { 0%, 100% { scale: 1; } 14% { scale: 1.12; } 28% { scale: 1; } 42% { scale: 1.07; } 70% { scale: 1; } }
+@keyframes deal-card-hit { 0% { scale: 1; } 40% { scale: 1.06; } 100% { scale: 1; } }
+@keyframes deal-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
+@keyframes deal-strobe {
+  0%, 4% { opacity: 0; } 1.5% { opacity: 1; }
+  33% { opacity: 0; } 34.5% { opacity: 1; } 37% { opacity: 0; }
+  66% { opacity: 0; } 67.5% { opacity: 1; } 70%, 100% { opacity: 0; }
+}
+@keyframes deal-screen-hold {
+  0% { opacity: 0; transform: scale(1.04); }
+  3% { opacity: 1; transform: translate(-5px, 3px) scale(1.03); }
+  5% { transform: translate(5px, -3px) scale(1.02); }
+  8% { transform: translate(-2px, 1px) scale(1.01); }
+  12%, 33% { opacity: .9; transform: none; }
+  34.5% { transform: translate(4px, -2px) scale(1.02); }
+  37%, 66% { transform: none; }
+  67.5% { transform: translate(-4px, 2px) scale(1.02); }
+  70%, 90% { opacity: .9; transform: none; }
+  100% { opacity: 0; visibility: hidden; }
+}

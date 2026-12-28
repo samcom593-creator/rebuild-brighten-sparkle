@@ -1,6 +1,6 @@
 /**
  * Pages this browser has opened (Sam, 2026-12-08): "there should be a little highlight bubble for every tab
- * people have not searched, to show them where they're missing on the website." The sidebar puts a red bubble
+ * people have not searched, to show them where they're missing on the website." The sidebar puts a quiet grey dot
  * on every tab whose page is not in this list, and the shell adds each page as it is opened.
  *
  * Kept per browser in localStorage: paths only, no query strings, nothing sent anywhere.

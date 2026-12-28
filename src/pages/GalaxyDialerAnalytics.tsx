@@ -4,6 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { isSamEmail } from "@/lib/samOnly";
+import { loadOwnerDialerFloor, OWNER_DIALER_FLOOR_KEY } from "@/lib/galaxyDialerQueries";
+import { VeteransPickupReport } from "@/components/dialer/VeteransPickupReport";
 import { DialerSalesCard } from "@/components/dialer/DialerSalesCard";
 import { ANALYTICS_KEY, deltaPct, hourLabel, money, pct, phoenixClock, readToday, talkTime, type AgentRow, type DialerAnalytics } from "@/lib/galaxyDialerAnalytics";
 import "@/styles/galaxy-dialer-analytics.css";
@@ -41,8 +45,18 @@ function Delta({ today, base }: { today: number; base: number }) {
  * Sam, 2026-12-09: "Make the analytics flawless ... Break that down, why that happened, what occurred, what was different."
  */
 export default function GalaxyDialerAnalytics() {
+  const { user } = useAuth();
+  const showPickup = isSamEmail(user?.email);
+  const pickup = useQuery({
+    queryKey: OWNER_DIALER_FLOOR_KEY,
+    queryFn: loadOwnerDialerFloor,
+    enabled: showPickup,
+    refetchInterval: 60_000,
+    staleTime: 20_000,
+    retry: 1,
+  });
   const [days, setDays] = useState(14);
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "ap", dir: -1 });
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "dials_today", dir: -1 });
   const [who, setWho] = useState("");
   const [only, setOnly] = useState<"all" | "today" | "deals" | "off" | "nodeal">("all");
   const q = useQuery({
@@ -62,7 +76,7 @@ export default function GalaxyDialerAnalytics() {
     rows.sort((x, y) => {
       const vx = x[sort.key], vy = y[sort.key];
       if (typeof vx === "string" && typeof vy === "string") return vx.localeCompare(vy) * sort.dir;
-      return (Number(vx) - Number(vy)) * sort.dir;
+      return (Number(vx) - Number(vy)) * sort.dir || y.dials_today - x.dials_today || y.dials - x.dials;
     });
     return rows;
   }, [a, sort, who, only]);
@@ -82,6 +96,10 @@ export default function GalaxyDialerAnalytics() {
         </div>
         {a ? <span className="gda__asof">Phoenix time · updated {phoenixClock(a.as_of)}</span> : null}
       </header>
+
+      {showPickup ? (
+        <VeteransPickupReport reports={pickup.data?.pickup} />
+      ) : null}
 
       {q.isLoading ? <p className="gda__note"><Loader2 className="mr-2 inline size-4 animate-spin" aria-hidden />Reading the floor.</p> : null}
       {q.isError ? <p className="gda__note" role="alert">The numbers did not load: {(q.error as Error).message}</p> : null}
@@ -114,8 +132,8 @@ export default function GalaxyDialerAnalytics() {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={hours} margin={{ top: 8, right: 8, left: -16, bottom: 0 }} barGap={1}>
                     <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: "rgba(255,255,255,0.06)" }} contentStyle={{ background: "#0b0b0b", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 8, color: "#fff" }} labelStyle={{ color: "#fff" }} />
                     <Bar dataKey="base" name="Normal day" fill={WHITE} isAnimationActive={false} radius={[3, 3, 0, 0]} />
                     <Bar dataKey="today" name="Today" fill={RED} isAnimationActive={false} radius={[3, 3, 0, 0]} />
@@ -131,9 +149,9 @@ export default function GalaxyDialerAnalytics() {
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={byDay} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.08)" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
-                    <YAxis yAxisId="dials" tick={{ fontSize: 11, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
-                    <YAxis yAxisId="deals" orientation="right" tick={{ fontSize: 11, fill: GREEN }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="dials" tick={{ fontSize: 13, fill: "rgba(255,255,255,0.7)" }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="deals" orientation="right" tick={{ fontSize: 13, fill: GREEN }} axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip cursor={{ fill: "rgba(255,255,255,0.06)" }} contentStyle={{ background: "#0b0b0b", border: "1px solid rgba(255,255,255,0.3)", borderRadius: 8, color: "#fff" }} labelStyle={{ color: "#fff" }} formatter={(v: number, name: string) => (name === "AP" ? money(v) : v.toLocaleString())} />
                     <Bar yAxisId="dials" dataKey="dials" name="Dials" fill={RED} isAnimationActive={false} radius={[3, 3, 0, 0]} />
                     <Line yAxisId="deals" type="monotone" dataKey="deals" name="Deals" stroke={GREEN} strokeWidth={3} dot={{ r: 3, fill: GREEN }} isAnimationActive={false} />
@@ -144,7 +162,7 @@ export default function GalaxyDialerAnalytics() {
             </section>
 
             <section className="gda__card gda__card--wide">
-              <h2>Agents · last {a.days} days · tap a column to sort</h2>
+              <h2>Agents · most dials today first · tap a column to sort</h2>
               <div className="gda__filters">
                 <input className="gda__who" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Find an agent" aria-label="Find an agent" />
                 <div className="gda__range" role="tablist" aria-label="Show">

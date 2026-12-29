@@ -286,7 +286,6 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
     items: [
       { label: "Money Inbox", href: "/dashboard/money-inbox", icon: MessageSquareDollar, adminOnly: true, samOnly: true },
       { label: "Launch Board", href: "/dashboard/launch-board", icon: Megaphone, adminOnly: true, samOnly: true }, // camera library: Sam only
-      { label: "Unsubscribe", href: "/dashboard/unsubscribe", icon: MailX, adminOnly: true, samOnly: true },
       { label: "Accounts", href: "/dashboard/accounts", icon: IdCard, adminOnly: true },
       { label: "Brand Command", href: "/dashboard/admin/brand-command", icon: Crown, adminOnly: true },
       // Two-carrier daily pull (MP-CARRIER-DAILY): Ethos + Chubb book, chargebacks, and the
@@ -299,6 +298,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       { label: "Master onboarding", href: "/dashboard/onboarding-master", icon: ListChecks, adminOnly: true },
       { label: "Contracting", href: "/dashboard/contracting", icon: FileSearch, adminOnly: true },
       { label: "Import", href: "/dashboard/import", icon: Import, adminOnly: true },
+      { label: "Unsubscribe", href: "/dashboard/unsubscribe", icon: MailX, adminOnly: true, samOnly: true },
       // MP-WIB-ADMIN-NAV-ORPHANS: two requireAdmin owner surfaces were live routes with
       // ZERO path in the desktop sidebar or Cmd+K — reachable only by typing the URL.
       // Agent Duplicates is the identity-merge surface apex-doctor Check #14 mails Sam

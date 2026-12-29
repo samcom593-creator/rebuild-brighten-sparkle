@@ -95,6 +95,39 @@ describe("My Leads work list", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("says new numbers are paused, puts leads already called first and offers Sam, not a retry", async () => {
+    db.leads = [lead(1), lead(2), lead(3, { status: "no_answer", attempts: 1, status_at: "2026-11-27T17:00:00Z" })];
+    db.revealError = { code: "42501", message: "New leads are paused for review. Previously opened leads remain available for follow-up." };
+    try {
+      renderPage();
+      await screen.findAllByTestId("lead-row");
+      const lead1 = screen.getAllByTestId("lead-row").find((r) => r.textContent?.includes("Lead1"))!;
+      fireEvent.click(within(lead1).getByTestId("lead-reveal-number"));
+      const notice = await screen.findByTestId("new-numbers-paused");
+      expect(notice).toHaveTextContent("New numbers are paused while Sam reviews your calls.");
+      expect(notice).toHaveTextContent("The 1 you called before is now first in the list.");
+      expect(within(notice).getByRole("link", { name: "Message Sam" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=new-numbers-paused");
+      expect(rowNames()[0]).toBe("Lead3");
+      expect(openRows()[0]).toHaveTextContent("Lead3");
+      expect(screen.queryByText(/Lead access changed/)).not.toBeInTheDocument();
+      // A lead already opened still opens, and that does not claim the pause is over.
+      db.revealError = null;
+      fireEvent.click(within(screen.getAllByTestId("lead-row")[0]).getByTestId("lead-reveal-number"));
+      expect(await screen.findByTestId("lead-call-link")).toBeInTheDocument();
+      expect(screen.getByTestId("new-numbers-paused")).toBeInTheDocument();
+    } finally { db.revealError = null; }
+  });
+
+  it("a lead that was really taken away still says so", async () => {
+    db.revealError = { code: "42501", message: "This lead is no longer assigned to you." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      expect(await screen.findByText("Lead access changed. Refresh My Leads.")).toBeInTheDocument();
+      expect(screen.queryByTestId("new-numbers-paused")).not.toBeInTheDocument();
+    } finally { db.revealError = null; }
+  });
+
   it("shows reported policy leverage even outside calling hours without enabling a call", async () => {
     db.leads = [lead(1, { callable_now: false, callable_at: "2026-11-28T15:00:00Z",
       attrs: { pool: "marketing", pos_source: "Americo", policy_monthly_premium: 49.99,

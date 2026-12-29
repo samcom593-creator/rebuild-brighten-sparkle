@@ -2,6 +2,8 @@
 // `payload`, a JSON document the publisher builds; a new section is a new key
 // here, never a new migration. Nothing in these shapes names a brand.
 
+import type { BrandingMode } from "@/config/brand";
+
 /** States an agent row can be in. */
 export type CcAgentState = "working" | "waiting" | "done" | "stuck";
 
@@ -66,8 +68,7 @@ export interface CcBrand {
   shortName?: string;
   platformName?: string;
   accent?: string;
-  /** The row may carry the site's BrandingMode or the publisher's "full". */
-  brandingMode?: "apex" | "powered_by" | "white_label" | "full";
+  brandingMode?: BrandingMode;
 }
 
 /** What command_center_get() returns for a row the caller may see. */
@@ -75,7 +76,8 @@ export interface CcRow {
   slug: string;
   brand: CcBrand;
   modules: CcModule[];
-  payload: CcPayload;
+  /** A row set up but not yet published holds `{}`. */
+  payload: Partial<CcPayload>;
   updated_at: string;
   can_answer: boolean;
   answers: Record<string, string>;

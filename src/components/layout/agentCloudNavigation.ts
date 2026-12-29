@@ -291,7 +291,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       // Two-carrier daily pull (MP-CARRIER-DAILY): Ethos + Chubb book, chargebacks, and the
       // policies in a carrier portal the site has not recorded. Owner-only (carrier_command() is is_owner()).
       { label: "Carrier Command", href: "/dashboard/carrier-command", icon: ShieldCheck, adminOnly: true, samOnly: true },
-      { label: "Command Center", href: "/dashboard/command-center", icon: Activity, adminOnly: true },
+      { label: "AI Command Center", href: "/dashboard/command-center", icon: Activity, adminOnly: true, samOnly: true },
       // Agency-wide financial analytics remain admin-only; personal finances live under My Business.
       { label: "Reports", href: "/dashboard/analytics", icon: BarChart3, adminOnly: true },
       // One front door. The review is the working view; the older pages (requests, operations, Ethos, Aflac sends,

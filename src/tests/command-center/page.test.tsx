@@ -3,7 +3,7 @@
  * data without a database call, a row older than 20 minutes says so in the
  * header, and a failed read is a retry button, never a broken screen.
  */
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,13 +18,14 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toI
 
 function renderPage(entry = "/dashboard/command-center") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <CommandCenterPage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, client };
 }
 
 beforeEach(() => {
@@ -53,5 +54,40 @@ describe("CommandCenterPage", () => {
     renderPage();
     expect(await screen.findByText("Could not load. Try again.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("tells a viewer with no row so, instead of loading forever", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const { container } = renderPage();
+    expect(await screen.findByText("No command center is set up for this account yet.")).toBeInTheDocument();
+    expect(container.querySelector("[aria-busy]")).toBeNull();
+  });
+
+  it("draws a row that has not been published yet, under its own name", async () => {
+    rpc.mockResolvedValue({ data: { ...demoRow, brand: { platformName: "Summit Agency" }, payload: {} }, error: null });
+    renderPage();
+    expect(await screen.findByText("Summit Agency Command Center")).toBeInTheDocument();
+    expect(screen.getByText("Nothing running.")).toBeInTheDocument();
+  });
+
+  it("makes a tile a button only when its section is on the page", async () => {
+    rpc.mockResolvedValue({ data: { ...demoRow, modules: ["agents"] }, error: null });
+    renderPage();
+    expect(await screen.findByRole("button", { name: /Stuck/ })).toBeInTheDocument();
+    expect(screen.getByText("Shipped today")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Shipped today/ })).toBeNull();
+  });
+
+  it("keeps the last good screen when a background refresh fails", async () => {
+    rpc.mockResolvedValueOnce({ data: demoRow, error: null });
+    rpc.mockResolvedValue({ data: null, error: new Error("offline") });
+    const { client } = renderPage();
+    expect(await screen.findByText("Summit Command Center")).toBeInTheDocument();
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    expect(client.getQueryCache().getAll()[0].state.status).toBe("error");
+    expect(screen.getByText("Summit Command Center")).toBeInTheDocument();
+    expect(screen.queryByText("Could not load. Try again.")).toBeNull();
   });
 });

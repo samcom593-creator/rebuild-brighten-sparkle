@@ -7,6 +7,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { resolveBrand } from "@/config/brand";
 import { useCommandCenter } from "@/hooks/command-center/useCommandCenter";
 import type { CcAgent, CcAgentState, CcModule, CcRow } from "@/lib/command-center/types";
 
@@ -44,26 +45,30 @@ function orderedAgents(agents: CcAgent[]): CcAgent[] {
 }
 
 function scrollToSection(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById(id)?.scrollIntoView({ block: "start" });
 }
 
 function Tile({ label, value, target }: { label: string; value: number; target?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={() => target && scrollToSection(target)}
-      className="min-h-[76px] rounded-lg border bg-card p-2 text-left"
-    >
-      <div className="text-2xl font-bold tabular-nums" style={{ color: value > 0 ? "var(--cc-accent, var(--primary))" : undefined }}>
+  const className = "min-h-[76px] rounded-lg border bg-card p-2 text-left";
+  const body = (
+    <>
+      <div className="text-2xl font-bold tabular-nums" style={{ color: value > 0 ? "var(--cc-accent, hsl(var(--primary)))" : undefined }}>
         {value}
       </div>
       <div className="text-[11px] leading-tight text-muted-foreground">{label}</div>
+    </>
+  );
+  // No section to open: a plain box, so nothing looks tappable and does nothing.
+  if (!target) return <div className={className}>{body}</div>;
+  return (
+    <button type="button" onClick={() => scrollToSection(target)} className={className}>
+      {body}
     </button>
   );
 }
 
 function AgentsSection({ row, now }: { row: CcRow; now: number }) {
-  const agents = useMemo(() => orderedAgents(row.payload.agents ?? []), [row.payload.agents]);
+  const agents = useMemo(() => orderedAgents(row.payload?.agents ?? []), [row.payload?.agents]);
   if (agents.length === 0) return <p className="text-sm text-muted-foreground">Nothing running.</p>;
   return (
     <div className="space-y-2">
@@ -91,6 +96,13 @@ export default function CommandCenterPage() {
   const now = Date.now();
   const has = (module: CcModule) => Boolean(row && row.modules.includes(module));
 
+  // A leader's row without a short name falls back to its own platform name, never the house brand.
+  const brand = resolveBrand({
+    brandingMode: row?.brand?.brandingMode,
+    overrides: { platformName: row?.brand?.platformName, shortName: row?.brand?.shortName || row?.brand?.platformName },
+  });
+  const counts = row?.payload?.counts;
+
   const stale = Boolean(row && now - new Date(row.updated_at).getTime() > STALE_AFTER_MS);
 
   return (
@@ -99,7 +111,7 @@ export default function CommandCenterPage() {
         <div className="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-medium">Sample data</div>
       )}
 
-      {isError ? (
+      {isError && !row ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 p-6">
             <p className="text-sm">Could not load. Try again.</p>
@@ -108,7 +120,7 @@ export default function CommandCenterPage() {
             </Button>
           </CardContent>
         </Card>
-      ) : isLoading || !row ? (
+      ) : isLoading ? (
         <div className="space-y-3" aria-busy="true">
           <div className="h-16 animate-pulse rounded-lg bg-muted" />
           <div className="grid grid-cols-4 gap-2">
@@ -119,10 +131,14 @@ export default function CommandCenterPage() {
           </div>
           <div className="h-24 animate-pulse rounded-lg bg-muted" />
         </div>
+      ) : !row ? (
+        <Card>
+          <CardContent className="p-6 text-center text-sm">No command center is set up for this account yet.</CardContent>
+        </Card>
       ) : (
         <>
           <header className="flex items-baseline justify-between gap-2">
-            <h1 className="text-xl font-bold">{row.brand.shortName ? `${row.brand.shortName} ` : ""}Command Center</h1>
+            <h1 className="text-xl font-bold">{brand.shortName} Command Center</h1>
             {stale ? (
               <span className="text-sm text-amber-600 dark:text-amber-400">Not updating: last update {formatAgo(row.updated_at, now)}</span>
             ) : (
@@ -131,10 +147,10 @@ export default function CommandCenterPage() {
           </header>
 
           <div className="grid grid-cols-4 gap-2">
-            <Tile label="Working now" value={row.payload.counts.working} target={has("agents") ? "cc-agents" : undefined} />
-            <Tile label="Waiting on you" value={row.payload.counts.waiting_on_you} target={has("decisions") ? "cc-decisions" : undefined} />
-            <Tile label="Shipped today" value={row.payload.counts.shipped_today} target={has("shipped") ? "cc-shipped" : undefined} />
-            <Tile label="Stuck" value={row.payload.counts.stuck} target={has("agents") ? "cc-agents" : undefined} />
+            <Tile label="Working now" value={counts?.working ?? 0} target={has("agents") ? "cc-agents" : undefined} />
+            <Tile label="Waiting on you" value={counts?.waiting_on_you ?? 0} target={has("decisions") ? "cc-decisions" : undefined} />
+            <Tile label="Shipped today" value={counts?.shipped_today ?? 0} target={has("shipped") ? "cc-shipped" : undefined} />
+            <Tile label="Stuck" value={counts?.stuck ?? 0} target={has("agents") ? "cc-agents" : undefined} />
           </div>
 
           {has("agents") && (

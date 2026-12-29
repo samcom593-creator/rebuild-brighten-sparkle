@@ -844,6 +844,7 @@ const qnum = (v: number | string | null | undefined): number | null => {
                   <p className="text-xs text-muted-foreground">Tap the current official milestone.</p>
                 </div>
                 <LicenseProgressSelector
+                  ownRow={!isAdmin && Boolean(user?.id) && agent.user_id === user?.id}
                   agentId={agent.id}
                   currentProgress={(agent.license_progress || "unlicensed") as any}
                   onProgressUpdated={() => {

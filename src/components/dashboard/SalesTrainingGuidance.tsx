@@ -6,7 +6,7 @@ import { producerPace } from "@/lib/producerWorkspace";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 
 /** Coaching lives on Home. Nothing here, and nothing on Leads, holds leads back for training. */
-export function SalesTrainingGuidance({ agentId }: { agentId: string }) {
+export function SalesTrainingGuidance({ agentId, hideFirstSale = false }: { agentId: string; hideFirstSale?: boolean }) {
   const access = useLeadAccess();
   const plan = useProducerWorkspace(agentId, access.data?.has_recorded_sale === true);
   const workspace = !plan.isError && plan.data?.target_source === "assigned_personal_goal" ? plan.data : undefined;
@@ -16,6 +16,8 @@ export function SalesTrainingGuidance({ agentId }: { agentId: string }) {
   const behind = Boolean(workspace && !goal.isError && goal.data &&
     producerPace({ ...workspace, target_ap: goal.data }).status === "Behind pace");
   if (!firstSale && !behind) return null;
+  // The Keep card already carries a new hire's first-sale step. The behind-pace message stays for everyone.
+  if (firstSale && hideFirstSale) return null;
 
   const resume = firstSale && !access.data.course_complete;
   return <section aria-label="Sales training guidance" className="space-y-3 rounded-xl border border-primary/35 bg-card p-4 sm:p-5">

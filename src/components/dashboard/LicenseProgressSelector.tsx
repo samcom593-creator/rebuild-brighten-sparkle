@@ -17,7 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-type LicenseProgress = "unlicensed" | "course_purchased" | "finished_course" | "test_scheduled" | "failed_test" | "passed_test" | "fingerprints_done" | "waiting_on_license" | "licensed";
+type LicenseProgress = "unlicensed" | "course_purchased" | "finished_course" | "test_scheduled" | "failed_test" | "passed_test" | "waiting_fingerprints" | "fingerprints_done" | "waiting_on_license" | "licensed";
 
 interface LicenseProgressSelectorProps {
   applicationId?: string;
@@ -26,6 +26,8 @@ interface LicenseProgressSelectorProps {
   testScheduledDate?: string | null;
   onProgressUpdated?: () => void;
   className?: string;
+  /** The signed-in person's own row. "Licensed" is then not offered: staff confirm a license, and the server refuses it. */
+  ownRow?: boolean;
 }
 
 const progressSteps: { value: LicenseProgress; label: string; icon: React.ElementType; color: string }[] = [
@@ -35,6 +37,7 @@ const progressSteps: { value: LicenseProgress; label: string; icon: React.Elemen
   { value: "test_scheduled", label: "Test Scheduled", icon: CalendarClock, color: "text-purple-400" },
   { value: "failed_test", label: "Failed Test · Retake", icon: RotateCcw, color: "text-rose-400" },
   { value: "passed_test", label: "Passed Test", icon: FileCheck, color: "text-primary" },
+  { value: "waiting_fingerprints", label: "Applied, needs fingerprints", icon: Fingerprint, color: "text-teal-400" },
   { value: "fingerprints_done", label: "Fingerprints", icon: Fingerprint, color: "text-teal-400" },
   { value: "waiting_on_license", label: "Waiting on License", icon: Clock, color: "text-amber-500" },
   { value: "licensed", label: "Licensed", icon: Award, color: "text-emerald-400" },
@@ -47,6 +50,7 @@ const progressColors: Record<LicenseProgress, string> = {
   test_scheduled: "bg-purple-500/20 text-purple-400 border-purple-500/30",
   failed_test: "bg-rose-500/20 text-rose-400 border-rose-500/30",
   passed_test: "bg-violet-500/20 text-primary border-violet-500/30",
+  waiting_fingerprints: "bg-teal-500/20 text-teal-400 border-teal-500/30",
   fingerprints_done: "bg-teal-500/20 text-teal-400 border-teal-500/30",
   waiting_on_license: "bg-rose-500/20 text-amber-500 border-rose-500/30",
   licensed: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
@@ -59,6 +63,7 @@ export function LicenseProgressSelector({
   testScheduledDate,
   onProgressUpdated,
   className,
+  ownRow = false,
 }: LicenseProgressSelectorProps) {
   const [isUpdating, setIsUpdating] = useState(false);
   const resolvedProgress: LicenseProgress = currentProgress || "unlicensed";
@@ -190,7 +195,7 @@ export function LicenseProgressSelector({
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           
-          {progressSteps.map((step, index) => {
+          {(ownRow ? progressSteps.filter((s) => s.value !== "licensed") : progressSteps).map((step, index) => {
             const StepIcon = step.icon;
             const isCurrentStep = step.value === progress;
             const isPastStep = index < currentStepIndex;

@@ -84,6 +84,8 @@ import { ScopedProductionScoreboard } from "@/components/dashboard/ScopedProduct
 import { DealCarrierStatusCard } from "@/components/dashboard/DealCarrierStatusCard";
 import { AgentSpotlightCard } from "@/components/dashboard/AgentSpotlightCard";
 import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
+import { KeepCard } from "@/components/dashboard/KeepCard";
+import { useKeepCard } from "@/hooks/useKeepCard";
 // MP-MORNING-LEADS: a licensed agent with no state on file answers once and gets their leads.
 import { LeadStatePrompt } from "@/components/dashboard/LeadStatePrompt";
 import { LicensingStepPrompt } from "@/components/dashboard/LicensingStepPrompt";
@@ -913,6 +915,7 @@ function DashboardContent() {
   const { user, isLoading, hasAgentRecord, isAdmin, isVaManager, isVa } = useAuth();
   const { effectiveRole, actualRole, isPreviewing, previewRole } = useRolePreview();
   const shouldRenderDefaultAdminCommand = isAdmin && !previewRole && effectiveRole === "admin";
+  const hasKeepCard = useKeepCard(effectiveRole === "agent").card !== null;
   // VA ops staff get their own /dashboard home (VaOpsCommandCenter) — the
   // agent/manager snapshot below scopes to an `agents` row they don't have.
   const isVaOps = !isAdmin && (isVaManager || isVa);
@@ -1009,10 +1012,13 @@ function DashboardContent() {
           </div>
         )}
         <div className="space-y-4 sm:px-6 sm:pt-4">
-          <LeadsWaitingCard withPlan />
+          {/* MP-316 part 1: a new hire's one next step leads Home. It renders nothing for a veteran or
+              with keep_card_enabled off; for a card holder it replaces the licensing prompt below. */}
+          <KeepCard />
+          <LeadsWaitingCard withPlan hideGetReady={hasKeepCard} />
           <LeadTrainingCheckIn />
           <ResourcesLink />
-          <LicensingStepPrompt />
+          {!hasKeepCard && <LicensingStepPrompt />}
           <LeadStatePrompt />
           <AgentSpotlightCard />
         </div>

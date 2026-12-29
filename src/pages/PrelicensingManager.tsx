@@ -38,6 +38,7 @@ const STAGES = [
   { key: "finished_course", label: "Course Finished", color: "bg-info" },
   { key: "test_scheduled", label: "Exam Scheduled", color: "bg-info" },
   { key: "passed_test", label: "Exam Passed", color: "bg-violet-500" },
+  { key: "waiting_fingerprints", label: "Applied, Needs Fingerprints", color: "bg-purple-500" },
   { key: "fingerprints_done", label: "Fingerprints Done", color: "bg-purple-500" },
   { key: "waiting_on_license", label: "Waiting on License", color: "bg-fuchsia-500" },
   { key: "licensed", label: "Licensed ✅", color: "bg-emerald-500" },
@@ -66,6 +67,7 @@ function nextStep(app: any): string {
   if (stage === "licensed") return "Contract and activate";
   if (stage === "waiting_on_license") return "Check state approval";
   if (stage === "fingerprints_done") return "Confirm license issue";
+  if (stage === "waiting_fingerprints") return "Fingerprints";
   if (stage === "passed_test") return "Fingerprints / application";
   if (stage === "test_scheduled") return "Exam prep follow-up";
   if (stage === "finished_course") return "Schedule exam";

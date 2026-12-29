@@ -16,7 +16,7 @@ import { useLeadAccess } from "@/hooks/useLeadAccess";
 
 const leads = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
 
-export function LeadsWaitingCard({ withPlan = false }: { withPlan?: boolean }) {
+export function LeadsWaitingCard({ withPlan = false, hideGetReady = false }: { withPlan?: boolean; hideGetReady?: boolean }) {
   const access = useLeadAccess();
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: () => fetchMyLeads(), staleTime: 30_000,
     refetchOnWindowFocus: true, enabled: !access.isError && access.data?.allowed === true });
@@ -24,6 +24,8 @@ export function LeadsWaitingCard({ withPlan = false }: { withPlan?: boolean }) {
   if (access.isError) return <p role="status" className="rounded-lg border border-border/60 px-4 py-3 text-sm text-muted-foreground">
     Lead access couldn’t be checked. <Link to="/dashboard/my-leads" className="font-medium text-primary hover:underline">Check Leads access</Link>.
   </p>;
+  // A Keep card holder already has one next step; the "Get ready for Leads" card would be a second one.
+  if (!access.data?.allowed && hideGetReady) return null;
   if (!access.data?.allowed) return <GlassCard className="space-y-2 border-primary/40 p-4">
     <h2 className="text-base font-semibold">Get ready for Leads</h2>
     <p className="text-sm text-muted-foreground">{access.data?.license_required && !access.data.license_verified ? "Complete your license verification to continue." : access.data?.course_required && !access.data.course_complete ? "Finish the required course steps to continue." : "Lead access is paused. Check your access status before starting a new call."}</p>

@@ -1,8 +1,9 @@
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useKeepCard } from "@/hooks/useKeepCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,8 @@ interface AgentData {
 
 export default function GettingStarted() {
   const { user, isAdmin, isManager } = useAuth();
+  // A Keep card holder has one next step on Home; the 22-step list would be a second one (MP-316 part 1).
+  const keepCardHolder = useKeepCard(!isAdmin && !isManager).card !== null;
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<Stage | "all" | "stalled">("all");
@@ -458,6 +461,8 @@ export default function GettingStarted() {
       </div>
     );
   }
+
+  if (keepCardHolder) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="space-y-6 p-4 md:p-6 page-enter">

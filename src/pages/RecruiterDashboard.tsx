@@ -1464,7 +1464,7 @@ function RecruiterDashboardInner() {
                   const cLabel = contactBadgeLabel(lead);
                   const fullName = `${lead.first_name} ${lead.last_name}`.trim();
                   const location = [lead.city, lead.state].filter(Boolean).join(", ");
-                  const showScore = ["test_scheduled", "passed_test", "fingerprints_done", "waiting_on_license"].includes(lead.license_progress || "");
+                  const showScore = ["test_scheduled", "passed_test", "waiting_fingerprints", "fingerprints_done", "waiting_on_license"].includes(lead.license_progress || "");
                   return (
                     <tr
                       key={lead.id}

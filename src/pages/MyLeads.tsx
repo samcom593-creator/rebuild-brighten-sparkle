@@ -43,6 +43,8 @@ import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { compareLeadResponse, leadResponsePriority } from "@/lib/leadResponsePriority";
 import { CarrierFilterBar, LeadAvatar, LeadHeadline, LeadRunScoreboard, PackProgress } from "@/components/leads/LeadCardHeadline";
 import { carrierTone, leadCarrier, policyStanding } from "@/lib/leadCarrier";
+import { LeadContactFix, type ContactFixResult } from "@/components/leads/LeadContactFix";
+import { ResultHotkeys } from "@/components/leads/ResultHotkeys";
 import "@/styles/lead-phone-reveal.css";
 
 interface MyLead {
@@ -101,14 +103,23 @@ function earliestOpening(list: Array<Pick<MyLead, "callable_at">>): string | nul
   for (const r of list) if (r.callable_at && (!best || r.callable_at < best)) best = r.callable_at;
   return best;
 }
-type Show = "open" | "scheduled" | "done" | "held" | "all";
+type Show = "open" | "scheduled" | "bad" | "done" | "held" | "all";
 const SHOW: ReadonlyArray<{ key: Show; label: string }> = [
   { key: "open", label: "To call" },
   { key: "scheduled", label: "Scheduled" },
+  { key: "bad", label: "Bad numbers" },
   { key: "done", label: "Done" },
   { key: "held", label: "Held" },
   { key: "all", label: "All" },
 ];
+// Work mode keys 1-6 log these results in order. Do not call is never a key: one stray press would put the
+// number on the Do Not Call list for good.
+const HOTKEY_RESULTS = LEAD_STATUS_BUTTONS.filter((b) => b.key !== "do_not_call");
+// A lead whose number did not work and that nothing else holds (Sam, 2026-12-29): the agent can find the real
+// number and put it back on their To call list. Do Not Call, current clients and import reviews stay held.
+const needsNewNumber = (r: Pick<MyLead, "attrs" | "status">): boolean =>
+  r.status !== "do_not_call" && (r.status === "bad_number" || r.attrs?.invalid_number === true)
+  && !contactHoldLabel({ ...(r.attrs ?? {}), invalid_number: false });
 // Due work, unscheduled follow-ups, oldest first-outcome leads, then retries.
 // A future callback is planned work, not an overdue response.
 
@@ -307,6 +318,16 @@ export default function MyLeads() {
       void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
     },
   });
+  // A number or email saved on the card (LeadContactFix). A new number retires the old reveal; in work mode the new
+  // number opens straight away so the agent can call it without another tap.
+  const contactSaved = (lead: MyLead, result: ContactFixResult, openNow: boolean) => {
+    if (result.phoneChanged) {
+      setRevealed((cur) => (cur?.item === lead.item_id ? null : cur));
+      if (openNow) reveal.mutate({ item_id: lead.item_id, granted_at: lead.granted_at });
+    }
+    void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
+    void qc.invalidateQueries({ queryKey: ["my-lead-detail", lead.item_id] });
+  };
   const [focusLeadId, setFocusLeadId] = useState<string | null>(null);
   const leadElements = useRef(new Map<string, HTMLLIElement>());
   const [clock, setClock] = useState(() => Date.now());
@@ -521,7 +542,7 @@ export default function MyLeads() {
     );
   }
 
-  const inView = (r: MyLead, s: Show) => s === "all" || (s === "held" ? !!heldReason(r)
+  const inView = (r: MyLead, s: Show) => s === "all" || (s === "bad" ? needsNewNumber(r) : s === "held" ? !!heldReason(r)
     : s === "scheduled" ? !heldReason(r) && ["scheduled", "overdue", "followup_unplanned"].includes(leadResponsePriority(r, clock).kind)
     : s === "open" ? isOpenLead(r.status) && !heldReason(r) && leadResponsePriority(r, clock).kind !== "scheduled"
     : !isOpenLead(r.status));
@@ -760,8 +781,8 @@ export default function MyLeads() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2" role="group" aria-label="Lead work status">
-                {SHOW.map((s) => <Button key={s.key} type="button" className="h-11 rounded-full" variant={show === s.key ? "default" : "outline"}
-                  aria-pressed={show === s.key} onClick={() => { setShow(s.key); setActiveId(null); }}>{s.label} ({count(s.key)})</Button>)}
+                {SHOW.filter((s) => s.key !== "bad" || show === "bad" || count("bad") > 0).map((s) => <Button key={s.key} type="button" className="h-11 rounded-full" variant={show === s.key ? "default" : "outline"}
+                  aria-pressed={show === s.key} data-testid={`show-${s.key}`} onClick={() => { setShow(s.key); setActiveId(null); }}>{s.label} ({count(s.key)})</Button>)}
               </div>
               {filtersActive && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}>Reset filters</Button>}
             </div>
@@ -858,6 +879,9 @@ export default function MyLeads() {
                           </div>
                         )}
                         <LeadFacts lead={l} skipHeadline />
+                        {l.status !== "do_not_call" && (!heldReason(l) || needsNewNumber(l)) && (
+                          <LeadContactFix key={`${l.item_id}:${l.status}`} lead={l} onSaved={(result) => contactSaved(l, result, false)} />
+                        )}
                         {owedResult?.item === l.item_id && (
                           <p role="status" data-testid="lead-result-owed" className="my-lead-owed">
                             <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -940,6 +964,7 @@ export default function MyLeads() {
                       <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="lg" className="h-12 w-full sm:w-auto" />
                     </div>
                     {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
+                    <LeadContactFix key={cur.item_id} lead={cur} large onSaved={(result) => contactSaved(cur, result, true)} />
                     {cur.attrs?.readymode_number === true && (
                       <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">
                         This number reached them on a past call.
@@ -973,8 +998,10 @@ export default function MyLeads() {
                         <CallCenterVoiceRecorder key={cur.item_id} {...recorderProps(cur.item_id)} className="rounded-lg border border-border/60 p-3" />
                       )}
                       {scheduleOutcome(cur.item_id)}
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {LEAD_STATUS_BUTTONS.map((b) => (
+                      <ResultHotkeys count={HOTKEY_RESULTS.length} disabled={set.isPending || schedule?.item === cur.item_id}
+                        onPick={(index) => logOutcome(cur.item_id, HOTKEY_RESULTS[index].key)} />
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="work-mode-results">
+                        {LEAD_STATUS_BUTTONS.map((b, index) => (
                           <Button
                             key={b.key}
                             type="button"
@@ -982,11 +1009,16 @@ export default function MyLeads() {
                             className="h-11"
                             disabled={set.isPending}
                             onClick={() => logOutcome(cur.item_id, b.key)}
+                            aria-keyshortcuts={index < HOTKEY_RESULTS.length ? String(index + 1) : undefined}
                           >
+                            {index < HOTKEY_RESULTS.length && (
+                              <kbd className="mr-2 hidden rounded border border-current/30 px-1.5 text-[11px] font-normal opacity-60 sm:inline" aria-hidden="true">{index + 1}</kbd>
+                            )}
                             {b.label}
                           </Button>
                         ))}
                       </div>
+                      <p className="hidden text-xs text-muted-foreground sm:block">On a computer, press 1–{HOTKEY_RESULTS.length} to log the result. Do not call is a tap only.</p>
                     </div>
                   </>
                 ) : (

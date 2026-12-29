@@ -240,6 +240,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     label: string; at: number; phone10: string; previousCall: string | null; callFirstId?: string;
   } | null>(null);
   const sendingDial = useRef(false);
+  // One outcome save at a time: a second tap while the first is still on its way is ignored.
+  const outcomeSaving = useRef(false);
   // The customer on hold, for this call only.
   const [heldFor, setHeldFor] = useState<string | null>(null);
   // The bar on other pages can fold to one line so it never sits on a page's own buttons. A new call or an ended call
@@ -432,6 +434,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     if ((state?.status === "incall" || state?.status === "dead") && text !== contactNotes) void send({ fn: "notes", text });
   };
   const chooseOutcome = (outcome: CallOutcome, when?: Date) => {
+    if (outcomeSaving.current) return;
     // Sold: the dialer pauses after saving it and the deal form opens with this person in it, so the next call does not
     // ring in while the agent is posting (Izayah sold on 12-10, kept dialing, and the deal was never posted).
     const isSale = outcome.code === "SALE";
@@ -461,7 +464,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     setCallbackOpen(false);
     const next = outcomeStep({ status: state?.status ?? null, fresh: !feed.stale, sinceStatusMs: Date.now() - feed.statusSeenAt, settleMs: OUTCOME_SETTLE_MS });
     if (next === "send") {
-      void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined });
+      outcomeSaving.current = true;
+      void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined }).finally(() => { outcomeSaving.current = false; });
       return;
     }
     // Still "dead": the automatic hang-up did not take, and the dialer opens its outcome step only after one does.

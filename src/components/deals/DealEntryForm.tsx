@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
@@ -44,7 +45,7 @@ const blank: DealForm = {
   policy_number: "",
   monthly_premium: "",
   face_amount: "",
-  effective_date: new Date().toISOString().split("T")[0],
+  effective_date: businessDateKey(),
   policy_expiration_date: "",
   policy_term_months: "",
   notes: "",

@@ -27,8 +27,12 @@ export const COMMON_ZONES: { value: string; label: string }[] = [
   { value: "Asia/Manila", label: "Philippines (Manila)" },
 ];
 
+// Building a formatter costs far more than using one, and lists convert a date per row.
+const partsFormatters = new Map<string, Intl.DateTimeFormat>();
+
 export function isValidTimeZone(tz: string | null | undefined): tz is string {
   if (!tz) return false;
+  if (partsFormatters.has(tz)) return true;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz });
     return true;
@@ -49,13 +53,22 @@ export function viewerTimeZone(): string {
 
 type Parts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
 
+function partsFormatter(tz: string): Intl.DateTimeFormat {
+  let fmt = partsFormatters.get(tz);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    });
+    partsFormatters.set(tz, fmt);
+  }
+  return fmt;
+}
+
 function partsInZone(instant: Date, tz: string): Parts {
-  const fmt = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hourCycle: "h23",
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit",
-  });
+  const fmt = partsFormatter(tz);
   const out: Record<string, number> = {};
   for (const p of fmt.formatToParts(instant)) {
     if (p.type !== "literal") out[p.type] = Number(p.value);

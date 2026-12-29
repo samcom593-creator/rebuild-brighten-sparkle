@@ -131,8 +131,19 @@ function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: st
     // The policy they already own is client information; the pack it came from is not.
     const carrier = ["Readymode reported sale", "POS pack", "Policy info on file"].includes(posSource) ? null : posSource;
     const age = POS_POLICY_AGE_OPTIONS.find((option) => option.value === (l.attrs?.pos_policy_age ?? "unknown"));
-    chips.unshift({ key: "existing-policy", label: carrier ? `Existing policy · ${carrier}` : "Has a policy with us", cls: CHIP_TONE.type });
+    chips.unshift({ key: "existing-policy", label: carrier ? `Reported policy · ${carrier}` : "Policy ownership reported", cls: CHIP_TONE.type });
     if (age && age.value !== "unknown") chips.splice(1, 0, { key: "policy-age", label: `Policy ${age.label.toLowerCase()}`, cls: CHIP_TONE.fact });
+    const usd = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value > 0
+      ? value.toLocaleString("en-US", {style: "currency", currency: "USD", maximumFractionDigits: 2}) : null;
+    const premium = usd(l.attrs?.policy_monthly_premium);
+    const annual = usd(l.attrs?.policy_annual_premium);
+    const face = usd(l.attrs?.policy_face_amount);
+    chips.splice(1, 0,
+      { key: "policy-face", label: face ? `Face amount ${face}` : "Face amount not on file", cls: CHIP_TONE[face ? "fact" : "warn"] },
+      { key: "policy-premium", label: premium ? `${premium}/mo` : "Monthly premium not on file", cls: CHIP_TONE[premium ? "fact" : "warn"] },
+      ...(annual ? [{ key: "policy-annual", label: `${annual}/yr`, cls: CHIP_TONE.fact }] : []),
+      ...(typeof l.attrs?.policy_product === "string" && l.attrs.policy_product.trim() ? [{ key: "policy-product", label: l.attrs.policy_product, cls: CHIP_TONE.fact }] : []),
+      ...(typeof l.attrs?.policy_date === "string" ? [{ key: "policy-date", label: `Policy date ${l.attrs.policy_date}`, cls: CHIP_TONE.fact }] : []));
   }
   return chips;
 }

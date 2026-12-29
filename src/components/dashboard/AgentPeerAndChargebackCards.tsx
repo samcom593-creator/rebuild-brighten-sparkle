@@ -35,10 +35,20 @@ interface CarrierChargebackRow {
   chargeback_on: string | null;
   status: string | null;
   reason: string | null;
+  agent_name: string | null;
+  source: string | null;
 }
 
 const fmtDate = (iso: string | null | undefined) =>
   iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
+
+/**
+ * Each statement row says whose pay was taken: "paid_to:<name>". A policy's chargeback also takes back the upline's
+ * override, and "debt_outstanding" rows are the owner's own balance. Neither is this agent's money.
+ */
+export const isAgentsOwnCharge = (r: { agent_name: string | null; status: string | null; source: string | null }) =>
+  r.source !== "debt_outstanding" &&
+  (!r.status?.startsWith("paid_to:") || r.status.slice("paid_to:".length).trim().toLowerCase() === (r.agent_name ?? "").trim().toLowerCase());
 
 /** "paid_to:Samuel James" is how the import records a chargeback applied to a statement. */
 const chargebackStatusLabel = (status: string | null) => {
@@ -54,12 +64,12 @@ export function UpcomingChargebackCard({ agentId }: { agentId: string | null }) 
     queryFn: async () => {
       const { data, error } = await supabase
         .from("carrier_book_chargebacks" as any)
-        .select("carrier, policy_number, amount, chargeback_on, status, reason")
+        .select("carrier, policy_number, amount, chargeback_on, status, reason, agent_name, source")
         .eq("agent_id", agentId!)
         .order("chargeback_on", { ascending: false })
         .limit(200);
       if (error) throw error;
-      return (data ?? []) as unknown as CarrierChargebackRow[];
+      return ((data ?? []) as unknown as CarrierChargebackRow[]).filter(isAgentsOwnCharge);
     },
     staleTime: 5 * 60_000,
   });
@@ -111,12 +121,12 @@ export function UpcomingChargebackCard({ agentId }: { agentId: string | null }) 
         <div className="space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/2" /></div>
       ) : !hasRows ? (
         <p className="text-sm text-muted-foreground">
-          No carrier chargebacks are recorded against your agent record in the carrier statements on file. This reads the imported statements, not a live carrier feed; a chargeback a carrier has not yet reported, or one filed under a different agent record, will not show here.
+          No chargebacks have been taken from your pay in the carrier statements on file. This reads the imported statements, not a live carrier feed; a chargeback a carrier has not yet reported, or one filed under a different agent record, will not show here.
         </p>
       ) : (
         <dl className="grid grid-cols-2 gap-2 text-sm">
           <div>
-            <dt className="text-[11px] uppercase text-muted-foreground">Charged back</dt>
+            <dt className="text-[11px] uppercase text-muted-foreground">Taken from your pay</dt>
             <dd className="font-semibold tabular-nums">{fmtUsdCompact(total)}</dd>
           </div>
           <div>

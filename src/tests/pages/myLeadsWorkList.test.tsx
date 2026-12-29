@@ -164,6 +164,21 @@ describe("My Leads work list", () => {
     } finally { db.revealError = null; }
   });
 
+  it("puts the instruction itself on screen after a refused reveal, without a smooth scroll that can stop short", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    const original = Element.prototype.scrollIntoView;
+    const calls: Array<{ target: string | null; options: unknown }> = [];
+    Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
+      calls.push({ target: this.getAttribute("data-testid"), options });
+    } as typeof original;
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      await screen.findByTestId("lead-result-owed");
+      await waitFor(() => expect(calls.at(-1)).toEqual({ target: "lead-result-owed", options: { behavior: "instant", block: "center" } }));
+    } finally { Element.prototype.scrollIntoView = original; db.revealError = null; }
+  });
+
   it("clears the instruction once that lead has a result", async () => {
     db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
     try {

@@ -41,6 +41,8 @@ import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
 import { compareLeadResponse, leadResponsePriority } from "@/lib/leadResponsePriority";
+import { CarrierFilterBar, LeadAvatar, LeadHeadline, LeadRunScoreboard, PackProgress } from "@/components/leads/LeadCardHeadline";
+import { carrierTone, leadCarrier, policyStanding } from "@/lib/leadCarrier";
 import "@/styles/lead-phone-reveal.css";
 
 interface MyLead {
@@ -148,12 +150,14 @@ function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: st
       ...(typeof l.attrs?.policy_product === "string" && l.attrs.policy_product.trim() ? [{ key: "policy-product", label: l.attrs.policy_product, cls: CHIP_TONE.fact }] : []),
       ...(typeof l.attrs?.policy_number === "string" && l.attrs.policy_number.trim() ? [{ key: "policy-number", label: `Policy # ${l.attrs.policy_number.trim()}`, cls: CHIP_TONE.fact }] : []),
       ...(typeof l.attrs?.policy_date === "string" ? [{ key: "policy-date", label: `Policy start ${prettyVal("policy_date", l.attrs.policy_date)}`, cls: CHIP_TONE.fact }] : []),
-      ...(typeof l.attrs?.policy_standing === "string" && l.attrs.policy_standing.trim() ? [{ key: "policy-standing", label: `Status ${l.attrs.policy_standing.trim()}`, cls: CHIP_TONE.fact }] : []));
+      ...(() => { const s = policyStanding(l.attrs?.policy_standing); return s ? [{ key: "policy-standing", label: `Status ${s.label}`, cls: CHIP_TONE[s.good === false ? "warn" : "fact"] }] : []; })());
   }
   return chips;
 }
-function LeadFacts({ lead }: { lead: CardLead }) {
-  const chips = leadCardChips(lead);
+// The closed card's headline already shows these, so the open card does not say them twice.
+const ON_HEADLINE = new Set(["policy-face", "policy-premium", "policy-annual", "policy-standing", "monthly", "annual"]);
+function LeadFacts({ lead, skipHeadline = false }: { lead: CardLead; skipHeadline?: boolean }) {
+  const chips = leadCardChips(lead).filter((c) => !skipHeadline || !ON_HEADLINE.has(c.key));
   const history = leadHistoryNote(lead.quality_reason);
   const lastCall = lead.last_disposition ? `Last call: ${dispositionLabel(lead.last_disposition)}` : lead.last_dialed_at ? "Called before" : null;
   if (chips.length === 0 && !history && !lastCall) return null;
@@ -314,6 +318,8 @@ export default function MyLeads() {
   const [schedule, setSchedule] = useState<{ item: string; status: string } | null>(null);
   const [stateFilter, setStateFilter] = useState("");
   const [bundleFilter, setBundleFilter] = useState("");
+  // One tap shows one carrier's policyholders: Americo, Mutual of Omaha, Senior Life ... (Sam, 2026-12-29).
+  const [carrierFilter, setCarrierFilter] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [policyOrder,setPolicyOrder] = useState<Order>("");
   const [chargebacks,setChargebacks] = useState(false);
@@ -524,6 +530,7 @@ export default function MyLeads() {
   const matchingRows = rows.filter(row => {
     const source = assignedPosSource(row);
     return (!chargebacks || row.attrs?.chargeback === true) && (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
+      && (!carrierFilter || leadCarrier(row) === carrierFilter)
       && (!posOnly || (source !== null && (!posSourceFilter || posSourceFilter === source)
         && (!posPolicyAge || posPolicyAge === (row.attrs?.pos_policy_age ?? "unknown"))
         && (!posDepartedOnly || row.attrs?.pos_departed_producer === true)))
@@ -560,7 +567,7 @@ export default function MyLeads() {
     }
     navigate(DIALER_PATH);
   };
-  const pagination = useLeadPagination(visible, JSON.stringify([policyOrder,chargebacks,show, search, stateFilter, bundleFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
+  const pagination = useLeadPagination(visible, JSON.stringify([policyOrder,chargebacks,show, search, stateFilter, bundleFilter, carrierFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
@@ -583,8 +590,8 @@ export default function MyLeads() {
   }, [focusLeadId, owedResult, q.isFetching, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
-  const filtersActive = !!(policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");
-  const resetFilters = () => { setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
+  const filtersActive = !!(policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || carrierFilter || posOnly || show !== "open");
+  const resetFilters = () => { setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
   const owedHint = reveal.isError ? resultOwedHint(reveal.error) : null;
   const owedRow = owedHint ? rows.find(row => row.item_id === owedHint) : undefined;
   const owedMissing = !!owedHint && !owedRow;
@@ -598,7 +605,7 @@ export default function MyLeads() {
       return;
     }
     setWorkBundle(null);
-    setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter("");
+    setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter("");
     setSearchParams(params => { const next = new URLSearchParams(params); next.delete("category"); return next; }, { replace: true });
     setPosSourceFilter(""); setPosPolicyAge(""); setPosDepartedOnly(false);
     setShow("all");
@@ -624,6 +631,14 @@ export default function MyLeads() {
   };
   const closedOpen = rows.filter((r) => isOpenLead(r.status) && !heldReason(r) && !callableNow(r));
   const heldCount = rows.filter((r) => !!heldReason(r)).length;
+  // Each pack's own count across the whole list (not just this page), for the bar on its header.
+  const packCounts = new Map<string, { done: number; total: number }>();
+  for (const r of rows) {
+    const c = packCounts.get(r.bundle_id) ?? { done: 0, total: 0 };
+    c.total += 1;
+    if (!isOpenLead(r.status)) c.done += 1;
+    packCounts.set(r.bundle_id, c);
+  }
   const groups: Array<{ id: string; name: string; note: string | null; format: string; leads: MyLead[] }> = [];
   for (const r of pagination.items) {
     // Keep the priority order across packs instead of regrouping later leads
@@ -683,9 +698,7 @@ export default function MyLeads() {
       <LeadStatePrompt />
       {q.isSuccess && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm">
-          <span className="inline-flex items-center gap-1.5 font-semibold">
-            <Trophy className="h-4 w-4 text-primary" /> {myWorked} completed outcomes · {mySold} marked sold
-          </span>
+          <LeadRunScoreboard worked={myWorked} sold={mySold} toCall={actionable.length} />
           {callbacksDue > 0 && (
             <Badge variant="outline" className="border-primary/40 bg-primary/10 font-normal text-primary" data-testid="callbacks-due">
               {callbacksDue} follow-up{callbacksDue === 1 ? "" : "s"} due, listed first
@@ -721,6 +734,7 @@ export default function MyLeads() {
       ) : (
         <>
           <section aria-label="Filter your leads" className="space-y-4 rounded-2xl border border-border bg-card p-4">
+            <CarrierFilterBar rows={rows} value={carrierFilter} onChange={(carrier) => { setCarrierFilter(carrier); setActiveId(null); }} />
             <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, state, pack or POS source…" testId="lead-search" />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <LeadFilterSelect label="Lead category" value={chargebacks ? "chargebacks" : posOnly ? "pos" : ""} onChange={(value) => {setChargebacks(value === "chargebacks"); setPosOnly(value === "pos");}}>
@@ -768,9 +782,10 @@ export default function MyLeads() {
               <GlassCard key={`${g.id}:${g.leads[0].item_id}`} className="p-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                   <div>
-                    <div className="text-sm font-semibold">
-                      {cleanPackName(g.name)}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">{g.leads.length} lead{g.leads.length === 1 ? "" : "s"}</span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-base font-semibold">{cleanPackName(g.name)}</span>
+                      <span className="text-xs font-normal text-muted-foreground">{g.leads.length} lead{g.leads.length === 1 ? "" : "s"}</span>
+                      <PackProgress done={packCounts.get(g.id)?.done ?? 0} total={packCounts.get(g.id)?.total ?? 0} />
                     </div>
                     {g.note && <p className="mt-1 text-xs italic text-amber-300/90">“{g.note}”</p>}
                   </div>
@@ -793,24 +808,26 @@ export default function MyLeads() {
                     const response = leadResponsePriority(l, clock);
                     const leadName = [l.first_name, l.last_name].filter(Boolean).join(" ") || "Name not on file";
                     return (
-                      <li key={l.item_id} ref={(element) => { if (element) leadElements.current.set(l.item_id, element); else leadElements.current.delete(l.item_id); }} tabIndex={-1} className={cn("px-4 py-2.5 focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]", open && "bg-muted/20")} data-testid="lead-row" data-open={open ? "true" : "false"}>
-                        <div className="flex items-start gap-1">
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-                          <span className="font-medium">
-                            {[l.first_name, l.last_name].filter(Boolean).join(" ") || "Name not on file"}
-                            <span className="ml-2 inline-flex items-center gap-2">
-                              <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {l.age ?? "—"}</strong> {l.state}
-                            </span>
-                          </span>
+                      <li key={l.item_id} ref={(element) => { if (element) leadElements.current.set(l.item_id, element); else leadElements.current.delete(l.item_id); }} tabIndex={-1} className={cn("border-l-4 px-4 py-3 transition-colors hover:bg-muted/10 focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)]", carrierTone(leadCarrier(l)).stripe, open && "bg-muted/20")} data-testid="lead-row" data-open={open ? "true" : "false"}>
+                        <div className="flex items-start gap-3">
+                        <LeadAvatar lead={l} />
+                        <div className="min-w-0 flex-1 space-y-1.5 py-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-base font-semibold leading-tight">{leadName}</span>
+                            <strong className="rounded-md bg-muted px-2 text-sm tabular-nums">Age {l.age ?? "—"}</strong>
+                          </div>
+                          <LeadHeadline lead={l} state={l.state} />
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           {allowCall ? dialControl(l) : (
                             <span className="text-muted-foreground">
                               {heldReason(l) || (canDial(l.status) && !hoursOpen ? `Calling hours closed, opens ${opensLabel(l.callable_at)}` : "Phone unavailable")}
                             </span>
                           )}
-                                                    <span className="text-muted-foreground">{leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
+                          <span className="text-muted-foreground">{leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
                           {isOpenLead(l.status) && !heldReason(l) && <span className={cn("text-xs", response.kind === "overdue" ? "font-semibold text-destructive" : "text-muted-foreground")} data-testid="lead-response-state">
                             {response.label}{response.dueAt ? ` · ${new Date(response.dueAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
                           </span>}
+                          </div>
                         </div>
                           <Button
                             type="button"
@@ -840,7 +857,7 @@ export default function MyLeads() {
                             {clientFile(l)}
                           </div>
                         )}
-                        <LeadFacts lead={l} />
+                        <LeadFacts lead={l} skipHeadline />
                         {owedResult?.item === l.item_id && (
                           <p role="status" data-testid="lead-result-owed" className="my-lead-owed">
                             <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -915,7 +932,8 @@ export default function MyLeads() {
                               <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {cur.age ?? "—"}</strong> {cur.state}
                             </span>
                       </h2>
-                      <LeadFacts lead={cur} />
+                      <LeadHeadline lead={cur} state={null} />
+                      <LeadFacts lead={cur} skipHeadline />
                     </div>
                     <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                       {dialControl(cur, true)}

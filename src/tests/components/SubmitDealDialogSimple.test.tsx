@@ -122,7 +122,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
 
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Marisol" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Tovar" } });
-    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "(602) 555-0142" } });
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "(602) 234-0142" } });
     await waitFor(() => expect(screen.getByText(/Still needed: date of birth, carrier, product, premium, face amount, policy number, lead type\./)).toBeInTheDocument());
   });
 
@@ -176,7 +176,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     });
     const onPosted = vi.fn();
     renderDialog(<SubmitDealDialog trigger={<button>Open sale</button>} onPosted={onPosted}
-      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6025550100" }}
+      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6022340100" }}
       initialDeal={{ carrierName: "Fixture Life", product: "Term", policyNumber: "AP789123", monthlyPremium: 100, faceAmount: 100000 }} />);
     fireEvent.click(screen.getByRole("button", { name: "Open sale" }));
     await screen.findByText("Fixture Life");
@@ -232,7 +232,7 @@ describe("Post a Deal is one short form with the optional fields folded away", (
     });
     const onPosted = vi.fn();
     renderDialog(<SubmitDealDialog trigger={<button>Open sale</button>} onPosted={onPosted}
-      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6025550100" }}
+      initialClient={{ firstName: "Sample", lastName: "Client", dob: "1980-02-10", phone: "6022340100" }}
       initialDeal={{ carrierName: "Fixture Life", product: "Term", policyNumber: "AP789123", monthlyPremium: 100, faceAmount: 100000 }} />);
     fireEvent.click(screen.getByRole("button", { name: "Open sale" }));
     await screen.findByText("Fixture Life");

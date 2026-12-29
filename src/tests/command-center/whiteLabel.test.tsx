@@ -47,7 +47,7 @@ describe("white label", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Summit Command Center");
     expect(screen.getByText("Sample data")).toBeInTheDocument();
     const sections = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-    expect(sections).toEqual(["Waiting on you", "Agents", "Shipped", "Rooms"]);
+    expect(sections).toEqual(["Waiting on you", "Agents", "Shipped", "Rooms", "Media"]);
     expect(perceived(container)).not.toMatch(HOUSE_BRAND);
   });
 

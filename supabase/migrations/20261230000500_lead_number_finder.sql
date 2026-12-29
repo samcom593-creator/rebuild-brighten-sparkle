@@ -39,60 +39,99 @@ create index if not exists number_lookups_at on galaxy_operations.number_lookups
 alter table galaxy_operations.number_lookups enable row level security;
 revoke all on galaxy_operations.number_lookups from public, anon, authenticated;
 
+-- A five-digit zip from what the files hold: ZIP+4 cut to five, a zip a spreadsheet stripped of its leading
+-- zero (2134 for 02134) padded back, anything else left out rather than sent wrong.
+create or replace function galaxy_operations.number_finder_zip(p_zip text)
+returns text
+language sql
+immutable
+set search_path to ''
+as $function$
+  select case
+    when btrim(coalesce(p_zip, '')) ~ '^[0-9]{5}([^0-9].*)?$' then left(btrim(p_zip), 5)
+    when btrim(coalesce(p_zip, '')) ~ '^[0-9]{4}$' then '0' || btrim(p_zip)
+  end;
+$function$;
+revoke all on function galaxy_operations.number_finder_zip(text) from public, anon, authenticated;
+
 create or replace function public.number_finder_targets(p_limit integer default 15)
 returns table (item_id uuid, person_key text, first_name text, last_name text, street text, city text,
                state text, zip text, age integer, dob date, phone10 text, has_email boolean)
-language sql
+language plpgsql
 stable
 security definer
 set search_path to ''
 as $function$
-  select t.item_id, t.person_key, t.first_name, t.last_name, t.street, t.city, t.state, t.zip, t.age, t.dob,
-         t.phone10, t.has_email
-    from (
-      select i.id as item_id, a.person_key,
-             coalesce(nullif(btrim(i.first_name), ''), a.first_name) as first_name,
-             coalesce(nullif(btrim(i.last_name), ''), a.last_name) as last_name,
-             a.street, a.city, a.state, a.zip,
-             coalesce(a.age, i.age) as age, a.dob, i.phone10,
-             nullif(btrim(coalesce(i.email, '')), '') is not null as has_email,
-             i.status_at
-        from public.lead_bundle_items i
-        join public.lead_bundles b on b.id = i.bundle_id and b.archived_at is null
-        cross join lateral (
-          select x.person_key, x.first_name, x.last_name, x.street, x.city, x.state, x.zip, x.age, x.dob
-            from (
-              select 'lead:' || cl.id::text as person_key, cl.first_name, cl.last_name,
-                     btrim(cl.street_address) as street, btrim(cl.city) as city, upper(btrim(cl.state)) as state,
-                     nullif(btrim(cl.zip), '') as zip, cl.age, cl.dob, 1 as pri, cl.updated_at as seen_at
-                from public.client_leads cl
-               where cl.id = i.lead_id
-              union all
-              -- a dialer lead has no client_leads row: the dialer's own record, only under the same last name
-              select 'rm:' || r.rm_lead_id::text, r.first_name, r.last_name,
-                     btrim(r.address), btrim(r.city), upper(btrim(r.state)),
-                     nullif(btrim(r.zip), ''), r.age, null::date, 2, r.pulled_at
-                from public.readymode_leads r
-               where i.lead_id is null and r.phone10 = i.phone10
-                 and lower(btrim(r.last_name)) = lower(btrim(i.last_name))
-            ) x
-           where nullif(x.street, '') is not null and nullif(x.city, '') is not null and x.state ~ '^[A-Z]{2}$'
-           order by x.pri, x.seen_at desc nulls last
-           limit 1
-        ) a
-       where i.removed_at is null
-         and (i.status = 'bad_number' or (i.attrs ? 'invalid_number' and i.status in ('new', 'no_answer')))
-         and exists (select 1 from public.lead_bundle_grants g where g.bundle_id = i.bundle_id and g.revoked_at is null)
-         and not exists (select 1 from public.lead_contact_dnc d
-                          where d.phone10 in (i.phone10, i.attrs->>'replaced_phone10'))
-         -- never pay twice for one person; a provider error may be retried after a day
-         and not exists (select 1 from galaxy_operations.number_lookups n
-                          where (n.person_key = a.person_key or n.item_id = i.id)
-                            and (n.outcome <> 'error' or n.created_at > now() - interval '1 day'))
-    ) t
-   where nullif(btrim(coalesce(t.last_name, '')), '') is not null
-   order by t.status_at desc nulls last
-   limit least(greatest(coalesce(p_limit, 15), 1), 100);
+#variable_conflict use_column
+declare
+  c record;
+  v_left integer := least(greatest(coalesce(p_limit, 15), 1), 100);
+begin
+  for c in
+    select t.item_id, t.person_key, t.first_name, t.last_name, t.street, t.city, t.state, t.zip, t.age, t.dob,
+             t.phone10, t.has_email
+        from (
+          select i.id as item_id, a.person_key,
+                 coalesce(nullif(btrim(i.first_name), ''), a.first_name) as first_name,
+                 coalesce(nullif(btrim(i.last_name), ''), a.last_name) as last_name,
+                 a.street, a.city, a.state, a.zip,
+                 coalesce(a.age, i.age) as age, a.dob, i.phone10,
+                 nullif(btrim(coalesce(i.email, '')), '') is not null as has_email,
+                 i.status_at
+            from public.lead_bundle_items i
+            join public.lead_bundles b on b.id = i.bundle_id and b.archived_at is null
+            cross join lateral (
+              select x.person_key, x.first_name, x.last_name, x.street, x.city, x.state, x.zip, x.age, x.dob
+                from (
+                  select 'lead:' || cl.id::text as person_key, cl.first_name, cl.last_name,
+                         btrim(cl.street_address) as street, btrim(cl.city) as city, upper(btrim(cl.state)) as state,
+                         galaxy_operations.number_finder_zip(cl.zip) as zip, cl.age, cl.dob, 1 as pri, cl.updated_at as seen_at
+                    from public.client_leads cl
+                   where cl.id = i.lead_id
+                  union all
+                  -- a dialer lead has no client_leads row: the dialer's own record, only under the same last name
+                  select 'rm:' || r.rm_lead_id::text, r.first_name, r.last_name,
+                         btrim(r.address), btrim(r.city), upper(btrim(r.state)),
+                         galaxy_operations.number_finder_zip(r.zip), r.age, null::date, 2, r.pulled_at
+                    from public.readymode_leads r
+                   where i.lead_id is null and r.phone10 = i.phone10
+                     and lower(btrim(r.last_name)) = lower(btrim(i.last_name))
+                ) x
+               where nullif(x.street, '') is not null and nullif(x.city, '') is not null and x.state ~ '^[A-Z]{2}$'
+               order by x.pri, x.seen_at desc nulls last
+               limit 1
+            ) a
+           where i.removed_at is null
+             and (i.status = 'bad_number' or (i.attrs ? 'invalid_number' and i.status in ('new', 'no_answer')))
+             -- held the way the agent's own card counts it (my_lead_phone_grant): a live grant to an agent who is not
+             -- suspended (the website book hold is checked in the loop below)
+             and exists (select 1 from public.lead_bundle_grants g
+                          where g.bundle_id = i.bundle_id and g.revoked_at is null
+                            and not exists (select 1 from public.agent_access_suspensions s
+                                             where s.user_id = g.user_id and s.lifted_at is null))
+             and not exists (select 1 from public.lead_contact_dnc d
+                              where d.phone10 in (i.phone10, i.attrs->>'replaced_phone10'))
+             -- never pay twice for one person; a provider error may be retried after a day
+             and not exists (select 1 from galaxy_operations.number_lookups n
+                              where (n.person_key = a.person_key or n.item_id = i.id)
+                                and (n.outcome <> 'error' or n.created_at > now() - interval '1 day'))
+        ) t
+       -- the match needs both names: a lead without one would be paid for and then refused
+       where nullif(btrim(coalesce(t.last_name, '')), '') is not null
+         and nullif(btrim(coalesce(t.first_name, '')), '') is not null
+       order by t.status_at desc nulls last
+  loop
+    -- The website book hold costs ~45 ms a lead (policy repost checks): ask it only of the leads that would be
+    -- looked up, newest first, and stop at the limit. Asked of every candidate it made this query take 15 s.
+    continue when galaxy_operations.website_lead_book_held(c.item_id);
+    item_id := c.item_id; person_key := c.person_key; first_name := c.first_name; last_name := c.last_name;
+    street := c.street; city := c.city; state := c.state; zip := c.zip; age := c.age; dob := c.dob;
+    phone10 := c.phone10; has_email := c.has_email;
+    return next;
+    v_left := v_left - 1;
+    exit when v_left = 0;
+  end loop;
+end
 $function$;
 revoke all on function public.number_finder_targets(integer) from public, anon, authenticated;
 grant execute on function public.number_finder_targets(integer) to service_role;

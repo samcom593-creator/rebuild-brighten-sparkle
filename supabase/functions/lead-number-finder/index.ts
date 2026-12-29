@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
       continue;
     }
     const raw = await res.text().catch(() => "");
-    if (res.status === 402 || /insufficient|not enough credits/i.test(raw)) { stopped = "no credits"; break; }
+    if (res.status === 402 || (!res.ok && /insufficient|not enough credits/i.test(raw))) { stopped = "no credits"; break; }
     if (res.status === 429) { stopped = "rate limited"; break; }
     if (res.status === 401 || res.status === 403) {
       return json({ ok: false, error: `Tracerfy refused the key (${res.status})`, results }, 502);

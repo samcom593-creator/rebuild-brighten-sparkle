@@ -12,7 +12,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: (table: string) => { calls.log.push(["from", table]); return query; } } };
 });
 
-import { dailyTotals, loadAgencyDeals, lowProducers, mixBy, mondayOf, priorRange, productType, sumPremium, weekOverWeek, type AgencyDeal } from "@/lib/agencyProduction";
+import { dailyTotals, loadAgencyDeals, lowProducers, mixBy, mondayOf, priorRange, productType, sumPremium, weekOverWeek, UNATTRIBUTED_AGENT_ID, type AgencyDeal } from "@/lib/agencyProduction";
 
 const deal = (over: Partial<AgencyDeal>): AgencyDeal => ({
   row_key: "k", agent_id: "a", agent_name: "Agent A", annual_premium: 1000, carrier: "Ethos", product: "Term", posted_date: "2026-12-28", ...over,
@@ -56,6 +56,12 @@ describe("agency production", () => {
     ]);
     expect(low.producers).toBe(2);
     expect(low.list).toEqual([{ agentId: "b", name: "Agent B", deals: 1, ap: 900 }]);
+  });
+
+  it("never ranks the no-agent bucket as a person, but keeps its premium in the agency total", () => {
+    const deals = [deal({ agent_id: UNATTRIBUTED_AGENT_ID, agent_name: "Vantage Financial (API aggregate)", annual_premium: 900 }), deal({ annual_premium: 800 })];
+    expect(lowProducers(deals)).toEqual({ list: [{ agentId: "a", name: "Agent A", deals: 1, ap: 800 }], producers: 1 });
+    expect(sumPremium(deals)).toBe(1700);
   });
 
   it("counts a person's two records as one seller", () => {

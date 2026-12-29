@@ -15,6 +15,9 @@ export type AgencyDeal = Pick<Tables<"v_production_unified">,
 
 export const LOW_PRODUCER_TARGET = 5000;
 
+/** Carrier sales with no agent on record are booked under this placeholder. It counts for the agency, never as a person. */
+export const UNATTRIBUTED_AGENT_ID = "00000000-0000-0000-0000-00000000a008";
+
 export async function loadAgencyDeals(fromKey: string, toKey: string, signal?: AbortSignal): Promise<AgencyDeal[]> {
   return completeRows((from, to) => {
     const query = supabase.from("v_production_unified")
@@ -100,7 +103,7 @@ export async function loadMergedAgents(deals: readonly AgencyDeal[]): Promise<Ma
 export function lowProducers(deals: readonly AgencyDeal[], merged: ReadonlyMap<string, string> = new Map(), target = LOW_PRODUCER_TARGET) {
   const byAgent = new Map<string, { agentId: string; name: string; deals: number; ap: number }>();
   for (const deal of deals) {
-    if (!deal.agent_id) continue;
+    if (!deal.agent_id || deal.agent_id === UNATTRIBUTED_AGENT_ID) continue;
     const agentId = merged.get(deal.agent_id) ?? deal.agent_id;
     const row = byAgent.get(agentId) ?? { agentId, name: deal.agent_name ?? "Name not recorded", deals: 0, ap: 0 };
     row.deals += 1;

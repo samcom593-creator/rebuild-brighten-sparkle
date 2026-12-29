@@ -568,10 +568,14 @@ export default function MyLeads() {
     if (!focusLeadId || q.isFetching) return;
     const element = leadElements.current.get(focusLeadId);
     if (!element || openId !== focusLeadId) return;
-    element.scrollIntoView?.({ behavior: "auto", block: "nearest" });
+    // A refused reveal must land on the instruction and its result buttons, not somewhere above them. The site's smooth
+    // scroll stopped short on phones (2026-12-28: 64px to 746px below the screen), so agents kept tapping other leads.
+    const instruction = owedResult?.item === focusLeadId ? element.querySelector('[data-testid="lead-result-owed"]') : null;
+    if (instruction) instruction.scrollIntoView?.({ behavior: "instant", block: "center" });
+    else element.scrollIntoView?.({ behavior: "auto", block: "nearest" });
     element.focus({ preventScroll: true });
     setFocusLeadId(null);
-  }, [focusLeadId, q.isFetching, openId, pagination.page, pagination.items]);
+  }, [focusLeadId, owedResult, q.isFetching, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
   const filtersActive = !!(policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || posOnly || show !== "open");

@@ -325,6 +325,7 @@ const LeadManager = lazy(() => import("./pages/LeadManager"));
 const LeadTraining = lazy(() => import("./pages/LeadTraining"));
 const ConsumerLeadImport = lazy(() => import("./pages/ConsumerLeadImport"));
 const SocialCommandCenter = lazy(() => import("./pages/SocialCommandCenter"));
+const CommandCenter = lazy(() => import("./pages/command-center/CommandCenterPage"));
 const ReadyModeIntegration = lazy(() => import("./pages/ReadyModeIntegration"));
 const DialerCommands = lazy(() => import("./pages/DialerCommands"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -981,6 +982,9 @@ const App = () => (
                            <Route path="/dashboard/ayro-book" element={<LegacyWorkspaceRedirect to="/dashboard/book-of-business" />} />
                            {/* Social Command Center (MP-308): Sam + Aisha, same gate as Sold Calls (can_view_sold_calls in the RPC). */}
                            <Route path="/dashboard/social-command" element={<ProtectedRoute requireAdmin allowManagers><SocialCommandCenter /></ProtectedRoute>} />
+                           {/* Command Center (MP-319): the AI workforce at a glance; the row's owner and Sam may open it. */}
+                           <Route path="/dashboard/command-center" element={<ProtectedRoute requireAdmin allowManagers><CommandCenter /></ProtectedRoute>} />
+                           <Route path="/dashboard/command-center/:slug" element={<ProtectedRoute requireAdmin allowManagers><CommandCenter /></ProtectedRoute>} />
                            <Route path="/dashboard/admin/book-quality" element={<LegacyWorkspaceRedirect to="/dashboard/book-quality" />} />
                            {/* ReadyMode dialer integration — credentials live in system_settings */}
                            <Route path="/dashboard/readymode" element={<ProtectedRoute requireAdmin><ReadyModeIntegration /></ProtectedRoute>} />

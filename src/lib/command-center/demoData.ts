@@ -23,28 +23,32 @@ export const demoRow: CcRow = {
     counts: { working: 2, waiting_on_you: 1, shipped_today: 2, stuck: 1 },
     cards: [
       {
-        id: "sample-income-number",
-        title: "Show your income number?",
-        why: "The Number piece waits on this.",
+        id: "sample-open-house",
+        title: "Book the room for the spring open house?",
+        why: "The invitations wait on this.",
         options: [
-          { label: "Yes, money received this year", cost: null },
+          { label: "Yes, book it", cost: "$150" },
           { label: "Not now", cost: null },
         ],
       },
     ],
     agents: [
-      { title: "Media agency: grade version 17", state: "working", engine: "Local model", progress: "Operator seat graded", updated_at: minutesAgo(4) },
+      { title: "Newsletter: spring issue", state: "working", engine: "Local model", progress: "Second draft written", updated_at: minutesAgo(4) },
       { title: "Recruiting outreach", state: "working", engine: "Claude", progress: "Drafting the third follow-up", updated_at: minutesAgo(11) },
       { title: "Weekly scorecard", state: "waiting", engine: "Claude", progress: "Waiting on the owner decision", updated_at: minutesAgo(26) },
-      { title: "Launch board sweep", state: "stuck", engine: "Local model", progress: "Three runs without a result", updated_at: minutesAgo(47) },
-      { title: "Retention fixes", state: "done", engine: "Claude", progress: "Shipped and verified", updated_at: minutesAgo(70) },
-      { title: "Database links refresh", state: "done", engine: "Local model", progress: "Live links verified", updated_at: minutesAgo(95) },
+      { title: "Photo library cleanup", state: "stuck", engine: "Local model", progress: "Three runs without a result", updated_at: minutesAgo(47) },
+      { title: "Welcome guide", state: "done", engine: "Claude", progress: "Published and checked", updated_at: minutesAgo(70) },
+      { title: "Broken link check", state: "done", engine: "Local model", progress: "Every link opens", updated_at: minutesAgo(95) },
     ],
     shipped: [
-      { title: "Retention fixes live", when: daysAgo(0), proof_url: null },
-      { title: "Help desk answers", when: daysAgo(1), proof_url: null },
+      { title: "Welcome guide is live", when: daysAgo(0), proof_url: null },
+      { title: "New question page", when: daysAgo(1), proof_url: null },
     ],
-    rooms: [{ label: "Recruiting", path: "/dashboard/admin" }],
+    // The sample's rooms lead back to the sample, so showing it never opens a real page.
+    rooms: [
+      { label: "Recruiting", path: "/dashboard/command-center?demo=1" },
+      { label: "Training", path: "/dashboard/command-center?demo=1" },
+    ],
   },
   updated_at: minutesAgo(3),
   can_answer: true,

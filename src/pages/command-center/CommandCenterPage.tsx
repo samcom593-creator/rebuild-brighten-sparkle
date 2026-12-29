@@ -14,6 +14,16 @@ import type { CcAgent, CcAgentState, CcModule, CcRoom, CcRow, CcShipped } from "
 
 const STALE_AFTER_MS = 20 * 60_000;
 
+// The row's accent, or the site's own primary. Text uses it mixed with the text color, so any brand
+// color stays readable on light and dark.
+const ACCENT = "var(--cc-accent, hsl(var(--primary)))";
+const ACCENT_TEXT = `color-mix(in srgb, ${ACCENT} 40%, hsl(var(--foreground)))`;
+const ACCENT_SURFACE: CSSProperties = {
+  color: ACCENT_TEXT,
+  borderColor: `color-mix(in srgb, ${ACCENT} 40%, transparent)`,
+  backgroundColor: `color-mix(in srgb, ${ACCENT} 10%, transparent)`,
+};
+
 function formatAgo(iso: string | null | undefined, now: number): string {
   if (!iso) return "just now";
   const then = new Date(iso).getTime();
@@ -28,8 +38,8 @@ function formatAgo(iso: string | null | undefined, now: number): string {
 
 const STATE_ORDER: Record<CcAgentState, number> = { stuck: 0, working: 1, waiting: 2, done: 3 };
 const STATE_WORD: Record<CcAgentState, string> = { working: "Working", waiting: "Waiting", done: "Done", stuck: "Stuck" };
-const STATE_VARIANT: Record<CcAgentState, "default" | "secondary" | "outline" | "destructive"> = {
-  working: "default",
+const STATE_VARIANT: Record<CcAgentState, "secondary" | "outline" | "destructive"> = {
+  working: "outline",
   waiting: "secondary",
   done: "outline",
   stuck: "destructive",
@@ -50,10 +60,10 @@ function scrollToSection(id: string) {
 }
 
 function Tile({ label, value, target }: { label: string; value: number; target?: string }) {
-  const className = "min-h-[76px] rounded-lg border bg-card p-2 text-left";
+  const className = "flex min-h-[76px] flex-col justify-start rounded-lg border bg-card p-2 text-left";
   const body = (
     <>
-      <div className="text-2xl font-bold tabular-nums" style={{ color: value > 0 ? "var(--cc-accent, hsl(var(--primary)))" : undefined }}>
+      <div className="text-2xl font-bold tabular-nums" style={{ color: value > 0 ? ACCENT_TEXT : undefined }}>
         {value}
       </div>
       <div className="text-[11px] leading-tight text-muted-foreground">{label}</div>
@@ -77,7 +87,10 @@ function AgentsSection({ row, now }: { row: CcRow; now: number }) {
         <div key={`${agent.title}-${index}`} className="rounded-lg border bg-card p-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{agent.title}</span>
-            <Badge variant={STATE_VARIANT[agent.state]}>{STATE_WORD[agent.state]}</Badge>
+            {/* The site's own success color, not the brand's: a red brand must not make "Working" look like "Stuck". */}
+            <Badge variant={STATE_VARIANT[agent.state]} className={agent.state === "working" ? "border-success/40 bg-success/10 text-success" : undefined}>
+              {STATE_WORD[agent.state]}
+            </Badge>
             <Badge variant="outline">{agent.engine}</Badge>
           </div>
           <div className="mt-1 text-sm text-muted-foreground">
@@ -138,7 +151,7 @@ function RoomTiles({ rooms }: { rooms: CcRoom[] }) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {rooms.map((room) => (
-        <Link key={room.path} to={room.path} className="flex min-h-14 items-center rounded-lg border bg-card p-3 text-sm font-semibold">
+        <Link key={`${room.label}-${room.path}`} to={room.path} className="flex min-h-14 items-center rounded-lg border bg-card p-3 text-sm font-semibold">
           {room.label}
         </Link>
       ))}
@@ -159,6 +172,9 @@ export default function CommandCenterPage() {
     brandingMode: row?.brand?.brandingMode,
     overrides: { platformName: row?.brand?.platformName, shortName: row?.brand?.shortName || row?.brand?.platformName },
   });
+  // A white-label row with no name yet shows the plain title instead of the house brand resolveBrand() falls back to.
+  const unnamed = brand.brandingMode === "white_label" && !row?.brand?.shortName && !row?.brand?.platformName;
+  const title = unnamed ? "Command Center" : `${brand.shortName} Command Center`;
   const counts = row?.payload?.counts;
   // The published count is up to 5 minutes old; an answer given here counts at once.
   const waitingOnYou = row?.payload?.cards?.filter((card) => !row.answers?.[card.id]).length ?? counts?.waiting_on_you ?? 0;
@@ -170,7 +186,7 @@ export default function CommandCenterPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 p-4" style={{ "--cc-accent": row?.brand?.accent } as CSSProperties}>
       {demo && (
-        <div className="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm font-medium">Sample data</div>
+        <div className="rounded-md border px-3 py-2 text-sm font-medium" style={ACCENT_SURFACE}>Sample data</div>
       )}
 
       {isError && !row ? (
@@ -183,15 +199,15 @@ export default function CommandCenterPage() {
           </CardContent>
         </Card>
       ) : isLoading ? (
-        <div className="space-y-3" aria-busy="true">
-          <div className="h-16 animate-pulse rounded-lg bg-muted" />
+        <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading">
+          <div className="h-7 w-3/5 motion-safe:animate-pulse rounded-lg bg-muted" />
           <div className="grid grid-cols-4 gap-2">
-            <div className="h-[76px] animate-pulse rounded-lg bg-muted" />
-            <div className="h-[76px] animate-pulse rounded-lg bg-muted" />
-            <div className="h-[76px] animate-pulse rounded-lg bg-muted" />
-            <div className="h-[76px] animate-pulse rounded-lg bg-muted" />
+            <div className="h-[76px] motion-safe:animate-pulse rounded-lg bg-muted" />
+            <div className="h-[76px] motion-safe:animate-pulse rounded-lg bg-muted" />
+            <div className="h-[76px] motion-safe:animate-pulse rounded-lg bg-muted" />
+            <div className="h-[76px] motion-safe:animate-pulse rounded-lg bg-muted" />
           </div>
-          <div className="h-24 animate-pulse rounded-lg bg-muted" />
+          <div className="h-24 motion-safe:animate-pulse rounded-lg bg-muted" />
         </div>
       ) : !row ? (
         <Card>
@@ -199,8 +215,8 @@ export default function CommandCenterPage() {
         </Card>
       ) : (
         <>
-          <header className="flex items-baseline justify-between gap-2">
-            <h1 className="text-xl font-bold">{brand.shortName} Command Center</h1>
+          <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h1 className="!text-2xl font-bold">{title}</h1>
             {stale ? (
               <span className="text-sm text-amber-600 dark:text-amber-400">Not updating: last update {formatAgo(row.updated_at, now)}</span>
             ) : (

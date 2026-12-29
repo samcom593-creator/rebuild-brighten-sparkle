@@ -37,7 +37,7 @@ describe("CommandCenterPage", () => {
     renderPage("/dashboard/command-center?demo=1");
     expect(await screen.findByText("Summit Command Center")).toBeInTheDocument();
     expect(screen.getByText("Sample data")).toBeInTheDocument();
-    expect(screen.getByText("Media agency: grade version 17")).toBeInTheDocument();
+    expect(screen.getByText("Newsletter: spring issue")).toBeInTheDocument();
     expect(screen.getAllByText("Working")).toHaveLength(2);
     expect(screen.getByRole("button", { name: /Working now/ })).toHaveTextContent("2");
     expect(rpc).not.toHaveBeenCalled();

@@ -9,7 +9,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { looseSupabase } from "@/lib/looseSupabase";
-import { cleanEmail, cleanUsPhone, formatUsPhone, peopleSearchLinks, phoneProblem } from "@/lib/leadContact";
+import { cleanEmail, cleanUsPhone, peopleSearchLinks, phoneProblem } from "@/lib/leadContact";
+import { formatPhoneDisplay } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 export type ContactFixLead = {
@@ -116,7 +117,7 @@ export function LeadContactFix({ lead, onSaved, large = false }: {
               onChange={(e) => setPhone(e.target.value)} placeholder="(615) 234-5678" className={cn("max-w-[14rem]", large && "h-11 text-base")}
               aria-invalid={!!phoneHint} aria-describedby={`fix-phone-hint-${lead.item_id}`} />
             <Button type="submit" size={size} disabled={!cleanPhone || save.isPending} data-testid="contact-fix-phone-save">
-              {save.isPending ? "Saving…" : cleanPhone ? `Save ${formatUsPhone(cleanPhone)}` : "Save number"}
+              {save.isPending ? "Saving…" : cleanPhone ? `Save ${formatPhoneDisplay(cleanPhone)}` : "Save number"}
             </Button>
           </div>
           <p id={`fix-phone-hint-${lead.item_id}`} className={cn("text-xs", phoneHint ? "text-rose-600 dark:text-rose-300" : "text-muted-foreground")} role={phoneHint ? "alert" : undefined}>

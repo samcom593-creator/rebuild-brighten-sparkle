@@ -29,10 +29,6 @@ export function phoneProblem(raw: string | null | undefined): string | null {
   return cleanUsPhone(d) ? null : "That is not a working US number. Check the digits.";
 }
 
-export function formatUsPhone(d: string): string {
-  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d;
-}
-
 /** A plain email check: something@domain.tld, no spaces, at most 254 characters. Returns it lowercased. */
 export function cleanEmail(raw: string | null | undefined): string | null {
   const e = (raw ?? "").trim().toLowerCase();

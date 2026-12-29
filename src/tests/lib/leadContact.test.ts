@@ -2,7 +2,8 @@
 // my_lead_update_contact applies the same phone rules; these keep the card from offering Save on a number the
 // server would refuse.
 import { describe, expect, it } from "vitest";
-import { cleanEmail, cleanUsPhone, formatUsPhone, peopleSearchLinks, phoneProblem } from "@/lib/leadContact";
+import { cleanEmail, cleanUsPhone, peopleSearchLinks, phoneProblem } from "@/lib/leadContact";
+import { formatPhoneDisplay } from "@/lib/phone";
 
 describe("cleanUsPhone", () => {
   it("keeps ten real digits and drops a leading 1", () => {
@@ -31,7 +32,7 @@ describe("phoneProblem", () => {
   });
 });
 
-describe("cleanEmail and formatUsPhone", () => {
+describe("cleanEmail and the shared phone display", () => {
   it("lowercases a real email and refuses a broken one", () => {
     expect(cleanEmail(" Jane.Doe@Example.COM ")).toBe("jane.doe@example.com");
     expect(cleanEmail("foo@bar")).toBeNull();
@@ -39,7 +40,7 @@ describe("cleanEmail and formatUsPhone", () => {
     expect(cleanEmail("no spaces@x.com")).toBeNull();
   });
   it("formats ten digits for the Save button", () => {
-    expect(formatUsPhone("6152345678")).toBe("(615) 234-5678");
+    expect(formatPhoneDisplay("6152345678")).toBe("(615) 234-5678");
   });
 });
 

@@ -3,13 +3,14 @@
 // is stuck. Everything on screen comes from the row's brand and payload; the
 // screen's code never knows whose it is.
 import { useMemo, type CSSProperties } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { DecisionCard } from "@/components/command-center/DecisionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { resolveBrand } from "@/config/brand";
 import { useCommandCenter } from "@/hooks/command-center/useCommandCenter";
-import type { CcAgent, CcAgentState, CcModule, CcRow } from "@/lib/command-center/types";
+import type { CcAgent, CcAgentState, CcModule, CcRoom, CcRow, CcShipped } from "@/lib/command-center/types";
 
 const STALE_AFTER_MS = 20 * 60_000;
 
@@ -88,11 +89,68 @@ function AgentsSection({ row, now }: { row: CcRow; now: number }) {
   );
 }
 
+// "2026-12-28" is a calendar day, not an instant: read it as local so it never slips to the day before.
+function formatDay(when: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(when);
+  if (!parts) return when;
+  return new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function DecisionsSection({ row, onAnswer }: { row: CcRow; onAnswer: (cardId: string, answer: string) => Promise<void> }) {
+  const cards = row.payload?.cards ?? [];
+  if (cards.length === 0) return <p className="text-sm text-muted-foreground">Nothing is waiting on you.</p>;
+  return (
+    <div className="space-y-2">
+      {cards.map((card) => (
+        <DecisionCard key={card.id} card={card} answer={row.answers?.[card.id]} canAnswer={row.can_answer} onAnswer={onAnswer} />
+      ))}
+    </div>
+  );
+}
+
+function ShippedSection({ items }: { items: CcShipped[] }) {
+  const newest = [...items].sort((a, b) => b.when.localeCompare(a.when));
+  if (newest.length === 0) return <p className="text-sm text-muted-foreground">Nothing shipped yet.</p>;
+  return (
+    <ul className="divide-y rounded-lg border bg-card">
+      {newest.map((item, index) => (
+        <li key={`${item.when}-${item.title}-${index}`} className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
+          <span className="w-12 shrink-0 text-muted-foreground tabular-nums">{formatDay(item.when)}</span>
+          <span className="min-w-0 flex-1 break-words">{item.title}</span>
+          {item.proof_url?.startsWith("https://") && (
+            <a
+              href={item.proof_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Proof: ${item.title}`}
+              className="inline-flex min-h-11 shrink-0 items-center font-medium underline underline-offset-4"
+            >
+              Proof
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RoomTiles({ rooms }: { rooms: CcRoom[] }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {rooms.map((room) => (
+        <Link key={room.path} to={room.path} className="flex min-h-14 items-center rounded-lg border bg-card p-3 text-sm font-semibold">
+          {room.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export default function CommandCenterPage() {
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const demo = searchParams.get("demo") === "1";
-  const { data: row, isLoading, isError, refetch } = useCommandCenter(slug, demo);
+  const { data: row, isLoading, isError, refetch, answer } = useCommandCenter(slug, demo);
   const now = Date.now();
   const has = (module: CcModule) => Boolean(row && row.modules.includes(module));
 
@@ -102,6 +160,10 @@ export default function CommandCenterPage() {
     overrides: { platformName: row?.brand?.platformName, shortName: row?.brand?.shortName || row?.brand?.platformName },
   });
   const counts = row?.payload?.counts;
+  // The published count is up to 5 minutes old; an answer given here counts at once.
+  const waitingOnYou = row?.payload?.cards?.filter((card) => !row.answers?.[card.id]).length ?? counts?.waiting_on_you ?? 0;
+  // Rooms are this site's own pages, never an outside address.
+  const rooms = (row?.payload?.rooms ?? []).filter((room) => /^\/(?!\/)/.test(room.path));
 
   const stale = Boolean(row && now - new Date(row.updated_at).getTime() > STALE_AFTER_MS);
 
@@ -148,15 +210,36 @@ export default function CommandCenterPage() {
 
           <div className="grid grid-cols-4 gap-2">
             <Tile label="Working now" value={counts?.working ?? 0} target={has("agents") ? "cc-agents" : undefined} />
-            <Tile label="Waiting on you" value={counts?.waiting_on_you ?? 0} target={has("decisions") ? "cc-decisions" : undefined} />
+            <Tile label="Waiting on you" value={waitingOnYou} target={has("decisions") ? "cc-decisions" : undefined} />
             <Tile label="Shipped today" value={counts?.shipped_today ?? 0} target={has("shipped") ? "cc-shipped" : undefined} />
             <Tile label="Stuck" value={counts?.stuck ?? 0} target={has("agents") ? "cc-agents" : undefined} />
           </div>
+
+          {has("decisions") && (
+            <section id="cc-decisions" className="space-y-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Waiting on you</h2>
+              <DecisionsSection row={row} onAnswer={answer} />
+            </section>
+          )}
 
           {has("agents") && (
             <section id="cc-agents" className="space-y-2">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Agents</h2>
               <AgentsSection row={row} now={now} />
+            </section>
+          )}
+
+          {has("shipped") && (
+            <section id="cc-shipped" className="space-y-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Shipped</h2>
+              <ShippedSection items={row.payload?.shipped ?? []} />
+            </section>
+          )}
+
+          {has("rooms") && rooms.length > 0 && (
+            <section id="cc-rooms" className="space-y-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Rooms</h2>
+              <RoomTiles rooms={rooms} />
             </section>
           )}
         </>

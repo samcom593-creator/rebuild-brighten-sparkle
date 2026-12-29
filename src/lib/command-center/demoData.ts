@@ -2,6 +2,11 @@
 // made-up brand, with no database read. This is what an owner shows a leader.
 import type { CcRow } from "./types";
 
+const daysAgo = (days: number) => {
+  const day = new Date();
+  day.setDate(day.getDate() - days);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+};
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 export const demoRow: CcRow = {
@@ -12,7 +17,7 @@ export const demoRow: CcRow = {
     accent: "#4f46e5",
     brandingMode: "white_label",
   },
-  modules: ["decisions", "agents", "shipped"],
+  modules: ["decisions", "agents", "shipped", "rooms"],
   payload: {
     generated_at: minutesAgo(3),
     counts: { working: 2, waiting_on_you: 1, shipped_today: 2, stuck: 1 },
@@ -36,8 +41,8 @@ export const demoRow: CcRow = {
       { title: "Database links refresh", state: "done", engine: "Local model", progress: "Live links verified", updated_at: minutesAgo(95) },
     ],
     shipped: [
-      { title: "Retention fixes live", when: "Today", proof_url: null },
-      { title: "Help desk answers", when: "Yesterday", proof_url: null },
+      { title: "Retention fixes live", when: daysAgo(0), proof_url: null },
+      { title: "Help desk answers", when: daysAgo(1), proof_url: null },
     ],
     rooms: [{ label: "Recruiting", path: "/dashboard/admin" }],
   },

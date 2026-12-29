@@ -8,7 +8,7 @@ export type ManagerProductionRow = Pick<Tables<"v_production_canonical">,
 export type PlaqueFact = Pick<Tables<"plaque_awards">, "id" | "agent_id" | "milestone_type" | "amount" | "awarded_at">;
 
 /** Fully read each bounded page; an error never becomes a partial headline total. */
-async function completeRows<T>(load: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, key: (row: T) => string | null): Promise<T[]> {
+export async function completeRows<T>(load: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>, key: (row: T) => string | null): Promise<T[]> {
   const rows: T[] = [];
   const seen = new Set<string>();
   for (let from = 0; from < 50_000; from += PAGE_SIZE) {

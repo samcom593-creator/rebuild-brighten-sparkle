@@ -1285,7 +1285,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               </div>
               <p className="mt-2 text-xs text-muted-foreground">Approval applies only to the exact reviewed draft. Changes are checked again before posting.</p>
             </aside>}
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+            {/* relative: keeps the dropdowns' hidden native selects inside this scroll area, so the form cannot be pushed off screen */}
+            <div className="relative min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
               {user?.id && !initialClient && !initialDeal && ownAgent.data?.id === selectedAgentId && <PendingSharedDeals userId={user.id} onPosted={() => setOpen(false)} />}
               {recovering && <p className="text-sm text-muted-foreground">Recovering saved draft…</p>}
               {recovered && !recovering && (

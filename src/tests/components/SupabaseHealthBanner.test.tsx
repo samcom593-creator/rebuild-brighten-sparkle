@@ -254,6 +254,41 @@ describe("SupabaseHealthBanner — down state", () => {
   });
 });
 
+describe("SupabaseHealthBanner — a refusal is an answer", () => {
+  const refused = { code: "42501", message: "Your application is awaiting team access." };
+
+  it("shows a waiting applicant nothing, however often the read is refused", async () => {
+    vi.mocked(supabase.from).mockReturnValue(buildProbeChain({ error: refused }, 0) as never);
+    const { container } = renderBanner();
+    await runInitialProbe();
+    expect(container.firstChild).toBeNull();
+    await runSecondProbe();
+    await runSecondProbe();
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("clears a real outage once the database answers with a refusal", async () => {
+    vi.mocked(supabase.from).mockReturnValue(buildProbeChainRejected(0) as never);
+    const { container } = renderBanner();
+    await runInitialProbe();
+    await runSecondProbe();
+    expect(screen.getByText(/data connection down/i)).toBeInTheDocument();
+    vi.mocked(supabase.from).mockReturnValue(buildProbeChain({ error: refused }, 0) as never);
+    await runSecondProbe();
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("still reports an outage for an error that is not a refusal", async () => {
+    vi.mocked(supabase.from).mockReturnValue(
+      buildProbeChain({ error: { code: "57P03", message: "the database system is not accepting connections" } }, 0) as never
+    );
+    renderBanner();
+    await runInitialProbe();
+    await runSecondProbe();
+    expect(screen.getByText(/data connection down/i)).toBeInTheDocument();
+  });
+});
+
 describe("SupabaseHealthBanner — dismiss", () => {
   it("dismiss button removes the banner", async () => {
     vi.mocked(supabase.from).mockReturnValue(

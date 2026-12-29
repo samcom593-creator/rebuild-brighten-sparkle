@@ -217,6 +217,27 @@ describe("Slack delivery lease + interview no-show (20260826053000)", () => {
       .toContain('event_type: "free_leads.weekly_summary"');
   });
 
+  it("team rooms never see staff details, a $0 sale or a no-sales line", () => {
+    const hire = { agentName: "Daniel Bridges", agentCode: "GX1", managerName: "Samuel James", licenseStatus: "unlicensed" };
+    for (const room of [undefined, "general_licensed", "general_unlicensed", "something_new"]) {
+      const post = renderSlackEventText("agent.hired", hire, room)!;
+      expect(post).toContain("Daniel Bridges");
+      expect(post).not.toMatch(/Samuel|unlicensed|GX1|http|contracting/i);
+    }
+    const staff = renderSlackEventText("agent.hired", hire, "recruiting_growth")!;
+    for (const part of ["Samuel James", "unlicensed", "start contracting", "open profile"]) expect(staff).toContain(part);
+    for (const annualPremium of [undefined, null, 0, "x"]) {
+      expect(renderSlackEventText("production.first_deal", { agentFirstName: "Ana", annualPremium })).not.toContain("$");
+      expect(renderSlackEventText("deal.posted", { agentName: "Ana", annualPremium })).not.toContain("$");
+      expect(renderSlackEventText("deal.posted", { agentName: "Ana", annualPremium, firstOfDay: true })).not.toContain("$");
+    }
+    expect(renderSlackEventText("deal.posted", { agentName: "Ana", annualPremium: 1200 })).toContain("*Ana* — $1,200");
+    const empty = renderSlackEventText("leaderboard.weekly", { entries: [], teamAP: 0, agentCount: 0 })!;
+    expect(empty).not.toMatch(/no posted|\b0 agents/i);
+    const migration = source("supabase/migrations/20261228181500_bounty_reversal_staff_room.sql");
+    expect(migration).toContain("'manager_ops'");
+  });
+
   it("WP7 celebrations carry a first name and dollars only, never client data", () => {
     for (const eventType of ["production.first_deal", "production.mtd_milestone", "leaderboard.weekly"]) {
       expect(SLACK_TEMPLATED_EVENT_TYPES).toContain(eventType);

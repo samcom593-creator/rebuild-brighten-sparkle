@@ -131,6 +131,9 @@ function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: st
     // The policy they already own is client information; the pack it came from is not.
     const carrier = ["Readymode reported sale", "POS pack", "Policy info on file"].includes(posSource) ? null : posSource;
     const age = POS_POLICY_AGE_OPTIONS.find((option) => option.value === (l.attrs?.pos_policy_age ?? "unknown"));
+    // One policy-start chip for a policyholder: the generic "Policy <date>" chip above would repeat it.
+    const generic = chips.findIndex((c) => c.key === "policy-date");
+    if (generic >= 0) chips.splice(generic, 1);
     chips.unshift({ key: "existing-policy", label: carrier ? `Reported policy · ${carrier}` : "Policy ownership reported", cls: CHIP_TONE.type });
     if (age && age.value !== "unknown") chips.splice(1, 0, { key: "policy-age", label: `Policy ${age.label.toLowerCase()}`, cls: CHIP_TONE.fact });
     const usd = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value > 0
@@ -143,7 +146,9 @@ function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: st
       { key: "policy-premium", label: premium ? `${premium}/mo` : "Monthly premium not on file", cls: CHIP_TONE[premium ? "fact" : "warn"] },
       ...(annual ? [{ key: "policy-annual", label: `${annual}/yr`, cls: CHIP_TONE.fact }] : []),
       ...(typeof l.attrs?.policy_product === "string" && l.attrs.policy_product.trim() ? [{ key: "policy-product", label: l.attrs.policy_product, cls: CHIP_TONE.fact }] : []),
-      ...(typeof l.attrs?.policy_date === "string" ? [{ key: "policy-date", label: `Policy date ${l.attrs.policy_date}`, cls: CHIP_TONE.fact }] : []));
+      ...(typeof l.attrs?.policy_number === "string" && l.attrs.policy_number.trim() ? [{ key: "policy-number", label: `Policy # ${l.attrs.policy_number.trim()}`, cls: CHIP_TONE.fact }] : []),
+      ...(typeof l.attrs?.policy_date === "string" ? [{ key: "policy-date", label: `Policy start ${prettyVal("policy_date", l.attrs.policy_date)}`, cls: CHIP_TONE.fact }] : []),
+      ...(typeof l.attrs?.policy_standing === "string" && l.attrs.policy_standing.trim() ? [{ key: "policy-standing", label: `Status ${l.attrs.policy_standing.trim()}`, cls: CHIP_TONE.fact }] : []));
   }
   return chips;
 }

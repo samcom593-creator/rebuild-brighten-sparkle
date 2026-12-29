@@ -423,6 +423,22 @@ describe("My Leads work list", () => {
     await waitFor(() => expect(rowNames()[0]).toBe("Lead1"));
   });
 
+  it("says what the picked time is for the client and refuses the middle of their night", async () => {
+    db.leads = [lead(1), lead(2, { state: "TX" })];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    fireEvent.click(screen.getByRole("button", { name: "Open Lead2 Test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Appointment" }));
+    const picker = screen.getByLabelText("Appointment date and time (your local time)");
+    const local = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+    fireEvent.change(picker, { target: { value: local("2026-11-29T07:46:00Z") } }); // 1:46 AM in Texas
+    expect(screen.getByRole("alert")).toHaveTextContent("That is 1:46 AM for them. Check AM or PM.");
+    expect(screen.getByRole("button", { name: "Save appointment" })).toBeDisabled();
+    fireEvent.change(picker, { target: { value: local("2026-11-29T19:46:00Z") } });
+    expect(screen.getByTestId("client-call-time")).toHaveTextContent("1:46 PM for them");
+    expect(screen.getByRole("button", { name: "Save appointment" })).toBeEnabled();
+  });
+
   it("schedules a callback before moving to the next lead across a page boundary", async () => {
     db.leads = Array.from({ length: 30 }, (_, i) => lead(i + 1));
     renderPage();

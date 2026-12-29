@@ -1,3 +1,4 @@
+// intentionally-orphan: superseded by /dashboard/active-policy-owners (#485); /dashboard/easy-resells now redirects there. Kept for the resell-evidence unit tests and deep-link reuse.
 // Easy Resells (2026-10-16) — one short list of the people easiest to resell.
 // Sam: "all pages overwhelming so much info to crawl, hard to prioritize easy resells like everyone
 // under vantage ... showing easy as possible to resell". Sold Calls, Book Flips and Book of Business

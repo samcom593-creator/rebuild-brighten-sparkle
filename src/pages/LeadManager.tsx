@@ -407,6 +407,7 @@ const LEAD_VIEWS = [
 ] as const;
 
 export default function LeadManager() {
+  const { allowed: owner } = useSamPrivateAccess();
   const { isAdmin } = useAuth();
   const [params] = useSearchParams();
   const requestedView = params.get("view");
@@ -416,7 +417,11 @@ export default function LeadManager() {
 
   return (
     <div className="lm-workspace mx-auto max-w-6xl space-y-4 p-2 sm:p-4">
-      <PageHeader title="Lead Manager" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PageHeader title="Lead Manager" />
+        <div className="flex flex-wrap gap-2">{isAdmin && <Button asChild><Link to="/dashboard/consumer-import">Import leads</Link></Button>}
+          {owner && <Button asChild variant="outline"><Link to="/dashboard/active-policy-owners">Active Policy Owners</Link></Button>}</div>
+      </div>
       <nav aria-label="Lead Manager views" className="lm-view-nav lm-view-nav--primary">
         {views.map(({ value, label }) => (
           <Link key={value} to={value === "assign" ? LEAD_MANAGER_PATH : `${LEAD_MANAGER_PATH}?view=${value}`}

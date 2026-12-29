@@ -1,3 +1,4 @@
+import { PolicyMentor } from "@/components/leads/PolicyMentor";
 import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { ClientAge } from "@/components/ClientAge";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
@@ -909,6 +910,7 @@ export default function MyLeads() {
                             <CallCenterVoiceRecorder key={l.item_id} {...recorderProps(l.item_id)} className="rounded-lg border border-border/60 p-3" />
                           )}
                         </div>
+                        {assignedPosSource(l) && isOpenLead(l.status) && !heldReason(l) && <PolicyMentor key={l.item_id} age={l.age} state={l.state} />}
                         {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} context={l.attrs} onSaved={countResultSave} />}
                         </div>
                         )}
@@ -963,6 +965,7 @@ export default function MyLeads() {
                       {dialControl(cur, true)}
                       <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="lg" className="h-12 w-full sm:w-auto" />
                     </div>
+                    {assignedPosSource(cur) && isOpenLead(cur.status) && !heldReason(cur) && <PolicyMentor key={cur.item_id} age={cur.age} state={cur.state} />}
                     {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
                     <LeadContactFix key={cur.item_id} lead={cur} large onSaved={(result) => contactSaved(cur, result, true)} />
                     {cur.attrs?.readymode_number === true && (

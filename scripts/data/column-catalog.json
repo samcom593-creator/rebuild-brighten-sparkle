@@ -175,6 +175,15 @@
       "earned_at",
       "id"
     ],
+    "agent_advice_clips": [
+      "agent_id",
+      "audio_url",
+      "created_at",
+      "id",
+      "quote",
+      "said_on",
+      "source"
+    ],
     "agent_attendance": [
       "agent_id",
       "attendance_date",
@@ -194,6 +203,7 @@
       "acted_by",
       "agent_id",
       "attendance_date",
+      "attendance_type",
       "from_status",
       "id",
       "note",
@@ -341,6 +351,33 @@
       "title",
       "updated_at",
       "uploaded_by"
+    ],
+    "agent_ethos_contract_status": [
+      "agent_id",
+      "agent_npn",
+      "alerted_at",
+      "checked_at",
+      "deals_60d",
+      "deals_total",
+      "ethos_deals_60d",
+      "flagged_since",
+      "in_ethos_hierarchy",
+      "is_deactivated",
+      "last_deal_on",
+      "manager_emailed_at",
+      "matched_by",
+      "sheet_name",
+      "sheet_npn",
+      "sheet_row",
+      "sheet_tab",
+      "state"
+    ],
+    "agent_ethos_contract_waivers": [
+      "agent_id",
+      "created_at",
+      "created_by",
+      "reason",
+      "until"
     ],
     "agent_goals": [
       "agent_id",
@@ -494,6 +531,14 @@
       "personal_monthly_alp",
       "personal_monthly_estimate"
     ],
+    "agent_spotlights": [
+      "agent_id",
+      "clip_id",
+      "created_at",
+      "delivered",
+      "spotlight_date",
+      "stats"
+    ],
     "agent_stage": [
       "agent_id",
       "set_at",
@@ -535,6 +580,15 @@
       "start_outcome_note",
       "start_outcome_on",
       "updated_at"
+    ],
+    "agent_state_replies": [
+      "agent_id",
+      "channel",
+      "id",
+      "message_ref",
+      "raw_excerpt",
+      "received_at",
+      "states"
     ],
     "agent_status_changes": [
       "agent_id",
@@ -1397,6 +1451,17 @@
       "user_agent",
       "user_id"
     ],
+    "analytics_events_2027_02": [
+      "created_at",
+      "event_category",
+      "event_name",
+      "id",
+      "properties",
+      "session_id",
+      "url",
+      "user_agent",
+      "user_id"
+    ],
     "analytics_events_default": [
       "created_at",
       "event_category",
@@ -1643,6 +1708,16 @@
       "test_date",
       "test_scheduled"
     ],
+    "applicant_faq": [
+      "active",
+      "answer",
+      "escalate",
+      "id",
+      "keywords",
+      "question",
+      "sort",
+      "updated_at"
+    ],
     "applicant_login_queue": [
       "action_link",
       "application_id",
@@ -1655,6 +1730,17 @@
       "magic_link_req",
       "processed_at",
       "status"
+    ],
+    "applicant_questions": [
+      "answer",
+      "application_id",
+      "created_at",
+      "escalated_at",
+      "id",
+      "model",
+      "needs_human",
+      "question",
+      "stage_key"
     ],
     "applicant_stage_moves": [
       "application_id",
@@ -2048,6 +2134,20 @@
       "request_id",
       "user_agent"
     ],
+    "audit_log_2027_02": [
+      "action",
+      "actor_role",
+      "actor_user_id",
+      "after_data",
+      "before_data",
+      "created_at",
+      "entity_id",
+      "entity_type",
+      "id",
+      "ip_address",
+      "request_id",
+      "user_agent"
+    ],
     "audit_log_default": [
       "action",
       "actor_role",
@@ -2239,6 +2339,53 @@
       "note",
       "user_id"
     ],
+    "book_repost_flip_source": [
+      "age_years",
+      "agent_gone",
+      "agent_group",
+      "agent_id",
+      "agent_name",
+      "agent_status",
+      "annual_premium",
+      "attempts",
+      "best_time_to_call",
+      "book_rows",
+      "book_status",
+      "callback_at",
+      "carrier",
+      "city",
+      "client_first_name",
+      "client_key",
+      "client_last_name",
+      "client_name",
+      "client_timezone",
+      "clients_on_number",
+      "do_not_call",
+      "dob",
+      "effective_date",
+      "face_amount",
+      "flip_key",
+      "flip_status",
+      "flip_updated_at",
+      "imported_at",
+      "is_book_active",
+      "is_dead",
+      "last_contact_at",
+      "monthly_premium",
+      "months_in_force",
+      "notes",
+      "phone",
+      "phone_source",
+      "policy_number",
+      "posted_date",
+      "product",
+      "resold_annual_premium",
+      "resold_carrier",
+      "resold_deal_id",
+      "resold_policy_number",
+      "state",
+      "status_group"
+    ],
     "bot_alerts": [
       "action_link",
       "body",
@@ -2342,6 +2489,26 @@
       "updated_at",
       "weekly_target"
     ],
+    "cached_book_lead_candidates": [
+      "age",
+      "already_sold",
+      "current_client",
+      "email",
+      "first_name",
+      "flags",
+      "in_bundle",
+      "last_name",
+      "lead_age_days",
+      "lead_id",
+      "needs_review",
+      "phone10",
+      "source",
+      "state",
+      "tags",
+      "tier",
+      "true_dnc",
+      "under_9mo"
+    ],
     "calendar_events": [
       "created_at",
       "ends_at",
@@ -2371,6 +2538,7 @@
       "created_at",
       "granted_by",
       "note",
+      "review_team_recordings",
       "user_id"
     ],
     "call_activity": [
@@ -2556,6 +2724,8 @@
       "external_id",
       "face_amount",
       "first_seen_on",
+      "insured_age",
+      "insured_age_on",
       "issued_on",
       "last_seen_on",
       "lost_on",
@@ -2594,6 +2764,21 @@
       "policy_key",
       "to_bucket",
       "to_raw"
+    ],
+    "carrier_coverage_daily": [
+      "agents",
+      "counted_twice",
+      "counted_twice_ap",
+      "created_at",
+      "missing",
+      "missing_ap",
+      "no_feed",
+      "on_file",
+      "other_code",
+      "posted",
+      "snapshot_on",
+      "updated_at",
+      "window_days"
     ],
     "carrier_hierarchy_exemptions": [
       "carrier",
@@ -2917,6 +3102,39 @@
       "updated_at",
       "updated_by"
     ],
+    "client_service_bookings": [
+      "canceled_at",
+      "case_id",
+      "event_type_uri",
+      "event_uri",
+      "invitee_uri",
+      "no_show",
+      "old_invitee_uri",
+      "scheduled_at",
+      "updated_at"
+    ],
+    "client_service_cases": [
+      "book_invitation",
+      "callback_requested_at",
+      "created_at",
+      "deal_id",
+      "due_at",
+      "email",
+      "evidence",
+      "evidence_at",
+      "first_name",
+      "id",
+      "intent",
+      "owner_user_id",
+      "phone",
+      "preferred_callback",
+      "reason",
+      "request_key",
+      "source",
+      "state",
+      "status",
+      "updated_at"
+    ],
     "codex_blockers": [
       "blocker",
       "created_at",
@@ -2925,6 +3143,25 @@
       "resolved_at",
       "run_id",
       "section"
+    ],
+    "combined_contract_archive": [
+      "agent_name",
+      "contract_id",
+      "observed_on",
+      "status",
+      "upline",
+      "writing_code"
+    ],
+    "combined_policy_archive": [
+      "details",
+      "effective_date",
+      "insured",
+      "observed_on",
+      "policy_number",
+      "product",
+      "source",
+      "status",
+      "writing_agent"
     ],
     "commission_audit_log": [
       "agent_id",
@@ -3973,6 +4210,18 @@
       "position",
       "relationship"
     ],
+    "deal_comp_splits": [
+      "auto_matched_on",
+      "auto_shared_at",
+      "deal_id",
+      "partner_agent_id",
+      "partner_initiated",
+      "partner_posted_at",
+      "partner_proposed_share_percent",
+      "posting_agent_id",
+      "posting_share_percent",
+      "used_partner_portal"
+    ],
     "deal_coverage_post_permits": [
       "agent_id",
       "idempotency_key",
@@ -4022,6 +4271,40 @@
       "outcome",
       "policy_grade",
       "returned_at"
+    ],
+    "deal_pending_policies": [
+      "deal_id",
+      "lead_id",
+      "pending_since",
+      "release_at",
+      "released_at",
+      "resolved_at",
+      "retry_after"
+    ],
+    "deal_pipeline_attribution": [
+      "campaign",
+      "category",
+      "client_id",
+      "deal_id",
+      "lead_file",
+      "lead_item_id",
+      "linked_at"
+    ],
+    "deal_policy_number_merges": [
+      "carrier",
+      "created_at",
+      "deal_id",
+      "detail",
+      "id",
+      "new_number",
+      "old_number",
+      "outcome",
+      "policy_key",
+      "updated_at"
+    ],
+    "deal_split_declined_claims": [
+      "deal_id",
+      "partner_agent_id"
     ],
     "deal_status_history": [
       "actor_id",
@@ -4075,6 +4358,7 @@
       "close_date",
       "commission_cents",
       "community_caption",
+      "contract_writer_agent_id",
       "correlation_id",
       "created_at",
       "draft_day",
@@ -4137,6 +4421,153 @@
       "provider_message_id",
       "started_at",
       "status"
+    ],
+    "dialer_agent_logins": [
+      "access_sent_at",
+      "active",
+      "campaigns",
+      "created_at",
+      "dialer_pass",
+      "dialer_user",
+      "galaxy_phone_fail_reason",
+      "galaxy_phone_failed_at",
+      "galaxy_phone_live",
+      "galaxy_phone_wanted",
+      "note",
+      "off_reason",
+      "owner_switch",
+      "phone_ext",
+      "phone_secret",
+      "rules_reset_at",
+      "states_by_owner",
+      "types_by_owner",
+      "updated_at",
+      "user_id",
+      "waived_week"
+    ],
+    "dialer_agent_state": [
+      "alert",
+      "alert_at",
+      "call_started_at",
+      "dialer_user",
+      "event",
+      "event_counter",
+      "lead",
+      "lead_id",
+      "session_started_at",
+      "status",
+      "status_at",
+      "updated_at",
+      "wrap_next"
+    ],
+    "dialer_call_first": [
+      "created_at",
+      "dialer_user",
+      "done_at",
+      "done_how",
+      "due_at",
+      "first_name",
+      "id",
+      "kind",
+      "lead_id",
+      "phone10",
+      "reason",
+      "state"
+    ],
+    "dialer_call_log": [
+      "call_id",
+      "campaign",
+      "created_at",
+      "dialer_user",
+      "first_name",
+      "id",
+      "last_name",
+      "lead_id",
+      "list_id",
+      "phone",
+      "raw",
+      "review_user_id",
+      "state",
+      "status",
+      "talk_seconds",
+      "vendor_lead_code"
+    ],
+    "dialer_campaign_switches": [
+      "applied_at",
+      "campaign_id",
+      "set_at",
+      "set_by",
+      "wanted"
+    ],
+    "dialer_floor_snapshot": [
+      "data",
+      "id",
+      "taken_at"
+    ],
+    "dialer_issue_reports": [
+      "agent_name",
+      "body",
+      "created_at",
+      "dialer_user",
+      "id",
+      "posted_at",
+      "user_id"
+    ],
+    "dialer_listen_phones": [
+      "created_at",
+      "ext",
+      "secret",
+      "user_id"
+    ],
+    "dialer_merge_asks": [
+      "answered_at",
+      "created_at",
+      "from_name",
+      "from_user",
+      "id",
+      "lead_first",
+      "lead_state",
+      "status",
+      "to_user"
+    ],
+    "dialer_policy_suppression_rows": [
+      "dead",
+      "nm",
+      "phone10",
+      "row_key",
+      "source_name",
+      "src",
+      "st",
+      "started"
+    ],
+    "dialer_pool": [
+      "counted_at",
+      "counts",
+      "id",
+      "live",
+      "updated_at"
+    ],
+    "dialer_queue_attempts": [
+      "attempt",
+      "lead_id",
+      "list_id",
+      "sampled_at",
+      "valid_until"
+    ],
+    "dialer_sale_dismissals": [
+      "call_log_id",
+      "created_at",
+      "reason",
+      "user_id"
+    ],
+    "dialer_supervise_log": [
+      "action",
+      "at",
+      "detail",
+      "dialer_user",
+      "id",
+      "ok",
+      "user_id"
     ],
     "dialer_weekly_payments": [
       "agent_id",
@@ -4432,6 +4863,40 @@
       "state",
       "verified_by"
     ],
+    "ethos_contract_sheet_rows": [
+      "agent_status",
+      "comp_level",
+      "email",
+      "first_name",
+      "last_name",
+      "npn",
+      "payment_tier",
+      "phone",
+      "row_no",
+      "sent_to_ethos",
+      "synced_at",
+      "tab",
+      "upline_npn"
+    ],
+    "ethos_contract_sheet_syncs": [
+      "error",
+      "id",
+      "needs_reparenting",
+      "new_agents",
+      "ok",
+      "ran_at",
+      "source"
+    ],
+    "ethos_deal_review_notes": [
+      "actor_id",
+      "created_at",
+      "deal_id",
+      "id",
+      "note",
+      "policy_key",
+      "reported_status",
+      "source"
+    ],
     "ethos_live_policies": [
       "amount",
       "chargeback_date",
@@ -4463,6 +4928,14 @@
       "pulled_at",
       "snapshot_on"
     ],
+    "ethos_policy_status_observations": [
+      "bucket",
+      "id",
+      "observed_on",
+      "policy_key",
+      "pre_status",
+      "raw_status"
+    ],
     "ethos_roster": [
       "advance",
       "comment",
@@ -4479,6 +4952,34 @@
       "source",
       "subagency",
       "synced_at",
+      "upline_npn"
+    ],
+    "ethos_sheet_notices": [
+      "agent_email",
+      "agent_resend_id",
+      "detected_at",
+      "id",
+      "kind",
+      "name",
+      "new_value",
+      "npn",
+      "old_value",
+      "sent_at",
+      "skipped_reason",
+      "upline_email",
+      "upline_name",
+      "upline_resend_id"
+    ],
+    "ethos_sheet_person_state": [
+      "comp_pct",
+      "email",
+      "in_hierarchy",
+      "name",
+      "npn",
+      "on_new_agents",
+      "on_reparenting",
+      "sent_to_ethos",
+      "updated_at",
       "upline_npn"
     ],
     "ethos_sheet_rows": [
@@ -4564,6 +5065,37 @@
       "request_id",
       "request_payload",
       "user_id"
+    ],
+    "galaxy_daily_checkins": [
+      "agent_id",
+      "ap_goal",
+      "created_at",
+      "day",
+      "hire_goal",
+      "referral_goal",
+      "updated_at",
+      "user_id"
+    ],
+    "galaxy_dialer_payments": [
+      "amount_cents",
+      "cashapp_name",
+      "claimed_at",
+      "decided_at",
+      "decided_by",
+      "id",
+      "notified_at",
+      "status",
+      "user_id",
+      "week_start"
+    ],
+    "galaxy_recruit_testimonials": [
+      "active",
+      "attribution",
+      "created_at",
+      "id",
+      "quote",
+      "sort",
+      "source_clip_id"
     ],
     "getting_started_progress": [
       "added_phone_number",
@@ -4784,6 +5316,11 @@
       "id",
       "note",
       "repaired_at"
+    ],
+    "idle_chargeback_entries": [
+      "phone10",
+      "row_key",
+      "source_name"
     ],
     "ig_comment_events": [
       "comment_id",
@@ -5217,6 +5754,38 @@
       "started_at",
       "status"
     ],
+    "keep_scoreboard_snapshots": [
+      "called_7d",
+      "cohort",
+      "desk_past_promise",
+      "desk_waiting_24h",
+      "desk_waiting_oldest_hours",
+      "ever_seen",
+      "first_deal",
+      "help_waiting_24h",
+      "help_waiting_oldest_hours",
+      "hires",
+      "in_slack",
+      "kept_14d",
+      "kept_14d_of",
+      "kept_30d",
+      "kept_30d_of",
+      "kept_7d",
+      "kept_7d_of",
+      "licensed",
+      "measured_at",
+      "open_help_hires",
+      "open_help_requests",
+      "present_14d",
+      "present_7d",
+      "seat_on",
+      "session_ever_seen",
+      "session_kept_14d",
+      "session_kept_30d",
+      "session_kept_7d",
+      "session_present_14d",
+      "snapshot_on"
+    ],
     "keyword_dm_log": [
       "account",
       "created_at",
@@ -5241,6 +5810,7 @@
       "title"
     ],
     "lead_agent_holds": [
+      "departure_confirmed",
       "held_at",
       "held_by",
       "id",
@@ -5329,12 +5899,29 @@
     ],
     "lead_payment_tracking": [
       "agent_id",
+      "amount",
+      "assigned_rep",
       "id",
+      "lead_type",
       "marked_at",
       "marked_by",
+      "notes",
       "paid",
+      "payer_name",
+      "payment_date",
+      "payment_method",
+      "payment_status",
       "tier",
+      "venmo_reference",
       "week_start"
+    ],
+    "lead_phone_reveals": [
+      "actor",
+      "grant_id",
+      "id",
+      "item_id",
+      "phone10",
+      "revealed_at"
     ],
     "lead_pool_snapshot_meta": [
       "duration_ms",
@@ -6389,6 +6976,58 @@
       "template_key",
       "updated_at"
     ],
+    "owner_license_expiry_alerts": [
+      "alerted_at",
+      "expires_on",
+      "stage",
+      "state"
+    ],
+    "owner_license_gap_alerts": [
+      "alerted_at",
+      "covered_at",
+      "first_seen_at",
+      "policies",
+      "state"
+    ],
+    "owner_priority_items": [
+      "agent_id",
+      "callback_application_id",
+      "callback_appointment_at",
+      "callback_source",
+      "callback_url",
+      "callback_verified",
+      "carrier",
+      "deal_id",
+      "detail",
+      "evidence_checked_at",
+      "happened_at",
+      "id",
+      "kind",
+      "note",
+      "outcome",
+      "phone",
+      "policy_number",
+      "resolved_at",
+      "source_key",
+      "subject",
+      "transcript_count",
+      "updated_at"
+    ],
+    "owner_sms_outbox": [
+      "attempt",
+      "available_at",
+      "item_id",
+      "last_error",
+      "provider_id"
+    ],
+    "owner_state_licenses": [
+      "expires_on",
+      "license_number",
+      "source",
+      "state",
+      "status",
+      "updated_at"
+    ],
     "owner_subscriptions": [
       "account_owner",
       "billing_frequency",
@@ -6542,6 +7181,34 @@
       "utm_term",
       "wbraid"
     ],
+    "pipeline_deal_shares": [
+      "client_id",
+      "id",
+      "recipient_agent_id",
+      "recipient_id",
+      "revoked_at",
+      "shared_by",
+      "updated_at"
+    ],
+    "pipeline_flip_referrals": [
+      "bonus_usd",
+      "client_id",
+      "deal_id",
+      "linked_at",
+      "matched_on",
+      "paid_out_at",
+      "paid_out_by",
+      "referrer_agent_id",
+      "writer_agent_id"
+    ],
+    "pipeline_lead_origins": [
+      "campaign",
+      "category",
+      "client_id",
+      "lead_file",
+      "lead_item_id",
+      "linked_at"
+    ],
     "pipeline_metrics": [
       "application_id",
       "created_at",
@@ -6549,6 +7216,93 @@
       "exited_at",
       "id",
       "stage"
+    ],
+    "pipeline_visible_clients": [
+      "agent_id",
+      "bank_account_type",
+      "bank_name",
+      "beneficiary_count",
+      "beneficiary_first_name",
+      "beneficiary_last_name",
+      "best_time_to_call",
+      "born_location",
+      "callback_date",
+      "callback_time",
+      "can_manage",
+      "city",
+      "client_health_score",
+      "client_timezone",
+      "communication_notes",
+      "created_at",
+      "date_of_birth",
+      "do_not_call",
+      "do_not_email",
+      "do_not_text",
+      "earned_income",
+      "email",
+      "employer_occupation",
+      "employment_status",
+      "external_source",
+      "face_amount",
+      "first_name",
+      "height",
+      "hostile_language_detected",
+      "id",
+      "insuracloud_pipeline_client_id",
+      "insurance_expense",
+      "is_smoker",
+      "jv_active",
+      "last_contact_date",
+      "last_name",
+      "lead_product_name",
+      "lead_vendor_name",
+      "legacy_estate",
+      "medical_notes",
+      "monthly_surplus",
+      "mortgage_payment",
+      "needs_analysis_completed_at",
+      "next_action_date",
+      "non_qualified_accounts",
+      "non_qualified_assets",
+      "objectives",
+      "other_monthly_expenses",
+      "other_monthly_income",
+      "pension_income",
+      "phone",
+      "physician_address",
+      "physician_name",
+      "physician_phone",
+      "pipeline_stage",
+      "pitch_carrier",
+      "pitch_price",
+      "policy_number",
+      "policy_review_date",
+      "policy_start_date",
+      "preferred_contact_method",
+      "product_sold",
+      "qualified_accounts",
+      "raw_payload",
+      "referred_from_client_first_name",
+      "referred_from_client_last_name",
+      "reminder_notes",
+      "rent_payment",
+      "retirement_age_goal",
+      "retirement_savings_qualified",
+      "retirement_year",
+      "social_security_income",
+      "ssn_last4",
+      "stage_changed_at",
+      "state",
+      "street_address",
+      "total_investable",
+      "total_monthly_expenses",
+      "total_monthly_income",
+      "transportation_expense",
+      "updated_at",
+      "utilities_expense",
+      "weight",
+      "writer_name",
+      "zip_code"
     ],
     "plaque_awards": [
       "agent_id",
@@ -6579,6 +7333,14 @@
       "payload",
       "sent_at"
     ],
+    "policy_congrats_state": [
+      "id",
+      "last_event_id",
+      "pending_at",
+      "pending_request_id",
+      "pending_through_id",
+      "updated_at"
+    ],
     "policy_quality_flags": [
       "agent_id",
       "agent_name",
@@ -6600,6 +7362,49 @@
       "resolved_by",
       "source_deal_id",
       "status_updated_at"
+    ],
+    "policy_repost_blocked_items": [
+      "item_id"
+    ],
+    "policy_repost_blocked_phones": [
+      "phone10"
+    ],
+    "policy_repost_entries": [
+      "active",
+      "carrier_key",
+      "deal_id",
+      "dob",
+      "marked_at",
+      "name_key",
+      "owner_id",
+      "pending",
+      "phone10",
+      "policy_key",
+      "release_at",
+      "row_key",
+      "sale_at",
+      "source_name"
+    ],
+    "policy_repost_holds": [
+      "deal_id",
+      "dob",
+      "name_key",
+      "owner_id",
+      "phone10",
+      "policy_key",
+      "source_name"
+    ],
+    "policy_repost_native_marks": [
+      "carrier_key",
+      "deal_id",
+      "marked_at",
+      "owner_id",
+      "policy_key"
+    ],
+    "pos_owner_field_report": [
+      "refreshed_at",
+      "report",
+      "singleton"
     ],
     "prelicensing_confirmations": [
       "confirmed_by",
@@ -7071,6 +7876,20 @@
       "redacted_path",
       "team_visible"
     ],
+    "readymode_call_campaign_evidence": [
+      "call_id",
+      "call_source",
+      "call_type",
+      "current_campaign",
+      "export_sha256",
+      "imported_at",
+      "original_campaign",
+      "original_lead_file",
+      "recording_id",
+      "recording_seconds",
+      "vendor_original_lead_id",
+      "vendor_profile_id"
+    ],
     "readymode_call_insights": [
       "approval_quote",
       "approval_status",
@@ -7085,6 +7904,7 @@
       "mortgage_protection",
       "other_opportunities",
       "price_objection",
+      "profile",
       "spouse_coverage",
       "ssn_objection",
       "summary",
@@ -7103,6 +7923,21 @@
       "segments",
       "transcribed_at",
       "word_count"
+    ],
+    "readymode_commands": [
+      "agent_id",
+      "agent_name",
+      "campaigns",
+      "evidence",
+      "id",
+      "kind",
+      "login",
+      "preview",
+      "requested_at",
+      "requested_by",
+      "resolved_at",
+      "states",
+      "status"
     ],
     "readymode_dialer_calls": [
       "agent_alias_backfilled_at",
@@ -7334,6 +8169,14 @@
       "source",
       "status",
       "updated_at"
+    ],
+    "released_book_phones": [
+      "phone10"
+    ],
+    "repost_imported_marks": [
+      "marked_at",
+      "row_key",
+      "source_name"
     ],
     "resources": [
       "category",
@@ -7785,6 +8628,7 @@
       "subscription_id"
     ],
     "support_requests": [
+      "answer_by",
       "assigned_to",
       "category",
       "created_at",
@@ -7795,6 +8639,7 @@
       "requester_agent_id",
       "resolution_note",
       "resolved_at",
+      "resolved_by_rule",
       "status",
       "subject",
       "updated_at"
@@ -9934,6 +10779,9 @@
     ],
     "v_carrier_unaccounted": [
       "agent",
+      "book_hours_stale",
+      "book_is_stale",
+      "book_last_ok_at",
       "carrier",
       "comp_amount",
       "policy_number",
@@ -10849,6 +11697,21 @@
       "detail",
       "issue",
       "n"
+    ],
+    "v_deal_comp_split_credit": [
+      "agent_id",
+      "agent_name",
+      "annual_premium",
+      "carrier",
+      "client_name",
+      "effective_date",
+      "origin",
+      "policy_number",
+      "posted_date",
+      "product",
+      "row_key",
+      "status",
+      "synced_at"
     ],
     "v_deals_leaderboard": [
       "agent_id",
@@ -11801,6 +12664,37 @@
       "profile_email",
       "profile_phone"
     ],
+    "v_keep_scoreboard": [
+      "called_7d",
+      "cohort",
+      "desk_past_promise",
+      "desk_waiting_24h",
+      "desk_waiting_oldest_hours",
+      "ever_seen",
+      "first_deal",
+      "help_waiting_24h",
+      "help_waiting_oldest_hours",
+      "hires",
+      "in_slack",
+      "kept_14d",
+      "kept_14d_of",
+      "kept_30d",
+      "kept_30d_of",
+      "kept_7d",
+      "kept_7d_of",
+      "licensed",
+      "measured_at",
+      "open_help_hires",
+      "open_help_requests",
+      "present_14d",
+      "present_7d",
+      "seat_on",
+      "session_ever_seen",
+      "session_kept_14d",
+      "session_kept_30d",
+      "session_kept_7d",
+      "session_present_14d"
+    ],
     "v_kj_seminar_control": [
       "agent_contracted_at",
       "agent_status",
@@ -11887,6 +12781,12 @@
       "note",
       "sold",
       "untouched"
+    ],
+    "v_lead_policy_lifecycle": [
+      "flags",
+      "lead_id",
+      "policy_age",
+      "producer_departed"
     ],
     "v_lead_pool_candidate_base": [
       "age",
@@ -13313,6 +14213,23 @@
       "tier",
       "under_9mo"
     ],
+    "v_posted_split_production": [
+      "agent_id",
+      "agent_name",
+      "annual_premium",
+      "carrier",
+      "client_name",
+      "counted",
+      "effective_date",
+      "mirror_key_hash",
+      "origin",
+      "policy_number",
+      "posted_date",
+      "product",
+      "row_key",
+      "status",
+      "synced_at"
+    ],
     "v_pre_licensing_tracker": [
       "app_status",
       "application_id",
@@ -13429,6 +14346,8 @@
     ],
     "v_production_integrity": [
       "anchor",
+      "carrier_mismatch_groups_all_time",
+      "carrier_mismatch_groups_since_anchor",
       "dup_alp_all_time",
       "dup_groups_all_time",
       "dup_groups_cross_agent",
@@ -13472,6 +14391,8 @@
       "native_alp_prior_30d",
       "native_baseline_monthly_avg",
       "native_pct_change",
+      "native_suspect_alp_30d",
+      "native_suspect_deals_30d",
       "native_vs_baseline_pct",
       "pct_of_drop_from_dead_feeds",
       "verdict"
@@ -13974,6 +14895,30 @@
       "status",
       "total_policies",
       "total_premium"
+    ],
+    "v_recent_pending_policy_candidates": [
+      "age",
+      "already_sold",
+      "current_client",
+      "email",
+      "first_name",
+      "flags",
+      "in_bundle",
+      "last_name",
+      "lead_age_days",
+      "lead_id",
+      "needs_review",
+      "phone10",
+      "source",
+      "state",
+      "tags",
+      "tier",
+      "true_dnc",
+      "under_9mo"
+    ],
+    "v_recent_pending_policy_leads": [
+      "lead_id",
+      "phone10"
     ],
     "v_reclaimable_dialer_seats": [
       "agent_id",
@@ -15314,6 +16259,23 @@
       "source",
       "state"
     ],
+    "v_unlogged_carrier_book": [
+      "agent_id",
+      "agent_name",
+      "annual_premium",
+      "carrier",
+      "client_name",
+      "counts_as_written",
+      "effective_date",
+      "origin",
+      "policy_number",
+      "posted_date",
+      "product",
+      "row_key",
+      "status",
+      "status_bucket",
+      "synced_at"
+    ],
     "v_unsendable_contacts": [
       "agent_id",
       "display_name",
@@ -15637,37 +16599,6 @@
       "scopes",
       "token_expires_at",
       "updated_at"
-    ],
-    "owner_priority_items": [
-      "callback_application_id",
-      "callback_appointment_at",
-      "callback_source",
-      "callback_url",
-      "callback_verified",
-      "agent_id",
-      "carrier",
-      "deal_id",
-      "detail",
-      "evidence_checked_at",
-      "happened_at",
-      "id",
-      "kind",
-      "note",
-      "outcome",
-      "phone",
-      "policy_number",
-      "resolved_at",
-      "source_key",
-      "subject",
-      "transcript_count",
-      "updated_at"
-    ],
-    "owner_sms_outbox": [
-      "attempt",
-      "available_at",
-      "item_id",
-      "last_error",
-      "provider_id"
     ]
   }
 }

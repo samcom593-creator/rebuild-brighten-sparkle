@@ -1,3 +1,4 @@
+import { PolicyMentor } from "@/components/leads/PolicyMentor";
 import { clientBirthDate } from "@/components/ClientAge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAssignedDialWork } from "@/hooks/useAssignedDialWork";
@@ -988,6 +989,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
             {lead?.phone_number ? <p className="gcs__number" aria-label="Their number">{formatPhoneDisplay(lead.phone_number)}</p> : null}
             {/* No call count, last result or lead age on the agent's card (Sam 12-10 and again 12-19: it makes agents write
                 the lead off before they speak). The do-not-call and already-a-client warnings below still show. */}
+            {card.isSuccess && card.data?.lead && history?.flag?.kind !== "dnc" && <PolicyMentor key={callKey ?? lead?.phone_number} age={card.data.lead.age} state={card.data.lead.state} />}
             {history?.flag ? (
               <p className={`gcs__flag gcs__flag--${history.flag.kind}`} role="alert">
                 <b>{history.flag.kind === "dnc" ? "Do not call" : "Already a client"}</b>{history.flag.text}

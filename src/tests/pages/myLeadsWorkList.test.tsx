@@ -82,6 +82,9 @@ function renderPage(path = "/dashboard/my-leads") {
 const rowNames = () => screen.getAllByTestId("lead-row").map((r) => r.textContent?.match(/Lead\d+/)?.[0]);
 const openRows = () => screen.getAllByTestId("lead-row").filter((r) => r.getAttribute("data-open") === "true");
 
+/** A fixed moment as the date picker shows it on this machine's clock. */
+const localInput = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+
 describe("My Leads work list", () => {
   beforeEach(() => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-27T18:00:00Z"));
@@ -430,11 +433,10 @@ describe("My Leads work list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open Lead2 Test" }));
     fireEvent.click(screen.getByRole("button", { name: "Appointment" }));
     const picker = screen.getByLabelText("Appointment date and time (your local time)");
-    const local = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
-    fireEvent.change(picker, { target: { value: local("2026-11-29T07:46:00Z") } }); // 1:46 AM in Texas
+    fireEvent.change(picker, { target: { value: localInput("2026-11-29T07:46:00Z") } }); // 1:46 AM in Texas
     expect(screen.getByRole("alert")).toHaveTextContent("That is 1:46 AM for them. Check AM or PM.");
     expect(screen.getByRole("button", { name: "Save appointment" })).toBeDisabled();
-    fireEvent.change(picker, { target: { value: local("2026-11-29T19:46:00Z") } });
+    fireEvent.change(picker, { target: { value: localInput("2026-11-29T19:46:00Z") } });
     expect(screen.getByTestId("client-call-time")).toHaveTextContent("1:46 PM for them");
     expect(screen.getByRole("button", { name: "Save appointment" })).toBeEnabled();
   });
@@ -447,10 +449,10 @@ describe("My Leads work list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Callback" }));
     expect(db.logged).toEqual([]);
     expect(screen.getByRole("button", { name: "Save callback" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Callback date and time (your local time)"), { target: { value: "2026-11-29T12:00" } });
+    fireEvent.change(screen.getByLabelText("Callback date and time (your local time)"), { target: { value: localInput("2026-11-29T19:00:00Z") } }); // noon in Arizona, whatever clock the test runs on
     fireEvent.click(screen.getByRole("button", { name: "Save callback" }));
     await waitFor(() => expect(db.logged).toEqual([{ item: "item-25", status: "callback" }]));
-    expect(db.leads[24].attrs).toHaveProperty("callback_at", new Date("2026-11-29T12:00").toISOString());
+    expect(db.leads[24].attrs).toHaveProperty("callback_at", "2026-11-29T19:00:00.000Z");
     await waitFor(() => expect(openRows()[0]?.textContent).toContain("Lead26"));
     expect(screen.getByRole("button", { name: "Previous assigned leads page" })).toBeDisabled();
   });

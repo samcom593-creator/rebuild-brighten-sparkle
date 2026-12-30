@@ -11,7 +11,7 @@ import { useAgentIdentity } from "@/hooks/useAgentIdentity";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuietLineMover } from "@/hooks/useQuietLineMover";
 import { blockDeploymentRefreshWhile } from "@/lib/deploymentRefresh";
-import { DIALER_FRAME_ALLOW, POOL_CAMPAIGN, dialerLoginFields, leadsNote, postDialerLogin, sendDialerCommand, spokenName } from "@/lib/galaxyDialer";
+import { DIALER_COMMAND_TIMEOUT_MS, DIALER_FRAME_ALLOW, POOL_CAMPAIGN, dialerLoginFields, leadsNote, postDialerLogin, sendDialerCommand, spokenName, withTimeout } from "@/lib/galaxyDialer";
 import { DIALER_PATH, useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { bounceNote, callStillLive, hostView, phoneMayRing, seatCheckEndsLine } from "@/lib/galaxyDialerLine";
 import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, loadDialerSession, loadMyDialerLeads, reportPhoneFailed } from "@/lib/galaxyDialerQueries";
@@ -64,7 +64,9 @@ export default function GalaxyDialerEngineHost() {
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const agentName = spokenName(me.identity?.status === "resolved" ? me.identity.row.display_name : null, meta.full_name, meta.name, meta.first_name);
 
-  const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], queryFn: loadDialerSession, enabled: !!run && !!user && run.userId === user.id, refetchInterval: 60_000, staleTime: 0, retry: 1 });
+  // The seat check is the only thing between Start and the line. If the read never answers, it fails the start
+  // check instead of holding the stage on "Connecting your line" forever.
+  const session = useQuery({ queryKey: [...DIALER_SESSION_KEY, user?.id], queryFn: () => withTimeout(loadDialerSession(), DIALER_COMMAND_TIMEOUT_MS, "The dialer seat check did not answer in time."), enabled: !!run && !!user && run.userId === user.id, refetchInterval: 60_000, staleTime: 0, retry: 1 });
   const data = session.data;
   const leads = useQuery({ queryKey: [...MY_DIALER_LEADS_KEY, user?.id], queryFn: loadMyDialerLeads, enabled: !!run && !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
 

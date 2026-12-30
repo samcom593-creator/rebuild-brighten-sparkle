@@ -208828,6 +208828,20 @@ export type Database = {
         }
       }
       carrier_command: { Args: never; Returns: Json }
+      command_center_get: {
+        Args: {
+          p_slug?: string
+        }
+        Returns: Json
+      }
+      command_center_answer: {
+        Args: {
+          p_slug: string
+          p_card_id: string
+          p_answer: string
+        }
+        Returns: undefined
+      }
       cc_dispose: {
         Args: {
           p_entity_id: string

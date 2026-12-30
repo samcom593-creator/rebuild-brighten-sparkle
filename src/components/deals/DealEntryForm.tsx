@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { announcePostedDealReceipt } from "@/lib/dealCelebrations";
 import { normalizePolicyNumber, sanitizePolicyInput, carrierPolicyNumberError } from "@/lib/policyNumber";
 import { QueryState } from "@/components/ui/query-state";
+import { cleanUsPhone, phoneProblem } from "@/lib/leadContact";
 
 interface Carrier { id: string; name: string }
 
@@ -79,6 +80,10 @@ export function DealEntryForm({ onSaved }: { onSaved?: () => void }) {
     if (!form.client_first_name || !form.client_last_name || !form.client_phone || !form.client_dob ||
         !form.product_sold || !form.policy_number || !form.monthly_premium || !form.face_amount || !form.effective_date) {
       toast.error("Please fill in all required fields");
+      return;
+    }
+    if (!cleanUsPhone(form.client_phone)) {
+      toast.error(phoneProblem(form.client_phone) ?? "Enter the client's 10-digit phone number.");
       return;
     }
     const policyError = carrierPolicyNumberError(form.policy_number, carriers.find((carrier) => carrier.id === form.carrier_id)?.name);

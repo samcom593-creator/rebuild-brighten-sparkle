@@ -287,6 +287,10 @@ PUBLIC_ALLOWLIST=(
   # reviewed public by the security guard. Listed here so a lost stanza can never flip it to
   # verify_jwt=true and silently kill the nudge sweep — the MP-491 sixteen-day death.
   "contracting-nudge-sweep"
+  # lead-number-finder (Sam 2026-12-29): hourly pg_cron caller presents the apex_bot_token bearer (not a JWT);
+  # the handler compares it against SERVICE_ROLE / APEX_BOT_TOKEN in constant time before any read, paid
+  # lookup or write. Reviewed public in check-function-contracts.mjs (in_handler_gate, verified).
+  "lead-number-finder"
   # dialer-hook (MP-311, 2026-12-09): the Galaxy Dialer cannot present a JWT or a header; two keys in
   # the URL, compared in constant time in the handler (403). Reviewed url_token by the security guard.
   "dialer-hook"

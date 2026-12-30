@@ -1,0 +1,30 @@
+/*
+ * Player card entrance (Galaxy alive round, 2026-12-25): one sheen sweep across
+ * the profile card on mount. The numbers count up in React (AnimatedPlayerCard
+ * + CountOnMount); this file only carries the sweep.
+ * Brand red, never white: the glass-white-tint guard counts an all-neutral
+ * background as grey, and the card's own shine (player-card.css) already owns
+ * the white one. The sweep rides a pseudo-element moved by transform inside the
+ * face, which already hides its overflow; the card's clip and shape are untouched.
+ * Transform and opacity only; off under reduced motion.
+ */
+.galaxy-player-card--entrance .galaxy-player-card__face::after {
+  content: "";
+  position: absolute;
+  inset: -40% -60%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, hsl(356 92% 60% / 0.30) 50%, transparent 58%);
+  transform: translateX(-70%);
+  opacity: 0;
+  animation: galaxy-pc-entrance-sheen 950ms ease-in-out 260ms 1 both;
+}
+
+@keyframes galaxy-pc-entrance-sheen {
+  0% { transform: translateX(-70%); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translateX(70%); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .galaxy-player-card--entrance .galaxy-player-card__face::after { animation: none; opacity: 0; }
+}

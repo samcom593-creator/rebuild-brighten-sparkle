@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,7 +54,7 @@ export function ContractingRequestsBoard() {
     const set = rows.filter((r) => (which === "ready" ? r.status === "ready_to_submit" : r.status === "submitted" || r.status === "approved"));
     if (!set.length) { toast.message(which === "ready" ? "Nothing is ready to submit yet." : "Nothing has been submitted yet."); return; }
     const blob = new Blob([toCsv(set)], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `apex-contracting-${which}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `apex-contracting-${which}-${businessDateKey()}.csv`; a.click();
     URL.revokeObjectURL(a.href);
     toast.success(`${set.length} row${set.length === 1 ? "" : "s"} exported with the 14 template columns.`);
   };

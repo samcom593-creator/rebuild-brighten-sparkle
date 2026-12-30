@@ -42,6 +42,11 @@ export const SHIPPED: ShippedItem[] = [
     commit: "lead-floor-d1",
   },
   {
+    ts: "2026-12-28",
+    label: "Retired the ContentWheel, Content Command and Brand Command admin pages. Old links go to the dashboard.",
+    commit: "retire-content-wheel-pages",
+  },
+  {
     ts: "2026-11-28",
     label: "The production card can explain when a login has no producer profile even when there are no compensation details to display.",
     commit: "mp-gap-walkthrough-unlinked-production",

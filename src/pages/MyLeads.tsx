@@ -1,3 +1,6 @@
+import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
+import { capturedDeal, type DealSeed } from "@/lib/capturedDeal";
+import type { Capture } from "@/lib/leadCapture";
 import { callStage, stages, stageKeys, type CallStage } from "@/lib/callStages";
 import { LeadCapture } from "@/components/leads/LeadCapture";
 import { captureQueue } from "@/lib/leadCapture";
@@ -283,6 +286,8 @@ export default function MyLeads() {
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000, refetchOnWindowFocus: true });
   const [stage,setStage] = useState<CallStage | null>(null);
   const [show, setShow] = useState<Show>("open");
+  const captured = useRef<{item:string; data:Capture} | null>(null);
+  const [sale,setSale] = useState<DealSeed | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   // the one lead whose recorder is open, and per-lead saved recording paths
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
@@ -453,6 +458,14 @@ export default function MyLeads() {
     onSuccess: (_r, v) => {
       toast.success(`Marked ${leadStatusLabel(v.status).toLowerCase()}.`);
       countResultSave();
+      if (v.status === "sold") {
+        const lead = q.data?.find(row => row.item_id === v.item);
+        if (lead) setSale(capturedDeal(v.item,captured.current?.item === v.item ? captured.current.data : {},{
+          firstName:lead.first_name ?? "", lastName:lead.last_name ?? "", state:lead.state ?? "",
+          phone:revealed?.item === v.item ? revealed.phone : "", email:lead.email ?? "",
+          leadSource:assignedPosSource(lead) ? "POS" : "",
+        }));
+      }
       setOwedResult((current) => current?.item === v.item ? null : current);
       setSchedule((current) => current?.item === v.item ? null : current);
       setNotes((n) => ({ ...n, [v.item]: "" }));
@@ -508,7 +521,7 @@ export default function MyLeads() {
           variant={callStage(lead) === next ? "secondary" : "ghost"} aria-pressed={callStage(lead) === next}
           disabled={changeStage.isPending} onClick={() => changeStage.mutate({item:lead.item_id,next})}>{stages[next]}</Button>)}
       </div>
-      <LeadCapture key={lead.item_id} item={lead.item_id} actor={userId} />
+      <LeadCapture key={lead.item_id} item={lead.item_id} actor={userId} onDetails={data => { captured.current = {item:lead.item_id,data}; }} />
     </div>;
   }
 
@@ -960,6 +973,8 @@ export default function MyLeads() {
           <LeadPagination {...pagination} onPageChange={(page) => { setActiveId(null); pagination.setPage(page); }} label="Assigned leads" />
         </>
       )}
+      {sale && <SubmitDealDialog key={sale.initialClient.leadItem} {...sale} trigger={<button hidden type="button">Post deal</button>}
+        autoOpen onOpenChange={open => { if (!open) setSale(null); }} />}
       {workBundle && (() => {
         const pack = rows.filter((r) => r.bundle_id === workBundle && workLeadIds.has(r.item_id));
         if (pack.length === 0) { return null; }

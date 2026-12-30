@@ -1,3 +1,5 @@
+import { capturedDeal } from "@/lib/capturedDeal";
+import type { Capture } from "@/lib/leadCapture";
 import { LeadCapture } from "@/components/leads/LeadCapture";
 import { clientBirthDate } from "@/components/ClientAge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -191,6 +193,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const [sendFailed, setSendFailed] = useState(false);
   const [hasTakenCall, setHasTakenCall] = useState(false);
   // Sold goes straight into Post a Deal (Sam 12-10): the person from the call, kept after the dialer moves on.
+  const captured = useRef<{item:string; data:Capture} | null>(null);
   const [sold, setSold] = useState<SoldLead[]>([]);
   const [soldOpen, setSoldOpen] = useState<string | null>(null);
   // Sold on a call shorter than 30 seconds asks first (the call it is for).
@@ -445,6 +448,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
       useDialerEngine.getState().markManualControl(true);
       const s = soldLeadFromCall(lead, card.data ?? null);
       if (s) {
+        if (assignedResult && assignedWork.confirmedItem && captured.current?.item === assignedWork.confirmedItem) {
+          s.captured = capturedDeal(assignedWork.confirmedItem,captured.current.data,s);
+        }
         setSold((list) => [...list.filter((x) => x.key !== s.key), s]);
         setSoldOpen(s.key);
       }
@@ -1032,7 +1038,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
               </section>
             ) : null}
             {assignedUser && assignedWork.confirmedItem && (
-              <LeadCapture key={assignedWork.confirmedItem} item={assignedWork.confirmedItem} actor={assignedUser} />
+              <LeadCapture key={assignedWork.confirmedItem} item={assignedWork.confirmedItem} actor={assignedUser} onDetails={data => { captured.current = {item:assignedWork.confirmedItem!,data}; }} />
             )}
             <label className="gcs__notes">
               <span>Call notes</span>

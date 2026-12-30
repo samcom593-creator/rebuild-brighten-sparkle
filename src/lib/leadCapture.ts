@@ -63,6 +63,7 @@ function createQueue(actor: string) {
   let writes = Promise.resolve();
   function persist(k: string, edit: Edit) {
     writes = writes.then(async () => {
+      if (pending.get(k) !== edit) return;
       const { db, key } = await storage;
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const cipher = await crypto.subtle.encrypt({ name:"AES-GCM", iv, additionalData:encoder.encode(k) }, key, encoder.encode(JSON.stringify(edit)));
@@ -83,6 +84,9 @@ function createQueue(actor: string) {
     if (!navigator.onLine) { notice(e, offlineMessage); return; }
     busy.add(k);
     try {
+      // Do not let a fast response leave the previous revision on disk.
+      await writes;
+      if (pending.get(k) !== e) return;
       const { data, error } = await looseSupabase.rpc<{ok:boolean; client_id:string}>("my_lead_capture_save", {
         p_item:e.item, p_actor:actor, p_field:e.field, p_value:e.value,
       });
@@ -90,7 +94,7 @@ function createQueue(actor: string) {
       const code = (error as { code?: string } | null)?.code;
       if (code === "42501" || code === "23514" || code === "22023" || code === "P0001") {
         notice(e, code === "42501" ? "Access changed. Refresh your leads." : "Not saved. Check this field and the client record.");
-        if (code === "42501") { pending.delete(k); await remove(k,e); }
+        if (code === "42501") pending.delete(k);
         return;
       }
       if (error || !data?.ok) throw new Error("Save unconfirmed");

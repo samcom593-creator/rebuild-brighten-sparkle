@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-12-29",
+    label: "Call capture checks cover saving, reconnecting, masked numbers, stages and the sale handoff.",
+    commit: "call-mode-checks",
+  },
+  {
+    ts: "2026-12-29",
     label: "See local time, policy context, daily progress and the next assigned lead as a result saves.",
     commit: "call-mode-run",
   },

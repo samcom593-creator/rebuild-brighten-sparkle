@@ -119,7 +119,10 @@ function renderPage(path = "/dashboard/leaderboard") {
   );
 }
 
-const list = () => screen.getByRole("list");
+// The podium above the ranks is also a list; the ranks themselves are the standing list.
+const list = () =>
+  screen.getAllByRole("list").find((el) => el.classList.contains("standing-list")) ??
+  screen.getByRole("list");
 const rowOf = (name: string) => within(list()).getByText(name).closest("li") as HTMLElement;
 
 const viewport = { phone: false };
@@ -150,14 +153,14 @@ describe("Leaderboard", () => {
   it("on a phone the controls are one row of selects above the ranks, on a desktop the segmented switch is before them", async () => {
     const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const first = renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(before(screen.getByRole("radiogroup", { name: "Time window" }), list())).toBe(true);
     first.unmount();
     viewport.phone = true;
     const width = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(screen.queryByRole("radiogroup", { name: "Time window" })).toBeNull();
     const windowSelect = screen.getByRole("combobox", { name: "Time window" });
     expect(before(windowSelect, list())).toBe(true);
@@ -167,7 +170,7 @@ describe("Leaderboard", () => {
 
   it("states the $5,000 rule on the board and shows no lead spend anywhere", async () => {
     renderPage();
-    expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
+    expect((await screen.findAllByText("Jontay Taylor")).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Wins & Awards" })).toHaveAttribute("href", "/dashboard/awards");
     expect(screen.getByRole("link", { name: "Hall of Fame" })).toHaveAttribute("href", "/dashboard/hall-of-fame");
     expect(screen.getByText(/Monthly ranking minimum · \$5,000/)).toBeInTheDocument();
@@ -195,7 +198,7 @@ describe("Leaderboard", () => {
 
   it("ranks the producers without showing a second team dollar amount", async () => {
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(within(list()).getAllByRole("listitem")).toHaveLength(4);
     const standing = screen.getByRole("region", { name: /Your standing in October/ });
     // 41,307.32 + 38,302 + 10,205.04 + 7,000
@@ -214,7 +217,7 @@ describe("Leaderboard", () => {
       me: { month_ap: 1411, month_deals: 1, ap: 1411, deals: 1, est_earnings: 846.6 },
     });
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(screen.queryByText("You")).not.toBeInTheDocument();
     const standing = screen.getByRole("region", { name: /Your standing in October/ });
     expect(within(standing).getByText("Not on the board yet")).toBeInTheDocument();
@@ -245,7 +248,7 @@ describe("Leaderboard", () => {
 
   it("shows who cheered to the whole team, with no button on your own row or a departed agent's", async () => {
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(within(rowOf("Jontay Taylor")).getByText("Tyler Krejcha and Cari Mullen cheered")).toBeInTheDocument();
     const mine = rowOf("Meja L Maka");
     expect(within(mine).getByText("You")).toBeInTheDocument();
@@ -261,7 +264,7 @@ describe("Leaderboard", () => {
     const old = payload();
     db.board = { ...old, income_basis: basis, full_reader: full, rows: (old.rows as Json[]).map((r) => ({ ...r, est_earnings: 8164.03 })) };
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(document.body.textContent).not.toMatch(/est(imated|\.)? income|8,164/i);
   });
 
@@ -276,8 +279,8 @@ describe("Leaderboard", () => {
 
   it("fires no confetti and plays no fanfare when the board loads", async () => {
     renderPage();
-    await screen.findByText("Jontay Taylor");
-    expect(screen.getByRole("region", { name: /podium/i })).toBeInTheDocument();
+    await screen.findAllByText("Jontay Taylor");
+    expect(screen.getByRole("region", { name: /top three/i })).toBeInTheDocument();
     // The old champion reveal fired after a 650ms timer (0ms under reduced motion), once per leader per session.
     await new Promise((resolve) => setTimeout(resolve, 900));
     expect(celebrate).not.toHaveBeenCalled();
@@ -314,7 +317,7 @@ describe("Leaderboard", () => {
 
   it("asks the server for the window picked, and keeps it in the URL", async () => {
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(db.calls.find((c) => c.fn === "leaderboard_team_board")?.args).toEqual({ p_start: "2026-10-01", p_end: "2026-10-30" });
     fireEvent.click(screen.getByRole("radio", { name: "Today" }));
     await waitFor(() => expect(db.calls.filter((c) => c.fn === "leaderboard_team_board").at(-1)?.args).toEqual({ p_start: "2026-10-29", p_end: "2026-10-30" }));
@@ -324,7 +327,7 @@ describe("Leaderboard", () => {
 
   it("moves the window with the arrow keys, with one tab stop on the picked window", async () => {
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     const month = screen.getByRole("radio", { name: "This month" });
     expect(month).toHaveAttribute("tabindex", "0");
     expect(screen.getByRole("radio", { name: "Today" })).toHaveAttribute("tabindex", "-1");
@@ -340,13 +343,13 @@ describe("Leaderboard", () => {
 
   it("opens last month from the URL", async () => {
     renderPage("/dashboard/leaderboard?window=last_month");
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(db.calls.find((c) => c.fn === "leaderboard_team_board")?.args).toEqual({ p_start: "2026-09-01", p_end: "2026-10-01" });
   });
 
   it("drops the retired views", async () => {
     renderPage();
-    await screen.findByText("Jontay Taylor");
+    await screen.findAllByText("Jontay Taylor");
     expect(screen.queryByText(/Top Producing Leg/)).not.toBeInTheDocument();
     expect(screen.queryByText("Activity")).not.toBeInTheDocument();
     // "Custom" was retired, then deliberately restored by 4267d4ac (custom date range).
@@ -354,7 +357,7 @@ describe("Leaderboard", () => {
 
   it("gives agents the sales board only, even when the URL asks for another", async () => {
     renderPage("/dashboard/leaderboard?board=recruiting");
-    expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
+    expect((await screen.findAllByText("Jontay Taylor")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("tab", { name: "Reps" })).not.toBeInTheDocument();
     expect(db.calls.some((c) => c.fn === "leaderboard_team_board")).toBe(true);
   });

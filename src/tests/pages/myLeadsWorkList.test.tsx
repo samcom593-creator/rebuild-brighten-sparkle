@@ -164,6 +164,21 @@ describe("My Leads work list", () => {
     } finally { db.revealError = null; }
   });
 
+  it("puts the instruction itself on screen after a refused reveal, without a smooth scroll that can stop short", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    const original = Element.prototype.scrollIntoView;
+    const calls: Array<{ target: string | null; options: unknown }> = [];
+    Element.prototype.scrollIntoView = function (this: Element, options?: unknown) {
+      calls.push({ target: this.getAttribute("data-testid"), options });
+    } as typeof original;
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      await screen.findByTestId("lead-result-owed");
+      await waitFor(() => expect(calls.at(-1)).toEqual({ target: "lead-result-owed", options: { behavior: "instant", block: "center" } }));
+    } finally { Element.prototype.scrollIntoView = original; db.revealError = null; }
+  });
+
   it("clears the instruction once that lead has a result", async () => {
     db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
     try {
@@ -215,6 +230,33 @@ describe("My Leads work list", () => {
     expect(rowNames()).toEqual(["Lead1"]);
     fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
     await waitFor(() => expect(rowNames()).toEqual(["Lead1", "Lead2", "Lead3", "Lead4"]));
+  });
+
+  it("shows one pill per carrier and filters the list to that carrier's policyholders", async () => {
+    db.leads = [
+      lead(1, { attrs: { policy_carrier: "Mutual of Omaha", policy_monthly_premium: 120, policy_face_amount: 10000, policy_standing: "Inforce" } }),
+      lead(2, { attrs: { policy_carrier: "Americo", policy_monthly_premium: 40 } }),
+      lead(3, { attrs: { pos_source: "Americo" } }),
+      lead(4),
+    ];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    const bar = screen.getByTestId("carrier-filter");
+    expect(within(bar).getByRole("button", { name: /Every carrier/ })).toHaveTextContent("4");
+    expect(within(bar).getByRole("button", { name: /Americo/ })).toHaveTextContent("2");
+    fireEvent.click(within(bar).getByRole("button", { name: /Mutual of Omaha/ }));
+    expect(rowNames()).toEqual(["Lead1"]);
+    // The closed card reads at a glance: state, carrier, premium, face amount, status, and the big-policy flag.
+    const headline = within(screen.getByTestId("lead-row")).getByTestId("lead-headline");
+    expect(headline).toHaveTextContent("Mutual of Omaha");
+    expect(headline).toHaveTextContent("$120/mo");
+    expect(headline).toHaveTextContent("Face $10,000");
+    expect(headline).toHaveTextContent("In force");
+    expect(headline).toHaveTextContent("Big policy");
+    fireEvent.click(within(bar).getByRole("button", { name: /Americo/ }));
+    expect(rowNames().sort()).toEqual(["Lead2", "Lead3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(rowNames()).toHaveLength(4));
   });
 
   it("filters by policy age and keeps leads with no policy date separate", async () => {

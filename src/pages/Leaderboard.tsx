@@ -34,6 +34,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QueryState, describeQuery, errorMessage } from "@/components/ui/query-state";
 import { TonePill, ToneBubble } from "@/components/ui/delight/ToneBubble";
 import { LiveRankMovement, ProductionTrack, RankMovement } from "@/components/leaderboard/Standing";
+import { Podium } from "@/components/leaderboard/Podium";
+import { YourPositionCard } from "@/components/leaderboard/YourPositionCard";
 import { CountUp } from "@/components/ui/delight/CountUp";
 import { RevealList } from "@/components/ui/delight/Reveal";
 import { GrowScoreboard, type ScoreTile } from "@/components/recruiting/GrowScoreboard";
@@ -269,7 +271,7 @@ function SalesRow({
         // Rank, then the name with its facts and who cheered, then the amount. On phones the Cheer
         // button sits under the amount; from sm it sits to the amount's left.
         "standing-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 px-3 py-3.5 sm:items-center sm:gap-x-4 sm:px-5",
-        row.isViewer && "bg-tone-gold/8",
+        row.isViewer && "bg-tone-gold/8 !border-l-primary",
       )}
     >
       <div className="flex items-center gap-3">
@@ -403,7 +405,8 @@ function SalesBoardBody({
     <div className="space-y-4">
       <TeamRecognitionTotal start={board.windowStart} end={board.windowEnd} board plain />
       <OwnerReportedPendingDeals start={board.windowStart} end={board.windowEnd} />
-      <BoardPodium unit="Posted premium" money entries={board.rows.slice(0, 3).map(row => ({ id: row.agentKey, name: row.name, photo: row.avatarUrl, rank: row.rank, value: row.ap }))} />
+      <YourPositionCard rows={board.rows} />
+      <Podium rows={board.rows} />
       <GrowScoreboard label={`Your standing ${when}`} tiles={tiles} />
 
       {board.minimum > 0 && <div className="flex items-start gap-3 rounded-xl border border-tone-gold/35 bg-card px-4 py-3">

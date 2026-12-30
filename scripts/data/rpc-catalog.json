@@ -13182,6 +13182,46 @@
         "raw": ""
       }
     ],
+    "number_finder_record": [
+      {
+        "all": [
+          "p_credits",
+          "p_email",
+          "p_item",
+          "p_note",
+          "p_outcome",
+          "p_person_key",
+          "p_phones"
+        ],
+        "required": [
+          "p_item",
+          "p_outcome",
+          "p_person_key"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_person_key text, p_outcome text, p_phones text[] DEFAULT '{}'::text[], p_email text DEFAULT NULL::text, p_credits integer DEFAULT 0, p_note text DEFAULT NULL::text"
+      }
+    ],
+    "number_finder_spent": [
+      {
+        "all": [
+          "p_hours"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_hours integer DEFAULT 24"
+      }
+    ],
+    "number_finder_targets": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 15"
+      }
+    ],
     "onboarding_drip": [
       {
         "all": [],

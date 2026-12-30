@@ -15,6 +15,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PREMIUM_VS_FACE_ERROR, premiumCoversFace } from "@/lib/dealAmounts";
+import { birthDateHint, startDateHint } from "@/lib/dealDates";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
@@ -179,7 +181,6 @@ const SECTIONS: Array<{ key: DealSection; label: string }> = [
   { key: "review", label: "Review" },
 ];
 
-const TODAY = new Date().toISOString().slice(0, 10);
 const EMPTY_FORM: DealForm = {
   clientFirstName: "",
   clientLastName: "",
@@ -192,7 +193,7 @@ const EMPTY_FORM: DealForm = {
   product: "",
   policyNumber: "",
   policyNumberPending: false,
-  applicationDate: TODAY,
+  applicationDate: "", // filled with the business day by emptyForm()
   effectiveDate: "",
   leadSource: "",
   policyStatus: "Issued, Not Paid",
@@ -214,6 +215,8 @@ const EMPTY_FORM: DealForm = {
   beneficiaries: [],
 };
 
+const emptyForm = (today: string): DealForm => ({ ...EMPTY_FORM, applicationDate: today });
+
 const MODE_FACTOR: Record<PremiumMode, number | null> = {
   annual: 1,
   semiannual: 2,
@@ -231,7 +234,7 @@ type PolicyCheck = { state: "idle" | "checking" | "duplicate" | "shared" | "erro
 
 // A recovered draft that already used the optional fields opens them, so nothing
 // a person typed is hidden behind the fold.
-function usesOptionalDetails(payload: Partial<DealForm> | null | undefined): boolean {
+function usesOptionalDetails(payload: Partial<DealForm> | null | undefined, today: string): boolean {
   if (!payload || typeof payload !== "object") return false;
   return Boolean(
     payload.effectiveDate ||
@@ -240,7 +243,7 @@ function usesOptionalDetails(payload: Partial<DealForm> | null | undefined): boo
     payload.notes ||
     (payload.beneficiaries && payload.beneficiaries.length > 0) ||
     (payload.policyStatus && payload.policyStatus !== EMPTY_FORM.policyStatus) ||
-    (payload.applicationDate && payload.applicationDate !== TODAY),
+    (payload.applicationDate && payload.applicationDate !== today),
   );
 }
 
@@ -324,7 +327,18 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const clientSection = useRef<HTMLElement>(null);
   const policySection = useRef<HTMLElement>(null);
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState<DealForm>(EMPTY_FORM);
+  // The Phoenix business day, never the UTC one: after 5 PM in Arizona the UTC date
+  // is already tomorrow, and evening sales were saved with tomorrow's date.
+  const today = useBusinessToday();
+  const [form, setForm] = useState<DealForm>(() => emptyForm(today));
+  // A tab left open overnight moves an untouched sale date to the new day.
+  const todayRef = useRef(today);
+  useEffect(() => {
+    const previous = todayRef.current;
+    if (previous === today) return;
+    todayRef.current = today;
+    setForm((current) => (current.applicationDate === previous ? { ...current, applicationDate: today } : current));
+  }, [today]);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(newIdempotencyKey);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
@@ -574,7 +588,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         setForm((current) => ({ ...current, ...draft.payload,
           policyStatusSelected: draft.payload.policyStatusSelected ?? Boolean(draft.payload.policyStatus),
         }));
-        if (usesOptionalDetails(draft.payload)) setDetailsOpen(true);
+        if (usesOptionalDetails(draft.payload, todayRef.current)) setDetailsOpen(true);
         if (draft.payload.splitPartnerAgentId) {
           setSplitOpen(true);
           setSplitPartnerName(typeof draft.payload.splitPartnerName === "string" ? draft.payload.splitPartnerName : "");
@@ -1081,7 +1095,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     setShareMatch(null);
     setShareMatchDismissed(false);
     autoPartner.current = null;
-    setForm(EMPTY_FORM);
+    setForm(emptyForm(today));
     setStep(0);
     setDraftId(null);
     setEvidence([]);
@@ -1277,7 +1291,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               </div>
               <p className="mt-2 text-xs text-muted-foreground">Approval applies only to the exact reviewed draft. Changes are checked again before posting.</p>
             </aside>}
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+            {/* relative: keeps the dropdowns' hidden native selects inside this scroll area, so the form cannot be pushed off screen */}
+            <div className="relative min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
               {user?.id && !initialClient && !initialDeal && ownAgent.data?.id === selectedAgentId && <PendingSharedDeals userId={user.id} onPosted={() => setOpen(false)} />}
               {recovering && <p className="text-sm text-muted-foreground">Recovering saved draft…</p>}
               {recovered && !recovering && (
@@ -1375,7 +1390,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     <Field label="First name" id="deal-first-name" value={form.clientFirstName} onChange={(value) => update("clientFirstName", value)} autoComplete="given-name" />
                     <Field label="Last name" id="deal-last-name" value={form.clientLastName} onChange={(value) => update("clientLastName", value)} autoComplete="family-name" />
                     <Field label="Phone number" id="deal-phone" value={form.clientPhone} onChange={(value) => update("clientPhone", value)} type="tel" autoComplete="tel" placeholder="(XXX) XXX-XXXX" />
-                    <Field label="Date of birth" id="deal-dob" value={form.clientDob} onChange={(value) => update("clientDob", value)} type="date" />
+                    <Field label="Date of birth" id="deal-dob" value={form.clientDob} onChange={(value) => update("clientDob", value)} type="date" hint={birthDateHint(form.clientDob, today)} />
                     {/* Contact email is separate from the optional POS replacement sender. */}
                     {initialClient?.contactEmail && !linkedClient && <label className="text-sm">Contact email
                       <Input type="email" value={initialClient.contactEmail} readOnly autoComplete="off" />
@@ -1568,10 +1583,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               <Section title="Dates and payment" description="Only if you have them now. The sale date already counts for today.">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Field label="Sale date" id="deal-application-date" value={form.applicationDate} onChange={(value) => update("applicationDate", value)} type="date" max={TODAY} />
+                    <Field label="Sale date" id="deal-application-date" value={form.applicationDate} onChange={(value) => update("applicationDate", value)} type="date" max={today} />
                     <p className="text-xs text-muted-foreground">Change it to log an older sale.</p>
                   </div>
-                  <Field label="Effective date" id="deal-effective-date" value={form.effectiveDate} onChange={(value) => update("effectiveDate", value)} type="date" />
+                  <Field label="Effective date" id="deal-effective-date" value={form.effectiveDate} onChange={(value) => update("effectiveDate", value)} type="date" hint={startDateHint(form.effectiveDate, form.applicationDate)} />
                   <div className="space-y-1.5">
                     <Label htmlFor="deal-payment-method">Payment method</Label>
                     <Select value={form.paymentMethod || "not_recorded"} onValueChange={(value) => update("paymentMethod", value === "not_recorded" ? "" : value as PaymentMethod)}>
@@ -1695,8 +1710,15 @@ function Section({ title, description, action, children, sectionRef }: { section
   );
 }
 
-function Field({ label, id, value, onChange, ...props }: { label: string; id: string; value: string; onChange: (value: string) => void } & Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onChange">) {
-  return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label><Input {...props} id={id} value={value} onChange={(event) => onChange(event.target.value)} className="h-11 sm:h-10" /></div>;
+function Field({ label, id, value, onChange, hint, ...props }: { label: string; id: string; value: string; onChange: (value: string) => void; hint?: string | null } & Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onChange">) {
+  // The hint waits until the field is left: a half-typed year always looks wrong.
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input {...props} id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} className="peer h-11 sm:h-10" />
+      {hint && <p id={`${id}-hint`} className="text-xs font-medium text-warning peer-focus:hidden">{hint}</p>}
+    </div>
+  );
 }
 
 function ReviewItem({ label, value }: { label: string; value: string }) {

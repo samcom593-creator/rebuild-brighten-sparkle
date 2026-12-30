@@ -250,34 +250,62 @@ begin
 end;
 $function$;
 
+-- Licensed sellers use the license resolver. The unlicensed track hands
+-- sales to a contracted writer and prefers home before nationwide inventory.
+create or replace function galaxy_operations.delivery_states(p_agent uuid)
+returns table(states text[],source text,home text) language sql stable set search_path='' as $$
+  select case when a.license_status::text='unlicensed'
+      then array(select t.state::text from public.us_state_timezones t order by t.state)
+      else s.states end,
+    case when a.license_status::text='unlicensed' then 'home_then_national' else s.source end,
+    case when a.license_status::text='unlicensed' then
+      coalesce((select t.state::text from public.us_state_timezones t where t.state=upper(btrim(pr.state))),s.states[1]) end
+  from public.agents a left join public.profiles pr on pr.id=a.profile_id
+  left join lateral public.fn_agent_lead_states(a.id) s on true
+  where a.id=p_agent and a.license_status::text in ('licensed','unlicensed')
+$$;
+revoke all on function galaxy_operations.delivery_states(uuid) from public,anon,authenticated;
+
 create or replace function galaxy_operations.fill_standard_pack(p_bundle uuid,p_user uuid,p_need int)
 returns int language plpgsql set search_path = '' as $$
 declare
   states text[];
+  preferred text;
+  area text[];
   book record;
   added int := 0;
   n int;
   recipe constant jsonb := '[{"purpose":"replacement","source":"marketing","tiers":["A","B","C","D","pos","F","S"],"share":1}]';
 begin
   if p_need<=0 then return 0; end if;
-  select s.states into states from galaxy_operations.lead_proof(p_user) p
+  select s.states,s.home into states,preferred from galaxy_operations.lead_proof(p_user) p
     join public.agents a on a.id=p.agent
-    cross join lateral public.fn_agent_lead_states(a.id) s
-    where a.license_status::text='licensed' and a.status::text='active'
+    cross join lateral galaxy_operations.delivery_states(a.id) s
+    where a.status::text='active'
       and galaxy_operations.lead_recipient_available(p_user);
   if coalesce(cardinality(states),0)=0 then return 0; end if;
   select * into strict book from galaxy_operations.refill_book_protections();
+  -- Limit each indexed search to a few states even for national refills.
+  for area in
+    select batch from (
+      select 0 as priority,array[preferred] as batch where preferred is not null
+      union all
+      select k,states[k:k+2] from generate_series(1,cardinality(states),3) k
+    ) batches order by priority
+  loop
+  exit when added>=p_need;
   while added<p_need loop
     insert into public.lead_bundle_items(bundle_id,lead_id,source_kind,phone10,first_name,last_name,
         email,state,age,quality_tier,quality_reason,status,attrs)
     select p_bundle,e.lead_id,e.source,e.phone10,e.first_name,e.last_name,e.email,e.state,e.age,
       e.tier,e.tags,'new',coalesce(e.flags,'{}'::jsonb)||jsonb_build_object('pool',e.source,'lead_age_days',e.lead_age_days)
-    from galaxy_operations.refill_inventory(states,least(500,p_need-added),recipe,
+    from galaxy_operations.refill_inventory(area,least(500,p_need-added),recipe,
       book.held,book.released,book.sold,book.book_snapshot) e
     on conflict (phone10) where removed_at is null do nothing;
     get diagnostics n=row_count;
     exit when n=0;
     added:=added+n;
+  end loop;
   end loop;
   return added;
 end $$;
@@ -392,6 +420,8 @@ AS $function$
 declare v_agent text; v_bundle uuid; v_n int; v_name text;
   v_proposed integer; v_reread boolean := false; v_reclaimed integer := 0; v_ready integer := 0;
   is_pos boolean := p_source='marketing' and coalesce(p_filters->'require_flags' ? 'pos_inventory',false);
+  v_home text;
+  v_states text[];
   v_sort text := coalesce(p_filters->>'sort', 'tier');
 begin
   if not public.can_view_sold_calls() then
@@ -411,6 +441,17 @@ begin
   order by (a.canonical_agent_id is null) desc, a.created_at limit 1;
   if v_agent is null then raise exception 'Pick a live agent with a portal login.' using errcode = '22023'; end if;
 
+  select s.home,s.states into v_home,v_states from galaxy_operations.lead_proof(p_agent_user_id) p
+    cross join lateral galaxy_operations.delivery_states(p.agent) s;
+
+  if jsonb_typeof(p_filters->'states')='array' and jsonb_array_length(p_filters->'states')>0 then
+    v_states:=array(select s from unnest(v_states) s where (p_filters->'states') ? s);
+  end if;
+  if coalesce(cardinality(v_states),0)=0 then
+    raise exception 'No assignable leads remain in the selected states.' using errcode='22023';
+  end if;
+  p_filters:=coalesce(p_filters,'{}'::jsonb)||jsonb_build_object('states',v_states);
+
   -- Policyholders are a small book. One left untouched in a pack for 3 days, or sitting
   -- in a pack nobody can open, goes to the agent who will call it now.
   -- Free leads go first: take back only what the drop is short.
@@ -423,8 +464,9 @@ begin
     with stale as (
       select r.item_id from galaxy_operations.pos_reclaimable_items(p_source, p_filters, p_agent_user_id) r
       left join public.lead_bundle_items held on held.id = r.item_id
-      where exists(select from galaxy_operations.lead_proof(p_agent_user_id) where proven)
-         or not galaxy_operations.premium_item(held.lead_id,held.phone10,held.attrs)
+      where upper(btrim(held.state))=any(v_states)
+        and (exists(select from galaxy_operations.lead_proof(p_agent_user_id) where proven)
+         or not galaxy_operations.premium_item(held.lead_id,held.phone10,held.attrs))
       order by case when v_sort = 'premium' and (held.attrs->>'policy_monthly_premium') ~ '^[0-9]+(\.[0-9]+)?$' then (held.attrs->>'policy_monthly_premium')::numeric end desc nulls last,
                r.bundle_created limit p_limit - v_ready
     ), freed as (
@@ -503,8 +545,8 @@ begin
       ) picked where not is_pos
     ) q
   ) e
-  where e.rn = 1
-  order by
+  where e.rn = 1 and upper(btrim(e.state))=any(v_states)
+  order by (upper(btrim(e.state))=v_home) desc nulls last,
     case when v_sort = 'premium' and (e.flags->>'policy_monthly_premium') ~ '^[0-9]+(\.[0-9]+)?$' then (e.flags->>'policy_monthly_premium')::numeric end desc nulls last,
         case when v_sort = 'chargeback' then (case when e.under_9mo then 0 else 1 end) end asc nulls last,
     case when v_sort = 'oldest' then e.lead_age_days end desc, case when v_sort='departed' then public.pos_departed_priority(p_source,e.phone10) end asc nulls last,
@@ -539,7 +581,7 @@ begin
 
   insert into public.lead_bundle_grants (bundle_id, user_id, granted_by, note)
   values (v_bundle, p_agent_user_id, auth.uid(), nullif(btrim(p_note), ''));
-v_n:=(galaxy_operations.pack_receipt(v_bundle,p_agent_user_id)->>'items')::int;
+  v_n:=(galaxy_operations.pack_receipt(v_bundle,p_agent_user_id)->>'items')::int;
     insert into public.lead_bundle_events (bundle_id, user_id, actor, action, detail)
   values (v_bundle, p_agent_user_id, auth.uid(), 'granted',
           jsonb_build_object('agent', v_agent, 'items', v_n, 'pool', p_source, 'reclaimed', v_reclaimed));
@@ -576,7 +618,7 @@ begin
 
   insert into public.lead_bundle_grants (bundle_id, user_id, granted_by, note)
   values (v_bundle, p_agent_user_id, auth.uid(), nullif(btrim(p_note), ''));
-v_items:=(galaxy_operations.pack_receipt(v_bundle,p_agent_user_id)->>'items')::int;
+  v_items:=(galaxy_operations.pack_receipt(v_bundle,p_agent_user_id)->>'items')::int;
     insert into public.lead_bundle_events (bundle_id, user_id, actor, action, detail)
   values (v_bundle, p_agent_user_id, auth.uid(), 'granted',
           jsonb_build_object('agent', v_agent_name, 'items', v_items));
@@ -637,7 +679,7 @@ begin
   get diagnostics v_n = row_count;
 
   insert into public.lead_bundle_grants (bundle_id, user_id, granted_by, note) values (v_bundle, p_to, auth.uid(), 'moved from ' || v_from);
-v_n:=(galaxy_operations.pack_receipt(v_bundle,p_to)->>'items')::int;
+  v_n:=(galaxy_operations.pack_receipt(v_bundle,p_to)->>'items')::int;
     insert into public.lead_bundle_events (bundle_id, user_id, actor, action, detail)
   values (v_bundle, p_to, auth.uid(), 'granted', jsonb_build_object('agent', v_to, 'items', v_n, 'pool', 'moved', 'moved_from', p_from));
   insert into public.lead_bundle_events (bundle_id, user_id, actor, action, detail)

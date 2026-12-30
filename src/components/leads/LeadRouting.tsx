@@ -96,7 +96,7 @@ export function LeadGapPanel() {
         <Button variant="outline" className="min-h-11" onClick={() => void gaps.refetch()}>Retry lead counts</Button>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">Fewer than 20 leads open for calls. Refills use licensed states only.</p>
+          <p className="text-sm text-muted-foreground">Fewer than 20 leads open for calls. Licensed sellers receive leads in their states. Unlicensed sellers get their home state first, then nationwide.</p>
           <ul className="divide-y">
             {gaps.data?.filter((row) => !row.waiting).map((row) => (
               <li key={row.agent_id} className="flex flex-wrap items-center gap-2 py-3 text-sm">

@@ -6,6 +6,11 @@ create schema galaxy_operations;
 create role anon;
 create role authenticated;
 create role service_role;
+create table public.profiles(id uuid,full_name text,state text);
+create table public.us_state_timezones(state text);
+insert into public.us_state_timezones values('GA'),('WI');
+create table galaxy_operations.no_sale_removals(run_id bigint,user_id uuid,restored_at timestamptz);
+create table galaxy_operations.lead_removal_runs(id bigint,reason text);
 create table public.system_settings(key text primary key,value text);
 create table public.agents(id uuid primary key default gen_random_uuid(),user_id uuid default gen_random_uuid(),
  canonical_agent_id uuid, status text default 'active',license_status text default 'licensed',created_at timestamptz default now(),
@@ -101,7 +106,7 @@ begin
 end $$;
 
 create table auth.users(id uuid,last_sign_in_at timestamptz);
-create table public.profiles(id uuid,full_name text);
+
 create table public.lead_agent_holds(id uuid default gen_random_uuid(),user_id uuid,held_by uuid,
   reason text,departure_confirmed boolean,held_at timestamptz,lifted_at timestamptz);
 create table public.dialer_agent_logins(user_id uuid,active boolean);
@@ -163,6 +168,21 @@ begin
   perform fn_grant_morning_leads(false,1,other.id);
   assert exists(select from lead_agent_holds where user_id=other.user_id and lifted_at is not null);
   assert exists(select from lead_bundle_grants where user_id=other.user_id);
+end $$;
+do $$
+declare seller agents; bundle uuid;
+begin
+  insert into agents(display_name,license_status,profile_id) values('Handoff seller','unlicensed',gen_random_uuid()) returning * into seller;
+  insert into profiles(id,state) values(seller.profile_id,'WI');
+  insert into auth.users values(seller.user_id,now());
+  insert into lead_bundles default values returning id into bundle;
+  insert into lead_bundle_items(bundle_id,phone10,attrs) values(bundle,'5550004001','{"policy_carrier":"Americo"}');
+  insert into lead_bundle_grants(bundle_id,user_id) values(bundle,seller.user_id);
+  assert exists(select from lead_bundle_items where bundle_id=bundle and removed_at is null and state='WI');
+  insert into mat_lead_pool(phone10,state) values('5550004002','GA');
+  perform fn_grant_morning_leads(false,1,seller.id);
+  assert exists(select from lead_bundle_grants g join lead_bundle_items i on i.bundle_id=g.bundle_id
+    where g.user_id=seller.user_id and i.state='GA' and i.removed_at is null);
 end $$;
 -- Reapplying either migration must not reset settings or require fresh tables.
 update system_settings set value='6' where key='premium_lead_min_deals';

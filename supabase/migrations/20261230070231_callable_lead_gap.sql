@@ -47,7 +47,7 @@ AS $function$
       and not galaxy_operations.lead_rule_exempt(p_user))
     then exists (
       select from public.agents a
-      cross join lateral public.fn_agent_lead_states(a.id) s
+      cross join lateral galaxy_operations.delivery_states(a.id) s
       cross join lateral galaxy_operations.lead_stock(p_user,s.states,false) l
       where a.user_id=p_user and coalesce(a.canonical_agent_id,a.id)=a.id
         and l.stale>=25 and l.stale*5>=l.stock*4)
@@ -59,7 +59,12 @@ create or replace function galaxy_operations.expired_lead_hold(h public.lead_age
 returns boolean language sql stable set search_path = '' as $$
   select h.id is not null and h.lifted_at is null and h.held_by is null and not coalesce(h.departure_confirmed,false)
     and not galaxy_operations.lead_view_paused(h.user_id) and not galaxy_operations.lead_under_review(h.user_id)
-    and ((h.reason='autopilot: no production the prior day'
+    and ((h.reason ~ '^No deal on [2-5] weekdays this week[.] Off free leads until Monday[.]$'
+        and exists(select from public.system_settings where key='autopilot_production_gate_enabled' and value='false')
+        and exists(select from galaxy_operations.no_sale_removals r
+          join galaxy_operations.lead_removal_runs k on k.id=r.run_id
+          where r.user_id=h.user_id and r.restored_at is null and k.reason=h.reason))
+      or (h.reason='autopilot: no production the prior day'
         and exists(select from public.system_settings where key='autopilot_production_gate_enabled' and value='false'))
       or (h.reason='No recorded website lead work for 48 hours' and exists(
         select from public.agents a join public.deals d on d.agent_id=a.id
@@ -76,8 +81,8 @@ alter table galaxy_operations.lead_refill_shortage enable row level security;
 revoke all on galaxy_operations.lead_refill_shortage from public,anon,authenticated;
 
 -- Extracted from the live morning candidate query. Narrow to recent sign-ins
--- before resolving states when serving Lead Manager. Include unlicensed people
--- there so their missing clearance has an explanation, never an automatic grant.
+-- before resolving states. Unlicensed sellers can receive their normal pack
+-- on recent activity. Their contracted writer remains responsible for issuance.
 create or replace function galaxy_operations.lead_routing(p_recent boolean)
 returns table(agent_id uuid,user_id uuid,full_name text,mode text,last_sign_in_at timestamptz,
   license_states text[],state_source text,stock int,live int,callable int,opens_at timestamptz,reason text)
@@ -99,10 +104,12 @@ language sql stable set search_path = '' set jit=off as $$
         and not public.fn_user_login_blocked(u.id)
         and (exists(select from public.dialer_agent_logins ds where ds.user_id=u.id and ds.active)
           or (galaxy_operations.workspace_membership(u.id) is not null and not galaxy_operations.lead_view_paused(u.id)))
-        else a.license_status::text='licensed' end
+        else a.license_status::text='licensed' or
+          (a.license_status::text='unlicensed' and u.last_sign_in_at>=now()-interval '7 days'
+           and galaxy_operations.workspace_membership(u.id) is not null) end
   ), inventory as materialized (
     select p.*,s.states,s.source,l.stock,l.live,l.callable,l.opens_at
-    from pop p left join lateral public.fn_agent_lead_states(p.id) s on true
+    from pop p left join lateral galaxy_operations.delivery_states(p.id) s on true
     cross join lateral galaxy_operations.lead_stock(p.user_id,s.states,p_recent) l
   )
   select x.id,x.user_id,x.full_name,x.mode,x.last_sign_in_at,x.states,x.source,
@@ -110,7 +117,7 @@ language sql stable set search_path = '' set jit=off as $$
     case
       when x.user_id is null then 'no_login'
       when x.paused then 'view_pause'
-      when x.licensed is not true then 'license'
+      when x.licensed is null then 'license'
       when galaxy_operations.lead_under_review(x.user_id) then 'lead_review'
       when galaxy_operations.fresh_lead_allocation_paused(x.user_id) then 'stale'
       when not galaxy_operations.lead_recipient_available(x.user_id) then 'departed'
@@ -118,7 +125,7 @@ language sql stable set search_path = '' set jit=off as $$
       when public.fn_user_login_blocked(x.user_id) then 'login_banned'
       when public.fn_agent_interview_state(x.id) in ('upcoming','missed','never') then 'not_interviewed_yet'
       when coalesce(cardinality(x.states),0)=0 then 'license_state_unknown'
-      when not public.fn_agent_can_write_business(x.id) then 'not_contracted_yet'
+      when x.licensed and not public.fn_agent_can_write_business(x.id) then 'not_contracted_yet'
       when h.id is not null and galaxy_operations.expired_lead_hold(h) then 'expired'
       when h.id is not null then 'leads_paused'
       when x.stock>=20 then 'has_leads'
@@ -223,6 +230,9 @@ begin
             null, null)
     returning id into v_bundle;
 
+    if c.state_source='home_then_national' then
+      v_n:=galaxy_operations.fill_standard_pack(v_bundle,c.user_id,v_need);
+    else
     insert into public.lead_bundle_items
       (bundle_id, lead_id, source_kind, phone10, first_name, last_name, email, state, age,
        quality_tier, quality_reason, status, attrs)
@@ -236,6 +246,7 @@ begin
       from galaxy_operations.refill_inventory(c.license_states, v_need, v_recipe, v_book.held, v_book.released, v_book.sold, v_book.book_snapshot) e
     on conflict (phone10) where (removed_at is null) do nothing;
     get diagnostics v_n = row_count;
+    end if;
 
     -- Keep even one clean match. Try the rest of marketing if the normal
     -- blend runs short. The grant guard replaces any premium picks too.
@@ -315,7 +326,7 @@ begin
         when 'stale' then 'Older leads are waiting for calls.'
         when 'inactive' then 'Website lead work paused for inactivity.'
         when 'empty' then 'No free matches in '||array_to_string(g.license_states,', ')||' at the last refill.'
-        when 'ready' then case when g.live>g.stock then 'Too few open leads in licensed states.'
+        when 'ready' then case when g.live>g.stock then 'Too few open leads in the available states.'
           when g.live=0 then 'No active pack.' else 'Pack running low.' end
         else 'Account needs review.' end,
       case g.why
@@ -328,7 +339,7 @@ begin
         when 'stale' then 'Review the uncalled leads first.'
         when 'empty' then 'Add inventory in those states or retry after the next drop.'
         when 'expired' then 'Lift hold and refill'
-        when 'ready' then 'Refill in their states'
+        when 'ready' then case when g.state_source='home_then_national' then 'Refill nationwide' else 'Refill in their states' end
         when 'departed' then 'Verify active membership.'
         else 'Decide whether to resume access.' end,
       g.why in ('ready','expired'),g.why='hours'
@@ -355,3 +366,121 @@ begin
 end $$;
 revoke all on function public.owner_refill_lead_gap(uuid) from public,anon,service_role;
 grant execute on function public.owner_refill_lead_gap(uuid) to authenticated;
+
+CREATE OR REPLACE FUNCTION galaxy_operations.no_sale_sweep(p_dry boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_now timestamp := now() at time zone 'America/Phoenix';
+  v_today date := v_now::date;
+  v_week date := date_trunc('week', v_now)::date;
+  v_start date := greatest(date_trunc('week', v_now)::date, date '2026-12-09');
+  v_last date;
+  v_days date[];
+  v_on boolean;
+  r record;
+  v_res jsonb;
+  v_removed jsonb := '[]'::jsonb;
+  v_restored int := 0;
+  v_closed jsonb := '[]'::jsonb;
+  v_failed jsonb := '[]'::jsonb;
+  v_waiting jsonb := '[]'::jsonb;
+begin
+  -- 1. a new week: put back last week's removals, each on its own
+  for r in select * from galaxy_operations.no_sale_removals x
+            where x.week_start < v_week and x.restored_at is null order by x.id loop
+    if p_dry then
+      v_restored := v_restored + 1;
+      continue;
+    end if;
+    begin
+      perform galaxy_operations.lead_removal_restore(r.run_id);
+      update galaxy_operations.no_sale_removals set restored_at = now(), restore_note = null where id = r.id;
+      v_restored := v_restored + 1;
+    exception when others then
+      if galaxy_operations.fresh_lead_allocation_paused(r.user_id) then
+        -- on a lead review, not gone: stays open, tried again each night until the review is released
+        update galaxy_operations.no_sale_removals
+           set restore_note = 'on lead review; leads go back once the review is released'
+         where id = r.id;
+        v_waiting := v_waiting || jsonb_build_object('run', r.run_id);
+      elsif not galaxy_operations.lead_recipient_available(r.user_id) then
+        -- left since: the leads stay in the pool, the week's hold still ends
+        update public.lead_agent_holds h set lifted_at = now()
+         where h.user_id = r.user_id and h.lifted_at is null
+           and h.reason = (select k.reason from galaxy_operations.lead_removal_runs k where k.id = r.run_id);
+        update galaxy_operations.no_sale_removals
+           set restored_at = now(), restore_note = 'left the agency; leads stay in the pool'
+         where id = r.id;
+        v_closed := v_closed || jsonb_build_object('run', r.run_id);
+      else
+        update galaxy_operations.no_sale_removals set restore_note = left(sqlerrm, 300) where id = r.id;
+        v_failed := v_failed || jsonb_build_object('run', r.run_id, 'error', left(sqlerrm, 300));
+      end if;
+    end;
+  end loop;
+
+  select coalesce((select lower(btrim(s.value, ' "')) not in ('false', 'off') from public.system_settings s
+                    where s.key = 'no_sale_two_weekdays_rule'), true) into v_on;
+  -- Never reimpose a production hold while the owner has that gate off.
+  -- Keep the existing restore leg above so earlier removals can still return.
+  if exists(select from public.system_settings where key='autopilot_production_gate_enabled' and value='false') then
+    v_on:=false;
+  end if;
+  if not v_on or extract(isodow from v_today) > 5 then
+    return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed, 'waiting_on_review', v_waiting,
+                              'removed', v_removed, 'skipped', case when v_on then 'weekend' else 'switched off' end);
+  end if;
+
+  -- a day counts once it is over (use the Phoenix business date)
+  v_last := case when v_now::time >= time '23:30' then v_today else v_today - 1 end;
+  select coalesce(array_agg(d::date order by d), '{}') into v_days
+    from generate_series(v_start, v_last, interval '1 day') d
+   where extract(isodow from d) <= 5
+     and not public.agency_day_off(d::date);
+  if coalesce(array_length(v_days, 1), 0) < 2 then
+    return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed, 'waiting_on_review', v_waiting,
+                              'removed', v_removed, 'counted_days', to_jsonb(v_days), 'skipped', 'fewer than 2 weekdays counted yet');
+  end if;
+
+  for r in
+    with holders as (
+      select distinct g.user_id from public.lead_bundle_grants g
+       where g.revoked_at is null
+         and g.user_id <> '71826bba-5577-4810-a226-1f6f2ad5288a'::uuid
+         and not exists (select 1 from galaxy_operations.no_sale_removals x where x.user_id = g.user_id and x.week_start = v_week)
+    ), me as (
+      select h.user_id, a.id agent_id, a.display_name from holders h join public.agents a on a.user_id = h.user_id
+    ), sold as (
+      select distinct coalesce(m.canonical_agent_id, p.agent_id) agent_id, p.posted_date
+        from public.v_production_canonical p left join public.v_agent_canonical_map m on m.agent_id = p.agent_id
+       where p.posted_date = any (v_days) and p.origin is distinct from 'external_daily_gap'
+    )
+    select me.user_id, me.display_name,
+           array(select d from unnest(v_days) d
+                  where not exists (select 1 from sold s where s.agent_id = me.agent_id and s.posted_date = d)
+                    -- a day spent off free leads because last week's put-back came late does not count
+                    and not exists (select 1 from galaxy_operations.no_sale_removals x
+                                     where x.user_id = me.user_id and x.week_start < v_week
+                                       and coalesce(x.restored_at, now()) > ((d + time '12:00') at time zone 'America/Phoenix'))
+                  order by d) missed
+      from me
+  loop
+    continue when coalesce(array_length(r.missed, 1), 0) < 2;
+    if p_dry then
+      v_res := jsonb_build_object('dry', true);
+    else
+      v_res := galaxy_operations.lead_remove_all_as(r.user_id,
+        format('No deal on %s weekdays this week. Off free leads until Monday.', array_length(r.missed, 1)), null, 'rule');
+      insert into galaxy_operations.no_sale_removals (user_id, week_start, missed_days, run_id)
+      values (r.user_id, v_week, r.missed, (v_res->>'removal_run')::bigint);
+    end if;
+    v_removed := v_removed || jsonb_build_object('name', r.display_name, 'missed', to_jsonb(r.missed), 'result', v_res);
+  end loop;
+
+  return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed, 'waiting_on_review', v_waiting,
+                            'removed', v_removed, 'counted_days', to_jsonb(v_days));
+end $function$;

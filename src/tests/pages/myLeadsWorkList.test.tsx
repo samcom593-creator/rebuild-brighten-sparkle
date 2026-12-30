@@ -110,7 +110,7 @@ describe("My Leads work list", () => {
     renderPage();
     const row = await screen.findByTestId("lead-row");
     expect(row).toHaveTextContent("Reported policy · Americo");
-    expect(row).toHaveTextContent("$49.99/mo");
+    expect(row).toHaveTextContent("$49.99 monthly");
     expect(row).toHaveTextContent("Face amount not on file");
     expect(row).toHaveTextContent("Calling hours closed");
     expect(screen.queryByTestId("lead-reveal-number")).not.toBeInTheDocument();
@@ -257,7 +257,7 @@ describe("My Leads work list", () => {
     // The closed card reads at a glance: state, carrier, premium, face amount, status, and the big-policy flag.
     const headline = within(screen.getByTestId("lead-row")).getByTestId("lead-headline");
     expect(headline).toHaveTextContent("Mutual of Omaha");
-    expect(headline).toHaveTextContent("$120/mo");
+    expect(headline).toHaveTextContent("$120 monthly");
     expect(headline).toHaveTextContent("Face $10,000");
     expect(headline).toHaveTextContent("In force");
     expect(headline).toHaveTextContent("Big policy");

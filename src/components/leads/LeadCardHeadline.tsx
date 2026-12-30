@@ -39,8 +39,9 @@ export function LeadHeadline({ lead, state }: { lead: CardRow; state: string | n
       )}
       {carrier && <span className={cn("rounded-md border px-1.5 py-0.5 font-semibold", tone.badge)}>{carrier}</span>}
       {policyholder && (premium || annual
-        ? <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{premium ? `${premium}/mo` : `${annual}/yr`}</span>
+        ? <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{premium ? `${premium} monthly` : `${annual} yearly`}</span>
         : <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">Monthly premium not on file</span>)}
+      {!premium && annual && monthly !== null && <span>About {money(monthly)} monthly</span>}
       {policyholder && (face
         ? <span className="rounded-md bg-muted/60 px-1.5 py-0.5 font-medium tabular-nums">Face {face}</span>
         : <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">Face amount not on file</span>)}

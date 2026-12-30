@@ -12763,6 +12763,46 @@
         "raw": "p_days integer DEFAULT 60"
       }
     ],
+    "my_lead_card_notes": [
+      {
+        "all": [
+          "p_items"
+        ],
+        "required": [
+          "p_items"
+        ],
+        "unnamed": false,
+        "raw": "p_items uuid[]"
+      }
+    ],
+    "my_lead_result": [
+      {
+        "all": [
+          "p_actor",
+          "p_revision",
+          "p_item",
+          "p_given_at",
+          "p_previous",
+          "p_status",
+          "p_note",
+          "p_recording_path",
+          "p_callback_at"
+        ],
+        "required": [
+          "p_actor",
+          "p_revision",
+          "p_item",
+          "p_given_at",
+          "p_previous",
+          "p_status",
+          "p_note",
+          "p_recording_path",
+          "p_callback_at"
+        ],
+        "unnamed": false,
+        "raw": "p_actor uuid, p_revision uuid, p_item uuid, p_given_at timestamp with time zone, p_previous timestamp with time zone, p_status text, p_note text, p_recording_path text, p_callback_at timestamp with time zone"
+      }
+    ],
     "my_lead_list": [
       {
         "all": [],

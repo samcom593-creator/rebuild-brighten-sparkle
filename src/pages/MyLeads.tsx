@@ -1,10 +1,14 @@
+import { CallNotes } from "@/components/leads/CallNotes";
+import { useCallNotes, useCallSync } from "@/hooks/useCallNotes";
+import { callBookmark, callingOrder, withinHours } from "@/lib/callingOrder";
+import { celebrate, prefersReducedMotion } from "@/lib/celebrate";
 import { CallRun, CallContext } from "@/components/leads/CallRun";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { capturedDeal, type DealSeed } from "@/lib/capturedDeal";
 import type { Capture } from "@/lib/leadCapture";
 import { callStage, stages, stageKeys, type CallStage } from "@/lib/callStages";
 import { LeadCapture } from "@/components/leads/LeadCapture";
-import { captureQueue } from "@/lib/leadCapture";
+import { captureQueue, resultField, stageField, type CallResult } from "@/lib/leadCapture";
 import { clientCallTime, clientCallTimeText } from "@/lib/clientCallTime";
 import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { ClientAge } from "@/components/ClientAge";
@@ -13,7 +17,7 @@ import { ClientAge } from "@/components/ClientAge";
 // my_lead_bundles() returns only the caller's live leads in bundles they hold, with the dialer's do-not-call numbers
 // already removed. One tap records what happened (lead_bundle_item_set). Do not call takes the Call link away for
 // good, and the number never goes into another bundle.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -145,8 +149,8 @@ function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: st
   if (l.attrs?.chargeback === true) chips.unshift({key:"chargeback",label:"Chargeback",cls:CHIP_TONE.warn});
   const premium = l.attrs?.policy_monthly_premium;
   const annual = l.attrs?.policy_annual_premium;
-  if (typeof premium === "number" && premium > 0) chips.push({key:"monthly",label:"$"+premium.toFixed(2)+"/mo",cls:CHIP_TONE.fact});
-  else if (typeof annual === "number" && annual > 0) chips.push({key:"annual",label:"$"+annual.toFixed(2)+"/yr",cls:CHIP_TONE.fact});
+  if (typeof premium === "number" && premium > 0) chips.push({key:"monthly",label:"$"+premium.toFixed(2)+" monthly",cls:CHIP_TONE.fact});
+  else if (typeof annual === "number" && annual > 0) chips.push({key:"annual",label:"$"+annual.toFixed(2)+" yearly",cls:CHIP_TONE.fact});
   if (typeof l.attrs?.policy_date === "string") chips.push({key:"policy-date",label:"Policy "+prettyVal("policy_date",l.attrs.policy_date),cls:CHIP_TONE.fact});
   const posSource = assignedPosSource(l);
   if (posSource) {
@@ -165,8 +169,8 @@ function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: st
     const face = usd(l.attrs?.policy_face_amount);
     chips.splice(1, 0,
       { key: "policy-face", label: face ? `Face amount ${face}` : "Face amount not on file", cls: CHIP_TONE[face ? "fact" : "warn"] },
-      { key: "policy-premium", label: premium ? `${premium}/mo` : "Monthly premium not on file", cls: CHIP_TONE[premium ? "fact" : "warn"] },
-      ...(annual ? [{ key: "policy-annual", label: `${annual}/yr`, cls: CHIP_TONE.fact }] : []),
+      { key: "policy-premium", label: premium ? `${premium} monthly` : "Monthly premium not on file", cls: CHIP_TONE[premium ? "fact" : "warn"] },
+      ...(annual ? [{ key: "policy-annual", label: `${annual} yearly`, cls: CHIP_TONE.fact }] : []),
       ...(typeof l.attrs?.policy_product === "string" && l.attrs.policy_product.trim() ? [{ key: "policy-product", label: l.attrs.policy_product, cls: CHIP_TONE.fact }] : []),
       ...(typeof l.attrs?.policy_number === "string" && l.attrs.policy_number.trim() ? [{ key: "policy-number", label: `Policy # ${l.attrs.policy_number.trim()}`, cls: CHIP_TONE.fact }] : []),
       ...(typeof l.attrs?.policy_date === "string" ? [{ key: "policy-date", label: `Policy start ${prettyVal("policy_date", l.attrs.policy_date)}`, cls: CHIP_TONE.fact }] : []),
@@ -220,7 +224,7 @@ function prettyVal(k: string, v: unknown): string {
   }
   if (Array.isArray(v)) {
     return v
-      .map((x) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((y) => y != null && y !== "").join(" — ") : String(x)))
+      .map((x) => (x && typeof x === "object" ? Object.values(x as Record<string, unknown>).filter((y) => y != null && y !== "").join(" · ") : String(x)))
       .join(" • ");
   }
   return JSON.stringify(v);
@@ -293,10 +297,23 @@ export default function MyLeads() {
   const [sale,setSale] = useState<DealSeed | null>(null);
   useEffect(() => {
     captured.current = null;
+    setPreview(null);
+    setRevealed(null);
+    setWorkBundle(null);
+    setCompleted(new Set());
     setSale(null);
     if (userId) captureQueue(userId);
   }, [userId]);
-  const [notes, setNotes] = useState<Record<string, string>>({});
+  const {notes,setNotes,editNote,message} = useCallSync(userId);
+  const [preview,setPreview] = useState<typeof captured.current>(null);
+  const onDetails = useCallback((data:Capture,item:string)=>{
+    captured.current = {item,data};
+    setPreview(captured.current);
+  },[]);
+  const [completed,setCompleted] = useState<Set<string>>(new Set());
+  const [batchStart,setBatchStart] = useState(0);
+  const [runSold,setRunSold] = useState(0);
+  const saleSeed = useRef<DealSeed|null>(null);
   // the one lead whose recorder is open, and per-lead saved recording paths
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
   const [recordings, setRecordings] = useState<Record<string, string>>({});
@@ -331,7 +348,7 @@ export default function MyLeads() {
       setOwedResult(null);
       setRevealed(result);
       setDetailOpen(new Set([result.item]));
-      void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
+      if (!workBundle) void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["my-lead-detail", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
@@ -351,8 +368,10 @@ export default function MyLeads() {
   const leadElements = useRef(new Map<string, HTMLLIElement>());
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
+    const tick = () => setClock(Date.now());
+    const timer = window.setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange",tick);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange",tick); };
   }, []);
   const [search, setSearch] = useState("");
   const [schedule, setSchedule] = useState<{ item: string; status: string } | null>(null);
@@ -450,6 +469,7 @@ export default function MyLeads() {
   });
   const set = useMutation({
     mutationKey: ["my-leads", "set"],
+    networkMode: "always",
     meta: { silent: true },
     mutationFn: async ({ item, status, callbackAt }: { item: string; status: string; callbackAt?: string }) => {
       // lead_bundle_item_log is the superset of item_set: same status + note, plus
@@ -459,6 +479,18 @@ export default function MyLeads() {
         p_note: (notes[item] ?? "").trim() || null,
         p_recording_path: recordings[item] ?? null,
       };
+      const lead = q.data?.find(row=>row.item_id === item);
+      if (lead && status === "sold") saleSeed.current = capturedDeal(item,captured.current?.item === item ? captured.current.data : {},{
+        firstName:lead.first_name ?? "", lastName:lead.last_name ?? "", state:lead.state ?? "",
+        phone:revealed?.item === item ? revealed.phone : "", email:lead.email ?? "",
+        leadSource:assignedPosSource(lead) ? "POS" : "",
+      });
+      if (userId && lead?.granted_at && lead.attrs && "dial_taps" in lead.attrs) {
+        const result:CallResult = {p_given_at:lead.granted_at,p_previous:lead.status_at,p_status:status,
+          p_note:args.p_note,p_recording_path:args.p_recording_path,p_callback_at:callbackAt ?? null};
+        return captureQueue(userId).submit(item,resultField,JSON.stringify(result));
+      }
+      // Older database during rollout. Keep its existing save path.
       const { error } = callbackAt
         ? await supabase.rpc("my_lead_schedule_outcome" as never, { ...args, p_callback_at: callbackAt } as never)
         : await supabase.rpc("lead_bundle_item_log" as never, args as never);
@@ -468,15 +500,14 @@ export default function MyLeads() {
       toast.success(v.status === "sold" ? "Sale saved! Review your deal." : `Marked ${leadStatusLabel(v.status).toLowerCase()}.`);
       void qc.invalidateQueries({queryKey:["lead-call-today"]});
       if (workBundle) qc.setQueryData<MyLead[]>(MY_LEADS_QUERY_KEY, list =>
-        list?.map(row => row.item_id === v.item ? {...row,status:v.status} : row));
+        list?.map(row => row.item_id === v.item ? {...row,status:v.status,
+          attrs:{...row.attrs,callback_at:v.callbackAt ?? null}} : row));
       countResultSave();
+      if (workBundle) setCompleted(prev=>new Set(prev).add(v.item));
       if (v.status === "sold") {
-        const lead = q.data?.find(row => row.item_id === v.item);
-        if (lead) setSale(capturedDeal(v.item,captured.current?.item === v.item ? captured.current.data : {},{
-          firstName:lead.first_name ?? "", lastName:lead.last_name ?? "", state:lead.state ?? "",
-          phone:revealed?.item === v.item ? revealed.phone : "", email:lead.email ?? "",
-          leadSource:assignedPosSource(lead) ? "POS" : "",
-        }));
+        if (!prefersReducedMotion()) void celebrate("save");
+        setRunSold(prev=>prev+1);
+        setSale(saleSeed.current);
       }
       setOwedResult((current) => current?.item === v.item ? null : current);
       setSchedule((current) => current?.item === v.item ? null : current);
@@ -487,16 +518,18 @@ export default function MyLeads() {
         setActiveId(nextInList.current ?? "");
         setFocusLeadId(nextInList.current);
       }
-      void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY, refetchType:workBundle ? "none" : "active" });
     },
     onError: () => toast.error("Could not confirm this result. Check the lead before saving again."),
   });
-  const rows = useMemo(() => q.data ?? [], [q.data]);
+  const rows = useMemo(() => (q.data ?? []).map(row => row.callable_now && row.attrs?.closes_at !== undefined && !withinHours(row,clock)
+    ? {...row,callable_now:false} : row), [q.data,clock]);
   // During rollout, the list contract identifies a database with the private fields installed.
+  const fastList = rows.some(row=>row.attrs && "dial_taps" in row.attrs);
   const captureReady = rows.some(row => row.attrs && "call_stage" in row.attrs);
   const mySold = rows.filter((r) => r.status === "sold").length;
-  // Leads closed out (sold, not interested, bad number, do not call). The strip over the list counts any result.
-  const myWorked = rows.filter((r) => !isOpenLead(r.status)).length;
+  // All saved results count, including callbacks and no answers.
+  const myWorked = rows.filter((r) => r.status !== "new").length;
   // Sam (2026-12-23): "make sure you can see all of his calls, including his scheduled calls". Leads stay on
   // every list outside calling hours; only the Call button waits until their hours open.
   function logOutcome(item: string, status: string) {
@@ -519,7 +552,9 @@ export default function MyLeads() {
   );
 
   const changeStage = useMutation({
+    networkMode:"always",
     mutationFn: async ({item, next}: {item:string; next:CallStage}) => {
+      if (userId) return captureQueue(userId).submit(item,stageField,next);
       const {data,error} = await looseSupabase.rpc<boolean>("my_lead_stage",{p_item:item,p_stage:next});
       if (error || data !== true) throw new Error("Stage not confirmed");
     },
@@ -536,7 +571,7 @@ export default function MyLeads() {
           variant={callStage(lead) === next ? "secondary" : "ghost"} aria-pressed={callStage(lead) === next}
           disabled={changeStage.isPending} onClick={() => changeStage.mutate({item:lead.item_id,next})}>{stages[next]}</Button>)}
       </div>
-      <LeadCapture key={userId + lead.item_id + lead.granted_at} item={lead.item_id} actor={userId} onDetails={data => { captured.current = {item:lead.item_id,data}; }} />
+      <LeadCapture key={userId + lead.item_id + lead.granted_at} item={lead.item_id} actor={userId} onDetails={onDetails} />
     </div>;
   }
 
@@ -552,12 +587,21 @@ export default function MyLeads() {
   }
 
   function dialControl(lead: MyLead, workMode = false) {
+    if (lead.attrs?.closes_at !== undefined && !withinHours(lead,clock)) return <span>Calling hours closed</span>;
     const phone = revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at ? revealed.phone : null;
     const href = phoneHref(phone);
     if (href && phone) {
       return (
-        <Button asChild size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"} className={cn("lead-phone-reveal", workMode ? "h-12 w-full text-base" : "px-2 text-primary")}>
+        <Button asChild size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"} className={cn("lead-phone-reveal", workMode ? "h-12 w-full text-base" : "min-h-11 px-2 text-primary")}>
           <a href={href} {...contactLinkProps(href)}
+            onClickCapture={(event) => {
+              if (lead.attrs?.closes_at !== undefined && !withinHours(lead, Date.now())) {
+                event.preventDefault();
+                event.stopPropagation();
+                setClock(Date.now());
+                void q.refetch();
+              }
+            }}
             onClick={() => {
               setActiveId(lead.item_id);
               void recordDialTap(lead.item_id).then(() => {
@@ -581,7 +625,7 @@ export default function MyLeads() {
     return (
       <span className={cn("inline-flex flex-col items-start", workMode && "w-full")}>
         <Button type="button" size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"}
-          className={cn("lead-phone-lock", workMode ? "h-12 w-full text-base" : "px-2 text-primary")}
+          className={cn("lead-phone-lock", workMode ? "h-12 w-full text-base" : "min-h-11 px-2 text-primary")}
           aria-busy={unlocking}
           disabled={reveal.isPending || (workMode && set.isPending)}
           onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
@@ -630,6 +674,23 @@ export default function MyLeads() {
     posPolicyAge, posDepartedOnly, show, stage, policyOrder]);
   const {states, packs:bundles, sources:posSources} = choices;
   const count = choices.view.get;
+  const resume = userId && !workBundle ? callBookmark(userId) : "";
+  const candidates = useMemo(()=>callingOrder(dialable,clock,resume),[dialable,clock,resume]);
+  const startCalls = (more=false) => {
+    if (!userId || reveal.isPending || set.isPending) return;
+    const remaining = callingOrder(more ? candidates.filter(r=>!completed.has(r.item_id) && !workLeadIds.has(r.item_id)) : candidates,Date.now(),resume);
+    const batch = remaining.slice(0,25);
+    const first = batch[0];
+    if (!first) { void q.refetch(); return; }
+    if (!more) setCompleted(new Set());
+    setBatchStart(more ? completed.size : 0);
+    setRunSold(0);
+    setWorkLeadIds(new Set(batch.map(row=>row.item_id)));
+    setWorkBundle("*");
+    setActiveId(first.item_id);
+    setRevealed(null);
+    reveal.mutate(first);
+  };
   const startAssignedQueue = () => {
     if (!userId) return;
     if (manualOnly) {
@@ -648,6 +709,16 @@ export default function MyLeads() {
   };
   const pagination = useLeadPagination(visible, JSON.stringify([stage,policyOrder,category,show, search, stateFilter, bundleFilter, carrierFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
+  const summaries = useCallNotes(userId,workBundle
+    ? rows.filter(row=>workLeadIds.has(row.item_id) && !completed.has(row.item_id)).slice(0,25)
+    : pagination.items);
+  const closeRun = () => {
+    setWorkBundle(null);
+    setPreview(null);
+    void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY});
+  };
+  const snapshot = (row:MyLead) => <CallNotes lead={row} saved={summaries.data?.[row.item_id]}
+    draft={preview?.item===row.item_id && (row.attrs?.contact_locked === false || revealed?.item === row.item_id) ? preview.data : undefined}/>;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
   useEffect(() => {
@@ -713,7 +784,7 @@ export default function MyLeads() {
   for (const r of rows) {
     const c = packCounts.get(r.bundle_id) ?? { done: 0, total: 0 };
     c.total += 1;
-    if (!isOpenLead(r.status)) c.done += 1;
+    if (r.status !== "new") c.done += 1;
     packCounts.set(r.bundle_id, c);
   }
   const groups: Array<{ id: string; name: string; note: string | null; format: string; leads: MyLead[] }> = [];
@@ -738,19 +809,25 @@ export default function MyLeads() {
     onError: () => toast.error("Could not save the dialer request. Retry or use Support Desk."),
   });
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 [&_button]:min-h-11 [&_input:not([type=checkbox])]:min-h-11">
       {/* my-leads-header: on phones the call button runs full width, then Refresh leads and More share one row at
           equal width (src/styles/lead-phone-reveal.css). From 640px up the toolbar is PageHeader's own. */}
+      {!workBundle && <>
       <PageHeader
         className="my-leads-header"
         title="My Leads"
         subtitle={q.isSuccess ? `${rows.length.toLocaleString()} assigned · ${actionable.length.toLocaleString()} ready to call` : "Call, then record the result."}
         primaryAction={
           <div className="my-leads-header-actions flex min-w-0 flex-wrap items-center gap-2">
-            {/* An empty, loaded list draws no "(0)" call button: the empty state below says what comes next. */}
-            {q.isSuccess && !dialable.length && (manualOnly || !assignedQueue?.items.length) ? null : <Button type="button" className="my-leads-header-primary" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
+            {candidates.length > 0 && <Button type="button" className="my-leads-header-primary min-h-12"
+              disabled={!userId || !q.isSuccess || set.isPending || reveal.isPending}
+              onClick={()=>startCalls()}>
+              <PhoneCall className="mr-2 size-4" aria-hidden />
+              {candidates[0].item_id===resume ? "Resume calls" : "Call leads"} ({candidates.length})
+            </Button>}
+            {(manualOnly && fastList) || (q.isSuccess && !dialable.length && (manualOnly || !assignedQueue?.items.length)) ? null : <Button type="button" variant="outline" className="my-leads-header-primary min-h-11" disabled={!userId || ((manualOnly || !assignedQueue?.items.length) && (!q.isSuccess || q.isFetching || !dialable.length))} onClick={startAssignedQueue}>
               <PhoneCall className="mr-2 h-4 w-4" aria-hidden />
-              {manualOnly ? `Call assigned leads (${dialable.length})` : assignedQueue?.items.length ? "Open assigned dialer queue" : `Dial these leads (${dialable.length})`}
+              {manualOnly ? `Call assigned leads (${dialable.length})` : assignedQueue?.items.length ? "Open assigned dialer queue" : fastList ? `Use browser dialer (${dialable.length})` : `Dial these leads (${dialable.length})`}
             </Button>}
             <Button type="button" variant="outline" disabled={q.isFetching}
               onClick={() => void q.refetch({ cancelRefetch: false })}>
@@ -771,16 +848,18 @@ export default function MyLeads() {
           )}
         </>}
       />
-      {manualOnly && dialable.length > 0 && <p className="text-sm text-muted-foreground" role="status">Your dialer line is not connected yet. Call your assigned leads using their existing phone call buttons while access is being set up.</p>}
+      {message && <p role="status" className="rounded-lg border p-3 text-sm">{message}</p>}
+      {summaries.isError && <p role="alert" className="text-sm">Client notes did not load. <Button variant="outline" onClick={()=>void summaries.refetch()}>Retry notes</Button></p>}
+      {manualOnly && dialable.length > 0 && <p className="text-sm text-muted-foreground" role="status">Call leads opens your phone app. Your browser dialer is not connected yet.</p>}
       <LeadStatePrompt />
       {q.isSuccess && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm">
           <LeadRunScoreboard worked={myWorked} sold={mySold} toCall={actionable.length} />
-          {callbacksDue > 0 && (
+          {callbacksDue > 0 ? (
             <Badge variant="outline" className="border-primary/40 bg-primary/10 font-normal text-primary" data-testid="callbacks-due">
               {callbacksDue} follow-up{callbacksDue === 1 ? "" : "s"} due, listed first
             </Badge>
-          )}
+          ) : <Badge variant="outline" className="opacity-60">Callbacks due 0</Badge>}
           {missingPlans > 0 && <Badge variant="outline" data-testid="followups-unplanned">{missingPlans} follow-up{missingPlans === 1 ? " needs" : "s need"} an agreed time</Badge>}
           {firstOutcomes > 0 && <Badge variant="outline" data-testid="first-outcomes-pending">{firstOutcomes} awaiting a first outcome</Badge>}
           {nextLead && <Button type="button" size="sm" onClick={workNextLead}>Work next lead <ArrowRight className="size-4" aria-hidden="true" /></Button>}
@@ -823,7 +902,7 @@ export default function MyLeads() {
                 {leadKinds.map(([key,label]) => <option key={key} value={key} disabled={!choices.kind.get(key)}>{label} ({choices.kind.get(key)})</option>)}
               </LeadFilterSelect>
               <PolicyOrder order={policyOrder} change={v=>{setPolicyOrder(v);setActiveId(null);}} />
-              {posOnly && <LeadFilterSelect label="POS source" value={posSourceFilter} onChange={(value) => { setPosSourceFilter(value); setActiveId(null); }}>
+              {posOnly && <LeadFilterSelect label={fastList ? "Policy source" : "POS source"} value={posSourceFilter} onChange={(value) => { setPosSourceFilter(value); setActiveId(null); }}>
                 <option value="">All sources ({choices.source.get()})</option>{posSources.map(source => <option key={source} value={source} disabled={!choices.source.get(source)}>{source} ({choices.source.get(source)})</option>)}
               </LeadFilterSelect>}
               {posOnly && <LeadFilterSelect label="Policy age" value={posPolicyAge} onChange={(value) => { setPosPolicyAge(value); setActiveId(null); }}>
@@ -883,7 +962,7 @@ export default function MyLeads() {
                     const selected = visible.filter((r) => r.bundle_id === g.id);
                     const fresh = selected.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind === "first_outcome" && leadHasPhone(r));
                     return fresh.length > 0 ? (
-                      <Button type="button" size="sm" onClick={() => { setWorkLeadIds(new Set(fresh.map((r) => r.item_id))); setWorkBundle(g.id); }}>
+                      <Button type="button" size="sm" onClick={() => { setCompleted(new Set()); setBatchStart(0); setRunSold(0); setWorkLeadIds(new Set(fresh.map((r) => r.item_id))); setWorkBundle(g.id); }}>
                         <PhoneCall className="mr-1.5 h-3.5 w-3.5" /> Work leads ({fresh.length})
                       </Button>
                     ) : null;
@@ -891,7 +970,7 @@ export default function MyLeads() {
                 </div>
                 <ul className="divide-y divide-border/60 border-t border-border/60 text-sm">
                   {g.leads.map((l) => {
-                    const hoursOpen = callableNow(l);
+                    const hoursOpen = callableNow(l) && (l.attrs?.closes_at === undefined || withinHours(l,clock));
                     const allowCall = canDial(l.status) && hoursOpen && leadHasPhone(l);
                     const open = openId === l.item_id;
                     const response = leadResponsePriority(l, clock);
@@ -903,9 +982,10 @@ export default function MyLeads() {
                         <div className="min-w-0 flex-1 space-y-1.5 py-0.5">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="text-base font-semibold leading-tight">{leadName}</span>
-                            <strong className="rounded-md bg-muted px-2 text-sm tabular-nums">Age {l.age ?? "—"}</strong>
+                            <strong className="rounded-md bg-muted px-2 text-sm tabular-nums">Age {l.age ?? "unknown"}</strong>
                           </div>
                           <LeadHeadline lead={l} state={l.state} />
+                          {snapshot(l)}
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           {allowCall ? dialControl(l) : (
                             <span className="text-muted-foreground">
@@ -938,7 +1018,7 @@ export default function MyLeads() {
                           <button
                             type="button"
                             onClick={() => setDetailOpen((s) => { const n = new Set(s); if (n.has(l.item_id)) n.delete(l.item_id); else n.add(l.item_id); return n; })}
-                            className="inline-flex min-h-[32px] items-center gap-0.5 text-xs text-primary hover:underline"
+                            className="inline-flex min-h-11 items-center gap-0.5 text-xs text-primary hover:underline"
                           >
                             Full info <ChevronDown className={cn("h-3 w-3 transition-transform", detailOpen.has(l.item_id) && "rotate-180")} />
                           </button>
@@ -971,7 +1051,7 @@ export default function MyLeads() {
                               <Badge variant="outline" className="bg-green-600/15 border-green-600/40 text-green-300"><Check className="mr-1 h-3 w-3" />recorded</Badge>
                             )}
                             {pipelineButton(l.item_id, l.status, !!heldReason(l))}
-                            <Input value={notes[l.item_id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [l.item_id]: e.target.value }))} placeholder="Note (saved with the next tap)" className="h-8 min-w-[12rem] flex-1" maxLength={300} aria-label="Note" />
+                            <Input value={notes[l.item_id] ?? ""} onChange={(e) => editNote(l.item_id,e.target.value)} placeholder="Note (saved with the next tap)" className="h-11 min-w-[12rem] flex-1" maxLength={300} aria-label="Note" />
                           </div>
                           {scheduleOutcome(l.item_id)}
                           {revealed?.item === l.item_id && <LeadCallEvidence itemId={l.item_id} />}
@@ -994,41 +1074,53 @@ export default function MyLeads() {
           <LeadPagination {...pagination} onPageChange={(page) => { setActiveId(null); pagination.setPage(page); }} label="Assigned leads" />
         </>
       )}
+      </>}
       {sale && <SubmitDealDialog key={sale.initialClient.leadItem} {...sale} trigger={<button hidden type="button">Post deal</button>}
         autoOpen onOpenChange={open => { if (!open) setSale(null); }} />}
       {workBundle && (() => {
-        const pack = rows.filter((r) => r.bundle_id === workBundle && workLeadIds.has(r.item_id));
-        if (pack.length === 0) { return null; }
+        const batch = workBundle === "*";
+        const pack = rows.filter((r) => (batch || r.bundle_id === workBundle) && workLeadIds.has(r.item_id));
+        if (pack.length === 0) return <Button onClick={closeRun}>Back to my leads</Button>;
         const saving = set.isPending && !set.isPaused ? set.variables.item : null;
-        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && r.item_id !== saving && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
+        // Freeze order on entry. A tap or note edit must never move the
+        // person on the phone while their result is outstanding.
+        const order = new Map([...workLeadIds].map((id,index)=>[id,index]));
+        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadHasPhone(r))
+          .concat(batch ? pack.filter(row=>row.status !== "new") : [])
+          .filter(row=>row.item_id!==saving && !completed.has(row.item_id) && inView(row,"open")
+            && withinHours(row,clock) && leadHasPhone(row))
+          .sort((a,b)=>(order.get(a.item_id) ?? 0)-(order.get(b.item_id) ?? 0));
         const waiting = pack.filter((r) => r.status === "new" && !heldReason(r) && !callableNow(r));
         const held = pack.filter((r) => !!heldReason(r));
         const cur = queue[0] ?? null;
         const workedN = pack.filter((r) => r.status !== "new").length;
-        const soldN = pack.filter((r) => r.status === "sold").length;
+        const worked = batch ? completed.size-batchStart : workedN;
+        const soldN = batch ? runSold : pack.filter((r) => r.status === "sold").length;
+        const more = candidates.some(row=>!completed.has(row.item_id) && !workLeadIds.has(row.item_id));
 
         return (
           <div className="fixed inset-0 z-50 !mt-0 flex min-w-0 flex-col bg-background text-foreground" data-testid="call-workspace">
             <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{cleanPackName(pack[0].bundle_name)}</p>
-                <p className="text-xs text-muted-foreground">{workedN} of {pack.length} worked{soldN > 0 ? ` · ${soldN} sold` : ""}</p>
+                <p className="truncate text-sm font-semibold">{batch ? "Call leads" : cleanPackName(pack[0].bundle_name)}</p>
+                <p className="text-xs text-muted-foreground">{worked} of {pack.length} worked{soldN > 0 ? ` · ${soldN} sold` : ""}</p>
               </div>
-              {cur && <Button type="button" size="sm" variant="outline" onClick={() => {
+              {cur && <Button type="button" size="sm" className="min-h-11" variant="outline" onClick={() => {
                 resultButtons.current?.scrollIntoView({block:"center"});
                 resultButtons.current?.focus({preventScroll:true});
-              }}>Next lead <ArrowRight className="size-4" aria-hidden /></Button>}
-              <Button type="button" size="icon" variant="ghost" onClick={() => setWorkBundle(null)} aria-label="Close work mode"><X className="h-5 w-5" /></Button>
+              }}>Results <ArrowDown className="size-4" aria-hidden /></Button>}
+              <Button type="button" size="icon" className="size-11" variant="ghost" onClick={closeRun} aria-label="Close work mode"><X className="h-5 w-5" /></Button>
             </div>
-            <div className="h-1 w-full bg-muted"><div className="h-1 bg-primary transition-all" style={{ width: `${pack.length ? Math.round((workedN / pack.length) * 100) : 0}%` }} /></div>
-            <div key={cur?.item_id ?? "complete"} className="min-h-0 flex-1 overflow-y-auto">
+            <div className="h-1 w-full bg-muted"><div className="h-1 bg-primary motion-safe:transition-all" style={{ width: `${pack.length ? Math.round((worked / pack.length) * 100) : 0}%` }} /></div>
+            <div key={cur?.item_id ?? "complete"} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-32 [&:has(input:focus)]:pb-[35dvh] [&:has(textarea:focus)]:pb-[35dvh]">
               <div className="mx-auto w-full max-w-4xl space-y-2 p-3 pb-8 sm:p-5">
-                <CallRun actor={captureReady ? userId : undefined} clock={clock} next={queue[1]?.item_id}/>
-                {set.isPending && <p role="status" className="text-sm text-muted-foreground">{set.isPaused ? "Will save when you are back online" : "Saving result…"}</p>}
+                <CallRun actor={captureReady ? userId : undefined} clock={clock} next={queue[1]?.item_id} current={cur?.item_id ?? (saving ? undefined : "")}/>
+                {message && <p role="status" className="text-sm">{message}</p>}
+                {set.isPending && !message && <p role="status" className="text-sm text-muted-foreground">{set.isPaused ? "Will save when you are back online" : "Saving result…"}</p>}
                 {cur ? (
                   <>
 
-                    <div className="min-w-0 space-y-1">
+                    <div className="min-w-0 space-y-1 rounded-xl border bg-card px-3 py-2 text-card-foreground">
                       <h2 className="break-words text-2xl font-semibold leading-tight">
                         {[cur.first_name, cur.last_name].filter(Boolean).join(" ") || "Name not on file"}
                         <span className="ml-2 inline-flex items-center gap-2">
@@ -1037,17 +1129,14 @@ export default function MyLeads() {
                       </h2>
                       <LeadHeadline lead={cur} state={null} />
                       <CallContext lead={cur} clock={clock} />
-                    </div>
-                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
-                      {dialControl(cur, true)}
-                      <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="sm" className="h-12 px-2" />
+                      {snapshot(cur)}
                     </div>
                     <div className="grid min-w-0 gap-2 md:grid-cols-2 md:gap-5">
                     <div className="min-w-0 space-y-1">
                       {capture(cur)}
-                      <details className="rounded-xl border p-2.5">
-                        <summary className="cursor-pointer text-sm font-medium">Client file, phone and follow-up</summary>
-                        <div className="mt-2 space-y-2">
+                      <details className="rounded-xl border">
+                        <summary className="min-h-11 cursor-pointer p-3 text-sm font-medium">Client file, phone and follow-up</summary>
+                        <div className="space-y-2 p-3">
                           <LeadFacts lead={cur} skipHeadline />
                           {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
                           <LeadContactFix key={cur.item_id} lead={cur} large onSaved={(result) => contactSaved(cur, result, true)} />
@@ -1056,7 +1145,7 @@ export default function MyLeads() {
                               This number reached them on a past call.
                             </p>
                           )}
-                          {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
+                          {cur.bundle_note && <p className="text-sm italic text-amber-300/90">“{cur.bundle_note}”</p>}
                           <div className="space-y-2">
                             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>
                             {clientFile(cur)}
@@ -1066,7 +1155,11 @@ export default function MyLeads() {
                       </details>
                     </div>
                     <div className="min-w-0 space-y-2">
-                      <p className="text-sm font-medium">Choose a result to open the next lead</p>
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
+                      {dialControl(cur, true)}
+                      <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="sm" className="h-12 px-2" />
+                    </div>
+                      <p className="text-sm font-medium">Tap a result to open the next lead</p>
                       {scheduleOutcome(cur.item_id)}
                       <ResultHotkeys count={HOTKEY_RESULTS.length} disabled={!!sale || set.isPending || schedule?.item === cur.item_id}
                         onPick={(index) => logOutcome(cur.item_id, HOTKEY_RESULTS[index].key)} />
@@ -1076,7 +1169,7 @@ export default function MyLeads() {
                             key={b.key}
                             type="button"
                             variant={b.key === "sold" ? "default" : "outline"}
-                            className="h-11 min-w-0 px-1"
+                            className={cn("h-11 min-w-0 px-1", b.key === "do_not_call" && "col-span-full")}
                             disabled={set.isPending}
                             onClick={() => logOutcome(cur.item_id, b.key)}
                             aria-keyshortcuts={index < HOTKEY_RESULTS.length ? String(index + 1) : undefined}
@@ -1088,12 +1181,12 @@ export default function MyLeads() {
                           </Button>
                         ))}
                       </div>
-                      <details className="rounded-xl border p-2.5">
-                        <summary className="cursor-pointer text-sm font-medium">Result note, recording and pipeline</summary>
-                        <div className="mt-2 space-y-2">
+                      <details className="rounded-xl border">
+                        <summary className="min-h-11 cursor-pointer p-3 text-sm font-medium">Result note, recording and pipeline</summary>
+                        <div className="space-y-2 p-3">
                           <Input
                             value={notes[cur.item_id] ?? ""}
-                            onChange={(e) => setNotes((n) => ({ ...n, [cur.item_id]: e.target.value }))}
+                            onChange={(e) => editNote(cur.item_id,e.target.value)}
                             placeholder="Note (saved with your result)"
                             maxLength={300}
                             aria-label="Note"
@@ -1113,7 +1206,7 @@ export default function MyLeads() {
                         </div>
                       </details>
                     </div>
-                      <p className="hidden text-xs text-muted-foreground sm:block">On a computer, press 1–{HOTKEY_RESULTS.length} to log the result. Do not call is a tap only.</p>
+                      <p className="hidden text-xs text-muted-foreground sm:col-span-full sm:block">Press 1 to {HOTKEY_RESULTS.length} to log a result. Tap Do not call to stop future calls.</p>
                     </div>
                   </>
                 ) : saving ? (
@@ -1129,11 +1222,12 @@ export default function MyLeads() {
                       </>
                     ) : (
                       <>
-                        <h2 className="text-xl font-semibold">Every lead in this session has a saved outcome or follow-up.</h2>
-                        <p className="text-sm text-muted-foreground">{pack.length} lead{pack.length === 1 ? "" : "s"} · {soldN} sold. Callbacks and no-answers stay in your To call list.</p>
+                        <h2 className="text-xl font-semibold">Run complete</h2>
+                        <p className="text-sm text-muted-foreground">{worked} {worked === 1 ? "result" : "results"} saved · {soldN} sold</p>
+                        {more && <Button type="button" className="min-h-12" onClick={()=>startCalls(true)}>Keep calling</Button>}
                       </>
                     )}
-                    <Button type="button" onClick={() => setWorkBundle(null)}>Back to my leads</Button>
+                    <Button type="button" onClick={closeRun}>Back to my leads</Button>
                   </div>
                 )}
               </div>

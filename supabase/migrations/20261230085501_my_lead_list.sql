@@ -105,6 +105,11 @@ from (
        left join (select distinct e.item_id,e.phone10 from public.lead_phone_reveals e
          join public.lead_bundle_grants g on g.id=e.grant_id and g.user_id=e.actor and g.revoked_at is null
          where e.actor=(select auth.uid())) opened on opened.item_id=r.item_id and opened.phone10=r.phone10
+ left join lateral (
+   select count(*) as tries, max(e.at) as last_try
+   from public.lead_bundle_events e
+   where e.item_id=r.item_id and e.actor=(select auth.uid()) and e.action='dial_tap' and e.at>=r.granted_at
+ ) taps on true
  left join public.client_leads cl on cl.id=r.marketing_id
  left join by_code c on c.code=nullif(upper(btrim(cl.original_agent_code)), '')
  left join by_name n on btrim(cl.original_agent) ~ '[[:space:]]'
@@ -137,6 +142,7 @@ from (
      r.attrs->'readymode_number' = 'true'::jsonb as readymode_number,
      r.attrs->'under_9mo' = 'true'::jsonb as under_9mo,
      r.attrs->'invalid_number' = 'true'::jsonb as invalid_number,
+     taps.tries as dial_taps, taps.last_try as last_try,
      w.tz_east as tz_east,
      w.tz_west as tz_west,
      w.closes_at as closes_at,

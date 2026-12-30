@@ -209,7 +209,7 @@ describe("My Leads work list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
     const row = await screen.findByTestId("lead-row");
     expect(row).toHaveTextContent("Lead4");
-    expect(screen.getByRole("option", { name: "Fresh pack" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Fresh pack (1)" })).toBeInTheDocument();
   });
 
   it("opens only the first lead; every other lead is one line with no result buttons", async () => {

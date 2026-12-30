@@ -13,7 +13,7 @@ import { ClientAge } from "@/components/ClientAge";
 // my_lead_bundles() returns only the caller's live leads in bundles they hold, with the dialer's do-not-call numbers
 // already removed. One tap records what happened (lead_bundle_item_set). Do not call takes the Call link away for
 // good, and the number never goes into another bundle.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ChevronDown, Inbox, Phone, PhoneCall, Mic, Check, Trophy, UserPlus, X, LockKeyhole, ArrowRight, RefreshCw } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -47,7 +47,7 @@ import { CallCenterVoiceRecorder } from "@/components/callcenter/CallCenterVoice
 import { QueryState } from "@/components/ui/query-state";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
-import { matchesLeadQuery } from "@/lib/leadWorklist";
+import { leadChoices, leadKinds, type LeadView as Show } from "@/lib/leadChoices";
 import { compareLeadResponse, leadResponsePriority } from "@/lib/leadResponsePriority";
 import { CarrierFilterBar, LeadAvatar, LeadHeadline, LeadRunScoreboard, PackProgress } from "@/components/leads/LeadCardHeadline";
 import { carrierTone, leadCarrier, policyStanding } from "@/lib/leadCarrier";
@@ -111,9 +111,10 @@ function earliestOpening(list: Array<Pick<MyLead, "callable_at">>): string | nul
   for (const r of list) if (r.callable_at && (!best || r.callable_at < best)) best = r.callable_at;
   return best;
 }
-type Show = "open" | "scheduled" | "bad" | "done" | "held" | "all";
+
 const SHOW: ReadonlyArray<{ key: Show; label: string }> = [
   { key: "open", label: "To call" },
+  { key: "due", label: "Callbacks due" },
   { key: "scheduled", label: "Scheduled" },
   { key: "bad", label: "Bad numbers" },
   { key: "done", label: "Done" },
@@ -361,7 +362,7 @@ export default function MyLeads() {
   const [carrierFilter, setCarrierFilter] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const [policyOrder,setPolicyOrder] = useState<Order>("");
-  const [chargebacks,setChargebacks] = useState(false);
+  const [category,setCategory] = useState("");
   const posOnly = searchParams.get("category") === "pos";
   const [posSourceFilter, setPosSourceFilter] = useState("");
   const [posPolicyAge, setPosPolicyAge] = useState("");
@@ -490,7 +491,7 @@ export default function MyLeads() {
     },
     onError: () => toast.error("Could not confirm this result. Check the lead before saving again."),
   });
-  const rows = q.data ?? [];
+  const rows = useMemo(() => q.data ?? [], [q.data]);
   // During rollout, the list contract identifies a database with the private fields installed.
   const captureReady = rows.some(row => row.attrs && "call_stage" in row.attrs);
   const mySold = rows.filter((r) => r.status === "sold").length;
@@ -599,36 +600,36 @@ export default function MyLeads() {
     );
   }
 
-  const inView = (r: MyLead, s: Show) => s === "all" || (s === "bad" ? needsNewNumber(r) : s === "held" ? !!heldReason(r)
-    : s === "scheduled" ? !heldReason(r) && ["scheduled", "overdue", "followup_unplanned"].includes(leadResponsePriority(r, clock).kind)
-    : s === "open" ? isOpenLead(r.status) && !heldReason(r) && leadResponsePriority(r, clock).kind !== "scheduled"
-    : !isOpenLead(r.status));
-  const posRows = rows.map(assignedPosSource).filter((source): source is string => source !== null);
-  const posSources = [...new Set(posRows)].sort();
-  const matchingRows = rows.filter(row => {
-    const source = assignedPosSource(row);
-    return (!chargebacks || row.attrs?.chargeback === true) && (!stateFilter || row.state === stateFilter) && (!bundleFilter || row.bundle_id === bundleFilter)
-      && (!carrierFilter || leadCarrier(row) === carrierFilter)
-      && (!posOnly || (source !== null && (!posSourceFilter || posSourceFilter === source)
-        && (!posPolicyAge || posPolicyAge === (row.attrs?.pos_policy_age ?? "unknown"))
-        && (!posDepartedOnly || row.attrs?.pos_departed_producer === true)))
-      && matchesLeadQuery(search, [row.first_name, row.last_name, row.email, row.state, row.bundle_name, source], []);
-  });
-  const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
-  const matched = matchingRows.filter((r) => stage ? callStage(r) === stage : inView(r, show));
-  // Callable leads first, so a lead whose hours are closed never sits above one that can be called now.
-  const visible = show === "open" || show === "scheduled"
-    ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || compareLeadResponse(a, b, clock)) : matched;
-  function policyCompare(a: MyLead,b: MyLead) {
-    const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
-    const metric = (row: MyLead) => {
-      const raw = row.attrs?.[policyOrder === "premium" ? "sort_policy_monthly" : "sort_policy_date"] ?? row.attrs?.[field];
-      return typeof raw === "number" || typeof raw === "string" ? raw : null;
-    };
-    return comparePolicies(policyOrder,metric(a),metric(b));
-  }
-  if (policyOrder) visible.sort(policyCompare);
-  const dialable = visible.filter(r => inView(r, "open") && callableNow(r) && leadHasPhone(r));
+  const {choices, visible, dialable, inView, policyCompare} = useMemo(() => {
+    const inView = (r: MyLead, s: Show) => s === "all" || (s === "bad" ? needsNewNumber(r) : s === "held" ? !!heldReason(r)
+      : s === "due" ? callableNow(r) && leadHasPhone(r) && leadResponsePriority(r, clock).kind === "overdue"
+      : s === "scheduled" ? !heldReason(r) && ["scheduled", "overdue", "followup_unplanned"].includes(leadResponsePriority(r, clock).kind)
+      : s === "open" ? isOpenLead(r.status) && !heldReason(r) && leadResponsePriority(r, clock).kind !== "scheduled"
+      : !isOpenLead(r.status));
+    const choices = leadChoices(rows, {
+      search, state:stateFilter, pack:bundleFilter, carrier:carrierFilter, kind:posOnly ? "pos" : category,
+      source:posSourceFilter, age:posPolicyAge, departed:posDepartedOnly, view:show, stage,
+    }, inView);
+    const {matched} = choices;
+
+    // Callable leads first, so a lead whose hours are closed never sits above one that can be called now.
+    const visible = show === "open" || show === "due" || show === "scheduled"
+      ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || compareLeadResponse(a, b, clock)) : [...matched];
+    function policyCompare(a: MyLead,b: MyLead) {
+      const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
+      const metric = (row: MyLead) => {
+        const raw = row.attrs?.[policyOrder === "premium" ? "sort_policy_monthly" : "sort_policy_date"] ?? row.attrs?.[field];
+        return typeof raw === "number" || typeof raw === "string" ? raw : null;
+      };
+      return comparePolicies(policyOrder,metric(a),metric(b));
+    }
+    if (policyOrder) visible.sort(policyCompare);
+    const dialable = visible.filter(r => inView(r, "open") && callableNow(r) && leadHasPhone(r));
+    return {choices, visible, dialable, inView, policyCompare};
+  }, [rows, clock, search, stateFilter, bundleFilter, carrierFilter, posOnly, category, posSourceFilter,
+    posPolicyAge, posDepartedOnly, show, stage, policyOrder]);
+  const {states, packs:bundles, sources:posSources} = choices;
+  const count = choices.view.get;
   const startAssignedQueue = () => {
     if (!userId) return;
     if (manualOnly) {
@@ -645,7 +646,7 @@ export default function MyLeads() {
     }
     navigate(DIALER_PATH);
   };
-  const pagination = useLeadPagination(visible, JSON.stringify([stage,policyOrder,chargebacks,show, search, stateFilter, bundleFilter, carrierFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
+  const pagination = useLeadPagination(visible, JSON.stringify([stage,policyOrder,category,show, search, stateFilter, bundleFilter, carrierFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
@@ -666,10 +667,8 @@ export default function MyLeads() {
     element.focus({ preventScroll: true });
     setFocusLeadId(null);
   }, [focusLeadId, owedResult, q.isFetching, openId, pagination.page, pagination.items]);
-  const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
-  const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
-  const filtersActive = !!(stage || policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || carrierFilter || posOnly || show !== "open");
-  const resetFilters = () => { setStage(null); setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
+  const filtersActive = !!(stage || policyOrder || category || search.trim() || stateFilter || bundleFilter || carrierFilter || posOnly || show !== "open");
+  const resetFilters = () => { setStage(null); setCategory(""); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
   const owedHint = reveal.isError ? resultOwedHint(reveal.error) : null;
   const owedRow = owedHint ? rows.find(row => row.item_id === owedHint) : undefined;
   const owedMissing = !!owedHint && !owedRow;
@@ -683,7 +682,7 @@ export default function MyLeads() {
       return;
     }
     setWorkBundle(null);
-    setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter("");
+    setCategory(""); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter("");
     setSearchParams(params => { const next = new URLSearchParams(params); next.delete("category"); return next; }, { replace: true });
     setPosSourceFilter(""); setPosPolicyAge(""); setPosDepartedOnly(false);
     setStage(null); setShow("all");
@@ -698,7 +697,7 @@ export default function MyLeads() {
   const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
   nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
-  const actionable = rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
+  const actionable = useMemo(() => rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock)), [rows, clock, inView, policyCompare]);
   const nextLead = actionable[0];
   const callbacksDue = actionable.filter((r) => leadResponsePriority(r, clock).kind === "overdue").length;
   const missingPlans = actionable.filter((r) => leadResponsePriority(r, clock).kind === "followup_unplanned").length;
@@ -745,7 +744,7 @@ export default function MyLeads() {
       <PageHeader
         className="my-leads-header"
         title="My Leads"
-        subtitle="Leads given to you. Call, then record the result."
+        subtitle={q.isSuccess ? `${rows.length.toLocaleString()} assigned · ${actionable.length.toLocaleString()} ready to call` : "Call, then record the result."}
         primaryAction={
           <div className="my-leads-header-actions flex min-w-0 flex-wrap items-center gap-2">
             {/* An empty, loaded list draws no "(0)" call button: the empty state below says what comes next. */}
@@ -808,48 +807,53 @@ export default function MyLeads() {
       ) : q.isError ? (
         <QueryState status="error" label="your leads" error="Your leads did not load. Check your connection and try again." onRetry={() => void q.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState icon={<Inbox className="h-6 w-6" />} title="No leads assigned to you yet." description="When Sam or Aisha gives you a bundle, it shows here." />
+        <><EmptyState icon={<Inbox className="h-6 w-6" />} title="No leads assigned to you yet." description="Your first pack will show here." />
+        <div className="flex flex-wrap gap-2 text-muted-foreground">{[...leadKinds.map(([,label]) => label), ...Object.values(stages), "Callbacks due"].map(label =>
+          <Badge key={label} variant="outline" className="opacity-60">{label} (0)</Badge>)}</div></>
       ) : (
         <>
           <section aria-label="Filter your leads" className="space-y-4 rounded-2xl border border-border bg-card p-4">
-            <CarrierFilterBar rows={rows} value={carrierFilter} onChange={(carrier) => { setCarrierFilter(carrier); setActiveId(null); }} />
-            <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, state, pack or POS source…" testId="lead-search" />
+            <CarrierFilterBar counts={choices.carrier.counts} value={carrierFilter} onChange={(carrier) => { setCarrierFilter(carrier); setActiveId(null); }} />
+            <LeadSearchField value={search} onChange={(value) => { setSearch(value); setActiveId(null); }} label="Find a lead" placeholder="Search name, state, pack or source…" testId="lead-search" />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <LeadFilterSelect label="Lead category" value={chargebacks ? "chargebacks" : posOnly ? "pos" : ""} onChange={(value) => {setChargebacks(value === "chargebacks"); setPosOnly(value === "pos");}}>
-                <option value="">All categories</option><option value="chargebacks">Chargebacks ({rows.filter(r=>r.attrs?.chargeback === true).length} assigned)</option><option value="pos">POS ({posRows.length.toLocaleString()} assigned)</option>
+              <LeadFilterSelect label="Lead category" value={posOnly ? "pos" : category} onChange={value => {
+                setCategory(value === "pos" ? "" : value); setPosOnly(value === "pos");
+              }}>
+                <option value="">All categories ({choices.kind.get()})</option>
+                {leadKinds.map(([key,label]) => <option key={key} value={key} disabled={!choices.kind.get(key)}>{label} ({choices.kind.get(key)})</option>)}
               </LeadFilterSelect>
               <PolicyOrder order={policyOrder} change={v=>{setPolicyOrder(v);setActiveId(null);}} />
               {posOnly && <LeadFilterSelect label="POS source" value={posSourceFilter} onChange={(value) => { setPosSourceFilter(value); setActiveId(null); }}>
-                <option value="">All POS sources</option>{posSources.map(source => <option key={source}>{source}</option>)}
+                <option value="">All sources ({choices.source.get()})</option>{posSources.map(source => <option key={source} value={source} disabled={!choices.source.get(source)}>{source} ({choices.source.get(source)})</option>)}
               </LeadFilterSelect>}
               {posOnly && <LeadFilterSelect label="Policy age" value={posPolicyAge} onChange={(value) => { setPosPolicyAge(value); setActiveId(null); }}>
-                <option value="">All policy ages</option>{POS_POLICY_AGE_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                <option value="">All policy ages ({choices.age.get()})</option>{POS_POLICY_AGE_OPTIONS.map(option => <option key={option.value} value={option.value} disabled={!choices.age.get(option.value)}>{option.label} ({choices.age.get(option.value)})</option>)}
               </LeadFilterSelect>}
               {posOnly && <label className="flex min-h-11 items-center gap-2 self-end text-sm">
-                <input type="checkbox" checked={posDepartedOnly} onChange={event => { setPosDepartedOnly(event.target.checked); setActiveId(null); }} />
-                Departed agents only
+                <input type="checkbox" checked={posDepartedOnly} disabled={!posDepartedOnly && !choices.departed} onChange={event => { setPosDepartedOnly(event.target.checked); setActiveId(null); }} />
+                Departed agents only ({choices.departed})
               </label>}
               <LeadFilterSelect label="Lead state" value={stateFilter} onChange={(value) => { setStateFilter(value); setActiveId(null); }}>
-                <option value="">All states</option>{states.map((state) => <option key={state} value={state}>{state}</option>)}
+                <option value="">All states ({choices.state.get()})</option>{states.map((state) => <option key={state} value={state} disabled={!choices.state.get(state)}>{state} ({choices.state.get(state)})</option>)}
               </LeadFilterSelect>
               <LeadFilterSelect label="Lead pack" value={bundleFilter} onChange={(value) => { setBundleFilter(value); setActiveId(null); }}>
-                <option value="">All packs</option>{bundles.map(([id, name]) => <option key={id} value={id}>{cleanPackName(name)}</option>)}
+                <option value="">All packs ({choices.pack.get()})</option>{bundles.map(([id, name]) => <option key={id} value={id} disabled={!choices.pack.get(id)}>{cleanPackName(name)} ({choices.pack.get(id)})</option>)}
               </LeadFilterSelect>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2" role="group" aria-label="Lead work status">
-                {SHOW.filter((s) => s.key !== "bad" || show === "bad" || count("bad") > 0).map((s) => <Button key={s.key} type="button" className="h-11 rounded-full" variant={!stage && show === s.key ? "default" : "outline"}
-                  aria-pressed={!stage && show === s.key} data-testid={`show-${s.key}`} onClick={() => { setStage(null); setShow(s.key); setActiveId(null); }}>{s.label} ({count(s.key)})</Button>)}
+                {SHOW.map((s) => <Button key={s.key} type="button" className="h-11 rounded-full" variant={!stage && show === s.key ? "default" : "outline"}
+                  disabled={!count(s.key)} aria-pressed={!stage && show === s.key} data-testid={`show-${s.key}`} onClick={() => { setStage(null); setShow(s.key); setActiveId(null); }}>{s.label} ({count(s.key)})</Button>)}
               </div>
               {filtersActive && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}>Reset filters</Button>}
             </div>
-            {captureReady && <div role="group" aria-label="Filter by stage" className="flex flex-wrap gap-1">
-              {stageKeys.map(key => <Button key={key} type="button" size="sm" className="h-10 rounded-full"
+            <div role="group" aria-label="Filter by stage" className="flex flex-wrap gap-1">
+              {stageKeys.map(key => <Button key={key} type="button" size="sm" className="h-11 rounded-full" disabled={!choices.stage.get(key) && stage !== key}
                 aria-pressed={key === stage} variant={key === stage ? "default" : "outline"}
                 onClick={() => { setStage(key === stage ? null : key); setActiveId(null); }}>
-                {stages[key]} ({matchingRows.filter(row => callStage(row) === key).length})
+                {stages[key]} ({choices.stage.get(key)})
               </Button>)}
-            </div>}
+            </div>
             <p className="text-sm text-muted-foreground" role="status">{visible.length.toLocaleString()} matching lead{visible.length === 1 ? "" : "s"} · {rows.length.toLocaleString()} assigned</p>
           </section>
           {/* The strip counts the whole list, whatever the filters show, and sits 12px over the first pack. */}
@@ -857,7 +861,7 @@ export default function MyLeads() {
           <LeadResultStrip rows={rows} resultSaves={resultSaves} />
           {groups.length === 0 ? (
             <div className="rounded-xl border border-dashed border-border p-6 text-center">
-              <p className="font-medium">{search.trim() ? `No lead in this view matches “${search.trim()}”.` : posOnly && posRows.length === 0 ? "No POS leads are assigned to you." : "No leads match this view."}</p>
+              <p className="font-medium">{search.trim() ? `No lead in this view matches “${search.trim()}”.` : posOnly && !posSources.length ? "No policyholders are assigned to you." : "No leads match this view."}</p>
               <p className="mt-1 text-sm text-muted-foreground">Try another search or filter. All includes completed, held and after-hours leads.</p>
               <Button type="button" variant="outline" className="mt-3 h-11" onClick={() => { resetFilters(); setShow("all"); }}>Show all assigned leads</Button>
             </div>
@@ -869,7 +873,7 @@ export default function MyLeads() {
                   <div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="text-base font-semibold">{cleanPackName(g.name)}</span>
-                      <span className="text-xs font-normal text-muted-foreground">{(() => { const n = visible.filter((r) => r.bundle_id === g.id).length; return `${n} lead${n === 1 ? "" : "s"}`; })()}</span>
+                      <span className="text-xs font-normal text-muted-foreground">{(() => { const n = choices.displayedPacks.get(g.id); return `${n} lead${n === 1 ? "" : "s"}`; })()}</span>
                       <PackProgress done={packCounts.get(g.id)?.done ?? 0} total={packCounts.get(g.id)?.total ?? 0} />
                     </div>
                     {g.note && <p className="mt-1 text-xs italic text-amber-300/90">“{g.note}”</p>}

@@ -280,6 +280,7 @@
     "embla-carousel-react": "^8.6.0",
     "esbuild": "^0.28.0",
     "framer-motion": "^12.25.0",
+    "idb": "^7.1.1",
     "input-otp": "^1.4.2",
     "jssip": "3.14.0",
     "lucide-react": "^0.462.0",

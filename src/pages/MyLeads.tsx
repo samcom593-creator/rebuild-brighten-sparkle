@@ -1,4 +1,6 @@
 import { clientCallTime, clientCallTimeText } from "@/lib/clientCallTime";
+import { LeadCapture } from "@/components/leads/LeadCapture";
+import { captureQueue } from "@/lib/leadCapture";
 import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { ClientAge } from "@/components/ClientAge";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
@@ -269,6 +271,7 @@ const fetchMine = () => fetchMyLeads<MyLead>();
 export default function MyLeads() {
   usePageTitle("My Leads");
   const userId = useOptionalAuth()?.user?.id;
+  useEffect(() => { if (userId) captureQueue(userId); }, [userId]);
   const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, userId));
   const liveRun = useDialerEngine(s => s.run);
   // A missing native line must not send an agent in circles. The existing phone
@@ -486,6 +489,12 @@ export default function MyLeads() {
       onSave={(callbackAt) => set.mutate({ item, status: schedule.status, callbackAt })}
     />
   );
+
+  function capture(lead: MyLead) {
+    const unlocked = lead.attrs?.contact_locked === false || (revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at);
+    if (!userId || !unlocked || heldReason(lead)) return null;
+    return <LeadCapture key={lead.item_id} item={lead.item_id} actor={userId} />;
+  }
 
   function clientFile(lead: MyLead) {
     if (lead.attrs?.contact_locked === true && !(revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at)) {
@@ -884,6 +893,7 @@ export default function MyLeads() {
                         {l.status !== "do_not_call" && (!heldReason(l) || needsNewNumber(l)) && (
                           <LeadContactFix key={`${l.item_id}:${l.status}`} lead={l} onSaved={(result) => contactSaved(l, result, false)} />
                         )}
+                        {!workBundle && capture(l)}
                         {owedResult?.item === l.item_id && (
                           <p role="status" data-testid="lead-result-owed" className="my-lead-owed">
                             <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -966,6 +976,7 @@ export default function MyLeads() {
                       <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="lg" className="h-12 w-full sm:w-auto" />
                     </div>
                     {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
+                    {capture(cur)}
                     <LeadContactFix key={cur.item_id} lead={cur} large onSaved={(result) => contactSaved(cur, result, true)} />
                     {cur.attrs?.readymode_number === true && (
                       <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">

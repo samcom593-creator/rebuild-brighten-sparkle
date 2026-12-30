@@ -1,5 +1,5 @@
 import { GalaxySeatRequests, RequestGalaxySeat } from "@/components/dialer/GalaxySeatRequests";
-import { isSamEmail } from "@/lib/samOnly";
+import { isDialerOwner } from "@/lib/samOnly";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -79,7 +79,7 @@ function useFillHeight(ref: RefObject<HTMLElement>): number | null {
  */
 export default function GalaxyDialer() {
   const { user, isAdmin } = useAuth();
-  const showInventory = isSamEmail(user?.email);
+  const showInventory = isDialerOwner(user?.id, isAdmin);
   // The line itself (phone, call screen, notes) lives above every page; this page starts it and shows it.
   const run = useDialerEngine((s) => s.run);
   const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, user?.id));
@@ -440,7 +440,7 @@ export default function GalaxyDialer() {
             </div>
             <GalaxyDialerDues />
             {showInventory ? <GalaxyMyNumbers /> : null}
-            {user?.id && (isSamEmail(user.email) || user.id === "811fc5f4-05f4-446e-a916-445ce7fd051f") ? <GalaxyPolicyholderReview userId={user.id} /> : null}
+            {user?.id && showInventory ? <GalaxyPolicyholderReview userId={user.id} /> : null}
             <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
           </>
         )}

@@ -112,7 +112,7 @@ describe("Lead Manager remembers each agent", () => {
     expect(chip("Myles", "HI")).toHaveAttribute("aria-pressed", "false");
     expect(chip("Myles", "KY")).toHaveTextContent("KY1.2K");
     expect(screen.getByTestId("agent-holding")).toHaveTextContent("Holding 1,027 not called yet of 1,175");
-    expect(screen.getByTestId("agent-drop-brief")).toHaveTextContent("License file: HI, IL, KY, LA, OH, SC.");
+    expect(screen.getByTestId("agent-drop-brief")).toHaveTextContent("Can write: HI, IL, KY, LA, OH, SC.");
     expect(screen.getByTestId("drop-line")).toHaveTextContent("Marketing · KY, SC, IL");
     expect(screen.getByTestId("drop-recipient")).toHaveTextContent("To Myles Benavides");
     drop();
@@ -127,7 +127,7 @@ describe("Lead Manager remembers each agent", () => {
     await tapRecent(/Myles Benavides/);
     await tapRecent(/Danon Turner/);
     expect(pressed("Danon")).toEqual(["CA", "TX"]);
-    expect(screen.getByTestId("agent-drop-brief")).toHaveTextContent("License file: none on record.");
+    expect(screen.getByTestId("agent-drop-brief")).toHaveTextContent("Can write: none on record.");
     // someone with nothing remembered: the last agent's states are cleared, not sent to them
     fireEvent.click(screen.getByRole("combobox", { name: "Danon Turner" }));
     fireEvent.click(await screen.findByRole("option", { name: "Nia Newhire" }));

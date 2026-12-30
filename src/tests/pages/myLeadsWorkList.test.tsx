@@ -27,6 +27,10 @@ vi.mock("@/lib/celebrate", async (importOriginal) => ({
   celebrate: async (kind: string) => { fx.celebrated.push(kind); },
   prefersReducedMotion: () => fx.reduced,
 }));
+vi.mock("@/components/deals/SubmitDealDialog", () => ({
+  SubmitDealDialog: ({autoOpen,initialClient}:{autoOpen:boolean;initialClient:{firstName:string}}) =>
+    autoOpen ? <div role="dialog">Post for {initialClient.firstName}</div> : null,
+}));
 vi.mock("@/components/callcenter/CallCenterVoiceRecorder", () => ({ CallCenterVoiceRecorder: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -629,6 +633,7 @@ describe("My Leads work list", () => {
     expect(strip()).toHaveTextContent("0 of 1 lead has a result");
     fireEvent.click(screen.getByRole("button", { name: "Sold" }));
     await waitFor(() => expect(strip()).toHaveTextContent("List cleared · your 1 lead has a result"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Post for Lead1");
     expect(strip()).toHaveAttribute("data-motion", "static");
     expect(strip().querySelector(".apex-pop")).toBeNull();
     // celebrate() draws nothing under reduced motion; its chime follows the separate sound toggle.

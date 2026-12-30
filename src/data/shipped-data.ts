@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-12-29",
+    label: "Sold opens Post a Deal with the client, quote and draft day already filled in.",
+    commit: "call-mode-sold",
+  },
+  {
+    ts: "2026-12-29",
     label: "Filter assigned leads by stage and move from quote to application without changing the result shortcuts.",
     commit: "call-mode-stages",
   },

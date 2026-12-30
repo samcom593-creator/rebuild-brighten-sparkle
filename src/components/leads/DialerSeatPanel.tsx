@@ -18,6 +18,7 @@ export function DialerSeatPanel({ userId, className }: { userId: string; classNa
     onSettled: () => {
       void cache.invalidateQueries({ queryKey: GALAXY_SEATS_KEY });
       void cache.invalidateQueries({ queryKey: ["access-switchboard"] });
+      void cache.invalidateQueries({ queryKey: ["lead-holders"] }); // the seat brings their leads back with it
       void cache.invalidateQueries({ queryKey: ["galaxy-dialer", "floor"] });
     },
   });

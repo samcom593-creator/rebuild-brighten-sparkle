@@ -15,6 +15,7 @@ import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
 import { DialerSoldDeals } from "@/components/dialer/DialerSoldDeals";
 import { GalaxyScriptView } from "@/components/dialer/GalaxyScriptView";
 import { GalaxyRunScore } from "@/components/dialer/GalaxyRunScore";
+import { clientCallTime, clientCallTimeText } from "@/lib/clientCallTime";
 import { breakStreak, loadRun, recordCall, runFlash, runTotals, saveRun, type DialerRun } from "@/lib/galaxyDialerRun";
 import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
 import "@/styles/galaxy-dialer-more.css";
@@ -715,6 +716,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const stateCode = ((lead?.state ?? "").trim() || (info?.state ?? "").trim()).toUpperCase();
   const place = [city, dialerStateName(stateCode)].filter(Boolean).join(", ");
   const theirTime = leadLocalTime(stateCode, new Date(now));
+  const callbackTheirs = clientCallTime(stateCode, new Date(callbackAt));
   const street = (info?.address ?? "").trim();
   const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
   // Only the do-not-call and already-a-client flags are used from the call history; the counts never show.
@@ -1106,8 +1108,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         ) : null}
         {callbackOpen ? (
           <div className="gcs__callback">
-            <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={localInputNow()} onChange={(e) => setCallbackAt(e.target.value)} /></label>
-            <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small" disabled={!callbackAt || Number.isNaN(Date.parse(callbackAt))} onClick={() => chooseOutcome(CALL_OUTCOMES.find((o) => o.needsTime)!, new Date(callbackAt))}>Save call back</button>
+            <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={localInputNow()} onChange={(e) => setCallbackAt(e.target.value)} />
+              {callbackTheirs ? <small role={callbackTheirs.ok ? undefined : "alert"} data-testid="client-call-time">{clientCallTimeText(callbackTheirs)}</small> : null}</label>
+            <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small" disabled={!(Date.parse(callbackAt) > Date.now()) || callbackTheirs?.ok === false} onClick={() => chooseOutcome(CALL_OUTCOMES.find((o) => o.needsTime)!, new Date(callbackAt))}>Save call back</button>
           </div>
         ) : null}
         {runScore}

@@ -5,6 +5,7 @@ import type { Capture } from "@/lib/leadCapture";
 import { callStage, stages, stageKeys, type CallStage } from "@/lib/callStages";
 import { LeadCapture } from "@/components/leads/LeadCapture";
 import { captureQueue } from "@/lib/leadCapture";
+import { clientCallTime, clientCallTimeText } from "@/lib/clientCallTime";
 import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { ClientAge } from "@/components/ClientAge";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
@@ -507,6 +508,7 @@ export default function MyLeads() {
 
   const scheduleOutcome = (item: string) => schedule?.item === item && (
     <ScheduleLeadOutcome
+      state={rows.find((r) => r.item_id === item)?.state}
       key={`${item}:${schedule.status}`}
       status={schedule.status}
       pending={set.isPending}
@@ -909,7 +911,7 @@ export default function MyLeads() {
                           <Badge variant="secondary">{stages[callStage(l)]}</Badge>
                           <span className="text-muted-foreground">{["new","sold","not_interested","bad_number"].includes(l.status) ? "" : leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
                           {isOpenLead(l.status) && !heldReason(l) && <span className={cn("text-xs", response.kind === "overdue" ? "font-semibold text-destructive" : "text-muted-foreground")} data-testid="lead-response-state">
-                            {response.label}{response.dueAt ? ` · ${new Date(response.dueAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
+                            {response.label}{response.dueAt ? ` · ${new Date(response.dueAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${theirTime(l.state, response.dueAt)}` : ""}
                           </span>}
                           </div>
                         </div>
@@ -973,7 +975,7 @@ export default function MyLeads() {
                             <CallCenterVoiceRecorder key={l.item_id} {...recorderProps(l.item_id)} className="rounded-lg border border-border/60 p-3" />
                           )}
                         </div>
-                        {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} context={l.attrs} onSaved={countResultSave} />}
+                        {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} state={l.state} context={l.attrs} onSaved={countResultSave} />}
                         </div>
                         )}
                       </li>
@@ -1054,7 +1056,7 @@ export default function MyLeads() {
                           <div className="space-y-2">
                             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>
                             {clientFile(cur)}
-                            <LeadFollowUp key={cur.item_id} itemId={cur.item_id} context={cur.attrs} onSaved={countResultSave} />
+                            <LeadFollowUp key={cur.item_id} itemId={cur.item_id} state={cur.state} context={cur.attrs} onSaved={countResultSave} />
                           </div>
                         </div>
                       </details>
@@ -1191,7 +1193,19 @@ function LeadDetailGrid({ itemId, context, age }: { age: number | null; itemId: 
   </div>;
 }
 
-function ScheduleLeadOutcome({ status, pending, onCancel, onSave }: {
+/** " (3:00 PM for them)" on a scheduled lead, or nothing when the state is unknown. */
+function theirTime(state: string | null | undefined, at: string | number | Date) {
+  const theirs = clientCallTime(state, new Date(at));
+  return theirs ? ` (${theirs.time} for them)` : "";
+}
+
+function ClientTime({ state, at }: { state?: string | null; at: Date }) {
+  const theirs = clientCallTime(state, at);
+  return theirs && <span className={cn("block text-xs", theirs.ok ? "text-muted-foreground" : "font-semibold text-destructive")} role={theirs.ok ? undefined : "alert"} data-testid="client-call-time">{clientCallTimeText(theirs)}</span>;
+}
+
+function ScheduleLeadOutcome({ state, status, pending, onCancel, onSave }: {
+  state?: string | null;
   status: string;
   pending: boolean;
   onCancel: () => void;
@@ -1206,20 +1220,24 @@ function ScheduleLeadOutcome({ status, pending, onCancel, onSave }: {
         <span>{label} date and time (your local time)</span>
         <Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
       </label>
-      <Button type="button" size="sm" disabled={pending || !(time > Date.now())} onClick={() => onSave(new Date(time).toISOString())}>Save {label.toLowerCase()}</Button>
+      <Button type="button" size="sm" disabled={pending || !(time > Date.now()) || clientCallTime(state, new Date(when))?.ok === false} onClick={() => onSave(new Date(time).toISOString())}>Save {label.toLowerCase()}</Button>
       <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button>
+      <div className="basis-full"><ClientTime state={state} at={new Date(when)} /></div>
     </div>
   );
 }
 
 // onSaved: a follow-up saved with a callback time is a result (the lead becomes a Callback).
-function LeadFollowUp({ itemId, context, onSaved }: { itemId: string; context: Record<string, unknown> | null; onSaved?: () => void }) {
+function LeadFollowUp({ itemId, state, context, onSaved }: { itemId: string; state?: string | null; context: Record<string, unknown> | null; onSaved?: () => void }) {
   const qc = useQueryClient();
-  const [callback, setCallback] = useState(() => {
+  const [saved] = useState(() => {
     if (typeof context?.callback_at !== "string") return "";
     const date = new Date(context.callback_at);
     return Number.isNaN(date.getTime()) ? "" : new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   });
+  const [callback, setCallback] = useState(saved);
+  // A new time has to be ahead of now and in the client's day. An old one can stay while the next action changes.
+  const badTime = callback !== "" && callback !== saved && (!(new Date(callback).getTime() > Date.now()) || clientCallTime(state, new Date(callback))?.ok === false);
   const [action, setAction] = useState(typeof context?.next_action === "string" ? context.next_action : "");
   const save = useMutation({
     mutationKey: ["my-leads", "save"],
@@ -1239,8 +1257,9 @@ function LeadFollowUp({ itemId, context, onSaved }: { itemId: string; context: R
     <h3 className="text-sm font-medium">Follow-up plan</h3>
     <label className="block text-xs text-muted-foreground">Callback time (your local time)
       <Input type="datetime-local" aria-label="Callback time" value={callback} onChange={(e) => setCallback(e.target.value)} />
+      {callback && <ClientTime state={state} at={new Date(callback)} />}
     </label>
     <Input aria-label="Next action" placeholder="Next action" maxLength={500} value={action} onChange={(e) => setAction(e.target.value)} />
-    <Button type="button" size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate()}>Save follow-up</Button>
+    <Button type="button" size="sm" variant="outline" disabled={save.isPending || badTime} onClick={() => save.mutate()}>Save follow-up</Button>
   </section>;
 }

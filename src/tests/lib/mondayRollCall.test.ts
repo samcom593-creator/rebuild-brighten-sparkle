@@ -257,7 +257,7 @@ describe("mondayRollCall: an old missed interview does not outrank this week's p
   });
 
   it("the new lead-standing words read plainly", () => {
-    expect(leadsLine(row({ leads_state: "ready" }))).toBe("Gets 25 leads at the next hourly run");
+    expect(leadsLine(row({ leads_state: "ready" }))).toBe("Eligible for up to 25 fresh leads at the next hourly run");
     expect(leadsLine(row({ leads_state: "has_leads" }))).toBe("Holds leads");
     expect(leadsLine(row({ leads_state: "no_login" }))).toBe("No leads: no portal login");
   });
@@ -306,3 +306,11 @@ describe("mondayRollCall: sold before, $0 this month", () => {
   });
 });
 
+
+it.each(["view_pause", "stale", "license", "expired", "inactive", "empty", "lead_review", "leads_paused", "departed"])(
+  "explains %s even when old leads remain", (reason) => {
+    const line = leadsLine(row({ live_leads: 30, leads_state: reason }));
+    expect(line).not.toMatch(/30 leads|No leads yet|_/);
+    expect(line.length).toBeGreaterThan(10);
+  },
+);

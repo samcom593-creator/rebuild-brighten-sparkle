@@ -1,7 +1,7 @@
 -- Count cards the seller can actually work. A full pack outside calling hours
 -- needs a next opening time, not another automatic batch.
 create or replace function galaxy_operations.lead_stock(p_user uuid,p_states text[],p_hours boolean)
-returns table(stock int, callable int, opens_at timestamptz, stale int, live int)
+returns table(stock int, callable int, opens_at timestamptz, stale int, live int, untouched int)
 language sql stable set search_path = '' as $$
   with cards as materialized (
     select i.id,i.status,i.phone10,i.attrs->>'replaced_phone10' prior_phone,
@@ -12,6 +12,7 @@ language sql stable set search_path = '' as $$
     where g.user_id=p_user and g.revoked_at is null
   ), available as materialized (
     select c.st,count(*)::int n,
+      count(*) filter(where c.status='new')::int fresh,
       count(*) filter(where c.status='new' and c.granted_at<now()-interval '3 days')::int old_n
     from cards c
     where c.st=any(p_states) and c.status in ('new','no_answer','callback','appointment')
@@ -28,7 +29,7 @@ language sql stable set search_path = '' as $$
     group by c.st
   )
   select coalesce(sum(a.n),0)::int,coalesce(sum(a.n) filter(where w.callable),0)::int,
-    min(w.opens_at),coalesce(sum(a.old_n),0)::int,(select count(*)::int from cards)
+    min(w.opens_at),coalesce(sum(a.old_n),0)::int,(select count(*)::int from cards),coalesce(sum(a.fresh),0)::int
   from available a left join lateral public.lead_calling_window(a.st,null) w on p_hours
 $$;
 revoke all on function galaxy_operations.lead_stock(uuid,text[],boolean) from public,anon,authenticated;
@@ -85,7 +86,7 @@ revoke all on galaxy_operations.lead_refill_shortage from public,anon,authentica
 -- on recent activity. Their contracted writer remains responsible for issuance.
 create or replace function galaxy_operations.lead_routing(p_recent boolean)
 returns table(agent_id uuid,user_id uuid,full_name text,mode text,last_sign_in_at timestamptz,
-  license_states text[],state_source text,stock int,live int,callable int,opens_at timestamptz,reason text)
+  license_states text[],state_source text,stock int,live int,callable int,opens_at timestamptz,untouched int,reason text)
 language sql stable set search_path = '' set jit=off as $$
   with pop as materialized (
     select a.id,a.user_id,coalesce(a.account_mode,'agent') as mode,
@@ -108,12 +109,12 @@ language sql stable set search_path = '' set jit=off as $$
           (a.license_status::text='unlicensed' and u.last_sign_in_at>=now()-interval '7 days'
            and galaxy_operations.workspace_membership(u.id) is not null) end
   ), inventory as materialized (
-    select p.*,s.states,s.source,l.stock,l.live,l.callable,l.opens_at
+    select p.*,s.states,s.source,l.stock,l.live,l.callable,l.opens_at,l.untouched
     from pop p left join lateral galaxy_operations.delivery_states(p.id) s on true
     cross join lateral galaxy_operations.lead_stock(p.user_id,s.states,p_recent) l
   )
   select x.id,x.user_id,x.full_name,x.mode,x.last_sign_in_at,x.states,x.source,
-    x.stock,x.live,case when x.paused then 0 else x.callable end,x.opens_at,
+    x.stock,x.live,case when x.paused then 0 else x.callable end,x.opens_at,x.untouched,
     case
       when x.user_id is null then 'no_login'
       when x.paused then 'view_pause'
@@ -128,7 +129,7 @@ language sql stable set search_path = '' set jit=off as $$
       when x.licensed and not public.fn_agent_can_write_business(x.id) then 'not_contracted_yet'
       when h.id is not null and galaxy_operations.expired_lead_hold(h) then 'expired'
       when h.id is not null then 'leads_paused'
-      when x.stock>=20 then 'has_leads'
+      when x.untouched>=10 then 'has_leads'
       when x.live>0 and exists(select from galaxy_operations.website_lead_inactivity w
         where w.user_id=x.user_id and w.reclaim_at<=now()) then 'inactive'
       when p_recent and exists(select from galaxy_operations.lead_refill_shortage f
@@ -145,7 +146,7 @@ CREATE OR REPLACE FUNCTION public.fn_morning_lead_candidates()
  SET search_path TO 'public'
 AS $function$
   select r.agent_id,r.user_id,coalesce(nullif(split_part(btrim(r.full_name),' ',1),''),'there'),
-    r.full_name,r.mode,r.last_sign_in_at,r.license_states,r.state_source,r.stock,r.live,
+    r.full_name,r.mode,r.last_sign_in_at,r.license_states,r.state_source,r.untouched,r.live,
     r.reason='ready',r.reason
   from galaxy_operations.lead_routing(false) r
 $function$;
@@ -215,7 +216,7 @@ begin
       continue;
     end if;
 
-    if not v_book_loaded then
+    if not v_book_loaded and c.state_source is distinct from 'home_then_national' then
       select * into strict v_book from galaxy_operations.refill_book_protections();
       v_book_loaded := true;
     end if;
@@ -250,7 +251,7 @@ begin
 
     -- Keep even one clean match. Try the rest of marketing if the normal
     -- blend runs short. The grant guard replaces any premium picks too.
-    if v_n<v_need then
+    if v_n<v_need and c.state_source is distinct from 'home_then_national' then
       v_n:=v_n+galaxy_operations.fill_standard_pack(v_bundle,c.user_id,v_need-v_n);
     end if;
     v_skipped:=0;
@@ -314,6 +315,7 @@ begin
     )
     select g.agent_id,g.full_name,g.callable,g.stock,g.opens_at,
       case g.why
+        when 'has_leads' then 'There are still uncalled leads.'
         when 'hours' then 'More leads open during calling hours.'
         when 'license' then 'License not verified.'
         when 'license_state_unknown' then 'No licensed states on file.'
@@ -330,6 +332,7 @@ begin
           when g.live=0 then 'No active pack.' else 'Pack running low.' end
         else 'Account needs review.' end,
       case g.why
+        when 'has_leads' then 'Refills start below 10 uncalled leads.'
         when 'hours' then 'Wait for the next calling window.'
         when 'license' then 'Verify the license and states.'
         when 'license_state_unknown' then 'Confirm licensed states.'
@@ -338,7 +341,7 @@ begin
         when 'lead_review' then 'Decide whether to clear the review.'
         when 'stale' then 'Review the uncalled leads first.'
         when 'empty' then 'Add inventory in those states or retry after the next drop.'
-        when 'expired' then 'Lift hold and refill'
+        when 'expired' then case when g.untouched>=10 then 'Lift hold' else 'Lift hold and refill' end
         when 'ready' then case when g.state_source='home_then_national' then 'Refill nationwide' else 'Refill in their states' end
         when 'departed' then 'Verify active membership.'
         else 'Decide whether to resume access.' end,
@@ -374,7 +377,7 @@ CREATE OR REPLACE FUNCTION galaxy_operations.no_sale_sweep(p_dry boolean DEFAULT
  SET search_path TO ''
 AS $function$
 declare
-  v_now timestamp := now() at time zone 'America/Phoenix';
+  v_now timestamp := now() at time zone 'America/Chicago';
   v_today date := v_now::date;
   v_week date := date_trunc('week', v_now)::date;
   v_start date := greatest(date_trunc('week', v_now)::date, date '2026-12-09');
@@ -425,8 +428,7 @@ begin
 
   select coalesce((select lower(btrim(s.value, ' "')) not in ('false', 'off') from public.system_settings s
                     where s.key = 'no_sale_two_weekdays_rule'), true) into v_on;
-  -- Never reimpose a production hold while the owner has that gate off.
-  -- Keep the existing restore leg above so earlier removals can still return.
+  -- Keep the Central schedule and restoration pass. Respect the gate switch.
   if exists(select from public.system_settings where key='autopilot_production_gate_enabled' and value='false') then
     v_on:=false;
   end if;
@@ -435,7 +437,7 @@ begin
                               'removed', v_removed, 'skipped', case when v_on then 'weekend' else 'switched off' end);
   end if;
 
-  -- a day counts once it is over (use the Phoenix business date)
+  -- a day counts once it is over (the night run is at 23:45 Central)
   v_last := case when v_now::time >= time '23:30' then v_today else v_today - 1 end;
   select coalesce(array_agg(d::date order by d), '{}') into v_days
     from generate_series(v_start, v_last, interval '1 day') d
@@ -465,7 +467,7 @@ begin
                     -- a day spent off free leads because last week's put-back came late does not count
                     and not exists (select 1 from galaxy_operations.no_sale_removals x
                                      where x.user_id = me.user_id and x.week_start < v_week
-                                       and coalesce(x.restored_at, now()) > ((d + time '12:00') at time zone 'America/Phoenix'))
+                                       and coalesce(x.restored_at, now()) > ((d + time '12:00') at time zone 'America/Chicago'))
                   order by d) missed
       from me
   loop
@@ -484,3 +486,252 @@ begin
   return jsonb_build_object('restored', v_restored, 'closed_left_agency', v_closed, 'restore_failed', v_failed, 'waiting_on_review', v_waiting,
                             'removed', v_removed, 'counted_days', to_jsonb(v_days));
 end $function$;
+
+CREATE OR REPLACE FUNCTION public.owner_licensed_leads_board_uncached()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+ SET statement_timeout TO '30s'
+AS $function$
+declare
+  v_uid uuid := auth.uid();
+  v_rows jsonb;
+begin
+  if v_uid is null or not public.has_role(v_uid, 'admin'::public.app_role) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'agent_id', k.agent_id,
+           'name', k.full_name,
+           'phone', ph.phone,
+           'phone_state_hint', case when k.license_states is null then
+                                 (select ac.state from public.us_area_codes ac where ac.area_code::text = left(ph.phone, 3) limit 1) end,
+           'last_sign_in_at', k.last_sign_in_at,
+           'license_states', k.license_states,
+           'state_source', k.state_source,
+           'new_leads', k.new_leads,
+           'live_leads', k.live_leads,
+           'reason', k.reason
+         ) order by k.last_sign_in_at desc nulls last), '[]'::jsonb)
+    into v_rows
+    from public.fn_morning_lead_candidates() k
+    join public.agents licensed on licensed.id=k.agent_id and licensed.license_status::text='licensed'
+    left join lateral (
+      -- a self-enrolled applicant's number is on the application or the booking, not the profile
+      select nullif(right(regexp_replace(coalesce(
+               nullif(pr.phone, ''), nullif(ap.phone, ''),
+               (select ie.invitee_phone from public.interview_events ie
+                 where ie.application_id = a.source_application_id and ie.invitee_phone is not null
+                 order by ie.scheduled_at desc limit 1), ''), '\D', '', 'g'), 10), '') as phone
+        from public.agents a
+        left join public.profiles pr on pr.id = a.profile_id
+        left join public.applications ap on ap.id = a.source_application_id
+       where a.id = k.agent_id
+    ) ph on true;
+  return jsonb_build_object(
+    'enabled', coalesce(lower(btrim((select s.value from public.system_settings s where s.key = 'morning_leads_enabled'))), 'false') = 'true',
+    'blend', public.fn_lead_blend_recipe(),
+    'recycle_days', coalesce(nullif(btrim((select s.value from public.system_settings s where s.key = 'morning_leads_recycle_days')), '')::integer, 5),
+    'recycled_7d', (select coalesce(sum((e.detail->>'items')::int), 0) from public.lead_bundle_events e
+                     where e.action = 'recycled' and e.at >= now() - interval '7 days'),
+    'rows', v_rows);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.owner_monday_rollcall_uncached(p_monday date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_uid uuid := auth.uid();
+  v_today date := (now() at time zone 'America/Phoenix')::date;
+  v_monday date;
+  v_week_start timestamptz;
+  v_rows jsonb;
+begin
+  if v_uid is null or not public.has_role(v_uid, 'admin'::public.app_role) then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  -- today when today is Monday, otherwise the next Monday
+  v_monday := coalesce(p_monday, v_today + ((8 - extract(isodow from v_today)::int) % 7));
+  v_week_start := ((v_monday - 7)::timestamp at time zone 'America/Phoenix');
+
+  with cand as (
+    select * from public.fn_starter_pack_candidates()
+  ), mcand as materialized (
+    -- the morning grant's own verdict: the one place that knows a licensed agent's states and lead standing
+    select * from public.fn_morning_lead_candidates()
+  ), nudged as materialized (
+    -- everyone the contracting link was emailed to, read once (the log has no index on the address)
+    select lower(btrim(l.recipient_email)) as email, max(l.created_at) as sent_at
+      from public.email_delivery_log l
+     where l.template = 'contracting_nudge' and l.recipient_email is not null
+     group by 1
+  ), pop as (
+    select a.id, a.user_id, a.profile_id, a.created_at, a.display_name, a.license_status::text as license_status,
+           a.license_progress::text as license_progress, a.onboarding_stage, a.source_application_id,
+           a.metadata, a.manager_id, a.nipr_number, a.origin, a.first_deal_at, a.mgn_link
+      from public.agents a
+     where a.status::text = 'active'
+       and coalesce(a.is_deactivated, false) = false
+       and coalesce(a.is_inactive, false) = false
+       and (a.canonical_agent_id is null or a.canonical_agent_id = a.id)
+       and coalesce(a.account_mode, 'agent') not in ('manager', 'admin')
+       and (coalesce(a.origin, '') <> 'import' or exists (
+         select 1 from public.invite_tokens t
+         where t.kind = 'hire' and t.used_at is not null and t.used_by_agent_id = a.id
+       ))
+       and (a.user_id is null or not public.is_placeholder_agent(a.agent_code, a.user_id))
+       and not public.fn_agent_is_roster_excluded(a.id)
+       and not public.fn_agent_is_suspended(a.id)
+       and (a.user_id is null or not public.fn_user_login_blocked(a.user_id))
+       and (a.created_at >= now() - interval '45 days'
+            -- MP-ROLLCALL-LINK (2026-11-23): anyone who was sent a link and has no production stays on the list
+            or (a.first_deal_at is null
+                and not exists (select 1 from public.deals d where d.agent_id = a.id)
+                and (a.origin = 'hire_link'
+                     or exists (select 1 from public.invite_tokens t where t.used_by_agent_id = a.id)
+                     or exists (select 1 from public.contracting_link_opens o where o.agent_id = a.id)
+                     or exists (select 1 from nudged n
+                                 where n.email = (select lower(btrim(pr2.email)) from public.profiles pr2 where pr2.id = a.profile_id)))))
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'agent_id', p.id,
+           'name', coalesce(nullif(btrim(p.display_name), ''), nullif(btrim(pr.full_name), ''), 'No name on file'),
+           'phone', nullif(right(regexp_replace(coalesce(nullif(pr.phone, ''), nullif(ap.phone, ''), iv.invitee_phone, ''), '\D', '', 'g'), 10), ''),
+           'email', coalesce(nullif(btrim(pr.email), ''), nullif(btrim(ap.email), '')),
+           'hired_at', p.created_at,
+           'days_since_hire', floor(extract(epoch from now() - p.created_at) / 86400)::int,
+           'this_week', p.created_at >= v_week_start,
+           'how_hired', case when p.origin = 'hire_link' then 'hire_link'
+                             when public.fn_agent_interview_state(p.id) = 'hired_direct' then 'added'
+                             else 'self_enrolled' end,
+           'interview_state', public.fn_agent_interview_state(p.id),
+           'interview_at', iv.scheduled_at,
+           'licensed', p.license_status = 'licensed',
+           'license_step', case when p.license_status = 'licensed' then null else p.license_progress end,
+           'npn_on_file', p.nipr_number is not null,
+           'npn_note', nullif(btrim(coalesce(p.metadata ->> 'npn_missing_reason', '')), ''),
+           'license_states', coalesce(case when mc.state_source<>'home_then_national' then mc.license_states end, c.license_states,
+                                      case when upper(btrim(coalesce(ap.state, ''))) in (select z.state from public.us_state_timezones z)
+                                           then array[upper(btrim(ap.state))] end),
+           'phone_state_hint', (select ac.state from public.us_area_codes ac
+                                 where ac.area_code::text = left(nullif(right(regexp_replace(coalesce(nullif(pr.phone, ''), nullif(ap.phone, ''), iv.invitee_phone, ''), '\D', '', 'g'), 10), ''), 3)
+                                 limit 1),
+           'leads_state', case when mc.reason is not null then mc.reason
+                               when p.license_status <> 'licensed' then 'not_licensed'
+                               else coalesce(mc.reason, c.reason, 'not_licensed') end,
+           'live_leads', coalesce(ld.n, 0),
+           'last_sign_in_at', u.last_sign_in_at,
+           'manager_name', mg.name,
+           'stage', p.onboarding_stage,
+           'producing', (p.first_deal_at is not null or exists (select 1 from public.deals d where d.agent_id = p.id)),
+           'via_hire_link', (p.origin = 'hire_link' or exists (select 1 from public.invite_tokens t where t.used_by_agent_id = p.id)),
+           'link_sent_at', (select n.sent_at from nudged n where n.email = lower(btrim(pr.email))),
+           'link_opened_at', (select o.last_opened_at from public.contracting_link_opens o where o.agent_id = p.id),
+           'contracts_on_file', (select count(*)::int from public.contract_review_marks m
+                                  where m.agent_id = p.id
+                                    and m.version = (select c.version from public.contract_review_config c where c.singleton)),
+           'contracting_link', nullif(btrim(coalesce(p.mgn_link, '')), ''),
+           'mark', mk.mark,
+           'mark_note', mk.note,
+           'marked_at', mk.created_at,
+           'marked_by', mk.marked_by_name
+         ) order by p.created_at desc), '[]'::jsonb)
+    into v_rows
+    from pop p
+    left join public.profiles pr on pr.id = p.profile_id
+    left join public.applications ap on ap.id = p.source_application_id
+    left join auth.users u on u.id = p.user_id
+    left join cand c on c.agent_id = p.id
+    left join mcand mc on mc.agent_id = p.id
+    left join lateral (
+      select ie.scheduled_at, ie.invitee_phone
+        from public.interview_events ie
+       where (ie.application_id = p.source_application_id or ie.agent_id = p.id
+              or (pr.email is not null and lower(btrim(ie.invitee_email)) = lower(btrim(pr.email))))
+         and ie.canceled_at is null and coalesce(ie.is_backfill_duplicate, false) = false
+       order by (ie.scheduled_at > now()) desc,
+                case when ie.scheduled_at > now() then ie.scheduled_at end asc,
+                ie.scheduled_at desc
+       limit 1
+    ) iv on true
+    left join lateral (
+      select count(*)::int as n
+        from public.lead_bundle_grants g
+        join public.lead_bundles b on b.id = g.bundle_id and b.archived_at is null
+        join public.lead_bundle_items i on i.bundle_id = b.id and i.removed_at is null
+       where g.user_id = p.user_id and g.revoked_at is null
+    ) ld on true
+    left join lateral (
+      select coalesce(nullif(btrim(m.display_name), ''), mp.full_name) as name
+        from public.agents m left join public.profiles mp on mp.id = m.profile_id
+       where m.id = p.manager_id
+    ) mg on true
+    left join lateral (
+      select k.mark, k.note, k.created_at, k.marked_by_name
+        from public.monday_rollcall_marks k
+       where k.agent_id = p.id and k.monday = v_monday and k.mark <> 'interviewed'
+       order by k.created_at desc limit 1
+    ) mk on true;
+
+  return jsonb_build_object('monday', v_monday, 'is_today', v_monday = v_today, 'rows', v_rows);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.fn_morning_leads_announce(p_dry_run boolean DEFAULT true, p_only_agent uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  r record;
+  v_day text := to_char(now() at time zone 'America/Phoenix', 'YYYY-MM-DD');
+  v_id uuid;
+  v_out jsonb := '[]'::jsonb;
+  v_subject text;
+  v_text text;
+  v_html text;
+begin
+  for r in
+    select k.agent_id, k.user_id, k.first_name, k.new_leads
+      from public.fn_morning_lead_candidates() k
+     where k.user_id is not null
+       and (p_only_agent is null or k.agent_id = p_only_agent)
+       and k.new_leads > 0
+       and k.reason in ('has_leads','ready')
+       and exists (select 1 from public.lead_bundle_grants g
+                     join public.lead_bundles b on b.id = g.bundle_id and b.archived_at is null
+                    where g.user_id = k.user_id and g.revoked_at is null
+                      and coalesce(b.criteria ->> 'morning_batch', '') = 'true'
+                      and b.created_at >= now() - interval '30 hours')
+       and not exists (select 1 from public.hire_lane_email_outbox o
+                        where o.dedupe_key = 'morning_leads:' || k.agent_id::text || ':' || v_day)
+  loop
+    if p_dry_run then
+      v_out := v_out || jsonb_build_array(jsonb_build_object('agent_id', r.agent_id, 'first_name', r.first_name, 'leads', r.new_leads));
+      continue;
+    end if;
+    v_subject := r.first_name || ', ' || r.new_leads || ' leads are in My Leads for you today';
+    v_text := r.first_name || ', ' || r.new_leads || ' leads are in My Leads. '
+           || 'Call them from your phone between 8 AM and 7 PM their time, and log each call.' || E'\n\n'
+           || 'Open My Leads: {{login_link}}' || E'\n\n' || 'Sam';
+    v_html := '<p>' || public.fn_pkg2_html_escape(r.first_name) || ', ' || r.new_leads
+           || ' leads are in My Leads. '
+           || 'Call them from your phone between 8 AM and 7 PM their time, and log each call.</p>'
+           || '<p><a href="{{login_link}}" style="display:inline-block;padding:10px 18px;background:#EDB81D;color:#0a0f1a;'
+           || 'text-decoration:none;border-radius:6px;font-weight:600;">Open My Leads</a></p>'
+           || '<p>Sam</p>';
+    v_id := public.fn_hire_lane_email_enqueue(
+      'morning_leads', 'morning_leads:' || r.agent_id::text || ':' || v_day, r.user_id, r.agent_id,
+      v_subject, v_text, v_html, null, 'leads', jsonb_build_object('leads', r.new_leads));
+    v_out := v_out || jsonb_build_array(jsonb_build_object('agent_id', r.agent_id, 'first_name', r.first_name,
+                                                           'leads', r.new_leads, 'queued', v_id is not null));
+  end loop;
+  return jsonb_build_object('dry_run', p_dry_run, 'day', v_day, 'emails', v_out);
+end;
+$function$;

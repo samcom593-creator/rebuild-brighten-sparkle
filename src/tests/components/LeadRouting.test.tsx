@@ -28,6 +28,13 @@ describe("Lead Manager routing", () => {
     expect(rpc).toHaveBeenCalledWith("owner_lead_proof", { p_user: "seller", p_enabled: false });
   });
 
+  it("asks the owner to check an unresolved login without offering an override", async () => {
+    rpc.mockResolvedValue({ data: { unresolved: true }, error: null });
+    mount(<PremiumLeadRule userId="unknown" />);
+    expect((await screen.findByRole("status")).textContent).toContain("Packs stay unchanged");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("only offers the safe action and reads back the result", async () => {
     const row = { agent_id: "a", agent_name: "Fixture", stock: 3, callable: 1,
       reason: "Pack running low.", action: "Refill in their states", can_refill: true };

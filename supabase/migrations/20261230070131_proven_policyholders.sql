@@ -26,20 +26,28 @@ revoke all on function galaxy_operations.lead_owner_session() from public,anon,a
 create or replace function galaxy_operations.lead_proof(p_user uuid)
 returns table(agent uuid, deals bigint, minimum integer, overridden boolean, proven boolean)
 language sql stable set search_path = '' as $$
-  with target as (
-    select a.id from public.agents a
-    where a.user_id=p_user and coalesce(a.canonical_agent_id,a.id)=a.id
-    order by (a.status::text='active') desc,a.created_at,a.id limit 1
+  -- Resolve duplicate logins to a single person. Never guess between families.
+  with roots as (
+    select distinct root.id from public.agents a
+    join public.agents root on root.id=coalesce(a.canonical_agent_id,a.id)
+      and coalesce(root.canonical_agent_id,root.id)=root.id
+    where a.user_id=p_user
+  ), target as (
+    select id from roots where (select count(*) from roots)=1
   ), counts as (
     select t.id,
-      (select count(*) from public.deals d join public.agents s on s.id=d.agent_id
+      (select count(*) from public.deals d
+        left join public.pipeline_flip_referrals f on f.deal_id=d.id
+        join public.agents s on s.id=coalesce(f.referrer_agent_id,d.agent_id)
         where coalesce(s.canonical_agent_id,s.id)=t.id and d.posted_at<=now()
-          and d.duplicate_of_deal_id is null and d.status::text<>'draft') n,
+          and d.duplicate_of_deal_id is null and d.status::text not in ('draft','duplicate')) n,
       (select greatest(0,value::int) from public.system_settings where key='premium_lead_min_deals') threshold,
       coalesce(o.enabled,false) forced
     from target t left join galaxy_operations.proven_lead_agents o on o.agent_id=t.id
   )
-  select id,n,threshold,forced,forced or coalesce(n>=threshold,false) from counts
+  select id,n,threshold,forced,forced or coalesce(n>=threshold,false)
+    or p_user in ('71826bba-5577-4810-a226-1f6f2ad5288a'::uuid,'811fc5f4-05f4-446e-a916-445ce7fd051f'::uuid)
+  from counts
 $$;
 revoke all on function galaxy_operations.lead_proof(uuid) from public,anon,authenticated;
 
@@ -50,7 +58,10 @@ begin
   if not galaxy_operations.lead_owner_session() then
     raise exception 'Owner access required.' using errcode='42501';
   end if;
-  select * into strict v from galaxy_operations.lead_proof(p_user);
+  select * into v from galaxy_operations.lead_proof(p_user);
+  if not found then
+    return jsonb_build_object('unresolved',true);
+  end if;
   if p_enabled is not null then
     insert into galaxy_operations.proven_lead_agents(agent_id,enabled,changed_by)
     values(v.agent,p_enabled,auth.uid())
@@ -92,7 +103,8 @@ $$;
 revoke all on function galaxy_operations.premium_item(uuid,text,jsonb) from public,anon,authenticated;
 
 -- Same safety checks, state and tier indexes, and sold/DNC exclusions as the hourly blend.
--- Only the replacement recipe asks for a wider search and excludes high premiums before ranking.
+-- Replacements check premiums on the shortlist first. On an empty result,
+-- retry inside the indexed search so premium cards cannot hide later matches.
 CREATE OR REPLACE FUNCTION galaxy_operations.refill_inventory(p_states text[], p_limit integer, p_recipe jsonb, p_held text[], p_released text[], p_sold uuid[], p_book_snapshot pg_snapshot)
  RETURNS TABLE(source text, lead_id uuid, phone10 text, first_name text, last_name text, email text, state text, age integer, tier text, tags text, flags jsonb, lead_age_days integer, under_9mo boolean, slice integer)
  LANGUAGE plpgsql
@@ -147,7 +159,7 @@ begin
             and (not coalesce((p.flags->>'current_client')::boolean, false)
                  or p.phone10 in (select r.phone10 from released r))
             and not exists (select 1 from public.lead_bundle_items i where i.phone10 = p.phone10 and i.removed_at is null)
-            and case when r->0->>'purpose'='replacement' then
+            and case when r->0->>'purpose'='replacement' and r->0->>'deep'='true' then
               not galaxy_operations.premium_item(p.lead_id,p.phone10,p.flags)
               and not (p.phone10=any(p_held))
               and not coalesce(p.lead_id=any(p_sold),false)
@@ -211,7 +223,9 @@ begin
     select unnest(p_held) as phone10
   ), cand as (
     select w.* from window_pick w
-     where (not coalesce((w.flags->>'current_client')::boolean,false)
+     where (r->0->>'purpose' is distinct from 'replacement' or r->0->>'deep'='true'
+            or not galaxy_operations.premium_item(w.lead_id,w.phone10,w.flags))
+       and (not coalesce((w.flags->>'current_client')::boolean,false)
             or p_book_snapshot::text = pg_current_snapshot()::text
             or w.phone10 in (select live.phone10 from public.released_book_phones live))
        and w.phone10 not in (select h.phone10 from held_phones h)
@@ -273,9 +287,10 @@ declare
   preferred text;
   area text[];
   book record;
+  refreshed boolean := false;
   added int := 0;
   n int;
-  recipe constant jsonb := '[{"purpose":"replacement","source":"marketing","tiers":["A","B","C","D","pos","F","S"],"share":1}]';
+  recipe jsonb := '[{"purpose":"replacement","source":"marketing","tiers":["A","B","C","D","pos","F","S"],"share":1}]';
 begin
   if p_need<=0 then return 0; end if;
   select s.states,s.home into states,preferred from galaxy_operations.lead_proof(p_user) p
@@ -284,7 +299,15 @@ begin
     where a.status::text='active'
       and galaxy_operations.lead_recipient_available(p_user);
   if coalesce(cardinality(states),0)=0 then return 0; end if;
-  select * into strict book from galaxy_operations.refill_book_protections();
+  -- Reuse Lead Manager's hold and release snapshots (live fallback after
+  -- 15 minutes). Live assignment triggers remain authoritative. For
+  -- replacements conservatively exclude every phone matching a native sale,
+  -- including any released sale, without expanding the entire policy book.
+  select array(select h.phone10 from galaxy_operations.lead_pool_held_phones_current h where h.phone10 is not null) held,
+         array(select r.phone10 from galaxy_operations.lead_pool_released_phones_current r where r.phone10 is not null) released,
+         array(select distinct l.id from public.deals d join public.client_leads l
+           on l.phone_digits=right(regexp_replace(coalesce(d.client_phone,''),'[^0-9]','','g'),10)) sold,
+         pg_current_snapshot() book_snapshot into strict book;
   -- Limit each indexed search to a few states even for national refills.
   for area in
     select batch from (
@@ -293,19 +316,32 @@ begin
       select k,states[k:k+2] from generate_series(1,cardinality(states),3) k
     ) batches order by priority
   loop
-  exit when added>=p_need;
-  while added<p_need loop
-    insert into public.lead_bundle_items(bundle_id,lead_id,source_kind,phone10,first_name,last_name,
-        email,state,age,quality_tier,quality_reason,status,attrs)
-    select p_bundle,e.lead_id,e.source,e.phone10,e.first_name,e.last_name,e.email,e.state,e.age,
-      e.tier,e.tags,'new',coalesce(e.flags,'{}'::jsonb)||jsonb_build_object('pool',e.source,'lead_age_days',e.lead_age_days)
-    from galaxy_operations.refill_inventory(area,least(500,p_need-added),recipe,
-      book.held,book.released,book.sold,book.book_snapshot) e
-    on conflict (phone10) where removed_at is null do nothing;
-    get diagnostics n=row_count;
-    exit when n=0;
-    added:=added+n;
-  end loop;
+    exit when added>=p_need;
+    recipe:=recipe #- '{0,deep}';
+    while added<p_need loop
+      begin
+        insert into public.lead_bundle_items(bundle_id,lead_id,source_kind,phone10,first_name,last_name,
+            email,state,age,quality_tier,quality_reason,status,attrs)
+        select p_bundle,e.lead_id,e.source,e.phone10,e.first_name,e.last_name,e.email,e.state,e.age,
+          e.tier,e.tags,'new',coalesce(e.flags,'{}'::jsonb)||jsonb_build_object('pool',e.source,'lead_age_days',e.lead_age_days)
+        from galaxy_operations.refill_inventory(area,least(500,p_need-added),recipe,
+          book.held,book.released,book.sold,book.book_snapshot) e
+        on conflict (phone10) where removed_at is null do nothing;
+        get diagnostics n=row_count;
+      exception when check_violation then
+        -- A new client hold can post between the snapshot and this insert.
+        -- Retry the rejected statement once with the live protection lists.
+        if refreshed or sqlerrm <> 'This client is protected from lead assignment.' then raise; end if;
+        select * into strict book from galaxy_operations.refill_book_protections();
+        refreshed:=true;
+        continue;
+      end;
+      added:=added+n;
+      if added<p_need and n=0 then
+        exit when recipe->0->>'deep'='true';
+        recipe:=jsonb_set(recipe,'{0,deep}','true'::jsonb);
+      end if;
+    end loop;
   end loop;
   return added;
 end $$;
@@ -317,13 +353,15 @@ create table if not exists galaxy_operations.premium_skips (
   filled integer not null,
   checked_at timestamptz not null default now()
 );
+alter table galaxy_operations.premium_skips add column if not exists unresolved_user uuid;
 alter table galaxy_operations.premium_skips enable row level security;
 revoke all on galaxy_operations.premium_skips from public,anon,authenticated;
 
 create or replace function galaxy_operations.pack_receipt(p_bundle uuid,p_user uuid)
 returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('premium_skipped',coalesce(s.skipped,0),'replacements',coalesce(s.filled,0),
-    'skip_reason',case when s.skipped>0 then 'Premium policyholders reserved for proven agents' end,
+    'skip_reason',case when s.unresolved_user is not null then 'Check the agent linked to this login. The pack was left unchanged.'
+      when s.skipped>0 then 'Premium policyholders reserved for proven agents' end,
     'items',(select count(*) from public.lead_bundle_items i where i.bundle_id=p_bundle and i.removed_at is null))
   from public.lead_bundle_grants g left join galaxy_operations.premium_skips s on s.grant_id=g.id
   where g.bundle_id=p_bundle and g.user_id=p_user and g.revoked_at is null
@@ -337,13 +375,23 @@ create or replace function galaxy_operations.guard_premium_grant()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   ids uuid[];
+  is_proven boolean;
   need int;
   filled int;
 begin
   if new.revoked_at is not null then return new; end if;
   if tg_op='UPDATE' and old.revoked_at is null and old.bundle_id=new.bundle_id and old.user_id=new.user_id then return new; end if;
   perform 1 from public.lead_bundles where id=new.bundle_id for update;
-  if exists(select from galaxy_operations.lead_proof(new.user_id) where proven) then return new; end if;
+  select proven into is_proven from galaxy_operations.lead_proof(new.user_id);
+  if not found then
+    -- No client data in the private audit. The owner can trace the original
+    -- bundle and login by grant ID even after a subsequent revocation.
+    insert into galaxy_operations.premium_skips(grant_id,skipped,filled,unresolved_user)
+      values(new.id,0,0,new.user_id)
+      on conflict(grant_id) do update set skipped=0,filled=0,unresolved_user=excluded.unresolved_user,checked_at=now();
+    return new;
+  end if;
+  if is_proven then return new; end if;
   select array_agg(i.id) into ids from public.lead_bundle_items i
     where i.bundle_id=new.bundle_id and i.removed_at is null
       and galaxy_operations.premium_item(i.lead_id,i.phone10,i.attrs);
@@ -365,7 +413,7 @@ begin
   filled:=galaxy_operations.fill_standard_pack(new.bundle_id,new.user_id,need);
   insert into galaxy_operations.premium_skips(grant_id,skipped,filled)
     values(new.id,cardinality(ids),filled)
-    on conflict(grant_id) do update set skipped=excluded.skipped,filled=excluded.filled,checked_at=now();
+    on conflict(grant_id) do update set skipped=excluded.skipped,filled=excluded.filled,unresolved_user=null,checked_at=now();
   raise notice 'Skipped % premium policyholders for a new agent. Filled % places.',cardinality(ids),filled;
   return new;
 end $$;
@@ -388,7 +436,7 @@ begin
   perform 1 from public.lead_bundles where id=new.bundle_id for update;
   select g.id,g.user_id into target from public.lead_bundle_grants g
    where g.bundle_id=new.bundle_id and g.revoked_at is null
-     and not exists(select from galaxy_operations.lead_proof(g.user_id) where proven)
+     and exists(select from galaxy_operations.lead_proof(g.user_id) where not proven)
    order by g.granted_at limit 1;
   if not found then return new; end if;
   -- A kept appointment stays with the person who already worked it.
@@ -422,6 +470,7 @@ declare v_agent text; v_bundle uuid; v_n int; v_name text;
   is_pos boolean := p_source='marketing' and coalesce(p_filters->'require_flags' ? 'pos_inventory',false);
   v_home text;
   v_states text[];
+  v_allowed text[];
   v_sort text := coalesce(p_filters->>'sort', 'tier');
 begin
   if not public.can_view_sold_calls() then
@@ -444,11 +493,15 @@ begin
   select s.home,s.states into v_home,v_states from galaxy_operations.lead_proof(p_agent_user_id) p
     cross join lateral galaxy_operations.delivery_states(p.agent) s;
 
+  if coalesce(cardinality(v_states),0)=0 then
+    raise exception '% has no state on file they can write in. Add it to their license record, then drop again.', v_agent using errcode='22023';
+  end if;
+  v_allowed:=v_states;
   if jsonb_typeof(p_filters->'states')='array' and jsonb_array_length(p_filters->'states')>0 then
     v_states:=array(select s from unnest(v_states) s where (p_filters->'states') ? s);
   end if;
   if coalesce(cardinality(v_states),0)=0 then
-    raise exception 'No assignable leads remain in the selected states.' using errcode='22023';
+    raise exception '% can only take leads from: %. Choose one of those states and drop again.', v_agent, array_to_string(v_allowed,', ') using errcode='22023';
   end if;
   p_filters:=coalesce(p_filters,'{}'::jsonb)||jsonb_build_object('states',v_states);
 

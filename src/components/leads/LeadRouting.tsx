@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { ownerRpc } from "./galaxySeats";
 
-type Proof = { deals: number; minimum: number; overridden: boolean; proven: boolean };
+type Proof = { unresolved?: boolean; deals: number; minimum: number; overridden: boolean; proven: boolean };
 
 function useOwnerLogin() {
   const { user } = useAuth();
@@ -31,6 +31,7 @@ export function PremiumLeadRule({ userId }: { userId: string }) {
   if (!owner || (!proof.data && !proof.isError)) return null;
   if (proof.isError) return <Button variant="outline" onClick={() => void proof.refetch()}>Retry policyholder setting</Button>;
   const rule = proof.data;
+  if (rule?.unresolved) return <p role="status" className="text-sm">Check which agent owns this login. Packs stay unchanged until the login is linked.</p>;
   if (!rule || (rule.proven && !rule.overridden)) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm text-card-foreground">

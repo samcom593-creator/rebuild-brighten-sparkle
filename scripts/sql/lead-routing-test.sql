@@ -15,7 +15,7 @@ create table public.system_settings(key text primary key,value text);
 create table public.agents(id uuid primary key default gen_random_uuid(),user_id uuid default gen_random_uuid(),
  canonical_agent_id uuid, status text default 'active',license_status text default 'licensed',created_at timestamptz default now(),
  display_name text,profile_id uuid,is_inactive boolean,is_deactivated boolean,account_mode text,agent_code text);
-create table public.deals(agent_id uuid,contract_writer_agent_id uuid,posted_at timestamptz default now(),
+create table public.deals(id uuid default gen_random_uuid(),agent_id uuid,contract_writer_agent_id uuid,posted_at timestamptz default now(),
  duplicate_of_deal_id uuid,status text default 'posted',client_phone text);
 create table public.client_leads(id uuid primary key,phone_digits text,has_existing_policy boolean,policy_carrier text,
  policy_monthly_premium numeric,policy_annual_premium numeric,dob date,street_address text);
@@ -28,7 +28,7 @@ create table public.lead_bundle_items(id uuid primary key default gen_random_uui
  status text default 'new',attrs jsonb default '{}',removed_at timestamptz,callback_at timestamptz);
 create unique index one_phone on public.lead_bundle_items(phone10) where removed_at is null;
 create table public.lead_bundle_grants(id uuid primary key default gen_random_uuid(),bundle_id uuid,user_id uuid,granted_by uuid,
- note text,revoked_at timestamptz,granted_at timestamptz default now());
+ note text,revoked_by uuid,revoked_at timestamptz,granted_at timestamptz default now());
 create table public.lead_bundle_events(bundle_id uuid,item_id uuid,user_id uuid,actor uuid,action text,detail jsonb);
 create table public.lead_phone_reveals(item_id uuid);
 create table public.readymode_leads(phone10 text,attrs jsonb,address text);
@@ -49,6 +49,37 @@ create function galaxy_operations.lead_recipient_available(uuid) returns boolean
 create function galaxy_operations.refill_dnc_ids(uuid[]) returns setof uuid language sql as $$select null::uuid where false$$;
 create function galaxy_operations.refill_book_protections() returns table(held text[],released text[],sold uuid[],book_snapshot pg_snapshot)
  language sql as $$select '{}'::text[],'{}'::text[],'{}'::uuid[],pg_current_snapshot()$$;
+
+create table public.pipeline_flip_referrals(deal_id uuid primary key,referrer_agent_id uuid,writer_agent_id uuid);
+create table galaxy_operations.lead_pool_held_phones_current(phone10 text);
+create table galaxy_operations.lead_pool_released_phones_current(phone10 text);
+
+-- Use the deployed owner mirror so a redirected grant cannot pass as a successful copy.
+CREATE OR REPLACE FUNCTION galaxy_operations.mirror_sam_login_grant()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if new.user_id <> '71826bba-5577-4810-a226-1f6f2ad5288a'::uuid then return null; end if;
+  begin
+    if new.revoked_at is null then
+      insert into public.lead_bundle_grants (bundle_id, user_id, granted_by, note)
+      select new.bundle_id, '811fc5f4-05f4-446e-a916-445ce7fd051f'::uuid, new.granted_by, 'Same pack on Sam''s info@ login'
+       where not exists (select 1 from public.lead_bundle_grants g where g.bundle_id = new.bundle_id
+                           and g.user_id = '811fc5f4-05f4-446e-a916-445ce7fd051f'::uuid and g.revoked_at is null);
+    elsif tg_op = 'UPDATE' and old.revoked_at is null then
+      update public.lead_bundle_grants set revoked_at = new.revoked_at, revoked_by = new.revoked_by
+       where bundle_id = new.bundle_id and user_id = '811fc5f4-05f4-446e-a916-445ce7fd051f'::uuid and revoked_at is null;
+    end if;
+  exception when others then
+    return null;   -- the main login's own grant always stands
+  end;
+  return null;
+end $function$;
+create trigger trg_mirror_sam_login_grant after insert or update of revoked_at on public.lead_bundle_grants
+  for each row execute function galaxy_operations.mirror_sam_login_grant();
 
 \ir ../../supabase/migrations/20261230070131_proven_policyholders.sql
 do $$
@@ -183,6 +214,108 @@ begin
   perform fn_grant_morning_leads(false,1,seller.id);
   assert exists(select from lead_bundle_grants g join lead_bundle_items i on i.bundle_id=g.bundle_id
     where g.user_id=seller.user_id and i.state='GA' and i.removed_at is null);
+end $$;
+do $$
+declare
+  main constant uuid:='71826bba-5577-4810-a226-1f6f2ad5288a';
+  mirror constant uuid:='811fc5f4-05f4-446e-a916-445ce7fd051f';
+  missing uuid:=gen_random_uuid();
+  root uuid; pack uuid; seller agents; writer agents; flipped uuid;
+begin
+  insert into agents(user_id) values(main) returning id into root;
+  insert into agents(user_id,canonical_agent_id) values(mirror,root);
+  assert (select agent=root and deals=0 and proven from galaxy_operations.lead_proof(main));
+  assert (select agent=root and deals=0 and proven from galaxy_operations.lead_proof(mirror));
+  insert into lead_bundles default values returning id into pack;
+  insert into lead_bundle_items(bundle_id,phone10,attrs)
+    select pack,(5550005000+j)::text,'{"policy_carrier":"Americo"}' from generate_series(1,200) j;
+  insert into lead_bundle_grants(bundle_id,user_id) values(pack,main);
+  assert (select count(distinct user_id)=2 from lead_bundle_grants where bundle_id=pack and user_id in(main,mirror));
+  assert (select count(*)=200 from lead_bundle_items where bundle_id=pack and removed_at is null);
+  insert into lead_bundle_grants(bundle_id,user_id) values(pack,missing);
+  assert exists(select from lead_bundle_grants g join galaxy_operations.premium_skips s on s.grant_id=g.id
+    where g.bundle_id=pack and g.user_id=missing and s.unresolved_user=missing and s.skipped=0);
+  insert into agents(license_status) values('unlicensed') returning * into seller;
+  insert into agents default values returning * into writer;
+  insert into deals(agent_id,contract_writer_agent_id) select seller.id,writer.id from generate_series(1,4);
+  insert into deals(agent_id) values(writer.id) returning id into flipped;
+  insert into pipeline_flip_referrals values(flipped,seller.id,writer.id);
+  assert (select deals=5 and proven from galaxy_operations.lead_proof(seller.user_id));
+  assert (select deals=0 and not proven from galaxy_operations.lead_proof(writer.user_id));
+end $$;
+
+do $$
+declare seller agents; pack uuid; added int;
+begin
+  insert into agents(display_name) values('Fresh leads') returning * into seller;
+  insert into auth.users values(seller.user_id,now());
+  insert into lead_bundles default values returning id into pack;
+  insert into lead_bundle_grants(bundle_id,user_id) values(pack,seller.user_id);
+  insert into lead_bundle_items(bundle_id,phone10,state,status)
+    select pack,(5550006000+j)::text,case when j=41 then 'WI' else 'GA' end,
+      case when j<=30 then 'no_answer' else 'new' end from generate_series(1,41) j;
+  assert exists(select from fn_morning_lead_candidates() where agent_id=seller.id and new_leads=10 and reason='has_leads');
+  update lead_bundle_items set status='appointment' where phone10='5550006040';
+  assert exists(select from fn_morning_lead_candidates() where agent_id=seller.id and new_leads=9 and eligible);
+  insert into mat_lead_pool(phone10,state) select (5550006100+j)::text,'GA' from generate_series(1,25) j;
+  select leads_added into added from fn_grant_morning_leads(false,1,seller.id);
+  assert added=16, 'No-answers and appointments must not shrink fresh packs';
+  assert exists(select from fn_morning_lead_candidates() where agent_id=seller.id and new_leads=25 and not eligible);
+end $$;
+
+create function public.can_view_sold_calls() returns boolean language sql as $$select true$$;
+do $$
+declare seller agents; pack uuid; added int;
+begin
+  insert into agents(display_name) values('Example seller') returning * into seller;
+  begin
+    perform lead_pool_assign('marketing','{"states":["WI"]}',25,seller.user_id);
+    raise exception 'Wrong state selection accepted';
+  exception when invalid_parameter_value then
+    assert sqlerrm like 'Example seller can only take leads from: GA.%',sqlerrm;
+  end;
+  update agents set license_status=null where id=seller.id;
+  begin
+    perform lead_pool_assign('marketing','{}',25,seller.user_id);
+    raise exception 'Missing state accepted';
+  exception when invalid_parameter_value then
+    assert sqlerrm like 'Example seller has no state on file%Add it to their license record%',sqlerrm;
+  end;
+  update agents set license_status='licensed' where id=seller.id;
+  insert into lead_bundles default values returning id into pack;
+  -- The first hundred are premium. The eligible card beyond them must still be found.
+  insert into mat_lead_pool(phone10,state,flags,lead_age_days)
+    select (5550007100+j)::text,'GA','{"policy_carrier":"Americo"}',0 from generate_series(1,100) j;
+  insert into mat_lead_pool(phone10,state,lead_age_days) values ('5550007300','GA',1);
+  insert into galaxy_operations.lead_pool_held_phones_current(phone10)
+    select phone10 from mat_lead_pool where lead_age_days is null;
+  added:=galaxy_operations.fill_standard_pack(pack,seller.user_id,1);
+  assert added=1 and exists(select from lead_bundle_items where bundle_id=pack and phone10='5550007300');
+end $$;
+
+-- A new protection can land after the snapshot. Simulate the authoritative
+-- assignment trigger rejecting a whole statement, then a fresh live read.
+create function public.fixture_live_protection() returns trigger language plpgsql as $$
+begin
+  if new.phone10='5550007400' then
+    raise exception 'This client is protected from lead assignment.' using errcode='23514';
+  end if;
+  return new;
+end $$;
+create trigger fixture_live_protection before insert on public.lead_bundle_items
+  for each row execute function public.fixture_live_protection();
+create or replace function galaxy_operations.refill_book_protections()
+returns table(held text[],released text[],sold uuid[],book_snapshot pg_snapshot)
+language sql as $$select array['5550007400'],'{}'::text[],'{}'::uuid[],pg_current_snapshot()$$;
+do $$
+declare seller agents; pack uuid;
+begin
+  insert into agents default values returning * into seller;
+  insert into lead_bundles default values returning id into pack;
+  insert into mat_lead_pool(phone10,state,tier,lead_age_days)
+    values ('5550007400','GA','A',-2),('5550007401','GA','A',-1);
+  assert galaxy_operations.fill_standard_pack(pack,seller.user_id,1)=1;
+  assert exists(select from lead_bundle_items where bundle_id=pack and phone10='5550007401');
 end $$;
 -- Reapplying either migration must not reset settings or require fresh tables.
 update system_settings set value='6' where key='premium_lead_min_deals';

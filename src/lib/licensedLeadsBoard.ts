@@ -9,15 +9,32 @@
 
 export const LICENSED_LEADS_QUERY_KEY = ["owner-licensed-leads-board"] as const;
 
+const refillStops = {
+  view_pause: "My Leads is paused",
+  leads_paused: "New leads are paused",
+  stale: "Review older uncalled leads before refilling",
+  license: "Verify the license and states",
+  expired: "The automatic hold has ended. Lift it in Lead Manager",
+  inactive: "Review lead access after inactivity",
+  empty: "No free matches at the last refill",
+  lead_review: "Lead access is under review",
+  departed: "Check active membership",
+  suspended: "Account access is off",
+  login_banned: "Sign-in is blocked",
+};
+
+export function refillStopLabel(reason: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(refillStops, reason) ? refillStops[reason as keyof typeof refillStops] : undefined;
+}
+
 export type LeadsReason =
+  | keyof typeof refillStops
   | "ready"
   | "has_leads"
   | "license_state_unknown"
   | "not_interviewed_yet"
   | "not_contracted_yet"
-  | "no_login"
-  | "suspended"
-  | "login_banned";
+  | "no_login";
 
 export interface LicensedLeadsRow {
   agent_id: string;
@@ -96,6 +113,9 @@ export function leadsReplyLine(reply: LeadsReply | null | undefined): string {
   if (!reply || !reply.decision) return "";
   if (reply.decision === "granted") return ` ${reply.leads ?? 0} leads are in their My Leads now.`;
   if (reply.decision === "error") return " The leads did not grant; the next hourly run will retry.";
+  const stop = refillStopLabel(reply.reason ?? "");
+  if (stop) return ` ${stop}.`;
+  if (reply.reason?.startsWith("No clean matches in ")) return " No free matches in the selected states.";
   switch (reply.reason) {
     case "has_leads":
       return " They already hold leads.";
@@ -113,15 +133,15 @@ export function leadsReplyLine(reply: LeadsReply | null | undefined): string {
 }
 
 /** Reasons only a person can clear. Everything else is either covered or deliberately off. */
-const WAITING: readonly string[] = ["license_state_unknown", "not_interviewed_yet", "not_contracted_yet", "no_login"];
+const ACCESS_OFF = new Set(["view_pause", "departed", "suspended", "login_banned"]);
 
 export function isWaiting(row: Pick<LicensedLeadsRow, "reason">): boolean {
-  return WAITING.includes(row.reason);
+  return !ACCESS_OFF.has(row.reason) && row.reason !== "ready" && row.reason !== "has_leads";
 }
 
 /** Holds unworked leads now, or the next run hands them some. */
 export function isCovered(row: Pick<LicensedLeadsRow, "reason" | "new_leads">): boolean {
-  return row.new_leads > 0 || row.reason === "ready" || row.reason === "has_leads";
+  return row.reason === "ready" || row.reason === "has_leads";
 }
 
 export function waitingLabel(reason: string): string {
@@ -135,7 +155,7 @@ export function waitingLabel(reason: string): string {
     case "no_login":
       return "No portal login";
     default:
-      return "Waiting";
+      return refillStopLabel(reason) ?? "Waiting";
   }
 }
 
@@ -151,7 +171,7 @@ export interface LicensedLeadsSummary {
 export function summarizeBoard(rows: readonly LicensedLeadsRow[]): LicensedLeadsSummary {
   const s: LicensedLeadsSummary = { total: rows.length, covered: 0, waiting: 0, accessOff: 0, needState: 0, needInterview: 0 };
   for (const r of rows) {
-    if (r.reason === "suspended" || r.reason === "login_banned") s.accessOff += 1;
+    if (ACCESS_OFF.has(r.reason)) s.accessOff += 1;
     else if (isWaiting(r)) {
       s.waiting += 1;
       if (r.reason === "license_state_unknown") s.needState += 1;

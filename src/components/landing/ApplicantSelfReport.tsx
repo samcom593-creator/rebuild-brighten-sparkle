@@ -27,9 +27,9 @@ interface Props {
 type Milestone = "started_course" | "finished_course" | "scheduled_exam" | "passed_exam" | "licensed" | "stuck";
 
 const MILESTONES: { key: Milestone; label: string; help: string; disabledIfStageIn?: string[] }[] = [
-  { key: "started_course", label: "I started the course", help: "Logged into XCEL and began studying.", disabledIfStageIn: ["started_prelicense", "finished_prelicense", "passed_exam"] },
-  { key: "finished_course", label: "I finished the course", help: "Completed all required modules.", disabledIfStageIn: ["finished_prelicense", "passed_exam"] },
-  { key: "scheduled_exam", label: "I scheduled my exam", help: "State exam booked at PSI/Pearson.", disabledIfStageIn: ["passed_exam"] },
+  { key: "started_course", label: "I started the course", help: "Logged into XCEL and began studying.", disabledIfStageIn: ["started_prelicense", "finished_prelicense", "exam_scheduled", "passed_exam"] },
+  { key: "finished_course", label: "I finished the course", help: "Completed all required modules.", disabledIfStageIn: ["finished_prelicense", "exam_scheduled", "passed_exam"] },
+  { key: "scheduled_exam", label: "I scheduled my exam", help: "State exam booked at PSI/Pearson.", disabledIfStageIn: ["exam_scheduled", "passed_exam"] },
   { key: "passed_exam", label: "I passed my exam", help: "Exam complete with passing score.", disabledIfStageIn: ["passed_exam"] },
   { key: "licensed", label: "I am licensed", help: "License number in hand from the state." },
   { key: "stuck", label: "I need help", help: "Add a request for help to your application." },
@@ -59,9 +59,9 @@ export function ApplicantSelfReport({ applicationId, currentStage, licenseStatus
       };
       toast.success(labels[m]);
       await onReported();
-    } catch (e: any) {
+    } catch (e) {
       console.error(e);
-      toast.error(e?.message ?? "Could not record. Try again.");
+      toast.error(e instanceof Error ? e.message : "Could not record. Try again.");
     } finally {
       setBusy(null);
     }

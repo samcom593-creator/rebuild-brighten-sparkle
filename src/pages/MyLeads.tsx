@@ -1,3 +1,4 @@
+import { CallRun, CallContext } from "@/components/leads/CallRun";
 import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { capturedDeal, type DealSeed } from "@/lib/capturedDeal";
 import type { Capture } from "@/lib/leadCapture";
@@ -294,6 +295,7 @@ export default function MyLeads() {
   const [recordings, setRecordings] = useState<Record<string, string>>({});
   // Work mode (Sam, 2026-11-09): one lead at a time, full client file, and the
   // ONLY way to the next lead is marking what happened — there is no skip.
+  const resultButtons = useRef<HTMLDivElement>(null);
   const [workBundle, setWorkBundle] = useState<string | null>(null);
   const [workLeadIds, setWorkLeadIds] = useState<Set<string>>(new Set());
   // list rows whose full client file is expanded
@@ -456,7 +458,10 @@ export default function MyLeads() {
       if (error) throw new Error(error.message);
     },
     onSuccess: (_r, v) => {
-      toast.success(`Marked ${leadStatusLabel(v.status).toLowerCase()}.`);
+      toast.success(v.status === "sold" ? "Sale saved! Review your deal." : `Marked ${leadStatusLabel(v.status).toLowerCase()}.`);
+      void qc.invalidateQueries({queryKey:["lead-call-today"]});
+      if (workBundle) qc.setQueryData<MyLead[]>(MY_LEADS_QUERY_KEY, list =>
+        list?.map(row => row.item_id === v.item ? {...row,status:v.status} : row));
       countResultSave();
       if (v.status === "sold") {
         const lead = q.data?.find(row => row.item_id === v.item);
@@ -508,7 +513,7 @@ export default function MyLeads() {
       const {data,error} = await looseSupabase.rpc<boolean>("my_lead_stage",{p_item:item,p_stage:next});
       if (error || data !== true) throw new Error("Stage not confirmed");
     },
-    onSuccess: () => { void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY}); },
+    onSuccess: () => { void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY}); void qc.invalidateQueries({queryKey:["lead-call-today"]}); },
     onError: () => toast.error("Stage not saved. Check your connection and try again."),
   });
 
@@ -516,8 +521,8 @@ export default function MyLeads() {
     const unlocked = lead.attrs?.contact_locked === false || (revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at);
     if (!userId || !unlocked || heldReason(lead)) return null;
     return <div className="space-y-2">
-      <div role="group" aria-label="Set lead stage" className="flex flex-wrap gap-1">
-        {stageKeys.slice(0,5).map(next => <Button type="button" key={next} size="sm"
+      <div role="group" aria-label="Set lead stage" className="grid grid-cols-[1fr_1.2fr_1fr_1.6fr_1.3fr] gap-0.5">
+        {stageKeys.slice(0,5).map(next => <Button type="button" key={next} size="sm" className="h-11 whitespace-normal px-0.5 text-xs"
           variant={callStage(lead) === next ? "secondary" : "ghost"} aria-pressed={callStage(lead) === next}
           disabled={changeStage.isPending} onClick={() => changeStage.mutate({item:lead.item_id,next})}>{stages[next]}</Button>)}
       </div>
@@ -545,11 +550,14 @@ export default function MyLeads() {
           <a href={href} {...contactLinkProps(href)}
             onClick={() => {
               setActiveId(lead.item_id);
-              void recordDialTap(lead.item_id).then(() => qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", lead.item_id] }));
+              void recordDialTap(lead.item_id).then(() => {
+                void qc.invalidateQueries({queryKey:["lead-call-today"]});
+                void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", lead.item_id] });
+              });
             }}
             data-testid={workMode ? "work-mode-call-link" : "lead-call-link"}>
             <Phone className="h-4 w-4" />Call {formatPhoneDisplay(phone)}
-            <span className="lead-phone-reveal-sticker" aria-hidden="true"><LockKeyhole />Number unlocked</span>
+            {!workMode && <span className="lead-phone-reveal-sticker" aria-hidden="true"><LockKeyhole />Number unlocked</span>}
           </a>
         </Button>
       );
@@ -565,7 +573,7 @@ export default function MyLeads() {
         <Button type="button" size={workMode ? "lg" : "sm"} variant={workMode ? "default" : "ghost"}
           className={cn("lead-phone-lock", workMode ? "h-12 w-full text-base" : "px-2 text-primary")}
           aria-busy={unlocking}
-          disabled={reveal.isPending}
+          disabled={reveal.isPending || (workMode && set.isPending)}
           onClick={() => { setActiveId(lead.item_id); setRevealed(null); reveal.mutate(lead); }}
           data-testid={workMode ? "work-mode-reveal-number" : "lead-reveal-number"}>
           <LockKeyhole className="h-4 w-4" />{unlocking ? "Unlocking number…" : owed ? "Finding your last lead…" : failure ? "Retry number reveal" : "Reveal number to call"}
@@ -978,7 +986,8 @@ export default function MyLeads() {
       {workBundle && (() => {
         const pack = rows.filter((r) => r.bundle_id === workBundle && workLeadIds.has(r.item_id));
         if (pack.length === 0) { return null; }
-        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
+        const saving = set.isPending && !set.isPaused ? set.variables.item : null;
+        const queue = pack.filter((r) => r.status === "new" && callableNow(r) && r.item_id !== saving && leadResponsePriority(r, clock).kind !== "scheduled" && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
         const waiting = pack.filter((r) => r.status === "new" && !heldReason(r) && !callableNow(r));
         const held = pack.filter((r) => !!heldReason(r));
         const cur = queue[0] ?? null;
@@ -986,79 +995,75 @@ export default function MyLeads() {
         const soldN = pack.filter((r) => r.status === "sold").length;
 
         return (
-          <div className="fixed inset-0 z-50 flex flex-col bg-background">
-            <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-              <div className="min-w-0">
+          <div className="fixed inset-0 z-50 !mt-0 flex min-w-0 flex-col bg-background text-foreground" data-testid="call-workspace">
+            <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5">
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{cleanPackName(pack[0].bundle_name)}</p>
                 <p className="text-xs text-muted-foreground">{workedN} of {pack.length} worked{soldN > 0 ? ` · ${soldN} sold` : ""}</p>
               </div>
+              {cur && <Button type="button" size="sm" variant="outline" onClick={() => {
+                resultButtons.current?.scrollIntoView({block:"center"});
+                resultButtons.current?.focus({preventScroll:true});
+              }}>Next lead <ArrowRight className="size-4" aria-hidden /></Button>}
               <Button type="button" size="icon" variant="ghost" onClick={() => setWorkBundle(null)} aria-label="Close work mode"><X className="h-5 w-5" /></Button>
             </div>
             <div className="h-1 w-full bg-muted"><div className="h-1 bg-primary transition-all" style={{ width: `${pack.length ? Math.round((workedN / pack.length) * 100) : 0}%` }} /></div>
-            <div className="flex-1 overflow-y-auto">
-              <div className="mx-auto w-full max-w-2xl space-y-4 p-4 pb-10">
+            <div key={cur?.item_id ?? "complete"} className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-4xl space-y-2 p-3 pb-8 sm:p-5">
+                <CallRun actor={userId} clock={clock} next={queue[1]?.item_id}/>
+                {set.isPending && <p role="status" className="text-sm text-muted-foreground">{set.isPaused ? "Will save when you are back online" : "Saving result…"}</p>}
                 {cur ? (
                   <>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Lead {workedN + 1} of {pack.length}</p>
-                    <div className="space-y-1">
-                      <h2 className="text-2xl font-semibold leading-tight">
+
+                    <div className="min-w-0 space-y-1">
+                      <h2 className="break-words text-2xl font-semibold leading-tight">
                         {[cur.first_name, cur.last_name].filter(Boolean).join(" ") || "Name not on file"}
                         <span className="ml-2 inline-flex items-center gap-2">
-                              <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {cur.age ?? "—"}</strong> {cur.state}
+                              <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {cur.age ?? "unknown"}</strong> {cur.state}
                             </span>
                       </h2>
                       <LeadHeadline lead={cur} state={null} />
-                      <LeadFacts lead={cur} skipHeadline />
+                      <CallContext lead={cur} clock={clock} />
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
                       {dialControl(cur, true)}
-                      <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="lg" className="h-12 w-full sm:w-auto" />
+                      <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="sm" className="h-12 px-2" />
                     </div>
-                    {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
-                    {capture(cur)}
-                    <LeadContactFix key={cur.item_id} lead={cur} large onSaved={(result) => contactSaved(cur, result, true)} />
-                    {cur.attrs?.readymode_number === true && (
-                      <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">
-                        This number reached them on a past call.
-                      </p>
-                    )}
-                    {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
-                    <GlassCard className="p-4">
-                      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>
-                      {clientFile(cur)}
-                      <LeadFollowUp key={cur.item_id} itemId={cur.item_id} context={cur.attrs} onSaved={countResultSave} />
-                    </GlassCard>
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">What happened? <span className="font-normal text-muted-foreground">(required — this is what moves you to the next lead)</span></p>
-                      <Input
-                        value={notes[cur.item_id] ?? ""}
-                        onChange={(e) => setNotes((n) => ({ ...n, [cur.item_id]: e.target.value }))}
-                        placeholder="Note (saved with your result)"
-                        maxLength={300}
-                        aria-label="Note"
-                      />
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button type="button" size="sm" variant={recordingFor === cur.item_id ? "default" : "outline"} onClick={() => setRecordingFor((c) => (c === cur.item_id ? null : cur.item_id))}>
-                          <Mic className="mr-1 h-3.5 w-3.5" />{recordingFor === cur.item_id ? "Close recorder" : "Record the call"}
-                        </Button>
-                        {recordings[cur.item_id] && (
-                          <Badge variant="outline" className="bg-green-600/15 border-green-600/40 text-green-300"><Check className="mr-1 h-3 w-3" />recorded</Badge>
-                        )}
-                        {pipelineButton(cur.item_id, cur.status, !!heldReason(cur))}
-                      </div>
-                      {recordingFor === cur.item_id && (
-                        <CallCenterVoiceRecorder key={cur.item_id} {...recorderProps(cur.item_id)} className="rounded-lg border border-border/60 p-3" />
-                      )}
+                    <div className="grid min-w-0 gap-2 md:grid-cols-2 md:gap-5">
+                    <div className="min-w-0 space-y-1">
+                      {capture(cur)}
+                      <details className="rounded-xl border p-2.5">
+                        <summary className="cursor-pointer text-sm font-medium">Client file, phone and follow-up</summary>
+                        <div className="mt-2 space-y-2">
+                          <LeadFacts lead={cur} skipHeadline />
+                          {revealed?.item === cur.item_id && <LeadCallEvidence itemId={cur.item_id} />}
+                          <LeadContactFix key={cur.item_id} lead={cur} large onSaved={(result) => contactSaved(cur, result, true)} />
+                          {cur.attrs?.readymode_number === true && (
+                            <p className="text-xs text-muted-foreground" data-testid="replaced-number-note">
+                              This number reached them on a past call.
+                            </p>
+                          )}
+                          {pack[0].bundle_note && <p className="text-sm italic text-amber-300/90">“{pack[0].bundle_note}”</p>}
+                          <div className="space-y-2">
+                            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>
+                            {clientFile(cur)}
+                            <LeadFollowUp key={cur.item_id} itemId={cur.item_id} context={cur.attrs} onSaved={countResultSave} />
+                          </div>
+                        </div>
+                      </details>
+                    </div>
+                    <div className="min-w-0 space-y-2">
+                      <p className="text-sm font-medium">Choose a result to open the next lead</p>
                       {scheduleOutcome(cur.item_id)}
-                      <ResultHotkeys count={HOTKEY_RESULTS.length} disabled={set.isPending || schedule?.item === cur.item_id}
+                      <ResultHotkeys count={HOTKEY_RESULTS.length} disabled={!!sale || set.isPending || schedule?.item === cur.item_id}
                         onPick={(index) => logOutcome(cur.item_id, HOTKEY_RESULTS[index].key)} />
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="work-mode-results">
+                      <div className="grid grid-cols-2 gap-1" data-testid="work-mode-results" ref={resultButtons} tabIndex={-1} role="group" aria-label="Choose a result to open the next lead">
                         {LEAD_STATUS_BUTTONS.map((b, index) => (
                           <Button
                             key={b.key}
                             type="button"
                             variant={b.key === "sold" ? "default" : "outline"}
-                            className="h-11"
+                            className="h-11 min-w-0 px-1"
                             disabled={set.isPending}
                             onClick={() => logOutcome(cur.item_id, b.key)}
                             aria-keyshortcuts={index < HOTKEY_RESULTS.length ? String(index + 1) : undefined}
@@ -1070,9 +1075,36 @@ export default function MyLeads() {
                           </Button>
                         ))}
                       </div>
+                      <details className="rounded-xl border p-2.5">
+                        <summary className="cursor-pointer text-sm font-medium">Result note, recording and pipeline</summary>
+                        <div className="mt-2 space-y-2">
+                          <Input
+                            value={notes[cur.item_id] ?? ""}
+                            onChange={(e) => setNotes((n) => ({ ...n, [cur.item_id]: e.target.value }))}
+                            placeholder="Note (saved with your result)"
+                            maxLength={300}
+                            aria-label="Note"
+                          />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button type="button" size="sm" variant={recordingFor === cur.item_id ? "default" : "outline"} onClick={() => setRecordingFor((c) => (c === cur.item_id ? null : cur.item_id))}>
+                              <Mic className="mr-1 h-3.5 w-3.5" />{recordingFor === cur.item_id ? "Close recorder" : "Record the call"}
+                            </Button>
+                            {recordings[cur.item_id] && (
+                              <Badge variant="outline" className="bg-green-600/15 border-green-600/40 text-green-300"><Check className="mr-1 h-3 w-3" />recorded</Badge>
+                            )}
+                            {pipelineButton(cur.item_id, cur.status, !!heldReason(cur))}
+                          </div>
+                          {recordingFor === cur.item_id && (
+                            <CallCenterVoiceRecorder key={cur.item_id} {...recorderProps(cur.item_id)} className="rounded-lg border border-border/60 p-3" />
+                          )}
+                        </div>
+                      </details>
+                    </div>
                       <p className="hidden text-xs text-muted-foreground sm:block">On a computer, press 1–{HOTKEY_RESULTS.length} to log the result. Do not call is a tap only.</p>
                     </div>
                   </>
+                ) : saving ? (
+                  <div className="space-y-3"><Skeleton className="h-9 w-48"/><Skeleton className="h-12 w-full"/><Skeleton className="h-40 w-full"/></div>
                 ) : (
                   <div className="flex flex-col items-center gap-3 py-16 text-center">
                     <Trophy className="h-10 w-10 text-primary" />

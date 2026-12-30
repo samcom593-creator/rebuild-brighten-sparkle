@@ -15,6 +15,86 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-12-30",
+    label: "My Leads can refill your calling list automatically while you work.",
+    commit: "producer-stock",
+  },
+  {
+    ts: "2026-12-30",
+    label: "Find the last lead in a large pack and keep calling without downloading the list after every result.",
+    commit: "my-leads-e4",
+  },
+  {
+    ts: "2026-12-30",
+    label: "Start a call run in two taps, pick up where you left off and keep unsent results on this device.",
+    commit: "my-leads-e3",
+  },
+  {
+    ts: "2026-12-30",
+    label: "See how many leads match each type, carrier, pack, stage and callback filter.",
+    commit: "my-leads-e2",
+  },
+  {
+    ts: "2026-12-30",
+    label: "Search and sort the whole lead list while your phone draws 25 cards at a time.",
+    commit: "my-leads-e1",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Call capture checks cover saving, reconnecting, masked numbers, stages and the sale handoff.",
+    commit: "call-mode-checks",
+  },
+  {
+    ts: "2026-12-29",
+    label: "See local time, policy context, daily progress and the next assigned lead as a result saves.",
+    commit: "call-mode-run",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Sold opens Post a Deal with the client, quote and draft day already filled in.",
+    commit: "call-mode-sold",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Filter assigned leads by stage and move from quote to application without changing the result shortcuts.",
+    commit: "call-mode-stages",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Agents can save contact, quote, application and private draft details while calling assigned leads.",
+    commit: "call-mode-capture",
+  },
+  {
+    ts: "2026-12-29",
+    label: "The dialer keeps closed lines readable and stops a start when no calls are ready.",
+    commit: "lead-floor-d6",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Lead Manager loads the agent list faster and the free leads card checks your own eligibility.",
+    commit: "lead-floor-d5",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Both owner logins can open dialer reports and see sales by the Phoenix day they were posted.",
+    commit: "lead-floor-d4",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Private policy reviews put due calls first and leave out numbers on hold.",
+    commit: "lead-floor-d3",
+  },
+  {
+    ts: "2026-12-29",
+    label: "See which lead types are ready to call, recheck availability or open My Leads from the dialer.",
+    commit: "lead-floor-d2",
+  },
+  {
+    ts: "2026-12-29",
+    label: "When a lead needs a result, the reminder keeps client details out of error reports.",
+    commit: "lead-floor-d1",
+  },
+  {
+    ts: "2026-12-30",
     label: "Sellers over $3,000 ALP for the month keep every lead in their box.",
     commit: "keep-leads-over-month-line",
   },

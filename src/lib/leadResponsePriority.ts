@@ -27,7 +27,12 @@ const instant = (value: unknown): number | null => {
 export function leadResponsePriority(lead: LeadResponseRow, now = Date.now()): LeadResponsePriority {
   const assigned = instant(lead.granted_at);
   const assignedAt = assigned !== null && assigned <= now ? lead.granted_at! : null;
-  const callback = instant(lead.attrs?.callback_at);
+  const touched = instant(lead.status_at);
+  const planned = instant(lead.attrs?.callback_at);
+  // Logging No answer leaves the old appointment timestamp on the item.
+  // Keep that history without treating a finished attempt as a new promise.
+  const attempted = lead.status === "no_answer" && planned !== null && touched !== null && touched >= planned;
+  const callback = attempted ? null : planned;
   const dueAt = callback !== null ? String(lead.attrs?.callback_at) : null;
   const action = typeof lead.attrs?.next_action === "string" ? lead.attrs.next_action.trim() : "";
   const base = { assignedAt, dueAt };
@@ -35,8 +40,7 @@ export function leadResponsePriority(lead: LeadResponseRow, now = Date.now()): L
   if (callback !== null) return callback <= now
     ? { ...base, kind: "overdue", rank: 0, sortAt: callback, label: callback < now ? "Follow-up overdue" : "Follow-up due", nextAction: action || "Follow up and record the actual outcome." }
     : { ...base, kind: "scheduled", rank: 4, sortAt: callback, label: "Follow-up scheduled", nextAction: action || "Follow the agreed callback time." };
-  const touched = instant(lead.status_at);
-  if (lead.status === "callback" || lead.status === "appointment" || !!lead.attrs?.callback_at) return {
+  if (lead.status === "callback" || lead.status === "appointment" || (!attempted && !!lead.attrs?.callback_at)) return {
     ...base, kind: "followup_unplanned", rank: 1, sortAt: touched !== null && touched <= now ? touched : null,
     label: lead.attrs?.callback_at ? "Follow-up time unavailable" : "Follow-up time missing",
     nextAction: action || "Review the callback plan and save the agreed time.",

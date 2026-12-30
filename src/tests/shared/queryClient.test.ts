@@ -150,6 +150,19 @@ describe("QueryClient error handling", () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
+  it.each([
+    new Error("Log a result for Example before you open your next lead."),
+    { code: "P0001", message: "Log a result for Example before you open your next lead.", details: "private-id" },
+  ])("keeps a named pending result on the card and out of diagnostics", async (error) => {
+    const mutation = queryClient.getMutationCache().build(queryClient, {
+      mutationKey: ["my-leads", "reveal"], meta: { silent: true },
+      mutationFn: async () => { throw error; },
+    });
+    await expect(mutation.execute(undefined)).rejects.toBe(error);
+    expect(mocks.session).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
   it("still logs a different lead error", async () => {
     await failQuery(new Error("statement timeout while counting leads"));
     expect(mocks.insert).toHaveBeenCalledOnce();

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { GlassCard } from "@/components/ui/glass-card";
 import { useAuth } from "@/hooks/useAuth";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import {
   CONTRACTING_HEADERS, FIELD_LABEL, STATUS_LABEL, VIEWS, fetchContractingRequests, inView, setContractingRequestStatus,
@@ -16,6 +17,9 @@ import { AlertTriangle, CheckCircle2, Download, RefreshCw, Search } from "lucide
 
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
 
+/** Cards drawn at a time on a phone. */
+const PHONE_STEP = 20;
+
 /**
  * The contracting requests dashboard (Sam's 2026-10-14 brief): one row per active agent, the 14 template values
  * built by the database from verified records, what is missing and who owns the next action, and the submitted
@@ -23,6 +27,8 @@ const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleSt
  */
 export function ContractingRequestsBoard() {
   const { isAdmin } = useAuth();
+  const isMobile = useIsMobile();
+  const [shown, setShown] = useState(PHONE_STEP);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["contracting-requests"], queryFn: fetchContractingRequests, staleTime: 30_000 });
   const [view, setView] = useState<RequestView>("attention");
@@ -154,6 +160,33 @@ export function ContractingRequestsBoard() {
         </select>
       </div>
 
+      {isMobile ? (
+        // The table is 960px wide, so on a phone the status and what is missing sat off screen.
+        <div className="space-y-2">
+          {visible.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground" role="status">Nobody matches this view.</p> : (
+            <ul className="space-y-2" aria-label="Contracting requests">
+              {visible.slice(0, shown).map((r) => (
+                <li key={r.agent_id}>
+                  <button type="button" onClick={() => setOpenId(r.agent_id)} className="w-full space-y-1.5 rounded-xl border border-border bg-card p-3 text-left text-sm">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 break-words font-semibold text-foreground">{r.display_name}</span>
+                      <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold", r.status === "ready_to_submit" ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-300" : r.status === "submitted" || r.status === "approved" ? "border-primary/50 text-foreground" : "border-amber-500/40 text-amber-700 dark:text-amber-300")}>{STATUS_LABEL[r.status]}</span>
+                    </span>
+                    <span className="block text-foreground">{r.next_action}</span>
+                    {r.missing.length ? <span className="block text-xs text-muted-foreground">Missing: {r.missing.map((m) => FIELD_LABEL[m] ?? m).join(", ")}</span> : null}
+                    <span className="block text-xs text-muted-foreground">NPN {r.npn ?? "not on file"} · Upline {r.direct_upline ?? "not set"}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {visible.length > shown ? (
+            <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setShown((n) => n + PHONE_STEP)}>
+              Show {Math.min(PHONE_STEP, visible.length - shown)} more of {visible.length - shown}
+            </Button>
+          ) : null}
+        </div>
+      ) : (
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[960px] text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">
@@ -181,6 +214,7 @@ export function ContractingRequestsBoard() {
           </tbody>
         </table>
       </div>
+      )}
 
       <Sheet open={!!open} onOpenChange={(o) => { if (!o) setOpenId(null); }}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">

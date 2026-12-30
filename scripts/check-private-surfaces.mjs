@@ -24,6 +24,7 @@ const APP = "src/App.tsx";
 export const PRIVATE_PATHS = [
   "/dashboard/inbox/instagram", // Instagram DMs
   "/dashboard/money-inbox", // iMessage + DM conversations
+  "/dashboard/unsubscribe", // the owner's mailbox senders
   "/dashboard/launch-board", // camera roll / media library clips
   "/dashboard/admin/social-media-bot", // the owner's unpublished posts, approval queue and inbound (MP-302)
   "/dashboard/system-health", // subscriptions, costs and integration accounts (MP-302)

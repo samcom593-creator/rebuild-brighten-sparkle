@@ -16,8 +16,8 @@ interface VitalEntry {
    * another route and the metric is filed against a page that never produced it.
    */
   url: string | null;
-  /** INP: which interaction and where its time went (describeInteraction). LCP: which element and phase (describeLcp). */
-  attribution?: InteractionAttribution | LcpAttribution;
+  /** INP: which interaction and where its time went (describeInteraction). LCP: which element and phase (describeLcp). CLS: the biggest single jump (describeShift). */
+  attribution?: InteractionAttribution | LcpAttribution | ShiftAttribution;
 }
 
 interface InteractionAttribution {
@@ -49,6 +49,18 @@ interface LcpAttribution {
   render_delay: number;
 }
 
+/**
+ * The biggest single jump behind a CLS value. shift_element is what MOVED, not what
+ * pushed it: look just above it. dy is how far it moved and dh how much it grew, in px.
+ */
+interface ShiftAttribution {
+  shift_element: string | null;
+  shift_value: number;
+  shift_at: number;
+  shift_dy: number;
+  shift_dh: number;
+}
+
 interface LcpEntry extends PerformanceEntry {
   readonly element?: Element | null;
   readonly url?: string;
@@ -57,6 +69,8 @@ interface LcpEntry extends PerformanceEntry {
 interface LayoutShiftEntry extends PerformanceEntry {
   readonly hadRecentInput: boolean;
   readonly value: number;
+  /** Largest area first, up to five. */
+  readonly sources?: ReadonlyArray<{ readonly node?: Node | null; readonly previousRect: DOMRectReadOnly; readonly currentRect: DOMRectReadOnly }>;
 }
 
 interface EventTimingEntry extends PerformanceEntry {
@@ -216,6 +230,19 @@ function describeLcp(entry: LcpEntry): LcpAttribution {
   };
 }
 
+/** describeTarget's rules: never any text. A moved text node is named by its parent. */
+function describeShift(entry: LayoutShiftEntry): ShiftAttribution {
+  const source = entry.sources?.[0];
+  const node = source?.node;
+  return {
+    shift_element: describeTarget(node?.nodeType === 3 ? node.parentElement : node),
+    shift_value: Math.round(entry.value * 1000) / 1000,
+    shift_at: Math.round(entry.startTime ?? 0),
+    shift_dy: source ? Math.round(source.currentRect.y - source.previousRect.y) : 0,
+    shift_dh: source ? Math.round(source.currentRect.height - source.previousRect.height) : 0,
+  };
+}
+
 function buildRows(batch: VitalEntry[]) {
   const sessionId = telemetrySessionId();
   return batch.map((v) => ({
@@ -301,11 +328,19 @@ export function initWebVitals() {
   // CLS
   try {
     let cls = 0;
+    let worst = 0;
+    let attribution: ShiftAttribution | undefined;
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as LayoutShiftEntry[]) {
-        if (!entry.hadRecentInput) cls += entry.value;
+        if (entry.hadRecentInput) continue;
+        cls += entry.value;
+        // Described as it happens: the element can be gone by the time the batch drains.
+        if (entry.value > worst) {
+          worst = entry.value;
+          attribution = describeShift(entry);
+        }
       }
-      enqueue({ name: "CLS", value: cls, rating: cls < 0.1 ? "good" : cls < 0.25 ? "needs-improvement" : "poor" });
+      enqueue({ name: "CLS", value: cls, rating: cls < 0.1 ? "good" : cls < 0.25 ? "needs-improvement" : "poor", attribution });
     }).observe({ type: "layout-shift", buffered: true });
   } catch { // empty-catch-allow:telemetry-fire-and-forget
   }

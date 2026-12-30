@@ -77,7 +77,8 @@ export function DailyStandardCard({ compact = false, verifiedHires, verifiedProd
     },
   });
 
-  if (q.isLoading) return <Skeleton className="h-64 w-full rounded-xl" />;
+  // The compact card on the owner Home is about twice as tall, so its placeholder is too: the roster and dates below stay put.
+  if (q.isLoading) return <Skeleton data-testid="daily-standard-loading" className={cn("w-full rounded-xl", compact ? "h-[33rem] md:h-[28.5rem]" : "h-64")} />;
   if (q.isError || !q.data) {
     return (
       <Card>

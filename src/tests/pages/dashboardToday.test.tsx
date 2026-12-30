@@ -226,7 +226,7 @@ describe("DashboardToday", () => {
     expect(await screen.findByText("$0 ALP")).toBeInTheDocument();
     expect(screen.getByText("0 deals posted today")).toBeInTheDocument();
     expect(await screen.findByText("No ready content")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open Content Command/ })).toHaveAttribute("href", "/dashboard/admin/content-command");
+    expect(screen.getByRole("link", { name: /Open Social Media Center/ })).toHaveAttribute("href", "/dashboard/admin/social-media-bot");
     expect(await screen.findByText("No open blockers")).toBeInTheDocument();
     expect(await screen.findByText("No finance snapshot for this login")).toBeInTheDocument();
     expect(await screen.findByText(/Nothing completed yet/)).toBeInTheDocument();

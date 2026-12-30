@@ -1,3 +1,4 @@
+import { businessDateKey, isOnBusinessDay } from "@/lib/businessClock";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell, Mail, MessageSquare, RefreshCw, RotateCcw, Search,
@@ -258,9 +259,9 @@ export default function InboxPage() {
     [filtered, selectedId],
   );
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = businessDateKey();
   const todayMessages = useMemo(
-    () => messages.filter((m) => m.created_at?.startsWith(today)),
+    () => messages.filter((m) => isOnBusinessDay(m.created_at, today)),
     [messages, today],
   );
   const emailsToday = todayMessages.filter((m) => m.channel === "email").length;

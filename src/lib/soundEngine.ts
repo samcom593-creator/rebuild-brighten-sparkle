@@ -8,6 +8,8 @@ type Voice = { source: AudioScheduledSourceNode; gain: GainNode; extras: AudioNo
 
 let context: AudioContext | null = null;
 let resumePending: Promise<boolean> | null = null;
+let audioWarmup: Promise<void> | null = null;
+let soundSession = 0; // moves on at the last unmount, so a tap still waiting on the warm-up cannot open sound afterwards
 let gestureUsers = 0;
 let removeGestures: (() => void) | null = null;
 let removePreference: (() => void) | null = null;
@@ -88,6 +90,20 @@ function ensureContext(): AudioContext | null {
   return context;
 }
 
+/**
+ * In Chromium the first `new AudioContext()` waits for the audio service to start, and the page is frozen until it does:
+ * 1 to 2 seconds of the agent's first tap on a Chromebook. Asking for the device list starts the same service in the
+ * background (no permission prompt). Other browsers need the context opened inside the tap, so they skip this.
+ */
+function warmUpAudio(): Promise<void> | null {
+  if (context || typeof navigator === "undefined" || !("userAgentData" in navigator) || !navigator.mediaDevices?.enumerateDevices) return null;
+  audioWarmup ??= Promise.race([
+    navigator.mediaDevices.enumerateDevices().then(() => undefined, () => undefined),
+    new Promise<void>((resolve) => { setTimeout(resolve, 8000); }),
+  ]);
+  return audioWarmup;
+}
+
 function hasActiveGesture(): boolean {
   return typeof navigator !== "undefined" && navigator.userActivation?.isActive === true;
 }
@@ -96,6 +112,12 @@ function hasActiveGesture(): boolean {
 export async function unlockSoundFromGesture(event?: Event): Promise<boolean> {
   if (!isSoundEnabled() || (event ? !event.isTrusted : !hasActiveGesture())) return false;
   try {
+    const warming = audioConstructor() ? warmUpAudio() : null;
+    if (warming) {
+      const session = soundSession;
+      await warming;
+      if (session !== soundSession || !isSoundEnabled()) return false;
+    }
     const ctx = ensureContext();
     if (!ctx) return false;
     if (ctx.state === "running") {
@@ -145,6 +167,7 @@ export function registerSoundGestures(): () => void {
     removePreference?.();
     removePreference = null;
     stopSoundEffects();
+    soundSession += 1;
     const previous = context;
     context = null;
     resumePending = null;

@@ -1,9 +1,10 @@
+import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const session = vi.hoisted(() => ({ admin: false, value: {} as Record<string, unknown>, request: vi.fn() }));
+const session = vi.hoisted(() => ({ inventory: {ok:false} as Record<string, unknown>, admin: false, value: {} as Record<string, unknown>, request: vi.fn() }));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:session.request}}));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "agent", email: "agent@example.com" }, isAdmin: session.admin, isManager: false, isLoading: false }) }));
 vi.mock("@/lib/galaxyDialerQueries", async (load) => ({
@@ -11,7 +12,7 @@ vi.mock("@/lib/galaxyDialerQueries", async (load) => ({
   loadCallFirst: async () => [],
   loadPulse: async () => ({lines: []}),
   loadDialerSession: () => Promise.resolve(session.value),
-  loadMyDialerLeads: () => Promise.resolve({ ok: false }),
+  loadMyDialerLeads: () => Promise.resolve(session.inventory),
 }));
 vi.mock("@/lib/galaxyDialer", async (load) => ({
   ...(await load<typeof import("@/lib/galaxyDialer")>()),
@@ -28,7 +29,7 @@ const open = () => render(
     <MemoryRouter><GalaxyDialer /></MemoryRouter>
   </QueryClientProvider>,
 );
-beforeEach(() => { session.admin = false; session.value = { ok: false }; session.request.mockReset(); });
+beforeEach(() => { session.inventory = {ok:false}; session.admin = false; session.value = { ok: false }; session.request.mockReset(); });
 
 it("tells an agent whose seat is off what to tap, and never to dial somewhere else", async () => {
   open();
@@ -128,4 +129,28 @@ it("shows the line status in the top bar before the header buttons, and no itali
   expect(pill.textContent).toMatch(/Line ready|Connecting/);
   expect(Boolean(pill.compareDocumentPosition(firstButton) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   expect(container.querySelectorAll(".galaxy-dialer__hero .galaxy-dialer__pill:not(.galaxy-dialer__pill--btn)")).toHaveLength(0);
+});
+
+it("uses callable stock across states and rechecks closed lines without starting a call", async () => {
+  session.value = { ok: true, campaigns: ["GXWIVET", "GXOHVET", "GXOHFEX"] };
+  const line = (id: string, ready: number) => ({ id, ready, on: true, leads: 900 });
+  session.inventory = { ok: true, fresh: true, campaigns: [line("GXWIVET",0), line("GXOHVET",2), line("GXOHFEX",0)] };
+  open();
+  expect(await screen.findByRole("radio", {name:/Veterans.*Ready now/})).toBeChecked();
+  fireEvent.click(screen.getByRole("radio", {name:/Final expense.*None ready/}));
+  expect(screen.getByRole("link", {name:"Open My Leads"})).toHaveAttribute("href","/dashboard/my-leads");
+  session.inventory = { ...session.inventory, fresh:false };
+  fireEvent.click(screen.getByRole("button", {name:"Check availability"}));
+  expect(await screen.findByRole("radio", {name:/Final expense.*Unconfirmed/})).toBeChecked();
+  expect(useDialerEngine.getState().run).toBeNull();
+});
+
+it("can select and leave policyholders on a pool-only seat", async () => {
+  session.value = { ok: true, campaigns:["GXPOOL"], pos_access:"private", login:"fixture" };
+  open();
+  fireEvent.click(await screen.findByRole("radio", {name:/Policyholders/}));
+  expect(await screen.findByText(/No eligible POS/)).toBeVisible();
+  expect(screen.getByRole("button", {name:/Start POS/})).toBeDisabled();
+  fireEvent.click(screen.getByRole("radio", {name:"Regular line"}));
+  expect(screen.getByRole("button", {name:"Start dialing"})).toBeEnabled();
 });

@@ -125,7 +125,7 @@
 .gdm__pick-quick small { font-size: 0.74rem; font-weight: 700; color: rgb(255 255 255 / 0.7); margin-right: auto; }
 /* Lead type pills on the start screen, with the dialer's own count per type */
 .galaxy-dialer__types { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.galaxy-dialer__type { display: inline-grid; justify-items: start; gap: 0; padding: 0.4rem 0.8rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.22); background: hsl(356 75% 62% / 0.04); color: rgb(255 255 255 / 0.8); font: inherit; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
+.galaxy-dialer__type { min-height: 44px; align-content: center; display: inline-grid; justify-items: start; gap: 0; padding: 0.4rem 0.8rem; border-radius: 0.7rem; border: 1px solid rgb(255 255 255 / 0.22); background: hsl(356 75% 62% / 0.04); color: rgb(255 255 255 / 0.8); font: inherit; cursor: pointer; transition: transform 120ms ease, border-color 120ms ease; }
 .galaxy-dialer__type b { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.02em; }
 .galaxy-dialer__type small { font-size: 0.72rem; font-weight: 700; color: rgb(255 255 255 / 0.6); }
 .galaxy-dialer__type:hover { transform: translateY(-1px); border-color: #fff; }

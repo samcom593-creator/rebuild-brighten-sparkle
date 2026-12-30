@@ -139,9 +139,11 @@ it("uses callable stock across states and rechecks closed lines without starting
   expect(await screen.findByRole("radio", {name:/Veterans.*Ready now/})).toBeChecked();
   fireEvent.click(screen.getByRole("radio", {name:/Final expense.*None ready/}));
   expect(screen.getByRole("link", {name:"Open My Leads"})).toHaveAttribute("href","/dashboard/my-leads");
+  expect(screen.getByRole("button", {name:"No calls ready"})).toBeDisabled();
   session.inventory = { ...session.inventory, fresh:false };
   fireEvent.click(screen.getByRole("button", {name:"Check availability"}));
   expect(await screen.findByRole("radio", {name:/Final expense.*Unconfirmed/})).toBeChecked();
+  expect(screen.getByRole("button", {name:"Start dialing"})).toBeEnabled();
   expect(useDialerEngine.getState().run).toBeNull();
 });
 

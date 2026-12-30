@@ -138,7 +138,7 @@ export default function GalaxyDialer() {
   const leads = useQuery({ queryKey: [...MY_DIALER_LEADS_KEY, user?.id], queryFn: loadMyDialerLeads, enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
   const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
   // Prefer Veterans when the seat offers it. Use inventory to rank lines within that preference.
-  const leadRows = !leads.isError && leads.data?.ok && leads.data.fresh ? leads.data.campaigns : [];
+  const leadRows = !leads.isError && !leads.isPaused && leads.data?.ok && leads.data.fresh ? leads.data.campaigns : [];
   // Keep the smart pool available as a fallback and leave the test line last.
   const veterans = campaigns.filter((id) => parseCampaign(id).type === "VET");
   const stocked = campaigns.filter(id => leadRows.some(c => c.id === id && c.on && c.ready > 0));
@@ -211,10 +211,11 @@ export default function GalaxyDialer() {
       <b>POS · Policyholders</b>
     </button>
   );
-  const note = pos || assignedQueue?.items.length || leads.isError ? null : leadsNote(leads.data, chosen);
+  const note = pos || assignedQueue?.items.length || leads.isError || leads.isPaused ? null : leadsNote(leads.data, chosen);
   const recheck = pos ? posStatus : leads;
-  const showRecheck = !assignedQueue?.items.length && (pos ? posStatus.isError || (!posStatus.isPending && !posCount)
-    : note?.empty || leads.isError || (leads.data?.ok && !leads.data.fresh));
+  const emptyLine = !!note?.empty && chosen !== "GXTEST";
+  const showRecheck = !assignedQueue?.items.length && (pos ? posStatus.isError || posStatus.isPaused || (!posStatus.isPending && !posCount)
+    : emptyLine || leads.isError || leads.isPaused || (leads.data && (!leads.data.ok || !leads.data.fresh)));
   const ownerTestSeat = isAdmin && campaigns.length === 1 && campaigns[0] === "GXTEST";
 
   const startCurrentLine = async () => {
@@ -387,7 +388,7 @@ export default function GalaxyDialer() {
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {pos ? (
               <p className="galaxy-dialer__leads" role="status">
-                {posStatus.isError ? "Could not load policyholders. Try again." : posStatus.isFetching && !posStatus.data ? "Checking policyholders…" :
+                {posStatus.isError || posStatus.isPaused ? "Could not load policyholders. Try again." : posStatus.isFetching && !posStatus.data ? "Checking policyholders…" :
                   posCount ? access === "assigned" ? `${posCount} assigned policyholders ready. Save each result to dial the next.` : "Start once. The next policyholder dials after you save each result." : "No eligible POS leads to call right now. Your queue refreshes automatically."}
               </p>
             ) : ownerTestSeat ? (
@@ -428,9 +429,9 @@ export default function GalaxyDialer() {
                   </div>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || (pos && (!posCount || posStatus.isError))} onClick={() => void startCurrentLine()}>
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || emptyLine || (pos && (!posCount || posStatus.isError || posStatus.isPaused))} onClick={() => void startCurrentLine()}>
                 {reach === "checking" || starting ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
-                {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : pos ? "Start POS auto-dial" : "Start dialing"}
+                {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : emptyLine ? "No calls ready" : pos ? "Start POS auto-dial" : "Start dialing"}
               </Button>
               {isAdmin ? (
                 <Button size="lg" variant="outline" className="galaxy-dialer__ghost" onClick={() => setMenuOpen(true)}>

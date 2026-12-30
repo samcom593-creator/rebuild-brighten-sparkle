@@ -1,3 +1,4 @@
+import { ProducerStock } from "@/components/ProducerStock";
 import { LeadGapPanel, PremiumLeadRule } from "@/components/leads/LeadRouting";
 import { ClientAge } from "@/components/ClientAge";
 import { Link, useSearchParams } from "react-router-dom";
@@ -424,7 +425,7 @@ export default function LeadManager() {
             aria-current={view === value ? "page" : undefined}>{label}</Link>
         ))}
       </nav>
-      {view === "assign" && <LeadGapPanel />}
+      {view === "assign" && <><ProducerStock /><LeadGapPanel /></>}
       {renderWorkspace && <LeadAssignmentWorkspace history={view === "history"} />}
       {view === "work" && <LeadWorkQueue section={params.get("section")} />}
       {view === "access" && <AccessSwitchboard initialFilter="on" />}

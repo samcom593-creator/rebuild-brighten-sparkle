@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { LicenseStatusFilter } from "@/components/shared/LicenseStatusFilter";
 import { personInitials } from "@/lib/personInitials";
@@ -542,7 +543,7 @@ export default function RecruitPipeline() {
     const csv = [cols.map((c) => c[0]).join(","), ...visible.map((p) => cols.map((c) => cell(c[1](p))).join(","))].join("\r\n");
     const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = url; a.download = `recruits-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.href = url; a.download = `recruits-${businessDateKey()}.csv`;
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     toast.success(`Downloaded ${visible.length} recruits.`);
   };

@@ -1,15 +1,15 @@
 # APEX Function Contract Matrix
 
-Generated: 2026-12-11T19:24:49.893Z
-Repository: `/Users/samjames/projects/galaxy-call-screen-clip`
+Generated: 2026-12-29T22:20:20.392Z
+Repository: `/private/tmp/claude-501/s/661028317319/scratchpad/wt-finder`
 
 ## Inventory Summary
 
-- Total Local Edge Functions: **272**
-- Configured in `config.toml`: **273**
+- Total Local Edge Functions: **273**
+- Configured in `config.toml`: **274**
 - Invoked Edge Functions in Source: **105**
-- Invoked RPC Calls in Source: **469**
-- SQL Functions in Migrations: **1432**
+- Invoked RPC Calls in Source: **492**
+- SQL Functions in Migrations: **1499**
 
 ## Edge Function Auth & Verification Contracts
 
@@ -122,6 +122,7 @@ Repository: `/Users/samjames/projects/galaxy-call-screen-clip`
 | `interview-outcome` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `interviews-outcome` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `interviews-pipeline` | Yes | Yes | `true` | Authenticated JWT | PASS |
+| `lead-number-finder` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `lead-recording-url` | Yes | Yes | `true` | Authenticated JWT | PASS |
 | `license-milestone-sms-drain` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
 | `licensing-stage-nudge` | Yes | Yes | `false` | Public / Webhook In-Code Verified | PASS |
@@ -296,6 +297,6 @@ applied by hand through bot-sql and never round-tripped into
 `supabase/migrations`, so this directory does not model the deployed database.
 `apex-doctor` queries `pg_proc` and is the authority on deployed state.
 
-- Invoked RPCs: **469**
-- Also declared in this commit's migrations: **461**
+- Invoked RPCs: **492**
+- Also declared in this commit's migrations: **484**
 - Declared only in the database: **8**

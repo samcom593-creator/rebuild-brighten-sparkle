@@ -24,6 +24,7 @@
  *   is configured in vitest.config.ts (it is: environment: "jsdom").
  */
 
+import { businessDateKey } from "@/lib/businessClock";
 import { describe, it, expect } from "vitest";
 import { parseXcelReport } from "@/lib/parseXcelReport";
 
@@ -150,7 +151,7 @@ describe("parseXcelReport — happy path", () => {
   });
 
   it("uses today's date when reportDate not provided", () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = businessDateKey();
     const result = parseXcelReport(VALID_HTML);
     expect(result.report_date).toBe(today);
   });

@@ -252,6 +252,7 @@ describe("My Plaques personal scope and unavailable states", () => {
     db.rows = Array.from({ length: 101 }, (_, i) => award(`History ${i}`, "single_day", i));
     mount(<MyPlaques />);
     expect(await screen.findByText(/Showing the latest 100 milestone plaques/)).toBeInTheDocument();
+    for (let more; (more = screen.queryByRole("button", { name: /^Show more/ }));) fireEvent.click(more);
     expect(screen.getAllByText("Original artwork")).toHaveLength(100);
     expect(screen.queryByAltText("History 100")).not.toBeInTheDocument();
     expect(db.requests.find(request => request.table === "agentlink_rewards")?.limit).toBe(501);
@@ -329,5 +330,23 @@ describe("My Plaques personal scope and unavailable states", () => {
     expect(screen.queryByRole("button", { name: "All agents" })).not.toBeInTheDocument();
     const lastPlaques = db.requests.filter(r => r.table === "plaque_awards").at(-1);
     expect(lastPlaques?.filters).toContainEqual(["agent_id", "agent-a"]);
+  });
+
+  it("draws twelve awards at a time and starts over when the filter changes", async () => {
+    auth.isAdmin = false;
+    db.rows = [];
+    db.rewards = Array.from({ length: 30 }, (_, i) => ({ id: `reward-${i}`, agent_id: "agent-a", title: `Daily leader ${i}`, description: null,
+      rank: 1, period: "daily", period_key: "2026-11-24", alp: 1000, awarded_at: new Date(Date.UTC(2026, 10, 24, 18, 0, 60 - i)).toISOString() }));
+    mount(<MyPlaques />);
+    const drawn = () => screen.getAllByText("Auto award").length;
+    await waitFor(() => expect(drawn()).toBe(12));
+    expect(screen.getByRole("status")).toHaveTextContent("30 awards in this view.");
+    fireEvent.click(screen.getByRole("button", { name: "Show more (18 left)" }));
+    expect(drawn()).toBe(24);
+    fireEvent.click(screen.getByRole("button", { name: "Show more (6 left)" }));
+    expect(drawn()).toBe(30);
+    expect(screen.queryByRole("button", { name: /Show more/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Production awards" }));
+    expect(drawn()).toBe(12);
   });
 });

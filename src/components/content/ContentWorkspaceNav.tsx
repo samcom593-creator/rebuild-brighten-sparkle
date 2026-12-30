@@ -1,15 +1,13 @@
 import { Link, useLocation } from "react-router-dom";
-import { BarChart3, BookOpen, ClipboardCheck, Clapperboard, Send } from "lucide-react";
+import { BarChart3, Clapperboard, Send } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { isSamEmail } from "@/lib/samOnly";
 import { cn } from "@/lib/utils";
 
 const VIEWS = [
   { label: "Plan & library", href: "/dashboard/launch-board", icon: Clapperboard, ownerOnly: true },
-  { label: "Draft review", href: "/dashboard/admin/content-command", icon: ClipboardCheck },
   { label: "Publishing", href: "/dashboard/admin/social-media-bot", icon: Send, ownerOnly: true },
   { label: "Account analytics", href: "/dashboard/social", icon: BarChart3 },
-  { label: "Research", href: "/admin/contentwheel", icon: BookOpen },
 ] as const;
 
 /** Navigation follows existing route gates; SamOnlyRoute and database gates remain authoritative. */

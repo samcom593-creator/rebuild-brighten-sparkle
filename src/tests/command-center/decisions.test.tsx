@@ -3,7 +3,7 @@
  * the screen only after the undo window, Undo stops it, and only the owner of
  * the row ever sees a button.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -140,7 +140,8 @@ describe("shipped and rooms", () => {
         ],
       },
     });
-    const items = screen.getAllByRole("listitem").map((item) => item.textContent);
+    const shipped = document.getElementById("cc-shipped") as HTMLElement;
+    const items = within(shipped).getAllByRole("listitem").map((item) => item.textContent);
     expect(items).toEqual(["Dec 28Newer pieceProof", "Dec 26Older piece"]);
     expect(screen.getAllByRole("link", { name: /^Proof/ })).toHaveLength(1);
   });

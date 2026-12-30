@@ -450,6 +450,10 @@ const PUBLIC_ALLOWLIST = new Set([
   // SERVICE_ROLE / APEX_BOT_TOKEN in constant time before any read or send. Twin of the other
   // *-nudge-sweep cron senders; verify_jwt=false, self-gated.
   "contracting-nudge-sweep",
+  // lead-number-finder (Sam 2026-12-29): pg_cron hourly, apex_bot_token bearer (not a JWT). Handler compares
+  // the presented bearer against SERVICE_ROLE / APEX_BOT_TOKEN in constant time before any read, paid lookup
+  // or write; verify_jwt=false, self-gated. Same gate as contracting-nudge-sweep.
+  "lead-number-finder",
   "licensing-stage-nudge",
   "notify-missed-dialer",
   "notify-module-progress",
@@ -731,6 +735,7 @@ const PUBLIC_CONTRACT = {
   "notify-training-reminder": "in_handler_gate",
   "nudge-unworked-applications": "in_handler_gate",
   "contracting-nudge-sweep": "in_handler_gate",
+  "lead-number-finder": "in_handler_gate",
   "run-licensing-checkups": "in_handler_gate",
   "send-course-hurry-emails": "in_handler_gate",
   "send-daily-checkin-prompt": "in_handler_gate",

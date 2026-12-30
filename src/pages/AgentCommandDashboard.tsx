@@ -76,6 +76,8 @@ import { RecruiterBountyCard } from "@/components/dashboard/RecruiterBountyCard"
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { AgentOnboardingStepper } from "@/components/dashboard/AgentOnboardingStepper";
 import { FirstLoginGuide } from "@/components/dashboard/FirstLoginGuide";
+import { QuarterProductionCard } from "@/components/dashboard/QuarterProductionCard";
+import { UnlicensedPathCard } from "@/components/dashboard/UnlicensedPathCard";
 import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuidance";
 // v26 audit fix: AgentLinkBookTruthCard + CarrierBreakdownCard + BookTrendCard
 // imports removed. They lived in the deleted whole-book footer. KPIs now
@@ -493,6 +495,9 @@ export default function AgentCommandDashboard() {
         }
       />
 
+      {/* Sam 12-25: an unlicensed hire sees their path before anything else on Home. */}
+      {agentId && meAgent && meAgent.license_status !== "licensed" ? <UnlicensedPathCard /> : null}
+
       {/* ── PRODUCTION BOARD ──────────────────────────────────── */}
       {/* Sam 2026-12-08: "the analytics looked kind of cheap... I like graphs way more." The four KPI tiles, the
           30-day area chart and the daily-deals bars are one board now, in the Finances money board's look. */}
@@ -652,6 +657,9 @@ export default function AgentCommandDashboard() {
           </div>
         </GlassCard>
       </div>
+
+      {/* Sam 12-25: their own quarter, which they can hide and unhide. */}
+      {agentId && <QuarterProductionCard />}
 
       {agentId && <SalesTrainingGuidance agentId={agentId} />}
 
